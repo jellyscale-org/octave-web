@@ -272,6 +272,9 @@ export function Browse({ kind }: { kind: BrowseKind }) {
   useEffect(() => {
     if (!recovering.current || waiting) return;
     recovering.current = false;
+    // Focus the viewer moved while the list loaded is theirs, and stays.
+    const parked = document.activeElement === heading.current || document.activeElement === document.body;
+    if (!parked) return;
     const box = document.getElementById("browse-grid");
     const target = problem ? (box?.querySelector("button, a") ?? box?.querySelector("[role='alert']")) : box?.querySelector("[data-index='0']");
     (target as HTMLElement | null | undefined ?? box)?.focus();
