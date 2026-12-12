@@ -500,6 +500,8 @@ test("? on the player opens only the player's own shortcut list", async ({ page 
 test("the band names the episode and says when it ends", async ({ page }) => {
   await page.goto(`${stream}?season=1&episode=2`);
   await startPlaying(page);
+  // The bar hides by itself while playing, and while the stream waits; movement brings it back to be read.
+  await page.mouse.move(200, 200);
   await expect(page.getByText(words["format.episodeLong"]({ season: 1, episode: 2, title: "A Long Wave" }), { exact: true })).toBeVisible();
 
   await page.keyboard.press("k");

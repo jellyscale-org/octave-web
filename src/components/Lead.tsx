@@ -4,6 +4,7 @@ import { askAhead, askAheadPause, stopAskingAhead } from "../data/askAhead.ts";
 import type { DisplayTitle } from "../data/display.ts";
 import { durationWord, factLine, placeEpisode, placeKey, placeWatched, resumes, watchPath } from "../data/display.ts";
 import { onContinue } from "../data/home.ts";
+import { noteCard } from "../data/serverLists.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 import { playDetail, PlayButton } from "./PlayButton.tsx";
@@ -76,7 +77,7 @@ export function Lead({ title }: { title: DisplayTitle }) {
         focusKey="lead/resume"
         onClick={() => navigate(watchPath(title))}
       />
-      <Link className="card-choice" to={`/title/${title.id}`} data-focus-key="lead/details">{words["action.details"]()}</Link>
+      <Link className="card-choice" to={`/title/${title.id}`} onClick={() => noteCard(title)} data-focus-key="lead/details">{words["action.details"]()}</Link>
     </>
   );
 

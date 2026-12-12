@@ -23,7 +23,7 @@ import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 import { allHaveStills, EpisodeCard, EpisodeRow } from "../components/EpisodeCard.tsx";
 import { PlayButton } from "../components/PlayButton.tsx";
-import { chosenSubtitle, chosenTrack, TrackChoicesWaiting, TrackRows } from "../components/TrackChoices.tsx";
+import { chosenSubtitle, chosenTrack, TrackChoicesWaiting, TrackRows, TracksProblem } from "../components/TrackChoices.tsx";
 import { Seasons, seasonsAsTabs, seasonTabId } from "../components/Seasons.tsx";
 import { CardChoice, TitleCard } from "../components/TitleCard.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
@@ -103,7 +103,7 @@ export function ShowPage({ details, sample, seasonId }: ShowPageProps) {
   // A season whose every episode has a still shows them as cards; a server sends no stills, so its seasons are lists.
   const cards = allHaveStills(episodes, own);
 
-  const { known, answered } = useEpisodeDetails([...(toPlay ? [toPlay.episode.id] : []), ...episodes.map((episode) => episode.id)], viewer.historyOf);
+  const { known, answered, failed, again, askAgain } = useEpisodeDetails([...(toPlay ? [toPlay.episode.id] : []), ...episodes.map((episode) => episode.id)], viewer.historyOf);
   const minutesOf = (id: string) => lengthMinutes(readyVersions(known.get(id)?.versions ?? [])[0]);
   const playVersion = toPlay ? readyVersions(known.get(toPlay.episode.id)?.versions ?? [])[0] : undefined;
   const audio = namedTracks(playVersion, "audio");
@@ -190,7 +190,26 @@ export function ShowPage({ details, sample, seasonId }: ShowPageProps) {
       />
     </div>
   );
-  const choices = tracksPending ? <TrackChoicesWaiting /> : tracks || undefined;
+  // Audio and Subtitles that didn't come leave their line and Try again in their place; a running time that didn't
+  // come is only left out.
+  const playId = toPlay?.episode.id ?? "";
+  const tracksFailed = Boolean(primary) && Boolean(toPlay?.episode.ready) && failed.has(playId);
+  const tracksProblem = tracksFailed && <TracksProblem
+      retrying={again.has(playId)}
+      onRetry={() => {
+        tracksAskedAgain.current = true;
+        askAgain();
+      }}
+    />;
+  // Try again that brings the tracks takes its own button away: the keyboard goes back to Play beside it.
+  const tracksAskedAgain = useRef(false);
+  useLayoutEffect(() => {
+    if (tracksFailed || !tracksAskedAgain.current) return;
+    tracksAskedAgain.current = false;
+    if (document.activeElement !== document.body) return;
+    document.querySelector<HTMLElement>('[data-focus-key="title/primary"]')?.focus();
+  }, [tracksFailed]);
+  const choices = tracksPending ? <TrackChoicesWaiting /> : tracksProblem || tracks || undefined;
 
   return (
     <article className="title-page title-page--card">

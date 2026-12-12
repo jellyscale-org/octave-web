@@ -117,6 +117,22 @@ export interface EpisodesKnown {
   known: ReadonlyMap<string, EpisodeDetails>;
   // Every episode whose answer has come, whether it gave details or not.
   answered: ReadonlySet<string>;
+  // Episodes whose answer was a problem that asking again may solve.
+  failed: ReadonlySet<string>;
+  // Failed episodes asked for again, whose new answer hasn't come.
+  again: ReadonlySet<string>;
+}
+
+// Whether asking again may bring an answer the last one didn't.
+function worthAskingAgain(state: TitleState): boolean {
+  if (state.status === "failed") return true;
+  return state.status === "refused" && (state.action === "retry" || state.action === "reload");
+}
+
+function without(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const rest = new Set(set);
+  rest.delete(id);
+  return rest;
 }
 
 // Episodes already shown here show at once, while each is asked for again.
@@ -126,13 +142,15 @@ function keptEpisodes(ids: readonly string[]): EpisodesKnown {
     const details = keptTitle(id);
     if (details?.kind === "episode") known.set(id, details);
   }
-  return { known, answered: new Set(known.keys()) };
+  return { known, answered: new Set(known.keys()), failed: new Set(), again: new Set() };
 }
 
 // A season's list gives no running times or tracks, so each episode wanted is asked for once, and shows when known.
-export function useEpisodeDetails(ids: readonly string[], historyOf: string | null): EpisodesKnown {
+// `askAgain` asks once more for the episodes whose answer failed; what is known meanwhile stays.
+export function useEpisodeDetails(ids: readonly string[], historyOf: string | null): EpisodesKnown & { askAgain: () => void } {
   const [episodes, setEpisodes] = useState<EpisodesKnown>(() => keptEpisodes(ids));
   const [asked] = useState(() => new Set<string>());
+  const [round, setRound] = useState(0);
   const wanted = ids.join("\n");
 
   useEffect(() => {
@@ -147,6 +165,8 @@ export function useEpisodeDetails(ids: readonly string[], historyOf: string | nu
         setEpisodes((before) => ({
           known: details ? new Map(before.known).set(id, details) : before.known,
           answered: new Set(before.answered).add(id),
+          failed: worthAskingAgain(state) ? new Set(before.failed).add(id) : without(before.failed, id),
+          again: without(before.again, id),
         }));
       }
     }
@@ -155,7 +175,13 @@ export function useEpisodeDetails(ids: readonly string[], historyOf: string | nu
       current = false;
       queue.forEach((id) => asked.delete(id));
     };
-  }, [wanted, historyOf, asked]);
+  }, [wanted, historyOf, asked, round]);
 
-  return episodes;
+  function askAgain() {
+    episodes.failed.forEach((id) => asked.delete(id));
+    setEpisodes((before) => ({ ...before, again: new Set([...before.again, ...before.failed]) }));
+    setRound((count) => count + 1);
+  }
+
+  return { ...episodes, askAgain };
 }

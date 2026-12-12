@@ -53,15 +53,20 @@ export function ErrorLine({ line, children, className, messageRef, saying, ...re
 }
 
 // The player's wait: a faint track and a turning quarter arc in the text tone, never rose, with no words on screen.
-export function BufferingRing() {
+// The wait is heard from a status that is always there, so it is announced as it starts.
+export function BufferingRing({ shown }: { shown: boolean }) {
   return (
-    <div className="buffering" role="status">
-      <svg className="buffering__ring" viewBox="0 0 96 96" aria-hidden="true">
-        <circle className="buffering__track" cx="48" cy="48" r="44" />
-        <path className="buffering__arc" d="M48,4 A44,44 0 0 1 92,48" />
-      </svg>
-      <span className="visually-hidden">{words["state.buffering"]()}</span>
-    </div>
+    <>
+      <span className="visually-hidden" role="status">{shown ? words["state.buffering"]() : ""}</span>
+      {shown && (
+        <div className="buffering" aria-hidden="true">
+          <svg className="buffering__ring" viewBox="0 0 96 96">
+            <circle className="buffering__track" cx="48" cy="48" r="44" />
+            <path className="buffering__arc" d="M48,4 A44,44 0 0 1 92,48" />
+          </svg>
+        </div>
+      )}
+    </>
   );
 }
 

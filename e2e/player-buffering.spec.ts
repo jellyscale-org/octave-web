@@ -1,0 +1,94 @@
+import { expect, test, type Page } from "@playwright/test";
+import { words } from "../src/words.ts";
+import { appAddress } from "./servers.ts";
+
+// The player waiting for its stream: a held segment keeps it waiting until the test lets it go.
+const stream = `${appAddress}#/watch/saltmarsh-radio`;
+const heldSegment = "**/films/hls/video/seg3.m4s";
+const buffering = words["state.buffering"]();
+
+const video = (page: Page) => page.locator("video");
+const currentTime = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.currentTime);
+const ring = (page: Page) => page.locator(".buffering");
+const said = (page: Page) => page.getByRole("status").filter({ hasText: buffering });
+// Whether the ring's arc is turning now, as the browser runs it.
+const turning = (page: Page) =>
+  page.locator(".buffering__arc").evaluate((arc) => arc.getAnimations().some((animation) => animation.playState === "running"));
+
+async function holdSegment(page: Page): Promise<() => void> {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(heldSegment, async (route) => {
+    await held;
+    await route.continue();
+  });
+  return release;
+}
+
+// Where the browser will not start a film with sound, the player waits on Play.
+async function startPlaying(page: Page) {
+  const play = page.getByRole("button", { name: words["action.play"](), exact: true });
+  const pause = page.getByRole("button", { name: words["action.pause"](), exact: true });
+  await expect(play.or(pause)).toBeVisible();
+  await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(0);
+  if (await video(page).evaluate((element: HTMLVideoElement) => element.paused)) await play.click();
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(0.5);
+}
+
+for (const motion of ["no-preference", "reduce"] as const) {
+  test(`waiting for the stream shows the turning ring alone, said once, with the bar hidden (motion: ${motion})`, async ({ page }) => {
+    test.setTimeout(45_000);
+    await page.emulateMedia({ reducedMotion: motion });
+    const release = await holdSegment(page);
+    await page.goto(stream);
+    await startPlaying(page);
+    // The pointer rests on the timeline, as after a seek: the wait hides the bar all the same.
+    const size = page.viewportSize() ?? { width: 1280, height: 720 };
+    await page.mouse.move(size.width / 2, size.height / 3);
+    await page.getByRole("slider", { name: words["player.timeline"]() }).hover();
+
+    await expect(ring(page)).toBeVisible({ timeout: 20_000 });
+    // It is the only sign the picture is coming, so it turns even with reduced motion.
+    expect(await turning(page)).toBe(true);
+    await expect(said(page)).toHaveCount(1);
+    await expect(page.locator(".player__controls")).toBeHidden();
+    await expect(page.getByRole("button", { name: words["action.pause"](), exact: true })).toBeHidden();
+
+    // Any movement brings the bar back, so the viewer can always leave.
+    await page.mouse.move(size.width / 2 + 40, size.height / 3 + 40);
+    await expect(page.locator(".player-top").getByRole("link")).toBeVisible();
+
+    release();
+    await expect(ring(page)).toHaveCount(0, { timeout: 15_000 });
+    await expect(said(page)).toHaveCount(0);
+    await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(7);
+  });
+}
+
+test("a control the keyboard is on keeps focus and the bar while the stream waits, and works after", async ({ page }) => {
+  test.setTimeout(45_000);
+  const release = await holdSegment(page);
+  await page.goto(stream);
+  await startPlaying(page);
+  const pause = page.getByRole("button", { name: words["action.pause"](), exact: true });
+  // The bar hides by itself after a few seconds; movement over the picture brings it back to be reached.
+  const size = page.viewportSize() ?? { width: 1280, height: 720 };
+  await page.mouse.move(size.width / 2, size.height / 3);
+  await expect(pause).toBeVisible();
+  await pause.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(pause).toBeFocused();
+
+  await expect(ring(page)).toBeVisible({ timeout: 20_000 });
+  await expect(pause).toBeFocused();
+  await expect(pause).toBeVisible();
+
+  release();
+  await expect(ring(page)).toHaveCount(0, { timeout: 15_000 });
+  await expect(pause).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: words["action.play"](), exact: true })).toBeFocused();
+});
