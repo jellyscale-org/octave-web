@@ -394,3 +394,35 @@ test("a failed refresh with no tracks already shown says so in their place", asy
   await page.getByRole("link", { name: harbourCard }).click();
   await expect(page.getByRole("alert")).toHaveText("Couldn’t load audio and subtitles.");
 });
+
+test("a title with nothing known whose details don't come takes the whole screen, with Try again first and Back", async ({ page }) => {
+  await seedSignIn(page, page.request);
+  await page.route("**/api/v1/titles/**", (route: Route) => route.abort());
+  await page.goto(`${fakeServerAddress}#/title/film-rooms`);
+
+  await expect(page.getByRole("heading", { level: 1, name: "Couldn’t load this title." })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("Try again in a moment.");
+  const tryAgain = page.getByRole("button", { name: "Try again" });
+  await expect(tryAgain).toBeFocused();
+  await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
+  const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+  expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+
+  // Try again waits, keeping focus, until the answer draws the page.
+  await page.unroute("**/api/v1/titles/**");
+  const release = await holdTitles(page);
+  await page.keyboard.press("Enter");
+  await expect(tryAgain).toHaveAttribute("aria-disabled", "true");
+  await expect(tryAgain).toBeFocused();
+  await expect(page.getByRole("status")).toHaveText("Loading…");
+  release();
+  await expect(page.getByRole("heading", { level: 1, name: "12 Rooms" })).toBeVisible();
+});
+
+test("Back on the whole-screen title error leads Home when the title was the first page opened", async ({ page }) => {
+  await seedSignIn(page, page.request);
+  await page.route("**/api/v1/titles/**", (route: Route) => route.abort());
+  await page.goto(`${fakeServerAddress}#/title/film-rooms`);
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(`${fakeServerAddress}#/`);
+});
