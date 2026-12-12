@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
 import { breakpoints } from "../breakpoints.generated.ts";
 import { words } from "../words.ts";
+import { holdCuesAbove, stylesMoveCaptions } from "./cuesAbove.ts";
 import { IconButton } from "./IconButton.tsx";
 
 interface TabPlace {
@@ -60,12 +61,15 @@ function useClearOfTitle(panel: RefObject<HTMLElement | null>, active: boolean):
 }
 
 // While a menu is open the captions rise above it as they rise above the bar, so a subtitle choice can be seen
-// at once (player.css).
+// at once: by the page's styles where they reach (player.css), else by moving the cues themselves (cuesAbove.ts).
 function useCaptionsAbove(panel: RefObject<HTMLElement | null>, active: boolean, raise: number | undefined) {
   useLayoutEffect(() => {
     const menu = panel.current;
     const player = menu?.closest<HTMLElement>(".player");
     if (!menu || !player || !active) return;
+    const video = player.querySelector("video");
+    const gap = parseFloat(getComputedStyle(menu).getPropertyValue("--sys-space-s")) || 0;
+    if (video && !stylesMoveCaptions()) return holdCuesAbove(video, menu, gap);
     const place = () => player.style.setProperty("--menu-lift", `${player.clientHeight - menu.getBoundingClientRect().top}px`);
     place();
     const observer = new ResizeObserver(place);
