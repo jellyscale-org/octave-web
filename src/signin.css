@@ -107,10 +107,6 @@
   padding-block-start: clamp(6rem, 22vh, 13.75rem);
 }
 
-.signed-out__main:focus-visible {
-  outline: none;
-}
-
 /* A page heading on the web: 32 to 48 SemiBold, with the window, in steps whose lines are whole pixels. */
 .signed-out__title {
   color: var(--sys-color-text-display);
