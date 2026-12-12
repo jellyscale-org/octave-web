@@ -475,6 +475,7 @@ export const words = {
   "error.loadMoreShows": () => `Couldn’t load more shows.`,
   "error.loadContinue": () => `Couldn’t load Continue watching.`,
   "error.loadEpisodes": () => `Couldn’t load this season’s episodes.`,
+  "error.serverUnreachable": () => `It may be off, or this device may be offline. Octave will try again in 15 seconds.`,
   "toast.markedWatched": () => `Marked as watched.`,
   "toast.markedNotWatched": () => `Marked as not watched.`,
   "toast.removedFromContinue": () => `Removed from Continue watching. Your place is kept.`,

@@ -59,11 +59,12 @@ export function noticeWords(notice: SessionNotice): NoticeWords {
 }
 
 // The whole screen after sign-in that can't reach the server: for one that doesn't answer, the address this page came
-// from, what may be wrong and that Octave keeps trying; otherwise the reason's own words, as the sign-in page says them.
+// from, then what may be wrong and when Octave tries again; otherwise the reason's own words, as the sign-in page says
+// them.
 export function unreachableWords(notice: SessionNotice): NoticeWords {
   if (notice.kind !== "no-answer") return noticeWords(notice);
   return {
     title: words["reason.octave.no-answer.title"]({ serverNamed: "address", serverName: "", address: window.location.host }),
-    body: words["reason.octave.no-answer.body"](),
+    body: words["error.serverUnreachable"](),
   };
 }

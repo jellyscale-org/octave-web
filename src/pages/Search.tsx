@@ -71,7 +71,7 @@ export function Search() {
   return (
     <div className="search">
       <div className="browse__head">
-        <h1 className="browse__heading" tabIndex={-1} ref={heading}>{words["nav.search"]()}</h1>
+        <h1 className="page-heading" tabIndex={-1} ref={heading}>{words["nav.search"]()}</h1>
         {showResults && shown.length > 0 && <p className="browse__count">{words["filter.titleCount"]({ count: shown.length })}</p>}
       </div>
       {showResults && <ResultAnnouncement count={shown.length} query={state.query} />}

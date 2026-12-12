@@ -68,6 +68,48 @@
       "property": "inset-block-end",
       "value": "-5vw",
       "reason": "Drawn shape: the faint wordmark runs past the window's foot by a share of its width, as the design draws it."
+    },
+    {
+      "path": "src/signin.css",
+      "property": "margin-block",
+      "value": "21px",
+      "reason": "The whole-screen error's wordmark sits in a 64 px band, as the reference board draws it; the band is the web header's, so it awaits a decision on the header's own size."
+    },
+    {
+      "path": "src/signin.css",
+      "property": "margin-block-start",
+      "value": "clamp(64px, 18vh, 156px)",
+      "reason": "The whole-screen error's place under its wordmark: the reference board measures it from the header band, and no relationship in the table names it."
+    },
+    {
+      "path": "src/signin.css",
+      "property": "margin-block-end",
+      "value": "24px",
+      "reason": "The reference board's gap from the alert icon to the heading, the same at both widths, which the app's steps cannot express."
+    },
+    {
+      "path": "src/signin.css",
+      "property": "margin-block-end",
+      "value": "16px",
+      "reason": "The reference board's gap from the heading to its line, the same at both widths, which the app's steps cannot express."
+    },
+    {
+      "path": "src/signin.css",
+      "property": "gap",
+      "value": "12px",
+      "reason": "The design's gap between two web buttons (components.md, Buttons), which the app's steps cannot express."
+    },
+    {
+      "path": "src/signin.css",
+      "property": "margin-block-start",
+      "value": "32px",
+      "reason": "The reference board's gap above the ways forward, the same at both widths, which the app's steps cannot express."
+    },
+    {
+      "path": "src/signin.css",
+      "property": "padding-inline",
+      "value": "28px",
+      "reason": "The design's side padding inside a web button (components.md, Buttons), a size rather than a gap."
     }
   ]
 }
