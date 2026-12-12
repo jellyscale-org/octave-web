@@ -51,10 +51,12 @@ export function PlayerControls(props: ControlsProps) {
   const { state, controls, menu, onMenu } = props;
   const close = () => onMenu(undefined);
   const ends = useEndsAt(state.duration, state.time);
-  const menuButton = (name: PlayerMenu, icon: string, label: string) => (
+  const menuButton = (name: PlayerMenu, icon: string, label: string, keyed?: { tip: string; description: string }) => (
     <IconButton
       icon={icon}
       label={label}
+      tipLabel={keyed?.tip}
+      description={keyed?.description}
       expanded={menu === name}
       popup
       onPress={() => onMenu(menu === name ? undefined : name)}
@@ -65,9 +67,10 @@ export function PlayerControls(props: ControlsProps) {
     : ends && <span className="timeline__ends">{words["player.endsAt"]({ time: ends })}</span>;
   // A choice needs a subtitle to turn on, or a second sound; without one the button would offer nothing.
   const offersTracks = props.tracks.subtitles.length > 0 || props.tracks.audio.length > 1;
-  const tracksLabel = props.singleKeys
-    ? `${words["action.subtitlesAndAudio"]()}. ${words["player.toggleSubtitlesKey"]()}`
-    : words["action.subtitlesAndAudio"]();
+  // With single keys on, the tooltip shows the C key and the spoken description says what it does.
+  const tracksKey = props.singleKeys
+    ? { tip: words["player.tracksTip"](), description: words["player.toggleSubtitlesKey"]() }
+    : undefined;
 
   return (
     <>
@@ -121,7 +124,7 @@ export function PlayerControls(props: ControlsProps) {
             </div>
             <span className="player-row__spacer" aria-hidden="true" />
             <div className="player-row__group">
-              {offersTracks && menuButton("tracks", "subtitles-and-audio", tracksLabel)}
+              {offersTracks && menuButton("tracks", "subtitles-and-audio", words["action.subtitlesAndAudio"](), tracksKey)}
               {offersTracks && menu === "tracks" && <TracksMenu tracks={props.tracks} onSubtitles={props.onSubtitles} onAudio={props.onAudio} onClose={close} />}
               {props.onNext && (
                 <IconButton

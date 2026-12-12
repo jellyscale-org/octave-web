@@ -1,4 +1,4 @@
-import { useRef, useState, type MouseEvent, type PointerEvent, type Ref, type RefObject } from "react";
+import { useId, useRef, useState, type MouseEvent, type PointerEvent, type Ref, type RefObject } from "react";
 import { Link } from "react-router";
 import { keepInside } from "./keepInside.ts";
 
@@ -81,10 +81,13 @@ function useTip() {
 }
 
 // A quiet icon alone, named, with its name in a tooltip for the pointer, the keyboard and a long touch press.
-// One that opens a menu opens it with Down too, as with Enter and Space.
-export function IconButton({ icon, label, onPress, pressed, expanded, popup, className, ref }: {
+// One that opens a menu opens it with Down too, as with Enter and Space. A tooltip may say more than the name, such
+// as its key, and a description says what the key does.
+export function IconButton({ icon, label, tipLabel, description, onPress, pressed, expanded, popup, className, ref }: {
   icon: string;
   label: string;
+  tipLabel?: string;
+  description?: string;
   onPress: () => void;
   pressed?: boolean;
   expanded?: boolean;
@@ -93,6 +96,7 @@ export function IconButton({ icon, label, onPress, pressed, expanded, popup, cla
   ref?: Ref<HTMLButtonElement>;
 }) {
   const { tip, shown, handlers, clickThrough } = useTip();
+  const describedBy = useId();
   const classes = ["player-icon", className ?? ""].filter(Boolean).join(" ");
   return (
     <button
@@ -100,6 +104,7 @@ export function IconButton({ icon, label, onPress, pressed, expanded, popup, cla
       className={classes}
       type="button"
       aria-label={label}
+      aria-describedby={description === undefined ? undefined : describedBy}
       aria-pressed={pressed}
       aria-expanded={expanded}
       aria-haspopup={popup ? "dialog" : undefined}
@@ -115,7 +120,8 @@ export function IconButton({ icon, label, onPress, pressed, expanded, popup, cla
         onPress();
       }}
     >
-      <Face icon={icon} label={label} tip={tip} />
+      <Face icon={icon} label={tipLabel ?? label} tip={tip} />
+      {description !== undefined && <span id={describedBy} hidden>{description}</span>}
     </button>
   );
 }

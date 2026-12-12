@@ -112,8 +112,12 @@ test("a converted stream plays, seeks and switches audio and subtitles without p
   await page.getByRole("slider", { name: words["player.timeline"]() }).fill("5");
   await expect.poll(() => currentTime(page)).toBeGreaterThanOrEqual(5);
 
-  const tracksButton = page.getByRole("button", { name: words["action.subtitlesAndAudio"]() });
+  const tracksButton = page.getByRole("button", { name: words["action.subtitlesAndAudio"](), exact: true });
   const menu = page.getByRole("menu", { name: words["heading.subtitlesAndAudio"]() });
+  // Its tooltip carries its key; the spoken name keeps the words and says what the key does.
+  await expect(tracksButton).toHaveAccessibleDescription(words["player.toggleSubtitlesKey"]());
+  await tracksButton.focus();
+  await expect(tracksButton.getByText(words["player.tracksTip"](), { exact: true })).toBeVisible();
   const french = menu.getByRole("group", { name: words["heading.audio"]() }).getByRole("menuitemradio", { name: "French" });
   await tracksButton.click();
   await expect(menu.getByRole("menuitemradio", { name: words["tracks.off"]() })).toBeFocused();
@@ -492,7 +496,7 @@ async function controlNames(page: Page): Promise<string[]> {
     words["action.skipForward"]({ count: 10 }),
     words["action.mute"](),
     ...(volume > 0 ? [words["player.volume"]()] : []),
-    `${words["action.subtitlesAndAudio"]()}. ${words["player.toggleSubtitlesKey"]()}`,
+    words["action.subtitlesAndAudio"](),
     words["action.howItPlays"](),
     ...(pip > 0 ? [words["action.pictureInPicture"]()] : []),
     words["action.fullScreen"](),
