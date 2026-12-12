@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds Octave Web from a tag into one archive: the built files under site/, and under headers
-# what to send with every reply outside /api. The same tag gives the same bytes.
+# Builds Octave Web from a tag into one archive: the built files under site/, the headers to
+# send outside /api, and the browser floor resolved from the tag's date. The same tag gives the same bytes.
 # Usage: release/build.sh TAG OUT_DIR
 set -euo pipefail
 
@@ -31,6 +31,8 @@ fi
 (
   cd "$app"
   export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+  # The archived checkout has no git history; its floor belongs to the tag's commit.
+  export SOURCE_DATE_EPOCH="$commit_time"
   corepack pnpm install --frozen-lockfile
   # A plain build: VITE_SAMPLE_DATA unset leaves out the sample data and test films.
   env -u VITE_SAMPLE_DATA corepack pnpm build
@@ -46,6 +48,10 @@ fi
 stage="$work/octave-web"
 mkdir -p "$stage"
 cp -R "$site" "$stage/site"
+(
+  cd "$app"
+  SOURCE_DATE_EPOCH="$commit_time" node tools/emit-browser-floor.mjs "$stage/browsers.json"
+)
 (
   cd "$app"
   node --input-type=module -e '

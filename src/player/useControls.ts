@@ -32,6 +32,12 @@ interface SafariVideo extends HTMLVideoElement {
   webkitEnterFullscreen?: () => void;
 }
 
+// Picture in picture belongs only to browsers that report it.
+function canPictureInPicture(): boolean {
+  if (document.pictureInPictureEnabled) return true;
+  return false;
+}
+
 // skipSeconds is the viewer's stored skip step; length is the film's, in seconds, 0 while unknown.
 export function useControls(video: HTMLVideoElement | null, container: HTMLElement | null, skipSeconds: number, length: number): Controls {
   const [fullScreen, setFullScreen] = useState(false);
@@ -58,7 +64,7 @@ export function useControls(video: HTMLVideoElement | null, container: HTMLEleme
   return useMemo<Controls>(() => ({
     fullScreen,
     pictureInPicture,
-    hasPictureInPicture: document.pictureInPictureEnabled === true,
+    hasPictureInPicture: canPictureInPicture(),
     skipSeconds,
     playPause: () => {
       // Before the engine gives the element its source, play() would leave it stuck at the start.

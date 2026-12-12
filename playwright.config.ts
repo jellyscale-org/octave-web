@@ -20,5 +20,8 @@ export default defineConfig({
   projects: [
     { name: "chrome", use: { ...devices["Desktop Chrome"], channel: "chrome" } },
     { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+    // WebKit stands in for Safari here; a phone or macOS Safari run is still unproven.
+    { name: "safari", testMatch: "**/browser-floor.spec.ts", use: { ...devices["Desktop Safari"] } },
+    { name: "edge", testMatch: "**/browser-floor.spec.ts", use: { ...devices["Desktop Edge"], channel: "msedge" } },
   ],
 });

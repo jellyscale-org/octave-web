@@ -40,7 +40,9 @@ You need Node 24, the pnpm version `package.json` pins (`corepack enable` provid
 
 ## A release
 
-`release/build.sh TAG OUT_DIR` builds the tag's committed files, with no sample data, test films or probe page, into `octave-web-TAG.tar.gz` and its `.sha256`. Building the same tag again gives the same digest. Pushing a `web-v*` tag runs it in `.github/workflows/web-release.yml`, attaches both to the tag's release, and publishes `ghcr.io/jellyscale-org/octave-web:VERSION` for linux/amd64 and linux/arm64, built by `release/Dockerfile` from that same archive; `web-v0.1.0` gives `ghcr.io/jellyscale-org/octave-web:0.1.0`. There is no `latest`: name the version you deploy. A pull request that changes the release builds the archive and the image and publishes nothing. The archive holds `octave-web/site/`, the files to serve, and `octave-web/headers`, the `Name: value` headers to send with every reply outside `/api`.
+`release/build.sh TAG OUT_DIR` builds the tag's committed files, with no sample data, test films or probe page, into `octave-web-TAG.tar.gz` and its `.sha256`. Building the same tag again gives the same digest. The archive also holds `octave-web/browsers.json`: the floor query and the exact minimum Chrome, Firefox, Safari and Edge versions it resolved from that tag's date. A build fails when shipped code uses an API outside that floor.
+
+Pushing a `web-v*` tag runs it in `.github/workflows/web-release.yml`, attaches both to the tag's release, and publishes `ghcr.io/jellyscale-org/octave-web:VERSION` for linux/amd64 and linux/arm64, built by `release/Dockerfile` from that same archive; `web-v0.1.0` gives `ghcr.io/jellyscale-org/octave-web:0.1.0`. There is no `latest`: name the version you deploy. A pull request that changes the release builds the archive and the image and publishes nothing. The archive holds `octave-web/site/`, the files to serve, and `octave-web/headers`, the `Name: value` headers to send with every reply outside `/api`.
 
 To serve it on jellyscale's host name, as jellyscale's operating notes allow:
 
