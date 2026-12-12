@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { wordsInFont } from "./ready.ts";
 import { appAddress } from "./servers.ts";
 
 // Home's lead in its stacked form: a window under 600 px wide, or taller than wide. A title's own page keeps one stage
@@ -19,6 +20,8 @@ test("in a narrow window a poster arriving moves nothing: its place is set by th
   // The held poster stops the page's load event until it is released.
   await page.goto(posterFilm, { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { level: 1, name: "Paper Lanterns" })).toBeVisible();
+  // The words hold their places in their own font; the picture is what is still on its way.
+  await wordsInFont(page);
   const before = await page.evaluate(() => ({
     heading: document.querySelector("h1")?.getBoundingClientRect().top,
     play: document.querySelector(".play-button")?.getBoundingClientRect().top,

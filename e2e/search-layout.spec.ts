@@ -64,6 +64,10 @@ for (const size of [
     const heading = page.getByRole("heading", { level: 1, name: "Search" });
     await heading.focus();
     await expect(heading).toBeFocused();
+    // The results are the last stops the walk reaches; before the grid draws its cards, a press of Tab would run off
+    // the page and leave nothing focused.
+    const results = page.getByRole("link", { name: /^Winter Crossing, 2019/ });
+    await expect(results).toBeVisible();
 
     const reached: string[] = [];
     const firstResult = "Winter Crossing, 2019";
@@ -77,7 +81,11 @@ for (const size of [
         const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
         return inside && hit !== null && (element.contains(hit) || hit.contains(element));
       })).toBe(true);
-      if (reached.at(-1) === "Films") await page.keyboard.press("Space");
+      if (reached.at(-1) !== "Films") continue;
+      await page.keyboard.press("Space");
+      // The filter redraws the results; the next stop is a card only once they are drawn again.
+      await expect(results).toBeVisible();
+      await expect(page).toHaveURL(/\?q=winter/);
     }
     expect(reached).toEqual(["Films and shows", "Films", "Shows", "Not watched yet", firstResult].map((name) => expect.stringContaining(name)));
     await expect(page.getByRole("button", { name: "Films", exact: true })).toHaveAttribute("aria-pressed", "true");

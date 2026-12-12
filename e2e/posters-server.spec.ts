@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { wordsInFont } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { recordRequests, seedSignIn } from "./signIn.ts";
 
@@ -232,6 +233,10 @@ test.describe("a title's stage in a wide window", () => {
     });
     await open(page, `#/title/${harbour}`);
     await expect(page.getByRole("heading", { level: 1, name: "The Harbour" })).toBeAttached();
+    // Only what arrives after the words are drawn in their own font counts as movement; until then, the fallback's
+    // metrics may have wrapped a line of them.
+    await wordsInFont(page);
+    await page.evaluate(() => (window as unknown as { headingPlaces: Set<number> }).headingPlaces.clear());
     await page.waitForTimeout(300);
     release();
     await expect(page.locator(".card-choices")).toBeVisible();
