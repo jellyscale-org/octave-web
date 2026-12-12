@@ -1,4 +1,4 @@
-/* Signing in, and "Is this your own device?": one narrow column under the wordmark at every width. */
+/* Signing in: signed out, and "Is this your own device?" under the wordmark. */
 
 /* The heading, its introduction and each group after them: one group to the next. */
 .sign-in__main {
@@ -92,4 +92,78 @@
   inline-size: auto;
   justify-self: start;
   padding-inline: 0;
+}
+
+/* ---------- Signed out ---------- */
+
+/* "Sign in" on the neutral ground at the page's leading edge; the faint wordmark sits below the words. The page ends
+   with its words, so the wordmark knows where they stop. */
+.signed-out {
+  padding: 0 var(--page-edge) var(--sys-space-2xl);
+}
+
+.signed-out__main {
+  max-inline-size: 35rem;
+  padding-block-start: clamp(6rem, 22vh, 13.75rem);
+}
+
+.signed-out__main:focus-visible {
+  outline: none;
+}
+
+/* A page heading on the web: 32 to 48 SemiBold, with the window, in steps whose lines are whole pixels. */
+.signed-out__title {
+  color: var(--sys-color-text-display);
+  font-family: var(--sys-type-heading-font-family);
+  font-size: 2rem;
+  font-weight: var(--sys-type-label-font-weight);
+  line-height: 2.25rem;
+  letter-spacing: var(--sys-type-heading-letter-spacing);
+}
+
+@media (min-width: @breakpoint-rem(ref.breakpoint.width.browse-vertical-min)) {
+  .signed-out__title {
+    font-size: 2.5rem;
+    line-height: 2.75rem;
+  }
+}
+
+@media (min-width: @breakpoint-rem(ref.breakpoint.width.page-roomy-min)) {
+  .signed-out__title {
+    font-size: 3rem;
+    line-height: 3.25rem;
+  }
+}
+
+/* The server's address, which stands for its name: the server gives none. */
+.signed-out__address {
+  margin-block-start: var(--sys-space-s);
+  color: var(--sys-color-text-secondary);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.signed-out__next {
+  margin-block-start: var(--sys-space-l);
+  font-family: var(--sys-type-body-font-family);
+  font-size: var(--sys-type-body-font-size);
+  line-height: var(--sys-type-body-line-height);
+}
+
+.signed-out__notes {
+  margin-block-start: var(--sys-space-l);
+}
+
+/* The web's general button: 48 tall, at least 160 wide, 15 SemiBold. */
+.signed-out__button {
+  min-block-size: 3rem;
+  min-inline-size: 10rem;
+  margin-block-start: calc(var(--sys-space-m) * 2);
+  padding-inline: calc(var(--sys-space-l) + var(--sys-space-xs));
+  font-size: 0.9375rem;
+}
+
+.signed-out__button[aria-disabled="true"] {
+  cursor: progress;
 }

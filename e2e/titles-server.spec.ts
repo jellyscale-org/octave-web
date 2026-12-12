@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { createHash } from "node:crypto";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
-import { addPersonButton, recordRequests, seedSignIn } from "./signIn.ts";
+import { signInButton, recordRequests, seedSignIn } from "./signIn.ts";
 
 // A release build signed in to the local fake of jellyscale, which answers getTitle with the contract's examples
 // and invented titles for what the examples don't show: several versions, versions not ready, episodes spanning
@@ -281,11 +281,11 @@ test("after signing out, a title opened before never shows from memory", async (
   await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Sign out", exact: true }).click();
   const rooms = page.getByRole("heading", { level: 1, name: "12 Rooms" });
-  await expect(addPersonButton(page)).toBeVisible();
+  await expect(signInButton(page)).toBeVisible();
   await expect(rooms).toHaveCount(0);
   // Back leads to the page before the title, still signed out, with nothing of the title kept.
   await page.goBack();
-  await expect(addPersonButton(page)).toBeVisible();
+  await expect(signInButton(page)).toBeVisible();
   await expect(rooms).toHaveCount(0);
   await expect(page.getByText("Director’s cut")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "12 Rooms, 2004, no picture", exact: true })).toHaveCount(0);

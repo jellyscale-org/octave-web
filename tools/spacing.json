@@ -22,6 +22,12 @@
       "reason": "The question's place under the wordmark: no relationship in the table names it, so it awaits a decision."
     },
     {
+      "path": "src/signin.css",
+      "property": "padding-block-start",
+      "value": "clamp(6rem, 22vh, 13.75rem)",
+      "reason": "The signed-out words' place down the window, as the design draws it: a share of the window's height, between 96 and 220."
+    },
+    {
       "path": "src/who.css",
       "property": "padding",
       "value": "2px",

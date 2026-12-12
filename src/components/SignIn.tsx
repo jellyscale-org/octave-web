@@ -6,7 +6,7 @@ import { noticeWords } from "../signIn/noticeWords.ts";
 import { checkAfterRestore, hideForCache, tryAgain, useSession, type SessionState } from "../signIn/session.ts";
 import { words } from "../words.ts";
 import { DeviceQuestion } from "./DeviceQuestion.tsx";
-import { NobodyWatching } from "./NobodyWatching.tsx";
+import { SignedOut } from "./SignedOut.tsx";
 
 // The browser's back-forward cache keeps a picture of the page: it is cleared before, and checked with the server after.
 function useCheckOnRestore() {
@@ -67,5 +67,5 @@ export function SignInGate({ children }: { children: ReactNode }) {
   if (session.status === "checking") return <Frame />;
   if (session.status === "unreachable") return <CantCheck session={session} />;
   if (approving) return session.status === "finishing" ? <Frame /> : children;
-  return <NobodyWatching session={session} />;
+  return <SignedOut session={session} />;
 }
