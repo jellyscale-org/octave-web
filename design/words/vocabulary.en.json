@@ -516,6 +516,8 @@
     "error.loadMoreShows": "Couldn’t load more shows.",
     "error.loadContinue": "Couldn’t load Continue watching.",
     "error.loadEpisodes": "Couldn’t load this season’s episodes.",
+    "error.loadTitle": "Couldn’t load this title.",
+    "error.loadTracks": "Couldn’t load audio and subtitles.",
 
     "toast.markedWatched": "Marked as watched.",
     "toast.markedNotWatched": "Marked as not watched.",

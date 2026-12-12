@@ -467,3 +467,51 @@ a.episode-row__play:hover {
   font-size: 0.9375rem;
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- While the page loads, and a part that failed ---------- */
+
+/* Placeholders in the size and place of what they stand for: the title's line, the Play pill, the season tabs and
+   the episode rows (States.tsx). They hold their room from the start and are seen once the wait has passed. */
+.title-page:not([data-waited]) .placeholder {
+  visibility: hidden;
+}
+
+.placeholder--name {
+  inline-size: min(100%, 32rem);
+  block-size: clamp(3.25rem, 8vw, 7.5rem);
+  border-radius: var(--ref-radius-small);
+}
+
+.placeholder--play {
+  inline-size: 240px;
+  block-size: 64px;
+  border-radius: var(--ref-radius-full);
+}
+
+/* A tab's words, in the middle of the tab's own height. */
+.seasons__tab--waiting {
+  display: flex;
+  align-items: center;
+}
+
+.placeholder--tab {
+  inline-size: 5.5rem;
+  block-size: 1rem;
+  border-radius: var(--ref-radius-small);
+}
+
+.placeholder--episode {
+  inline-size: 100%;
+  block-size: 40px;
+  margin-block: var(--sys-space-xs);
+  border-radius: var(--ref-radius-row);
+}
+
+/* Audio and Subtitles that didn't load: their line and Try again in their place. */
+.title-page .card-choices__problem {
+  margin-block-start: var(--sys-space-m);
+}
+
+.title-page .title-card__actions > .browse__state {
+  margin-block: 0;
+}

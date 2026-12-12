@@ -449,3 +449,10 @@
     inline-size: 64px;
   }
 }
+
+/* ---------- Waiting for the picture ---------- */
+
+/* The ring dims the picture under it (States.tsx), and sits under the controls when something holds them. */
+.player .buffering {
+  background: rgb(0 0 0 / 40%);
+}

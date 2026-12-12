@@ -46,6 +46,17 @@ function listedArt(entry: Listed): DisplayTitle["art"] {
   return { ...(poster === undefined ? {} : { poster }), ...(wide === undefined ? {} : { wide }) };
 }
 
+// What a card told, noted as the viewer opens it, so its title's page shows that at once while the rest loads.
+const keptCards = keptAnswers<DisplayTitle>(100);
+
+export function noteCard(title: DisplayTitle): void {
+  keptCards.keep(title.id, title, answersEra());
+}
+
+export function knownCard(id: string): DisplayTitle | undefined {
+  return listsFromServer ? keptCards.kept(id) : undefined;
+}
+
 // The list tells a name, a year, a film's label and its pictures; everything else waits for the title's own page.
 export function displayed(entry: Listed, kind: DisplayTitle["kind"]): DisplayTitle {
   const label = cleanName(entry.label ?? "") || undefined;
