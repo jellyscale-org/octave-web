@@ -193,17 +193,13 @@
   }
 }
 
-/* ---------- More contrast: secondary words become primary, and the sheet's scrim is 94% ---------- */
+/* ---------- More contrast: secondary words become primary ---------- */
 
+/* The sheet's scrim stays at 50%: no words sit on it, as the sheet is opaque, and a darker one would hide the
+   caption that rises above the sheet so a choice can be seen. */
 @media (prefers-contrast: more) {
   .player-choices__heading,
   .player-tracks__note {
     color: var(--sys-color-player-text-primary);
-  }
-}
-
-@media (prefers-contrast: more) and (max-width: @breakpoint(ref.breakpoint.width.menu-sheet-max)) {
-  .player-scrim--menu {
-    background: rgb(0 0 0 / 94%);
   }
 }
