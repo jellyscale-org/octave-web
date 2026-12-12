@@ -1,13 +1,14 @@
 /* Subtitles and audio: a two-column menu above its button, and a bottom sheet with both lists stacked under 600 px. */
 
-/* Beside its button the menu has no scrim, so the bar and the picture stay in view; Close, the head and the handle
+/* Above its button, beside the title, the menu has no scrim, so the bar and the picture stay in view; Close, the head and the handle
    are the sheet's alone. */
 .player-menu {
   position: absolute;
   z-index: 3;
-  inset-block-end: calc(100% + var(--sys-space-s));
-  inset-inline-end: var(--panel-pad-end);
-  max-inline-size: calc(100% - var(--panel-pad-start) - var(--panel-pad-end));
+  /* Its foot level with the title row's: the timeline's top reaches into that row by the difference of the two steps. */
+  inset-block-end: calc(100% + var(--sys-space-s) - var(--sys-space-m));
+  inset-inline-end: 0;
+  max-inline-size: 100%;
   max-block-size: calc(100dvh - var(--panel-block-size, 0px) - var(--sys-space-m) * 2);
   overflow: auto;
   overscroll-behavior: contain;
@@ -154,7 +155,6 @@
 
   .player-choices__heading {
     padding: 0 0 var(--ref-space-6);
-    font-size: 0.9375rem;
   }
 
   .player-choice {

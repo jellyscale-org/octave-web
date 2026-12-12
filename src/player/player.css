@@ -357,6 +357,11 @@
   text-overflow: ellipsis;
 }
 
+/* The timeline and the row of buttons: Subtitles and audio hangs from their top, beside the title. */
+.player-panel__foot {
+  position: relative;
+}
+
 /* ---------- One row of icon buttons under the times ---------- */
 
 .player-row {
