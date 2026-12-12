@@ -537,6 +537,40 @@ test.describe("on a touch screen", () => {
     await expect(page.getByRole("button", { name: words["action.unmute"](), exact: true })).toBeVisible();
   });
 
+  test("focus leaving a held touch hides the name, and lifting the finger presses nothing", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(film);
+    await startPlaying(page);
+    await page.keyboard.press("k");
+    await expect.poll(() => isPaused(page)).toBe(true);
+
+    const mute = page.getByRole("button", { name: words["action.mute"](), exact: true });
+    const play = page.getByRole("button", { name: words["action.play"](), exact: true });
+    const box = await mute.boundingBox();
+    if (!box) throw new Error("Mute has no box");
+    const touchPoints = [{ x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 }];
+    const session = await page.context().newCDPSession(page);
+
+    // Held until the name shows, then the keyboard moves on before the finger lifts.
+    await mute.focus();
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints });
+    await expect(mute).toHaveAttribute("data-tip", "true");
+    await play.focus();
+    await expect(mute).not.toHaveAttribute("data-tip");
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(400);
+    await expect(mute).toBeVisible();
+    await expect(page.getByRole("button", { name: words["action.unmute"](), exact: true })).toHaveCount(0);
+
+    // Focus leaves before the name is due: the name never shows afterward.
+    await mute.focus();
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints });
+    await play.focus();
+    await page.waitForTimeout(700);
+    await expect(mute).not.toHaveAttribute("data-tip");
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  });
+
   test("at 390×844 a tap at either end of the timeline reaches it", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(film);
