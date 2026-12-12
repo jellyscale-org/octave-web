@@ -92,6 +92,7 @@ const listeners = new Set<() => void>();
 function set(patch: Partial<SessionState>) {
   state = { ...state, ...patch };
   if (state.status === "signed-in") held = true;
+  retryLater();
   listeners.forEach((listener) => listener());
 }
 
@@ -142,9 +143,11 @@ function canKeepAnswer(): boolean {
   return savePreferences(loadPreferences());
 }
 
-async function verify() {
+// Asks the server whether the key this browser holds still works. A repeat ask, from the screen that can't reach it,
+// leaves that screen up while it waits.
+async function verify(from: "checking" | "unreachable" = "checking") {
   const answer = await callServer("me");
-  if (state.status !== "checking") return;
+  if (state.status !== from) return;
   if (answer.kind === "refused" && answer.refusal.reason === "not-signed-in") {
     end("ended");
     return;
@@ -160,6 +163,21 @@ async function verify() {
     return;
   }
   set({ status: "signed-in", notice: null, otherTab: false, askDevice: state.askDevice || askedAfterApproval() });
+}
+
+// While the server doesn't answer, Octave asks again by itself every 15 seconds, keeping the error's words up, so a
+// server that comes back needs no press.
+const retryDelay = 15_000;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+function retryLater() {
+  if (retryTimer !== null) clearTimeout(retryTimer);
+  retryTimer = null;
+  if (state.status !== "unreachable" || state.notice?.kind !== "no-answer") return;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    void verify("unreachable");
+  }, retryDelay);
 }
 
 // A sign-in started to approve a TV asks whose device this is after the approval's outcome, which comes back
@@ -287,6 +305,14 @@ export function tryAgain(): void {
   if (state.status !== "unreachable") return;
   set({ status: "checking", notice: null });
   void verify();
+}
+
+// Signing out while the server can't be reached: it can't answer, so the sign-in ends here at once; it is told as the
+// page goes, so its session ends too wherever the message gets through.
+export function signOutUnreachable(): void {
+  if (state.status !== "unreachable") return;
+  void callServer("signOut", { keepalive: true });
+  end("signed-out");
 }
 
 // Before the browser keeps the page in its back-forward cache: nothing of the person stays drawn.
