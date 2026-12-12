@@ -207,6 +207,93 @@ test("a stream with one sound offers subtitles alone", async ({ page }) => {
   await expect(menu.getByRole("group", { name: words["heading.audio"]() })).toHaveCount(0);
 });
 
+// Answers every request for `path` only once `release` is called.
+async function holdBack(page: Page, path: string): Promise<() => void> {
+  let release = () => undefined as void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(path, async (route) => {
+    await held;
+    await route.continue();
+  });
+  return release;
+}
+
+test("a subtitle whose cues the server refuses stays unchosen, and the film, the menu and the keyboard carry on", async ({ page }) => {
+  await page.route("**/hls/subtitles-fr/cues.vtt", (route) => route.fulfill({ status: 404 }));
+  await page.goto(stream);
+  await startPlaying(page);
+  await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
+  const dialog = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
+  const subtitles = dialog.getByRole("group", { name: words["heading.subtitles"]() });
+  const french = subtitles.getByRole("menuitemradio", { name: "French" });
+  await french.click();
+
+  await expect(dialog.getByRole("status")).toHaveText(words["tracks.notLoadedOff"]({ choice: "French" }));
+  await expect(subtitles.getByRole("menuitemradio", { name: words["tracks.off"]() })).toHaveAttribute("aria-checked", "true");
+  await expect(french).toBeFocused();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  const now = await currentTime(page);
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(now + 1);
+});
+
+test("while a new subtitle is on its way, the one before keeps showing and keeps its mark", async ({ page }) => {
+  const release = await holdBack(page, "**/hls/subtitles-fr/index.m3u8");
+  await page.goto(stream);
+  await startPlaying(page);
+  await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
+  const subtitles = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() }).getByRole("group", { name: words["heading.subtitles"]() });
+  const english = subtitles.getByRole("menuitemradio", { name: "English" });
+  await english.click();
+  await expect(english).toHaveAttribute("aria-checked", "true");
+  await expect.poll(() => shownCue(page)).toContain("English subtitle");
+
+  await subtitles.getByRole("menuitemradio", { name: "French" }).click();
+  await page.waitForTimeout(2500);
+  await expect(english).toHaveAttribute("aria-checked", "true");
+  expect(await shownCue(page)).toContain("English subtitle");
+
+  release();
+  await expect(subtitles.getByRole("menuitemradio", { name: "French" })).toHaveAttribute("aria-checked", "true");
+  await expect.poll(() => shownCue(page)).toContain("Français subtitle");
+});
+
+test("a second C while a subtitle is on its way turns subtitles off again", async ({ page }) => {
+  const release = await holdBack(page, "**/hls/subtitles-en/index.m3u8");
+  await page.goto(stream);
+  await startPlaying(page);
+  await page.keyboard.press("c");
+  await page.waitForTimeout(300);
+  await page.keyboard.press("c");
+  release();
+  await page.waitForTimeout(2500);
+  expect(await shownCue(page)).toBe("");
+  await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
+  const subtitles = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() }).getByRole("group", { name: words["heading.subtitles"]() });
+  await expect(subtitles.getByRole("menuitemradio", { name: words["tracks.off"]() })).toHaveAttribute("aria-checked", "true");
+});
+
+test("after a subtitle the server refused, C turns back on the one that last played", async ({ page }) => {
+  await page.route("**/hls/subtitles-fr/**", (route) => route.fulfill({ status: 404 }));
+  await page.goto(stream);
+  await startPlaying(page);
+  await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
+  const dialog = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
+  const subtitles = dialog.getByRole("group", { name: words["heading.subtitles"]() });
+  await subtitles.getByRole("menuitemradio", { name: "English" }).click();
+  await expect.poll(() => shownCue(page)).toContain("English subtitle");
+  await subtitles.getByRole("menuitemradio", { name: "French" }).click();
+  await expect(dialog.getByRole("status")).not.toBeEmpty();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  await page.keyboard.press("c");
+  await expect.poll(() => shownCue(page)).toBe("");
+  await page.keyboard.press("c");
+  await expect.poll(() => shownCue(page)).toContain("English subtitle");
+});
+
 for (const failing of [
   { group: "audio", path: "**/hls/audio-fr/**", stays: "English", says: words["tracks.notLoadedKeep"]({ choice: "French", current: "English" }) },
   { group: "subtitles", path: "**/hls/subtitles-fr/**", stays: words["tracks.off"](), says: words["tracks.notLoadedOff"]({ choice: "French" }) },

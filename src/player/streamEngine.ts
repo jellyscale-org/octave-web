@@ -111,6 +111,7 @@ export function startStream(
       audioId: playing("audio"),
       subtitles: asSubtitleTracks(hls.subtitleTracks),
       subtitleId: playing("subtitles"),
+      pendingSubtitleId: pending.subtitles === undefined ? undefined : String(pending.subtitles.id),
       notLoaded,
     });
   };
@@ -132,20 +133,25 @@ export function startStream(
     const ready = index < 0 || index === before || (kind === "subtitles" && cues.has(index));
     if (!ready) pending[kind] = { id: index, before };
     apply(kind, index);
+    // Until the new subtitle's own cues are in, the one before keeps showing.
+    if (kind === "subtitles" && !ready) cues.show(before);
     report();
   };
 
   const arrived = (kind: TrackKind, index: number) => {
     if (pending[kind]?.id !== index) return;
     delete pending[kind];
+    if (kind === "subtitles") cues.show(index);
     report();
   };
 
-  // The choice didn't load: the track before it plays on, and the menu says so.
+  // The choice didn't load: the track before it plays on, and the menu says so. A subtitle that stops loading
+  // after it played goes off the same way.
   const refuse = (kind: TrackKind) => {
-    const choice = pending[kind];
-    if (!choice) return;
+    const choice = pending[kind] ?? { id: kind === "audio" ? hls.audioTrack : hls.subtitleTrack, before: -1 };
     delete pending[kind];
+    // Subtitles already off: nothing was chosen, so nothing is said.
+    if (choice.id < 0) return report();
     const options = kind === "audio" ? asTracks(hls.audioTracks) : asSubtitleTracks(hls.subtitleTracks);
     const label = options.find((option) => option.id === String(choice.id))?.label ?? languageName(undefined);
     notLoaded = { kind, choice: label };
@@ -168,13 +174,21 @@ export function startStream(
 
   // A refusal is final: nothing outside the link is asked for again. Only a codec the browser can't decode carries
   // the decode code; every other failure carries none.
+  // A choice's own failure is the choice's alone, even where hls.js calls it fatal and stops loading (it does so for
+  // a refused subtitle segment): the choice is refused, and loading starts again for the film. A subtitle failing
+  // after it played goes off. Only a sound that was playing is needed to play on.
   hls.on(Hls.Events.ERROR, (_event, data) => {
-    if (!refused && !data.fatal) {
-      const kind = errorKind(data.details, data.frag?.type);
-      if (kind && data.errorAction?.action !== retryRequest) refuse(kind);
+    if (refused) return fail();
+    const kind = errorKind(data.details, data.frag?.type);
+    const retrying = !data.fatal && data.errorAction?.action === retryRequest;
+    const choiceAlone = kind !== undefined && (pending[kind] !== undefined || (kind === "subtitles" && data.fatal));
+    if (choiceAlone && !retrying) {
+      refuse(kind);
+      if (data.fatal) hls.startLoad();
       return;
     }
-    if (refused || !cannotDecode.has(data.details)) return fail();
+    if (!data.fatal) return;
+    if (!cannotDecode.has(data.details)) return fail();
     fail(video.error?.code ?? decodeError);
   });
   // hls.js only notes the element's own error, so it is taken here.

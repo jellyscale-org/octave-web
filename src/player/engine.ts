@@ -42,6 +42,8 @@ export interface Tracks {
   readonly audioId?: string;
   readonly subtitles: readonly PlayerTrack[];
   readonly subtitleId?: string;
+  // A subtitle chosen whose cues have not come yet.
+  readonly pendingSubtitleId?: string;
   // The last choice that didn't load, so the menu can say so where it was made.
   readonly notLoaded?: { readonly kind: TrackKind; readonly choice: string };
 }
