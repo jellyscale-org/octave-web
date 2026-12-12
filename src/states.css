@@ -142,7 +142,8 @@
   visibility: hidden;
 }
 
-/* Try again already pressed: it waits for the answer, and the line says so. */
+/* Try again already pressed: it waits for the answer, dimmed, and keeps focus. */
 .error-line > .button[aria-disabled="true"] {
+  color: var(--sys-color-text-disabled);
   cursor: progress;
 }

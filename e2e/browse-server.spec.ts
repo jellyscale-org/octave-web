@@ -165,18 +165,24 @@ test("Try again on a later page says it is loading while it waits, and says so a
   const alert = page.getByRole("alert");
   await expect(alert).toHaveText("Couldn’t load more films.");
 
+  // The line drawn for the first failure, to tell it from the one a second failure draws.
+  await alert.locator("span:not(.icon)").evaluate((words) => words.setAttribute("data-first", ""));
   await tryAgain.focus();
   await page.keyboard.press("Enter");
-  await expect(alert).toHaveText("Loading…");
+  // The wait is heard and shown on the button, which keeps focus; the line shows no loading words.
+  await expect(page.locator(".browse__state [role='status']")).toHaveText("Loading…");
+  await expect(alert).toHaveText("Couldn’t load more films.");
   await expect(tryAgain).toHaveAttribute("aria-disabled", "true");
   await expect(tryAgain).toBeFocused();
   await page.keyboard.press("Enter");
   expect(asked).toBe(2);
 
   release();
-  await expect(alert).toHaveText("Couldn’t load more films.");
   await expect(tryAgain).not.toHaveAttribute("aria-disabled");
   await expect(tryAgain).toBeFocused();
+  // A second failure draws its line afresh, so it is announced again.
+  await expect(alert).toHaveText("Couldn’t load more films.");
+  await expect(alert.locator("[data-first]")).toHaveCount(0);
 });
 
 test("a list whose order changed is read again from its start, letters and all, on Try again", async ({ page }) => {
@@ -549,6 +555,94 @@ test("the faint wordmark shows below an empty list where it clears the words, an
 
   await page.setViewportSize({ width: 320, height: 300 });
   await expect(mark).toBeHidden();
+});
+
+// A later page's Try again answered by a refusal whose action gives another way forward.
+const changedActions = [
+  { action: "choose-another", focused: (page: Page) => page.locator(".browse__state").getByRole("link", { name: "Back" }) },
+  { action: "ask-operator", focused: (page: Page) => page.getByRole("alert") },
+];
+
+for (const { action, focused } of changedActions) {
+  test(`a later page's Try again answered with ${action} hands focus to the new way forward`, async ({ page }) => {
+    let release = () => {};
+    let asked = 0;
+    await page.route((address) => address.pathname === "/api/v1/films" && address.searchParams.has("from"), async (route) => {
+      asked += 1;
+      if (asked === 1) return refusal("unavailable", "retry", 503)(route);
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await refusal("something-new", action, 409)(route);
+    });
+    await openSignedIn(page, films);
+    await page.getByRole("grid", { name: "Films" }).locator("[data-index='0']").focus();
+    await page.keyboard.press("End");
+    const tryAgain = page.getByRole("button", { name: "Try again" });
+    await tryAgain.focus();
+    await page.keyboard.press("Enter");
+    await expect(tryAgain).toHaveAttribute("aria-disabled", "true");
+
+    release();
+    await expect(tryAgain).toHaveCount(0);
+    await expect(focused(page)).toBeFocused();
+  });
+}
+
+for (const outcome of ["loads", "fails again"]) {
+  test(`focus the viewer moves while Try again starts the list over stays where they put it when the list ${outcome}`, async ({ page }) => {
+    await page.route((address) => address.pathname === "/api/v1/films", refusal("unavailable", "retry", 503));
+    await openSignedIn(page, films);
+    const tryAgain = page.getByRole("button", { name: "Try again" });
+    await expect(tryAgain).toBeFocused();
+
+    await page.unrouteAll();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route((address) => address.pathname === "/api/v1/films", async (route) => {
+      await held;
+      if (outcome === "loads") return route.continue();
+      await refusal("unavailable", "retry", 503)(route);
+    });
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name: "Films", level: 1 })).toBeFocused();
+    const home = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home", exact: true });
+    await home.focus();
+
+    release();
+    if (outcome === "loads") await expect(page.getByRole("link", { name: "12 Rooms, 2004, no picture", exact: true })).toBeVisible();
+    else await expect(page.getByRole("alert")).toHaveText("Couldn’t load your films.");
+    await expect(home).toBeFocused();
+  });
+}
+
+test("Sign in on a list the server asks to sign in again takes this browser through the same server's sign-in and back", async ({ page }) => {
+  const sent = recordRequests(page);
+  await page.route((address) => address.pathname === "/api/v1/films", refusal("something-new", "sign-in", 409));
+  await openSignedIn(page, films);
+  const signIn = page.locator(".browse__state").getByRole("button", { name: "Sign in" });
+  await expect(signIn).toBeFocused();
+
+  await page.unrouteAll();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => sent.filter((request) => new URL(request.url).pathname === "/api/v1/sign-in/web").length).toBeGreaterThan(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Is this your own device?" })).toBeVisible();
+  await expect(page).toHaveURL(films);
+});
+
+test("the faint wordmark steps aside from the sort pill at the window's foot in a narrow window", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.route((address) => address.pathname === "/api/v1/films", refusal("unavailable", "retry", 503));
+  await openSignedIn(page, films);
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t load your films.");
+  await expect(page.getByRole("button", { name: /^Sort/ })).toBeVisible();
+  const mark = page.locator(".faint-wordmark");
+  await expect(mark).toBeHidden();
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect(mark).toBeVisible();
 });
 
 const windows = [

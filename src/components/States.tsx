@@ -34,16 +34,18 @@ interface ErrorLineProps extends ComponentProps<"div"> {
   children?: ReactNode;
   // The line, which can take focus when there is nothing to press.
   messageRef?: Ref<HTMLParagraphElement>;
+  // A new value draws the line afresh, so the same words are announced again.
+  saying?: number;
 }
 
 // A part that failed, in its own place: the alert icon, one line and its action. The rest of the page works. Only the
 // line is the alert, so its action is announced once, as it is reached.
-export function ErrorLine({ line, children, className, messageRef, ...rest }: ErrorLineProps) {
+export function ErrorLine({ line, children, className, messageRef, saying, ...rest }: ErrorLineProps) {
   return (
     <div className={className ? `error-line ${className}` : "error-line"} {...rest}>
       <p className="error-line__words" role="alert" tabIndex={-1} ref={messageRef}>
         <Icon name="alert" />
-        <span>{line}</span>
+        <span key={saying}>{line}</span>
       </p>
       {children}
     </div>
@@ -63,6 +65,18 @@ export function BufferingRing() {
   );
 }
 
+function overlaps(one: DOMRect, other: DOMRect): boolean {
+  return one.left < other.right && other.left < one.right && one.top < other.bottom && other.top < one.bottom;
+}
+
+// Below everything the page holds, and clear of its controls fixed at the window's foot.
+function clearOfWords(page: HTMLElement, mark: HTMLElement): boolean {
+  const box = mark.getBoundingClientRect();
+  if (page.getBoundingClientRect().bottom > box.top) return false;
+  const fixed = [...page.querySelectorAll<HTMLElement>("*")].filter((part) => part !== mark && getComputedStyle(part).position === "fixed");
+  return fixed.every((part) => !overlaps(part.getBoundingClientRect(), box));
+}
+
 // A screen with no title sits on the neutral ground, with the wordmark very large and faint as its only decoration.
 // It stays at the window's foot, and steps aside wherever the words above would reach it.
 export function FaintWordmark() {
@@ -73,7 +87,7 @@ export function FaintWordmark() {
     const element = mark.current;
     const page = element?.parentElement;
     if (!element || !page) return;
-    const check = () => setClear(page.getBoundingClientRect().bottom <= element.getBoundingClientRect().top);
+    const check = () => setClear(clearOfWords(page, element));
     check();
     const observer = new ResizeObserver(check);
     observer.observe(page);

@@ -57,6 +57,17 @@ test("a card opens its title's page, and See all opens the list newest first", a
   await expect(page.getByRole("button", { name: /^Sort by/ })).toBeVisible();
 });
 
+test("a row refused with choose-another says to choose another title, with no Back to the Home it is on", async ({ page }) => {
+  await page.route(isList("films"), refusal("something-new", "choose-another", 409));
+  await openHome(page);
+
+  const films = row(page, "Films");
+  await expect(films.getByRole("alert")).toHaveText("Couldn’t load films. Choose another title.");
+  await expect(films.getByRole("link", { name: "Back" })).toHaveCount(0);
+  await expect(films.getByRole("button")).toHaveCount(0);
+  await expect(row(page, "Shows").getByRole("link", { name: "Atlas 2019, no picture" })).toBeVisible();
+});
+
 test("a row that fails holds its error and Try again, and the other row works", async ({ page }) => {
   let refuse = true;
   await page.route(isList("films"), (route) => (refuse ? refusal("unavailable", "retry", 503)(route) : route.continue()));

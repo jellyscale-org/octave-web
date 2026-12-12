@@ -248,9 +248,11 @@ async function leave(tvCode: string | null): Promise<boolean> {
   return false;
 }
 
-// Only a deliberate action starts this: a press, or opening a TV's link. True once leaving.
+// Only a deliberate action starts this: a press, or opening a TV's link. True once leaving. A signed-in browser
+// whose server asks it to sign in again takes the same trip to the same server; its sign-in stays until the new one
+// replaces it.
 export async function startSignIn(tvCode: string | null = null): Promise<boolean> {
-  if (state.status !== "signed-out") return false;
+  if (state.status !== "signed-out" && state.status !== "signed-in") return false;
   set({ status: "leaving", notice: null });
   return leave(tvCode);
 }

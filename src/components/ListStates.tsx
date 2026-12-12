@@ -63,7 +63,8 @@ interface NextStep {
   control?: "try-again" | "sign-in" | "back";
 }
 
-function nextStep(problem: Problem): NextStep {
+// Home is where the viewer chooses another title, so there choose-another says so instead of offering Back.
+function nextStep(problem: Problem, onHome: boolean): NextStep {
   if (problem.status === "failed") return { control: "try-again" };
   switch (problem.action) {
     case "ask-operator":
@@ -75,7 +76,7 @@ function nextStep(problem: Problem): NextStep {
     case "sign-in":
       return { control: "sign-in" };
     case "choose-another":
-      return { control: "back" };
+      return onHome ? { sentence: words["reason.server.nothing-to-play.body"]({ kind: "other" }) } : { control: "back" };
     default:
       return { control: "try-again" };
   }
@@ -86,29 +87,53 @@ interface ListProblemProps {
   // What failed, in the screen's own words ("Couldn't load your films."), followed by the action's sentence.
   failed: string;
   onRetry: () => void;
-  // Try again was pressed and its answer hasn't come: the line says so and the button waits.
+  // Try again was pressed and its answer hasn't come: the button waits, and the wait is heard.
   retrying?: boolean;
   // In place of the grid, or after what is already shown, which stays.
   placement?: "grid" | "end";
+  // On Home itself, where Back would lead nowhere new.
+  onHome?: boolean;
+}
+
+// Each problem the server gives is said once, and again when a new one comes with the same words.
+const sayings = new WeakMap<Problem, number>();
+let said = 0;
+function sayingOf(problem: Problem): number {
+  const known = sayings.get(problem);
+  if (known !== undefined) return known;
+  said += 1;
+  sayings.set(problem, said);
+  return said;
 }
 
 // A list that failed: the alert icon, one line, and the way forward the refusal's action gives. In place of the
 // grid it takes focus only when nothing has it, so a control the viewer is on keeps it; after what is shown it
 // leaves focus where it is.
-export function ListProblem({ problem, failed, onRetry, retrying = false, placement = "grid" }: ListProblemProps) {
+export function ListProblem({ problem, failed, onRetry, retrying = false, placement = "grid", onHome = false }: ListProblemProps) {
   const message = useRef<HTMLParagraphElement>(null);
   const control = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
-  const { sentence, control: way } = nextStep(problem);
-  const line = retrying ? words["state.loading"]() : [failed, sentence].filter(Boolean).join(" ");
+  const { sentence, control: way } = nextStep(problem, onHome);
+  const line = [failed, sentence].filter(Boolean).join(" ");
   const replacesGrid = placement === "grid";
+  const shownWay = useRef(way);
 
   useEffect(() => {
     if (!replacesGrid || document.activeElement !== document.body) return;
     (control.current ?? message.current)?.focus();
   }, [replacesGrid]);
 
+  // Another answer can change the way forward, taking away the control the viewer pressed: focus goes to the new
+  // way forward, or to the line when there is none. Focus the viewer has elsewhere stays.
+  useEffect(() => {
+    if (shownWay.current === way) return;
+    shownWay.current = way;
+    if (document.activeElement !== document.body) return;
+    (control.current ?? message.current)?.focus();
+  }, [way]);
+
   return (
-    <ErrorLine className="browse__state" line={line} id={replacesGrid ? "browse-grid" : undefined} messageRef={message}>
+    <ErrorLine className="browse__state" line={line} saying={sayingOf(problem)} id={replacesGrid ? "browse-grid" : undefined} messageRef={message}>
+      <span className="visually-hidden" role="status">{retrying ? words["state.loading"]() : ""}</span>
       {way === "try-again" && (
         <button
           className="button button--secondary"

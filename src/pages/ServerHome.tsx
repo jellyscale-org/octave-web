@@ -63,7 +63,7 @@ function NewestRow({ kind, shelf, heading, onRetry }: Row) {
     return (
       <RowWithHeading id={id} heading={heading}>
         <div className="home__problem">
-          <ListProblem problem={shelf} failed={words[kind === "films" ? "error.loadFilms" : "error.loadShows"]()} onRetry={retry} placement="end" />
+          <ListProblem problem={shelf} failed={words[kind === "films" ? "error.loadFilms" : "error.loadShows"]()} onRetry={retry} placement="end" onHome />
         </div>
       </RowWithHeading>
     );
@@ -123,7 +123,7 @@ function ContinueRow({ shelf, retried, onRetry }: ContinueProps) {
     return (
       <RowWithHeading id={id} heading={heading}>
         <div className="home__problem">
-          <ListProblem problem={shelf} failed={words["error.loadContinue"]()} onRetry={onRetry} placement="end" />
+          <ListProblem problem={shelf} failed={words["error.loadContinue"]()} onRetry={onRetry} placement="end" onHome />
         </div>
       </RowWithHeading>
     );
