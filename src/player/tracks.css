@@ -20,6 +20,11 @@
   animation: player-appear var(--sys-motion-duration-enter) var(--sys-motion-easing-enter);
 }
 
+/* Where the title or the episode would be covered, the menu rises above their row. */
+.player-menu[data-raised] {
+  inset-block-end: calc(100% + var(--sys-space-s) - var(--sys-space-m) + var(--names-block-size) + var(--sys-space-s));
+}
+
 .player-menu__head {
   display: none;
 }

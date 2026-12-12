@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode, type Ref } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
 import { breakpoints } from "../breakpoints.generated.ts";
 import { words } from "../words.ts";
 import { IconButton } from "./IconButton.tsx";
@@ -35,6 +35,30 @@ function useSheet(): boolean {
   return useSyncExternalStore(subscribeToSheet, () => window.matchMedia(sheetQuery).matches);
 }
 
+// Beside its button the menu's foot is level with the title row's; where it would cover the title or the episode,
+// it rises above that row by the row's height.
+function useClearOfTitle(panel: RefObject<HTMLElement | null>, active: boolean): number | undefined {
+  const [raise, setRaise] = useState<number>();
+  useLayoutEffect(() => {
+    const menu = panel.current;
+    const names = menu?.closest(".player-panel")?.querySelector<HTMLElement>(".player-panel__names");
+    if (!menu || !names || !active) return setRaise(undefined);
+    const place = () => {
+      const box = menu.getBoundingClientRect();
+      const crowded = [...names.children].some((line) => {
+        const words = line.getBoundingClientRect();
+        return words.width > 0 && words.left < box.right && words.right > box.left;
+      });
+      setRaise(crowded ? names.offsetHeight : undefined);
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(names);
+    return () => observer.disconnect();
+  }, [panel, active]);
+  return raise;
+}
+
 // A menu's sheet head: a handle, the heading and a round Close. Beside its button the menu draws none of it, but its
 // heading still names it.
 function SheetHead({ id, label, done, onClose }: { id: string; label: string; done: Ref<HTMLButtonElement>; onClose: () => void }) {
@@ -63,6 +87,7 @@ export function Popover({ name, label, onClose, children, initialFocus }: {
   const heading = useId();
   const menu = name === "tracks";
   const sheet = useSheet();
+  const raise = useClearOfTitle(panel, menu && !sheet);
 
   useEffect(() => {
     const opener = document.activeElement;
@@ -82,6 +107,8 @@ export function Popover({ name, label, onClose, children, initialFocus }: {
         role="dialog"
         aria-labelledby={heading}
         aria-modal={menu && sheet ? true : undefined}
+        data-raised={raise === undefined ? undefined : ""}
+        style={raise === undefined ? undefined : { "--names-block-size": `${raise}px` } as CSSProperties}
         tabIndex={-1}
         data-own-arrows=""
         onKeyDown={(event) => {
