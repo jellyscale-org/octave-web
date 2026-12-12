@@ -12,6 +12,7 @@ import type { DisplayTitle } from "../data/display.ts";
 import {
   filterSearchTitles,
   lastSearchNotWatched,
+  liveSearchState,
   readSearchState,
   rememberSearchNotWatched,
   searchAddress,
@@ -67,7 +68,9 @@ export function SearchBox() {
   }, [viewer.preferences.singleKeys]);
 
   useEffect(() => {
-    if (onResults) setQuery(routeState.query);
+    // The address shows a keystroke at once; this screen can read it a draw later, so the field takes the newest one,
+    // never an older one that would take the letter just typed back.
+    if (onResults) setQuery(liveSearchState(window.location.hash).query);
   }, [onResults, routeState.query]);
 
   useEffect(() => {
@@ -87,7 +90,7 @@ export function SearchBox() {
     if (!onResults) return;
     navigate({
       pathname: "/search",
-      search: searchAddress({ ...routeState, query: next }),
+      search: searchAddress({ ...liveSearchState(window.location.hash), query: next }),
     }, { replace: true });
   }
 
@@ -99,7 +102,7 @@ export function SearchBox() {
     setActive(-1);
     navigate({
       pathname: "/search",
-      search: searchAddress({ ...filters, query: trimmed }),
+      search: searchAddress({ ...liveSearchState(window.location.hash), query: trimmed }),
     }, { replace: onResults });
   }
 

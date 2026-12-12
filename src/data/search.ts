@@ -104,6 +104,13 @@ export function readSearchState(search: string): SearchState {
   };
 }
 
+// The state the address bar holds now, which the last drawn screen can be behind: the router writes the address before
+// it draws, so a press made in between must change this state, not the one that older screen holds.
+export function liveSearchState(hash: string): SearchState {
+  const question = hash.indexOf("?");
+  return readSearchState(question < 0 ? "" : hash.slice(question));
+}
+
 export function searchAddress(state: SearchState): string {
   const params = new URLSearchParams();
   if (state.query) params.set("q", state.query);
