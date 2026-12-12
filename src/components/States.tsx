@@ -52,6 +52,30 @@ export function ErrorLine({ line, children, className, messageRef, saying, ...re
   );
 }
 
+interface WholeScreenErrorProps {
+  title: string;
+  body: string;
+  // The heading, where the screen moves focus to it.
+  headingRef?: Ref<HTMLHeadingElement>;
+  // The ways forward, the first of them the primary.
+  children: ReactNode;
+}
+
+// Nothing on the screen can work: the alert icon, what happened, what may be wrong or what Octave does next, then the
+// ways forward. Its words are read out as it appears.
+export function WholeScreenError({ title, body, headingRef, children }: WholeScreenErrorProps) {
+  return (
+    <>
+      <div className="sign-in__error" role="alert">
+        <span className="sign-in__alert"><Icon name="alert" /></span>
+        <h1 className="page-heading" tabIndex={headingRef ? -1 : undefined} ref={headingRef}>{title}</h1>
+        <p className="sign-in__address">{body}</p>
+      </div>
+      <div className="sign-in__actions">{children}</div>
+    </>
+  );
+}
+
 // The player's wait: a faint track and a turning quarter arc in the text tone, never rose, with no words on screen.
 // The wait is heard from a status that is always there, so it is announced as it starts.
 export function BufferingRing({ shown }: { shown: boolean }) {

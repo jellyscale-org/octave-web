@@ -6,10 +6,9 @@ import { unreachableWords } from "../signIn/noticeWords.ts";
 import { checkAfterRestore, hideForCache, holdRetries, signOutUnreachable, tryAgain, useSession, type SessionState } from "../signIn/session.ts";
 import { words } from "../words.ts";
 import { DeviceQuestion } from "./DeviceQuestion.tsx";
-import { Icon } from "./Icons.tsx";
 import { SignedOut } from "./SignedOut.tsx";
 import { SignOutConfirm } from "./SignOutConfirm.tsx";
-import { FaintWordmark } from "./States.tsx";
+import { FaintWordmark, WholeScreenError } from "./States.tsx";
 
 // The browser's back-forward cache keeps a picture of the page: it is cleared before, and checked with the server after.
 function useCheckOnRestore() {
@@ -58,19 +57,14 @@ function CantCheck({ session }: { session: SessionState }) {
     <Frame className="sign-in--error">
       <main className="sign-in__main sign-in__main--error" id="content">
         <FaintWordmark />
-        <div className="sign-in__error" role="alert">
-          <span className="sign-in__alert"><Icon name="alert" /></span>
-          <h1 className="page-heading">{notice.title}</h1>
-          <p className="sign-in__address">{notice.body}</p>
-        </div>
-        <div className="sign-in__actions">
+        <WholeScreenError title={notice.title} body={notice.body}>
           <button className="button button--primary" type="button" ref={button} onClick={tryAgain}>
             {words["action.tryAgain"]()}
           </button>
           <button className="button button--secondary" type="button" onClick={() => setConfirmingSignOut(true)}>
             {words["action.signOut"]()}
           </button>
-        </div>
+        </WholeScreenError>
       </main>
       {confirmingSignOut && (
         <SignOutConfirm shared={false} onCancel={() => setConfirmingSignOut(false)} onConfirm={signOutUnreachable} />

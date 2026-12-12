@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, Navigate, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import { refusalWords } from "../components/ListStates.tsx";
+import { FaintWordmark, WholeScreenError } from "../components/States.tsx";
 import { TitleColor } from "../components/useTitleColor.ts";
 import type { TitleDetails } from "../data/catalog.ts";
 import { findTitle } from "../data/home.ts";
@@ -48,6 +49,7 @@ export function TitlePage() {
   // Try again pressed here: its line and button wait for the answer.
   const retrying = failed?.id === titleId && failed.retried ? failed.problem : undefined;
   if (state.status === "loading" && retrying && card) return <TitleWaiting card={card} failure={{ problem: retrying, retrying: true, onRetry: retry }} />;
+  if (state.status === "loading" && retrying) return <TitleProblem state={retrying} retrying onRetry={retry} />;
   if (state.status === "loading") return <TitleWaiting card={card} />;
   if (state.status !== "ok") {
     const gone = state.status === "refused" && state.reason === "title-not-found";
@@ -77,11 +79,16 @@ export function TitlePage() {
 interface TitleProblemProps {
   state: Exclude<TitleState, { status: "loading" | "ok" }>;
   onRetry: () => void;
+  // Try again was pressed and its answer hasn't come: the button waits, and the wait is heard.
+  retrying?: boolean;
 }
 
-// A title that is gone says so with Back; any other problem says why, with Try again where trying again can help.
-function TitleProblem({ state, onRetry }: TitleProblemProps) {
+// A title that is gone says so with Back. Any other problem, with nothing of the title known, takes the whole screen:
+// what failed and why, then Try again where trying again can help, and Back.
+function TitleProblem({ state, onRetry, retrying = false }: TitleProblemProps) {
   const heading = useFocusOnNavigate();
+  const navigate = useNavigate();
+  const location = useLocation();
   const retryButton = useRef<HTMLButtonElement>(null);
   const reason = state.status === "refused" ? state.reason : "failed";
   const action = state.status === "refused" ? state.action : "retry";
@@ -103,16 +110,26 @@ function TitleProblem({ state, onRetry }: TitleProblemProps) {
       </>
     );
   }
-  const { title, body } = refusalWords(reason, action);
+  // Back goes where the viewer came from, or Home when this page was the first.
+  const back = () => (location.key === "default" ? navigate("/") : navigate(-1));
   return (
-    <div role="alert">
-      <h1 className="page-title" tabIndex={-1} ref={heading}>{title}</h1>
-      <p className="title-page__note title-page__message">{body}</p>
-      {canRetry && (
-        <button className="button button--secondary" type="button" ref={retryButton} onClick={onRetry}>
-          {words["action.tryAgain"]()}
-        </button>
-      )}
+    <div className="sign-in__main sign-in__main--error">
+      <FaintWordmark />
+      <WholeScreenError title={words["error.loadTitle"]()} body={refusalWords(reason, action).body} headingRef={heading}>
+        {canRetry && (
+          <button
+            className="button button--primary"
+            type="button"
+            ref={retryButton}
+            aria-disabled={retrying || undefined}
+            onClick={retrying ? undefined : onRetry}
+          >
+            {words["action.tryAgain"]()}
+          </button>
+        )}
+        <button className="button button--secondary" type="button" onClick={back}>{words["action.back"]()}</button>
+      </WholeScreenError>
+      <span className="visually-hidden" role="status">{retrying ? words["state.loading"]() : ""}</span>
     </div>
   );
 }
