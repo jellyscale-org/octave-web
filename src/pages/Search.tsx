@@ -6,6 +6,7 @@ import { useFocusOnNavigate } from "../components/focus.ts";
 import {
   canFilterUnwatched,
   filterSearchTitles,
+  liveSearchState,
   readSearchState,
   searchAddress,
   searchableTitles,
@@ -54,7 +55,8 @@ export function Search() {
   const hasQuery = state.query.trim().length > 0;
 
   function write(next: Partial<SearchState>) {
-    navigate({ pathname: "/search", search: searchAddress({ ...state, ...next }) }, { replace: true });
+    const held = liveSearchState(window.location.hash);
+    navigate({ pathname: "/search", search: searchAddress({ ...held, ...next }) }, { replace: true });
   }
 
   let emptyMessage = words["search.fieldLabel"]();
