@@ -59,6 +59,25 @@ function useClearOfTitle(panel: RefObject<HTMLElement | null>, active: boolean):
   return raise;
 }
 
+// While a menu is open the captions rise above it as they rise above the bar, so a subtitle choice can be seen
+// at once (player.css).
+function useCaptionsAbove(panel: RefObject<HTMLElement | null>, active: boolean, raise: number | undefined) {
+  useLayoutEffect(() => {
+    const menu = panel.current;
+    const player = menu?.closest<HTMLElement>(".player");
+    if (!menu || !player || !active) return;
+    const place = () => player.style.setProperty("--menu-lift", `${player.clientHeight - menu.getBoundingClientRect().top}px`);
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(menu);
+    observer.observe(player);
+    return () => {
+      observer.disconnect();
+      player.style.removeProperty("--menu-lift");
+    };
+  }, [panel, active, raise]);
+}
+
 // A menu's sheet head: a handle, the heading and a round Close. Beside its button the menu draws none of it, but its
 // heading still names it.
 function SheetHead({ id, label, done, onClose }: { id: string; label: string; done: Ref<HTMLButtonElement>; onClose: () => void }) {
@@ -88,6 +107,7 @@ export function Popover({ name, label, onClose, children, initialFocus }: {
   const menu = name === "tracks";
   const sheet = useSheet();
   const raise = useClearOfTitle(panel, menu && !sheet);
+  useCaptionsAbove(panel, menu, raise);
 
   useEffect(() => {
     const opener = document.activeElement;
