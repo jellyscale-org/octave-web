@@ -37,24 +37,28 @@ function useSheet(): boolean {
 }
 
 // Beside its button the menu's foot is level with the title row's; where it would cover the title or the episode,
-// it rises above that row by the row's height.
+// it rises above that row, and in a short window its list scrolls.
 function useClearOfTitle(panel: RefObject<HTMLElement | null>, active: boolean): number | undefined {
   const [raise, setRaise] = useState<number>();
   useLayoutEffect(() => {
     const menu = panel.current;
     const names = menu?.closest(".player-panel")?.querySelector<HTMLElement>(".player-panel__names");
-    if (!menu || !names || !active) return setRaise(undefined);
+    const foot = menu?.closest<HTMLElement>(".player-panel__foot");
+    if (!menu || !names || !foot || !active) return setRaise(undefined);
+    // Measured, not worked out: how far above the menu's anchor the title row starts, which a short window's
+    // compressed bar changes.
     const place = () => {
       const box = menu.getBoundingClientRect();
       const crowded = [...names.children].some((line) => {
         const words = line.getBoundingClientRect();
         return words.width > 0 && words.left < box.right && words.right > box.left;
       });
-      setRaise(crowded ? names.offsetHeight : undefined);
+      setRaise(crowded ? foot.getBoundingClientRect().top - names.getBoundingClientRect().top : undefined);
     };
     place();
     const observer = new ResizeObserver(place);
     observer.observe(names);
+    observer.observe(foot);
     return () => observer.disconnect();
   }, [panel, active]);
   return raise;

@@ -316,7 +316,12 @@ for (const failing of [
   });
 }
 
-for (const size of [{ width: 600, height: 650 }, { width: 800, height: 650 }, { width: 1440, height: 1000 }]) {
+const desktopSizes = [
+  { width: 600, height: 650 }, { width: 800, height: 650 }, { width: 1440, height: 1000 },
+  // Short windows, where the bar compresses and the menu's list scrolls.
+  { width: 600, height: 320 }, { width: 844, height: 320 }, { width: 600, height: 240 },
+];
+for (const size of desktopSizes) {
   test(`at ${size.width}×${size.height} the open Subtitles and audio menu leaves the title and episode in view`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.goto(stream);

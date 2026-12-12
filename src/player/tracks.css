@@ -21,8 +21,9 @@
 }
 
 /* Where the title or the episode would be covered, the menu rises above their row. */
+/* --names-block-size is measured: from the title row's top to the menu's anchor (Popover.tsx). */
 .player-menu[data-raised] {
-  inset-block-end: calc(100% + var(--sys-space-s) - var(--sys-space-m) + var(--names-block-size) + var(--sys-space-s));
+  inset-block-end: calc(100% + var(--names-block-size) + var(--sys-space-s));
 }
 
 .player-menu__head {
