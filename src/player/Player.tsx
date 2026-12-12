@@ -103,6 +103,8 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
   const controls = useControls(video, container, skipStep, state.duration);
   const engine = useEngine(video, source, takeError);
   const buffering = useWatchdog(engine.failed ? null : video, engine.fail);
+  // A failure takes the controls away, and an open menu with them: Try again starts with none open.
+  if (engine.failed && menu !== undefined) setMenu(undefined);
   // jellyscale marks no credits for the web yet, so the end stands in for them.
   const atCredits = next !== undefined && autoplay && state.duration > 0 && state.time >= state.duration - opensBeforeEndSeconds;
   const counting = atCredits && !countdownStopped && !asking;

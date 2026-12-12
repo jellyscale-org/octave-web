@@ -963,6 +963,23 @@ test("a stalled stream stops with the player's words and can be tried again", as
   await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(7);
 });
 
+test("a menu open when the stream stalls does not come back by itself after Try again", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.route("**/films/hls/video/seg3.m4s", () => undefined);
+  await page.goto(stream);
+  await startPlaying(page);
+  await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
+  const menu = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
+  await expect(menu).toBeVisible();
+
+  await expect(page.getByRole("alert")).toContainText(failedWords, { timeout: 30_000 });
+  await page.unroute("**/films/hls/video/seg3.m4s");
+  await page.getByRole("button", { name: words["action.tryAgain"]() }).click();
+  await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(7);
+  await expect(page.getByRole("button", { name: words["action.subtitlesAndAudio"]() })).toHaveCount(1);
+  await expect(menu).toHaveCount(0);
+});
+
 test("player code loads only when a title is opened, and hls.js only for a stream", async ({ page }) => {
   const requested = requestedPaths(page);
   const loaded = (name: string) => requested.some((address) => address.includes(`/assets/${name}`));
