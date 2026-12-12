@@ -63,6 +63,24 @@
   inline-size: 100%;
 }
 
+/* The whole-screen error after sign-in: the alert icon above the heading, then the way forward side by side. It keeps
+   the one leading edge every page keeps; only the sign-in questions center their column. */
+.sign-in__main--error {
+  max-inline-size: 35rem;
+  margin-inline: 0;
+}
+
+.sign-in__alert {
+  --sys-size-icon: 3rem;
+  color: var(--sys-color-text-primary);
+}
+
+.sign-in__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sys-space-m);
+}
+
 .sign-in__button[aria-disabled="true"] {
   cursor: progress;
 }

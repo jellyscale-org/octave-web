@@ -1,12 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useLocation } from "react-router";
 import { approvalRoute } from "../signIn/arrival.ts";
-import { noticeWords } from "../signIn/noticeWords.ts";
-import { checkAfterRestore, hideForCache, tryAgain, useSession, type SessionState } from "../signIn/session.ts";
+import { unreachableWords } from "../signIn/noticeWords.ts";
+import { checkAfterRestore, hideForCache, signOutUnreachable, tryAgain, useSession, type SessionState } from "../signIn/session.ts";
 import { words } from "../words.ts";
 import { DeviceQuestion } from "./DeviceQuestion.tsx";
+import { Icon } from "./Icons.tsx";
 import { NobodyWatching } from "./NobodyWatching.tsx";
+import { SignOutConfirm } from "./SignOutConfirm.tsx";
+import { FaintWordmark } from "./States.tsx";
 
 // The browser's back-forward cache keeps a picture of the page: it is cleared before, and checked with the server after.
 function useCheckOnRestore() {
@@ -33,10 +36,12 @@ export function Frame({ children }: { children?: ReactNode }) {
   );
 }
 
-// Signed in here, but the server didn't answer as it should: nothing of the person shows until it does.
+// Signed in here, but the server didn't answer as it should: the whole screen says so, with the wordmark alone above
+// it and nothing of the person showing. Try again takes focus, so the way forward is one press away.
 function CantCheck({ session }: { session: SessionState }) {
   const button = useRef<HTMLButtonElement>(null);
-  const notice = noticeWords(session.notice ?? { kind: "no-answer" });
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  const notice = unreachableWords(session.notice ?? { kind: "no-answer" });
 
   useLayoutEffect(() => {
     button.current?.focus({ preventScroll: true });
@@ -44,13 +49,23 @@ function CantCheck({ session }: { session: SessionState }) {
 
   return (
     <Frame>
-      <main className="sign-in__main" id="content">
+      <main className="sign-in__main sign-in__main--error" id="content">
+        <FaintWordmark />
+        <span className="sign-in__alert"><Icon name="alert" /></span>
         <h1 className="who__title">{notice.title}</h1>
         <p className="sign-in__address">{notice.body}</p>
-        <button className="button button--primary sign-in__button" type="button" ref={button} onClick={tryAgain}>
-          {words["action.tryAgain"]()}
-        </button>
+        <div className="sign-in__actions">
+          <button className="button button--primary" type="button" ref={button} onClick={tryAgain}>
+            {words["action.tryAgain"]()}
+          </button>
+          <button className="button button--secondary" type="button" onClick={() => setConfirmingSignOut(true)}>
+            {words["action.signOut"]()}
+          </button>
+        </div>
       </main>
+      {confirmingSignOut && (
+        <SignOutConfirm shared={false} onCancel={() => setConfirmingSignOut(false)} onConfirm={signOutUnreachable} />
+      )}
     </Frame>
   );
 }
