@@ -16,6 +16,7 @@ import { ServerPlayer } from "./ServerPlayer.tsx";
 import "./player.css";
 import "./timeline.css";
 import "./panels.css";
+import "./tracks.css";
 
 type ChosenEpisode = { season: Season; episode: Episode };
 

@@ -122,6 +122,7 @@
 .player-icon__glyph--subtitles-and-audio { --icon-source: url("../../public/icons/subtitles-and-audio.svg"); }
 .player-icon__glyph--skip-forward { --icon-source: url("../../public/icons/skip-forward.svg"); }
 .player-icon__glyph--info { --icon-source: url("../../public/icons/info.svg"); }
+.player-icon__glyph--close { --icon-source: url("../../public/icons/close.svg"); }
 
 /* Play and Pause draw larger than the row's other glyphs. */
 .player-icon__glyph--play,

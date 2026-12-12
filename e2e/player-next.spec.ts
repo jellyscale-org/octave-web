@@ -126,6 +126,8 @@ test("at zero the next episode plays by itself, and the offer is read out once a
 });
 
 test("a sheet over the offer keeps its Close pressable with the pointer", async ({ page }) => {
+  // Subtitles and audio is a sheet with Close only in a narrow window.
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(episode(2, 4));
   await startPlaying(page);
   // Twenty seconds left: the offer opens here and the whole window is left to act in.

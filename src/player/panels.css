@@ -35,14 +35,9 @@
   animation: player-appear var(--sys-motion-duration-enter) var(--sys-motion-easing-enter);
 }
 
-.player-sheet--tracks {
-  inline-size: min(34rem, 100%);
-}
-
 /* Upright and narrow, the sheet rises from the foot, at most 78% of the height. */
 @container panel (max-width: @breakpoint-rem(ref.breakpoint.width.content-narrow-max)) {
-  .player-sheet,
-  .player-sheet--tracks {
+  .player-sheet {
     inset-block-end: 0;
     inset-inline: 0;
     inline-size: auto;
@@ -55,8 +50,7 @@
 
 /* Short: a sheet at the right of the window, whole height. It leaves the panel its room at the foot. */
 @media (max-height: 30rem) {
-  .player-sheet,
-  .player-sheet--tracks {
+  .player-sheet {
     position: fixed;
     inset-block: 0;
     inset-inline-end: 0;
@@ -99,70 +93,6 @@
 
 .player-sheet__how {
   margin-block-start: var(--sys-space-m);
-}
-
-.player-sheet--tracks .player-sheet__note {
-  margin-block-start: var(--sys-space-l);
-}
-
-.player-tracks {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
-  gap: var(--sys-space-l);
-}
-
-.player-choices {
-  display: grid;
-  align-content: start;
-  gap: var(--sys-space-2);
-}
-
-.player-choices__heading {
-  margin-block-end: var(--sys-space-s);
-  color: var(--sys-color-player-text-secondary);
-  font-family: var(--sys-type-label-font-family);
-  font-size: var(--sys-type-label-font-size);
-  font-weight: var(--sys-type-label-font-weight);
-}
-
-.player-choice {
-  display: flex;
-  align-items: center;
-  gap: var(--sys-space-s);
-  inline-size: 100%;
-  min-block-size: var(--sys-size-control);
-  padding: var(--sys-space-xs) var(--sys-space-s);
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  background: transparent;
-  border: 0;
-  border-radius: var(--ref-radius-row);
-  cursor: pointer;
-}
-
-.player-choice[aria-checked="true"] {
-  font-weight: var(--ref-font-weight-semibold);
-}
-
-@media (hover: hover) {
-  .player-choice:hover {
-    background: var(--sys-color-surface-highlight);
-  }
-}
-
-/* The track in use: a rose check before its name; the others keep its room so names line up. */
-.player-choice::before {
-  inline-size: var(--sys-size-icon);
-  block-size: var(--sys-size-icon);
-  flex: none;
-  content: "";
-}
-
-.player-choice[aria-checked="true"]::before {
-  background-color: var(--sys-color-player-fill);
-  -webkit-mask: url("../../public/icons/check.svg") center / contain no-repeat;
-  mask: url("../../public/icons/check.svg") center / contain no-repeat;
 }
 
 .player-facts {
@@ -414,10 +344,4 @@
   text-align: center;
   border: var(--ref-border-hairline) solid var(--sys-color-line-strong);
   border-radius: var(--ref-radius-small);
-}
-
-@media (hover: none) {
-  .player-choice {
-    min-block-size: calc(var(--sys-size-target-min) * 2);
-  }
 }

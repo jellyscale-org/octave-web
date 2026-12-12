@@ -156,6 +156,13 @@
           },
           "$description": "Below 600 px a stage (a title's page, Home's lead) puts its picture above its words."
         },
+        "menu-sheet-max": {
+          "$value": {
+            "value": 599,
+            "unit": "px"
+          },
+          "$description": "Below 600 px a menu opens as a bottom sheet."
+        },
         "content-narrow-max": {
           "$value": {
             "value": 700,
