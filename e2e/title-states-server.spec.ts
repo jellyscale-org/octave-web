@@ -50,6 +50,8 @@ test("a film opened from its card shows its name, kind and year at once, placeho
   await expect(page.locator(".placeholder--play")).toBeHidden();
   await page.clock.runFor(500);
   await expect(page.locator(".placeholder--play")).toBeVisible();
+  // A placeholder carries no words.
+  await expect(page.locator(".placeholder--play .play-button__words")).toBeHidden();
   // Audio and Subtitles stand as still pills where their choices will be.
   await expect(page.locator(".placeholder--choice")).toHaveCount(2);
   for (const pill of await page.locator(".placeholder--choice").all()) await expect(pill).toBeVisible();
