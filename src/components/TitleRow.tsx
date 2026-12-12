@@ -3,6 +3,7 @@ import { Link, type To } from "react-router";
 import type { DisplayTitle, HomeRow } from "../data/display.ts";
 import { cardName, placeKey, placeWatched, resumes, titleMeta, watchPath } from "../data/display.ts";
 import { onContinue } from "../data/home.ts";
+import { noteCard } from "../data/serverLists.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 import { CardMeta } from "./CardMeta.tsx";
@@ -237,7 +238,7 @@ function PosterCard({ title, bind }: { title: DisplayTitle; bind: CardBinding })
   const viewer = useViewer();
   const hasPlace = viewer.hasPlace(placeKey(title), Boolean(title.place));
   return (
-    <Link className="poster-card" to={`/title/${title.id}`} data-ask-ahead={title.id} aria-label={pictureName(title, "poster", cardName(title, hasPlace))} {...bind}>
+    <Link className="poster-card" to={`/title/${title.id}`} onClick={() => noteCard(title)} data-ask-ahead={title.id} aria-label={pictureName(title, "poster", cardName(title, hasPlace))} {...bind}>
       <Picture title={title} shape="poster" />
       <span className="poster-card__title" title={title.name}>{title.name}</span>{" "}
       <CardMeta className="poster-card__meta" facts={titleMeta(title, hasPlace)} label={title.label} />
@@ -258,7 +259,7 @@ function WideCard({ title, bind, titleBind }: { title: DisplayTitle; bind: CardB
       </Link>
       {title.place && hasPlace && <PlaceLine title={title} place={title.place} />}
       <div className="wide-card__title-room">
-        <Link className="wide-card__title" to={`/title/${title.id}`} data-ask-ahead={title.id} title={title.name} {...titleBind}>
+        <Link className="wide-card__title" to={`/title/${title.id}`} onClick={() => noteCard(title)} data-ask-ahead={title.id} title={title.name} {...titleBind}>
           <span className="wide-card__title-words">{title.name}</span>
         </Link>
       </div>

@@ -227,9 +227,10 @@ test("a title asked for ahead when who is watching changes is never kept, nor it
   const holdAgain = await holdTitles(page);
   await cinder.click();
   await expect(page.getByRole("status")).toHaveText("Loading…");
-  await expect(page.getByRole("heading", { level: 1, name: "Cinder 1" })).toHaveCount(0);
+  // Only what its card shows: no details from the first viewer's asking ahead.
+  await expect(page.getByRole("button", { name: /^Cinder 1, Play/ })).toHaveCount(0);
   holdAgain();
-  await expect(page.getByRole("heading", { level: 1, name: "Cinder 1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Cinder 1, Play/ })).toBeVisible();
 });
 
 test("after signing out, a title asked for ahead never shows from memory", async ({ page }) => {

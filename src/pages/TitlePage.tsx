@@ -5,13 +5,14 @@ import { refusalWords } from "../components/ListStates.tsx";
 import { TitleColor } from "../components/useTitleColor.ts";
 import type { TitleDetails } from "../data/catalog.ts";
 import { findTitle } from "../data/home.ts";
-import { displayed } from "../data/serverLists.ts";
+import { displayed, knownCard } from "../data/serverLists.ts";
 import { seasonSlug } from "../data/titleDetails.ts";
 import { useTitle, type TitleState } from "../data/titles.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 import { FilmPage } from "./FilmPage.tsx";
 import { ShowPage } from "./ShowPage.tsx";
+import { TitleWaiting, type TitleProblemState } from "./TitleWaiting.tsx";
 
 // Where a season's or an episode's id leads: its show's page, at its season.
 function showAddress(details: TitleDetails): string | undefined {
@@ -28,9 +29,28 @@ export function TitlePage() {
   const viewer = useViewer();
   const [attempt, setAttempt] = useState(0);
   const state = useTitle(titleId, viewer.historyOf, attempt);
+  // The last problem this title's details had, which stays shown while Try again asks.
+  const [failed, setFailed] = useState<{ id: string; problem: TitleProblemState; retried: boolean }>();
+  const card = knownCard(titleId);
+  const retry = () => {
+    if (failed) setFailed({ ...failed, retried: true });
+    setAttempt((count) => count + 1);
+  };
 
-  if (state.status === "loading") return <p className="visually-hidden" role="status">{words["state.loading"]()}</p>;
-  if (state.status !== "ok") return <TitleProblem state={state} onRetry={() => setAttempt((count) => count + 1)} />;
+  if (state.status === "refused" || state.status === "failed") {
+    if (failed?.problem !== state) setFailed({ id: titleId, problem: state, retried: false });
+  }
+  if (state.status === "ok" && failed) setFailed(undefined);
+  // Try again pressed here: its line and button wait for the answer.
+  const retrying = failed?.id === titleId && failed.retried ? failed.problem : undefined;
+  if (state.status === "loading" && retrying && card) return <TitleWaiting card={card} failure={{ problem: retrying, retrying: true, onRetry: retry }} />;
+  if (state.status === "loading") return <TitleWaiting card={card} />;
+  if (state.status !== "ok") {
+    const gone = state.status === "refused" && state.reason === "title-not-found";
+    // What the card told stays, with the way forward where Play would be.
+    if (card && !gone) return <TitleWaiting card={card} failure={{ problem: state, retrying: false, onRetry: retry }} />;
+    return <TitleProblem state={state} onRetry={retry} />;
+  }
 
   const { details } = state;
   const elsewhere = showAddress(details);

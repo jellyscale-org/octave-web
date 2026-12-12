@@ -89,8 +89,8 @@ interface ListProblemProps {
   onRetry: () => void;
   // Try again was pressed and its answer hasn't come: the button waits, and the wait is heard.
   retrying?: boolean;
-  // In place of the grid, or after what is already shown, which stays.
-  placement?: "grid" | "end";
+  // In place of the grid, in place of another part of the page, or after what is already shown, which stays.
+  placement?: "grid" | "part" | "end";
   // On Home itself, where Back would lead nowhere new.
   onHome?: boolean;
 }
@@ -106,8 +106,8 @@ function sayingOf(problem: Problem): number {
   return said;
 }
 
-// A list that failed: the alert icon, one line, and the way forward the refusal's action gives. In place of the
-// grid it takes focus only when nothing has it, so a control the viewer is on keeps it; after what is shown it
+// A list or part that failed: the alert icon, one line, and the way forward the refusal's action gives. In place of
+// what failed it takes focus only when nothing has it, so a control the viewer is on keeps it; after what is shown it
 // leaves focus where it is.
 export function ListProblem({ problem, failed, onRetry, retrying = false, placement = "grid", onHome = false }: ListProblemProps) {
   const message = useRef<HTMLParagraphElement>(null);
@@ -115,12 +115,13 @@ export function ListProblem({ problem, failed, onRetry, retrying = false, placem
   const { sentence, control: way } = nextStep(problem, onHome);
   const line = [failed, sentence].filter(Boolean).join(" ");
   const replacesGrid = placement === "grid";
+  const takesFocus = placement !== "end";
   const shownWay = useRef(way);
 
   useEffect(() => {
-    if (!replacesGrid || document.activeElement !== document.body) return;
+    if (!takesFocus || document.activeElement !== document.body) return;
     (control.current ?? message.current)?.focus();
-  }, [replacesGrid]);
+  }, [takesFocus]);
 
   // Another answer can change the way forward, taking away the control the viewer pressed: focus goes to the new
   // way forward, or to the line when there is none. Focus the viewer has elsewhere stays.
