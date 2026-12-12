@@ -111,8 +111,9 @@ export function IconButton({ icon, label, tipLabel, description, onPress, presse
       aria-expanded={expanded}
       aria-haspopup={popup ? "dialog" : undefined}
       data-tip={shown || undefined}
-      onClick={() => {
-        if (clickThrough()) onPress();
+      onClick={(event) => {
+        // A key's click (detail 0) is never the held touch's own, so it always presses and leaves the touch's flag.
+        if (event.detail === 0 || clickThrough()) onPress();
       }}
       {...handlers}
       onKeyDown={(event) => {
