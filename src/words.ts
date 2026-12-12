@@ -280,6 +280,7 @@ export const words = {
   "signIn.headingNamed": ({ serverName }: { serverName: string | number }) => `Sign in to ${serverName}`,
   "signIn.headingUnnamed": () => `Sign in`,
   "signIn.onSignInPage": () => `You’ll sign in on the sign-in page, then come back here.`,
+  "signIn.nobodyOnServerPage": () => `Nobody is signed in here. You’ll sign in on your server’s sign-in page, then come back to your films and shows.`,
   "signIn.failedTitle": () => `Sign-in didn’t finish`,
   "signIn.failedBody": ({ serverName, serverNamed }: { serverName: string | number; serverNamed: string | number }) => `${select(serverNamed, { "yes": () => `Try again. If it keeps happening, tell whoever runs ${serverName}.`, "other": () => `Try again. If it keeps happening, tell whoever runs the server.` })}`,
   "signIn.notLetInTitle": ({ serverName, serverNamed }: { serverName: string | number; serverNamed: string | number }) => `${select(serverNamed, { "yes": () => `You don’t have access to ${serverName}`, "other": () => `You don’t have access to this server` })}`,

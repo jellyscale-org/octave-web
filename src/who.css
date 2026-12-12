@@ -141,19 +141,11 @@
   color: var(--sys-color-text-primary);
 }
 
-/* Add a person: a plus in the square, at the size of an initial; no Options beside its name, so no room kept for one. */
+/* An icon in the square, at the size of an initial. */
 .who-person__initial .icon {
   inline-size: 30%;
   block-size: auto;
   aspect-ratio: 1;
-}
-
-.who-person--add .who-person__name {
-  padding-inline: 0;
-}
-
-.who__address {
-  overflow-wrap: anywhere;
 }
 
 /* A narrow window or large text: each person takes the whole width, one a row. */
