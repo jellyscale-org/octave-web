@@ -93,19 +93,27 @@
   gap: 0;
 }
 
+/* A flex box, so the icon brings no line of text with it and the heading sits 24 below its foot. */
 .sign-in__alert {
   --sys-size-icon: 48px;
+  display: flex;
   margin-block-end: 24px;
   color: var(--sys-color-text-primary);
 }
 
+/* The board's heading lines and body text, so the buttons sit where it draws them at every width. */
 .sign-in__error .page-heading {
   margin-block-end: 16px;
+  line-height: 1.1;
   overflow-wrap: anywhere;
 }
 
-/* The design's web buttons: 48 tall, at least 160 wide, 28 of side padding, 12 apart; the secondary on the control
-   tone with no edge, and the primary's words in the ground tone. */
+.sign-in__error .sign-in__address {
+  line-height: var(--sys-type-body-line-height);
+}
+
+/* The design's web buttons: 48 tall, at least 160 wide, 28 of side padding, 15 SemiBold words, 12 apart; the
+   secondary on the control tone with no edge, and the primary's words in the ground tone. */
 .sign-in__actions {
   display: flex;
   flex-wrap: wrap;
@@ -117,6 +125,7 @@
   min-block-size: 48px;
   min-inline-size: 160px;
   padding-inline: 28px;
+  font-size: 0.9375rem;
 }
 
 .sign-in__actions .button--secondary {
