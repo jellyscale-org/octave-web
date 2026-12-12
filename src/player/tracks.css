@@ -159,6 +159,12 @@
     background: color-mix(in srgb, var(--sys-color-player-text-primary) 12%, transparent);
   }
 
+  /* Close's name hangs below it, as Back's does: above, the sheet's top edge would cut it. */
+  .player-menu__close .player-tip {
+    inset-block-end: auto;
+    inset-block-start: calc(100% + var(--sys-space-s));
+  }
+
   .player-menu__close .player-icon__glyph {
     inline-size: var(--sys-size-icon);
     block-size: var(--sys-size-icon);

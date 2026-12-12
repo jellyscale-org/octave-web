@@ -264,6 +264,31 @@ for (const size of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }, 
   });
 }
 
+for (const size of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+  test(`at ${size.width}×${size.height} the sheet's Close shows its whole name on keyboard focus`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto(stream);
+    await startPlaying(page);
+    const opener = page.getByRole("button", { name: words["action.subtitlesAndAudio"]() });
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    const sheet = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
+    const close = sheet.getByRole("button", { name: words["action.close"]() });
+    await expect(close).toBeFocused();
+    const name = close.getByText(words["action.close"](), { exact: true });
+    await expect(name).toBeVisible();
+
+    const box = await name.boundingBox();
+    const room = await sheet.boundingBox();
+    if (!box || !room) throw new Error("Nothing to measure");
+    expect(box.y).toBeGreaterThanOrEqual(room.y);
+    expect(box.x).toBeGreaterThanOrEqual(room.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(room.x + room.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(room.y + room.height);
+  });
+}
+
 test("an original file plays with WebVTT subtitles and the keyboard", async ({ page }) => {
   const violations = await watchPolicy(page);
   await page.goto(film);
