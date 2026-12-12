@@ -173,17 +173,12 @@
 }
 
 /*
- * A narrow window: Play takes the whole line. A poster has no room beside the words, so it fills the stage behind
+ * A narrow window: the words take the whole line, Play its own width. A poster has no room beside the words, so it fills the stage behind
  * them, kept to its upper third, under the scrim a wide picture has, fading into the ground at its foot.
  */
 @container page (max-width: @breakpoint-rem(ref.breakpoint.width.lead-stacked-max)) {
-  .title-page .play-button,
-  .title-page .placeholder--play {
-    flex: 1 0 100%;
-  }
-
-  /* Waiting, the words fill the line as Play and its choices will. */
-  .title-page--waiting .title-card__body {
+  /* The words fill the line inside the page's edges; Play keeps its own width. */
+  .title-page .title-card .title-card__body {
     inline-size: 100%;
   }
 
@@ -207,10 +202,6 @@
 
   .title-page .title-card--poster .title-card__scrim {
     display: block;
-  }
-
-  .title-page .title-card--poster .title-card__body {
-    inline-size: fit-content;
   }
 }
 
@@ -488,10 +479,13 @@ a.episode-row__play:hover {
   border-radius: var(--ref-radius-small);
 }
 
-.placeholder--play {
-  inline-size: 240px;
-  block-size: 64px;
-  border-radius: var(--ref-radius-full);
+/* Play's own capsule, its words unseen. */
+.title-page .placeholder--play {
+  display: inline-flex;
+  border-color: transparent;
+  background: var(--comp-card-waiting);
+  color: transparent;
+  cursor: default;
 }
 
 .placeholder--choice {
