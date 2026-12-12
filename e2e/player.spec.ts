@@ -268,6 +268,44 @@ for (const size of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }, 
   });
 }
 
+// Firefox draws captions where no page style reaches, so there the cues themselves move above an open sheet. The
+// drawn caption is out of the page's reach, so this reads where each showing cue is told to end: a share of the
+// video's height, from its top. Firefox ends a cue that doesn't snap to lines on its line when it is aligned
+// "center" (its vtt.sys.mjs swaps "center" and "end").
+for (const size of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+  test(`at ${size.width}×${size.height} Firefox's caption in use ends above the open sheet, and goes back when it closes`, async ({ page, browserName }) => {
+    test.skip(browserName !== "firefox", "Chrome moves captions with the page's styles");
+    await page.setViewportSize(size);
+    await page.goto(stream);
+    await startPlaying(page);
+    await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
+    const sheet = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
+    await sheet.getByRole("group", { name: words["heading.subtitles"]() }).getByRole("menuitemradio", { name: "English" }).click();
+    await expect.poll(() => shownCue(page)).toContain("English subtitle");
+    await video(page).evaluate((element: HTMLVideoElement) => element.pause());
+
+    const cueEnds = () => video(page).evaluate((element: HTMLVideoElement) => {
+      const showing = [...element.textTracks].find((track) => track.mode === "showing");
+      const cue = showing?.activeCues?.[0];
+      if (!(cue instanceof VTTCue) || cue.snapToLines || cue.lineAlign !== "center" || typeof cue.line !== "number") return undefined;
+      const box = element.getBoundingClientRect();
+      return box.top + (cue.line / 100) * box.height;
+    });
+    const room = await sheet.boundingBox();
+    if (!room) throw new Error("No sheet");
+    await expect.poll(cueEnds).toBeLessThanOrEqual(room.y);
+    expect(await cueEnds()).toBeGreaterThan(0);
+
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    const restored = await video(page).evaluate((element: HTMLVideoElement) => {
+      const showing = [...element.textTracks].find((track) => track.mode === "showing");
+      return [...(showing?.cues ?? [])].every((cue) => cue instanceof VTTCue && cue.snapToLines && cue.line === "auto");
+    });
+    expect(restored).toBe(true);
+  });
+}
+
 for (const size of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
   test(`at ${size.width}×${size.height} the sheet's Close shows its whole name on keyboard focus`, async ({ page }) => {
     await page.setViewportSize(size);
