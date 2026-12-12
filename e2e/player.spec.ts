@@ -225,6 +225,45 @@ for (const size of [{ width: 600, height: 650 }, { width: 800, height: 650 }, { 
   });
 }
 
+// Where the browser draws the caption on the page: the box of the cue inside the video's own shadow tree, which
+// only Chrome's DevTools protocol can reach.
+async function captionBox(page: Page): Promise<{ top: number; bottom: number } | undefined> {
+  const session = await page.context().newCDPSession(page);
+  const { root } = await session.send("DOM.getDocument", { depth: -1, pierce: true });
+  type Node = { backendNodeId: number; attributes?: string[]; children?: Node[]; shadowRoots?: Node[] };
+  const find = (node: Node): Node | undefined => {
+    const attributes = node.attributes ?? [];
+    if (attributes[attributes.indexOf("pseudo") + 1] === "cue" && attributes.includes("pseudo")) return node;
+    return [...(node.children ?? []), ...(node.shadowRoots ?? [])].map(find).find(Boolean);
+  };
+  const cue = find(root as Node);
+  if (!cue) return undefined;
+  const { model } = await session.send("DOM.getBoxModel", { backendNodeId: cue.backendNodeId });
+  const ys = model.border.filter((_value: number, index: number) => index % 2 === 1);
+  return { top: Math.min(...ys), bottom: Math.max(...ys) };
+}
+
+for (const size of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
+  test(`at ${size.width}×${size.height} the caption in use stays in view above the open menu and the bar`, async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "Only Chrome's DevTools protocol reaches the caption's drawn box");
+    await page.setViewportSize(size);
+    await page.goto(stream);
+    await startPlaying(page);
+    await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
+    const sheet = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
+    await sheet.getByRole("group", { name: words["heading.subtitles"]() }).getByRole("menuitemradio", { name: "English" }).click();
+    await expect.poll(() => shownCue(page)).toContain("English subtitle");
+    await video(page).evaluate((element: HTMLVideoElement) => element.pause());
+
+    const menu = await sheet.boundingBox();
+    const bar = await page.locator(".player-panel").boundingBox();
+    const caption = await captionBox(page);
+    if (!menu || !bar || !caption) throw new Error("Nothing to measure");
+    expect(caption.top).toBeGreaterThanOrEqual(0);
+    expect(caption.bottom).toBeLessThanOrEqual(Math.min(menu.y, bar.y));
+  });
+}
+
 test("an original file plays with WebVTT subtitles and the keyboard", async ({ page }) => {
   const violations = await watchPolicy(page);
   await page.goto(film);

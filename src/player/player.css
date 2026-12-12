@@ -37,9 +37,10 @@
   object-fit: contain;
 }
 
-/* While the controls show, subtitles rise above the panel so no line is hidden behind it. */
+/* While the controls show, subtitles rise above the panel so no line is hidden behind it, and above an open
+   Subtitles and audio menu or sheet, so a choice can be seen at once (Popover.tsx sets --menu-lift). */
 .player[data-band="shown"] .player__picture::-webkit-media-text-track-container {
-  transform: translateY(calc(var(--panel-block-size, 0px) * -1));
+  transform: translateY(calc(max(var(--panel-block-size, 0px), var(--menu-lift, 0px) + var(--sys-space-s)) * -1));
 }
 
 /* ---------- The controls, shown and hidden together ---------- */
