@@ -42,6 +42,8 @@ export function loadTitle(id: string, historyOf: string | null): Promise<TitleSt
     .then((result) => {
       const state = stateOf(result);
       if (state.status === "ok" && !playing.has(id)) keptTitles.keep(id, state.details, era);
+      // The server has decided, not only stumbled: what was kept of it no longer shows.
+      if (state.status === "refused" && !leavesKept(state)) keptTitles.forget(id);
       return state;
     })
     .finally(() => {
@@ -160,52 +162,68 @@ function keptEpisodes(ids: readonly string[]): EpisodesKnown {
   return { known, answered: new Set(known.keys()), problems: new Map(), again: new Set() };
 }
 
-// Episodes waiting their turn, and how many are being asked for: one count for everything this page asks, asking again
-// included. `next` starts the next waiting, as the latest asking set it.
-interface EpisodeQueue {
-  waiting: string[];
-  asking: number;
-  next: () => void;
+// Whether asking again may bring a different answer: never for a refusal whose action asks the viewer for something
+// else (the server's operator, the address, an update, signing in, another title).
+const decidedActions: readonly string[] = ["ask-operator", "check-address", "update-app", "sign-in", "choose-another"];
+
+function worthAskingAgain(problem: EpisodeProblem): boolean {
+  return problem.status === "failed" || !decidedActions.includes(problem.action);
+}
+
+// Episodes waiting their turn, from every page that wants them, and how many are being asked for: at most four at once
+// in the whole app, asking again included. A page that goes takes its waiting episodes with it; those already asked
+// for still count until their answers come.
+interface EpisodeAsk {
+  id: string;
+  owner: object;
+  ask: () => Promise<void>;
+}
+
+const waitingEpisodes: EpisodeAsk[] = [];
+let episodesAsking = 0;
+
+function askWaitingEpisodes(): void {
+  while (episodesAsking < episodesAtOnce) {
+    const next = waitingEpisodes.shift();
+    if (!next) return;
+    episodesAsking += 1;
+    void next.ask().finally(() => {
+      episodesAsking -= 1;
+      askWaitingEpisodes();
+    });
+  }
+}
+
+function dropWaitingEpisodes(owner: object): string[] {
+  const dropped = waitingEpisodes.filter((waiting) => waiting.owner === owner);
+  const kept = waitingEpisodes.filter((waiting) => waiting.owner !== owner);
+  waitingEpisodes.splice(0, waitingEpisodes.length, ...kept);
+  return dropped.map((waiting) => waiting.id);
 }
 
 // A season's list gives no running times or tracks, so each episode wanted is asked for once, and shows when known.
-// `askAgain` asks once more for the episodes whose answer was a problem; what is known meanwhile stays.
+// `askAgain` asks once more for the episodes whose problem asking again may solve; what is known meanwhile stays.
 export function useEpisodeDetails(ids: readonly string[], historyOf: string | null): EpisodesKnown & { askAgain: () => void } {
   const [episodes, setEpisodes] = useState<EpisodesKnown>(() => keptEpisodes(ids));
   const [asked] = useState(() => new Set<string>());
-  const [queue] = useState<EpisodeQueue>(() => ({ waiting: [], asking: 0, next: () => {} }));
+  const [owner] = useState(() => ({}));
   const [round, setRound] = useState(0);
   const wanted = ids.join("\n");
 
   useEffect(() => {
     const fresh = [...new Set(wanted.split("\n"))].filter((id) => id !== "" && !asked.has(id));
     fresh.forEach((id) => asked.add(id));
-    queue.waiting.push(...fresh);
-    queue.next = () => {
-      for (let id = queue.waiting.shift(); id !== undefined; id = queue.waiting.shift()) {
-        const asking = id;
-        queue.asking += 1;
-        void loadTitle(asking, historyOf)
-          .then((state) => setEpisodes((before) => answer(before, asking, state)))
-          .finally(() => {
-            queue.asking -= 1;
-            queue.next();
-          });
-        if (queue.asking >= episodesAtOnce) return;
-      }
-    };
-    if (queue.asking < episodesAtOnce) queue.next();
+    const ask = (id: string) => loadTitle(id, historyOf).then((state) => setEpisodes((before) => answer(before, id, state)));
+    waitingEpisodes.push(...fresh.map((id) => ({ id, owner, ask: () => ask(id) })));
+    askWaitingEpisodes();
     // An answer already asked for is kept even after the season changes; only what wasn't asked yet is dropped.
-    return () => {
-      queue.waiting.forEach((id) => asked.delete(id));
-      queue.waiting.length = 0;
-      queue.next = () => {};
-    };
-  }, [wanted, historyOf, asked, queue, round]);
+    return () => dropWaitingEpisodes(owner).forEach((id) => asked.delete(id));
+  }, [wanted, historyOf, asked, owner, round]);
 
   function askAgain() {
-    episodes.problems.forEach((_, id) => asked.delete(id));
-    setEpisodes((before) => ({ ...before, again: new Set([...before.again, ...before.problems.keys()]) }));
+    const retried = [...episodes.problems].filter(([, problem]) => worthAskingAgain(problem)).map(([id]) => id);
+    retried.forEach((id) => asked.delete(id));
+    setEpisodes((before) => ({ ...before, again: new Set([...before.again, ...retried]) }));
     setRound((count) => count + 1);
   }
 

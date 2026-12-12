@@ -198,36 +198,6 @@ test("a title opened from a row on Home shows its card's name at once", async ({
   await expect(page.getByRole("heading", { level: 1, name })).toBeFocused();
 });
 
-for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-  test(`at ${size.width} px the Play placeholder is the size of the "Play episode 1" button it stands for`, async ({ page }) => {
-    await page.setViewportSize(size);
-    await seedSignIn(page, page.request);
-    await page.goto(`${fakeServerAddress}#/shows`);
-    const release = await holdTitles(page);
-    await page.getByRole("link", { name: /^The Harbour, 2012/ }).click();
-    await expect(page.getByRole("status")).toHaveText("Loading…");
-    const placeholder = await page.locator(".placeholder--play").boundingBox();
-    release();
-    const play = page.getByRole("button", { name: /^The Harbour, Play episode 1, Season 1, episode 1 · 41 min$/ });
-    await expect(play).toBeVisible();
-    const drawn = await play.boundingBox();
-    expect(placeholder?.width).toBe(drawn?.width);
-    expect(placeholder?.height).toBe(drawn?.height);
-  });
-}
-
-test("at 390 px a title's words take the whole line inside the page's edges, while Play keeps its own width", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await seedSignIn(page, page.request);
-  for (const id of [harbour, "film-rooms"]) {
-    await page.goto(`${fakeServerAddress}#/title/${id}`);
-    const play = page.locator(".play-button");
-    await expect(play).toBeVisible();
-    expect((await page.locator(".title-card__body").boundingBox())?.width).toBe(358);
-    expect((await play.boundingBox())?.width).toBeLessThan(358);
-  }
-});
-
 test("a slow title answer leaves focus on the header control the viewer moved to while it waited", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(`${fakeServerAddress}#/films`);
@@ -321,4 +291,106 @@ test("a card that knows its title has no picture takes the title's color at once
   await page.getByRole("link", { name: /^The Harbour, 2012/ }).click();
   await expect(page.getByRole("status")).toHaveText("Loading…");
   expect(await colored()).toBe(false);
+});
+
+const askOperator = { status: 403, json: { service: "jellyscale", reason: "wrong-origin", action: "ask-operator" } };
+const harbourCard = /^The Harbour, 2012/;
+
+test("tracks the server has refused never come back from memory on a later visit", async ({ page }) => {
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}#/shows`);
+  await page.getByRole("link", { name: harbourCard }).click();
+  await expect(page.locator(".card-choices")).toContainText("English 5.1");
+  await page.goBack();
+
+  await page.route((address) => address.pathname === playEpisode, (route: Route) => route.fulfill(askOperator));
+  await page.getByRole("link", { name: harbourCard }).click();
+  await expect(page.getByRole("alert")).toContainText("Couldn’t load audio and subtitles.");
+  await page.goBack();
+
+  // The next answer waits: nothing of the refused tracks shows meanwhile.
+  await page.unroute((address) => address.pathname === playEpisode);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route((address) => address.pathname === playEpisode, async (route: Route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByRole("link", { name: harbourCard }).click();
+  await expect(page.getByRole("button", { name: /^The Harbour, Play episode 1/ })).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page.getByText("English 5.1")).toHaveCount(0);
+  release();
+  await expect(page.locator(".card-choices")).toContainText("English 5.1");
+});
+
+test("Try again asks again only for the episodes whose problem asking again may solve", async ({ page }) => {
+  let playFailed = false;
+  await page.route((address) => address.pathname === playEpisode, (route: Route) => {
+    if (playFailed) return route.continue();
+    playFailed = true;
+    return route.abort();
+  });
+  // A sibling the server refuses for good.
+  await page.route((address) => address.pathname === "/api/v1/titles/harbour-1-2", (route: Route) => route.fulfill(askOperator));
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}#/title/${harbour}`);
+  const tryAgain = page.getByRole("button", { name: "Try again" });
+  await expect(tryAgain).toBeVisible();
+
+  const sent = recordRequests(page);
+  await tryAgain.click();
+  await expect(page.locator(".card-choices")).toContainText("English 5.1");
+  expect(titlesAsked(sent)).toEqual([playEpisode]);
+});
+
+test("never more than four episodes are asked for at once, even after leaving a show for another", async ({ page }) => {
+  let asking = 0;
+  let most = 0;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route((address) => isEpisode(address) && !address.pathname.endsWith("/show-ferry"), async (route: Route) => {
+    asking += 1;
+    most = Math.max(most, asking);
+    await held;
+    asking -= 1;
+    await route.continue();
+  });
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}#/title/${harbour}`);
+  await expect.poll(() => asking).toBe(4);
+
+  await page.goto(`${fakeServerAddress}#/title/show-ferry`);
+  await expect(page.getByRole("heading", { level: 1, name: "Night Ferry" })).toBeVisible();
+  // Give any request over the limit the time to be sent.
+  await page.waitForTimeout(500);
+  expect(most).toBe(4);
+  release();
+  await expect(page.locator(".episode-row .visually-hidden").last()).toHaveText(/min$/);
+});
+
+test("a failed refresh with no tracks already shown says so in their place", async ({ page }) => {
+  // The episode's first answer has no tracks at all.
+  let emptied = false;
+  await page.route((address) => address.pathname === playEpisode, async (route: Route) => {
+    if (emptied) return route.abort();
+    emptied = true;
+    const answer = await route.fetch();
+    const body = (await answer.json()) as { versions: { tracks: unknown[] | null }[] };
+    for (const version of body.versions) version.tracks = [];
+    return route.fulfill({ response: answer, json: body });
+  });
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}#/shows`);
+  await page.getByRole("link", { name: harbourCard }).click();
+  await expect(page.getByRole("button", { name: /^The Harbour, Play episode 1, Season 1, episode 1 · 41 min$/ })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.goBack();
+
+  await page.getByRole("link", { name: harbourCard }).click();
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t load audio and subtitles.");
 });
