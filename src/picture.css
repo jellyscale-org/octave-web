@@ -76,7 +76,7 @@
   letter-spacing: var(--sys-type-heading-letter-spacing);
   text-wrap: balance;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: 3;
 }
 
 .picture--wide.type-card .type-card__title {
