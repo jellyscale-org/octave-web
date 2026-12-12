@@ -68,6 +68,8 @@ test("with nobody signed in, the page offers Sign in alone under this server's a
   await expect(page.getByRole("heading", { level: 1, name: "Sign in", exact: true })).toBeVisible();
   await expect(page.getByText(host, { exact: true })).toBeVisible();
   await expect(signInButton(page)).toBeFocused();
+  // Focused at rest, so Enter is enough; the ring waits for the keyboard.
+  expect(await signInButton(page).evaluate((button) => button.matches(":focus-visible"))).toBe(false);
   await expect(signInButton(page)).toHaveAccessibleDescription(
     `${host} Nobody is signed in here. You’ll sign in on your server’s sign-in page, then come back to your films and shows.`,
   );
@@ -154,9 +156,9 @@ async function signInFromSignedIn(page: Page) {
   await page.getByRole("dialog").getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByRole("heading", { name: "You’re signed out" })).toBeVisible();
   await expect(signInButton(page)).toBeFocused();
-  // What happened is read with Sign in as focus lands, before the address and what happens next.
+  // Read with Sign in as focus lands, in the order shown: the address, what happened, then what happens next.
   await expect(signInButton(page)).toHaveAccessibleDescription(
-    `You’re signed out The sign-in page may still remember you. ${new URL(fakeServerAddress).host} Nobody is signed in here. You’ll sign in on your server’s sign-in page, then come back to your films and shows.`,
+    `${new URL(fakeServerAddress).host} You’re signed out The sign-in page may still remember you. Nobody is signed in here. You’ll sign in on your server’s sign-in page, then come back to your films and shows.`,
   );
   await page.keyboard.press("Enter");
   await expect(deviceQuestion(page)).toBeFocused();
@@ -230,6 +232,7 @@ test("Back from the sign-in page finds Sign in ready, and another tab offers to 
   const other = await context.newPage();
   await other.goto(fakeServerAddress);
   await expect(other.getByText("Signing in is under way in another tab.")).toBeVisible();
+  await expect(signInButton(other)).toHaveAccessibleDescription(/Signing in is under way in another tab\. Finish there, and this tab follows by itself\. Nobody is signed in here\./);
   await expect(signInButton(other)).toBeVisible();
 
   await page.goBack();
@@ -360,6 +363,12 @@ test("the sign-in page works with the keyboard alone at a phone's width", async 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(overflow).toBe(false);
   expect(await seriousFindings(page)).toEqual([]);
+  // Reached with the keyboard, Sign in shows the ring.
+  await page.keyboard.press("Shift+Tab");
+  await expect(signInButton(page)).not.toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(signInButton(page)).toBeFocused();
+  expect(await signInButton(page).evaluate((button) => button.matches(":focus-visible"))).toBe(true);
   await page.keyboard.press("Enter");
   await expect(deviceQuestion(page)).toBeFocused();
   await page.keyboard.press("Tab");
