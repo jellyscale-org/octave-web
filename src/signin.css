@@ -1,4 +1,5 @@
-/* Signing in: signed out, and "Is this your own device?" under the wordmark. */
+/* Signing in: the signed-out page, then the narrow column under the small wordmark that "Is this your own device?",
+   can't check and approving a TV share. */
 
 /* The heading, its introduction and each group after them: one group to the next. */
 .sign-in__main {
@@ -149,6 +150,19 @@
 
 .signed-out__notes {
   margin-block-start: var(--sys-space-l);
+}
+
+/* A notice says what happened beside the alert icon, in the text tone whatever its words' color, as an error line does. */
+.signed-out__notice-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sys-space-s);
+}
+
+.signed-out__notice-line .icon {
+  --sys-size-icon: 1.5rem;
+  margin-block-start: calc((1lh - var(--sys-size-icon)) / 2);
+  color: var(--sys-color-text-primary);
 }
 
 /* The web's general button: 48 tall, at least 160 wide, 15 SemiBold. */

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { screenReady } from "./ready.ts";
-import { appAddress, emptyBrowser, goesStraightToRobin } from "./servers.ts";
+import { appAddress, emptyBrowser, fakeServerAddress, goesStraightToRobin } from "./servers.ts";
 
 // The narrowest phones.
 const windows = [
@@ -15,6 +15,8 @@ const screens = [
   { name: "a show", path: "#/title/saltmarsh-radio", storageState: goesStraightToRobin },
   { name: "Settings", path: "#/settings", storageState: goesStraightToRobin },
   { name: "Who's watching?", path: "#/", storageState: emptyBrowser },
+  // Signed out of a real server: the sample build always has its sample people.
+  { name: "Sign in", path: "#/", storageState: emptyBrowser, address: fakeServerAddress },
 ];
 
 // What a viewer would see go wrong: the page scrolling sideways, words or a control reaching past the window's edge, or words cut off.
@@ -54,7 +56,7 @@ for (const size of windows) {
     test(`on ${size.name}, ${screen.name} keeps every word and control inside the window`, async ({ browser }) => {
       const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, storageState: screen.storageState });
       const page = await context.newPage();
-      await page.goto(`${appAddress}${screen.path}`);
+      await page.goto(`${screen.address ?? appAddress}${screen.path}`);
       await screenReady(page);
 
       await expect.poll(() => findProblems(page)).toEqual([]);
