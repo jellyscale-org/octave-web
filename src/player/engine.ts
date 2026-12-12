@@ -34,11 +34,16 @@ export interface PlayerTrack {
   readonly label: string;
 }
 
+export type TrackKind = "audio" | "subtitles";
+
 export interface Tracks {
   readonly audio: readonly PlayerTrack[];
+  // The track playing; a choice counts only once its own data arrives.
   readonly audioId?: string;
   readonly subtitles: readonly PlayerTrack[];
   readonly subtitleId?: string;
+  // The last choice that didn't load, so the menu can say so where it was made.
+  readonly notLoaded?: { readonly kind: TrackKind; readonly choice: string };
 }
 
 export interface EngineFacts {

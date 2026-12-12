@@ -47,6 +47,19 @@
   line-height: 1;
 }
 
+/* A choice that didn't load, said under the lists in the secondary tone; empty, it takes no room. */
+.player-tracks__note {
+  max-inline-size: 60ch;
+  padding: var(--ref-space-6) var(--ref-space-12);
+  color: var(--sys-color-player-text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.player-tracks__note:empty {
+  padding: 0;
+}
+
 .player-choice {
   display: flex;
   align-items: center;
@@ -155,6 +168,10 @@
 
   .player-choices__heading {
     padding: 0 0 var(--ref-space-6);
+  }
+
+  .player-tracks__note {
+    padding: var(--ref-space-16) 0 0;
   }
 
   .player-choice {

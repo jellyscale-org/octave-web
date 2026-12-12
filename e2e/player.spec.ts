@@ -123,7 +123,10 @@ test("a converted stream plays, seeks and switches audio and subtitles without p
   await french.click();
   await expect(french).toHaveAttribute("aria-checked", "true");
   await expect(menu).toBeVisible();
-  await expect.poll(() => requested.some((address) => address.includes("/hls/audio-fr/"))).toBe(true);
+  // The French sound itself arrives and the picture keeps going.
+  await expect.poll(() => requested.some((address) => /\/hls\/audio-fr\/seg\d+\.m4s/.test(address))).toBe(true);
+  const switchedAt = await currentTime(page);
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(switchedAt + 1);
 
   await page.keyboard.press("ArrowLeft");
   await expect(menu.getByRole("menuitemradio", { name: words["tracks.off"]() })).toBeFocused();
@@ -181,6 +184,28 @@ test("a stream with one sound offers subtitles alone", async ({ page }) => {
   await expect(menu.getByRole("group", { name: words["heading.subtitles"]() })).toBeVisible();
   await expect(menu.getByRole("group", { name: words["heading.audio"]() })).toHaveCount(0);
 });
+
+for (const failing of [
+  { group: "audio", path: "**/hls/audio-fr/**", stays: "English", says: words["tracks.notLoadedKeep"]({ choice: "French", current: "English" }) },
+  { group: "subtitles", path: "**/hls/subtitles-fr/**", stays: words["tracks.off"](), says: words["tracks.notLoadedOff"]({ choice: "French" }) },
+] as const) {
+  test(`${failing.group} the server cannot send stays unchosen, says so in place, and the film plays on`, async ({ page }) => {
+    await page.route(failing.path, (route) => route.fulfill({ status: 404 }));
+    await page.goto(stream);
+    await startPlaying(page);
+    await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
+    const menu = page.getByRole("menu", { name: words["heading.subtitlesAndAudio"]() });
+    const group = menu.getByRole("group", { name: words[`heading.${failing.group}`]() });
+    await group.getByRole("menuitemradio", { name: "French" }).click();
+
+    await expect(page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() }).getByRole("status")).toHaveText(failing.says);
+    await expect(group.getByRole("menuitemradio", { name: failing.stays, exact: true })).toHaveAttribute("aria-checked", "true");
+    await expect(group.getByRole("menuitemradio", { name: "French" })).toHaveAttribute("aria-checked", "false");
+    const now = await currentTime(page);
+    await expect.poll(() => currentTime(page)).toBeGreaterThan(now + 1);
+    expect(await isPaused(page)).toBe(false);
+  });
+}
 
 test("an original file plays with WebVTT subtitles and the keyboard", async ({ page }) => {
   const violations = await watchPolicy(page);
