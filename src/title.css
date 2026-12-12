@@ -177,8 +177,14 @@
  * them, kept to its upper third, under the scrim a wide picture has, fading into the ground at its foot.
  */
 @container page (max-width: @breakpoint-rem(ref.breakpoint.width.lead-stacked-max)) {
-  .title-page .play-button {
+  .title-page .play-button,
+  .title-page .placeholder--play {
     flex: 1 0 100%;
+  }
+
+  /* Waiting, the words fill the line as Play and its choices will. */
+  .title-page--waiting .title-card__body {
+    inline-size: 100%;
   }
 
   .title-page .title-card__poster {
@@ -488,6 +494,12 @@ a.episode-row__play:hover {
   border-radius: var(--ref-radius-full);
 }
 
+.placeholder--choice {
+  inline-size: 9.5rem;
+  block-size: var(--sys-size-control);
+  border-radius: var(--ref-radius-full);
+}
+
 /* A tab's words, in the middle of the tab's own height. */
 .seasons__tab--waiting {
   display: flex;
@@ -507,9 +519,9 @@ a.episode-row__play:hover {
   border-radius: var(--ref-radius-row);
 }
 
-/* Audio and Subtitles that didn't load: their line and Try again in their place. */
-.title-page .card-choices__problem {
-  margin-block-start: var(--sys-space-m);
+/* Audio and Subtitles that didn't load: their line and the way forward in their place. */
+.title-page .title-card__body > .browse__state {
+  margin-block: var(--sys-space-m) 0;
 }
 
 .title-page .title-card__actions > .browse__state {

@@ -4,7 +4,6 @@ import { ListProblem } from "../components/ListStates.tsx";
 import { useStagePresent } from "../components/Stage.tsx";
 import { Placeholder } from "../components/States.tsx";
 import { TitleCard } from "../components/TitleCard.tsx";
-import { TrackChoicesWaiting } from "../components/TrackChoices.tsx";
 import { TitleColor } from "../components/useTitleColor.ts";
 import { usePatience } from "../components/usePatience.ts";
 import { factLine, type DisplayTitle } from "../data/display.ts";
@@ -32,6 +31,16 @@ function EpisodesWaiting() {
   );
 }
 
+// Audio and Subtitles, as pills of the placeholder tone where the choices will be.
+function ChoicesWaiting() {
+  return (
+    <div className="card-choices" aria-hidden="true">
+      <Placeholder className="placeholder--choice" />
+      <Placeholder className="placeholder--choice" />
+    </div>
+  );
+}
+
 export type TitleProblemState = Extract<TitleState, { status: "refused" | "failed" }>;
 
 interface TitleWaitingProps {
@@ -56,9 +65,9 @@ export function TitleWaiting({ card, failure }: TitleWaitingProps) {
   const status = !failure && <p className="visually-hidden" role="status">{words["state.loading"]()}</p>;
   // The placeholders hold their room from the start, so the words stay put, and are seen once the wait has passed.
   const waited = shown ? "" : undefined;
-  if (!card) return <article className="title-page title-page--card" data-waited={waited}>{status}<NothingKnown /></article>;
+  if (!card) return <article className="title-page title-page--card title-page--waiting" data-waited={waited}>{status}<NothingKnown /></article>;
   return (
-    <article className="title-page title-page--card" data-waited={waited}>
+    <article className="title-page title-page--card title-page--waiting" data-waited={waited}>
       {status}
       <TitleColor key={card.id} title={card} />
       <TitleCard
@@ -68,7 +77,8 @@ export function TitleWaiting({ card, failure }: TitleWaitingProps) {
         label={card.label}
         facts={factLine({ kind: card.kind, year: card.year || null })}
         actions={actions}
-        choices={failure ? undefined : <TrackChoicesWaiting />}
+        choices={failure ? undefined : <ChoicesWaiting />}
+        hold="note"
       />
       {card.kind === "show" && !failure && <EpisodesWaiting />}
     </article>

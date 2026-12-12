@@ -52,7 +52,8 @@
   isolation: isolate;
   display: flex;
   align-items: flex-end;
-  min-block-size: var(--stage-height);
+  /* A page keeping its words where its waiting page drew them grows by what came below them (TitleCard.tsx). */
+  min-block-size: calc(var(--stage-height) + var(--stage-hold, 0px));
   /* Its foot is the whole gap to the section beneath, which adds none. */
   padding: var(--sys-space-xl) var(--stage-inset);
 }

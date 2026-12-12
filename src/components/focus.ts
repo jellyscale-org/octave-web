@@ -61,14 +61,16 @@ function restoreView(view: SavedView) {
 
 // A new page opens at its top on its heading; Back, Forward and reload put the viewer where they were.
 // A first load has nothing saved, so focus stays nowhere and the first Tab reaches the skip links.
-export function useFocusOnNavigate() {
+// `keepClaimedFocus`: the page was waiting, and focus the viewer has put somewhere meanwhile stays there.
+export function useFocusOnNavigate(keepClaimedFocus = false) {
   const heading = useRef<HTMLHeadingElement>(null);
   const navigationType = useNavigationType();
   const { key, state } = useLocation();
   const sameView = Boolean((state as { sameView?: boolean } | null)?.sameView);
 
   useLayoutEffect(() => {
-    if (navigationType === "PUSH" && !sameView) {
+    const claimed = keepClaimedFocus && document.activeElement !== null && document.activeElement !== document.body;
+    if (navigationType === "PUSH" && !sameView && !claimed) {
       window.scrollTo({ top: 0, behavior: "instant" });
       heading.current?.focus({ preventScroll: true });
     }
@@ -82,7 +84,7 @@ export function useFocusOnNavigate() {
     return () => {
       for (const name of saveEvents) window.removeEventListener(name, save, true);
     };
-  }, [key, navigationType, sameView]);
+  }, [key, navigationType, sameView, keepClaimedFocus]);
 
   return heading;
 }

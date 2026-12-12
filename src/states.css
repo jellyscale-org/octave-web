@@ -91,9 +91,14 @@
   pointer-events: none;
 }
 
+/* On a soft black disc at 50%, 128 px across, so the arc keeps its contrast over the brightest picture. */
 .buffering__ring {
+  box-sizing: content-box;
   inline-size: 6rem;
   block-size: 6rem;
+  padding: var(--sys-space-m);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 50%) 85%, transparent);
 }
 
 .buffering__track,

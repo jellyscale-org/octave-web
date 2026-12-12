@@ -50,6 +50,9 @@ test("a film opened from its card shows its name, kind and year at once, placeho
   await expect(page.locator(".placeholder--play")).toBeHidden();
   await page.clock.runFor(500);
   await expect(page.locator(".placeholder--play")).toBeVisible();
+  // Audio and Subtitles stand as still pills where their choices will be.
+  await expect(page.locator(".placeholder--choice")).toHaveCount(2);
+  for (const pill of await page.locator(".placeholder--choice").all()) await expect(pill).toBeVisible();
 
   release();
   await page.clock.resume();
@@ -157,8 +160,14 @@ const headingTop = (page: Page, name: string) =>
   page.getByRole("heading", { level: 1, name }).evaluate((heading) => Math.round(heading.getBoundingClientRect().top + window.scrollY));
 
 for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-  for (const opened of [{ list: "films", card: "Cinder 1, 1952, no picture", name: "Cinder 1", play: /^Cinder 1, Play/ }, { list: "shows", card: /^The Harbour, 2012/, name: "The Harbour", play: /^The Harbour, Play/ }] as const) {
-    test(`at ${size.width} px, ${opened.list === "films" ? "a film with no picture" : "a show with a poster"} keeps its title in place as its details arrive`, async ({ page }) => {
+  const titles = [
+    { list: "films", card: "Cinder 1, 1952, no picture", name: "Cinder 1", play: /^Cinder 1, Play/, is: "a film with no picture" },
+    // Its label, and a Version beside Audio and Subtitles that its card can't know of.
+    { list: "films", card: roomsCard, name: "12 Rooms", play: /^12 Rooms, Play/, is: "a film with two versions" },
+    { list: "shows", card: /^The Harbour, 2012/, name: "The Harbour", play: /^The Harbour, Play/, is: "a show with a poster" },
+  ] as const;
+  for (const opened of titles) {
+    test(`at ${size.width} px, ${opened.is} keeps its title in place as its details arrive`, async ({ page }) => {
       await page.setViewportSize(size);
       await seedSignIn(page, page.request);
       await page.goto(`${fakeServerAddress}#/${opened.list}`);
@@ -185,4 +194,112 @@ test("a title opened from a row on Home shows its card's name at once", async ({
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   release();
   await expect(page.getByRole("heading", { level: 1, name })).toBeFocused();
+});
+
+test("at 390 px the Play placeholder takes Play's whole line, as Play will", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}#/films`);
+  const release = await holdTitles(page);
+  await page.getByRole("link", { name: roomsCard, exact: true }).click();
+  const placeholder = await page.locator(".placeholder--play").boundingBox();
+  release();
+  const play = await page.getByRole("button", { name: /^12 Rooms, Play/ }).boundingBox();
+  expect(placeholder?.width).toBe(play?.width);
+  expect(placeholder?.x).toBe(play?.x);
+});
+
+test("a slow title answer leaves focus on the header control the viewer moved to while it waited", async ({ page }) => {
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}#/films`);
+  const release = await holdTitles(page);
+  await page.getByRole("link", { name: roomsCard, exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Loading…");
+  const shows = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Shows" });
+  await shows.focus();
+  release();
+  await expect(page.getByRole("button", { name: /^12 Rooms, Play/ })).toBeVisible();
+  await expect(shows).toBeFocused();
+});
+
+const playEpisode = "/api/v1/titles/9a1c2e4f-6b7d-4c88-9d3e-2f4a6b8c0d12";
+const isEpisode = (address: URL) => address.pathname.startsWith("/api/v1/titles/") && !address.pathname.endsWith(harbour);
+
+test("a refusal for the episode that feeds Audio and Subtitles says so in their place, with the refusal's next step", async ({ page }) => {
+  await page.route((address) => address.pathname === playEpisode, (route: Route) =>
+    route.fulfill({ status: 403, json: { service: "jellyscale", reason: "wrong-origin", action: "ask-operator" } }));
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}#/title/${harbour}`);
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t load audio and subtitles. Ask whoever runs the server.");
+  // Asking again would get the same answer, so nothing offers it.
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^The Harbour, Play episode 1/ })).toBeVisible();
+});
+
+test("Try again for Audio and Subtitles waits its turn: never more than four episodes are asked for at once", async ({ page }) => {
+  let asking = 0;
+  let most = 0;
+  let refusedOnce = false;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(isEpisode, async (route: Route) => {
+    if (new URL(route.request().url()).pathname === playEpisode && !refusedOnce) {
+      refusedOnce = true;
+      return route.abort();
+    }
+    asking += 1;
+    most = Math.max(most, asking);
+    await held;
+    asking -= 1;
+    return route.continue();
+  });
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}#/title/${harbour}`);
+  const tryAgain = page.getByRole("button", { name: "Try again" });
+  await tryAgain.click();
+  await expect(tryAgain).toHaveAttribute("aria-disabled", "true");
+  await expect.poll(() => asking).toBe(4);
+  // Give any request over the limit the time to be sent.
+  await page.waitForTimeout(500);
+  expect(most).toBe(4);
+  release();
+  await expect(page.locator(".card-choices")).toContainText("English 5.1");
+});
+
+test("a failed refresh keeps the Audio and Subtitles already shown, with no line", async ({ page }) => {
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}#/shows`);
+  await page.getByRole("link", { name: /^The Harbour, 2012/ }).click();
+  await expect(page.locator(".card-choices")).toContainText("English 5.1");
+  await page.goBack();
+
+  const refused = page.waitForRequest((request) => new URL(request.url()).pathname === playEpisode);
+  await page.route((address) => address.pathname === playEpisode, (route: Route) => route.abort());
+  await page.getByRole("link", { name: /^The Harbour, 2012/ }).click();
+  await refused;
+  await page.waitForTimeout(300);
+  await expect(page.locator(".card-choices")).toContainText("English 5.1");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a card that knows its title has no picture takes the title's color at once; one whose picture may still come waits neutral", async ({ page }) => {
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}#/films`);
+  const release = await holdTitles(page);
+  const colored = () => page.evaluate(() => document.documentElement.dataset.titleColor !== undefined);
+  await page.getByRole("link", { name: roomsCard, exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Loading…");
+  expect(await colored()).toBe(true);
+  release();
+  await page.goBack();
+
+  await page.route("**/api/stream/v1/pictures/**", () => undefined);
+  await page.goto(`${fakeServerAddress}#/shows`);
+  await page.unroute("**/api/v1/titles/**");
+  await holdTitles(page);
+  await page.getByRole("link", { name: /^The Harbour, 2012/ }).click();
+  await expect(page.getByRole("status")).toHaveText("Loading…");
+  expect(await colored()).toBe(false);
 });

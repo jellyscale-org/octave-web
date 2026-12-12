@@ -92,3 +92,25 @@ test("a control the keyboard is on keeps focus and the bar while the stream wait
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: words["action.play"](), exact: true })).toBeFocused();
 });
+
+test("Tab during the wait shows the bar over the turning ring and enters it, so the viewer can pause or go back", async ({ page }) => {
+  test.setTimeout(45_000);
+  const release = await holdSegment(page);
+  await page.goto(stream);
+  await startPlaying(page);
+  const size = page.viewportSize() ?? { width: 1280, height: 720 };
+  await page.mouse.move(size.width / 2, size.height / 3);
+  await expect(ring(page)).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".player__controls")).toBeHidden();
+
+  await page.keyboard.press("Tab");
+  const back = page.locator(".player-top").getByRole("link");
+  await expect(back).toBeFocused();
+  await expect(back).toBeVisible();
+  await expect(ring(page)).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("slider", { name: words["player.timeline"]() })).toBeFocused();
+
+  release();
+  await expect(ring(page)).toHaveCount(0, { timeout: 15_000 });
+});

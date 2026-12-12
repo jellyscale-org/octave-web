@@ -32,6 +32,10 @@ export function TitlePage() {
   // The last problem this title's details had, which stays shown while Try again asks.
   const [failed, setFailed] = useState<{ id: string; problem: TitleProblemState; retried: boolean }>();
   const card = knownCard(titleId);
+  // This title's page waited for its details before drawing them.
+  const [waitedFor, setWaitedFor] = useState<string>();
+  if (state.status === "loading" && waitedFor !== titleId) setWaitedFor(titleId);
+  const waited = waitedFor === titleId;
   const retry = () => {
     if (failed) setFailed({ ...failed, retried: true });
     setAttempt((count) => count + 1);
@@ -64,8 +68,8 @@ export function TitlePage() {
     <>
       <TitleColor key={details.id} title={sample ?? displayed(details, details.kind)} />
       {details.kind === "film"
-        ? <FilmPage key={details.id} details={details} sample={sample} />
-        : <ShowPage key={details.id} details={details} sample={sample} seasonId={seasonId ?? search.get("season") ?? undefined} />}
+        ? <FilmPage key={details.id} details={details} sample={sample} waited={waited} />
+        : <ShowPage key={details.id} details={details} sample={sample} waited={waited} seasonId={seasonId ?? search.get("season") ?? undefined} />}
     </>
   );
 }
