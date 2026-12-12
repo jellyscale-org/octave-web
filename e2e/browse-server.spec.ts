@@ -254,6 +254,24 @@ test("a film's label tells two cuts of one film apart, on the card and in its na
   await expect(page).toHaveURL(`${fakeServerAddress}#/title/film-rooms-cut`);
 });
 
+test("a type card shows the initial alone when its title needs four lines, and the title when three fit", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route((address) => address.pathname === "/api/v1/films", (route) => route.fulfill({ json: { films: [
+    { id: "four-lines", name: "A Quiet Place Beneath the Pines", label: null, year: 2020, poster: null, widePicture: null },
+    { id: "three-lines", name: "Dust on the Window", label: null, year: 2019, poster: null, widePicture: null },
+  ], next: null } }));
+  await openSignedIn(page, films);
+
+  const fourLines = page.getByRole("link", { name: "A Quiet Place Beneath the Pines, 2020, no picture", exact: true });
+  await expect(fourLines.locator(".type-card__initial")).toBeVisible();
+  await expect(fourLines.locator(".type-card__initial")).toHaveAttribute("data-words", "Q");
+  await expect(fourLines.locator(".type-card__title")).toBeHidden();
+
+  const threeLines = page.getByRole("link", { name: "Dust on the Window, 2019, no picture", exact: true });
+  await expect(threeLines.locator(".type-card__title")).toBeVisible();
+  await expect(threeLines.locator(".type-card__initial")).toBeHidden();
+});
+
 test("Home's newest films tell two cuts of one film apart by their labels", async ({ page }) => {
   await page.route((address) => address.pathname === "/api/v1/films", (route) => route.fulfill({ json: { films: labeledFilms, next: null } }));
   await openSignedIn(page, fakeServerAddress);
