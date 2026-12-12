@@ -299,6 +299,41 @@ for (const outcome of ["the server ends the sign-in", "the server answers"] as c
   });
 }
 
+test("confirming Sign out while a held answer would let them in still signs out", async ({ page, request }) => {
+  await page.clock.install();
+  await seedSignIn(page, request);
+  const asks = watchAsks(page);
+  const held: Array<Route> = [];
+  let routed = 0;
+  await page.route("**/api/v1/me", (route) => {
+    routed += 1;
+    if (routed === 2) {
+      held.push(route);
+      return;
+    }
+    return route.abort();
+  });
+  await page.route("**/api/v1/sign-out", (route) => route.abort());
+  await page.goto(`${fakeServerAddress}#/films`);
+  await expect(tryAgain(page)).toBeFocused();
+  await page.clock.fastForward(15_000);
+  await expect.poll(() => held.length).toBe(1);
+
+  await signOut(page).click();
+  const dialog = page.getByRole("dialog", { name: words["account.signOutTitleUnnamed"]() });
+  await expect(dialog).toBeVisible();
+  await held[0]?.continue();
+  await expect.poll(() => asks.ended(1)).toBe(true);
+  await settle(page);
+
+  await dialog.getByRole("button", { name: words["action.signOut"](), exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: words["signIn.headingUnnamed"]() })).toBeVisible();
+  await settle(page);
+  await expect(page.getByRole("heading", { level: 1, name: words["signIn.headingUnnamed"]() })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Films" })).toHaveCount(0);
+  expect(await storedSignIn(page)).toBeNull();
+});
+
 test("Sign out asks first, then ends the sign-in here with the server silent, and the key never leaves its header", async ({ page, request }) => {
   const seed = await seedSignIn(page, request);
   await noAnswer(page);
