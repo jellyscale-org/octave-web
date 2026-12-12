@@ -728,7 +728,7 @@ test.describe("on a touch screen", () => {
     await expect(page.getByRole("button", { name: words["action.unmute"](), exact: true })).toHaveCount(0);
 
     // A real tap afterward still presses.
-    await page.touchscreen.tap(touchPoints[0]!.x, touchPoints[0]!.y);
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     await expect(page.getByRole("button", { name: words["action.unmute"](), exact: true })).toBeVisible();
   });
 
