@@ -50,11 +50,6 @@ function Starting() {
   );
 }
 
-// Retrying helps only where the action says the same request may work again.
-function canRetry(action: string): boolean {
-  return action === "retry" || action === "reload" || action === "play-again";
-}
-
 function Playback({ details, versionId, resumeAt }: { details: Playable; versionId?: string; resumeAt?: number }) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const playback = usePlayback({ titleId: details.id, versionId, resumeAt }, video);
@@ -63,12 +58,13 @@ function Playback({ details, versionId, resumeAt }: { details: Playable; version
   const kind = details.kind;
   const next = useNextUp(details.kind === "episode" ? details.showId : undefined, details.id);
   const showArt = useShowArt(details.kind === "episode" ? details.showId : undefined);
+  const name = details.kind === "episode" ? untrusted(details.showName) : untrusted(details.name);
 
   if (state.status === "starting") return <Starting />;
   if (state.status === "refused") {
     return (
       <div className="player">
-        <CantPlay kind={kind} back={back} refusal={state} onRetry={canRetry(state.action) ? playback.retry : undefined} />
+        <CantPlay kind={kind} title={name} back={back} refusal={state} onRetry={playback.retry} />
       </div>
     );
   }
@@ -82,11 +78,11 @@ function Playback({ details, versionId, resumeAt }: { details: Playable; version
   if (state.status === "unknown-answer") {
     return (
       <div className="player">
-        <CantPlay kind={kind} back={back} unknownAnswer />
+        <CantPlay kind={kind} title={name} back={back} unknownAnswer />
       </div>
     );
   }
-  const title = details.kind === "episode" ? untrusted(details.showName) ?? "" : untrusted(details.name) ?? "";
+  const title = name ?? "";
   // The bar's scrim takes the title's ground: a film's own picture, an episode's show's picture, and only where
   // there is no picture the same color the name gives. Keyed by the picture, so a show's picture arriving after
   // the episode opened replaces the name's color instead of being locked out by it.
@@ -133,7 +129,7 @@ export function ServerPlayer({ titleId, versionId, resumeAt }: { titleId: string
   const refusal = title.status === "refused" ? title : { reason: "failed", action: "retry" };
   return (
     <div className="player">
-      <CantPlay kind="other" back={back} refusal={refusal} onRetry={canRetry(refusal.action) ? () => setAttempt((count) => count + 1) : undefined} />
+      <CantPlay kind="other" back={back} refusal={refusal} onRetry={() => setAttempt((count) => count + 1)} />
     </div>
   );
 }
