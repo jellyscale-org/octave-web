@@ -23,6 +23,11 @@ export class SubtitleCues {
     }
   }
 
+  // Cues have come for this choice before, so showing it needs nothing more to load.
+  has(index: number): boolean {
+    return this.tracks.has(index);
+  }
+
   show(index: number) {
     this.shown = index;
     this.tracks.forEach((track, trackIndex) => {

@@ -41,7 +41,9 @@
       "info.convertedKindOfFile",
       "info.convertedPicture",
       "info.convertedSound",
-      "info.fewerChannels"
+      "info.fewerChannels",
+      "tracks.notLoadedKeep",
+      "tracks.notLoadedOff"
     ]
   },
   "messages": {
@@ -582,6 +584,8 @@
     "shortcut.escape": "Stop the countdown, close a menu, or hide the band; then leave full screen",
 
     "tracks.off": "Off",
+    "tracks.notLoadedKeep": "{choice} didn’t load, so {current} plays on. Try again or choose another.",
+    "tracks.notLoadedOff": "{choice} didn’t load, so subtitles stay off. Try again or choose another.",
     "tracks.forDeaf": "{language}, for the deaf or hard of hearing",
     "tracks.forced": "{language}, signs and foreign words only",
     "tracks.audioDescription": "{language}, audio description",

@@ -57,6 +57,17 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
 
 // Subtitles and audio: opens on its first row, with the tracks in use marked. A choice applies at once and the
 // menu stays open, so both can be set in one visit, and it never pauses or restarts the picture.
+// Where a choice didn't load, what plays instead.
+function notLoadedNote(tracks: Tracks): string | undefined {
+  const failed = tracks.notLoaded;
+  if (!failed) return undefined;
+  const options = failed.kind === "audio" ? tracks.audio : tracks.subtitles;
+  const playingId = failed.kind === "audio" ? tracks.audioId : tracks.subtitleId;
+  const current = options.find((option) => option.id === playingId)?.label;
+  if (current === undefined) return words["tracks.notLoadedOff"]({ choice: failed.choice });
+  return words["tracks.notLoadedKeep"]({ choice: failed.choice, current });
+}
+
 export function TracksMenu({ tracks, onSubtitles, onAudio, onClose }: {
   tracks: Tracks;
   onSubtitles: (id: string | undefined) => void;
@@ -90,6 +101,8 @@ export function TracksMenu({ tracks, onSubtitles, onAudio, onClose }: {
           />
         )}
       </div>
+      {/* Always there, so a choice that didn't load is read out when it is said. */}
+      <p className="player-tracks__note" role="status">{notLoadedNote(tracks)}</p>
     </Popover>
   );
 }

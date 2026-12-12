@@ -1,5 +1,5 @@
 import Hls, { FetchLoader, type MediaPlaylist } from "hls.js";
-import type { Engine, EngineListener } from "./engine.ts";
+import type { Engine, EngineListener, TrackKind, Tracks } from "./engine.ts";
 import { forgetFilmStart, noteStreamStart } from "./filmClock.ts";
 import { languageName, sortedChoices, trackLabels, type TrackMarks } from "./labels.ts";
 import type { MediaScope } from "./linkGuard.ts";
@@ -40,6 +40,24 @@ const cannotDecode: ReadonlySet<string> = new Set([
   Hls.ErrorDetails.BUFFER_INCOMPATIBLE_CODECS_ERROR,
 ]);
 
+// hls.js's NetworkErrorAction.RetryRequest, a const enum this build cannot read: hls.js will ask again itself.
+const retryRequest = 5;
+
+// Which choice a non-fatal error belongs to: a track's playlist or one of its segments.
+function errorKind(details: string, fragmentType: string | undefined): TrackKind | undefined {
+  if (details === Hls.ErrorDetails.AUDIO_TRACK_LOAD_ERROR || details === Hls.ErrorDetails.AUDIO_TRACK_LOAD_TIMEOUT) return "audio";
+  if (details === Hls.ErrorDetails.SUBTITLE_LOAD_ERROR || details === Hls.ErrorDetails.SUBTITLE_TRACK_LOAD_TIMEOUT) return "subtitles";
+  if (fragmentType === "audio") return "audio";
+  if (fragmentType === "subtitle") return "subtitles";
+  return undefined;
+}
+
+// A choice on its way: the track asked for, and the one that plays until the new one's own data arrives.
+interface Pending {
+  readonly id: number;
+  readonly before: number;
+}
+
 // A segment still being made is answered unavailable, and its Retry-After is not read by hls.js: wait longer than
 // hls.js would, backing off up to 8 s, over a minute in all, before the stream fails.
 const segmentPolicy = {
@@ -78,15 +96,61 @@ export function startStream(
   });
 
   const cues = new SubtitleCues(video);
+  const pending: Partial<Record<TrackKind, Pending>> = {};
+  let notLoaded: Tracks["notLoaded"];
+
+  // What plays: a choice still on its way shows the track before it.
+  const playing = (kind: TrackKind) => {
+    const index = pending[kind]?.before ?? (kind === "audio" ? hls.audioTrack : hls.subtitleTrack);
+    return index >= 0 ? String(index) : undefined;
+  };
 
   const report = () => {
-    const subtitleId = hls.subtitleTrack >= 0 ? String(hls.subtitleTrack) : undefined;
     listener.tracks({
       audio: asTracks(hls.audioTracks),
-      audioId: hls.audioTrack >= 0 ? String(hls.audioTrack) : undefined,
+      audioId: playing("audio"),
       subtitles: asSubtitleTracks(hls.subtitleTracks),
-      subtitleId,
+      subtitleId: playing("subtitles"),
+      notLoaded,
     });
+  };
+
+  const apply = (kind: TrackKind, index: number) => {
+    if (kind === "audio") {
+      hls.audioTrack = index;
+      return;
+    }
+    hls.subtitleTrack = index;
+    cues.show(index);
+  };
+
+  const choose = (kind: TrackKind, index: number) => {
+    notLoaded = undefined;
+    const before = pending[kind]?.before ?? (kind === "audio" ? hls.audioTrack : hls.subtitleTrack);
+    delete pending[kind];
+    // Off, the track already playing, or subtitles already loaded once need nothing to arrive.
+    const ready = index < 0 || index === before || (kind === "subtitles" && cues.has(index));
+    if (!ready) pending[kind] = { id: index, before };
+    apply(kind, index);
+    report();
+  };
+
+  const arrived = (kind: TrackKind, index: number) => {
+    if (pending[kind]?.id !== index) return;
+    delete pending[kind];
+    report();
+  };
+
+  // The choice didn't load: the track before it plays on, and the menu says so.
+  const refuse = (kind: TrackKind) => {
+    const choice = pending[kind];
+    if (!choice) return;
+    delete pending[kind];
+    const options = kind === "audio" ? asTracks(hls.audioTracks) : asSubtitleTracks(hls.subtitleTracks);
+    const label = options.find((option) => option.id === String(choice.id))?.label ?? languageName(undefined);
+    notLoaded = { kind, choice: label };
+    apply(kind, choice.before);
+    report();
   };
 
   const stop = () => {
@@ -105,7 +169,11 @@ export function startStream(
   // A refusal is final: nothing outside the link is asked for again. Only a codec the browser can't decode carries
   // the decode code; every other failure carries none.
   hls.on(Hls.Events.ERROR, (_event, data) => {
-    if (!refused && !data.fatal) return;
+    if (!refused && !data.fatal) {
+      const kind = errorKind(data.details, data.frag?.type);
+      if (kind && data.errorAction?.action !== retryRequest) refuse(kind);
+      return;
+    }
     if (refused || !cannotDecode.has(data.details)) return fail();
     fail(video.error?.code ?? decodeError);
   });
@@ -120,6 +188,14 @@ export function startStream(
     const index = hls.subtitleTracks.indexOf(data.subtitleTrack);
     cues.add(index >= 0 ? index : hls.subtitleTrack, data.subtitleTrack, data.cues);
   });
+  // A choice counts once its own data is in: a sound's segment in the buffer, or a subtitle segment read.
+  hls.on(Hls.Events.FRAG_BUFFERED, (_event, data) => {
+    if (data.frag.type === "audio") arrived("audio", data.frag.level);
+  });
+  hls.on(Hls.Events.SUBTITLE_FRAG_PROCESSED, (_event, data) => {
+    if (data.success) arrived("subtitles", data.frag.level);
+    else if (pending.subtitles?.id === data.frag.level) refuse("subtitles");
+  });
   hls.on(Hls.Events.MANIFEST_PARSED, report);
   hls.on(Hls.Events.AUDIO_TRACK_SWITCHED, report);
   hls.on(Hls.Events.SUBTITLE_TRACK_SWITCH, report);
@@ -128,15 +204,8 @@ export function startStream(
   hls.loadSource(scope.link);
 
   return {
-    chooseAudio: (id) => {
-      hls.audioTrack = Number(id);
-      report();
-    },
-    chooseSubtitles: (id) => {
-      hls.subtitleTrack = id === undefined ? -1 : Number(id);
-      cues.show(hls.subtitleTrack);
-      report();
-    },
+    chooseAudio: (id) => choose("audio", Number(id)),
+    chooseSubtitles: (id) => choose("subtitles", id === undefined ? -1 : Number(id)),
     facts: () => ({
       frameRate: hls.levels[hls.currentLevel]?.frameRate || undefined,
       bitsPerSecond: Number.isFinite(hls.bandwidthEstimate) ? hls.bandwidthEstimate : undefined,
