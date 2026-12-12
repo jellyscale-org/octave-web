@@ -23,7 +23,8 @@ import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 import { allHaveStills, EpisodeCard, EpisodeRow } from "../components/EpisodeCard.tsx";
 import { PlayButton } from "../components/PlayButton.tsx";
-import { chosenSubtitle, chosenTrack, TrackChoicesWaiting, TrackRows, TracksProblem } from "../components/TrackChoices.tsx";
+import { ListProblem } from "../components/ListStates.tsx";
+import { chosenSubtitle, chosenTrack, TrackChoicesWaiting, TrackRows } from "../components/TrackChoices.tsx";
 import { Seasons, seasonsAsTabs, seasonTabId } from "../components/Seasons.tsx";
 import { CardChoice, TitleCard } from "../components/TitleCard.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
@@ -33,6 +34,8 @@ interface ShowPageProps {
   // A sample build's own extras: its pictures, description, cast and stills. A server gives none of them yet.
   sample?: DisplayTitle;
   seasonId?: string;
+  // Drawn after the page waited for its details: its words stay where they were, and so does the viewer's focus.
+  waited?: boolean;
 }
 
 interface Located {
@@ -79,8 +82,8 @@ function columnsOf(list: HTMLElement | null): number {
   return template.split(" ").filter(Boolean).length;
 }
 
-export function ShowPage({ details, sample, seasonId }: ShowPageProps) {
-  const heading = useFocusOnNavigate();
+export function ShowPage({ details, sample, seasonId, waited = false }: ShowPageProps) {
+  const heading = useFocusOnNavigate(waited);
   const navigate = useNavigate();
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -103,7 +106,7 @@ export function ShowPage({ details, sample, seasonId }: ShowPageProps) {
   // A season whose every episode has a still shows them as cards; a server sends no stills, so its seasons are lists.
   const cards = allHaveStills(episodes, own);
 
-  const { known, answered, failed, again, askAgain } = useEpisodeDetails([...(toPlay ? [toPlay.episode.id] : []), ...episodes.map((episode) => episode.id)], viewer.historyOf);
+  const { known, answered, problems, again, askAgain } = useEpisodeDetails([...(toPlay ? [toPlay.episode.id] : []), ...episodes.map((episode) => episode.id)], viewer.historyOf);
   const minutesOf = (id: string) => lengthMinutes(readyVersions(known.get(id)?.versions ?? [])[0]);
   const playVersion = toPlay ? readyVersions(known.get(toPlay.episode.id)?.versions ?? [])[0] : undefined;
   const audio = namedTracks(playVersion, "audio");
@@ -190,25 +193,31 @@ export function ShowPage({ details, sample, seasonId }: ShowPageProps) {
       />
     </div>
   );
-  // Audio and Subtitles that didn't come leave their line and Try again in their place; a running time that didn't
-  // come is only left out.
+  // Audio and Subtitles that never came leave their line and the way forward in their place; tracks already shown stay
+  // through a problem asking again, and a running time that didn't come is only left out.
   const playId = toPlay?.episode.id ?? "";
-  const tracksFailed = Boolean(primary) && Boolean(toPlay?.episode.ready) && failed.has(playId);
-  const tracksProblem = tracksFailed && <TracksProblem
+  const playProblem = primary && toPlay?.episode.ready && !known.has(playId) ? problems.get(playId) : undefined;
+  const tracksProblem = playProblem && (
+    <ListProblem
+      problem={playProblem}
+      failed={words["error.loadTracks"]()}
       retrying={again.has(playId)}
+      placement="end"
       onRetry={() => {
         tracksAskedAgain.current = true;
         askAgain();
       }}
-    />;
+    />
+  );
   // Try again that brings the tracks takes its own button away: the keyboard goes back to Play beside it.
   const tracksAskedAgain = useRef(false);
+  const tracksMissing = Boolean(playProblem);
   useLayoutEffect(() => {
-    if (tracksFailed || !tracksAskedAgain.current) return;
+    if (tracksMissing || !tracksAskedAgain.current) return;
     tracksAskedAgain.current = false;
     if (document.activeElement !== document.body) return;
     document.querySelector<HTMLElement>('[data-focus-key="title/primary"]')?.focus();
-  }, [tracksFailed]);
+  }, [tracksMissing]);
   const choices = tracksPending ? <TrackChoicesWaiting /> : tracksProblem || tracks || undefined;
 
   return (
@@ -222,6 +231,7 @@ export function ShowPage({ details, sample, seasonId }: ShowPageProps) {
         people={sample?.people}
         actions={primary}
         choices={choices}
+        hold={waited ? "keep" : undefined}
       />
       <section className="title-section" aria-labelledby="episodes-heading">
         <h2 className="visually-hidden" id="episodes-heading">

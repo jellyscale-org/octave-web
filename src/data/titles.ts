@@ -113,26 +113,41 @@ export function useTitle(id: string, historyOf: string | null, attempt: number):
 // At most this many episodes are asked for at once.
 const episodesAtOnce = 4;
 
+export type EpisodeProblem = Extract<TitleState, { status: "refused" | "failed" }>;
+
 export interface EpisodesKnown {
   known: ReadonlyMap<string, EpisodeDetails>;
   // Every episode whose answer has come, whether it gave details or not.
   answered: ReadonlySet<string>;
-  // Episodes whose answer was a problem that asking again may solve.
-  failed: ReadonlySet<string>;
-  // Failed episodes asked for again, whose new answer hasn't come.
+  // Episodes whose last answer was a problem, with that problem.
+  problems: ReadonlyMap<string, EpisodeProblem>;
+  // Episodes with a problem asked for again, whose new answer hasn't come.
   again: ReadonlySet<string>;
 }
 
-// Whether asking again may bring an answer the last one didn't.
-function worthAskingAgain(state: TitleState): boolean {
-  if (state.status === "failed") return true;
-  return state.status === "refused" && (state.action === "retry" || state.action === "reload");
-}
-
-function without(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
-  const rest = new Set(set);
+function without<Value>(items: ReadonlyMap<string, Value>, id: string): ReadonlyMap<string, Value> {
+  const rest = new Map(items);
   rest.delete(id);
   return rest;
+}
+
+function withoutId(items: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const rest = new Set(items);
+  rest.delete(id);
+  return rest;
+}
+
+// An answer folded into what is known. A problem leaves details already shown in place, unless the server has
+// decided, not only stumbled: then they go.
+function answer(before: EpisodesKnown, id: string, state: TitleState): EpisodesKnown {
+  const answered = new Set(before.answered).add(id);
+  const again = withoutId(before.again, id);
+  if (state.status === "ok" && state.details.kind === "episode") {
+    return { known: new Map(before.known).set(id, state.details), answered, problems: without(before.problems, id), again };
+  }
+  if (state.status !== "refused" && state.status !== "failed") return { ...before, answered, again };
+  const known = leavesKept(state) ? before.known : without(before.known, id);
+  return { known, answered, problems: new Map(before.problems).set(id, state), again };
 }
 
 // Episodes already shown here show at once, while each is asked for again.
@@ -142,44 +157,55 @@ function keptEpisodes(ids: readonly string[]): EpisodesKnown {
     const details = keptTitle(id);
     if (details?.kind === "episode") known.set(id, details);
   }
-  return { known, answered: new Set(known.keys()), failed: new Set(), again: new Set() };
+  return { known, answered: new Set(known.keys()), problems: new Map(), again: new Set() };
+}
+
+// Episodes waiting their turn, and how many are being asked for: one count for everything this page asks, asking again
+// included. `next` starts the next waiting, as the latest asking set it.
+interface EpisodeQueue {
+  waiting: string[];
+  asking: number;
+  next: () => void;
 }
 
 // A season's list gives no running times or tracks, so each episode wanted is asked for once, and shows when known.
-// `askAgain` asks once more for the episodes whose answer failed; what is known meanwhile stays.
+// `askAgain` asks once more for the episodes whose answer was a problem; what is known meanwhile stays.
 export function useEpisodeDetails(ids: readonly string[], historyOf: string | null): EpisodesKnown & { askAgain: () => void } {
   const [episodes, setEpisodes] = useState<EpisodesKnown>(() => keptEpisodes(ids));
   const [asked] = useState(() => new Set<string>());
+  const [queue] = useState<EpisodeQueue>(() => ({ waiting: [], asking: 0, next: () => {} }));
   const [round, setRound] = useState(0);
   const wanted = ids.join("\n");
 
   useEffect(() => {
-    let current = true;
-    const queue = [...new Set(wanted.split("\n"))].filter((id) => id !== "" && !asked.has(id));
-    queue.forEach((id) => asked.add(id));
-    // An answer already asked for is kept even after the season changes; only what wasn't asked yet is dropped.
-    async function work() {
-      for (let id = current ? queue.shift() : undefined; id !== undefined; id = current ? queue.shift() : undefined) {
-        const state = await loadTitle(id, historyOf);
-        const details = state.status === "ok" && state.details.kind === "episode" ? state.details : undefined;
-        setEpisodes((before) => ({
-          known: details ? new Map(before.known).set(id, details) : before.known,
-          answered: new Set(before.answered).add(id),
-          failed: worthAskingAgain(state) ? new Set(before.failed).add(id) : without(before.failed, id),
-          again: without(before.again, id),
-        }));
+    const fresh = [...new Set(wanted.split("\n"))].filter((id) => id !== "" && !asked.has(id));
+    fresh.forEach((id) => asked.add(id));
+    queue.waiting.push(...fresh);
+    queue.next = () => {
+      for (let id = queue.waiting.shift(); id !== undefined; id = queue.waiting.shift()) {
+        const asking = id;
+        queue.asking += 1;
+        void loadTitle(asking, historyOf)
+          .then((state) => setEpisodes((before) => answer(before, asking, state)))
+          .finally(() => {
+            queue.asking -= 1;
+            queue.next();
+          });
+        if (queue.asking >= episodesAtOnce) return;
       }
-    }
-    for (let worker = 0; worker < episodesAtOnce; worker += 1) void work();
-    return () => {
-      current = false;
-      queue.forEach((id) => asked.delete(id));
     };
-  }, [wanted, historyOf, asked, round]);
+    if (queue.asking < episodesAtOnce) queue.next();
+    // An answer already asked for is kept even after the season changes; only what wasn't asked yet is dropped.
+    return () => {
+      queue.waiting.forEach((id) => asked.delete(id));
+      queue.waiting.length = 0;
+      queue.next = () => {};
+    };
+  }, [wanted, historyOf, asked, queue, round]);
 
   function askAgain() {
-    episodes.failed.forEach((id) => asked.delete(id));
-    setEpisodes((before) => ({ ...before, again: new Set([...before.again, ...before.failed]) }));
+    episodes.problems.forEach((_, id) => asked.delete(id));
+    setEpisodes((before) => ({ ...before, again: new Set([...before.again, ...before.problems.keys()]) }));
     setRound((count) => count + 1);
   }
 

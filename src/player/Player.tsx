@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
 import { BufferingRing } from "../components/States.tsx";
 import { useViewer } from "../data/viewer.tsx";
@@ -191,8 +192,18 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
         if (event.key === "Escape") setMenu(undefined);
         return;
       }
+      // Tab onto the hidden bar shows it and enters it at its first control, or at its last going back, as the
+      // browser would skip controls it can't see.
+      if (event.key === "Tab" && !band.shown && container) {
+        event.preventDefault();
+        flushSync(band.show);
+        const stops = [...container.querySelectorAll<HTMLElement>(".player__controls :is(a[href], button, input)")];
+        (event.shiftKey ? stops.at(-1) : stops[0])?.focus();
+        return;
+      }
       const action = actionFor(event, singleKeys);
-      if (!action) return;
+      // Any key shows the bar.
+      if (!action) return band.show();
       if (menu !== undefined && action === "shortcuts") return;
       event.preventDefault();
       // A key is a press, even with nothing focused in the page (after the countdown took it there).

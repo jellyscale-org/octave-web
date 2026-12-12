@@ -17,10 +17,12 @@ interface FilmPageProps {
   details: FilmDetails;
   // A sample build's own extras: its pictures, description and cast. A server gives none of them yet.
   sample?: DisplayTitle;
+  // Drawn after the page waited for its details: its words stay where they were, and so does the viewer's focus.
+  waited?: boolean;
 }
 
-export function FilmPage({ details, sample }: FilmPageProps) {
-  const heading = useFocusOnNavigate();
+export function FilmPage({ details, sample, waited = false }: FilmPageProps) {
+  const heading = useFocusOnNavigate(waited);
   const navigate = useNavigate();
   const now = useMinuteClock();
   const showsHdr = useDisplayShowsHdr();
@@ -84,6 +86,7 @@ export function FilmPage({ details, sample }: FilmPageProps) {
         people={sample?.people}
         actions={ready.length === 0 ? notReady : play}
         choices={choices || undefined}
+        hold={waited ? "keep" : undefined}
       />
     </article>
   );
