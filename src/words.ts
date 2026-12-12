@@ -523,6 +523,7 @@ export const words = {
   "player.subtitleSizeAndStyle": () => `Subtitle size and style`,
   "player.sameAsTv": () => `Same as the TV`,
   "player.toggleSubtitlesKey": () => `C turns subtitles on or off`,
+  "player.tracksTip": () => `Subtitles and audio (C)`,
   "player.volume": () => `Volume`,
   "player.timeline": () => `Timeline`,
   "player.timeOf": ({ elapsed, total }: { elapsed: string | number; total: string | number }) => `${elapsed} of ${total}`,

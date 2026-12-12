@@ -325,7 +325,7 @@ for (const size of [{ width: 844, height: 390 }, { width: 390, height: 844 }]) {
       words["action.skipForward"]({ count: 10 }),
       words["action.mute"](),
       words["player.volume"](),
-      `${words["action.subtitlesAndAudio"]()}. ${words["player.toggleSubtitlesKey"]()}`,
+      words["action.subtitlesAndAudio"](),
       words["action.howItPlays"](),
     ];
     for (const name of names) {
