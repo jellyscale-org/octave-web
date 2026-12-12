@@ -56,6 +56,18 @@
       "property": "inset-block-start",
       "value": "max( var(--strip-least), min(max(var(--strip-start, 50svh), 50svh - var(--strip-height) / 2), 100svh - var(--strip-height) - var(--strip-foot)) )",
       "reason": "Placement computed from the window's size: the letter strip centers on its letter, below the top bar and above the pill at the window's foot."
+    },
+    {
+      "path": "src/states.css",
+      "property": "inset-inline-end",
+      "value": "-6vw",
+      "reason": "Drawn shape: the faint wordmark runs past the window's trailing edge by a share of its width, as the design draws it."
+    },
+    {
+      "path": "src/states.css",
+      "property": "inset-block-end",
+      "value": "-5vw",
+      "reason": "Drawn shape: the faint wordmark runs past the window's foot by a share of its width, as the design draws it."
     }
   ]
 }
