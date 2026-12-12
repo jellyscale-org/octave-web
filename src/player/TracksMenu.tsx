@@ -55,8 +55,8 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
   target.focus();
 }
 
-// Subtitles and audio: opens on the subtitle in use; a choice applies, closes the menu and
-// returns focus to its button, and never pauses or restarts the picture.
+// Subtitles and audio: opens on the subtitle in use; a choice applies at once and the menu stays open, so both can be
+// set in one visit, and it never pauses or restarts the picture.
 export function TracksMenu({ tracks, onSubtitles, onAudio, onClose }: {
   tracks: Tracks;
   onSubtitles: (id: string | undefined) => void;
@@ -77,10 +77,7 @@ export function TracksMenu({ tracks, onSubtitles, onAudio, onClose }: {
           heading={words["heading.subtitles"]()}
           options={subtitles}
           chosen={tracks.subtitleId ?? off}
-          onChoose={(id) => {
-            onSubtitles(id === off ? undefined : id);
-            onClose();
-          }}
+          onChoose={(id) => onSubtitles(id === off ? undefined : id)}
         />
         {tracks.audio.length > 0 && (
           <Choices
@@ -88,14 +85,10 @@ export function TracksMenu({ tracks, onSubtitles, onAudio, onClose }: {
             heading={words["heading.audio"]()}
             options={tracks.audio}
             chosen={tracks.audioId ?? ""}
-            onChoose={(id) => {
-              onAudio(id);
-              onClose();
-            }}
+            onChoose={onAudio}
           />
         )}
       </div>
-      <p className="player-sheet__note">{words["player.captionSettings"]()}</p>
     </Popover>
   );
 }

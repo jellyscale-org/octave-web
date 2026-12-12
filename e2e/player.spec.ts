@@ -114,23 +114,33 @@ test("a converted stream plays, seeks and switches audio and subtitles without p
 
   const tracksButton = page.getByRole("button", { name: words["action.subtitlesAndAudio"]() });
   const menu = page.getByRole("menu", { name: words["heading.subtitlesAndAudio"]() });
+  const french = menu.getByRole("group", { name: words["heading.audio"]() }).getByRole("menuitemradio", { name: "French" });
   await tracksButton.click();
   await expect(menu.getByRole("menuitemradio", { name: words["tracks.off"]() })).toBeFocused();
-  await menu.getByRole("group", { name: words["heading.audio"]() }).getByRole("menuitemradio", { name: "French" }).click();
-  await expect(menu).toBeHidden();
-  await expect(tracksButton).toBeFocused();
+  // A choice applies at once and the menu stays open on it, so subtitles can be set in the same visit.
+  await french.click();
+  await expect(french).toHaveAttribute("aria-checked", "true");
+  await expect(menu).toBeVisible();
   await expect.poll(() => requested.some((address) => address.includes("/hls/audio-fr/"))).toBe(true);
 
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowLeft");
   await expect(menu.getByRole("menuitemradio", { name: words["tracks.off"]() })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(menu).toBeHidden();
+  const english = menu.getByRole("group", { name: words["heading.subtitles"]() }).getByRole("menuitemradio", { name: "English" });
+  await expect(english).toHaveAttribute("aria-checked", "true");
+  await expect(english).toBeFocused();
   await expect.poll(() => shownCue(page)).toContain("English subtitle");
   expect(await isPaused(page)).toBe(false);
 
-  await tracksButton.click();
   await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(tracksButton).toBeFocused();
+
+  // Beside its button the menu has no Close, so Tab leaves it and the keyboard is back on its button.
+  await page.keyboard.press("Enter");
+  await expect(english).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(menu).toBeHidden();
   await expect(tracksButton).toBeFocused();
   expect(await violations()).toEqual([]);
@@ -252,29 +262,60 @@ for (const menu of ["subtitlesAndAudio", "howItPlays"] as const) {
   });
 }
 
-for (const menu of ["subtitlesAndAudio", "howItPlays"] as const) {
-  test(`the keyboard reaches ${menu}’s Close button, comes back, and closes the menu with it`, async ({ page }) => {
-    await page.goto(stream);
-    await startPlaying(page);
-    const opener = page.getByRole("button", { name: words[`action.${menu}`]() });
-    const sheet = page.getByRole("dialog", { name: words[`heading.${menu}`]() });
-    const close = sheet.getByRole("button", { name: words["action.close"]() });
+test("the keyboard reaches How it plays’ Close button, comes back, and closes the panel with it", async ({ page }) => {
+  await page.goto(stream);
+  await startPlaying(page);
+  const opener = page.getByRole("button", { name: words["action.howItPlays"]() });
+  const sheet = page.getByRole("dialog", { name: words["heading.howItPlays"]() });
+  const close = sheet.getByRole("button", { name: words["action.close"]() });
 
-    await opener.focus();
-    await page.keyboard.press("Enter");
-    await expect(sheet).toBeVisible();
-    await page.keyboard.press("Tab");
-    await expect(close).toBeFocused();
-    await page.keyboard.press("Shift+Tab");
-    await expect(sheet).toBeVisible();
-    await expect(close).not.toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(close).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(sheet).toBeHidden();
-    await expect(opener).toBeFocused();
-  });
-}
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(sheet).toBeVisible();
+  await expect(close).not.toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(sheet).toBeHidden();
+  await expect(opener).toBeFocused();
+});
+
+test("in a narrow window the Subtitles and audio sheet keeps the keyboard inside until Close or Escape", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(stream);
+  await startPlaying(page);
+  const opener = page.getByRole("button", { name: words["action.subtitlesAndAudio"]() });
+  const sheet = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
+  const close = sheet.getByRole("button", { name: words["action.close"]() });
+  const off = sheet.getByRole("menuitemradio", { name: words["tracks.off"]() });
+
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  await expect(off).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(off).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(off).toBeFocused();
+  await expect(sheet).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(opener).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(sheet).toBeHidden();
+  await expect(opener).toBeFocused();
+});
 
 test("a click outside the shortcut list closes it without pausing", async ({ page }) => {
   await page.goto(film);
@@ -469,6 +510,30 @@ test.describe("on a touch screen", () => {
 
     // A short tap is a press.
     await page.touchscreen.tap(x, y);
+    await expect(page.getByRole("button", { name: words["action.unmute"](), exact: true })).toBeVisible();
+  });
+
+  test("a long press the browser cancels never swallows the next key press", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(film);
+    await startPlaying(page);
+    await page.keyboard.press("k");
+    await expect.poll(() => isPaused(page)).toBe(true);
+
+    const mute = page.getByRole("button", { name: words["action.mute"](), exact: true });
+    const box = await mute.boundingBox();
+    if (!box) throw new Error("Mute has no box");
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+
+    // The name shows, then the browser takes the touch back, so no click follows the long press.
+    const session = await page.context().newCDPSession(page);
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1 }] });
+    await expect(mute.getByText(words["action.mute"](), { exact: true })).toBeVisible();
+    await session.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+
+    await mute.focus();
+    await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: words["action.unmute"](), exact: true })).toBeVisible();
   });
 

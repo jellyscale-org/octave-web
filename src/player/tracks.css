@@ -1,0 +1,166 @@
+/* Subtitles and audio: a two-column menu above its button, and a bottom sheet with both lists stacked under 600 px. */
+
+/* Beside its button the menu has no scrim, so the bar and the picture stay in view; Close, the head and the handle
+   are the sheet's alone. */
+.player-menu {
+  position: absolute;
+  z-index: 3;
+  inset-block-end: calc(100% + var(--sys-space-s));
+  inset-inline-end: var(--panel-pad-end);
+  max-inline-size: calc(100% - var(--panel-pad-start) - var(--panel-pad-end));
+  max-block-size: calc(100dvh - var(--panel-block-size, 0px) - var(--sys-space-m) * 2);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--sys-space-s);
+  color: var(--sys-color-player-text-primary);
+  background: var(--sys-color-surface-raised);
+  border-radius: var(--ref-radius-row);
+  pointer-events: auto;
+  animation: player-appear var(--sys-motion-duration-enter) var(--sys-motion-easing-enter);
+}
+
+.player-menu__head {
+  display: none;
+}
+
+/* Subtitles 330 wide, then Audio 260 where the film has a choice of sound; both give way in a window too narrow for them. */
+.player-tracks {
+  display: grid;
+  grid-auto-columns: minmax(0, 260px);
+  grid-auto-flow: column;
+  grid-template-columns: minmax(0, 330px);
+  gap: var(--sys-space-s);
+}
+
+.player-choices {
+  display: grid;
+  align-content: start;
+}
+
+.player-choices__heading {
+  padding: var(--ref-space-12) var(--ref-space-12) var(--ref-space-6);
+  color: var(--sys-color-player-text-secondary);
+  font-family: var(--sys-type-label-font-family);
+  font-size: 0.8125rem;
+  font-weight: var(--ref-font-weight-semibold);
+  line-height: 1;
+}
+
+.player-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ref-space-12);
+  inline-size: 100%;
+  min-block-size: 40px;
+  padding: 0 var(--ref-space-12);
+  color: inherit;
+  font-family: var(--sys-type-body-font-family);
+  font-size: 0.9375rem;
+  font-weight: var(--ref-font-weight-regular);
+  line-height: 1.25;
+  text-align: start;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .player-choice:hover {
+    background: var(--sys-color-surface-highlight);
+  }
+}
+
+/* Without hover, every row is a 48 px target. */
+@media (hover: none) {
+  .player-choice {
+    min-block-size: calc(var(--sys-size-target-min) * 2);
+  }
+}
+
+/* The track in use: its words in SemiBold and a check at the row's end, in the text tone; rose is focus and place. */
+.player-choice[aria-checked="true"] {
+  font-weight: var(--ref-font-weight-semibold);
+}
+
+.player-choice[aria-checked="true"]::after {
+  flex: none;
+  inline-size: var(--sys-size-icon);
+  block-size: var(--sys-size-icon);
+  background-color: currentColor;
+  -webkit-mask: url("../../public/icons/check-mark.svg") center / contain no-repeat;
+  mask: url("../../public/icons/check-mark.svg") center / contain no-repeat;
+  content: "";
+}
+
+/* ---------- Under 600 px: a bottom sheet over a 50% black scrim, with a handle, the heading and Close ---------- */
+
+@media (max-width: @breakpoint(ref.breakpoint.width.menu-sheet-max)) {
+  .player-scrim--menu {
+    background: rgb(0 0 0 / 50%);
+  }
+
+  .player-menu {
+    position: fixed;
+    inset-block-end: 0;
+    inset-inline: 0;
+    max-inline-size: none;
+    max-block-size: 78dvh;
+    padding: var(--ref-space-8) max(var(--ref-space-16), env(safe-area-inset-right)) max(var(--ref-space-24), env(safe-area-inset-bottom)) max(var(--ref-space-16), env(safe-area-inset-left));
+    border-radius: var(--ref-radius-sheet) var(--ref-radius-sheet) 0 0;
+  }
+
+  .player-menu__head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--ref-space-8) var(--ref-space-16);
+  }
+
+  .player-menu__handle {
+    grid-column: 1 / -1;
+    justify-self: center;
+    inline-size: 36px;
+    block-size: 5px;
+    background: color-mix(in srgb, var(--sys-color-player-text-primary) 30%, transparent);
+    border-radius: var(--ref-radius-full);
+  }
+
+  .player-menu__heading {
+    font-family: var(--sys-type-label-font-family);
+    font-size: 1.25rem;
+    font-weight: var(--ref-font-weight-semibold);
+    line-height: 1;
+  }
+
+  .player-menu__close {
+    inline-size: var(--sys-size-control);
+    block-size: var(--sys-size-control);
+    background: color-mix(in srgb, var(--sys-color-player-text-primary) 12%, transparent);
+  }
+
+  .player-menu__close .player-icon__glyph {
+    inline-size: var(--sys-size-icon);
+    block-size: var(--sys-size-icon);
+  }
+
+  .player-tracks {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ref-space-16);
+    margin-block-start: var(--ref-space-16);
+  }
+
+  .player-choices__heading {
+    padding: 0 0 var(--ref-space-6);
+    font-size: 0.9375rem;
+  }
+
+  .player-choice {
+    min-block-size: calc(var(--sys-size-target-min) * 2);
+    padding: 0;
+    font-size: 1.0625rem;
+    border-radius: 0;
+  }
+}

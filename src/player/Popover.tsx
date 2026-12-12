@@ -1,18 +1,42 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode, type Ref } from "react";
 import { words } from "../words.ts";
+import { IconButton } from "./IconButton.tsx";
 
-// Tab moves from the choices to Done and Shift+Tab back; leaving past either end closes the panel.
-function tabTarget(panel: HTMLElement | null, done: HTMLElement | null, backwards: boolean, initialFocus: string | undefined): HTMLElement | null {
-  const onDone = document.activeElement === done;
-  if (!backwards) return onDone ? null : done;
-  if (!onDone) return null;
-  const choice = initialFocus ? panel?.querySelector<HTMLElement>(initialFocus) : null;
-  return choice ?? panel;
+interface TabPlace {
+  panel: HTMLElement | null;
+  done: HTMLElement | null;
+  backwards: boolean;
+  initialFocus: string | undefined;
+  // A sheet keeps focus inside: Tab goes round between the choices and Close instead of leaving.
+  trapped: boolean;
+}
+
+// Tab moves from the choices to Close and Shift+Tab back; where Close is not drawn, or past either end of a panel
+// that keeps no focus, Tab closes it.
+function tabTarget({ panel, done, backwards, initialFocus, trapped }: TabPlace): HTMLElement | null {
+  const choice = (initialFocus ? panel?.querySelector<HTMLElement>(initialFocus) : null) ?? panel;
+  if (document.activeElement === done) return backwards || trapped ? choice : null;
+  if (!done || done.getClientRects().length === 0) return null;
+  if (backwards && !trapped) return null;
+  return done;
+}
+
+// A menu's sheet head: a handle, the heading and a round Close. Beside its button the menu draws none of it, but its
+// heading still names it.
+function SheetHead({ id, label, done, onClose }: { id: string; label: string; done: Ref<HTMLButtonElement>; onClose: () => void }) {
+  return (
+    <div className="player-menu__head">
+      <span className="player-menu__handle" aria-hidden="true" />
+      <h2 className="player-menu__heading" id={id}>{label}</h2>
+      <IconButton className="player-menu__close" icon="close" label={words["action.close"]()} onPress={onClose} ref={done} />
+    </div>
+  );
 }
 
 // A panel beside its button, or a sheet from the foot in a narrow or short window. It takes focus when it opens;
-// Done, Escape, Tab past its end or a click anywhere outside closes it, and focus returns to the button. The click outside
+// Close, Escape, Tab past its end or a click anywhere outside closes it, and focus returns to the button. The click outside
 // lands on a catcher over the picture, so it never also plays or pauses. Arrow keys inside it are its own.
+// Subtitles and audio is a menu: above its button with no heading or Close, and a bottom sheet under 600 px wide.
 export function Popover({ name, label, onClose, children, initialFocus }: {
   name: "tracks" | "info";
   label: string;
@@ -23,6 +47,7 @@ export function Popover({ name, label, onClose, children, initialFocus }: {
   const panel = useRef<HTMLDivElement>(null);
   const done = useRef<HTMLButtonElement>(null);
   const heading = useId();
+  const menu = name === "tracks";
 
   useEffect(() => {
     const opener = document.activeElement;
@@ -35,10 +60,10 @@ export function Popover({ name, label, onClose, children, initialFocus }: {
 
   return (
     <>
-      <div className="player-scrim" aria-hidden="true" onClick={onClose} />
+      <div className={menu ? "player-scrim player-scrim--menu" : "player-scrim"} aria-hidden="true" onClick={onClose} />
       <div
         ref={panel}
-        className={`player-sheet player-sheet--${name}`}
+        className={menu ? "player-menu" : `player-sheet player-sheet--${name}`}
         role="dialog"
         aria-labelledby={heading}
         tabIndex={-1}
@@ -47,17 +72,22 @@ export function Popover({ name, label, onClose, children, initialFocus }: {
           if (event.key !== "Escape" && event.key !== "Tab") return;
           event.preventDefault();
           event.stopPropagation();
-          const next = event.key === "Tab" ? tabTarget(panel.current, done.current, event.shiftKey, initialFocus) : null;
+          const place = { panel: panel.current, done: done.current, backwards: event.shiftKey, initialFocus, trapped: menu };
+          const next = event.key === "Tab" ? tabTarget(place) : null;
           if (next) next.focus();
           else onClose();
         }}
       >
-        <div className="player-sheet__bar">
-          <h2 className="player-sheet__heading" id={heading}>{label}</h2>
-          <button ref={done} className="button button--quiet player-sheet__done" type="button" onClick={onClose}>
-            {words["action.close"]()}
-          </button>
-        </div>
+        {menu
+          ? <SheetHead id={heading} label={label} done={done} onClose={onClose} />
+          : (
+            <div className="player-sheet__bar">
+              <h2 className="player-sheet__heading" id={heading}>{label}</h2>
+              <button ref={done} className="button button--quiet player-sheet__done" type="button" onClick={onClose}>
+                {words["action.close"]()}
+              </button>
+            </div>
+          )}
         {children}
       </div>
     </>
