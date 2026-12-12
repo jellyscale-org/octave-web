@@ -724,6 +724,12 @@ test.describe("on a touch screen", () => {
     await page.waitForTimeout(700);
     await expect(mute).not.toHaveAttribute("data-tip");
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(400);
+    await expect(page.getByRole("button", { name: words["action.unmute"](), exact: true })).toHaveCount(0);
+
+    // A real tap afterward still presses.
+    await page.touchscreen.tap(touchPoints[0]!.x, touchPoints[0]!.y);
+    await expect(page.getByRole("button", { name: words["action.unmute"](), exact: true })).toBeVisible();
   });
 
   test("at 390×844 a tap at either end of the timeline reaches it", async ({ page }) => {

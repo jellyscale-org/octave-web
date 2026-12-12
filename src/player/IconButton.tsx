@@ -33,11 +33,13 @@ function useTip() {
   const forget = () => {
     if (!holding.current) named.current = false;
   };
-  // Focus leaving hides the name and stops one from coming; a touch still held keeps its release from pressing.
+  // Focus leaving hides the name and stops one from coming. A touch still held is spent: its release presses nothing,
+  // however short the hold was.
   const leave = () => {
     cancel();
     setLongPressed(false);
-    forget();
+    if (holding.current) named.current = true;
+    else forget();
   };
   const release = () => {
     holding.current = false;
