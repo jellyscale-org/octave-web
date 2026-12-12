@@ -175,6 +175,24 @@ test("with no subtitle the server can send and one sound, there is no Subtitles 
   await expect(page.getByRole("button", { name: words["action.subtitlesAndAudio"]() })).toHaveCount(0);
 });
 
+test("a stream with sounds and no subtitles offers the sounds alone, opening on the first", async ({ page }) => {
+  await page.route("**/hls/master.m3u8", async (route) => {
+    const response = await route.fetch();
+    const lines = (await response.text()).split("\n")
+      .filter((line) => !line.includes("TYPE=SUBTITLES"))
+      .map((line) => line.replace(',SUBTITLES="subtitles"', ""));
+    await route.fulfill({ response, body: lines.join("\n") });
+  });
+  await page.goto(stream);
+  await startPlaying(page);
+  await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
+  const menu = page.getByRole("menu", { name: words["heading.subtitlesAndAudio"]() });
+  const audio = menu.getByRole("group", { name: words["heading.audio"]() });
+  await expect(audio.getByRole("menuitemradio").first()).toBeFocused();
+  await expect(menu.getByRole("group", { name: words["heading.subtitles"]() })).toHaveCount(0);
+  await expect(menu.getByRole("menuitemradio", { name: words["tracks.off"]() })).toHaveCount(0);
+});
+
 test("a stream with one sound offers subtitles alone", async ({ page }) => {
   await page.route("**/hls/master.m3u8", async (route) => {
     const response = await route.fetch();
@@ -469,6 +487,39 @@ test("the keyboard reaches How it plays’ Close button, comes back, and closes 
   await expect(opener).toBeFocused();
 });
 
+test("resized between sheet and menu, the keyboard stays on a live row, Escape closes, and ? stays waiting", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(stream);
+  await startPlaying(page);
+  const opener = page.getByRole("button", { name: words["action.subtitlesAndAudio"]() });
+  const dialog = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
+  const off = dialog.getByRole("menuitemradio", { name: words["tracks.off"]() });
+  const shortcuts = page.getByRole("dialog", { name: words["heading.shortcuts"]() });
+
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("button", { name: words["action.close"]() })).toBeFocused();
+  // Close is the sheet's alone: as the window widens into the menu, the keyboard moves to a row that is still there.
+  await page.setViewportSize({ width: 800, height: 650 });
+  await expect(off).toBeFocused();
+  await page.keyboard.press("?");
+  await expect(shortcuts).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(off).toBeFocused();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(off).toBeFocused();
+  await page.keyboard.press("?");
+  await expect(shortcuts).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
 test("in a narrow window the Subtitles and audio sheet keeps the keyboard inside until Close or Escape", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(stream);
@@ -728,6 +779,30 @@ test.describe("on a touch screen", () => {
     await mute.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: words["action.unmute"](), exact: true })).toBeVisible();
+  });
+
+  test("Enter while a touch is held presses, and the held touch's own release still presses nothing", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(film);
+    await startPlaying(page);
+    await page.keyboard.press("k");
+    await expect.poll(() => isPaused(page)).toBe(true);
+
+    const mute = page.getByRole("button", { name: words["action.mute"](), exact: true });
+    const unmute = page.getByRole("button", { name: words["action.unmute"](), exact: true });
+    const box = await mute.boundingBox();
+    if (!box) throw new Error("Mute has no box");
+    const touchPoints = [{ x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 }];
+    const session = await page.context().newCDPSession(page);
+
+    await mute.focus();
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints });
+    await expect(mute).toHaveAttribute("data-tip", "true");
+    await page.keyboard.press("Enter");
+    await expect(unmute).toBeVisible();
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(400);
+    await expect(unmute).toBeVisible();
   });
 
   test("focus leaving a held touch hides the name, and lifting the finger presses nothing", async ({ page }) => {

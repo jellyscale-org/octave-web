@@ -168,10 +168,18 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (shortcuts || asking || engine.failed) return;
-      // A modal sheet keeps the keyboard: no player shortcut acts from inside it.
-      if (event.target instanceof Element && event.target.closest("[aria-modal=true]")) return;
+      // An open menu keeps the keyboard. While it is a modal sheet no player shortcut acts, wherever focus is; with
+      // focus anywhere outside the open menu, Escape closes it and nothing else acts; and the shortcut list never
+      // opens over it.
+      if (container?.querySelector("[aria-modal=true]")) return;
+      const inMenu = event.target instanceof Element && event.target.closest("[role=dialog]") !== null;
+      if (menu !== undefined && !inMenu) {
+        if (event.key === "Escape") setMenu(undefined);
+        return;
+      }
       const action = actionFor(event, singleKeys);
       if (!action) return;
+      if (menu !== undefined && action === "shortcuts") return;
       event.preventDefault();
       // A key is a press, even with nothing focused in the page (after the countdown took it there).
       pressed();
@@ -186,7 +194,7 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [shortcuts, asking, counting, singleKeys, engine, band, controls]);
+  }, [shortcuts, asking, counting, singleKeys, engine, band, controls, menu, container]);
 
   return (
     <div

@@ -83,13 +83,16 @@ export function TracksMenu({ tracks, onSubtitles, onAudio, onClose }: {
         aria-label={words["heading.subtitlesAndAudio"]()}
         onKeyDown={moveFocus}
       >
-        <Choices
-          name="subtitles"
-          heading={words["heading.subtitles"]()}
-          options={subtitles}
-          chosen={tracks.subtitleId ?? off}
-          onChoose={(id) => onSubtitles(id === off ? undefined : id)}
-        />
+        {/* No subtitle to turn on leaves Off alone, which is no choice. */}
+        {tracks.subtitles.length > 0 && (
+          <Choices
+            name="subtitles"
+            heading={words["heading.subtitles"]()}
+            options={subtitles}
+            chosen={tracks.subtitleId ?? off}
+            onChoose={(id) => onSubtitles(id === off ? undefined : id)}
+          />
+        )}
         {/* One sound is no choice. */}
         {tracks.audio.length > 1 && (
           <Choices

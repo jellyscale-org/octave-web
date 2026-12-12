@@ -113,6 +113,19 @@ export function Popover({ name, label, onClose, children, initialFocus }: {
   const raise = useClearOfTitle(panel, menu && !sheet);
   useCaptionsAbove(panel, menu, raise);
 
+  // Crossing 600 px swaps sheet and menu, and Close is the sheet's alone: focus that was lost with it goes to the
+  // first row, so the keyboard never ends up outside the open menu.
+  const layout = useRef(sheet);
+  useEffect(() => {
+    if (layout.current === sheet) return;
+    layout.current = sheet;
+    const focused = document.activeElement;
+    const kept = focused instanceof HTMLElement && panel.current?.contains(focused) && focused.getClientRects().length > 0;
+    if (kept) return;
+    const first = initialFocus ? panel.current?.querySelector<HTMLElement>(initialFocus) : null;
+    (first ?? panel.current)?.focus();
+  }, [sheet, initialFocus]);
+
   useEffect(() => {
     const opener = document.activeElement;
     const target = initialFocus ? panel.current?.querySelector<HTMLElement>(initialFocus) : null;
