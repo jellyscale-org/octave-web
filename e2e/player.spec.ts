@@ -157,6 +157,31 @@ test("a converted stream plays, seeks and switches audio and subtitles without p
   expect(await violations()).toEqual([]);
 });
 
+test("with no subtitle the server can send and one sound, there is no Subtitles and audio button", async ({ page }) => {
+  await page.route("**/films/file/*.vtt", (route) => route.fulfill({ status: 404 }));
+  await page.goto(film);
+  await startPlaying(page);
+  // Paused, the band stays shown.
+  await page.keyboard.press("k");
+  await expect(page.getByRole("button", { name: words["action.play"](), exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: words["action.howItPlays"]() })).toBeVisible();
+  await expect(page.getByRole("button", { name: words["action.subtitlesAndAudio"]() })).toHaveCount(0);
+});
+
+test("a stream with one sound offers subtitles alone", async ({ page }) => {
+  await page.route("**/hls/master.m3u8", async (route) => {
+    const response = await route.fetch();
+    const lines = (await response.text()).split("\n").filter((line) => !line.includes("audio-fr/"));
+    await route.fulfill({ response, body: lines.join("\n") });
+  });
+  await page.goto(stream);
+  await startPlaying(page);
+  await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
+  const menu = page.getByRole("menu", { name: words["heading.subtitlesAndAudio"]() });
+  await expect(menu.getByRole("group", { name: words["heading.subtitles"]() })).toBeVisible();
+  await expect(menu.getByRole("group", { name: words["heading.audio"]() })).toHaveCount(0);
+});
+
 test("an original file plays with WebVTT subtitles and the keyboard", async ({ page }) => {
   const violations = await watchPolicy(page);
   await page.goto(film);
