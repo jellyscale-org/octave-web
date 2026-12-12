@@ -1,6 +1,10 @@
 import js from "@eslint/js";
 import { defineConfig, globalIgnores } from "eslint/config";
+import compat from "eslint-plugin-compat";
 import tseslint from "typescript-eslint";
+import { resolveBrowserFloor } from "./tools/browser-floor.mjs";
+
+const { browsers } = resolveBrowserFloor();
 import {
   boundaryRules,
   keptColorStorageRules,
@@ -25,6 +29,13 @@ export default defineConfig(
       "no-nested-ternary": "error",
       "@typescript-eslint/no-non-null-assertion": "error",
     },
+  },
+  // Only shipped code must work in every browser in the floor.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    plugins: { compat },
+    rules: { "compat/compat": "error" },
+    settings: { browsers },
   },
   // Everything that can ship. Tests and check scripts attack and fetch on purpose.
   {

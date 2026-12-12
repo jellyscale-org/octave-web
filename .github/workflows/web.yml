@@ -48,7 +48,7 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       # Google Chrome is part of the runner image.
-      - run: pnpm exec playwright install --with-deps firefox
+      - run: pnpm exec playwright install --with-deps firefox webkit msedge
       - run: pnpm e2e
 
   web-size:

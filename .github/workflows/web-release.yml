@@ -37,7 +37,11 @@ jobs:
       - name: Check a published tag rebuilds to its published digest
         if: github.event_name == 'pull_request'
         run: |
-          release/build.sh web-v0.4.1 out-v041
+          # That release's own script decides what its archive holds.
+          mkdir -p web/release
+          git show web-v0.4.1:web/release/build.sh > web/release/build-published.sh
+          chmod +x web/release/build-published.sh
+          web/release/build-published.sh web-v0.4.1 out-v041
           grep -Fxq "4cc2f273dae2a3d0a16fee759c2920aabcf2e230c47d90665692b9d0e01cb26c  octave-web-web-v0.4.1.tar.gz" out-v041/octave-web-web-v0.4.1.tar.gz.sha256
       - name: Build the image without publishing it
         if: github.event_name == 'pull_request'
