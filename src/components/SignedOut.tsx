@@ -35,7 +35,7 @@ export function SignedOut({ session }: { session: SessionState }) {
   return (
     <div className="signed-out">
       <main className="signed-out__main" id="content">
-        <h1 className="signed-out__title">{words["signIn.headingUnnamed"]()}</h1>
+        <h1 className="page-heading">{words["signIn.headingUnnamed"]()}</h1>
         <p className="signed-out__address" id="signed-out-address" dir="ltr">{window.location.host}</p>
         <div className="sign-in__notes signed-out__notes" role="status">
           {notice && (

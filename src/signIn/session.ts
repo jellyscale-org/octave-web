@@ -144,10 +144,20 @@ function canKeepAnswer(): boolean {
 }
 
 // Asks the server whether the key this browser holds still works. A repeat ask, from the screen that can't reach it,
-// leaves that screen up while it waits.
+// leaves that screen up while it waits. One ask counts: a newer one replaces an older one, whose answer then changes
+// nothing.
 async function verify(from: "checking" | "unreachable" = "checking") {
+  const ask = ++asks;
+  asking = true;
   const answer = await callServer("me");
-  if (state.status !== from) return;
+  if (ask !== asks) return;
+  asking = false;
+  // The Sign out confirmation holds the screen as it is; the next ask reads the server again.
+  if (retriesHeld) return;
+  if (state.status !== from) {
+    retryLater();
+    return;
+  }
   if (answer.kind === "refused" && answer.refusal.reason === "not-signed-in") {
     end("ended");
     return;
@@ -166,18 +176,29 @@ async function verify(from: "checking" | "unreachable" = "checking") {
 }
 
 // While the server doesn't answer, Octave asks again by itself every 15 seconds, keeping the error's words up, so a
-// server that comes back needs no press.
+// server that comes back needs no press. It never starts while an ask is out, nor while the viewer is confirming that
+// they want to sign out.
 const retryDelay = 15_000;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let asking = false;
+let asks = 0;
+let retriesHeld = false;
 
 function retryLater() {
   if (retryTimer !== null) clearTimeout(retryTimer);
   retryTimer = null;
+  if (asking || retriesHeld) return;
   if (state.status !== "unreachable" || state.notice?.kind !== "no-answer") return;
   retryTimer = setTimeout(() => {
     retryTimer = null;
     void verify("unreachable");
   }, retryDelay);
+}
+
+// The Sign out confirmation holds the automatic asks, so the screen it belongs to waits for the viewer's answer.
+export function holdRetries(held: boolean): void {
+  retriesHeld = held;
+  retryLater();
 }
 
 // A sign-in started to approve a TV asks whose device this is after the approval's outcome, which comes back
