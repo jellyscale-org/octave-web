@@ -207,6 +207,24 @@ for (const failing of [
   });
 }
 
+for (const size of [{ width: 600, height: 650 }, { width: 800, height: 650 }, { width: 1440, height: 1000 }]) {
+  test(`at ${size.width}×${size.height} the open Subtitles and audio menu leaves the title and episode in view`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto(stream);
+    await startPlaying(page);
+    await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
+    const menu = await page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() }).boundingBox();
+    const named = [page.getByRole("heading", { level: 1 }), page.locator(".player-panel__episode")];
+    for (const line of named) {
+      const box = await line.boundingBox();
+      if (!menu || !box) throw new Error("Nothing to measure");
+      const apart = box.x >= menu.x + menu.width || box.x + box.width <= menu.x
+        || box.y >= menu.y + menu.height || box.y + box.height <= menu.y;
+      expect(apart).toBe(true);
+    }
+  });
+}
+
 test("an original file plays with WebVTT subtitles and the keyboard", async ({ page }) => {
   const violations = await watchPolicy(page);
   await page.goto(film);
