@@ -38,9 +38,10 @@ export interface PlayerProps {
   onRetry?: () => void;
 }
 
-function toggleSubtitles(engine: EngineHandle, lastChosen: string | undefined) {
-  if (engine.tracks.subtitleId !== undefined) return engine.chooseSubtitles(undefined);
-  engine.chooseSubtitles(lastChosen ?? engine.tracks.subtitles[0]?.id);
+// C turns subtitles off, a subtitle on its way included, or turns on the one that last played.
+function toggleSubtitles(engine: EngineHandle, lastPlayed: string | undefined) {
+  if (engine.tracks.subtitleId !== undefined || engine.tracks.pendingSubtitleId !== undefined) return engine.chooseSubtitles(undefined);
+  engine.chooseSubtitles(lastPlayed ?? engine.tracks.subtitles[0]?.id);
 }
 
 function perform(action: PlayerAction, controls: Controls) {
@@ -144,10 +145,11 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
     navigate(back.to, { replace: true });
   }
 
-  const chooseSubtitles = (id: string | undefined) => {
-    if (id !== undefined) lastSubtitle.current = id;
-    engine.chooseSubtitles(id);
-  };
+  // The subtitle that last played, never one that didn't load, for C to turn back on.
+  const playingSubtitle = engine.tracks.subtitleId;
+  useEffect(() => {
+    if (playingSubtitle !== undefined) lastSubtitle.current = playingSubtitle;
+  }, [playingSubtitle]);
 
   useEffect(() => onVideo?.(video), [video, onVideo]);
 
@@ -251,7 +253,7 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
             buffering={buffering}
             menu={menu}
             onMenu={setMenu}
-            onSubtitles={chooseSubtitles}
+            onSubtitles={engine.chooseSubtitles}
             onAudio={engine.chooseAudio}
             onNext={next ? playNext : undefined}
             singleKeys={singleKeys}
