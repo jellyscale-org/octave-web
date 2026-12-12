@@ -339,6 +339,8 @@ test("Try again asks again only for the episodes whose problem asking again may 
   await page.goto(`${fakeServerAddress}#/title/${harbour}`);
   const tryAgain = page.getByRole("button", { name: "Try again" });
   await expect(tryAgain).toBeVisible();
+  // Every episode's first answer has come, the last asked for included, so only asking again is recorded.
+  await expect(page.locator(".episode-row .visually-hidden").last()).toHaveText("Unnumbered episode, 49 min");
 
   const sent = recordRequests(page);
   await tryAgain.click();
