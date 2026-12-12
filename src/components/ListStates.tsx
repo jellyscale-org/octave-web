@@ -3,6 +3,7 @@ import { reasons } from "../contract/models.ts";
 import type { BrowseKind } from "../data/browse.ts";
 import type { ServerList } from "../data/serverLists.ts";
 import { words } from "../words.ts";
+import { ErrorLine, Placeholder } from "./States.tsx";
 import { usePatience } from "./usePatience.ts";
 
 // The server's name isn't known on the web yet, so every sentence uses its general form.
@@ -95,20 +96,18 @@ export function ListProblem({ problem, kind, onRetry, placement = "grid" }: List
   }, [replacesGrid]);
 
   return (
-    <div className="browse__empty" id={replacesGrid ? "browse-grid" : undefined} tabIndex={-1} role="alert" ref={message}>
-      <p className="browse__empty-title">{title}</p>
-      <p className="browse__empty-body">{body}</p>
+    <ErrorLine className="browse__state" line={`${title} ${body}`} id={replacesGrid ? "browse-grid" : undefined} tabIndex={-1} role="alert" ref={message}>
       {retry && (
-        <button className="button button--secondary browse__clear" type="button" ref={button} onClick={onRetry}>
+        <button className="button button--secondary" type="button" ref={button} onClick={onRetry}>
           {words["action.tryAgain"]()}
         </button>
       )}
-    </div>
+    </ErrorLine>
   );
 }
 
-// Nothing shows for a moment, then placeholders in the grid's shape, which never shimmer: cards of the grid's size,
-// each with its caption's room, so the titles land where the placeholders were.
+// Nothing shows for a moment, then placeholders in the grid's shape, which never shimmer: posters of the grid's size,
+// each with its caption's lines, so the titles land where the placeholders were.
 export function ListPlaceholders() {
   const shown = usePatience();
   if (!shown) return null;
@@ -119,7 +118,10 @@ export function ListPlaceholders() {
           <div className="browse__item" key={index}>
             <span className="poster-card">
               <span className="picture picture--poster" />
-              <span className="poster-card__caption" />
+              <span className="poster-card__caption">
+                <Placeholder className="placeholder--title" />
+                <Placeholder className="placeholder--year" />
+              </span>
             </span>
           </div>
         ))}
