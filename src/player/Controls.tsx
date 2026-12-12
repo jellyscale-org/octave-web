@@ -56,6 +56,7 @@ export function PlayerControls(props: ControlsProps) {
       icon={icon}
       label={label}
       expanded={menu === name}
+      popup
       onPress={() => onMenu(menu === name ? undefined : name)}
     />
   );

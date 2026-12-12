@@ -166,6 +166,8 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (shortcuts || asking || engine.failed) return;
+      // A modal sheet keeps the keyboard: no player shortcut acts from inside it.
+      if (event.target instanceof Element && event.target.closest("[aria-modal=true]")) return;
       const action = actionFor(event, singleKeys);
       if (!action) return;
       event.preventDefault();

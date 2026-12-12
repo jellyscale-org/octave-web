@@ -117,6 +117,8 @@ test("a converted stream plays, seeks and switches audio and subtitles without p
   const french = menu.getByRole("group", { name: words["heading.audio"]() }).getByRole("menuitemradio", { name: "French" });
   await tracksButton.click();
   await expect(menu.getByRole("menuitemradio", { name: words["tracks.off"]() })).toBeFocused();
+  // Beside its button the menu leaves the rest of the player in reach.
+  await expect(page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() })).not.toHaveAttribute("aria-modal");
   // A choice applies at once and the menu stays open on it, so subtitles can be set in the same visit.
   await french.click();
   await expect(french).toHaveAttribute("aria-checked", "true");
@@ -137,11 +139,20 @@ test("a converted stream plays, seeks and switches audio and subtitles without p
   await expect(menu).toBeHidden();
   await expect(tracksButton).toBeFocused();
 
-  // Beside its button the menu has no Close, so Tab leaves it and the keyboard is back on its button.
-  await page.keyboard.press("Enter");
-  await expect(english).toBeFocused();
+  // Down opens the menu as Enter and Space do, on its first row, never turning the volume down; the choice in use
+  // stays marked. Beside its button the menu has no Close, so Tab leaves it and the keyboard is back on its button.
+  const volume = () => video(page).evaluate((element: HTMLVideoElement) => element.volume);
+  const before = await volume();
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitemradio", { name: words["tracks.off"]() })).toBeFocused();
+  await expect(english).toHaveAttribute("aria-checked", "true");
+  expect(await volume()).toBe(before);
   await page.keyboard.press("Tab");
   await expect(menu).toBeHidden();
+  await expect(tracksButton).toBeFocused();
+  await page.keyboard.press(" ");
+  await expect(menu.getByRole("menuitemradio", { name: words["tracks.off"]() })).toBeFocused();
+  await page.keyboard.press("Escape");
   await expect(tracksButton).toBeFocused();
   expect(await violations()).toEqual([]);
 });
@@ -305,6 +316,14 @@ test("in a narrow window the Subtitles and audio sheet keeps the keyboard inside
   await page.keyboard.press("Shift+Tab");
   await expect(off).toBeFocused();
   await expect(sheet).toBeVisible();
+  await expect(sheet).toHaveAttribute("aria-modal", "true");
+
+  // The player's own shortcuts wait while the sheet is open: ? opens no second dialog, and the keyboard stays put.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: words["heading.shortcuts"]() })).toHaveCount(0);
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
 
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
