@@ -305,6 +305,19 @@
             "alpha": 0.72
           }
         },
+        "waiting": {
+          "$description": "Primary text at 6%: the still blocks that stand for what is loading.",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.932,
+              0.01,
+              82
+            ],
+            "hex": "#ece8e1",
+            "alpha": 0.06
+          }
+        },
         "hairline": {
           "$description": "Primary text at 20%: a hairline of light.",
           "$value": {

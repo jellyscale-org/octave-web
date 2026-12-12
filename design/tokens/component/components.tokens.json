@@ -72,6 +72,9 @@
       "placeholder": {
         "$value": "{sys.color.surface.placeholder}"
       },
+      "waiting": {
+        "$value": "{sys.color.surface.waiting}"
+      },
       "ring": {
         "$value": "{sys.color.focus.ring}"
       },

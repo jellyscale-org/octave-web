@@ -19,6 +19,7 @@
   --comp-card-caption-text-focus: #ece8e1;
   --comp-card-placeholder: #1a1a1a;
   --comp-card-ring: #f29ac0;
+  --comp-card-waiting: rgba(236, 232, 225, 0.06);
   --comp-field-fill: #242424;
   --comp-field-placeholder: #aaa59d;
   --comp-field-ring: #f29ac0;
@@ -393,6 +394,7 @@
   --ref-color-veil-hairline: rgba(236, 232, 225, 0.2);
   --ref-color-veil-play-mark: rgba(0, 0, 0, 0.72);
   --ref-color-veil-scrim: rgba(16, 16, 16, 0.72);
+  --ref-color-veil-waiting: rgba(236, 232, 225, 0.06);
   --ref-color-warm-100: #e4e0d9;
   --ref-color-warm-300: #aaa59d;
   --ref-color-warm-50: #ece8e1;
@@ -483,6 +485,7 @@
   --sys-color-surface-highlight: #242424;
   --sys-color-surface-placeholder: #1a1a1a;
   --sys-color-surface-raised: #1a1a1a;
+  --sys-color-surface-waiting: rgba(236, 232, 225, 0.06);
   --sys-color-text-accent: #f29ac0;
   --sys-color-text-disabled: #77726b;
   --sys-color-text-display: #e4e0d9;
@@ -614,6 +617,7 @@
   --comp-card-caption-text-focus: #ece8e1;
   --comp-card-placeholder: #1a1a1a;
   --comp-card-ring: #f29ac0;
+  --comp-card-waiting: rgba(236, 232, 225, 0.06);
   --comp-field-fill: #242424;
   --comp-field-placeholder: #ece8e1;
   --comp-field-ring: #f29ac0;
@@ -988,6 +992,7 @@
   --ref-color-veil-hairline: rgba(236, 232, 225, 0.2);
   --ref-color-veil-play-mark: rgba(0, 0, 0, 0.72);
   --ref-color-veil-scrim: rgba(16, 16, 16, 0.72);
+  --ref-color-veil-waiting: rgba(236, 232, 225, 0.06);
   --ref-color-warm-100: #e4e0d9;
   --ref-color-warm-300: #aaa59d;
   --ref-color-warm-50: #ece8e1;
@@ -1078,6 +1083,7 @@
   --sys-color-surface-highlight: #242424;
   --sys-color-surface-placeholder: #1a1a1a;
   --sys-color-surface-raised: #1a1a1a;
+  --sys-color-surface-waiting: rgba(236, 232, 225, 0.06);
   --sys-color-text-accent: #f29ac0;
   --sys-color-text-disabled: #77726b;
   --sys-color-text-display: #ece8e1;

@@ -32,7 +32,7 @@ import {
   type FilterId,
   type SortId,
 } from "../data/browse.ts";
-import { listsFromServer, useServerList } from "../data/serverLists.ts";
+import { listsFromServer, useServerList, type ListProblem as ListProblemValue } from "../data/serverLists.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 
@@ -85,7 +85,6 @@ export function Browse({ kind }: { kind: BrowseKind }) {
     });
   }, [location.search, kind, viewer.preferences]);
   const { list: server, loader } = useServerList(kind, parsed.sort, attempt);
-  const loadingShown = usePatience(server.status === "loading");
   // The server's list grows in place; this says when it did.
   const version = server.status === "ready" ? server.version : 0;
   const allTitles = useMemo(() => {
@@ -127,8 +126,17 @@ export function Browse({ kind }: { kind: BrowseKind }) {
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 
+  // Try again that starts the list over takes its own button away: focus waits on the heading while the list loads,
+  // then goes to the first title, or to the way forward if it fails again.
+  const recovering = useRef(false);
   // A new loader reads the list and its letters again from the start.
-  const readAgain = () => setAttempt((count) => count + 1);
+  function readAgain() {
+    if (document.activeElement?.closest(".browse__state")) {
+      recovering.current = true;
+      heading.current?.focus({ preventScroll: true });
+    }
+    setAttempt((count) => count + 1);
+  }
 
   // A chosen time that has passed returns to any time, in the address and on this device too; a filter the app
   // no longer has leaves the address.
@@ -225,25 +233,26 @@ export function Browse({ kind }: { kind: BrowseKind }) {
   const count = (value: number) => words[kind === "films" ? "format.filmCount" : "format.showCount"]({ count: value });
   let countWords = count(allTitles.length);
   if (filtersOn > 0) countWords = words["filter.ofTotal"]({ shown: shown.length.toLocaleString(), total: count(allTitles.length) });
-  // The server gives no count: it is known once every page is in. Like the placeholders, the words saying the list
-  // is loading wait a moment, so a quick answer never flashes them.
-  if (!complete) countWords = loadingShown ? words["state.loading"]() : "";
+  // The server gives no count: it is known once every page is in.
+  if (!complete) countWords = "";
   const problem = server.status === "refused" || server.status === "failed" ? server : undefined;
-  if (problem) countWords = "";
   const waiting = listsFromServer && !problem && allTitles.length === 0 && !complete;
+  const pageProblem = server.status === "ready" ? server.pageProblem : undefined;
   let emptyMessage = words["empty.filtered"]({ kind: kind === "shows" ? "show" : "film" });
   let emptyBody: string | undefined;
   if (allTitles.length === 0) {
     emptyMessage = words[kind === "films" ? "empty.filmsTitle" : "empty.showsTitle"]();
-    emptyBody = words[kind === "films" ? "empty.filmsBody" : "empty.showsBody"]();
+    emptyBody = words[kind === "films" ? "empty.filmsBody" : "empty.showsBody"]({ address: window.location.host });
   }
   const hasTitles = allTitles.length > 0;
   // The sort and the letters stay in place while the list loads, so the grid never moves when the titles arrive.
   const controlsShown = hasTitles || waiting;
+  // A list that failed keeps its sort, which asks again in another order.
+  const sortShown = controlsShown || problem !== undefined;
   // Sort can take focus while the list loads; if the list then comes back empty, the controls go and focus moves to
-  // the words saying so instead of being lost. Focus that was never on the page stays where it was. A problem moves
-  // focus to its own message.
-  const controlsWereShown = useRef(controlsShown);
+  // the words saying so instead of being lost. Focus that was never on the page stays where it was. A problem
+  // gives focus to its way forward only when nothing has it.
+  const controlsWereShown = useRef(sortShown);
   const lastFocused = useRef<Element | null>(null);
   useEffect(() => {
     const note = (event: globalThis.FocusEvent) => {
@@ -252,13 +261,51 @@ export function Browse({ kind }: { kind: BrowseKind }) {
     document.addEventListener("focusin", note);
     return () => document.removeEventListener("focusin", note);
   }, []);
+  const focusLost = () => document.activeElement === document.body && lastFocused.current?.isConnected === false;
   useLayoutEffect(() => {
-    const vanished = controlsWereShown.current && !controlsShown;
-    controlsWereShown.current = controlsShown;
-    const focusLost = document.activeElement === document.body && lastFocused.current?.isConnected === false;
-    if (!vanished || !focusLost) return;
+    const vanished = controlsWereShown.current && !sortShown;
+    controlsWereShown.current = sortShown;
+    if (!vanished || !focusLost()) return;
     document.querySelector<HTMLElement>("#browse-grid")?.focus();
-  }, [controlsShown]);
+  }, [sortShown]);
+
+  useEffect(() => {
+    if (!recovering.current || waiting) return;
+    recovering.current = false;
+    const box = document.getElementById("browse-grid");
+    const target = problem ? (box?.querySelector("button, a") ?? box?.querySelector("[role='alert']")) : box?.querySelector("[data-index='0']");
+    (target as HTMLElement | null | undefined ?? box)?.focus();
+  }, [waiting, problem]);
+
+  // One wait for each request: placeholders and the spoken "Loading…" show together after it, never carried over
+  // from an earlier order or try.
+  const patient = usePatience(waiting && `${kind} ${parsed.sort} ${attempt}`);
+
+  // Try again on a later page waits for its answer; another failure is a new problem, so the line says it again.
+  const [retried, setRetried] = useState<ListProblemValue | undefined>(undefined);
+  const pageRetrying = pageProblem !== undefined && retried === pageProblem;
+  function retryPage() {
+    if (!pageProblem) return;
+    // What the page holds is out of date, so the cursor held is no use any more: the list is read from its start.
+    if (pageProblem.status === "refused" && pageProblem.action === "reload") return readAgain();
+    setRetried(pageProblem);
+    loader.retry();
+  }
+  // When the page comes, focus left with its Try again goes on to the page's first title.
+  const pageEnd = useRef<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (pageProblem) {
+      pageEnd.current = allTitles.length;
+      return;
+    }
+    const first = pageEnd.current;
+    pageEnd.current = undefined;
+    if (first === undefined || !focusLost()) return;
+    requestAnimationFrame(() => {
+      const card = document.querySelector<HTMLElement>(`#browse-grid [data-index='${first}']`);
+      (card ?? document.querySelector<HTMLElement>(`#browse-grid [data-index='${first - 1}']`))?.focus();
+    });
+  }, [pageProblem, allTitles]);
   const finish: FinishBy | undefined = offersFinish ? { chosen: finishBy, now, onPick: pickFinish } : undefined;
   const topTitle = shown.at(0);
   const topLetter = topTitle ? letterOf(topTitle) : undefined;
@@ -272,8 +319,11 @@ export function Browse({ kind }: { kind: BrowseKind }) {
     <div className={pageClass}>
       <div className="browse__head">
         <h1 className="browse__heading" tabIndex={-1} ref={heading}>{words[kind === "films" ? "heading.films" : "heading.shows"]()}</h1>
-        <p className="browse__count" aria-live="polite">{countWords}</p>
-        {!narrow && controlsShown && <div className="browse__tools">{sortMenu("chip browse__sort")}</div>}
+        <p className="browse__count" aria-live="polite">
+          {/* Heard, not shown: the placeholders are the only sign on screen. */}
+          {patient ? <span className="visually-hidden">{words["state.loading"]()}</span> : countWords}
+        </p>
+        {!narrow && sortShown && <div className="browse__tools">{sortMenu("chip browse__sort")}</div>}
         <div className="browse__switched">
           <p className="browse__status" role="status">{status}</p>
           {switchedFor && earlier && (
@@ -309,8 +359,8 @@ export function Browse({ kind }: { kind: BrowseKind }) {
       )}
       <div className="browse__body">
         <div className="browse__content">
-          {problem && <ListProblem problem={problem} kind={kind} onRetry={readAgain} />}
-          {waiting && <ListPlaceholders />}
+          {problem && <ListProblem problem={problem} failed={words[kind === "films" ? "error.loadYourFilms" : "error.loadYourShows"]()} onRetry={readAgain} />}
+          {patient && <ListPlaceholders />}
           {!problem && !waiting && (
             <PosterGrid
               ref={grid}
@@ -326,12 +376,12 @@ export function Browse({ kind }: { kind: BrowseKind }) {
               order={state.sort}
             />
           )}
-          {server.status === "ready" && server.pageProblem && (
+          {pageProblem && (
             <ListProblem
-              problem={server.pageProblem}
-              kind={kind}
-              // What the page holds is out of date, so the cursor held is no use any more: the list is read from its start.
-              onRetry={server.pageProblem.status === "refused" && server.pageProblem.action === "reload" ? readAgain : loader.retry}
+              problem={pageProblem}
+              failed={words[kind === "films" ? "error.loadMoreFilms" : "error.loadMoreShows"]()}
+              onRetry={retryPage}
+              retrying={pageRetrying}
               placement="end"
             />
           )}
@@ -365,7 +415,7 @@ export function Browse({ kind }: { kind: BrowseKind }) {
       {/* With no title, nothing colors the ground. */}
       {!hasTitles && !waiting && <FaintWordmark />}
       {/* At the window's foot, so it comes last in the page as it does on screen. */}
-      {narrow && controlsShown && (
+      {narrow && sortShown && (
         <div className="browse__pill">
           {canFilter ? <FilterPill count={filtersOn} onOpen={() => setSheetOpen(true)} /> : <SortPill sort={state.sort} onPick={pickSort} />}
         </div>

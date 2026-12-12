@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref } from "react";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
 
@@ -17,11 +17,11 @@ interface EmptyStateProps extends ComponentProps<"div"> {
   children?: ReactNode;
 }
 
-// What's missing in plain words, then how things get there.
+// What's missing in plain words, then how things get there. Its heading sits under the page's own.
 export function EmptyState({ heading, line, children, className, ...rest }: EmptyStateProps) {
   return (
     <div className={className ? `empty-state ${className}` : "empty-state"} {...rest}>
-      <p className="empty-state__heading">{heading}</p>
+      <h2 className="empty-state__heading">{heading}</h2>
       {line && <p className="empty-state__line">{line}</p>}
       {children}
     </div>
@@ -32,13 +32,16 @@ interface ErrorLineProps extends ComponentProps<"div"> {
   line: string;
   // The way forward, where the viewer has one to press; otherwise the line itself says it.
   children?: ReactNode;
+  // The line, which can take focus when there is nothing to press.
+  messageRef?: Ref<HTMLParagraphElement>;
 }
 
-// A part that failed, in its own place: the alert icon, one line and its action. The rest of the page works.
-export function ErrorLine({ line, children, className, ...rest }: ErrorLineProps) {
+// A part that failed, in its own place: the alert icon, one line and its action. The rest of the page works. Only the
+// line is the alert, so its action is announced once, as it is reached.
+export function ErrorLine({ line, children, className, messageRef, ...rest }: ErrorLineProps) {
   return (
     <div className={className ? `error-line ${className}` : "error-line"} {...rest}>
-      <p className="error-line__words">
+      <p className="error-line__words" role="alert" tabIndex={-1} ref={messageRef}>
         <Icon name="alert" />
         <span>{line}</span>
       </p>
@@ -61,6 +64,27 @@ export function BufferingRing() {
 }
 
 // A screen with no title sits on the neutral ground, with the wordmark very large and faint as its only decoration.
+// It stays at the window's foot, and steps aside wherever the words above would reach it.
 export function FaintWordmark() {
-  return <span className="faint-wordmark" aria-hidden="true" />;
+  const mark = useRef<HTMLSpanElement>(null);
+  const [clear, setClear] = useState(true);
+
+  useLayoutEffect(() => {
+    const element = mark.current;
+    const page = element?.parentElement;
+    if (!element || !page) return;
+    const check = () => setClear(page.getBoundingClientRect().bottom <= element.getBoundingClientRect().top);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(page);
+    window.addEventListener("resize", check);
+    window.addEventListener("scroll", check, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", check);
+      window.removeEventListener("scroll", check);
+    };
+  }, []);
+
+  return <span className="faint-wordmark" aria-hidden="true" data-clear={clear ? "" : undefined} ref={mark} />;
 }

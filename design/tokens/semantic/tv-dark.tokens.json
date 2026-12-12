@@ -18,6 +18,10 @@
         },
         "placeholder": {
           "$value": "{ref.color.neutral.850}"
+        },
+        "waiting": {
+          "$description": "A delayed loading placeholder, in the final shape of what it stands for.",
+          "$value": "{ref.color.veil.waiting}"
         }
       },
       "line": {
