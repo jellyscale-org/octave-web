@@ -63,6 +63,70 @@
   inline-size: 100%;
 }
 
+/* ---------- The whole-screen error after sign-in ---------- */
+
+/* The bar carries the wordmark alone, at the reference's size, in a 64 band like the web's header. */
+.sign-in--error {
+  display: flex;
+  flex-direction: column;
+  padding-block-start: 0;
+}
+
+.sign-in--error .who__brand {
+  inline-size: 90px;
+  block-size: 22px;
+  margin-block: 21px;
+}
+
+/* The reason and the way forward: the reference's offsets, the same at every width, on the page's one leading edge.
+   Only the sign-in questions center their column. */
+.sign-in__main--error {
+  gap: 0;
+  max-inline-size: 35rem;
+  margin-block-start: clamp(64px, 18vh, 156px);
+  margin-inline: 0;
+}
+
+.sign-in__error {
+  display: grid;
+  gap: 0;
+}
+
+.sign-in__alert {
+  --sys-size-icon: 48px;
+  margin-block-end: 24px;
+  color: var(--sys-color-text-primary);
+}
+
+.sign-in__error .page-heading {
+  margin-block-end: 16px;
+  overflow-wrap: anywhere;
+}
+
+/* The design's web buttons: 48 tall, at least 160 wide, 28 of side padding, 12 apart; the secondary on the control
+   tone with no edge, and the primary's words in the ground tone. */
+.sign-in__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block-start: 32px;
+}
+
+.sign-in__actions .button {
+  min-block-size: 48px;
+  min-inline-size: 160px;
+  padding-inline: 28px;
+}
+
+.sign-in__actions .button--secondary {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--sys-color-text-primary) 14%, transparent);
+}
+
+.sign-in__actions .button--primary {
+  color: var(--sys-color-ground);
+}
+
 .sign-in__button[aria-disabled="true"] {
   cursor: progress;
 }

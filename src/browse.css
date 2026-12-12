@@ -11,31 +11,6 @@
   margin-block: var(--sys-space-2xl) var(--sys-space-xl);
 }
 
-/* A page heading on the web: 32 to 48 SemiBold, with the window, in steps whose lines are whole pixels, so the heading
-   adds no fraction of a pixel to the page's height. */
-.browse__heading {
-  color: var(--sys-color-text-display);
-  font-family: var(--sys-type-heading-font-family);
-  font-size: 2rem;
-  font-weight: var(--sys-type-label-font-weight);
-  line-height: 2.25rem;
-  letter-spacing: var(--sys-type-heading-letter-spacing);
-}
-
-@media (min-width: @breakpoint-rem(ref.breakpoint.width.browse-vertical-min)) {
-  .browse__heading {
-    font-size: 2.5rem;
-    line-height: 2.75rem;
-  }
-}
-
-@media (min-width: @breakpoint-rem(ref.breakpoint.width.page-roomy-min)) {
-  .browse__heading {
-    font-size: 3rem;
-    line-height: 3.25rem;
-  }
-}
-
 .browse__count {
   color: var(--sys-color-text-secondary);
   font-family: var(--sys-type-label-font-family);

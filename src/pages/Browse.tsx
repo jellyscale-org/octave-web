@@ -321,7 +321,7 @@ export function Browse({ kind }: { kind: BrowseKind }) {
   return (
     <div className={pageClass}>
       <div className="browse__head">
-        <h1 className="browse__heading" tabIndex={-1} ref={heading}>{words[kind === "films" ? "heading.films" : "heading.shows"]()}</h1>
+        <h1 className="page-heading" tabIndex={-1} ref={heading}>{words[kind === "films" ? "heading.films" : "heading.shows"]()}</h1>
         <p className="browse__count" aria-live="polite">
           {/* Heard, not shown: the placeholders are the only sign on screen. */}
           {patient ? <span className="visually-hidden">{words["state.loading"]()}</span> : countWords}
