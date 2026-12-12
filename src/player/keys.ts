@@ -43,6 +43,8 @@ function ownsKey(target: EventTarget | null, key: string): boolean {
   if (!(target instanceof HTMLElement)) return false;
   // Space on a slider plays or pauses: a slider has no use for it.
   if (key === " " || key === "Enter") return target.matches("button, a, select, input:not([type=range]), textarea");
+  // Down on a button that opens a menu opens it.
+  if (key === "ArrowDown" && target.matches("[aria-haspopup]")) return true;
   if (key.startsWith("Arrow")) return target.closest("[data-own-arrows]") !== null;
   return target.matches("input:not([type=range]), select, textarea");
 }

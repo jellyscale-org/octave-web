@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type ReactNode, type Ref } from "react";
+import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode, type Ref } from "react";
+import { breakpoints } from "../breakpoints.generated.ts";
 import { words } from "../words.ts";
 import { IconButton } from "./IconButton.tsx";
 
@@ -19,6 +20,19 @@ function tabTarget({ panel, done, backwards, initialFocus, trapped }: TabPlace):
   if (!done || done.getClientRects().length === 0) return null;
   if (backwards && !trapped) return null;
   return done;
+}
+
+// Under 600 px a menu is a bottom sheet over a scrim, and modal: the rest of the player waits until it closes.
+const sheetQuery = `(max-width: ${breakpoints["ref.breakpoint.width.menu-sheet-max"]})`;
+
+function subscribeToSheet(change: () => void): () => void {
+  const query = window.matchMedia(sheetQuery);
+  query.addEventListener("change", change);
+  return () => query.removeEventListener("change", change);
+}
+
+function useSheet(): boolean {
+  return useSyncExternalStore(subscribeToSheet, () => window.matchMedia(sheetQuery).matches);
 }
 
 // A menu's sheet head: a handle, the heading and a round Close. Beside its button the menu draws none of it, but its
@@ -48,6 +62,7 @@ export function Popover({ name, label, onClose, children, initialFocus }: {
   const done = useRef<HTMLButtonElement>(null);
   const heading = useId();
   const menu = name === "tracks";
+  const sheet = useSheet();
 
   useEffect(() => {
     const opener = document.activeElement;
@@ -66,6 +81,7 @@ export function Popover({ name, label, onClose, children, initialFocus }: {
         className={menu ? "player-menu" : `player-sheet player-sheet--${name}`}
         role="dialog"
         aria-labelledby={heading}
+        aria-modal={menu && sheet ? true : undefined}
         tabIndex={-1}
         data-own-arrows=""
         onKeyDown={(event) => {

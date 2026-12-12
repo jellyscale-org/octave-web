@@ -81,12 +81,14 @@ function useTip() {
 }
 
 // A quiet icon alone, named, with its name in a tooltip for the pointer, the keyboard and a long touch press.
-export function IconButton({ icon, label, onPress, pressed, expanded, className, ref }: {
+// One that opens a menu opens it with Down too, as with Enter and Space.
+export function IconButton({ icon, label, onPress, pressed, expanded, popup, className, ref }: {
   icon: string;
   label: string;
   onPress: () => void;
   pressed?: boolean;
   expanded?: boolean;
+  popup?: boolean;
   className?: string;
   ref?: Ref<HTMLButtonElement>;
 }) {
@@ -100,11 +102,18 @@ export function IconButton({ icon, label, onPress, pressed, expanded, className,
       aria-label={label}
       aria-pressed={pressed}
       aria-expanded={expanded}
+      aria-haspopup={popup ? "dialog" : undefined}
       data-tip={shown || undefined}
       onClick={() => {
         if (clickThrough()) onPress();
       }}
       {...handlers}
+      onKeyDown={(event) => {
+        handlers.onKeyDown();
+        if (!popup || expanded || event.key !== "ArrowDown") return;
+        event.preventDefault();
+        onPress();
+      }}
     >
       <Face icon={icon} label={label} tip={tip} />
     </button>

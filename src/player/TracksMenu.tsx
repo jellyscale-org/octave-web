@@ -55,8 +55,8 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
   target.focus();
 }
 
-// Subtitles and audio: opens on the subtitle in use; a choice applies at once and the menu stays open, so both can be
-// set in one visit, and it never pauses or restarts the picture.
+// Subtitles and audio: opens on its first row, with the tracks in use marked. A choice applies at once and the
+// menu stays open, so both can be set in one visit, and it never pauses or restarts the picture.
 export function TracksMenu({ tracks, onSubtitles, onAudio, onClose }: {
   tracks: Tracks;
   onSubtitles: (id: string | undefined) => void;
@@ -65,7 +65,7 @@ export function TracksMenu({ tracks, onSubtitles, onAudio, onClose }: {
 }) {
   const subtitles = [{ id: off, label: words["tracks.off"]() }, ...tracks.subtitles];
   return (
-    <Popover name="tracks" label={words["heading.subtitlesAndAudio"]()} onClose={onClose} initialFocus="[data-list=subtitles] [aria-checked=true]">
+    <Popover name="tracks" label={words["heading.subtitlesAndAudio"]()} onClose={onClose} initialFocus="[role=menuitemradio]">
       <div
         className="player-tracks"
         role="menu"
