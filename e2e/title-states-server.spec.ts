@@ -196,17 +196,34 @@ test("a title opened from a row on Home shows its card's name at once", async ({
   await expect(page.getByRole("heading", { level: 1, name })).toBeFocused();
 });
 
-test("at 390 px the Play placeholder takes Play's whole line, as Play will", async ({ page }) => {
+for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`at ${size.width} px the Play placeholder is the size of the "Play episode 1" button it stands for`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await seedSignIn(page, page.request);
+    await page.goto(`${fakeServerAddress}#/shows`);
+    const release = await holdTitles(page);
+    await page.getByRole("link", { name: /^The Harbour, 2012/ }).click();
+    await expect(page.getByRole("status")).toHaveText("Loading…");
+    const placeholder = await page.locator(".placeholder--play").boundingBox();
+    release();
+    const play = page.getByRole("button", { name: /^The Harbour, Play episode 1, Season 1, episode 1 · 41 min$/ });
+    await expect(play).toBeVisible();
+    const drawn = await play.boundingBox();
+    expect(placeholder?.width).toBe(drawn?.width);
+    expect(placeholder?.height).toBe(drawn?.height);
+  });
+}
+
+test("at 390 px a title's words take the whole line inside the page's edges, while Play keeps its own width", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seedSignIn(page, page.request);
-  await page.goto(`${fakeServerAddress}#/films`);
-  const release = await holdTitles(page);
-  await page.getByRole("link", { name: roomsCard, exact: true }).click();
-  const placeholder = await page.locator(".placeholder--play").boundingBox();
-  release();
-  const play = await page.getByRole("button", { name: /^12 Rooms, Play/ }).boundingBox();
-  expect(placeholder?.width).toBe(play?.width);
-  expect(placeholder?.x).toBe(play?.x);
+  for (const id of [harbour, "film-rooms"]) {
+    await page.goto(`${fakeServerAddress}#/title/${id}`);
+    const play = page.locator(".play-button");
+    await expect(play).toBeVisible();
+    expect((await page.locator(".title-card__body").boundingBox())?.width).toBe(358);
+    expect((await play.boundingBox())?.width).toBeLessThan(358);
+  }
 });
 
 test("a slow title answer leaves focus on the header control the viewer moved to while it waited", async ({ page }) => {

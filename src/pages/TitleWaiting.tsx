@@ -6,7 +6,7 @@ import { Placeholder } from "../components/States.tsx";
 import { TitleCard } from "../components/TitleCard.tsx";
 import { TitleColor } from "../components/useTitleColor.ts";
 import { usePatience } from "../components/usePatience.ts";
-import { factLine, type DisplayTitle } from "../data/display.ts";
+import { dotted, durationWord, factLine, type DisplayTitle } from "../data/display.ts";
 import type { TitleState } from "../data/titles.ts";
 import { words } from "../words.ts";
 
@@ -28,6 +28,19 @@ function EpisodesWaiting() {
         ))}
       </ol>
     </section>
+  );
+}
+
+// Play's placeholder: the shape of a "Play episode 1" button, its words drawn unseen so it takes that button's size.
+function PlayWaiting() {
+  return (
+    <span className="play-button placeholder placeholder--play" aria-hidden="true">
+      <span className="play-button__ring" />
+      <span className="play-button__words">
+        <span className="play-button__action">{words["action.playEpisodeNumber"]({ episode: 1 })}</span>
+        <span className="play-button__detail">{dotted([words["format.seasonEpisode"]({ season: 1, episode: 1 }), durationWord(41)])}</span>
+      </span>
+    </span>
   );
 }
 
@@ -61,7 +74,7 @@ export function TitleWaiting({ card, failure }: TitleWaitingProps) {
   }, [navigationType]);
   const actions = failure
     ? <ListProblem problem={failure.problem} failed={words["error.loadTitle"]()} retrying={failure.retrying} onRetry={failure.onRetry} placement="part" />
-    : <Placeholder className="placeholder--play" />;
+    : <PlayWaiting />;
   const status = !failure && <p className="visually-hidden" role="status">{words["state.loading"]()}</p>;
   // The placeholders hold their room from the start, so the words stay put, and are seen once the wait has passed.
   const waited = shown ? "" : undefined;
@@ -92,7 +105,7 @@ function NothingKnown() {
     <div className="title-card title-card--plain" aria-hidden="true">
       <div className="title-card__body">
         <div className="title-card__intro"><Placeholder className="placeholder--name" /></div>
-        <div className="title-card__actions"><Placeholder className="placeholder--play" /></div>
+        <div className="title-card__actions"><PlayWaiting /></div>
       </div>
     </div>
   );
