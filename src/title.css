@@ -479,13 +479,16 @@ a.episode-row__play:hover {
   border-radius: var(--ref-radius-small);
 }
 
-/* Play's own capsule, its words unseen. */
+/* Play's own capsule, its words unseen: placeholders carry no words. */
 .title-page .placeholder--play {
   display: inline-flex;
   border-color: transparent;
   background: var(--comp-card-waiting);
-  color: transparent;
   cursor: default;
+}
+
+.placeholder--play > * {
+  visibility: hidden;
 }
 
 .placeholder--choice {
