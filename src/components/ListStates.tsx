@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
-import { reasons } from "../contract/models.ts";
 import type { ServerList } from "../data/serverLists.ts";
 import { startSignIn } from "../signIn/session.ts";
 import { words } from "../words.ts";
@@ -24,11 +23,6 @@ function actionSentence(action: string): string {
   // Back is the only button a choose-another refusal offers, so its body says to choose something else.
   if (action === "choose-another") return words["reason.server.nothing-to-play.body"]({ kind: "other" });
   return words["reason.server.failed.body"]({ ...unnamed, repeated: "no" });
-}
-
-// Whether the pinned contract names this reason; one it does not name gets the general message instead.
-export function knownReason(reason: string): boolean {
-  return (reasons as readonly string[]).includes(reason);
 }
 
 // The general words for a reason this release does not know, with the sentence its action adds.

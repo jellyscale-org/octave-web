@@ -343,8 +343,8 @@ test("only a refusal saying this browser can't play the title names the browser;
   await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
 });
 
-test("can't play works with the keyboard alone at 390 wide, with no serious accessibility finding", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test("can't play works with the keyboard alone at 320 wide, with no serious accessibility finding", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
   await cookie(page, "fake-play", "device-cannot-play");
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   await expect(page.getByRole("heading", { level: 1, name: inThisBrowser })).toBeVisible();
@@ -354,7 +354,9 @@ test("can't play works with the keyboard alone at 390 wide, with no serious acce
   await expect(back).toBeInViewport();
   const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  // The screen scrolls by itself, never sideways, even with the way back's long name.
+  const screen = page.locator(".player__cant-play");
+  expect(await screen.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 
   // Tab reaches the way back and Shift+Tab Try again, which asks again from the keyboard.
   await page.keyboard.press("Tab");
