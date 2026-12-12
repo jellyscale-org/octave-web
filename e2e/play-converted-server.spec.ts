@@ -157,7 +157,7 @@ test("a converted film seeks on the film's clock, and played again starts at the
   await expect.poll(async () => Math.abs((await currentTime(page)) * 1000 + streamStartMs - startMs)).toBeLessThan(1_500);
 });
 
-test("a browser without Media Source Extensions lists no hls, and the converted film is refused with Back", async ({ page }) => {
+test("a browser without Media Source Extensions lists no hls, and the converted film is refused as one this browser can't play", async ({ page }) => {
   await page.addInitScript(() => {
     Reflect.deleteProperty(window, "MediaSource");
     Reflect.deleteProperty(window, "ManagedMediaSource");
@@ -166,8 +166,9 @@ test("a browser without Media Source Extensions lists no hls, and the converted 
   const asked = page.waitForRequest(isPlay);
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   expect(((await asked).postDataJSON() as PlayBody).device.delivery).toEqual(["file"]);
-  await expect(page.getByRole("alert")).toBeVisible();
-  await expect(page.getByRole("link", { name: filmBack })).toBeFocused();
+  await expect(page.getByRole("alert")).toContainText(words["reason.server.device-cannot-play.body"]());
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
+  await expect(page.getByRole("link", { name: filmBack })).toBeVisible();
 });
 
 test("a converted stream the browser can't decode is named in cannotPlay once; failing again, the player stops and offers Try again", async ({ page }) => {
@@ -198,15 +199,16 @@ test("a converted film Play gives no length runs to the film's end: the stream's
   await expect(page.getByRole("slider", { name: words["player.timeline"]() })).toHaveAttribute("max", String(streamLength + streamStartMs / 1000));
 });
 
-test("a delivery from a newer server that this app never stated shows the general message, and ends the playback", async ({ page }) => {
+test("a delivery from a newer server that this app never stated says Octave can't play it, offers only Back, and ends the playback", async ({ page }) => {
   await cookie(page, "fake-delivery", "teleport");
   const ended = page.waitForRequest(isEnd);
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
 
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText(words["reason.octave.unknown-reason.title"]({ serverNamed: "other", serverName: "" }));
-  await expect(alert).toContainText(words["reason.server.nothing-to-play.body"]({ kind: "other" }));
-  // No claim about this device, and Back is the only way on.
+  await expect(page.getByRole("heading", { level: 1, name: words["reason.octave.unknown-answer.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" }) })).toBeVisible();
+  await expect(alert).toContainText(words["reason.octave.unknown-answer.body"]());
+  // No claim about this browser, and Back is the only way on: trying again would get the same answer.
+  await expect(alert).not.toContainText(words["reason.server.device-cannot-play.body"]());
   await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
   await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toHaveCount(0);
   await expect(page.getByRole("link", { name: filmBack })).toBeFocused();

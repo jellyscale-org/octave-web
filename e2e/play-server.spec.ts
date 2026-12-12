@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { untrusted } from "../src/data/untrusted.ts";
 import { clock } from "../src/player/time.ts";
@@ -16,6 +17,8 @@ const quietCoastVersion = "7d2a4f10-5c3e-4b9a-8f61-0e2d3c4b5a69";
 const harbour = "0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4e11";
 const filmBack = words["action.backToTitle"]({ title: untrusted("The Quiet Coast") ?? "" });
 const showBack = words["action.backToTitle"]({ title: untrusted("The Harbour") ?? "" });
+const inThisBrowser = words["reason.server.device-cannot-play.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" });
+const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 interface PlayBody {
   titleId: string;
@@ -293,19 +296,80 @@ test("a film Play gives no length runs for as long as the browser says", async (
   await expect(page.getByRole("slider", { name: words["player.timeline"]() })).toHaveAttribute("max", String(length));
 });
 
-test("a film the browser fails on is named in cannotPlay, and the refusal that follows says why with Back", async ({ page }) => {
+test("a film the browser fails on is named in cannotPlay, and the refusal that follows says this browser can't play it", async ({ page }) => {
   await cookie(page, "fake-film", "broken");
   const bodies = playBodies(page);
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
 
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
-  await expect(alert).toContainText(words["reason.server.nothing-to-play.body"]({ kind: "other" }));
-  await expect(page.getByRole("link", { name: filmBack })).toBeFocused();
-  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toHaveCount(0);
+  await expect(alert).toContainText(inThisBrowser);
+  await expect(alert).toContainText(words["reason.server.device-cannot-play.body"]());
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
+  await expect(page.getByRole("link", { name: filmBack })).toBeVisible();
   expect(bodies).toHaveLength(2);
   expect(bodies[0]?.device.cannotPlay).toEqual([]);
   expect(bodies[1]?.device.cannotPlay).toEqual([{ versionId: quietCoastVersion, trackId: null }]);
+});
+
+test("only a refusal saying this browser can't play the title names the browser; any other keeps its reason's words", async ({ page }) => {
+  const general = words["reason.octave.unknown-reason.title"]({ serverNamed: "other", serverName: "" });
+
+  await cookie(page, "fake-play", "device-cannot-play");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText(inThisBrowser);
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
+  await expect(page.getByRole("link", { name: filmBack })).toBeVisible();
+
+  // A title whose name can't be read is named by its kind.
+  await openSignedIn(page, `${fakeServerAddress}#/watch/film-nameless`);
+  await expect(alert).toContainText(words["reason.server.device-cannot-play.title"]({ kind: "film", titleNamed: "other", title: "" }));
+
+  // A kind of film the server can't play yet is no fault of this browser: the general words, then Back alone.
+  await cookie(page, "fake-play", "cannot-play-yet");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await expect(alert).toContainText(general);
+  await expect(alert).toContainText(words["reason.server.nothing-to-play.body"]({ kind: "other" }));
+  await expect(alert).not.toContainText(words["reason.server.device-cannot-play.body"]());
+  await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: filmBack })).toBeFocused();
+
+  // A film not ready yet says so in the general words, with Try again.
+  await cookie(page, "fake-play", "not-ready");
+  await page.reload();
+  await expect(alert).toContainText(general);
+  await expect(alert).not.toContainText(words["reason.server.device-cannot-play.body"]());
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
+});
+
+test("can't play works with the keyboard alone at 390 wide, with no serious accessibility finding", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await cookie(page, "fake-play", "device-cannot-play");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await expect(page.getByRole("heading", { level: 1, name: inThisBrowser })).toBeVisible();
+  const tryAgain = page.getByRole("button", { name: words["action.tryAgain"]() });
+  const back = page.getByRole("link", { name: filmBack });
+  await expect(tryAgain).toBeFocused();
+  await expect(back).toBeInViewport();
+  const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+  expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  // Tab reaches the way back and Shift+Tab Try again, which asks again from the keyboard.
+  await page.keyboard.press("Tab");
+  await expect(back).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(tryAgain).toBeFocused();
+  const asked = page.waitForRequest(isPlay);
+  await page.keyboard.press("Enter");
+  await asked;
+  await expect(tryAgain).toBeFocused();
+
+  // The way back leaves for the title.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`#/title/${quietCoast}$`));
 });
 
 test("a refused Play says its reason with its action, and an unknown action becomes retry with the reason's words", async ({ page }) => {

@@ -11,7 +11,9 @@
     "wait": "That time in words (format.waitSeconds, format.waitMinutes or format.waitHours)",
     "resuming": "‘yes’ when the viewer had a place in this title",
     "resumeAt": "That place, as h:mm:ss or m:ss",
-    "repeated": "‘yes’ after the same reason three times in a row"
+    "repeated": "‘yes’ after the same reason three times in a row",
+    "titleNamed": "‘yes’ when the title’s name is readable; anything else names it by its kind",
+    "title": "The title’s cleaned name, wrapped in a direction isolate by the platform"
   },
   "presentations": {
     "screen": "Replaces the screen: a heading, sentences and buttons, with the title’s plate beside them when there is one",
@@ -203,8 +205,11 @@
     },
     "device-cannot-play": {
       "when": "This device can’t play the film or its sound as it is, and the server can’t convert it.",
-      "use": "octave.unknown-reason",
-      "designReview": true
+      "shown": "start",
+      "title": "{titleNamed, select, yes {{title} can’t play in this browser} other {{kind, select, episode {This episode can’t play in this browser} other {This film can’t play in this browser}}}}",
+      "body": "The server couldn’t turn it into a format this browser plays. Another browser, or Octave on a TV, may play it.",
+      "actions": [{"key": "action.tryAgain", "role": "secondary", "does": "Asks again."}, {"key": "action.backToTitle", "role": "primary", "does": "Returns to the title’s page."}],
+      "behavior": ["Only this reason names the browser; every other refusal keeps its own heading.", "Without a readable name the heading names the film or episode; design has not drawn that form."]
     },
     "film-changed": {
       "when": "The film’s file was replaced or touched while it played.",
@@ -283,6 +288,14 @@
     }
   },
   "octave": {
+    "unknown-answer": {
+      "when": "The server answered Play in a way this version of Octave doesn’t understand, such as a delivery from a newer server.",
+      "shown": "start",
+      "title": "{titleNamed, select, yes {Octave can’t play {title}} other {{kind, select, episode {Octave can’t play this episode} other {Octave can’t play this film}}}}",
+      "body": "The server sent it in a way this version of Octave doesn’t understand. Updating Octave may fix it.",
+      "actions": [{"key": "action.backToTitle", "role": "primary", "does": "Returns to the title’s page."}],
+      "behavior": ["No Try again: trying again gets the same answer.", "Never a claim about the device.", "Without a readable name the heading names the film or episode; design has not drawn that form."]
+    },
     "unknown-reason": {
       "when": "A reason this version of Octave does not know.",
       "shown": "inline",

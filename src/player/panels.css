@@ -239,51 +239,20 @@
   background: var(--sys-color-ground);
 }
 
-/* ---------- Can't play: the reason's words on the dark ground ---------- */
+/* ---------- Can't play: the whole-screen error on black ---------- */
 
-.player__message {
+/* Over everything the player holds, with the words at the page's own edge; it scrolls where they run long. */
+.player__cant-play {
   position: absolute;
   z-index: 2;
   inset: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 34rem);
-  align-content: center;
-  justify-content: center;
-  gap: var(--sys-space-m);
-  padding: var(--sys-space-xl) var(--side-start);
   overflow: auto;
-  background: var(--sys-color-ground);
+  padding-block-end: var(--sys-space-xl);
+  background: var(--ref-color-black);
 }
 
-.player__message-mark {
-  inline-size: 32px;
-  block-size: 32px;
-  color: var(--sys-color-state-danger);
-  background-color: currentColor;
-  -webkit-mask: url("../../public/icons/alert.svg") center / contain no-repeat;
-  mask: url("../../public/icons/alert.svg") center / contain no-repeat;
-}
-
-.player__message-heading {
-  font-family: var(--sys-type-heading-font-family);
-  font-size: var(--sys-type-heading-font-size);
-  font-weight: var(--sys-type-heading-font-weight);
-  line-height: var(--sys-type-heading-line-height);
-  letter-spacing: var(--sys-type-heading-letter-spacing);
-  text-wrap: balance;
-}
-
-.player__message-body {
-  max-inline-size: 60ch;
-  color: var(--sys-color-player-text-secondary);
-  line-height: var(--sys-type-note-line-height);
-}
-
-.player__message-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sys-space-m);
-  margin-block-start: var(--sys-space-s);
+.player__cant-play > .sign-in__main--error {
+  margin-inline: var(--page-edge);
 }
 
 /* ---------- The player's own shortcut list ---------- */
