@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { NamedTrack } from "../data/titleDetails.ts";
 import { words } from "../words.ts";
 import type { Choice } from "./ChoiceMenu.tsx";
+import { ErrorLine } from "./States.tsx";
 
 export const subtitlesOff = "off";
 
@@ -86,5 +87,20 @@ export function TrackChoicesWaiting() {
       <span className="card-choice card-choice--fixed">{words["heading.audio"]()}</span>
       <span className="card-choice card-choice--fixed">{words["heading.subtitles"]()}</span>
     </div>
+  );
+}
+
+// Where Audio and Subtitles would be when the episode's own answer didn't come: the line and Try again, which waits
+// while it asks. The page around it works, so it takes no focus; it is said again each time asking again fails.
+export function TracksProblem({ retrying, onRetry }: { retrying: boolean; onRetry: () => void }) {
+  const [tries, setTries] = useState({ retrying, failures: 0 });
+  if (tries.retrying !== retrying) setTries({ retrying, failures: retrying ? tries.failures : tries.failures + 1 });
+  return (
+    <ErrorLine className="card-choices__problem" line={words["error.loadTracks"]()} saying={tries.failures}>
+      <span className="visually-hidden" role="status">{retrying ? words["state.loading"]() : ""}</span>
+      <button className="button button--secondary" type="button" aria-disabled={retrying || undefined} onClick={retrying ? undefined : onRetry}>
+        {words["action.tryAgain"]()}
+      </button>
+    </ErrorLine>
   );
 }

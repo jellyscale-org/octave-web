@@ -228,9 +228,12 @@ test("a title kept for one viewer never shows at once once who is watching chang
   const release = await holdTitles(page);
   await page.getByRole("link", { name: "12 Rooms, 2004, no picture", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Loading…");
-  await expect(heading).toHaveCount(0);
-  release();
+  // Only what the card on screen shows comes at once; nothing of the details kept for the first viewer does.
   await expect(heading).toBeVisible();
+  await expect(page.getByText("Film · 2004", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^12 Rooms, Play/ })).toHaveCount(0);
+  release();
+  await expect(page.getByRole("button", { name: /^12 Rooms, Play, Ends at / })).toBeVisible();
 });
 
 // Opens 12 Rooms from Films, so its details are kept, and goes back to Films.
@@ -249,9 +252,11 @@ test("a title played is asked for again before it shows, never shown as kept", a
   const release = await holdTitles(page);
   await page.goBack();
   await expect(page.getByRole("status")).toHaveText("Loading…");
-  await expect(page.getByRole("heading", { level: 1, name: "12 Rooms" })).toHaveCount(0);
+  // Its card's name shows, never its kept details.
+  await expect(page.getByText("Film · 2004 · 1 h 52 min", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^12 Rooms, Play/ })).toHaveCount(0);
   release();
-  await expect(page.getByRole("heading", { level: 1, name: "12 Rooms" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^12 Rooms, Play, Ends at / })).toBeVisible();
 });
 
 test("a title the server refuses on asking again goes, and its words show", async ({ page }) => {

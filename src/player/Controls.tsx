@@ -22,7 +22,6 @@ export interface ControlsProps {
   facts: () => EngineFacts;
   asItIs: boolean;
   how: How | undefined;
-  buffering: boolean;
   menu: PlayerMenu;
   onMenu: (menu: PlayerMenu) => void;
   onSubtitles: (id: string | undefined) => void;
@@ -62,9 +61,7 @@ export function PlayerControls(props: ControlsProps) {
       onPress={() => onMenu(menu === name ? undefined : name)}
     />
   );
-  const rightSide = props.buffering
-    ? <span className="timeline__ends" role="status">{words["state.buffering"]()}</span>
-    : ends && <span className="timeline__ends">{words["player.endsAt"]({ time: ends })}</span>;
+  const rightSide = ends && <span className="timeline__ends">{words["player.endsAt"]({ time: ends })}</span>;
   // A choice needs a subtitle to turn on, or a second sound; without one the button would offer nothing.
   const offersTracks = props.tracks.subtitles.length > 0 || props.tracks.audio.length > 1;
   // With single keys on, the tooltip shows the C key and the spoken description says what it does.

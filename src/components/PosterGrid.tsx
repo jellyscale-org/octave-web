@@ -6,6 +6,7 @@ import { letterOf, minutesToGo } from "../data/browse.ts";
 import type { DisplayTitle } from "../data/display.ts";
 import { durationWord, placeKey, placeWatched, timeLeft } from "../data/display.ts";
 import { onContinue } from "../data/home.ts";
+import { noteCard } from "../data/serverLists.ts";
 import { useViewer, type ViewerValue } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 import { CardLabelLine, CardMeta } from "./CardMeta.tsx";
@@ -356,6 +357,7 @@ function PosterCell({ title, kind, index, place, tabStop, endsFrom, watchControl
       <Link
         className="poster-card"
         to={`/title/${title.id}`}
+        onClick={() => noteCard(title)}
         data-ask-ahead={title.id}
         aria-label={cardName(title, started, lines)}
         tabIndex={tabStop ? 0 : -1}
@@ -388,6 +390,7 @@ function PosterCell({ title, kind, index, place, tabStop, endsFrom, watchControl
       <Link
         className="poster-card"
         to={`/title/${title.id}`}
+        onClick={() => noteCard(title)}
         data-ask-ahead={title.id}
         aria-label={cardName(title, started, lines)}
         tabIndex={tabStop ? 0 : -1}

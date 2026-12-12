@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import { BufferingRing } from "../components/States.tsx";
 import { useViewer } from "../data/viewer.tsx";
 import { beforeAsk, forgetPlayerStart, notePlayerTime } from "../data/who.ts";
 import { opened, pressed, startedByItself, startsByItself, tookNextEpisode } from "./autoPlay.ts";
@@ -112,6 +113,17 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
   const left = counting ? countdownLeft(state.time, state.duration) : undefined;
   const band = useBand(state.paused || menu !== undefined || bandHeld || counting || asking);
   usePanelSize(panelBox, container);
+
+  // The wait clears the bar from the picture, even with the pointer resting on it. An open menu, or a control the
+  // keyboard is on, keeps it, so focus is never lost; any movement or key brings it back, so the viewer can leave.
+  const hideBand = band.hide;
+  useEffect(() => {
+    if (!buffering) return;
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && focused.closest(".player__controls") && focused.matches(":focus-visible")) return;
+    setBandHeld(false);
+    hideBand();
+  }, [buffering, hideBand]);
 
   // A page the viewer opened starts the run of untouched pages again; one the countdown started carries it on.
   useEffect(() => {
@@ -231,6 +243,7 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
         }}
         onEnded={atTheEnd}
       />
+      <BufferingRing shown={buffering && !engine.failed} />
       {engine.failed && <CantPlay kind={kind} back={back} onRetry={onRetry ?? engine.retry} />}
       {!engine.failed && (
         <div
@@ -250,7 +263,6 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
             facts={engine.facts}
             asItIs={source.asItIs}
             how={source.how}
-            buffering={buffering}
             menu={menu}
             onMenu={setMenu}
             onSubtitles={engine.chooseSubtitles}
