@@ -201,6 +201,8 @@ test("an empty library says films appear as they are added", async ({ page }) =>
   await expect(page.getByText("No films here yet")).toBeVisible();
   await expect(page.getByText("Films appear here as soon as they’re added to your library.")).toBeVisible();
   await expect(page.getByText(/^0 films$/)).toBeVisible();
+  // Nothing on the page had focus, so the words saying the list is empty don't take it.
+  await expect(page.locator("#browse-grid")).not.toBeFocused();
 });
 
 const longLabel = "Extended Cut Restored from the Original Camera Negative";
@@ -318,6 +320,74 @@ test("an answer that isn't jellyscale's says the films couldn't load", async ({ 
   await openSignedIn(page, films);
   await expect(page.getByText("Couldn’t load films.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toBeFocused();
+});
+
+test("a quick answer never flashes the placeholders or the words saying the list is loading", async ({ page }) => {
+  await page.route((address) => address.pathname === "/api/v1/films", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    await route.continue();
+  });
+  await page.addInitScript(() => {
+    // Anything the wait would show, noted the moment React draws it.
+    new MutationObserver(() => {
+      const loading = document.querySelector(".browse__count")?.textContent === "Loading…";
+      if (document.querySelector("[data-placeholders]") || loading) document.documentElement.dataset.flashed = "";
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  });
+  await openSignedIn(page, films);
+  await expect(page.getByRole("link", { name: "12 Rooms, 2004, no picture", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => "flashed" in document.documentElement.dataset)).toBe(false);
+});
+
+test("a slow answer says the list is loading after a moment, then shows it", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route((address) => address.pathname === "/api/v1/films", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await openSignedIn(page, films);
+  await expect(page.getByText("Loading…")).toBeVisible();
+  await expect(page.locator("[data-placeholders]")).toBeVisible();
+
+  release();
+  await expect(page.getByRole("link", { name: "12 Rooms, 2004, no picture", exact: true })).toBeVisible();
+  await expect(page.getByText("Loading…")).toHaveCount(0);
+  await expect(page.locator("[data-placeholders]")).toHaveCount(0);
+});
+
+test("a later page refused for a reason the app doesn't know is read again from the list's start when its action says reload", async ({ page }) => {
+  const sent = recordRequests(page);
+  await page.route((address) => address.pathname === "/api/v1/films" && address.searchParams.has("from"), refusal("something-new", "reload", 409));
+  await openSignedIn(page, films);
+  await page.getByRole("grid", { name: "Films" }).locator("[data-index='0']").focus();
+  await page.keyboard.press("End");
+  const tryAgain = page.getByRole("button", { name: "Try again" });
+  await expect(page.getByText("The server couldn’t do that.")).toBeVisible();
+
+  await page.unrouteAll();
+  const before = sent.length;
+  await tryAgain.click();
+  await expect(tryAgain).toHaveCount(0);
+  const again = sent.slice(before);
+  expect(listRequests(again, "/api/v1/films")[0]?.searchParams.get("from")).toBeNull();
+});
+
+test("an action the app doesn't know means Try again, even on a phone's narrowest window and by keyboard alone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.route((address) => address.pathname === "/api/v1/shows", refusal("something-new", "something-else", 409));
+  await openSignedIn(page, shows);
+  const tryAgain = page.getByRole("button", { name: "Try again" });
+  await expect(page.getByText("The server couldn’t do that.")).toBeVisible();
+  await expect(tryAgain).toBeFocused();
+  await expect(tryAgain).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await page.unrouteAll();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("link", { name: "Atlas, 2019, no picture", exact: true })).toBeVisible();
 });
 
 const windows = [

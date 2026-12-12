@@ -6,10 +6,12 @@ import { FilterSheet } from "../components/FilterSheet.tsx";
 import { LetterIndex } from "../components/LetterIndex.tsx";
 import { LetterStrip } from "../components/LetterStrip.tsx";
 import { ListPlaceholders, ListProblem } from "../components/ListStates.tsx";
+import { FaintWordmark } from "../components/States.tsx";
 import { PosterGrid, type PosterGridHandle } from "../components/PosterGrid.tsx";
 import { focusControl, useBrowseLayout } from "../components/browseLayout.ts";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import { useMinuteClock } from "../components/useClock.ts";
+import { usePatience } from "../components/usePatience.ts";
 import {
   activeFinish,
   applyState,
@@ -83,6 +85,7 @@ export function Browse({ kind }: { kind: BrowseKind }) {
     });
   }, [location.search, kind, viewer.preferences]);
   const { list: server, loader } = useServerList(kind, parsed.sort, attempt);
+  const loadingShown = usePatience(server.status === "loading");
   // The server's list grows in place; this says when it did.
   const version = server.status === "ready" ? server.version : 0;
   const allTitles = useMemo(() => {
@@ -222,8 +225,9 @@ export function Browse({ kind }: { kind: BrowseKind }) {
   const count = (value: number) => words[kind === "films" ? "format.filmCount" : "format.showCount"]({ count: value });
   let countWords = count(allTitles.length);
   if (filtersOn > 0) countWords = words["filter.ofTotal"]({ shown: shown.length.toLocaleString(), total: count(allTitles.length) });
-  // The server gives no count: it is known once every page is in.
-  if (!complete) countWords = server.status === "loading" ? words["state.loading"]() : "";
+  // The server gives no count: it is known once every page is in. Like the placeholders, the words saying the list
+  // is loading wait a moment, so a quick answer never flashes them.
+  if (!complete) countWords = loadingShown ? words["state.loading"]() : "";
   const problem = server.status === "refused" || server.status === "failed" ? server : undefined;
   if (problem) countWords = "";
   const waiting = listsFromServer && !problem && allTitles.length === 0 && !complete;
@@ -237,12 +241,22 @@ export function Browse({ kind }: { kind: BrowseKind }) {
   // The sort and the letters stay in place while the list loads, so the grid never moves when the titles arrive.
   const controlsShown = hasTitles || waiting;
   // Sort can take focus while the list loads; if the list then comes back empty, the controls go and focus moves to
-  // the words saying so instead of being lost. A problem moves focus to its own message.
+  // the words saying so instead of being lost. Focus that was never on the page stays where it was. A problem moves
+  // focus to its own message.
   const controlsWereShown = useRef(controlsShown);
+  const lastFocused = useRef<Element | null>(null);
+  useEffect(() => {
+    const note = (event: globalThis.FocusEvent) => {
+      lastFocused.current = event.target instanceof Element ? event.target : null;
+    };
+    document.addEventListener("focusin", note);
+    return () => document.removeEventListener("focusin", note);
+  }, []);
   useLayoutEffect(() => {
     const vanished = controlsWereShown.current && !controlsShown;
     controlsWereShown.current = controlsShown;
-    if (!vanished || document.activeElement !== document.body) return;
+    const focusLost = document.activeElement === document.body && lastFocused.current?.isConnected === false;
+    if (!vanished || !focusLost) return;
     document.querySelector<HTMLElement>("#browse-grid")?.focus();
   }, [controlsShown]);
   const finish: FinishBy | undefined = offersFinish ? { chosen: finishBy, now, onPick: pickFinish } : undefined;
@@ -316,8 +330,8 @@ export function Browse({ kind }: { kind: BrowseKind }) {
             <ListProblem
               problem={server.pageProblem}
               kind={kind}
-              // The server's order changed, so the cursor held is no use any more.
-              onRetry={server.pageProblem.status === "refused" && server.pageProblem.reason === "list-changed" ? readAgain : loader.retry}
+              // What the page holds is out of date, so the cursor held is no use any more: the list is read from its start.
+              onRetry={server.pageProblem.status === "refused" && server.pageProblem.action === "reload" ? readAgain : loader.retry}
               placement="end"
             />
           )}
@@ -348,6 +362,8 @@ export function Browse({ kind }: { kind: BrowseKind }) {
           />
         )}
       </div>
+      {/* With no title, nothing colors the ground. */}
+      {!hasTitles && !waiting && <FaintWordmark />}
       {/* At the window's foot, so it comes last in the page as it does on screen. */}
       {narrow && controlsShown && (
         <div className="browse__pill">

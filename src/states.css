@@ -1,0 +1,144 @@
+/* Loading, empty and error states, shared by every screen (components/States.tsx). */
+
+/* ---------- Loading ---------- */
+
+/* Still blocks in the final shape of what they stand for: never shimmering, with no words or icons. */
+.placeholder {
+  display: block;
+  background: var(--comp-card-placeholder);
+}
+
+/* A caption's lines: the title, then the year. */
+.placeholder--title {
+  inline-size: 72%;
+  block-size: 0.875rem;
+  border-radius: var(--ref-radius-small);
+}
+
+.placeholder--year {
+  inline-size: 2.25rem;
+  block-size: 0.75rem;
+  border-radius: var(--ref-radius-small);
+}
+
+/* ---------- Empty ---------- */
+
+.empty-state {
+  display: grid;
+  justify-items: start;
+  gap: var(--sys-space-s);
+  max-inline-size: 60ch;
+}
+
+/* 24 SemiBold: it names what's missing, not a title, so no serif. */
+.empty-state__heading {
+  font-family: var(--sys-type-label-font-family);
+  font-size: 1.5rem;
+  font-weight: var(--sys-type-label-font-weight);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.empty-state__line {
+  color: var(--sys-color-text-secondary);
+}
+
+.empty-state > .button {
+  min-inline-size: 10rem;
+  margin-block-start: var(--sys-space-m);
+}
+
+/* ---------- Errors ---------- */
+
+/* The alert icon in the text tone and the words, never red; the action follows on the line, or under it when the
+   line runs long. */
+.error-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sys-space-m) var(--sys-space-l);
+  max-inline-size: 60rem;
+}
+
+.error-line__words {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: flex-start;
+  gap: var(--sys-space-s);
+  color: var(--sys-color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* The icon sits on the first line's middle. */
+.error-line__words .icon {
+  --sys-size-icon: 1.5rem;
+  margin-block-start: calc((1lh - var(--sys-size-icon)) / 2);
+}
+
+.error-line > .button {
+  min-inline-size: 10rem;
+}
+
+/* ---------- Buffering ---------- */
+
+/* 96 px at the center of what it waits for. */
+.buffering {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.buffering__ring {
+  inline-size: 6rem;
+  block-size: 6rem;
+}
+
+.buffering__track,
+.buffering__arc {
+  fill: none;
+  stroke-width: 8;
+}
+
+.buffering__track {
+  stroke: color-mix(in srgb, var(--sys-color-text-primary) 28%, transparent);
+}
+
+.buffering__arc {
+  stroke: var(--sys-color-text-primary);
+  stroke-linecap: round;
+  transform-origin: 48px 48px;
+  /* A fixed time, not a motion token: reduced motion zeroes those, and the arc keeps turning even then, since it is
+     the only sign that playback is still coming, it is small, and it doesn't move across the screen. */
+  animation: buffering-turn 1s linear infinite;
+}
+
+@keyframes buffering-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* ---------- The faint wordmark ---------- */
+
+/* Very large at the window's foot, behind nothing: it sits where no words do. */
+.faint-wordmark {
+  position: fixed;
+  inset-inline-end: -6vw;
+  inset-block-end: -5vw;
+  inline-size: clamp(35rem, 86vw, 77.5rem);
+  aspect-ratio: 3162 / 776;
+  background-color: var(--sys-color-text-primary);
+  opacity: 0.07;
+  pointer-events: none;
+  -webkit-mask: url("../public/wordmark.svg") center / contain no-repeat;
+  mask: url("../public/wordmark.svg") center / contain no-repeat;
+}
+
+/* A short window has no room below the words. */
+@media (max-height: @breakpoint(ref.breakpoint.height.browse-compact-max)) {
+  .faint-wordmark {
+    display: none;
+  }
+}

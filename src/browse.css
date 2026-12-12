@@ -413,23 +413,9 @@
 
 /* ---------- Nothing to show ---------- */
 
-.browse__empty {
-  display: grid;
-  gap: var(--sys-space-s);
-  max-inline-size: 60ch;
+/* A list's empty or error state, where its grid would be. */
+.browse__state {
   margin-block: var(--sys-space-l);
-}
-
-.browse__empty-title {
-  font-family: var(--sys-type-subheading-font-family);
-  font-size: var(--sys-type-subheading-font-size);
-  font-weight: var(--sys-type-subheading-font-weight);
-  line-height: var(--sys-type-subheading-line-height);
-  overflow-wrap: anywhere;
-}
-
-.browse__empty-body {
-  color: var(--sys-color-text-secondary);
 }
 
 .browse__clear {

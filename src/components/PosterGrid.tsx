@@ -10,6 +10,7 @@ import { useViewer, type ViewerValue } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 import { CardLabelLine, CardMeta } from "./CardMeta.tsx";
 import { PlaceLine } from "./PlaceLine.tsx";
+import { EmptyState } from "./States.tsx";
 import { Picture, pictureName } from "./Picture.tsx";
 import { TitleMenu } from "./TitleMenu.tsx";
 import { savedFocusKey } from "./focus.ts";
@@ -206,10 +207,7 @@ export function PosterGrid(props: PosterGridProps) {
 
   if (titles.length === 0) {
     return (
-      <div className="browse__empty" id="browse-grid" tabIndex={-1}>
-        <p className="browse__empty-title">{emptyMessage}</p>
-        {emptyBody && <p className="browse__empty-body">{emptyBody}</p>}
-      </div>
+      <EmptyState className="browse__state" heading={emptyMessage} line={emptyBody} id="browse-grid" tabIndex={-1} />
     );
   }
 
