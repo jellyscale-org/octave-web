@@ -192,3 +192,18 @@
     border-radius: 0;
   }
 }
+
+/* ---------- More contrast: secondary words become primary, and the sheet's scrim is 94% ---------- */
+
+@media (prefers-contrast: more) {
+  .player-choices__heading,
+  .player-tracks__note {
+    color: var(--sys-color-player-text-primary);
+  }
+}
+
+@media (prefers-contrast: more) and (max-width: @breakpoint(ref.breakpoint.width.menu-sheet-max)) {
+  .player-scrim--menu {
+    background: rgb(0 0 0 / 94%);
+  }
+}
