@@ -143,17 +143,29 @@ function canKeepAnswer(): boolean {
   return savePreferences(loadPreferences());
 }
 
+type From = "checking" | "unreachable";
+
 // Asks the server whether the key this browser holds still works. A repeat ask, from the screen that can't reach it,
-// leaves that screen up while it waits. One ask counts: a newer one replaces an older one, whose answer then changes
-// nothing.
-async function verify(from: "checking" | "unreachable" = "checking") {
-  const ask = ++asks;
-  asking = true;
-  const answer = await callServer("me");
-  if (ask !== asks) return;
-  asking = false;
-  // The Sign out confirmation holds the screen as it is; the next ask reads the server again.
-  if (retriesHeld) return;
+// leaves that screen up while it waits. One ask is out at a time: a newer one gives up on an older one, whose answer,
+// even that the sign-in has ended, then changes nothing.
+async function verify(from: From = "checking") {
+  asking?.abort();
+  const ask = new AbortController();
+  asking = ask;
+  heldAnswer = null;
+  retryLater();
+  const answer = await callServer("me", { signal: ask.signal, ownEnd: true });
+  if (asking !== ask) return;
+  asking = null;
+  // The Sign out confirmation holds the screen as it is; the answer waits until it closes.
+  if (retriesHeld) {
+    heldAnswer = { answer, from };
+    return;
+  }
+  settle(answer, from);
+}
+
+function settle(answer: Answer, from: From) {
   if (state.status !== from) {
     retryLater();
     return;
@@ -180,9 +192,9 @@ async function verify(from: "checking" | "unreachable" = "checking") {
 // they want to sign out.
 const retryDelay = 15_000;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
-let asking = false;
-let asks = 0;
+let asking: AbortController | null = null;
 let retriesHeld = false;
+let heldAnswer: { answer: Answer; from: From } | null = null;
 
 function retryLater() {
   if (retryTimer !== null) clearTimeout(retryTimer);
@@ -195,9 +207,17 @@ function retryLater() {
   }, retryDelay);
 }
 
-// The Sign out confirmation holds the automatic asks, so the screen it belongs to waits for the viewer's answer.
+// The Sign out confirmation holds the automatic asks and any answer that comes meanwhile, so the screen it belongs to
+// waits for the viewer's answer; closing it acts on what came. Signing out leaves that screen, so the answer then
+// changes nothing.
 export function holdRetries(held: boolean): void {
   retriesHeld = held;
+  const answered = held ? null : heldAnswer;
+  heldAnswer = null;
+  if (answered) {
+    settle(answered.answer, answered.from);
+    return;
+  }
   retryLater();
 }
 
@@ -322,10 +342,10 @@ export function answerDeviceQuestion(): void {
   set({ askDevice: false });
 }
 
+// The error and its focus stay while the viewer's ask is out.
 export function tryAgain(): void {
   if (state.status !== "unreachable") return;
-  set({ status: "checking", notice: null });
-  void verify();
+  void verify("unreachable");
 }
 
 // Signing out while the server can't be reached: it can't answer, so the sign-in ends here at once; it is told as the

@@ -50,6 +50,10 @@ export interface CallOptions {
   code?: string;
   // Lets the request finish after the page is left.
   keepalive?: boolean;
+  // Gives up on the request when the caller no longer wants its answer.
+  signal?: AbortSignal;
+  // The caller acts on the sign-in having ended itself, only when the answer still counts.
+  ownEnd?: boolean;
 }
 
 const endedListeners = new Set<(key: string) => void>();
@@ -126,7 +130,7 @@ async function send(operation: Operation, options: CallOptions, key: string | nu
       cache: "no-store",
       // The server checks where a request came from; this sends only the origin, and only here.
       referrerPolicy: "strict-origin",
-      signal: AbortSignal.timeout(answerWait),
+      signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(answerWait)]) : AbortSignal.timeout(answerWait),
       keepalive: options.keepalive ?? false,
     });
   } catch {
@@ -206,7 +210,7 @@ export async function callServer(operation: Operation, options: CallOptions = {}
   const current = readKey();
   // Another tab signed in meanwhile: its key is this browser's now.
   if (current !== null && current !== sent) return send(operation, options, current);
-  if (current === sent) endedListeners.forEach((listener) => listener(sent));
+  if (current === sent && !options.ownEnd) endedListeners.forEach((listener) => listener(sent));
   return answer;
 }
 

@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { screenReady } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
@@ -19,6 +19,36 @@ const signOut = (page: Page) => page.getByRole("button", { name: words["action.s
 // The browser is signed in and the server has gone: every ask fails until the test lets it answer.
 async function noAnswer(page: Page) {
   await page.route("**/api/v1/me", (route) => route.abort());
+}
+
+const notSignedIn = {
+  status: 401,
+  contentType: "application/json",
+  body: JSON.stringify({ service: "jellyscale", reason: "not-signed-in", action: "sign-in" }),
+};
+
+// Every ask whether the browser is still signed in, in the order sent, and which of them are no longer out.
+function watchAsks(page: Page) {
+  const sent: Request[] = [];
+  const done = new Set<Request>();
+  const isAsk = (item: Request) => new URL(item.url()).pathname === "/api/v1/me";
+  page.on("request", (item) => {
+    if (isAsk(item)) sent.push(item);
+  });
+  page.on("requestfinished", (item) => done.add(item));
+  page.on("requestfailed", (item) => done.add(item));
+  return { sent, ended: (index: number) => sent[index] !== undefined && done.has(sent[index]) };
+}
+
+// Lets the page act on what has just reached it, before a test checks that nothing changed.
+async function settle(page: Page) {
+  for (let turn = 0; turn < 3; turn += 1) {
+    await page.evaluate(() => new Promise((resolve) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => resolve(null);
+      channel.port2.postMessage(null);
+    }));
+  }
 }
 
 async function seriousFindings(page: Page) {
@@ -122,41 +152,152 @@ test("no automatic ask starts while one is out, not even after the Sign out conf
   expect(hung).toHaveLength(1);
 });
 
-test("an older ask's late answer changes nothing", async ({ page, request }) => {
+test("Try again while an automatic ask is out replaces it, so one ask is out at a time, and the next automatic ask waits its turn", async ({ page, request }) => {
   await page.clock.install();
   await seedSignIn(page, request);
-  const held: Array<() => Promise<void>> = [];
-  let asks = 0;
+  const asks = watchAsks(page);
+  let routed = 0;
   await page.route("**/api/v1/me", (route) => {
-    asks += 1;
-    if (asks === 1) return route.abort();
-    if (asks === 2) {
-      held.push(() => route.continue());
-      return;
-    }
-    return asks === 4 ? route.continue() : route.abort();
+    routed += 1;
+    // The second ask, the first automatic one, hangs; every other fails.
+    if (routed === 2) return;
+    return route.abort();
   });
   await page.goto(`${fakeServerAddress}#/films`);
   await expect(tryAgain(page)).toBeFocused();
 
-  // The automatic ask hangs, then the viewer's own ask goes out and fails, so the error stays.
   await page.clock.fastForward(15_000);
-  await expect.poll(() => asks).toBe(2);
-  await tryAgain(page).click();
-  await expect.poll(() => asks).toBe(3);
-  await expect(heading(page)).toBeVisible();
+  await expect.poll(() => asks.sent.length).toBe(2);
 
-  // The hung ask answers at last, with a server that would let them in. It is older than the failed one, so nothing changes.
-  expect(held).toHaveLength(1);
-  await held.pop()?.();
+  // The viewer's own ask replaces the hung one, which is no longer out, and fails; the error stays.
+  await tryAgain(page).click();
+  await expect.poll(() => asks.sent.length).toBe(3);
+  await expect.poll(() => asks.ended(1)).toBe(true);
+  await expect.poll(() => asks.ended(2)).toBe(true);
   await expect(heading(page)).toBeVisible();
   await expect(tryAgain(page)).toBeFocused();
-  await expect(page.getByRole("heading", { name: "Films" })).toHaveCount(0);
 
-  // A fresh ask is the one that counts: the server answers it and the page appears.
+  // The next automatic ask goes out on time, with nothing else out.
+  await page.clock.fastForward(15_000);
+  await expect.poll(() => asks.sent.length).toBe(4);
+  expect([0, 1, 2].map(asks.ended)).toEqual([true, true, true]);
+});
+
+test("an older ask's late refusal changes nothing once a newer ask has brought the page back", async ({ page, request }) => {
+  await page.clock.install();
+  await seedSignIn(page, request);
+  const asks = watchAsks(page);
+  const held: Array<Route> = [];
+  let routed = 0;
+  await page.route("**/api/v1/me", (route) => {
+    routed += 1;
+    if (routed === 1) return route.abort();
+    if (routed === 2) {
+      held.push(route);
+      return;
+    }
+    return route.continue();
+  });
+  await page.goto(`${fakeServerAddress}#/films`);
+  await expect(tryAgain(page)).toBeFocused();
+
+  // The automatic ask hangs; Try again replaces it and the server answers, so the page comes back.
+  await page.clock.fastForward(15_000);
+  await expect.poll(() => held.length).toBe(1);
   await tryAgain(page).click();
   await screenReady(page, "Films");
+
+  // The hung ask's answer, that the sign-in has ended, comes too late to count: the sign-in and the page stay.
+  await held[0]?.fulfill(notSignedIn).catch(() => undefined);
+  await settle(page);
+  await expect(page.getByRole("heading", { level: 1, name: "Films" })).toBeVisible();
+  expect(await storedSignIn(page)).not.toBeNull();
+  expect(asks.ended(1)).toBe(true);
 });
+
+test("while Try again waits for its answer, the error and its focus stay; a failed answer leaves them, and no automatic ask goes out meanwhile", async ({ page, request }) => {
+  await page.clock.install();
+  await seedSignIn(page, request);
+  const asks = watchAsks(page);
+  const held: Array<Route> = [];
+  let routed = 0;
+  await page.route("**/api/v1/me", (route) => {
+    routed += 1;
+    if (routed === 2) {
+      held.push(route);
+      return;
+    }
+    return route.abort();
+  });
+  await page.goto(`${fakeServerAddress}#/films`);
+  await expect(tryAgain(page)).toBeFocused();
+
+  await page.clock.fastForward(10_000);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => held.length).toBe(1);
+  await expect(heading(page)).toBeVisible();
+  await expect(page.getByText(words["error.serverUnreachable"]())).toBeVisible();
+  await expect(tryAgain(page)).toBeFocused();
+
+  // The automatic ask that was due waits for the viewer's.
+  await page.clock.fastForward(10_000);
+  expect(asks.sent).toHaveLength(2);
+  await expect(heading(page)).toBeVisible();
+
+  // The viewer's ask fails: the error stays as it was, and the automatic asks start again 15 seconds on.
+  await held[0]?.abort();
+  await expect.poll(() => asks.ended(1)).toBe(true);
+  await expect(heading(page)).toBeVisible();
+  await expect(tryAgain(page)).toBeFocused();
+  await page.clock.fastForward(15_000);
+  await expect.poll(() => asks.sent.length).toBe(3);
+});
+
+for (const outcome of ["the server ends the sign-in", "the server answers"] as const) {
+  test(`an answer that comes while the Sign out confirmation is open waits for it to close: ${outcome}`, async ({ page, request }) => {
+    await page.clock.install();
+    await seedSignIn(page, request);
+    const asks = watchAsks(page);
+    const held: Array<Route> = [];
+    let routed = 0;
+    await page.route("**/api/v1/me", (route) => {
+      routed += 1;
+      if (routed === 2) {
+        held.push(route);
+        return;
+      }
+      return route.abort();
+    });
+    await page.goto(`${fakeServerAddress}#/films`);
+    await expect(tryAgain(page)).toBeFocused();
+    await page.clock.fastForward(15_000);
+    await expect.poll(() => held.length).toBe(1);
+
+    await signOut(page).click();
+    const dialog = page.getByRole("dialog", { name: words["account.signOutTitleUnnamed"]() });
+    const cancel = dialog.getByRole("button", { name: words["action.cancel"](), exact: true });
+    await expect(cancel).toBeFocused();
+
+    // The answer arrives; the confirmation and its focus stay, and nothing is forgotten yet.
+    if (outcome === "the server ends the sign-in") await held[0]?.fulfill(notSignedIn);
+    else await held[0]?.continue();
+    await expect.poll(() => asks.ended(1)).toBe(true);
+    await settle(page);
+    await expect(dialog).toBeVisible();
+    await expect(cancel).toBeFocused();
+    expect(await storedSignIn(page)).not.toBeNull();
+
+    // Closing it acts on the answer at once, without another ask.
+    await page.keyboard.press("Escape");
+    if (outcome === "the server ends the sign-in") {
+      await expect(page.getByRole("heading", { level: 1, name: words["signIn.headingUnnamed"]() })).toBeVisible();
+      expect(await storedSignIn(page)).toBeNull();
+    } else {
+      await screenReady(page, "Films");
+    }
+    expect(asks.sent).toHaveLength(2);
+  });
+}
 
 test("Sign out asks first, then ends the sign-in here with the server silent, and the key never leaves its header", async ({ page, request }) => {
   const seed = await seedSignIn(page, request);
