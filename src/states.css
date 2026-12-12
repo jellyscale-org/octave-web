@@ -3,9 +3,10 @@
 /* ---------- Loading ---------- */
 
 /* Still blocks in the final shape of what they stand for: never shimmering, with no words or icons. */
-.placeholder {
+.placeholder,
+[data-placeholders] .picture {
   display: block;
-  background: var(--comp-card-placeholder);
+  background: var(--comp-card-waiting);
 }
 
 /* A caption's lines: the title, then the year. */
@@ -136,9 +137,12 @@
   mask: url("../public/wordmark.svg") center / contain no-repeat;
 }
 
-/* A short window has no room below the words. */
-@media (max-height: @breakpoint(ref.breakpoint.height.browse-compact-max)) {
-  .faint-wordmark {
-    display: none;
-  }
+/* Where the words above would reach it, it steps aside. */
+.faint-wordmark:not([data-clear]) {
+  visibility: hidden;
+}
+
+/* Try again already pressed: it waits for the answer, and the line says so. */
+.error-line > .button[aria-disabled="true"] {
+  cursor: progress;
 }

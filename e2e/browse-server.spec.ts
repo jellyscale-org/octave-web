@@ -133,7 +133,7 @@ test("a later page that fails keeps the titles shown and offers Try again after 
   await grid.locator("[data-index='0']").focus();
   await page.keyboard.press("End");
   const tryAgain = page.getByRole("button", { name: "Try again" });
-  await expect(page.getByText("The server couldn’t do that.")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t load more films.");
   await expect(tryAgain).toBeVisible();
   await expect(grid.locator("[data-index='99']")).toBeFocused();
   await page.keyboard.press("Home");
@@ -142,7 +142,41 @@ test("a later page that fails keeps the titles shown and offers Try again after 
   await page.unrouteAll();
   await tryAgain.click();
   await expect(tryAgain).toHaveCount(0);
-  await expect(grid.locator("[data-index='100']")).toBeAttached();
+  // Focus left with Try again goes on to the page's first title.
+  await expect(grid.locator("[data-index='100']")).toBeFocused();
+});
+
+test("Try again on a later page says it is loading while it waits, and says so again when it fails again", async ({ page }) => {
+  let release = () => {};
+  let asked = 0;
+  await page.route((address) => address.pathname === "/api/v1/films" && address.searchParams.has("from"), async (route) => {
+    asked += 1;
+    if (asked > 1) {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    }
+    await refusal("unavailable", "retry", 503)(route);
+  });
+  await openSignedIn(page, films);
+  await page.getByRole("grid", { name: "Films" }).locator("[data-index='0']").focus();
+  await page.keyboard.press("End");
+  const tryAgain = page.getByRole("button", { name: "Try again" });
+  const alert = page.getByRole("alert");
+  await expect(alert).toHaveText("Couldn’t load more films.");
+
+  await tryAgain.focus();
+  await page.keyboard.press("Enter");
+  await expect(alert).toHaveText("Loading…");
+  await expect(tryAgain).toHaveAttribute("aria-disabled", "true");
+  await expect(tryAgain).toBeFocused();
+  await page.keyboard.press("Enter");
+  expect(asked).toBe(2);
+
+  release();
+  await expect(alert).toHaveText("Couldn’t load more films.");
+  await expect(tryAgain).not.toHaveAttribute("aria-disabled");
+  await expect(tryAgain).toBeFocused();
 });
 
 test("a list whose order changed is read again from its start, letters and all, on Try again", async ({ page }) => {
@@ -156,11 +190,22 @@ test("a list whose order changed is read again from its start, letters and all, 
   await expect(tryAgain).toBeVisible();
 
   await page.unrouteAll();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route((address) => address.pathname === "/api/v1/films", async (route) => {
+    await held;
+    await route.continue();
+  });
   const before = sent.length;
   await tryAgain.focus();
   await page.keyboard.press("Enter");
   await expect(tryAgain).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "12 Rooms, 2004, no picture", exact: true })).toBeVisible();
+  // Focus waits on the heading while the list starts over, then goes to its first title.
+  await expect(page.getByRole("heading", { name: "Films", level: 1 })).toBeFocused();
+  release();
+  await expect(page.getByRole("link", { name: "12 Rooms, 2004, no picture", exact: true })).toBeFocused();
   const again = sent.slice(before);
   expect(listRequests(again, "/api/v1/films")[0]?.searchParams.get("from")).toBeNull();
   expect(listRequests(again, "/api/v1/films/letters")).toHaveLength(1);
@@ -195,11 +240,11 @@ test("Shows come from the server too, each card giving its year", async ({ page 
   await expect(page.getByRole("link", { name: "Under the Ice, no picture", exact: true })).toBeVisible();
 });
 
-test("an empty library says films appear as they are added", async ({ page }) => {
+test("an empty library says films added to the server show up here, under its own heading", async ({ page }) => {
   await page.route((address) => address.pathname === "/api/v1/films", (route) => route.fulfill({ json: { films: [], next: null } }));
   await openSignedIn(page, films);
-  await expect(page.getByText("No films here yet")).toBeVisible();
-  await expect(page.getByText("Films appear here as soon as they’re added to your library.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No films yet", level: 2 })).toBeVisible();
+  await expect(page.getByText(`Films added to ${new URL(fakeServerAddress).host} show up here.`)).toBeVisible();
   await expect(page.getByText(/^0 films$/)).toBeVisible();
   // Nothing on the page had focus, so the words saying the list is empty don't take it.
   await expect(page.locator("#browse-grid")).not.toBeFocused();
@@ -287,8 +332,7 @@ test("a server that can't answer for now replaces the grid with its reason and T
   await page.route((address) => address.pathname === "/api/v1/films", refusal("unavailable", "retry", 503));
   await openSignedIn(page, films);
   const tryAgain = page.getByRole("button", { name: "Try again" });
-  await expect(page.getByText("The server couldn’t do that.")).toBeVisible();
-  await expect(page.getByText("Try again in a moment.")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t load your films.");
   await expect(tryAgain).toBeFocused();
   await expect(page.getByRole("grid", { name: "Films" })).toHaveCount(0);
   const findings = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
@@ -302,8 +346,7 @@ test("a server that can't answer for now replaces the grid with its reason and T
 test("a request the server won't take says updating may fix it, with nothing to try again", async ({ page }) => {
   await page.route((address) => address.pathname === "/api/v1/films", refusal("invalid-request", "update-app", 400));
   await openSignedIn(page, films);
-  await expect(page.getByText("Octave couldn’t do that.")).toBeVisible();
-  await expect(page.getByText("Updating Octave may fix it.")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t load your films. Updating Octave may fix it.");
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await expect(page.getByRole("alert")).toBeFocused();
 });
@@ -311,14 +354,14 @@ test("a request the server won't take says updating may fix it, with nothing to 
 test("a reason the app doesn't know gets the general message, never a blank screen", async ({ page }) => {
   await page.route((address) => address.pathname === "/api/v1/films", refusal("something-new", "ask-operator", 409));
   await openSignedIn(page, films);
-  await expect(page.getByText("The server couldn’t do that.")).toBeVisible();
-  await expect(page.getByText("Ask whoever runs the server.")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t load your films. Ask whoever runs the server.");
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
 
 test("an answer that isn't jellyscale's says the films couldn't load", async ({ page }) => {
   await page.route((address) => address.pathname === "/api/v1/films", (route) => route.fulfill({ status: 502, body: "Bad gateway" }));
   await openSignedIn(page, films);
-  await expect(page.getByText("Couldn’t load films.")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t load your films.");
   await expect(page.getByRole("button", { name: "Try again" })).toBeFocused();
 });
 
@@ -349,12 +392,15 @@ test("a slow answer says the list is loading after a moment, then shows it", asy
     await route.continue();
   });
   await openSignedIn(page, films);
-  await expect(page.getByText("Loading…")).toBeVisible();
+  const count = page.locator(".browse__count");
   await expect(page.locator("[data-placeholders]")).toBeVisible();
+  // Heard, not seen: the placeholders are the only sign on screen.
+  await expect(count).toHaveText("Loading…");
+  await expect(count.getByText("Loading…")).toHaveClass("visually-hidden");
 
   release();
   await expect(page.getByRole("link", { name: "12 Rooms, 2004, no picture", exact: true })).toBeVisible();
-  await expect(page.getByText("Loading…")).toHaveCount(0);
+  await expect(count).not.toHaveText("Loading…");
   await expect(page.locator("[data-placeholders]")).toHaveCount(0);
 });
 
@@ -365,7 +411,7 @@ test("a later page refused for a reason the app doesn't know is read again from 
   await page.getByRole("grid", { name: "Films" }).locator("[data-index='0']").focus();
   await page.keyboard.press("End");
   const tryAgain = page.getByRole("button", { name: "Try again" });
-  await expect(page.getByText("The server couldn’t do that.")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t load more films.");
 
   await page.unrouteAll();
   const before = sent.length;
@@ -380,7 +426,7 @@ test("an action the app doesn't know means Try again, even on a phone's narrowes
   await page.route((address) => address.pathname === "/api/v1/shows", refusal("something-new", "something-else", 409));
   await openSignedIn(page, shows);
   const tryAgain = page.getByRole("button", { name: "Try again" });
-  await expect(page.getByText("The server couldn’t do that.")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t load your shows.");
   await expect(tryAgain).toBeFocused();
   await expect(tryAgain).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -388,6 +434,121 @@ test("an action the app doesn't know means Try again, even on a phone's narrowes
   await page.unrouteAll();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("link", { name: "Atlas, 2019, no picture", exact: true })).toBeVisible();
+});
+
+test("a later page that asks to reload, then fails again from the start, hands focus to Try again", async ({ page }) => {
+  await page.route((address) => address.pathname === "/api/v1/films" && address.searchParams.has("from"), refusal("list-changed", "reload", 400));
+  await openSignedIn(page, films);
+  await page.getByRole("grid", { name: "Films" }).locator("[data-index='0']").focus();
+  await page.keyboard.press("End");
+  const tryAgain = page.getByRole("button", { name: "Try again" });
+  await expect(tryAgain).toBeVisible();
+
+  await page.unrouteAll();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route((address) => address.pathname === "/api/v1/films", async (route) => {
+    await held;
+    await refusal("unavailable", "retry", 503)(route);
+  });
+  await tryAgain.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Films", level: 1 })).toBeFocused();
+  release();
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t load your films.");
+  await expect(tryAgain).toBeFocused();
+});
+
+test("a quick answer in a new order never inherits the wait of the slow order before it", async ({ page }) => {
+  await page.route((address) => address.pathname === "/api/v1/films", async (route) => {
+    // Title order never answers; the newest first answers quickly.
+    if (new URL(route.request().url()).searchParams.get("sort") !== "added") return;
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    await route.continue();
+  });
+  await openSignedIn(page, films);
+  await expect(page.locator("[data-placeholders]")).toBeVisible();
+  await expect(page.locator(".browse__count")).toHaveText("Loading…");
+  await page.evaluate(() => {
+    // From the moment the new order is picked, anything the old wait showed is noted.
+    document.addEventListener("click", (event) => {
+      if (event.target instanceof Element && event.target.closest("[role='menuitemradio']")) document.documentElement.dataset.picked = "";
+    }, { capture: true });
+    new MutationObserver(() => {
+      if (!("picked" in document.documentElement.dataset)) return;
+      const loading = document.querySelector(".browse__count")?.textContent === "Loading…";
+      if (document.querySelector("[data-placeholders]") || loading) document.documentElement.dataset.carried = "";
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  });
+
+  await page.getByRole("button", { name: sortName }).click();
+  await page.getByRole("menuitemradio", { name: "Newest added" }).click();
+  await expect(page.getByRole("grid", { name: "Films" }).locator("[data-index='0']")).toHaveAccessibleName("North 10, 1969, no picture");
+  expect(await page.evaluate(() => "picked" in document.documentElement.dataset)).toBe(true);
+  expect(await page.evaluate(() => "carried" in document.documentElement.dataset)).toBe(false);
+});
+
+test("a list that fails while the viewer is on another control leaves focus there, and its sort still asks again", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route((address) => address.pathname === "/api/v1/films", async (route) => {
+    await held;
+    await refusal("unavailable", "retry", 503)(route);
+  });
+  await openSignedIn(page, films);
+  const home = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home", exact: true });
+  await home.focus();
+  release();
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t load your films.");
+  await expect(home).toBeFocused();
+
+  await page.unrouteAll();
+  await page.getByRole("button", { name: sortName }).click();
+  await page.getByRole("menuitemradio", { name: "Newest added" }).click();
+  await expect(page.getByRole("grid", { name: "Films" }).locator("[data-index='0']")).toHaveAccessibleName("North 10, 1969, no picture");
+});
+
+// Each action the contract knows, carried by a reason this release doesn't know, and a known reason's own action.
+const refusalsByAction = [
+  { reason: "wrong-origin", action: "update-app", status: 403, line: "Couldn’t load your films. Updating Octave may fix it.", control: undefined },
+  { reason: "something-new", action: "retry", status: 409, line: "Couldn’t load your films.", control: "Try again" },
+  { reason: "something-new", action: "sign-in", status: 409, line: "Couldn’t load your films.", control: "Sign in" },
+  { reason: "something-new", action: "choose-another", status: 409, line: "Couldn’t load your films.", control: "Back" },
+];
+
+for (const { reason, action, status, line, control } of refusalsByAction) {
+  test(`a refusal for ${reason} carrying ${action} gives the next step that action names`, async ({ page }) => {
+    await page.route((address) => address.pathname === "/api/v1/films", refusal(reason, action, status));
+    await openSignedIn(page, films);
+    await expect(page.getByRole("alert")).toHaveText(line);
+    const ways = page.locator("#browse-grid").getByRole(control === "Back" ? "link" : "button");
+    if (!control) return expect(ways).toHaveCount(0);
+    await expect(ways).toHaveAccessibleName(control);
+    await expect(ways).toBeFocused();
+  });
+}
+
+test("Back on a refusal that asks for something else returns Home", async ({ page }) => {
+  await page.route((address) => address.pathname === "/api/v1/films", refusal("something-new", "choose-another", 409));
+  await openSignedIn(page, films);
+  await page.locator("#browse-grid").getByRole("link", { name: "Back" }).click();
+  await expect(page).toHaveURL(/#\/$/);
+});
+
+test("the faint wordmark shows below an empty list where it clears the words, and steps aside where it would reach them", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await page.route((address) => address.pathname === "/api/v1/films", (route) => route.fulfill({ json: { films: [], next: null } }));
+  await openSignedIn(page, films);
+  await expect(page.getByRole("heading", { name: "No films yet" })).toBeVisible();
+  const mark = page.locator(".faint-wordmark");
+  await expect(mark).toBeVisible();
+
+  await page.setViewportSize({ width: 320, height: 300 });
+  await expect(mark).toBeHidden();
 });
 
 const windows = [
@@ -454,7 +615,7 @@ test("Sort chosen while the list loads hands focus to the words saying the list 
   await page.getByRole("button", { name: sortName }).focus();
 
   release();
-  await expect(page.getByText("No films here yet")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No films yet" })).toBeVisible();
   await expect(page.getByRole("button", { name: sortName })).toHaveCount(0);
   await expect(page.locator("#browse-grid")).toBeFocused();
 });
