@@ -193,10 +193,10 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
       />
     </div>
   );
-  // Audio and Subtitles that never came leave their line and the way forward in their place; tracks already shown stay
-  // through a problem asking again, and a running time that didn't come is only left out.
+  // Audio and Subtitles that didn't come leave their line and the way forward in their place, unless tracks already
+  // shown stay through the problem; a running time that didn't come is only left out.
   const playId = toPlay?.episode.id ?? "";
-  const playProblem = primary && toPlay?.episode.ready && !known.has(playId) ? problems.get(playId) : undefined;
+  const playProblem = primary && toPlay?.episode.ready && audio.length === 0 ? problems.get(playId) : undefined;
   const tracksProblem = playProblem && (
     <ListProblem
       problem={playProblem}
