@@ -63,6 +63,8 @@ export function PlayerControls(props: ControlsProps) {
   const rightSide = props.buffering
     ? <span className="timeline__ends" role="status">{words["state.buffering"]()}</span>
     : ends && <span className="timeline__ends">{words["player.endsAt"]({ time: ends })}</span>;
+  // A choice needs a subtitle to turn on, or a second sound; without one the button would offer nothing.
+  const offersTracks = props.tracks.subtitles.length > 0 || props.tracks.audio.length > 1;
   const tracksLabel = props.singleKeys
     ? `${words["action.subtitlesAndAudio"]()}. ${words["player.toggleSubtitlesKey"]()}`
     : words["action.subtitlesAndAudio"]();
@@ -119,8 +121,8 @@ export function PlayerControls(props: ControlsProps) {
             </div>
             <span className="player-row__spacer" aria-hidden="true" />
             <div className="player-row__group">
-              {menuButton("tracks", "subtitles-and-audio", tracksLabel)}
-              {menu === "tracks" && <TracksMenu tracks={props.tracks} onSubtitles={props.onSubtitles} onAudio={props.onAudio} onClose={close} />}
+              {offersTracks && menuButton("tracks", "subtitles-and-audio", tracksLabel)}
+              {offersTracks && menu === "tracks" && <TracksMenu tracks={props.tracks} onSubtitles={props.onSubtitles} onAudio={props.onAudio} onClose={close} />}
               {props.onNext && (
                 <IconButton
                   icon="skip-forward"

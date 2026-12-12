@@ -79,7 +79,8 @@ export function TracksMenu({ tracks, onSubtitles, onAudio, onClose }: {
           chosen={tracks.subtitleId ?? off}
           onChoose={(id) => onSubtitles(id === off ? undefined : id)}
         />
-        {tracks.audio.length > 0 && (
+        {/* One sound is no choice. */}
+        {tracks.audio.length > 1 && (
           <Choices
             name="audio"
             heading={words["heading.audio"]()}
