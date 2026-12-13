@@ -9,6 +9,7 @@ export const contentSecurityPolicy = [
   `style-src 'self' ${reactAriaPressStyle}`,
   "img-src 'self'",
   "font-src 'self'",
+  "manifest-src 'self'",
   "connect-src 'self'",
   // hls.js hands the picture to <video> through a MediaSource blob: address.
   "media-src 'self' blob:",
