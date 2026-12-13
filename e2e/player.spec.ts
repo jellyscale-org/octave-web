@@ -991,12 +991,16 @@ test("tooltips and the time pointed at on the timeline stay inside a narrow wind
   await expect(backTip).toBeVisible();
   expect(insideWindow(await backTip.boundingBox()), words["action.back"]()).toBe(true);
 
-  const names = [words["action.mute"](), words["action.fullScreen"](), words["action.pictureInPicture"]()];
-  for (const name of names) {
+  const keyed = [
+    { name: words["action.mute"](), tip: words["player.muteTip"]() },
+    { name: words["action.fullScreen"](), tip: words["player.fullScreenTip"]() },
+    { name: words["action.pictureInPicture"](), tip: words["action.pictureInPicture"]() },
+  ];
+  for (const { name, tip: tipText } of keyed) {
     const control = page.getByRole("button", { name, exact: true }).or(page.getByRole("link", { name, exact: true }));
     if (await control.count() === 0) continue;
     await control.hover();
-    const tip = control.getByText(name, { exact: true });
+    const tip = control.getByText(tipText, { exact: true });
     await expect(tip).toBeVisible();
     expect(insideWindow(await tip.boundingBox()), `${name} on hover`).toBe(true);
     // The keyboard shows the same name, inside the window in both directions too.
@@ -1013,6 +1017,28 @@ test("tooltips and the time pointed at on the timeline stay inside a narrow wind
     await expect(pointed).toBeVisible();
     expect(insideWindow(await pointed.boundingBox())).toBe(true);
   }
+});
+
+test("any key shows the hidden bar, Tab enters it at Back, and focus shows the keyed buttons' tooltips with their keys", async ({ page }) => {
+  await page.goto(film);
+  await startPlaying(page);
+  const player = page.locator(".player");
+  await page.keyboard.press("Escape");
+  await expect(player).toHaveAttribute("data-band", "hidden");
+  await page.keyboard.press("x");
+  await expect(player).toHaveAttribute("data-band", "shown");
+  await page.keyboard.press("Escape");
+  await expect(player).toHaveAttribute("data-band", "hidden");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: backName, exact: true })).toBeFocused();
+  await expect(player).toHaveAttribute("data-band", "shown");
+
+  const mute = page.getByRole("button", { name: words["action.mute"](), exact: true });
+  await mute.focus();
+  await expect(mute.getByText(words["player.muteTip"](), { exact: true })).toBeVisible();
+  const fullScreen = page.getByRole("button", { name: words["action.fullScreen"](), exact: true });
+  await fullScreen.focus();
+  await expect(fullScreen.getByText(words["player.fullScreenTip"](), { exact: true })).toBeVisible();
 });
 
 test("switching single-key shortcuts off in Settings turns off the player's letter keys and stays off", async ({ page }) => {

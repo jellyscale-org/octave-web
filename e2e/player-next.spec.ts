@@ -88,7 +88,10 @@ test("the Next episode button in the bar advances with the transport focused and
   await startPlaying(page);
 
   await markTheVideoLeaving(page);
-  await page.getByRole("button", { name: words["action.nextEpisode"](), exact: true }).click();
+  const nextButton = page.getByRole("button", { name: words["action.nextEpisode"](), exact: true });
+  await nextButton.focus();
+  await expect(nextButton.getByText(words["player.nextEpisodeTip"](), { exact: true })).toBeVisible();
+  await nextButton.click();
   await expect(page).toHaveURL(next);
   await playingTheNewPage(page);
 
