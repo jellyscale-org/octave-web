@@ -87,7 +87,7 @@ for (const size of [
       await expect(results).toBeVisible();
       await expect(page).toHaveURL(/\?q=winter/);
     }
-    expect(reached).toEqual(["Films and shows", "Films", "Shows", "Not watched yet", firstResult].map((name) => expect.stringContaining(name)));
+    expect(reached).toEqual(["Films and shows", "Films", "Shows", firstResult].map((name) => expect.stringContaining(name)));
     await expect(page.getByRole("button", { name: "Films", exact: true })).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { level: 1, name: "Winter Crossing" })).toBeVisible();

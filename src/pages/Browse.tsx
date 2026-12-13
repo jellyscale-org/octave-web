@@ -27,6 +27,7 @@ import {
   readState,
   sortWord,
   stateSearch,
+  watchControlsOffered,
   type BrowseKind,
   type BrowseState,
   type FilterId,
@@ -37,11 +38,6 @@ import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 
 const minute = 60_000;
-
-// The first release offers sort alone and no watched controls. The watch filter, Finish by, the whole Filter and sort
-// sheet and each poster's title menu and place line return together. Off, no filter kept on this device or named in
-// the address applies either.
-const watchControlsOffered = false;
 
 interface PendingJump {
   letter: string;

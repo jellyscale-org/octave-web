@@ -15,6 +15,7 @@ import {
   type SearchState,
 } from "../data/search.ts";
 import { useViewer } from "../data/viewer.tsx";
+import { watchControlsOffered } from "../data/browse.ts";
 import { words } from "../words.ts";
 
 const kinds: readonly { id: SearchKind; word: "search.filmsAndShows" | "heading.films" | "heading.shows" }[] = [
@@ -91,7 +92,7 @@ export function Search() {
               <span>{words[kind.word]()}</span>
             </button>
           ))}
-          {canFilterUnwatched(viewer.historyOf) && (
+          {watchControlsOffered && canFilterUnwatched(viewer.historyOf) && (
             <button
               className="chip"
               type="button"
