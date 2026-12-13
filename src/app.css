@@ -247,11 +247,11 @@ a {
   margin-inline-start: auto;
 }
 
-/* While the search field is in the bar (on the search screen), the trailing end makes room for it, and gives some back
-   where the bar is narrow: the field keeps one row, so the account stays beside the links, never below them. */
-.header__end:has(.header__search) {
-  flex: 1 1 0;
-  max-inline-size: calc(var(--sys-size-row-poster-width) * 1.6);
+/* On the search screen the field heads its page, a row of its own under the bar at every width, the page's edge on
+   each side: the bar row itself carries no field, so it keeps one line. */
+.header > .header__search {
+  flex: 1 1 100%;
+  margin: var(--ref-space-16) var(--page-edge) 0;
 }
 
 /* The search field: one outlined box holding the field and its button. */
@@ -266,11 +266,14 @@ a {
   background: var(--comp-field-fill);
 }
 
+/* Focus is a 2 px text-tone edge on the box, never a ring round the words. */
 .header__search:has(input:focus-visible) {
-  outline: var(--sys-focus-ring-width) solid var(--comp-field-ring);
-  outline-offset: var(--sys-focus-ring-offset);
-  box-shadow: 0 0 0 calc(var(--sys-focus-ring-offset) + var(--sys-focus-ring-width) + 2px)
-    color-mix(in srgb, var(--sys-color-ground) 94%, transparent);
+  border: var(--ref-border-rule) solid var(--sys-color-text-primary);
+}
+
+/* The header's halo round a focused control would paint over the field's own edge; the box carries the focus sign. */
+.header__search input:focus-visible {
+  box-shadow: none;
 }
 
 .header__search input {

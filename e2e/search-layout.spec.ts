@@ -119,7 +119,7 @@ async function awaitLeadFlip(page: Page) {
   await page.waitForFunction(() => (window as unknown as { leadFlipped?: boolean }).leadFlipped === true, undefined, { timeout: 5000 });
 }
 
-test("at a narrow window the bar keeps one row, so the account stays beside the links", async ({ page }) => {
+test("at a narrow window the bar keeps one row, with the account beside the links and the field on its own", async ({ page }) => {
   await page.goto(`${appAddress}#/search`);
   await screenReady(page, "Search");
   for (const width of [600, 640, 700, 760]) {
@@ -135,11 +135,10 @@ test("at a narrow window the bar keeps one row, so the account stays beside the 
     });
     const { nav, field, account } = boxes;
     if (!nav || !field || !account) throw new Error(`no bar at ${width} px`);
-    // Beside, not below: each of them overlaps the links' own line.
-    for (const beside of [field, account]) {
-      expect(beside.top).toBeLessThan(nav.bottom);
-      expect(beside.bottom).toBeGreaterThan(nav.top);
-    }
+    // The account beside the links, not below them, and the field heading the page beneath the bar.
+    expect(account.top).toBeLessThan(nav.bottom);
+    expect(account.bottom).toBeGreaterThan(nav.top);
+    expect(field.top).toBeGreaterThanOrEqual(nav.bottom);
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
   }
 });

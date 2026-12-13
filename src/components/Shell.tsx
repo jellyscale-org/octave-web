@@ -180,12 +180,6 @@ export function Shell({ children, mainRef }: ShellProps) {
           {tabBar && <MainLink to="/search" name={words["nav.search"]()} current={onSearch} tabBar icon="search" currentIcon="search-fill" />}
         </nav>
         <div className="header__end">
-          {(onSearch || (searchOffered && !tabBar)) && <SearchBox />}
-          {!onSearch && !tabBar && (
-            <Link className="icon-button header__search-link" to="/search" aria-label={words["nav.search"]()} title={words["nav.search"]()}>
-              <Icon name="search" />
-            </Link>
-          )}
           {/* Under 600 px the account is in Home's corner only. */}
           {(!tabBar || homeCurrent) && account && <AccountButton account={account} />}
           {(!tabBar || homeCurrent) && !account && (
@@ -194,6 +188,8 @@ export function Shell({ children, mainRef }: ShellProps) {
             </Link>
           )}
         </div>
+        {/* The field heads the search screen's page, a row of its own under the bar, at every width. */}
+        {(onSearch || (searchOffered && !tabBar)) && <SearchBox />}
         {account && <WithOthersLine account={account} canOpen={!account.sheet || homeCurrent} />}
       </header>
       <main className="main" id="content" tabIndex={-1} ref={mainRef} {...askAheadEvents}>
