@@ -1,5 +1,10 @@
 /* Approving a device: the code to match, what the device says it is, the warning, and two choices the same size. */
 
+/* The confirmation stands at the page's leading edge, not centered in it, as its board draws it. */
+.approve__main {
+  margin-inline: 0;
+}
+
 .approve__facts {
   display: grid;
   gap: var(--sys-space-m);

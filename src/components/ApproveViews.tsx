@@ -35,7 +35,7 @@ function MessageBox({ message }: { message: Message }) {
   );
 }
 
-export function Page({ heading, viewKey, focusHeading = true, children }: { heading?: string; viewKey: string; focusHeading?: boolean; children?: ReactNode }) {
+export function Page({ heading, viewKey, focusHeading = true, mainClassName, children }: { heading?: string; viewKey: string; focusHeading?: boolean; mainClassName?: string; children?: ReactNode }) {
   const title = useRef<HTMLHeadingElement>(null);
 
   // Each step and outcome is read as it appears: focus moves to its heading, so no single press answers. The
@@ -47,8 +47,10 @@ export function Page({ heading, viewKey, focusHeading = true, children }: { head
 
   return (
     <Frame>
-      <main className="sign-in__main" id="content" aria-busy={heading === undefined}>
+      <main className={mainClassName !== undefined ? `sign-in__main ${mainClassName}` : "sign-in__main"} id="content" aria-busy={heading === undefined}>
         {heading !== undefined && <h1 className="who__title" tabIndex={-1} ref={title}>{heading}</h1>}
+        {/* Nothing takes focus on this step, so a polite live region speaks its heading as it appears instead. */}
+        {!focusHeading && heading !== undefined && <p className="visually-hidden" role="status">{heading}</p>}
         {children}
       </main>
     </Frame>
@@ -200,14 +202,13 @@ interface QuestionProps {
 
 export function Question({ device, again, approving, offline, onApprove, onDecline }: QuestionProps) {
   const name = shortName(device.name);
-  const deviceValue = name !== null ? `${name}, ${kindOf(device.app)}` : kindOf(device.app);
   return (
-    <Page heading={words["approve.title"]()} viewKey="question" focusHeading={false}>
+    <Page heading={words["approve.title"]()} viewKey="question" focusHeading={false} mainClassName="approve__main">
       {again && <MessageBox message={notYet} />}
       <dl className="approve__facts">
         <div className="approve__fact">
           <dt>{words["approve.device"]()}</dt>
-          <dd><bdi className="approve__value">{deviceValue}</bdi></dd>
+          <dd><span className="approve__value">{name !== null && <bdi>{name}</bdi>}{name !== null && ", "}{kindOf(device.app)}</span></dd>
         </div>
         <div className="approve__fact">
           <dt>{words["approve.server"]()}</dt>
