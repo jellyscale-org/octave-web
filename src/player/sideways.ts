@@ -2,7 +2,8 @@
 // the landscape lock both need, so it is asked for at the tap, before the player has loaded. Kept apart from the
 // player, so the pages that start playback load none of its code.
 
-const touchScreen = "(pointer: coarse)";
+// A phone or tablet: the same test decides the lock and which controls the player leaves to the device.
+export const touchScreen = "(pointer: coarse)";
 
 // Whether this page asked for full screen at Play, so leaving the player undoes only what Play did.
 let entered = false;

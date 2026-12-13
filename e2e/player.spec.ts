@@ -671,7 +671,7 @@ test("a click outside the shortcut list closes it without pausing", async ({ pag
 async function controlNames(page: Page): Promise<string[]> {
   const pip = await page.getByRole("button", { name: words["action.pictureInPicture"]() }).count();
   const volume = await page.getByRole("slider", { name: words["player.volume"]() }).count();
-  // A phone held upright leaves the volume to the device.
+  // A phone or tablet leaves the volume to its own buttons.
   const mute = await page.getByRole("button", { name: words["action.mute"](), exact: true }).count();
   return [
     backName,
@@ -826,121 +826,120 @@ test.describe("on a touch screen", () => {
     });
   }
 
-  // Mute is the target, so these hold the phone sideways: upright, the row leaves the volume to the device.
-  test("a touch long press names Mute without pressing it, and a short tap still presses", async ({ page }) => {
-    await page.setViewportSize({ width: 844, height: 390 });
+  test("a touch long press names Play without pressing it, and a short tap still presses", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(film);
     await startPlaying(page);
     // Paused, the band stays shown.
     await page.keyboard.press("k");
     await expect.poll(() => isPaused(page)).toBe(true);
 
-    const mute = page.getByRole("button", { name: words["action.mute"](), exact: true });
-    const box = await mute.boundingBox();
-    if (!box) throw new Error("Mute has no box");
+    const play = page.getByRole("button", { name: words["action.play"](), exact: true });
+    const box = await play.boundingBox();
+    if (!box) throw new Error("Play has no box");
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
 
-    // A real held touch: the name shows, the release does not press, and Mute stays Mute.
+    // A real held touch: the name shows, the release does not press, and Play stays Play.
     const session = await page.context().newCDPSession(page);
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1 }] });
-    await expect(mute.getByText(words["action.mute"](), { exact: true })).toBeVisible();
+    await expect(play.getByText(words["action.play"](), { exact: true })).toBeVisible();
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await page.waitForTimeout(400);
-    await expect(page.getByRole("button", { name: words["action.mute"](), exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: words["action.unmute"](), exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: words["action.play"](), exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: words["action.pause"](), exact: true })).toHaveCount(0);
 
     // A short tap is a press.
     await page.touchscreen.tap(x, y);
-    await expect(page.getByRole("button", { name: words["action.unmute"](), exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: words["action.pause"](), exact: true })).toBeVisible();
   });
 
   test("a long press the browser cancels never swallows the next key press", async ({ page }) => {
-    await page.setViewportSize({ width: 844, height: 390 });
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(film);
     await startPlaying(page);
     await page.keyboard.press("k");
     await expect.poll(() => isPaused(page)).toBe(true);
 
-    const mute = page.getByRole("button", { name: words["action.mute"](), exact: true });
-    const box = await mute.boundingBox();
-    if (!box) throw new Error("Mute has no box");
+    const play = page.getByRole("button", { name: words["action.play"](), exact: true });
+    const box = await play.boundingBox();
+    if (!box) throw new Error("Play has no box");
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
 
     // The name shows, then the browser takes the touch back, so no click follows the long press.
     const session = await page.context().newCDPSession(page);
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1 }] });
-    await expect(mute.getByText(words["action.mute"](), { exact: true })).toBeVisible();
+    await expect(play.getByText(words["action.play"](), { exact: true })).toBeVisible();
     await session.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
 
-    await mute.focus();
+    await play.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("button", { name: words["action.unmute"](), exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: words["action.pause"](), exact: true })).toBeVisible();
   });
 
   test("Enter while a touch is held presses, and the held touch's own release still presses nothing", async ({ page }) => {
-    await page.setViewportSize({ width: 844, height: 390 });
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(film);
     await startPlaying(page);
     await page.keyboard.press("k");
     await expect.poll(() => isPaused(page)).toBe(true);
 
-    const mute = page.getByRole("button", { name: words["action.mute"](), exact: true });
-    const unmute = page.getByRole("button", { name: words["action.unmute"](), exact: true });
-    const box = await mute.boundingBox();
-    if (!box) throw new Error("Mute has no box");
+    const play = page.getByRole("button", { name: words["action.play"](), exact: true });
+    const pause = page.getByRole("button", { name: words["action.pause"](), exact: true });
+    const box = await play.boundingBox();
+    if (!box) throw new Error("Play has no box");
     const touchPoints = [{ x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 }];
     const session = await page.context().newCDPSession(page);
 
-    await mute.focus();
+    await play.focus();
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints });
-    await expect(mute).toHaveAttribute("data-tip", "true");
+    await expect(play).toHaveAttribute("data-tip", "true");
     await page.keyboard.press("Enter");
-    await expect(unmute).toBeVisible();
+    await expect(pause).toBeVisible();
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await page.waitForTimeout(400);
-    await expect(unmute).toBeVisible();
+    await expect(pause).toBeVisible();
   });
 
   test("focus leaving a held touch hides the name, and lifting the finger presses nothing", async ({ page }) => {
-    await page.setViewportSize({ width: 844, height: 390 });
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(film);
     await startPlaying(page);
     await page.keyboard.press("k");
     await expect.poll(() => isPaused(page)).toBe(true);
 
-    const mute = page.getByRole("button", { name: words["action.mute"](), exact: true });
     const play = page.getByRole("button", { name: words["action.play"](), exact: true });
-    const box = await mute.boundingBox();
-    if (!box) throw new Error("Mute has no box");
+    const skipForward = page.getByRole("button", { name: words["action.skipForward"]({ count: 10 }), exact: true });
+    const box = await play.boundingBox();
+    if (!box) throw new Error("Play has no box");
     const touchPoints = [{ x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 }];
     const session = await page.context().newCDPSession(page);
 
     // Held until the name shows, then the keyboard moves on before the finger lifts.
-    await mute.focus();
-    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints });
-    await expect(mute).toHaveAttribute("data-tip", "true");
     await play.focus();
-    await expect(mute).not.toHaveAttribute("data-tip");
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints });
+    await expect(play).toHaveAttribute("data-tip", "true");
+    await skipForward.focus();
+    await expect(play).not.toHaveAttribute("data-tip");
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await page.waitForTimeout(400);
-    await expect(mute).toBeVisible();
-    await expect(page.getByRole("button", { name: words["action.unmute"](), exact: true })).toHaveCount(0);
+    await expect(play).toBeVisible();
+    await expect(page.getByRole("button", { name: words["action.pause"](), exact: true })).toHaveCount(0);
 
     // Focus leaves before the name is due: the name never shows afterward.
-    await mute.focus();
-    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints });
     await play.focus();
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints });
+    await skipForward.focus();
     await page.waitForTimeout(700);
-    await expect(mute).not.toHaveAttribute("data-tip");
+    await expect(play).not.toHaveAttribute("data-tip");
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await page.waitForTimeout(400);
-    await expect(page.getByRole("button", { name: words["action.unmute"](), exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: words["action.pause"](), exact: true })).toHaveCount(0);
 
     // A real tap afterward still presses.
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(page.getByRole("button", { name: words["action.unmute"](), exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: words["action.pause"](), exact: true })).toBeVisible();
   });
 
   test("at 390×844 a tap at either end of the timeline reaches it", async ({ page }) => {

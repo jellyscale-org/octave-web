@@ -106,6 +106,8 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("alert")).toHaveCount(0);
 
     await pauseWithControlsShown(page);
+    // The full-screen button shows the state Play left the page in.
+    await expect(button(page, words["action.exitFullScreen"]())).toBeVisible();
     await button(page, words["action.nextEpisode"]()).click();
     await expect(page).toHaveURL(/saltmarsh-radio@1\.2/);
     expect(await fullScreenElement(page)).toBe("HTML");
@@ -182,13 +184,32 @@ test.describe("on a phone", () => {
     await expect(page.locator("video[data-before-turning]")).toHaveCount(1);
     expect(await isPaused(page)).toBe(false);
 
-    // Sideways, "Ends at" joins Back in the top band, and Mute is back in the row.
+    // Sideways, "Ends at" joins Back in the top band; the row still leaves the volume and picture in picture to the
+    // phone, and its full-screen button still shows the page in full screen.
     await pauseWithControlsShown(page);
     const back = await page.getByRole("link", { name: words["action.backToTitle"]({ title: "Saltmarsh Radio" }) }).boundingBox();
     const ends = await page.getByText(/^Ends at /).boundingBox();
     if (!back || !ends) throw new Error("Nothing to measure");
     expect(ends.y + ends.height).toBeLessThanOrEqual(back.y + back.height + 1);
-    await expect(button(page, words["action.mute"]())).toBeVisible();
+    await expect(button(page, words["action.mute"]())).toHaveCount(0);
+    await expect(button(page, words["action.pictureInPicture"]())).toHaveCount(0);
+    await expect(button(page, words["action.exitFullScreen"]())).toBeVisible();
+  });
+
+  test("a tablet held sideways, taller than 500 px, keeps the regular bar with no Mute or picture in picture", async ({ page }) => {
+    await answerLock(page, "grant");
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await playFirstEpisode(page);
+    await pauseWithControlsShown(page);
+
+    // The title stays with the bar at the foot, below Back.
+    const back = await page.getByRole("link", { name: words["action.backToTitle"]({ title: "Saltmarsh Radio" }) }).boundingBox();
+    const heading = await page.getByRole("heading", { level: 1 }).boundingBox();
+    if (!back || !heading) throw new Error("Nothing to measure");
+    expect(heading.y).toBeGreaterThan(back.y + back.height);
+    await expect(button(page, words["action.mute"]())).toHaveCount(0);
+    await expect(page.getByRole("slider", { name: words["player.volume"]() })).toHaveCount(0);
+    await expect(button(page, words["action.pictureInPicture"]())).toHaveCount(0);
   });
 
   test("upright at 320 px wide, the keyboard reaches every control, each in the window", async ({ page }) => {
