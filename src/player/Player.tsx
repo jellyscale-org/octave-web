@@ -68,19 +68,36 @@ function filmLength(browserSeconds: number, source: PlayerSource): number {
 }
 
 // Subtitles, the transport and the menus keep clear of the panel, whose height changes as it wraps; on a short
-// screen they keep clear of the top band too, which wraps in a narrow window.
-function usePanelSize(panel: HTMLElement | null, container: HTMLElement | null) {
+// screen they keep clear of the top band too, which wraps in a narrow window. Each band also notes whether it reaches
+// the picture, full width and centered, so upright it takes the short screen's scrim only where it does.
+function usePanelSize(panel: HTMLElement | null, container: HTMLElement | null, video: HTMLVideoElement | null) {
   useEffect(() => {
     const top = container?.querySelector<HTMLElement>(".player-top");
-    if (!panel || !container || !top) return;
-    const observer = new ResizeObserver(() => {
+    if (!panel || !container || !top || !video) return;
+    const measure = () => {
       container.style.setProperty("--panel-block-size", `${panel.offsetHeight}px`);
       container.style.setProperty("--top-block-size", `${top.offsetHeight}px`);
-    });
+      const margin = pictureMargin(container, video);
+      container.toggleAttribute("data-top-over-picture", margin < top.offsetHeight);
+      container.toggleAttribute("data-foot-over-picture", margin < panel.offsetHeight);
+    };
+    const observer = new ResizeObserver(measure);
     observer.observe(panel);
     observer.observe(top);
-    return () => observer.disconnect();
-  }, [panel, container]);
+    observer.observe(container);
+    video.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      video.removeEventListener("resize", measure);
+    };
+  }, [panel, container, video]);
+}
+
+// The black above and below the picture, which fits the window's width or height whole; none until its size is known.
+function pictureMargin(container: HTMLElement, video: HTMLVideoElement): number {
+  if (!video.videoWidth || !video.videoHeight) return container.clientHeight / 2;
+  const height = Math.min(container.clientHeight, (container.clientWidth * video.videoHeight) / video.videoWidth);
+  return (container.clientHeight - height) / 2;
 }
 
 export function Player({ title, episode, kind, back, source, next, id, onVideo, takeError, onRetry }: PlayerProps) {
@@ -119,7 +136,7 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
   const counting = atCredits && !countdownStopped && !asking;
   const left = counting ? countdownLeft(state.time, state.duration) : undefined;
   const band = useBand(state.paused || menu !== undefined || bandHeld || counting || asking);
-  usePanelSize(panelBox, container);
+  usePanelSize(panelBox, container, video);
 
   // The wait clears the bar from the picture, even with the pointer resting on it. An open menu, or a control the
   // keyboard is on, keeps it, so focus is never lost; any movement or key brings it back, so the viewer can leave.
@@ -221,11 +238,12 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
       }
       if (action === "shortcuts") return setShortcuts(true);
       if (action === "subtitles") return toggleSubtitles(engine, lastSubtitle.current);
+      if (action === "nextEpisode") return playNext();
       perform(action, controls);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [shortcuts, asking, counting, singleKeys, engine, band, controls, menu, container]);
+  }, [shortcuts, asking, counting, singleKeys, engine, band, controls, menu, container, playNext]);
 
   return (
     <div

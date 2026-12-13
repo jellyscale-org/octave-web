@@ -8,6 +8,7 @@ export type PlayerAction =
   | "fullScreen"
   | "subtitles"
   | "shortcuts"
+  | "nextEpisode"
   | "hideBand";
 
 // Arrows, Space and Escape always work; keys that type a character obey the single-key setting.
@@ -56,6 +57,7 @@ export function actionFor(press: KeyPress, singleKeysOn: boolean): PlayerAction 
   if (always) return always;
   if (!singleKeysOn) return undefined;
   // Shift with a letter is another shortcut (Shift+N is Next episode), never the letter's own.
+  if (press.shiftKey && press.key.toLowerCase() === "n") return "nextEpisode";
   if (press.shiftKey && /^[a-z]$/i.test(press.key)) return undefined;
   return singleKeys[press.key.toLowerCase()];
 }
