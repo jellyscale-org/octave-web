@@ -25,7 +25,7 @@ function tabTarget({ panel, done, backwards, initialFocus, trapped }: TabPlace):
 
 // Under 320 px tall the menu would show one row and lose its headings, so it is a sheet the window's whole height,
 // over the bands and the bar; it covers the picture on purpose, so no caption rises above it.
-export const fullHeightQuery = "(max-height: 319px)";
+export const fullHeightQuery = "(height < 320px)";
 
 // Under 600 px wide, or under 320 px tall, a menu is a bottom sheet over a scrim, and modal: the rest of the player
 // waits until it closes.
@@ -92,6 +92,17 @@ function useCaptionsAbove(panel: RefObject<HTMLElement | null>, active: boolean,
   }, [panel, active, raise]);
 }
 
+// Scrolls the panel, and nothing around it, just enough to show the control in focus whole.
+function showFocused(box: HTMLElement) {
+  const focused = document.activeElement;
+  if (!(focused instanceof HTMLElement) || focused === box || !box.contains(focused)) return;
+  const room = box.getBoundingClientRect();
+  const place = focused.getBoundingClientRect();
+  // Whole pixels, rounded away from the edge, so a fraction of the row is never left out.
+  if (place.top < room.top) return box.scrollBy({ top: Math.floor(place.top - room.top) });
+  if (place.bottom > room.bottom) box.scrollBy({ top: Math.ceil(place.bottom - room.bottom) });
+}
+
 // A menu's sheet head: a handle, the heading and a round Close. Beside its button the menu draws none of it, but its
 // heading still names it.
 function SheetHead({ id, label, done, onClose }: { id: string; label: string; done: Ref<HTMLButtonElement>; onClose: () => void }) {
@@ -125,18 +136,28 @@ export function Popover({ name, label, onClose, children, initialFocus }: {
   const raise = useClearOfTitle(panel, menu && !sheet);
   useCaptionsAbove(panel, menu && !fullHeight, raise);
 
-  // Crossing 600 px swaps sheet and menu, and Close is the sheet's alone: focus that was lost with it goes to the
-  // first row, so the keyboard never ends up outside the open menu.
-  const layout = useRef(sheet);
+  // Crossing 600 px wide or 320 px tall reshapes the menu, and Close is the sheet's alone: focus that was lost with
+  // it goes to the first row, so the keyboard never ends up outside the open menu.
+  const shape = `${sheet} ${fullHeight}`;
+  const layout = useRef(shape);
   useEffect(() => {
-    if (layout.current === sheet) return;
-    layout.current = sheet;
+    if (layout.current === shape) return;
+    layout.current = shape;
     const focused = document.activeElement;
     const kept = focused instanceof HTMLElement && panel.current?.contains(focused) && focused.getClientRects().length > 0;
     if (kept) return;
     const first = initialFocus ? panel.current?.querySelector<HTMLElement>(initialFocus) : null;
     (first ?? panel.current)?.focus();
-  }, [sheet, initialFocus]);
+  }, [shape, initialFocus]);
+
+  // However the window reshapes the panel, the control in focus stays in view.
+  useEffect(() => {
+    const box = panel.current;
+    if (!box) return;
+    const observer = new ResizeObserver(() => showFocused(box));
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const opener = document.activeElement;

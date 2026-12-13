@@ -265,6 +265,33 @@ for (const size of [{ width: 600, height: 240 }, { width: 422, height: 195 }]) {
   });
 }
 
+// Resized across 320 px tall with a row focused, the menu changes shape around it: the row keeps the focus and
+// stays in view.
+for (const turn of [
+  { from: { width: 844, height: 319 }, to: { width: 844, height: 320 }, group: "subtitles", keys: ["ArrowDown", "ArrowDown"] },
+  { from: { width: 844, height: 390 }, to: { width: 422, height: 195 }, group: "audio", keys: ["ArrowRight", "ArrowDown"] },
+] as const) {
+  test(`resized from ${turn.from.width}×${turn.from.height} to ${turn.to.width}×${turn.to.height}, the focused French ${turn.group} row stays in view`, async ({ page }) => {
+    await page.setViewportSize(turn.from);
+    await page.goto(episode);
+    await startPlaying(page);
+    await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
+    const menu = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
+    await menu.getByRole("menuitemradio", { name: words["tracks.off"](), exact: true }).focus();
+    for (const key of turn.keys) await page.keyboard.press(key);
+    const french = menu.getByRole("group", { name: words[`heading.${turn.group}`]() }).getByRole("menuitemradio", { name: "French" });
+    await expect(french).toBeFocused();
+
+    await page.setViewportSize(turn.to);
+    await expect(french).toBeFocused();
+    await expect.poll(async () => {
+      const [room, row] = [await menu.boundingBox(), await french.boundingBox()];
+      if (!room || !row) return false;
+      return row.y >= room.y && row.y + row.height <= Math.min(room.y + room.height, turn.to.height);
+    }).toBe(true);
+  });
+}
+
 test("at 600×240 the open Subtitles and audio sheet has no serious or critical accessibility finding", async ({ page }) => {
   await page.setViewportSize({ width: 600, height: 240 });
   await page.goto(episode);
