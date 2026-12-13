@@ -15,10 +15,13 @@ const centerY = 712;
 const reach = 100_000;
 const cover = `M${centerX - reach} ${centerY - reach}H${centerX + reach}V${centerY + reach}H${centerX - reach}Z${counter}`;
 
-// A light is a bright head with a tail fading out over about 150 degrees behind it, drawn as thin wedges from the
-// O's center, from faint to full; the O's shape masks them. Angles run clockwise from the top.
+// A light is a bright head with a tail fading out over about 150 degrees behind it, and the head itself fading out
+// over about 7 degrees ahead, drawn as thin wedges from the O's center; the O's shape masks them. Angles run
+// clockwise from the top.
 const tailDegrees = 153;
-const steps = 34;
+const tailSteps = 34;
+const headDegrees = 7;
+const headSteps = 6;
 const radius = 520;
 
 function point(degrees: number): string {
@@ -26,13 +29,21 @@ function point(degrees: number): string {
   return `${(centerX + radius * Math.sin(radians)).toFixed(1)} ${(centerY - radius * Math.cos(radians)).toFixed(1)}`;
 }
 
+// A hair of overlap with the wedge before, so no seam shows between neighbors.
+function wedge(from: number, span: number, opacity: number): { path: string; opacity: number } {
+  return { path: `M${centerX} ${centerY}L${point(from - 0.3)}L${point(from + span)}Z`, opacity };
+}
+
 function wedges(head: number): { path: string; opacity: number }[] {
-  const each = tailDegrees / steps;
-  return Array.from({ length: steps }, (_wedge, index) => {
-    const from = head - tailDegrees + index * each;
-    // A hair of overlap, so no seam shows between neighbors.
-    return { path: `M${centerX} ${centerY}L${point(from - 0.3)}L${point(from + each)}Z`, opacity: (index + 1) / steps };
-  });
+  const tailEach = tailDegrees / tailSteps;
+  const headEach = headDegrees / headSteps;
+  const tail = Array.from({ length: tailSteps }, (_wedge, index) =>
+    wedge(head - tailDegrees + index * tailEach, tailEach, (index + 1) / tailSteps),
+  );
+  const fade = Array.from({ length: headSteps }, (_wedge, index) =>
+    wedge(head + index * headEach, headEach, 1 - (index + 1) / (headSteps + 1)),
+  );
+  return [...tail, ...fade];
 }
 
 // The two lights run half a turn apart: the magenta's head at the bottom, the rose's at the top.
