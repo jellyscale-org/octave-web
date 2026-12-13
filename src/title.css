@@ -257,6 +257,20 @@
   block-size: max(var(--sys-size-icon), 1.15em);
 }
 
+/* A long season name wraps inside the button instead of widening the page. */
+.seasons--many .choice-menu {
+  max-inline-size: 100%;
+}
+
+.seasons--many .button {
+  max-inline-size: 100%;
+}
+
+.seasons--many .button > span {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 /* The season menu's rows: each season's episode count beside its name. */
 .menu__detail {
   display: block;

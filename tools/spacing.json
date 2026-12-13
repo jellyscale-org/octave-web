@@ -122,6 +122,12 @@
       "property": "gap",
       "value": "12px",
       "reason": "The design's gap between a web button's icon and its words; no spacing step names 12px."
+    },
+    {
+      "path": "src/approve.css",
+      "property": "gap",
+      "value": "12px",
+      "reason": "The design's gap between two web buttons; no spacing step names 12px."
     }
   ]
 }

@@ -126,13 +126,41 @@ test("a show whose first episode isn't ready says so where the action would be",
 
 test("more than five seasons use a Season menu, each season with its own address", async ({ page }) => {
   await openSignedIn(page, titleAddress("show-atlas"));
-  const seasons = page.getByRole("button", { name: "Season 1, 6 seasons" });
+  const seasons = page.getByRole("button", { name: /Herbstmeisterschaftsfinale/ });
   await seasons.click();
-  await expect(page.getByRole("menuitemradio", { name: "Season 1, 1 episode" })).toBeFocused();
+  await expect(page.getByRole("menuitemradio", { name: /Herbstmeisterschaftsfinale/ })).toBeFocused();
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#\/title\/show-atlas\/season\/6$/);
   await expect(page.getByRole("button", { name: "Season 6, 6 seasons" })).toBeFocused();
+});
+
+test("a long season name stays inside a 320 px window, and the keyboard opens its menu", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openSignedIn(page, titleAddress("show-atlas"));
+  const seasons = page.getByRole("button", { name: /Herbstmeisterschaftsfinale/ });
+  await expect(seasons).toBeVisible();
+  const noSidewaysScroll = async () =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(await noSidewaysScroll()).toBeLessThanOrEqual(0);
+  const box = await seasons.boundingBox();
+  expect(box?.x).toBeGreaterThanOrEqual(0);
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(320);
+
+  // Reach the button by keyboard alone, as a viewer tabbing through the page would.
+  await page.getByRole("heading", { level: 1, name: "Atlas" }).focus();
+  for (let press = 0; press < 20; press += 1) {
+    if (await seasons.evaluate((button) => button === document.activeElement)) break;
+    await page.keyboard.press("Tab");
+  }
+  await expect(seasons).toBeFocused();
+  expect(await noSidewaysScroll()).toBeLessThanOrEqual(0);
+
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitemradio", { name: /Herbstmeisterschaftsfinale/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(seasons).toBeFocused();
+  expect(await noSidewaysScroll()).toBeLessThanOrEqual(0);
 });
 
 test("names from the server are shown cleaned of direction controls, each in its own direction, also inside sentences", async ({ page }) => {
