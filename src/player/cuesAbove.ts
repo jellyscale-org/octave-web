@@ -20,13 +20,13 @@ function showingCues(video: HTMLVideoElement): VTTCue[] {
     .filter((cue) => cue instanceof VTTCue);
 }
 
-// Holds the cues above `cover`, `gap` px clear of it; returns what puts them back.
-export function holdCuesAbove(video: HTMLVideoElement, cover: HTMLElement, gap: number): () => void {
+// Holds the cues `gap` px above the page height `edge` gives, while `cover` is open; returns what puts them back.
+export function holdCuesAbove(video: HTMLVideoElement, cover: HTMLElement, gap: number, edge: () => number): () => void {
   const kept = new Map<VTTCue, Placement>();
   const place = () => {
     const box = video.getBoundingClientRect();
     if (box.height <= 0) return;
-    const end = cover.getBoundingClientRect().top - gap - box.top;
+    const end = edge() - gap - box.top;
     const line = Math.min(100, Math.max(0, (end / box.height) * 100));
     for (const cue of showingCues(video)) {
       if (!kept.has(cue)) kept.set(cue, { snapToLines: cue.snapToLines, line: cue.line, lineAlign: cue.lineAlign });

@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useState, type KeyboardEvent } from "react";
 import { words } from "../words.ts";
 import type { PlayerTrack, Tracks } from "./engine.ts";
 import { fullHeightQuery, Popover } from "./Popover.tsx";
@@ -53,6 +53,16 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
   if (!target) return;
   event.preventDefault();
   target.focus();
+  clearOfNote(target);
+}
+
+// The note stays in view at the menu's foot as the lists scroll; a focused row it would cover scrolls up clear of it.
+function clearOfNote(row: Element | null) {
+  const menu = row?.closest(".player-menu");
+  const note = menu?.querySelector(".player-tracks__note");
+  if (!row?.matches("[role=menuitemradio]") || !menu || !note?.textContent) return;
+  const covered = row.getBoundingClientRect().bottom - note.getBoundingClientRect().top;
+  if (covered > 0) menu.scrollBy({ top: covered });
 }
 
 // Subtitles and audio: opens on its first row, with the tracks in use marked. A choice applies at once and the
@@ -84,6 +94,9 @@ export function TracksMenu({ tracks, onSubtitles, onAudio, onClose }: {
     const fullHeight = window.matchMedia(fullHeightQuery).matches;
     return fullHeight && marked ? "[role=menuitemradio][aria-checked=true]" : "[role=menuitemradio]";
   });
+  const note = notLoadedNote(tracks);
+  // Said after a choice, which has the focus: it stays in view.
+  useLayoutEffect(() => clearOfNote(document.activeElement), [note]);
   return (
     <Popover name="tracks" label={words["heading.subtitlesAndAudio"]()} onClose={onClose} initialFocus={initialFocus}>
       <div
@@ -114,7 +127,7 @@ export function TracksMenu({ tracks, onSubtitles, onAudio, onClose }: {
         )}
       </div>
       {/* Always there, so a choice that didn't load is read out when it is said. */}
-      <p className="player-tracks__note" role="status">{notLoadedNote(tracks)}</p>
+      <p className="player-tracks__note" role="status">{note}</p>
     </Popover>
   );
 }
