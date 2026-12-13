@@ -696,6 +696,45 @@ test("a narrow window's sort pill stays in view, and a card the keyboard reaches
   }
 });
 
+test("grid arrows move in two dimensions, and Tab enters and leaves the grid at the card last focused", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(films);
+  await initialScreenReady(page, "Films");
+  const grid = page.getByRole("grid", { name: "Films" });
+  const links = grid.getByRole("link");
+  const names = await links.evaluateAll((elements) => elements.map((element) => element.getAttribute("aria-label") ?? ""));
+  const columns = await links.first().evaluate((first) => {
+    const top = first.getBoundingClientRect().top;
+    const gridElement = first.closest("[role=grid]");
+    if (!gridElement) return 0;
+    return [...gridElement.querySelectorAll("a")].filter((link) => Math.abs(link.getBoundingClientRect().top - top) < 1).length;
+  });
+  expect(columns).toBeGreaterThan(1);
+  await links.first().focus();
+  await expect(grid.locator("a[tabindex='0']")).toHaveCount(1);
+
+  const nameAt = (index: number) => {
+    const name = names[index];
+    if (name === undefined) throw new Error(`no card at ${index}`);
+    return name;
+  };
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(":focus")).toHaveAccessibleName(nameAt(columns));
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(":focus")).toHaveAccessibleName(nameAt(columns + 1));
+  await page.keyboard.press("ArrowUp");
+  await expect(page.locator(":focus")).toHaveAccessibleName(nameAt(1));
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(":focus")).toHaveAccessibleName(nameAt(0));
+
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(":focus")).toHaveAccessibleName(nameAt(columns));
+  await page.keyboard.press("Tab");
+  await expect.poll(() => page.evaluate(() => document.activeElement?.closest("[role=grid]")?.getAttribute("aria-label") ?? null)).not.toBe("Films");
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator(":focus")).toHaveAccessibleName(nameAt(columns));
+});
+
 test("Home and End jump through a crowded grid without blanking the app", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
