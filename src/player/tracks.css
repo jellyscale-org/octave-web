@@ -121,9 +121,10 @@
   content: "";
 }
 
-/* ---------- Under 600 px: a bottom sheet over a 50% black scrim, with a handle, the heading and Close ---------- */
+/* ---------- Under 600 px wide or 320 px tall: a bottom sheet over a 50% black scrim, with a handle, the heading and
+   Close ---------- */
 
-@media (max-width: @breakpoint(ref.breakpoint.width.menu-sheet-max)) {
+@media (max-width: @breakpoint(ref.breakpoint.width.menu-sheet-max)), (max-height: 319px) {
   .player-scrim--menu {
     background: rgb(0 0 0 / 50%);
   }
@@ -203,6 +204,24 @@
     padding: 0;
     font-size: 1.0625rem;
     border-radius: 0;
+  }
+}
+
+/* Under 320 px tall the sheet takes the window's height less 16 at the top, over the bands and the bar; it covers the
+   picture on purpose, so it keeps no room for a caption. Its rows are the short screen's 36 px. */
+@media (max-height: 319px) {
+  .player-menu {
+    block-size: calc(100dvh - var(--ref-space-16));
+    max-block-size: none;
+  }
+
+  .player-choice {
+    min-block-size: var(--target);
+  }
+
+  /* Hidden, so no cut-off words show in the strip above the sheet. */
+  .player:has(.player-menu) .player-top {
+    visibility: hidden;
   }
 }
 

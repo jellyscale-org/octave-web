@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
 import { breakpoints } from "../breakpoints.generated.ts";
 import { words } from "../words.ts";
 import { holdCuesAbove, stylesMoveCaptions } from "./cuesAbove.ts";
@@ -23,17 +23,21 @@ function tabTarget({ panel, done, backwards, initialFocus, trapped }: TabPlace):
   return done;
 }
 
-// Under 600 px a menu is a bottom sheet over a scrim, and modal: the rest of the player waits until it closes.
-const sheetQuery = `(max-width: ${breakpoints["ref.breakpoint.width.menu-sheet-max"]})`;
+// Under 320 px tall the menu would show one row and lose its headings, so it is a sheet the window's whole height,
+// over the bands and the bar; it covers the picture on purpose, so no caption rises above it.
+export const fullHeightQuery = "(max-height: 319px)";
 
-function subscribeToSheet(change: () => void): () => void {
-  const query = window.matchMedia(sheetQuery);
-  query.addEventListener("change", change);
-  return () => query.removeEventListener("change", change);
-}
+// Under 600 px wide, or under 320 px tall, a menu is a bottom sheet over a scrim, and modal: the rest of the player
+// waits until it closes.
+const sheetQuery = `(max-width: ${breakpoints["ref.breakpoint.width.menu-sheet-max"]}), ${fullHeightQuery}`;
 
-function useSheet(): boolean {
-  return useSyncExternalStore(subscribeToSheet, () => window.matchMedia(sheetQuery).matches);
+function useMedia(media: string): boolean {
+  const subscribe = useCallback((change: () => void) => {
+    const query = window.matchMedia(media);
+    query.addEventListener("change", change);
+    return () => query.removeEventListener("change", change);
+  }, [media]);
+  return useSyncExternalStore(subscribe, () => window.matchMedia(media).matches);
 }
 
 // Beside its button the menu's foot is level with the title row's; where it would cover the title or the episode,
@@ -103,7 +107,8 @@ function SheetHead({ id, label, done, onClose }: { id: string; label: string; do
 // A panel beside its button, or a sheet from the foot in a narrow or short window. It takes focus when it opens;
 // Close, Escape, Tab past its end or a click anywhere outside closes it, and focus returns to the button. The click outside
 // lands on a catcher over the picture, so it never also plays or pauses. Arrow keys inside it are its own.
-// Subtitles and audio is a menu: above its button with no heading or Close, and a bottom sheet under 600 px wide.
+// Subtitles and audio is a menu: above its button with no heading or Close, and a bottom sheet under 600 px wide or
+// 320 px tall.
 export function Popover({ name, label, onClose, children, initialFocus }: {
   name: "tracks" | "info";
   label: string;
@@ -115,9 +120,10 @@ export function Popover({ name, label, onClose, children, initialFocus }: {
   const done = useRef<HTMLButtonElement>(null);
   const heading = useId();
   const menu = name === "tracks";
-  const sheet = useSheet();
+  const sheet = useMedia(sheetQuery);
+  const fullHeight = useMedia(fullHeightQuery);
   const raise = useClearOfTitle(panel, menu && !sheet);
-  useCaptionsAbove(panel, menu, raise);
+  useCaptionsAbove(panel, menu && !fullHeight, raise);
 
   // Crossing 600 px swaps sheet and menu, and Close is the sheet's alone: focus that was lost with it goes to the
   // first row, so the keyboard never ends up outside the open menu.

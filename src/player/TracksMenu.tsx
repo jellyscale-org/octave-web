@@ -1,7 +1,7 @@
-import type { KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { words } from "../words.ts";
 import type { PlayerTrack, Tracks } from "./engine.ts";
-import { Popover } from "./Popover.tsx";
+import { fullHeightQuery, Popover } from "./Popover.tsx";
 
 const off = "off";
 
@@ -75,8 +75,14 @@ export function TracksMenu({ tracks, onSubtitles, onAudio, onClose }: {
   onClose: () => void;
 }) {
   const subtitles = [{ id: off, label: words["tracks.off"]() }, ...tracks.subtitles];
+  // The full-height sheet opens on the subtitle in use (the first track marked, as Subtitles comes first); the menu
+  // and the narrow sheet open on the first row. Read once: a resize while open leaves focus where it is.
+  const [opensOnChosen] = useState(() => window.matchMedia(fullHeightQuery).matches);
+  // A row is marked unless Audio is the only list and no sound is marked yet.
+  const marked = tracks.subtitles.length > 0 || tracks.audioId !== undefined;
+  const initialFocus = opensOnChosen && marked ? "[role=menuitemradio][aria-checked=true]" : "[role=menuitemradio]";
   return (
-    <Popover name="tracks" label={words["heading.subtitlesAndAudio"]()} onClose={onClose} initialFocus="[role=menuitemradio]">
+    <Popover name="tracks" label={words["heading.subtitlesAndAudio"]()} onClose={onClose} initialFocus={initialFocus}>
       <div
         className="player-tracks"
         role="menu"

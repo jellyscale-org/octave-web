@@ -200,11 +200,16 @@
   }
 }
 
-/* A window under 320 px tall, such as a phone held sideways at 200% zoom, where the row wraps: smaller targets keep
-   the foot band clear of the top band. */
+/* A window under 320 px tall, such as a phone held sideways at 200% zoom, where the row wraps: smaller targets, Back
+   among them, keep the foot band clear of the top band. */
 @media (max-height: 319px) {
   .player {
     --target: 36px;
+  }
+
+  .player-icon--back {
+    inline-size: var(--target);
+    block-size: var(--target);
   }
 }
 
