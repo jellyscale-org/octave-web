@@ -389,7 +389,8 @@ a {
 /* Filled in the text color: the one thing on screen brighter than the pictures. Rose stays for here and now. */
 .button--primary {
   background: var(--comp-button-primary-fill-rest);
-  color: var(--sys-color-ground);
+  /* Fixed, not the ground token: the ground takes a title's hue on tinted screens. */
+  color: #101010;
 }
 
 .button--primary:hover {

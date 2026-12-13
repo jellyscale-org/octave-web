@@ -126,9 +126,9 @@ test("a show whose first episode isn't ready says so where the action would be",
 
 test("more than five seasons use a Season menu, each season with its own address", async ({ page }) => {
   await openSignedIn(page, titleAddress("show-atlas"));
-  const seasons = page.getByRole("button", { name: /Herbstmeisterschaftsfinale/ });
+  const seasons = page.getByRole("button", { name: /Donaudampfschifffahrtsgesellschaftskapitän/ });
   await seasons.click();
-  await expect(page.getByRole("menuitemradio", { name: /Herbstmeisterschaftsfinale/ })).toBeFocused();
+  await expect(page.getByRole("menuitemradio", { name: /Donaudampfschifffahrtsgesellschaftskapitän/ })).toBeFocused();
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#\/title\/show-atlas\/season\/6$/);
@@ -138,7 +138,7 @@ test("more than five seasons use a Season menu, each season with its own address
 test("a long season name stays inside a 320 px window, and the keyboard opens its menu", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await openSignedIn(page, titleAddress("show-atlas"));
-  const seasons = page.getByRole("button", { name: /Herbstmeisterschaftsfinale/ });
+  const seasons = page.getByRole("button", { name: /Donaudampfschifffahrtsgesellschaftskapitän/ });
   await expect(seasons).toBeVisible();
   const noSidewaysScroll = async () =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -157,7 +157,17 @@ test("a long season name stays inside a 320 px window, and the keyboard opens it
   expect(await noSidewaysScroll()).toBeLessThanOrEqual(0);
 
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitemradio", { name: /Herbstmeisterschaftsfinale/ })).toBeVisible();
+  const first = page.getByRole("menuitemradio", { name: /Donaudampfschifffahrtsgesellschaftskapitän/ });
+  await expect(first).toBeVisible();
+  await expect(first).toBeFocused();
+  // With the menu open the long name wraps in its row: nothing runs past the window.
+  expect(await noSidewaysScroll()).toBeLessThanOrEqual(0);
+  const firstBox = await first.boundingBox();
+  expect(firstBox?.x).toBeGreaterThanOrEqual(0);
+  expect((firstBox?.x ?? 0) + (firstBox?.width ?? 0)).toBeLessThanOrEqual(320);
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitemradio", { name: "Season 2, 1 episode" })).toBeFocused();
+  expect(await noSidewaysScroll()).toBeLessThanOrEqual(0);
   await page.keyboard.press("Escape");
   await expect(seasons).toBeFocused();
   expect(await noSidewaysScroll()).toBeLessThanOrEqual(0);

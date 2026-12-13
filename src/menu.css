@@ -44,6 +44,8 @@
   display: block;
   inline-size: 100%;
   min-block-size: var(--sys-size-control);
+  /* A long single-word name wraps inside the row instead of widening the page. */
+  overflow-wrap: anywhere;
   padding: var(--sys-space-s) var(--sys-space-m);
   color: var(--sys-color-text-primary);
   background: transparent;
