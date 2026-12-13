@@ -96,6 +96,14 @@ test("the next episode, subtitles, seeking and Escape add no entries, and Back s
   await expect(page).toHaveURL(showPage);
   await page.goBack();
   await expect(page).toHaveURL(home);
+
+  // Forward past the show's page, onto the episode that was left, opens the show's page without playing.
+  await page.goForward();
+  await expect(page).toHaveURL(showPage);
+  await page.goForward();
+  await expect(page).toHaveURL(/#\/title\/saltmarsh-radio(\/season\/1)?$/);
+  await expect(page.getByRole("button", { name: /^Saltmarsh Radio, Play episode 1/ })).toBeVisible();
+  await expect(video(page)).toHaveCount(0);
 });
 
 test("arriving at the player directly, its Back opens the film's page in the same entry", async ({ page }) => {
