@@ -155,34 +155,41 @@ for (const size of [sideways, { width: 320, height: 390 }]) {
 
 // Where leaving the caption its room would leave the menu less than both headings and two rows, the menu keeps
 // those and covers the caption, rather than push it under the top band.
-for (const size of [{ width: 600, height: 320 }, { width: 844, height: 320 }]) {
-  test(`at ${size.width}×${size.height} Subtitles and audio keeps both headings and two rows of each list, covering the caption`, async ({ page, browserName }) => {
-    await page.setViewportSize(size);
-    await page.goto(episode);
-    await startPlaying(page);
-    await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
-    const menu = tracksMenu(page);
-    const subtitles = menu.getByRole("group", { name: words["heading.subtitles"]() });
-    await subtitles.getByRole("menuitemradio", { name: "English" }).click();
-    await expect.poll(() => shownCue(page)).toContain("English subtitle");
-    await video(page).evaluate((element: HTMLVideoElement) => element.pause());
-    await subtitles.getByRole("menuitemradio", { name: words["tracks.off"](), exact: true }).scrollIntoViewIfNeeded();
+// With a mouse the rows are 40 px, and on a touch screen 48.
+for (const touch of [false, true]) {
+  test.describe(touch ? "on a touch screen" : "with a mouse", () => {
+    test.use({ hasTouch: touch });
 
-    const room = await box(menu);
-    for (const group of [subtitles, menu.getByRole("group", { name: words["heading.audio"]() })]) {
-      const shown = [group.getByText(/^(Subtitles|Audio)$/), group.getByRole("menuitemradio").nth(0), group.getByRole("menuitemradio").nth(1)];
-      for (const part of shown) {
-        const place = await box(part);
-        expect(place.y).toBeGreaterThanOrEqual(room.y);
-        expect(place.y + place.height).toBeLessThanOrEqual(room.y + room.height);
-      }
+    for (const size of [{ width: 600, height: 320 }, { width: 844, height: 320 }]) {
+      test(`at ${size.width}×${size.height} Subtitles and audio keeps both headings and two rows of each list, covering the caption`, async ({ page, browserName }) => {
+        await page.setViewportSize(size);
+        await page.goto(episode);
+        await startPlaying(page);
+        await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
+        const menu = tracksMenu(page);
+        const subtitles = menu.getByRole("group", { name: words["heading.subtitles"]() });
+        await subtitles.getByRole("menuitemradio", { name: "English" }).click();
+        await expect.poll(() => shownCue(page)).toContain("English subtitle");
+        await video(page).evaluate((element: HTMLVideoElement) => element.pause());
+        await subtitles.getByRole("menuitemradio", { name: words["tracks.off"](), exact: true }).scrollIntoViewIfNeeded();
+
+        const room = await box(menu);
+        for (const group of [subtitles, menu.getByRole("group", { name: words["heading.audio"]() })]) {
+          const shown = [group.getByText(/^(Subtitles|Audio)$/), group.getByRole("menuitemradio").nth(0), group.getByRole("menuitemradio").nth(1)];
+          for (const part of shown) {
+            const place = await box(part);
+            expect(place.y).toBeGreaterThanOrEqual(room.y);
+            expect(place.y + place.height).toBeLessThanOrEqual(room.y + room.height);
+          }
+        }
+        if (browserName !== "chromium") return;
+        // Only Chrome's DevTools protocol reaches the caption's drawn box.
+        const caption = await captionBox(page);
+        if (!caption) throw new Error("No caption drawn");
+        expect(caption.top).toBeGreaterThanOrEqual(room.y);
+        expect(caption.bottom).toBeLessThanOrEqual(room.y + room.height);
+      });
     }
-    if (browserName !== "chromium") return;
-    // Only Chrome's DevTools protocol reaches the caption's drawn box.
-    const caption = await captionBox(page);
-    if (!caption) throw new Error("No caption drawn");
-    expect(caption.top).toBeGreaterThanOrEqual(room.y);
-    expect(caption.bottom).toBeLessThanOrEqual(room.y + room.height);
   });
 }
 
