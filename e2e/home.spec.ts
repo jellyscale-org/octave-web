@@ -343,6 +343,42 @@ test("arrow keys move within Recently added, from its first card to its last", a
   await expect(page.locator(":focus")).toHaveAccessibleName(/Northbound/);
 });
 
+test("a row is one Tab stop: Tab leaves it, Shift+Tab returns to the card last focused, with the next card showing and the focused card no larger", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(appAddress);
+  const recent = row(page, "Recently added");
+  const blueHour = recent.getByRole("link", { name: /^Blue Hour/ });
+  const widthBefore = (await blueHour.boundingBox())?.width;
+  await recent.getByRole("link", { name: /^Northbound/ }).focus();
+  for (let press = 0; press < 5; press += 1) await page.keyboard.press("ArrowRight");
+  await expect(blueHour).toBeFocused();
+  await expect(recent.locator("a[tabindex='0']")).toHaveCount(1);
+  await expect.poll(async () => blueHour.evaluate((card) => {
+    const item = card.closest("li");
+    const track = card.closest(".shelf__track");
+    if (!item || !track) return 0;
+    const trackBox = track.getBoundingClientRect();
+    const cardBox = item.getBoundingClientRect();
+    const nextBox = item.nextElementSibling?.getBoundingClientRect();
+    if (!nextBox) return 0;
+    const fullyIn = cardBox.left >= trackBox.left - 1 && cardBox.right <= trackBox.right + 1;
+    const peeking = Math.min(nextBox.right, trackBox.right) - Math.max(nextBox.left, trackBox.left);
+    return fullyIn && peeking > 0 ? 1 : 0;
+  })).toBe(1);
+  expect((await blueHour.boundingBox())?.width).toBe(widthBefore);
+
+  await page.keyboard.press("Tab");
+  await expect.poll(() => blueHour.evaluate((card) => card === document.activeElement)).toBe(false);
+  await page.keyboard.press("Shift+Tab");
+  await expect(blueHour).toBeFocused();
+
+  // Forward Tab from the control before the row also enters at the card last focused.
+  await recent.getByRole("button", { name: "Scroll Recently added back" }).focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(blueHour).toBeFocused();
+});
+
 test("a scrolled row keeps every card name available", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.goto(appAddress);
