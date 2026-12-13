@@ -37,8 +37,8 @@
 }
 
 /* On a short screen the menu stands just above the foot band and leaves room under the top band for the caption
-   in use, its list scrolling. Where that would leave it less than both headings and two rows, it keeps those and
-   covers the caption instead. */
+   in use, its list scrolling. Where that would leave it less than both headings and two rows, it keeps those, and
+   the caption rises into the top band's fade if it fits there, or else the menu covers it (Popover.tsx). */
 :where(.player-panel--short) .player-menu {
   --menu-room: calc(100dvh - var(--panel-block-size, 0px) - var(--top-block-size, 0px) - var(--sys-space-s));
   --menu-least: calc(var(--sys-space-s) * 2 + var(--ref-space-12) + var(--ref-space-6) + 0.8125rem + var(--choice-size) * 2);

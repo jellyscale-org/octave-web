@@ -186,6 +186,52 @@ for (const size of [{ width: 600, height: 320 }, { width: 844, height: 320 }]) {
   });
 }
 
+// English subtitles chosen in Subtitles and audio, and the picture paused there, so the caption stays to be measured.
+async function chooseEnglish(page: Page) {
+  await page.goto(episode);
+  await startPlaying(page);
+  await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
+  await tracksMenu(page).getByRole("group", { name: words["heading.subtitles"]() }).getByRole("menuitemradio", { name: "English" }).click();
+  await expect.poll(() => shownCue(page)).toContain("English subtitle");
+  await video(page).evaluate((element: HTMLVideoElement) => element.pause());
+}
+
+// On a phone held sideways, touch rows leave the menu at its headings and two rows; the caption still rises above
+// it, into the top band's fading scrim if need be, and never reaches the band's words or Back.
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true });
+
+  for (const size of [sideways, { width: 667, height: 375 }]) {
+    test(`at ${size.width}×${size.height} the caption chosen shows above Subtitles and audio, clear of the top band's words and Back`, async ({ page, browserName }) => {
+      test.skip(browserName !== "chromium", "Only Chrome's DevTools protocol reaches the caption's drawn box");
+      await page.setViewportSize(size);
+      await chooseEnglish(page);
+
+      const room = await box(tracksMenu(page));
+      const caption = await captionBox(page);
+      if (!caption) throw new Error("No caption drawn");
+      for (const shown of bandThings(page)) {
+        const place = await box(shown);
+        expect(caption.top).toBeGreaterThanOrEqual(place.y + place.height);
+      }
+      expect(caption.bottom).toBeLessThanOrEqual(room.y);
+    });
+  }
+});
+
+// Too short for the caption above both headings and two rows: Subtitles and audio covers it.
+test("at 600×240 Subtitles and audio covers the caption chosen", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Only Chrome's DevTools protocol reaches the caption's drawn box");
+  await page.setViewportSize({ width: 600, height: 240 });
+  await chooseEnglish(page);
+
+  const room = await box(tracksMenu(page));
+  const caption = await captionBox(page);
+  if (!caption) throw new Error("No caption drawn");
+  expect(caption.top).toBeGreaterThanOrEqual(room.y);
+  expect(caption.bottom).toBeLessThanOrEqual(room.y + room.height);
+});
+
 // A choice that didn't load is said in full under the lists, and the row just chosen stays in view above it.
 for (const size of [sideways, { width: 600, height: 320 }]) {
   for (const failing of [

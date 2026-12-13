@@ -71,17 +71,20 @@ function useClearOfTitle(panel: RefObject<HTMLElement | null>, active: boolean):
 }
 
 // The line the captions stay above: the menu's top. Where the short menu took the caption's room to keep its
-// headings and two rows (tracks.css), the captions would sit under the top band there, so they stay above its
-// foot instead, and the menu covers them.
+// headings and two rows (tracks.css), the captions still rise above it if they fit between it and the top band,
+// in the band's fading scrim if need be; where they don't, they stay above the menu's foot and it covers them.
 function captionLine(menu: HTMLElement, player: HTMLElement): number {
   const box = menu.getBoundingClientRect();
   const band = player.querySelector(".player-top--short");
   if (!band) return box.top;
   // Read in pixels where the browser registers it (short.css); unread, the captions stay above the menu as before.
-  const room = parseFloat(getComputedStyle(player).getPropertyValue("--caption-room"));
+  const style = getComputedStyle(player);
+  const room = parseFloat(style.getPropertyValue("--caption-room"));
   if (!Number.isFinite(room)) return box.top;
-  const kept = box.top - band.getBoundingClientRect().bottom >= room - 1;
-  return kept ? box.top : box.bottom;
+  // The caption's room less the scrim's fade below the band, which the caption may sit in.
+  const least = room - parseFloat(style.getPropertyValue("--sys-space-l"));
+  const fits = box.top - band.getBoundingClientRect().bottom >= least - 1;
+  return fits ? box.top : box.bottom;
 }
 
 // While a menu is open the captions rise above it as they rise above the bar, so a subtitle choice can be seen
