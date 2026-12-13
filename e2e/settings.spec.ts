@@ -7,6 +7,13 @@ const settings = `${appAddress}#/settings`;
 const storageKey = "octave.web.preferences";
 const searchName = "Search films and shows";
 
+test("an old grouped Settings link lands on Settings", async ({ page }) => {
+  await page.goto(`${appAddress}#/settings/account`);
+  await screenReady(page, "Settings");
+  await expect(page).toHaveURL(`${appAddress}#/settings`);
+  await expect(page.getByRole("switch", { name: "Single-key shortcuts" })).toBeVisible();
+});
+
 test("the skip step saves at once and survives a reload", async ({ page }) => {
   await page.goto(`${appAddress}#/settings`);
   await expect(page.getByRole("radio", { name: "10 seconds" })).toBeChecked();

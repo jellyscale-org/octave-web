@@ -29,6 +29,8 @@ function Screens() {
         <Route path="/shows" element={<Browse key="shows" kind="shows" />} />
         <Route path="/search" element={<Search />} />
         <Route path="/settings" element={<Settings />} />
+        {/* Old grouped Settings links (…/settings/account and the like) land on Settings, not Home. */}
+        <Route path="/settings/:group" element={<Navigate to="/settings" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Shell>
