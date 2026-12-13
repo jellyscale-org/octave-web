@@ -62,20 +62,47 @@ test("focus stays inside the dialog while it is open", async ({ page }) => {
   await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(dialog.getByRole("link", { name: "Settings" })).toBeFocused();
-  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
   await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(dialog.getByRole("link", { name: "Settings" })).toBeFocused();
   await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
 });
 
-test("with single-key shortcuts off, the list shows only Space, the arrows and Escape", async ({ page }) => {
-  await page.goto(`${appAddress}#/settings/keyboard`);
+test("? pressed right after Close opens the dialog again", async ({ page }) => {
+  await page.goto(appAddress);
+  await screenReady(page, "Home");
+  await page.getByRole("heading", { level: 1, name: "Home" }).focus();
+  const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  for (let cycle = 0; cycle < 5; cycle += 1) {
+    await page.keyboard.press("?");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toHaveCount(0);
+  }
+});
+
+test("with single-key shortcuts off, the list from Settings shows only Space, the arrows and Escape", async ({ page }) => {
+  await page.goto(`${appAddress}#/settings`);
   await screenReady(page, "Settings");
-  await page.getByText("Every shortcut", { exact: true }).click();
-  await expect(page.getByRole("definition").filter({ hasText: "This list" })).toBeVisible();
-  await page.getByRole("switch", { name: "Single-key shortcuts" }).click();
-  await expect(page.getByRole("definition").filter({ hasText: "This list" })).toHaveCount(0);
-  await expect(page.getByText("Play or pause", { exact: true })).toBeVisible();
-  await expect(page.getByText("Mute or unmute", { exact: true })).toHaveCount(0);
+  const singleKeys = page.getByRole("switch", { name: "Single-key shortcuts" });
+  await singleKeys.click();
+  await expect(singleKeys).not.toBeChecked();
+
+  const everyShortcut = page.getByRole("button", { name: "Every shortcut" });
+  await everyShortcut.click();
+  const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
+  await expect(dialog.getByRole("definition").filter({ hasText: "Play or pause" })).toBeVisible();
+  await expect(dialog.getByText("Close a menu or hide the bar, then leave full screen")).toBeVisible();
+  await expect(dialog.getByRole("definition").filter({ hasText: "This list" })).toHaveCount(0);
+  await expect(dialog.getByRole("definition").filter({ hasText: "Mute or unmute" })).toHaveCount(0);
+  await expect(dialog.getByRole("definition").filter({ hasText: "Next episode" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(everyShortcut).toBeFocused();
 });
 
 test("the open shortcuts dialog has no serious accessibility finding", async ({ page }) => {

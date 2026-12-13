@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Icon } from "../components/Icons.tsx";
+import { ShortcutsDialog } from "../components/ShortcutsDialog.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import { decodeIdentity } from "../contract/answers.ts";
 import type { SkipStep } from "../data/preferences.ts";
@@ -82,6 +84,8 @@ function PlaybackSettings() {
 
 function KeyboardSettings() {
   const viewer = useViewer();
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  const everyShortcut = useRef<HTMLButtonElement>(null);
   return (
     <section className="settings__section" aria-labelledby="settings-keyboard-heading">
       <h2 className="settings__section-heading" id="settings-keyboard-heading">{words["heading.keyboard"]()}</h2>
@@ -94,6 +98,25 @@ function KeyboardSettings() {
           onChange={() => viewer.setPreference("singleKeys", !viewer.preferences.singleKeys)}
         />
       </ul>
+      {/* The way in that still works with single keys off: the list itself says what still does. */}
+      <button
+        className="button button--quiet settings__every-shortcut"
+        type="button"
+        ref={everyShortcut}
+        onClick={() => setShowShortcuts(true)}
+      >
+        {words["settings.everyShortcut"]()}
+      </button>
+      {showShortcuts && (
+        <ShortcutsDialog
+          singleKeysOn={viewer.preferences.singleKeys}
+          skipSeconds={viewer.preferences.skipStep}
+          onClose={() => {
+            flushSync(() => setShowShortcuts(false));
+            everyShortcut.current?.focus({ preventScroll: true });
+          }}
+        />
+      )}
     </section>
   );
 }

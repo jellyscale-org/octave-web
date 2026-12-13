@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { flushSync } from "react-dom";
 import { Link, useMatch } from "react-router";
 import { stateSearch, type BrowseKind } from "../data/browse.ts";
 import { searchOffered } from "../data/search.ts";
@@ -112,7 +113,8 @@ export function Shell({ children, mainRef }: ShellProps) {
   }, [onPlayer]);
 
   function closeShortcuts() {
-    setShortcutsOpen(false);
+    // Unmount first: a modal dialog still open would refuse focus outside itself.
+    flushSync(() => setShortcutsOpen(false));
     shortcutOpener.current?.focus({ preventScroll: true });
   }
 
