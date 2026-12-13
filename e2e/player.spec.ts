@@ -671,13 +671,15 @@ test("a click outside the shortcut list closes it without pausing", async ({ pag
 async function controlNames(page: Page): Promise<string[]> {
   const pip = await page.getByRole("button", { name: words["action.pictureInPicture"]() }).count();
   const volume = await page.getByRole("slider", { name: words["player.volume"]() }).count();
+  // A phone held upright leaves the volume to the device.
+  const mute = await page.getByRole("button", { name: words["action.mute"](), exact: true }).count();
   return [
     backName,
     words["player.timeline"](),
     words["action.skipBack"]({ count: 10 }),
     words["action.pause"](),
     words["action.skipForward"]({ count: 10 }),
-    words["action.mute"](),
+    ...(mute > 0 ? [words["action.mute"]()] : []),
     ...(volume > 0 ? [words["player.volume"]()] : []),
     words["action.subtitlesAndAudio"](),
     words["action.howItPlays"](),
@@ -824,8 +826,9 @@ test.describe("on a touch screen", () => {
     });
   }
 
+  // Mute is the target, so these hold the phone sideways: upright, the row leaves the volume to the device.
   test("a touch long press names Mute without pressing it, and a short tap still presses", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 844, height: 390 });
     await page.goto(film);
     await startPlaying(page);
     // Paused, the band stays shown.
@@ -853,7 +856,7 @@ test.describe("on a touch screen", () => {
   });
 
   test("a long press the browser cancels never swallows the next key press", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 844, height: 390 });
     await page.goto(film);
     await startPlaying(page);
     await page.keyboard.press("k");
@@ -877,7 +880,7 @@ test.describe("on a touch screen", () => {
   });
 
   test("Enter while a touch is held presses, and the held touch's own release still presses nothing", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 844, height: 390 });
     await page.goto(film);
     await startPlaying(page);
     await page.keyboard.press("k");
@@ -901,7 +904,7 @@ test.describe("on a touch screen", () => {
   });
 
   test("focus leaving a held touch hides the name, and lifting the finger presses nothing", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 844, height: 390 });
     await page.goto(film);
     await startPlaying(page);
     await page.keyboard.press("k");
