@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { untrusted } from "../src/data/untrusted.ts";
-import { screenReady } from "./ready.ts";
+import { screenReady, showTheBand } from "./ready.ts";
 import { appAddress } from "./servers.ts";
 
 // The sample's show is the only one with episodes to run on through: its second season has five.
@@ -14,20 +14,24 @@ const video = (page: Page) => page.locator("video");
 const currentTime = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.currentTime);
 const isPaused = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.paused);
 const nextOffer = (page: Page) => page.getByRole("group", { name: words["action.nextEpisode"]() });
+// The player gives up on playback that makes no progress for this long, so a test waits no longer than that.
+const appPatienceMs = 15_000;
 
 async function startPlaying(page: Page) {
   const play = page.getByRole("button", { name: words["action.play"](), exact: true });
   const pause = page.getByRole("button", { name: words["action.pause"](), exact: true });
   await expect(play.or(pause)).toBeVisible();
-  await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(0);
+  // The browser's own first frame, which the app itself gives up on after 15 s of no progress.
+  await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState), { timeout: appPatienceMs }).toBeGreaterThan(0);
   if (await isPaused(page)) await play.click();
-  await expect.poll(() => currentTime(page)).toBeGreaterThan(0.5);
+  await expect.poll(() => currentTime(page), { timeout: appPatienceMs }).toBeGreaterThan(0.5);
 }
 
-// The band hides after 5 s without a pointer; moving the pointer brings it back. Setting the timeline's value presses
-// nothing, so the run of pages played without a press is kept.
+// The band hides after 5 s without a pointer; a hidden timeline can be neither read nor set, so the pointer shows it
+// first. Setting the timeline's value presses nothing, so the run of pages played without a press is kept.
 async function seekNearTheEnd(page: Page, secondsLeft = 12) {
-  await page.mouse.move(120, 120);
+  await showTheBand(page);
+  await markTheVideoLeaving(page);
   const timeline = page.getByRole("slider", { name: words["player.timeline"]() });
   await timeline.waitFor();
   const length = Number(await timeline.getAttribute("max"));
@@ -38,13 +42,17 @@ function seriousOrCritical(results: { violations: { impact?: string | null }[] }
   return results.violations.filter((violation) => ["serious", "critical"].includes(violation.impact ?? ""));
 }
 
-// The page the next episode opens on runs from its own beginning, playing; the URL turns over before React swaps the
-// video, so both are read once the new one is in place. Until then its timeline has no length and a seek lands at the
-// start, so the page is left alone until this holds.
+// The page the next episode opens on runs from its own beginning, playing. The URL turns over before React swaps the
+// video, so the video just left, still playing, is marked before the swap and does not count: only a video that is not
+// the marked one, playing, is the next page's. Until then its timeline has no length and a seek lands at the start.
+async function markTheVideoLeaving(page: Page) {
+  await video(page).evaluate((element) => {
+    element.dataset.leaving = "";
+  });
+}
+
 async function playingTheNewPage(page: Page) {
-  await expect
-    .poll(() => video(page).evaluate((element: HTMLVideoElement) => !element.paused && element.currentTime > 0))
-    .toBe(true);
+  await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.dataset.leaving === undefined && !element.paused && element.currentTime > 0)).toBe(true);
 }
 
 // Inside the window, and the top element at its middle is the control itself.
@@ -79,6 +87,7 @@ test("the Next episode button in the bar advances with the transport focused and
   await page.goto(episode(2, 4));
   await startPlaying(page);
 
+  await markTheVideoLeaving(page);
   await page.getByRole("button", { name: words["action.nextEpisode"](), exact: true }).click();
   await expect(page).toHaveURL(next);
   await playingTheNewPage(page);

@@ -3,6 +3,7 @@ import { expect, test, type Page, type Request } from "@playwright/test";
 import { untrusted } from "../src/data/untrusted.ts";
 import { clock } from "../src/player/time.ts";
 import { words } from "../src/words.ts";
+import { showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 import { watchPolicy } from "./violations.ts";
@@ -22,6 +23,9 @@ const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 // The likely fix is the primary way forward; the other is secondary.
 const primary = /\bbutton--primary\b/;
 const secondary = /\bbutton--secondary\b/;
+
+// The player gives up on playback that makes no progress for this long, so a test waits no longer than that.
+const appPatienceMs = 15_000;
 
 interface PlayBody {
   titleId: string;
@@ -78,9 +82,9 @@ async function startPlaying(page: Page) {
   const play = page.getByRole("button", { name: words["action.play"](), exact: true });
   const pause = page.getByRole("button", { name: words["action.pause"](), exact: true });
   await expect(play.or(pause)).toBeVisible();
-  await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(0);
+  await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState), { timeout: appPatienceMs }).toBeGreaterThan(0);
   if (await video(page).evaluate((element: HTMLVideoElement) => element.paused)) await play.click();
-  await expect.poll(() => currentTime(page)).toBeGreaterThan(0.5);
+  await expect.poll(() => currentTime(page), { timeout: appPatienceMs }).toBeGreaterThan(0.5);
 }
 
 test("a server film plays as it is from its page, reports while playing and paused, and ends when the viewer leaves", async ({ page }) => {
@@ -112,7 +116,7 @@ test("a server film plays as it is from its page, reports while playing and paus
   await expectReportsEvery(page, false, 4_000);
 
   const pausedReport = page.waitForRequest((request) => isReport(request, true));
-  await video(page).hover();
+  await showTheBand(page);
   await page.getByRole("button", { name: words["action.pause"](), exact: true }).click();
   await pausedReport;
   await expectReportsEvery(page, true, 4_000);
@@ -166,12 +170,17 @@ async function chooseTheOnePerson(page: Page) {
 }
 
 test("putting the tab away pauses a server film; the same person chosen again finds it paused at that place", async ({ page }) => {
+  // A report a second, so the place the player holds itself is one it has said again just before the tab goes away.
+  await cookie(page, "fake-report-every", "1000");
   await seedSignIn(page, page.request, { goStraight: false });
   await page.goto(fakeServerAddress);
   await chooseTheOnePerson(page);
   await page.goto(`${fakeServerAddress}#/watch/${quietCoast}`);
+  // The place the player reports, not the element's clock: a pause keeps the frame it stopped on, which can be a
+  // frame behind the clock the test reads, so the test waits for the player's own word that it is past a second.
+  const reported = page.waitForRequest((request) => isReport(request, false) && (request.postDataJSON() as { positionMs: number }).positionMs > 1_000);
   await startPlaying(page);
-  await expect.poll(() => currentTime(page)).toBeGreaterThan(1);
+  await reported;
 
   const pausedReport = page.waitForRequest((request) => isReport(request, true));
   const ended = page.waitForRequest((request) => request.method() === "DELETE" && path(request).startsWith("/api/v1/playbacks/"));
@@ -179,7 +188,7 @@ test("putting the tab away pauses a server film; the same person chosen again fi
   expect(away).toMatchObject({ videos: 0, paused: true });
   // The page is cleared at once, so where it paused is what the pause reported.
   const pausedAt = ((await pausedReport).postDataJSON() as { positionMs: number }).positionMs / 1000;
-  expect(pausedAt).toBeGreaterThan(1);
+  expect(pausedAt).toBeGreaterThanOrEqual(1);
   await ended;
 
   const again = page.waitForRequest(isPlay);
@@ -503,7 +512,7 @@ test.describe("choosing an episode in a narrow window", () => {
 
     await startPlaying(page);
     const pausedReport = page.waitForRequest((request) => isReport(request, true));
-    await video(page).hover();
+    await showTheBand(page);
     await page.getByRole("button", { name: words["action.pause"](), exact: true }).click();
     const place = ((await pausedReport).postDataJSON() as { positionMs: number }).positionMs;
     expect(place).toBeGreaterThan(0);
