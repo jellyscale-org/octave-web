@@ -29,6 +29,20 @@ import "./approve.css";
 
 revealKeyboardFocus();
 
+function cameFromReload(): boolean {
+  const [navigation] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+  return navigation?.type === "reload";
+}
+
+// A page left open across a new release asks for code by names the server no longer has, and the browser keeps that
+// failure until the page loads again: load it once more. A page that already came from a reload shows the failure, so
+// code truly missing never loads the page forever.
+// shortcut: a page the viewer reloaded before the release shows the failure too; keep a mark across the reload if
+// that is seen.
+window.addEventListener("vite:preloadError", () => {
+  if (!cameFromReload()) window.location.reload();
+});
+
 const container = document.getElementById("root");
 if (!container) throw new Error("index.html has no #root element");
 

@@ -131,6 +131,39 @@ test("a film whose sound the browser can't play as a file plays converted, repor
   expect(await violations()).toEqual([]);
 });
 
+test("a page opened before a new release still plays a converted film: it asks for the playlist", async ({ page }) => {
+  await cookie(page, "fake-film", "converted");
+  // The release now served has no stream player by the name the open page knows, so the server answers its page
+  // instead, as release/octave.conf does for any missing file. The page loaded afresh knows the new names.
+  let replaced = false;
+  await page.route(/\/assets\/streamEngine-[^/]+\.js$/, async (route) => {
+    if (replaced) return route.continue();
+    replaced = true;
+    await route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Octave</title>" });
+  });
+  const playlist = page.waitForRequest((request) => path(request).startsWith("/api/stream/") && path(request).endsWith(".m3u8"));
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await playlist;
+  expect(replaced).toBe(true);
+  await startPlaying(page);
+});
+
+test("a stream player missing from the release itself says the film can't play, after loading the page once more", async ({ page }) => {
+  await cookie(page, "fake-film", "converted");
+  await page.route(/\/assets\/streamEngine-[^/]+\.js$/, (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Octave</title>" }));
+  let appLoads = 0;
+  page.on("request", (request) => {
+    if (request.isNavigationRequest() && path(request) === "/") appLoads += 1;
+  });
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  // The page loads once more, then settles on the failure.
+  await expect.poll(() => appLoads).toBe(2);
+  await expect(page.getByRole("alert")).toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
+  await page.waitForTimeout(2_000);
+  expect(appLoads).toBe(2);
+});
+
 test("a converted film seeks on the film's clock, and played again starts at the viewer's place", async ({ page }) => {
   await cookie(page, "fake-film", "converted");
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
