@@ -52,6 +52,53 @@ test("Sign out, confirmed, clears the page key and shows Sign in", async ({ page
   expect(await storedKey(page)).toBeNull();
 });
 
+test("a 202 answer is not a confirmed sign-out", async ({ page }) => {
+  await page.route("**/api/v1/sign-out", (route) => route.fulfill({ status: 202, body: "" }));
+  const menu = await openMenu(page);
+  await menu.getByRole("menuitem", { name: "Sign out" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page.getByRole("dialog").getByText("Something went wrong in Octave.")).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Try again" })).toBeFocused();
+  expect(await storedKey(page)).not.toBeNull();
+  await expect(signInButton(page)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+});
+
+test("Use another server still lands on the empty address step when session storage rejects writes", async ({ page }) => {
+  const menu = await openMenu(page);
+  await page.evaluate(() => {
+    window.sessionStorage.setItem = () => {
+      throw new DOMException("Storage is full", "QuotaExceededError");
+    };
+  });
+  await menu.getByRole("menuitem", { name: "Use another server" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Where is your server?" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Server address" })).toHaveValue("");
+  expect(await storedKey(page)).toBeNull();
+});
+
+test("Who's watching Sign out unconfirmed shows Try again, and canceling it reopens the confirmation", async ({ page }) => {
+  const state = failSignOut(page);
+  await seedSignIn(page, page.request, { goStraight: false });
+  await page.goto(fakeServerAddress);
+  await page.getByRole("button", { name: "Options for this account" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  const confirm = page.getByRole("dialog");
+  await confirm.getByRole("button", { name: "Sign out", exact: true }).click();
+
+  const failed = page.getByRole("dialog");
+  await expect(failed.getByText("Something went wrong in Octave.")).toBeVisible();
+  await expect(failed.getByRole("button", { name: "Try again" })).toBeFocused();
+  expect(await storedKey(page)).not.toBeNull();
+
+  await failed.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Cancel" })).toBeFocused();
+  state.failing = false;
+  await page.getByRole("dialog").getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(signInButton(page)).toBeVisible();
+  expect(await storedKey(page)).toBeNull();
+});
+
 for (const action of ["Sign out", "Use another server"] as const) {
   test(`${action} unconfirmed keeps the sign-in and the page key, and Try again completes it`, async ({ page }) => {
     const state = failSignOut(page);

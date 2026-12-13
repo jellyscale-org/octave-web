@@ -52,23 +52,38 @@ test("ArrowDown on the focused account button opens the menu, and Escape returns
   await expect(account).toBeFocused();
 });
 
-test("at 650 wide the account popup hangs under its button, ending at its right edge", async ({ page }) => {
+test("at 650 wide the account popup is a menu: every item is reached by keyboard, and Escape dismisses it", async ({ page }) => {
   await page.setViewportSize({ width: 650, height: 800 });
   await page.goto(appAddress);
   await screenReady(page, "Home");
   const account = page.getByRole("button", { name: "Account", exact: true });
-  await account.click();
+  await account.focus();
+  await page.keyboard.press("ArrowDown");
   const menu = page.getByRole("menu", { name: "Account", exact: true });
   await expect(menu).toBeVisible();
-  const buttonBox = await account.boundingBox();
-  const menuBox = await menu.boundingBox();
-  expect(menuBox).not.toBeNull();
-  expect(buttonBox).not.toBeNull();
-  if (buttonBox && menuBox) {
-    expect(menuBox.y).toBeGreaterThanOrEqual(buttonBox.y + buttonBox.height - 2);
-    expect(Math.abs(menuBox.x + menuBox.width - (buttonBox.x + buttonBox.width))).toBeLessThanOrEqual(2);
-    expect(menuBox.y).toBeLessThan(200);
-  }
+  await expect(page.getByRole("dialog", { name: "Account", exact: true })).toHaveCount(0);
+  expect(await seriousFindings(page)).toEqual([]);
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitem", { name: "Use another server" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitem", { name: "Sign out" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(account).toBeFocused();
+});
+
+test("resizing from 650 to 390 off Home closes the account popup instead of stranding the sheet", async ({ page }) => {
+  await page.setViewportSize({ width: 650, height: 800 });
+  await page.goto(appAddress);
+  await screenReady(page, "Home");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Films" }).click();
+  await screenReady(page, "Films");
+  await page.getByRole("button", { name: "Account", exact: true }).click();
+  await expect(page.getByRole("menu", { name: "Account", exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(page.getByRole("menu", { name: "Account", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Account", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Films" })).toBeVisible();
 });
 
 test("in the sample build the Sign out confirmation closes and can be opened again", async ({ page }) => {
@@ -95,6 +110,15 @@ test("choosing Settings in the account menu opens Settings", async ({ page }) =>
   await page.getByRole("menuitem", { name: "Settings" }).click();
   await screenReady(page, "Settings");
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeFocused();
+});
+
+test("the open desktop account menu has no serious accessibility finding", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(appAddress);
+  await screenReady(page, "Home");
+  await page.getByRole("button", { name: "Account", exact: true }).click();
+  await expect(page.getByRole("menu", { name: "Account", exact: true })).toBeVisible();
+  expect(await seriousFindings(page)).toEqual([]);
 });
 
 // Under 600 px the account menu is a bottom sheet over a scrim, with a round Close.

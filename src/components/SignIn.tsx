@@ -6,6 +6,7 @@ import { unreachableWords } from "../signIn/noticeWords.ts";
 import { checkAfterRestore, hideForCache, holdRetries, signOutUnreachable, tryAgain, useSession, type SessionState } from "../signIn/session.ts";
 import { words } from "../words.ts";
 import { DeviceQuestion } from "./DeviceQuestion.tsx";
+import { Icon } from "./Icons.tsx";
 import { SignedOut } from "./SignedOut.tsx";
 import { SignOutConfirm } from "./SignOutConfirm.tsx";
 import { FaintWordmark, WholeScreenError } from "./States.tsx";
@@ -40,12 +41,18 @@ export function Frame({ children, className }: { children?: ReactNode; className
 // forward is one press away.
 function CantCheck({ session }: { session: SessionState }) {
   const button = useRef<HTMLButtonElement>(null);
+  const retrySignOutButton = useRef<HTMLButtonElement>(null);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const notice = unreachableWords(session.notice ?? { kind: "no-answer" });
 
   useLayoutEffect(() => {
     button.current?.focus({ preventScroll: true });
   }, []);
+
+  // An unconfirmed sign-out is said where it was tried, with its own Try again taking focus.
+  useEffect(() => {
+    if (session.signOutFailed) retrySignOutButton.current?.focus({ preventScroll: true });
+  }, [session.signOutFailed]);
 
   // While the viewer is deciding whether to sign out, the screen stays as it is.
   useEffect(() => {
@@ -65,9 +72,27 @@ function CantCheck({ session }: { session: SessionState }) {
             {words["action.signOut"]()}
           </button>
         </WholeScreenError>
+        {session.signOutFailed && (
+          <div className="sign-in__message" role="alert">
+            <p className="signed-out__notice-line">
+              <Icon name="alert" />
+              <span>{words["reason.octave.octave-failed.title"]()} {words["reason.octave.octave-failed.body"]()}</span>
+            </p>
+            <button className="button button--secondary" type="button" ref={retrySignOutButton} onClick={() => void signOutUnreachable()}>
+              {words["action.tryAgain"]()}
+            </button>
+          </div>
+        )}
       </main>
       {confirmingSignOut && (
-        <SignOutConfirm shared={false} onCancel={() => setConfirmingSignOut(false)} onConfirm={signOutUnreachable} />
+        <SignOutConfirm
+          shared={false}
+          onCancel={() => setConfirmingSignOut(false)}
+          onConfirm={() => {
+            setConfirmingSignOut(false);
+            void signOutUnreachable();
+          }}
+        />
       )}
     </Frame>
   );
