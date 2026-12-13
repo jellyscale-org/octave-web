@@ -361,17 +361,133 @@ for (const width of [320, 640]) {
   });
 }
 
+// Narrow, the wordmark goes, and the links, the search and the account share one row on one ground: no part carries a
+// box of its own, and the account button takes no ring until the keyboard reaches it.
 test("at 390 px the top bar is one 64 px row with every control", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(appAddress);
   await screenReady(page, "Home");
   const header = await page.locator(".header").boundingBox();
   expect(header?.height).toBe(64);
-  await expect(page.getByRole("link", { name: "Octave" })).toBeInViewport({ ratio: 1 });
+  await expect(page.locator(".header__brandwrap")).toBeHidden();
   await expect(page.getByRole("link", { name: "Home" })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("link", { name: "Films" })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("link", { name: "Shows" })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("button", { name: "Account: Robin" })).toBeInViewport({ ratio: 1 });
+  // The links and the account sit on the same line.
+  const line = await page.evaluate(() => {
+    const middleOf = (selector: string) => {
+      const box = document.querySelector(selector)?.getBoundingClientRect();
+      return box === undefined ? Number.NaN : Math.round(box.top + box.height / 2);
+    };
+    return { nav: middleOf(".header__nav"), account: middleOf(".header__account") };
+  });
+  expect(line.nav).toBe(line.account);
+  // One ground: the scrims each part carried are gone.
+  const scrims = await page.evaluate(() => {
+    const scrimOf = (selector: string) => getComputedStyle(document.querySelector(selector) as Element, "::before").display;
+    return [scrimOf(".header__nav"), scrimOf(".header__account")];
+  });
+  expect(scrims).toEqual(["none", "none"]);
+});
+
+// The account button's disc is the control tone; a border would read as focus before the keyboard ever arrives.
+test("the account button takes no ring until the keyboard reaches it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(appAddress);
+  await screenReady(page, "Home");
+  const account = page.getByRole("button", { name: "Account: Robin" });
+  const atRest = await account.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { borderColor: style.borderColor, outlineStyle: style.outlineStyle, boxShadow: style.boxShadow };
+  });
+  expect(atRest).toEqual({ borderColor: "rgba(0, 0, 0, 0)", outlineStyle: "none", boxShadow: "none" });
+
+  await page.getByRole("link", { name: "Shows" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(account).toBeFocused();
+  expect(await account.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("solid");
+});
+
+// Details stays beside Resume and never drops to a line of its own; it is named for the screen reader, in a tooltip for
+// the pointer and the keyboard.
+for (const width of [320, 390, 412]) {
+  test(`at ${width} px Details is a named round button on Resume's line`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 780 });
+    await page.goto(appAddress);
+    await screenReady(page, "Home");
+    const resume = page.getByRole("button", { name: /^Resume Saltmarsh Radio/ });
+    const details = page.getByRole("link", { name: "Details", exact: true });
+    await expect(details).toBeVisible();
+    const resumeBox = await resume.boundingBox();
+    const detailsBox = await details.boundingBox();
+    if (!resumeBox || !detailsBox) throw new Error("no Resume or Details to measure");
+    expect(Math.round(detailsBox.width)).toBe(44);
+    expect(Math.round(detailsBox.height)).toBe(44);
+    expect(detailsBox.x).toBeGreaterThanOrEqual(resumeBox.x + resumeBox.width);
+    const resumeMiddle = resumeBox.y + resumeBox.height / 2;
+    const detailsMiddle = detailsBox.y + detailsBox.height / 2;
+    expect(Math.abs(resumeMiddle - detailsMiddle)).toBeLessThanOrEqual(2);
+
+    await details.hover();
+    await expect(page.getByText("Details", { exact: true })).toBeVisible();
+    await page.getByRole("main").focus();
+    await page.keyboard.press("Tab");
+    await expect(resume).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(details).toBeFocused();
+    await expect(page.getByText("Details", { exact: true })).toBeVisible();
+  });
+}
+
+// The bar holds one row from the smallest phone to a wide window, with the wordmark only where there is room for it.
+test("the top bar keeps one row from 320 px to 1440 px on Home, Films and Shows", async ({ page }) => {
+  for (const width of [320, 360, 390, 412, 480, 599, 600, 700, 720, 900, 1200, 1440]) {
+    for (const route of ["", "#/films", "#/shows"]) {
+      await page.setViewportSize({ width, height: 780 });
+      await page.goto(`${appAddress}${route}`);
+      await screenReady(page);
+      const bar = await page.evaluate(() => {
+        const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
+        const header = box(".header");
+        const nav = box(".header__nav");
+        const account = box(".header__account");
+        const brand = box(".header__brandwrap");
+        return {
+          height: header?.height ?? 0,
+          navHeight: nav?.height ?? 0,
+          navMiddle: nav === undefined ? Number.NaN : Math.round(nav.top + nav.height / 2),
+          accountMiddle: account === undefined ? Number.NaN : Math.round(account.top + account.height / 2),
+          brandWidth: brand?.width ?? 0,
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      });
+      const where = `${width} px at ${route || "/"}`;
+      expect(bar.overflow, where).toBeLessThanOrEqual(0);
+      expect(bar.height, where).toBeLessThanOrEqual(64);
+      expect(bar.navHeight, where).toBeLessThanOrEqual(48);
+      expect(bar.navMiddle, where).toBe(bar.accountMiddle);
+      expect(Math.round(bar.brandWidth), where).toBe(width < 600 ? 0 : 122);
+    }
+  }
+});
+
+// The search screen's field takes a row of its own where the links leave no room for it.
+test("the search field keeps a row of its own on a narrow window", async ({ page }) => {
+  for (const width of [320, 390, 412]) {
+    await page.setViewportSize({ width, height: 780 });
+    await page.goto(`${appAddress}#/search`);
+    await screenReady(page, "Search");
+    const field = page.getByRole("search");
+    const nav = page.locator(".header__nav");
+    const fieldBox = await field.boundingBox();
+    const navBox = await nav.boundingBox();
+    if (!fieldBox || !navBox) throw new Error("no field or links to measure");
+    expect(fieldBox.y).toBeGreaterThanOrEqual(navBox.y + navBox.height);
+    expect(navBox.height).toBeLessThanOrEqual(48);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  }
 });
 
 test("with reduced motion a row jumps instead of sliding", async ({ page }) => {
