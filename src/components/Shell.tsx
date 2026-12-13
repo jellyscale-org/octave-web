@@ -204,7 +204,7 @@ export function Shell({ children, mainRef }: ShellProps) {
           {/* Under 600 px the account is in Home's corner only. */}
           {(!tabBar || homeCurrent) && account && <AccountButton account={account} />}
           {(!tabBar || homeCurrent) && !account && (
-            <Link className="icon-button header__account" to="/settings/keyboard" aria-label={words["nav.account"]()} title={words["nav.account"]()}>
+            <Link className="icon-button header__account" to="/settings" aria-label={words["nav.account"]()} title={words["nav.account"]()}>
               <Icon name="account" />
             </Link>
           )}

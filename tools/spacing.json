@@ -40,12 +40,6 @@
       "reason": "Drawn shape: the switch's track, so the switch grows with its word at larger text."
     },
     {
-      "path": "src/settings.css",
-      "property": "padding-inline",
-      "value": "var(--sys-space-m) calc(var(--sys-space-m) + max(var(--sys-size-icon), 1.15em))",
-      "reason": "Room for the select's chevron, which is sized with its word."
-    },
-    {
       "path": "src/picture.css",
       "property": "padding",
       "value": "10%",

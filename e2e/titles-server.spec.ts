@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { signInButton, recordRequests, seedSignIn } from "./signIn.ts";
+import { choose, putTabAway } from "./who.ts";
 
 // A release build signed in to the local fake of jellyscale, which answers getTitle with the contract's examples
 // and invented titles for what the examples don't show: several versions, versions not ready, episodes spanning
@@ -254,15 +255,17 @@ test("a title opened again shows at once, and asks for itself again", async ({ p
 });
 
 test("a title kept for one viewer never shows at once once who is watching changes", async ({ page }) => {
-  await openSignedIn(page, `${fakeServerAddress}#/films`);
+  await seedSignIn(page, page.request, { goStraight: false });
+  await page.goto(`${fakeServerAddress}#/films`);
+  await choose(page, "This account");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Films" }).click();
   await page.getByRole("link", { name: "12 Rooms, 2004, no picture", exact: true }).click();
   const heading = page.getByRole("heading", { level: 1, name: "12 Rooms" });
   await expect(heading).toBeFocused();
   // Under 600 px the account is in Home's corner.
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }).click();
-  // Watching with others is chosen on the question, reached by asking each time in Settings.
-  await page.goto(`${fakeServerAddress}#/settings/account`);
-  await page.getByRole("radio", { name: "Ask each time" }).click();
+  // Watching with others is chosen on the question, reached by putting the tab away.
+  await putTabAway(page);
   await page.getByRole("button", { name: "Options for this account" }).click();
   await page.getByRole("menuitem", { name: /^Watch with others/ }).click();
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Films" }).click();

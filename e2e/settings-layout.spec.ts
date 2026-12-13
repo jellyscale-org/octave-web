@@ -6,17 +6,15 @@ import { watchPolicy } from "./violations.ts";
 
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-for (const group of ["keyboard", "playback"]) {
-  test(`${group} Settings have no serious accessibility finding`, async ({ page }) => {
-    const violations = await watchPolicy(page);
-    await page.goto(`${appAddress}#/settings/${group}`, { waitUntil: "networkidle" });
-    await screenReady(page, "Settings");
-    const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
-    const serious = results.violations.filter(({ impact }) => impact === "serious" || impact === "critical");
-    expect(serious).toEqual([]);
-    expect(await violations()).toEqual([]);
-  });
-}
+test("Settings has no serious accessibility finding and keeps to the policy", async ({ page }) => {
+  const violations = await watchPolicy(page);
+  await page.goto(`${appAddress}#/settings`, { waitUntil: "networkidle" });
+  await screenReady(page, "Settings");
+  const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+  const serious = results.violations.filter(({ impact }) => impact === "serious" || impact === "critical");
+  expect(serious).toEqual([]);
+  expect(await violations()).toEqual([]);
+});
 
 async function expectFocusedInView(page: Page) {
   const focused = page.locator(":focus");
@@ -35,16 +33,20 @@ for (const size of [
 ]) {
   test(`at ${size.width} wide the keyboard alone changes every setting`, async ({ page }) => {
     await page.setViewportSize(size);
-    await page.goto(`${appAddress}#/settings/keyboard`);
+    await page.goto(`${appAddress}#/settings`);
     await screenReady(page, "Settings");
     await page.getByRole("heading", { level: 1, name: "Settings" }).focus();
 
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("link", { name: "Keyboard", exact: true })).toBeFocused();
+    const tenSeconds = page.getByRole("radio", { name: "10 seconds" });
+    await expect(tenSeconds).toBeFocused();
+    await expect(tenSeconds).toBeChecked();
     await expectFocusedInView(page);
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    await expect(page.getByRole("link", { name: "Account", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("radio", { name: "30 seconds" })).toBeChecked();
+    await page.keyboard.press("ArrowUp");
+    await expect(tenSeconds).toBeChecked();
+
     await page.keyboard.press("Tab");
     const singleKeys = page.getByRole("switch", { name: "Single-key shortcuts" });
     await expect(singleKeys).toBeFocused();
@@ -56,55 +58,21 @@ for (const size of [
     await expect(singleKeys).toBeChecked();
 
     await page.keyboard.press("Tab");
+    const licenses = page.getByText("Licenses", { exact: true });
+    await expect(licenses).toBeFocused();
     await expectFocusedInView(page);
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("definition").filter({ hasText: "This list" })).toBeVisible();
+    await expect(page.getByText(/React Aria Components — Apache License 2.0/)).toBeVisible();
 
-    await page.getByRole("link", { name: "Playback", exact: true }).focus();
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeFocused();
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    const autoplay = page.getByRole("switch", { name: "Autoplay next episode" });
-    await expect(autoplay).toBeFocused();
-    await expectFocusedInView(page);
-    await page.keyboard.press("Space");
-    await expect(autoplay).not.toBeChecked();
-    await page.keyboard.press("Tab");
-    const skipStep = page.getByLabel("Skip back and forward by");
-    await expect(skipStep).toBeFocused();
-    await expectFocusedInView(page);
-    await page.keyboard.press("ArrowDown");
-    await expect(skipStep).toHaveValue("30");
-
-    // Who's watching?: going straight asks first, with Cancel focused and in view.
-    await page.getByRole("link", { name: "Account", exact: true }).focus();
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeFocused();
-    for (let step = 0; step < 4; step += 1) await page.keyboard.press("Tab");
-    const goStraight = page.getByRole("radio", { name: /^Go straight to .*Robin.*’s library$/ });
-    await expect(goStraight).toBeFocused();
-    await expect(goStraight).toBeChecked();
-    await expectFocusedInView(page);
-    await page.keyboard.press("ArrowUp");
-    await expect(page.getByRole("heading", { level: 1, name: "Who’s watching?" })).toBeFocused();
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Enter");
-    // The same person returns to the page they were on.
-    await screenReady(page, "Settings");
-    const ask = page.getByRole("radio", { name: "Ask each time" });
-    await ask.focus();
-    await page.keyboard.press("ArrowDown");
-    const cancel = page.getByRole("dialog").getByRole("button", { name: "Cancel" });
-    await expect(cancel).toBeFocused();
-    await expectFocusedInView(page);
     await page.keyboard.press("Tab");
     await expectFocusedInView(page);
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(ask).toBeChecked();
+    await page.keyboard.press("Tab");
+    const copy = page.getByRole("button", { name: "Copy details for support" });
+    await expect(copy).toBeFocused();
+    await expectFocusedInView(page);
+    await expect(page.getByText("Version", { exact: true })).toBeVisible();
+    await expect(page.getByText("Server", { exact: true })).toBeVisible();
+    await expect(page.getByText("Contract", { exact: true })).toBeVisible();
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
@@ -113,9 +81,10 @@ for (const size of [
 
 test("narrow Settings keep controls reachable without sideways scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto(`${appAddress}#/settings/keyboard`);
+  await page.goto(`${appAddress}#/settings`);
   await expect(page.getByRole("switch", { name: "Single-key shortcuts" })).toBeVisible();
-  await page.getByText("Every shortcut", { exact: true }).click();
+  await page.getByText("Licenses", { exact: true }).click();
+  await expect(page.getByText(/hls\.js — Apache License 2.0/)).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

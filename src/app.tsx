@@ -28,7 +28,7 @@ function Screens() {
         <Route path="/films" element={<Browse key="films" kind="films" />} />
         <Route path="/shows" element={<Browse key="shows" kind="shows" />} />
         <Route path="/search" element={<Search />} />
-        <Route path="/settings/:group?" element={<Settings />} />
+        <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Shell>

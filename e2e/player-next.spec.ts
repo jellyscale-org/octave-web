@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { untrusted } from "../src/data/untrusted.ts";
-import { screenReady, showTheBand } from "./ready.ts";
+import { showTheBand } from "./ready.ts";
 import { appAddress } from "./servers.ts";
 
 // The sample's show is the only one with episodes to run on through: its second season has five.
@@ -190,20 +190,6 @@ test("Escape stops the offer as soon as it opens, before it hides the band", asy
   await page.waitForTimeout(3000);
   await expect(offer).toBeHidden();
   await expect(page).toHaveURL(episode(2, 4));
-});
-
-test("with Autoplay next episode off the next episode is not offered", async ({ page }) => {
-  await page.goto(`${appAddress}#/settings/playback`);
-  await screenReady(page);
-  const autoplay = page.getByRole("switch", { name: words["settings.autoplay"]() });
-  await autoplay.click();
-  await expect(autoplay).not.toBeChecked();
-
-  await page.goto(episode(2, 4));
-  await startPlaying(page);
-  await seekNearTheEnd(page);
-  await expect(page.getByText(words["format.episodeLong"]({ season: 2, episode: 4, title: "Storm Signal" }), { exact: true })).toBeVisible();
-  await expect(nextOffer(page)).toHaveCount(0);
 });
 
 test("Still watching? asks before a fourth episode starts, and Play takes the one it names", async ({ page }) => {

@@ -1016,7 +1016,7 @@ test("tooltips and the time pointed at on the timeline stay inside a narrow wind
 });
 
 test("switching single-key shortcuts off in Settings turns off the player's letter keys and stays off", async ({ page }) => {
-  await page.goto(`${appAddress}#/settings/keyboard`);
+  await page.goto(`${appAddress}#/settings`);
   await screenReady(page);
   const singleKeys = page.getByRole("switch", { name: "Single-key shortcuts" });
   await singleKeys.click();
@@ -1039,9 +1039,9 @@ test("switching single-key shortcuts off in Settings turns off the player's lett
 });
 
 test("the skip step chosen in Settings moves the keys and buttons and names them", async ({ page }) => {
-  await page.goto(`${appAddress}#/settings/playback`);
+  await page.goto(`${appAddress}#/settings`);
   await screenReady(page);
-  await page.getByLabel(words["settings.skipStep"]()).selectOption("5");
+  await page.getByRole("radio", { name: "5 seconds" }).click();
 
   await page.goto(film);
   await startPlaying(page);

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { screenReady } from "./ready.ts";
 import { appAddress, emptyBrowser } from "./servers.ts";
-import { choose, openAccountMenu, putTabAway, question, recordScreens, robinsHistory, seenScreens, watchWithOthersFromQuestion } from "./who.ts";
+import { choose, putTabAway, question, recordScreens, robinsHistory, seenScreens, watchWithOthersFromQuestion } from "./who.ts";
 
 // A browser nobody has answered for is shared: it asks who's watching each time.
 test.use({ storageState: emptyBrowser });
@@ -214,7 +214,7 @@ test("a name's menu opens from Options, right-click and the menu key, and openin
   await expect(page.getByRole("link", { name: /^Paper Lanterns/ })).toBeVisible();
 });
 
-test("going straight asks first, keeps only the id, and never asks again until asked to", async ({ page }) => {
+test("going straight asks first, keeps only the id, and never asks again on reload", async ({ page }) => {
   await page.goto(appAddress);
   const options = page.getByRole("button", { name: "Options for Robin" });
   await options.click();
@@ -243,15 +243,6 @@ test("going straight asks first, keeps only the id, and never asks again until a
   await expect(page.getByText(/^Octave opened straight/)).toHaveCount(0);
   const away = await putTabAway(page);
   expect(away.heading).not.toBe("Who’s watching?");
-
-  await page.getByRole("button", { name: "Account", exact: true }).click();
-  await page.getByRole("menuitem", { name: /^Settings/ }).click();
-  await page.getByRole("link", { name: "Account", exact: true }).click();
-  await page.getByRole("radio", { name: "Ask each time" }).click();
-  await expect(question(page)).toBeFocused();
-  await expect(page.getByRole("status").filter({ hasText: "Octave will ask who’s watching each time it opens here." })).toBeVisible();
-  await page.reload();
-  await expect(question(page)).toBeVisible();
 });
 
 test("after 30 minutes without a press, Still here? warns first, and the press that answers does nothing else", async ({ page }) => {
@@ -274,47 +265,6 @@ test("after 30 minutes without a press, Still here? warns first, and the press t
   await expect(question(page)).toBeFocused();
   await choose(page, "Robin");
   await screenReady(page, "Home");
-});
-
-test("Settings changes whether this browser asks: going straight asks first, asking acts at once", async ({ page }) => {
-  await page.goto(`${appAddress}#/settings/account`);
-  await choose(page, "Robin");
-  await screenReady(page, "Home");
-  const menu = await openAccountMenu(page);
-  await menu.getByRole("menuitem", { name: /^Settings/ }).click();
-  await page.getByRole("link", { name: "Account", exact: true }).click();
-  const ask = page.getByRole("radio", { name: "Ask each time" });
-  const straight = page.getByRole("radio", { name: /^Go straight to .*Robin.*’s library$/ });
-  await expect(ask).toBeChecked();
-
-  await straight.click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  await expect(dialog).toHaveCount(0);
-  await expect(ask).toBeChecked();
-
-  await straight.click();
-  await dialog.getByRole("button", { name: /^Go straight/ }).click();
-  await expect(straight).toBeChecked();
-  await expect(page.getByRole("status").filter({ hasText: /^Octave will open straight to .*Robin.*’s library here\.$/ })).toBeVisible();
-
-  await ask.click();
-  await expect(question(page)).toBeFocused();
-  await choose(page, "Robin");
-  await expect(page).toHaveURL(`${appAddress}#/settings/account`);
-  await expect(ask).toBeChecked();
-});
-
-test("with several people signed in, Settings says the browser always asks and offers nothing to change", async ({ page }) => {
-  await page.goto(`${appAddress}?people=3`);
-  await choose(page, "Sam");
-  await page.getByRole("button", { name: "Account", exact: true }).click();
-  await page.getByRole("menuitem", { name: /^Settings/ }).click();
-  await page.getByRole("link", { name: "Account", exact: true }).click();
-  await expect(page.getByText("More than one person is signed in here, so Octave always asks.")).toBeVisible();
-  await expect(page.getByRole("radio")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: playLead })).toHaveCount(0);
 });
 
 test("an address typed after another, with no press between, isn't drawn after a switch", async ({ page }) => {

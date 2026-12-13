@@ -118,7 +118,7 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
   // On touch a tap shows or hides the band; with a mouse a click plays or pauses.
   const pointer = useRef("mouse");
   const navigate = useNavigate();
-  const { singleKeys, skipStep, autoplay } = useViewer().preferences;
+  const { singleKeys, skipStep } = useViewer().preferences;
   useEffect(() => {
     if (!video) return;
     return watchFirstFrame(video);
@@ -132,7 +132,8 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
   // A failure takes the controls away, and an open menu with them: Try again starts with none open.
   if (engine.failed && menu !== undefined) setMenu(undefined);
   // jellyscale marks no credits for the web yet, so the end stands in for them.
-  const atCredits = next !== undefined && autoplay && state.duration > 0 && state.time >= state.duration - opensBeforeEndSeconds;
+  // The countdown is fixed in this release: the next episode is offered at the credits, with no setting.
+  const atCredits = next !== undefined && state.duration > 0 && state.time >= state.duration - opensBeforeEndSeconds;
   const counting = atCredits && !countdownStopped && !asking;
   const left = counting ? countdownLeft(state.time, state.duration) : undefined;
   const band = useBand(state.paused || menu !== undefined || bandHeld || counting || asking);

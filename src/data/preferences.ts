@@ -6,7 +6,6 @@ export type FilterId = (typeof filterIds)[number];
 
 export interface Preferences {
   singleKeys: boolean;
-  autoplay: boolean;
   skipStep: SkipStep;
   filmsSort: SortId;
   showsSort: SortId;
@@ -24,7 +23,6 @@ export interface Preferences {
 
 export const defaultPreferences: Readonly<Preferences> = {
   singleKeys: true,
-  autoplay: true,
   skipStep: 10,
   filmsSort: "titleAsc",
   showsSort: "titleAsc",
@@ -82,7 +80,6 @@ export function loadPreferences(): Preferences {
     const stored = parsed as Record<string, unknown>;
     return {
       singleKeys: booleanOr(stored["singleKeys"], defaultPreferences.singleKeys),
-      autoplay: booleanOr(stored["autoplay"], defaultPreferences.autoplay),
       skipStep: skipSteps.includes(stored["skipStep"]) ? stored["skipStep"] as SkipStep : defaultPreferences.skipStep,
       filmsSort: sortOr(stored["filmsSort"], defaultPreferences.filmsSort),
       showsSort: sortOr(stored["showsSort"], defaultPreferences.showsSort),
@@ -100,7 +97,6 @@ export function loadPreferences(): Preferences {
 
 function isValid(preferences: Readonly<Preferences>): boolean {
   return typeof preferences.singleKeys === "boolean"
-    && typeof preferences.autoplay === "boolean"
     && skipSteps.includes(preferences.skipStep)
     && sortIds.includes(preferences.filmsSort)
     && sortIds.includes(preferences.showsSort)
@@ -115,7 +111,6 @@ export function savePreferences(preferences: Readonly<Preferences>): boolean {
   if (!isValid(preferences)) return false;
   const fixed: Preferences = {
     singleKeys: preferences.singleKeys,
-    autoplay: preferences.autoplay,
     skipStep: preferences.skipStep,
     filmsSort: preferences.filmsSort,
     showsSort: preferences.showsSort,

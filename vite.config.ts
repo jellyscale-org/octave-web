@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { breakpointConditions } from "./breakpoints.ts";
+import pkg from "./package.json" with { type: "json" };
 import { contentSecurityPolicy } from "./security-policy.ts";
 
 // A sample build serves the generated test films from its own folder; a release build has none.
@@ -39,6 +40,9 @@ function withoutSampleArt(): Plugin {
 export default defineConfig({
   // Relative asset addresses: one build serves "/" or a prefix.
   base: "./",
+  define: {
+    __OCTAVE_VERSION__: JSON.stringify(pkg.version),
+  },
   plugins: [react(), breakpointConditions(), testFilms(), withoutSampleArt()],
   build: {
     // The sample module is invented data: a release build must not carry it.
