@@ -158,6 +158,24 @@ test("the first playing report goes as the picture moves, once the O has opened 
   expect(playing[0]?.positionMs ?? Infinity).toBeLessThan(1_000);
 });
 
+test("a start whose first frame never comes ends its playback with the player's words, and reports no more", async ({ page }) => {
+  test.setTimeout(60_000);
+  await cookie(page, "fake-report-every", "1000");
+  await cookie(page, "fake-silence", "60000");
+  await page.route("**/api/stream/**", () => undefined);
+  // The server's calls for this playback in the order the page made them.
+  const calls: string[] = [];
+  page.on("request", (request) => {
+    if (isReport(request, true) || isReport(request, false)) calls.push("report");
+    if (request.method() === "DELETE" && path(request).startsWith("/api/v1/playbacks/")) calls.push("end");
+  });
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await expect(page.getByRole("alert")).toBeVisible({ timeout: appPatienceMs + 10_000 });
+  await expect.poll(() => calls.includes("end")).toBe(true);
+  await page.waitForTimeout(3_000);
+  expect(calls.slice(calls.indexOf("end") + 1)).toEqual([]);
+});
+
 test("a version chosen on the page is the one asked for", async ({ page }) => {
   await openSignedIn(page, `${fakeServerAddress}#/title/film-rooms`);
   await page.getByRole("button", { name: "More", exact: true }).click();

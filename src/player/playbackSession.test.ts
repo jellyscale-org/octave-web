@@ -630,3 +630,45 @@ test("a report the server never answers leaves every gap inside the 45 s gate, o
     session.close();
   }
 }));
+
+// A browser that loads nothing until play(), as an iPhone may: the play comes before any picture.
+test("a play before the picture is in says paused until the picture moves, then playing", withTimers(async () => {
+  const { server, reports } = fakeServer();
+  const video = new FakeVideo();
+  video.paused = true;
+  video.readyState = 0;
+  const session = createSession({ titleId: "film" }, server, () => undefined, [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+
+  video.paused = false;
+  video.dispatchEvent(new Event("play"));
+  await settle();
+  // Still no picture at the next tick, many seconds on.
+  await passSeconds(10);
+  assert.ok(reports.length >= 2);
+  assert.ok(reports.every((sent) => sent.report.paused));
+
+  video.readyState = 4;
+  video.dispatchEvent(new Event("playing"));
+  await settle();
+  assert.equal(reports.at(-1)?.report.paused, false);
+  session.close();
+}));
+
+test("a play with the picture already in says playing at once", withTimers(async () => {
+  const { server, reports } = fakeServer();
+  const video = new FakeVideo();
+  video.paused = true;
+  const session = createSession({ titleId: "film" }, server, () => undefined, [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+
+  video.paused = false;
+  video.dispatchEvent(new Event("play"));
+  await settle();
+  assert.deepEqual(reports.map((sent) => sent.report.paused), [false]);
+  session.close();
+}));

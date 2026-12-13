@@ -21,6 +21,7 @@ import { watchFirstFrame } from "./playMarks.ts";
 import { useVideoState } from "./useVideoState.ts";
 import { useWatchdog } from "./useWatchdog.ts";
 import { Loader } from "./Loader.tsx";
+import { placeLoader } from "./placeLoader.ts";
 import { useOpening, type OpeningPhase } from "./useOpening.ts";
 import type { Opening } from "./opening.ts";
 import { words } from "../words.ts";
@@ -97,35 +98,6 @@ function usePanelSize(panel: HTMLElement | null, container: HTMLElement | null, 
   }, [panel, container, video]);
 }
 
-// Under 320 px tall the loader shrinks between the bands from its 80 px, to no less than 40, with 8 above and below.
-const loaderMost = 80;
-const loaderSmallest = 40;
-const loaderClear = 8;
-// The O's height in its own units, and the size below which its hairlines thicken to stay 1 px (brand.md).
-const oUnits = 736;
-const thickensBelow = 74;
-
-function loaderHairline(size: number): number {
-  return size < thickensBelow ? oUnits / size - 10 : 0;
-}
-
-// Under 320 px tall the loader stands in the clear middle between the bands. Where even its least won't fit there, it
-// may take the episode line's place too, which gives way while it shows; hidden, the line keeps its room, so the
-// choice never flips back.
-function placeLoader(container: HTMLElement, top: HTMLElement, panel: HTMLElement) {
-  const frame = container.getBoundingClientRect();
-  const floor = panel.getBoundingClientRect().top - frame.top;
-  const title = top.querySelector("h1");
-  const tight = title !== null && floor - (top.getBoundingClientRect().bottom - frame.top) < loaderSmallest + loaderClear * 2;
-  container.toggleAttribute("data-loader-tight", tight);
-  const ceiling = (tight ? title : top).getBoundingClientRect().bottom - frame.top;
-  const size = Math.min(loaderMost, Math.max(loaderSmallest, floor - ceiling - loaderClear * 2));
-  container.style.setProperty("--loader-top", `${ceiling}px`);
-  container.style.setProperty("--loader-foot", `${frame.height - floor}px`);
-  container.style.setProperty("--loader-short-size", `${size}px`);
-  container.style.setProperty("--loader-short-hairline", String(loaderHairline(size)));
-}
-
 // The black above and below the picture, which fits the window's width or height whole; none until its size is known.
 function pictureMargin(container: HTMLElement, video: HTMLVideoElement): number {
   if (!video.videoWidth || !video.videoHeight) return container.clientHeight / 2;
@@ -154,6 +126,8 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
   const [asking, setAsking] = useState(false);
   // The countdown took this page there: it says which episode now plays, and the keyboard goes to the transport.
   const [arrived, setArrived] = useState(false);
+  // The status region is put in empty and given its words after, so screen readers announce them.
+  const [canSay, setCanSay] = useState(false);
   const arriving = useRef(false);
   const lastSubtitle = useRef<string | undefined>(undefined);
   const pause = useRef<HTMLButtonElement>(null);
@@ -179,7 +153,10 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
   });
   const step = engine.failed ? undefined : stepOf(opening);
   const starting = step !== undefined;
-  const buffering = useWatchdog(engine.failed ? null : video, engine.fail, opening === "waiting");
+  // A start that waits paused, where Who's watching? left it, keeps its Play and waits as long as the viewer does; only
+  // a start waiting to play gives up on a first frame that never comes.
+  const pausedStart = source.start?.paused === true;
+  const buffering = useWatchdog(engine.failed ? null : video, engine.fail, opening === "waiting" && !pausedStart);
   // A failure takes the controls away, and an open menu with them: Try again starts with none open.
   if (engine.failed && menu !== undefined) setMenu(undefined);
   // jellyscale marks no credits for the web yet, so the end stands in for them.
@@ -187,8 +164,9 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
   const atCredits = next !== undefined && state.duration > 0 && state.time >= state.duration - opensBeforeEndSeconds;
   const counting = atCredits && !countdownStopped && !asking;
   const left = counting ? countdownLeft(state.time, state.duration) : undefined;
-  // The bar stays hidden as the film starts: paused only while it waits to open doesn't hold it.
-  const band = useBand((state.paused && !starting) || menu !== undefined || bandHeld || counting || asking);
+  // The bar stays hidden as the film starts: paused only while it waits to open doesn't hold it, unless the start
+  // itself waits paused.
+  const band = useBand((state.paused && (!starting || pausedStart)) || menu !== undefined || bandHeld || counting || asking);
   usePanelSize(panelBox, container, video);
 
   // The wait clears the bar from the picture, even with the pointer resting on it. An open menu, or a control the
@@ -241,6 +219,8 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
   }, [playingSubtitle]);
 
   useEffect(() => onVideo?.(video), [video, onVideo]);
+
+  useEffect(() => setCanSay(true), []);
 
   // The question is coming back: pause first, as any pause does, and keep the place for this person.
   useEffect(() => {
@@ -340,7 +320,7 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
       />
       {/* Always there, so the wait is announced as it starts. */}
       <span className="visually-hidden" role="status">
-        {!engine.failed && (opening === "waiting" || (buffering && !starting)) ? words["player.loading"]() : ""}
+        {canSay && !engine.failed && (opening === "waiting" || (buffering && !starting)) ? words["player.loading"]() : ""}
       </span>
       {step && <Loader step={step} />}
       {!starting && buffering && !engine.failed && <Loader step="mid" />}

@@ -420,7 +420,7 @@
 /* ---------- Waiting for the picture ---------- */
 
 /* Under 320 px tall the loader stands centered in the clear middle between the bands (from the title's foot where the
-   episode line gives way), at least 8 px from each, and shrinks to fit, to no less than 40 px (Player.tsx sets its
+   episode line gives way), at least 8 px from each, and shrinks to fit, to no less than 40 px (placeLoader.ts sets its
    size and hairline). The bands' sizes hold whether they show or not, so it never moves. */
 @media (height < 320px) {
   .player .loader {
