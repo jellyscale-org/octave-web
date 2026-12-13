@@ -48,15 +48,15 @@ function useEndsAt(duration: number, time: number): string | undefined {
 
 // Under 500 px tall (a phone held sideways) the controls take two thin bands and leave the middle of the picture clear.
 // A phone or tablet held upright, where the browser refused the landscape lock, keeps the same top band and one-line
-// timeline on plain black. Short comes first: an upright phone at 200% zoom is under 500 px tall.
+// timeline on plain black, however short the window: the thin bands are for a window held sideways.
 const shortQuery = `(max-height: ${breakpoints["ref.breakpoint.height.player-short-max"]})`;
 const uprightQuery = `(orientation: portrait) and ${touchScreen}`;
 
 type Layout = "bar" | "short" | "upright";
 
 function currentLayout(): Layout {
-  if (window.matchMedia(shortQuery).matches) return "short";
   if (window.matchMedia(uprightQuery).matches) return "upright";
+  if (window.matchMedia(shortQuery).matches) return "short";
   return "bar";
 }
 
