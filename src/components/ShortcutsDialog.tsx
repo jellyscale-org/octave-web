@@ -1,5 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from "react";
-import { Link } from "react-router";
+import { Link, useMatch } from "react-router";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
 
@@ -53,6 +53,8 @@ interface ShortcutsDialogProps {
 export function ShortcutsDialog({ singleKeysOn, skipSeconds, onClose }: ShortcutsDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
+  // Settings takes the player's place in history, so Back from Settings returns to where the player was opened.
+  const fromPlayer = useMatch("/watch/:titleId") !== null;
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -134,7 +136,7 @@ export function ShortcutsDialog({ singleKeysOn, skipSeconds, onClose }: Shortcut
         </div>
       ))}
       <p className="shortcuts-dialog__foot">
-        {words["shortcut.singleKeyNoteLead"]()} <Link to="/settings" onClick={close}>{words["nav.settings"]()}</Link>.
+        {words["shortcut.singleKeyNoteLead"]()} <Link to="/settings" replace={fromPlayer} onClick={close}>{words["nav.settings"]()}</Link>.
       </p>
     </dialog>
   );

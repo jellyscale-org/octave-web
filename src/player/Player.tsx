@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
+import { useGoBack } from "../components/goBack.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { beforeAsk, forgetPlayerStart, notePlayerTime } from "../data/who.ts";
 import { opened, pressed, startedByItself, startsByItself, tookNextEpisode } from "./autoPlay.ts";
@@ -134,6 +135,7 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
   // On touch a tap shows or hides the band; with a mouse a click plays or pauses.
   const pointer = useRef("mouse");
   const navigate = useNavigate();
+  const goBack = useGoBack(back.to);
   const { singleKeys, skipStep } = useViewer().preferences;
   useEffect(() => {
     if (!video) return;
@@ -206,10 +208,11 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
     pause.current?.focus();
   }
 
-  // The episode's own end: with the offer on, the next one plays as its zero says; else back to the title.
+  // The episode's own end: with the offer on, the next one plays as its zero says; else the player closes, back to
+  // where it was opened.
   function atTheEnd() {
     if (counting) return startNext();
-    navigate(back.to, { replace: true });
+    goBack();
   }
 
   // The subtitle that last played, never one that didn't load, for C to turn back on.

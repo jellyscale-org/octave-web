@@ -1,6 +1,7 @@
 import { lazy, Suspense, useRef } from "react";
-import { HashRouter, Navigate, Route, Routes, useMatch } from "react-router";
+import { HashRouter, Navigate, Route, Routes, useMatch, useNavigationType, useParams } from "react-router";
 import { ViewerProvider } from "./data/viewer.tsx";
+import { returnedTo } from "./components/goBack.ts";
 import { Shell } from "./components/Shell.tsx";
 import { SignInGate } from "./components/SignIn.tsx";
 import { WhoGate } from "./components/WhoGate.tsx";
@@ -16,6 +17,14 @@ import { TitlePage } from "./pages/TitlePage.tsx";
 // Player code, hls.js included, loads only when a title is opened.
 const PlayerPage = lazy(() => import("./player/PlayerPage.tsx"));
 
+// Back and Forward never land in a film: a player left behind opens its title's page instead, ready to play.
+function PlayerRoute() {
+  const { titleId = "" } = useParams();
+  const left = useNavigationType() === "POP" && returnedTo();
+  if (left) return <Navigate to={`/title/${titleId}`} replace />;
+  return <Suspense><PlayerPage /></Suspense>;
+}
+
 function Screens() {
   const main = useRef<HTMLElement>(null);
   return (
@@ -24,7 +33,7 @@ function Screens() {
         <Route path="/" element={<Home />} />
         <Route path="/title/:titleId" element={<TitlePage />} />
         <Route path="/title/:titleId/season/:seasonId" element={<TitlePage />} />
-        <Route path="/watch/:titleId" element={<Suspense><PlayerPage /></Suspense>} />
+        <Route path="/watch/:titleId" element={<PlayerRoute />} />
         <Route path="/films" element={<Browse key="films" kind="films" />} />
         <Route path="/shows" element={<Browse key="shows" kind="shows" />} />
         <Route path="/search" element={<Search />} />

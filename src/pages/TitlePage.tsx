@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { useFocusOnNavigate } from "../components/focus.ts";
+import { useGoBack } from "../components/goBack.ts";
 import { refusalWords } from "../components/ListStates.tsx";
 import { FaintWordmark, WholeScreenError } from "../components/States.tsx";
 import { TitleColor } from "../components/useTitleColor.ts";
@@ -87,8 +88,7 @@ interface TitleProblemProps {
 // what failed and why, then Try again where trying again can help, and Back.
 function TitleProblem({ state, onRetry, retrying = false }: TitleProblemProps) {
   const heading = useFocusOnNavigate();
-  const navigate = useNavigate();
-  const location = useLocation();
+  const goBack = useGoBack("/");
   const retryButton = useRef<HTMLButtonElement>(null);
   const reason = state.status === "refused" ? state.reason : "failed";
   const action = state.status === "refused" ? state.action : "retry";
@@ -106,12 +106,10 @@ function TitleProblem({ state, onRetry, retrying = false }: TitleProblemProps) {
           {words["reason.server.title-not-found.title"]({ kind: "other" })}
         </h1>
         <p className="title-page__note title-page__message">{words["reason.server.title-not-found.body"]()}</p>
-        <Link className="button button--quiet" to="/">{words["action.back"]()}</Link>
+        <Link className="button button--quiet" to="/" onClick={goBack}>{words["action.back"]()}</Link>
       </>
     );
   }
-  // Back goes where the viewer came from, or Home when this page was the first.
-  const back = () => (location.key === "default" ? navigate("/") : navigate(-1));
   return (
     <div className="sign-in__main sign-in__main--error">
       <FaintWordmark />
@@ -127,7 +125,7 @@ function TitleProblem({ state, onRetry, retrying = false }: TitleProblemProps) {
             {words["action.tryAgain"]()}
           </button>
         )}
-        <button className="button button--secondary" type="button" onClick={back}>{words["action.back"]()}</button>
+        <button className="button button--secondary" type="button" onClick={() => goBack()}>{words["action.back"]()}</button>
       </WholeScreenError>
       <span className="visually-hidden" role="status">{retrying ? words["state.loading"]() : ""}</span>
     </div>
