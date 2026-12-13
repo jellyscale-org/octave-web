@@ -98,7 +98,7 @@ a {
   color: var(--sys-color-text-on-accent);
   font-weight: var(--ref-font-weight-semibold);
   text-decoration: none;
-  transform: translateY(-200%);
+  transform: translateY(calc(-200% - env(safe-area-inset-top, 0px)));
 }
 
 .skip-link:focus-visible {
