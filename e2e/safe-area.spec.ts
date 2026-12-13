@@ -48,6 +48,14 @@ test("upright, the tab bar clears the home indicator and Home's account clears t
   const account = page.getByRole("button", { name: "Account: Robin" });
   expect((await box(account)).top).toBe(upright.insets.top + 16);
   await expectInsideSafeArea(account, upright);
+
+  // Skip to content stays out of sight above the status bar until the keyboard reaches it, then shows below it.
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  await expect(skip).not.toBeInViewport();
+  await page.locator("body").focus();
+  await page.keyboard.press("Tab");
+  await expect(skip).toBeFocused();
+  await expectInsideSafeArea(skip, upright);
 });
 
 test("upright, Films' heading clears the status bar and its pill and last card stay above the bar", async ({ page }) => {
