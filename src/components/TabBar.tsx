@@ -24,12 +24,18 @@ interface MainLinkProps {
   tabBar: boolean;
   icon: IconName;
   currentIcon: IconName;
+  focusKey: string;
 }
 
 // One link in the main navigation. The link itself stays as the window crosses 600 px, so it keeps focus.
-export function MainLink({ to, name, current, tabBar, icon, currentIcon }: MainLinkProps) {
+export function MainLink({ to, name, current, tabBar, icon, currentIcon, focusKey }: MainLinkProps) {
   return (
-    <Link className={current ? "nav__link nav__link--current" : "nav__link"} aria-current={current ? "page" : undefined} to={to}>
+    <Link
+      className={current ? "nav__link nav__link--current" : "nav__link"}
+      aria-current={current ? "page" : undefined}
+      to={to}
+      data-focus-key={focusKey}
+    >
       {tabBar && <Icon name={current ? currentIcon : icon} />}
       {name}
     </Link>
