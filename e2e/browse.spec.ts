@@ -28,14 +28,19 @@ test("the page takes the first title's color, and another's only once focus rest
   await page.goto(films);
   await expect.poll(() => screenColor(page)).toMatch(/^\d+$/);
   const first = await screenColor(page);
+  // Passing titles has to take less than the dwell, so hold time still until the test advances it.
+  await page.clock.pauseAt(Date.now() + 5_000);
   const grid = page.getByRole("grid", { name: "Films" });
   await grid.getByRole("link").first().focus();
 
-  // Passing titles leaves the ground alone, and each move starts the wait again.
+  // Passing titles leaves the ground alone, and each move starts the wait again. The clock must not run on until
+  // the tab stop shows the card the viewer moved to, or a timer from the card passed before can fire after it.
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
+  await expect(grid.locator("a[tabindex='0']")).toHaveAccessibleName(/^Blue Hour/);
   await page.clock.runFor(150);
   await page.keyboard.press("ArrowLeft");
+  await expect(grid.locator("a[tabindex='0']")).toHaveAccessibleName(/^Ash and Amber/);
   await page.clock.runFor(150);
   expect(await screenColor(page)).toBe(first);
   await page.clock.runFor(400);

@@ -595,22 +595,25 @@ for (const { action, focused } of changedActions) {
 
 for (const outcome of ["loads", "fails again"]) {
   test(`focus the viewer moves while Try again starts the list over stays where they put it when the list ${outcome}`, async ({ page }) => {
-    await page.route((address) => address.pathname === "/api/v1/films", refusal("unavailable", "retry", 503));
-    await openSignedIn(page, films);
-    const tryAgain = page.getByRole("button", { name: "Try again" });
-    await expect(tryAgain).toBeFocused();
-
-    await page.unrouteAll();
     let release = () => {};
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
+    let asked = 0;
+    // One route for both answers: replacing it after the first failure can let the retry reach the real server.
     await page.route((address) => address.pathname === "/api/v1/films", async (route) => {
+      asked += 1;
+      if (asked === 1) return refusal("unavailable", "retry", 503)(route);
       await held;
       if (outcome === "loads") return route.continue();
       await refusal("unavailable", "retry", 503)(route);
     });
+    await openSignedIn(page, films);
+    const tryAgain = page.getByRole("button", { name: "Try again" });
+    await expect(tryAgain).toBeFocused();
+
     await page.keyboard.press("Enter");
+    await expect(tryAgain).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Films", level: 1 })).toBeFocused();
     const home = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home", exact: true });
     await home.focus();
