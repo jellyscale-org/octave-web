@@ -114,7 +114,7 @@ a {
   gap: var(--sys-space-s) var(--sys-space-l);
   min-block-size: var(--sys-size-nav-height);
   padding: var(--sys-space-s) var(--header-inset);
-  /* The word groups' feathered scrims reach past their boxes sideways; the bar clips them at its own edges. */
+  /* A focused control's halo reaches past its box sideways; the bar clips it at its own edges. */
   overflow-x: clip;
   background: var(--sys-color-ground);
 }
@@ -133,19 +133,12 @@ a {
   }
 }
 
-/* Over a stage the bar is a light translucent tone (the ground at 55%) and the stage runs under it from the
-   window's top; words and controls carry a local scrim at 94% behind them, which keeps every word at 4.5:1 and
-   every header focus ring at 3:1 over any picture. The negative margin pulls the page up by the measured bar, so
-   in a tall window it still sticks and the page scrolls beneath it. */
+/* Over a stage the bar is one ground, the ground at 94%, strong enough for every word and focus ring over any picture,
+   from the window's top to past the bar with no box behind any part; the stage runs under it. The negative margin pulls
+   the page up by the measured bar, so in a tall window it still sticks and the page scrolls beneath it. */
 .header--over-stage {
   margin-block-end: calc(-1 * var(--header-block-size));
-  background: color-mix(in srgb, var(--sys-color-ground) 55%, transparent);
-}
-
-@media (prefers-contrast: more) {
-  .header--over-stage {
-    background: color-mix(in srgb, var(--sys-color-ground) 94%, transparent);
-  }
+  background: color-mix(in srgb, var(--sys-color-ground) 94%, transparent);
 }
 
 /* A dark halo under the rose ring, so the ring meets 3:1 wherever it falls, bar tone included. */
@@ -169,37 +162,13 @@ a {
 }
 
 /* The wordmark's mask clips any outline on the link itself, so its wrapper carries the whole rose ring, shown for
-   keyboard focus only; its local scrim keeps the glyphs readable over any picture. The scrim is feathered: solid
-   ground tone behind the glyphs, fading into the translucent bar beyond the wrapper, so no box edge shows. */
+   keyboard focus only. */
 .header__brandwrap {
   position: relative;
   display: inline-flex;
   flex: none;
   padding: var(--sys-space-xs) var(--sys-space-s);
   border-radius: var(--ref-radius-small);
-}
-
-.header__brandwrap::before,
-.header__nav::before,
-.header__account::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--sys-color-ground) 94%, transparent) 88%, transparent 100%);
-}
-
-.header__brandwrap::before {
-  inset-block: calc(var(--sys-space-s) * -1);
-  inset-inline: calc(var(--sys-space-l) * -1);
-}
-
-.header__nav::before {
-  inset-block: calc(var(--sys-space-s) * -1);
-  inset-inline: calc(var(--sys-space-2xl) * -1);
-}
-
-.header__account::before {
-  inset: calc(var(--sys-space-s) * -1);
 }
 
 .header__brandwrap:has(> .header__brand:focus-visible) {
@@ -321,8 +290,8 @@ a {
   background: transparent;
 }
 
-/* A 40 px disc of the text tone at 14% in a 44 px target, over the feathered scrim: the disc takes on its
-   ground while its glyph keeps contrast over any picture. */
+/* A 40 px disc of the text tone at 14% in a 44 px target: the disc takes on the bar's ground while its glyph reads over
+   the bar. */
 .header__account {
   position: relative;
   border-radius: var(--ref-radius-full);
@@ -342,36 +311,11 @@ a {
   }
 }
 
-@media (max-width: @breakpoint(ref.breakpoint.width.header-compact-max)) {
-  .header {
-    column-gap: var(--sys-space-s);
-  }
-
-  .header__nav {
-    gap: 0;
-  }
-
-  .nav__link {
-    padding-inline: var(--sys-space-s);
-  }
-}
-
-/* Narrow: the wordmark goes, and the links, the search and the account share one row on one ground. Each part loses the
-   scrim it carried on its own, and the bar takes a single one strong enough for its words over any picture; the links
-   start on the page's leading edge. */
+/* Narrow: the wordmark goes, and the links, the search and the account share one row on one ground, the links starting on
+   the page's leading edge. */
 @media (max-width: @breakpoint(ref.breakpoint.width.lead-stacked-max)) {
   .header__brandwrap {
     display: none;
-  }
-
-  .header__brandwrap::before,
-  .header__nav::before,
-  .header__account::before {
-    display: none;
-  }
-
-  .header--over-stage {
-    background: color-mix(in srgb, var(--sys-color-ground) 94%, transparent);
   }
 
   .header__nav {
@@ -382,6 +326,27 @@ a {
   /* The search field takes a row of its own: beside the links there is no width for it. */
   .header__end:has(.header__search) {
     flex: 1 1 100%;
+  }
+}
+
+/* The smallest phone: the links, the search and the account still fit one line, so they take less room apart and the
+   links keep the page's leading edge with their smaller padding. */
+@media (max-width: @breakpoint(ref.breakpoint.width.header-compact-max)) {
+  .header {
+    column-gap: var(--sys-space-s);
+  }
+
+  .header__nav {
+    gap: 0;
+    margin-inline-start: calc(-1 * var(--sys-space-xs));
+  }
+
+  .nav__link {
+    padding-inline: var(--sys-space-xs);
+  }
+
+  .header__end {
+    gap: var(--sys-space-s);
   }
 }
 

@@ -182,6 +182,11 @@ export function Shell({ children, mainRef }: ShellProps) {
         </nav>
         <div className="header__end">
           {(searchOffered || onSearch) && <SearchBox />}
+          {!onSearch && (
+            <Link className="icon-button header__search-link" to="/search" aria-label={words["nav.search"]()} title={words["nav.search"]()}>
+              <Icon name="search" />
+            </Link>
+          )}
           {account && <AccountButton account={account} />}
           {!account && (
             <Link className="icon-button header__account" to="/settings/keyboard" aria-label={words["nav.account"]()} title={words["nav.account"]()}>
