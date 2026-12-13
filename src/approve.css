@@ -122,7 +122,7 @@
   outline-offset: var(--sys-focus-ring-offset);
 }
 
-/* A code refused here: the danger rule, with the hint beneath read as its error. */
+/* A code refused here: the bright neutral rule the error board draws, with the alert beneath read as its error. */
 .approve__field[aria-invalid="true"] {
-  border: var(--ref-border-rule) solid var(--comp-field-rule-error);
+  border: var(--ref-border-rule) solid var(--sys-color-text-display);
 }

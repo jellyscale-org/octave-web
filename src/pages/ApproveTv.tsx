@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { Fallback, Leaving, OutcomePage, Page, Question, TypeCode } from "../components/ApproveViews.tsx";
+import { Busy, Fallback, Leaving, OutcomePage, Question, TypeCode } from "../components/ApproveViews.tsx";
 import { refusalWords } from "../components/ListStates.tsx";
 import { sessionState, signInAfresh, useSession } from "../signIn/session.ts";
 import { normalizeTvCode } from "../signIn/tvCode.ts";
@@ -156,6 +156,8 @@ export function ApproveTv() {
   }, [view]);
 
   function typed(text: string) {
+    // Nothing submits again while a lookup or the trip to sign in is already running.
+    if (view.kind === "busy" || view.kind === "leaving") return;
     const code = normalizeTvCode(text);
     if (code === null) {
       setView({ kind: "type-code", tries: view.kind === "type-code" ? view.tries + 1 : 1, code: text, alert: null });
@@ -210,11 +212,6 @@ export function ApproveTv() {
       navigate("/");
       return;
     }
-    if (action === "continue") {
-      forgetApproval();
-      setView({ kind: "type-code", tries: 0, code: "", alert: null });
-      return;
-    }
     forgetTvOutcome();
     if (action === "sign-in-afresh") {
       setView({ ...outcome, leaving: true });
@@ -236,7 +233,7 @@ export function ApproveTv() {
     case "leaving":
       return <Leaving />;
     case "busy":
-      return <Page viewKey="busy" />;
+      return <Busy />;
     case "fallback":
       return (
         <Fallback

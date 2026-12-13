@@ -479,7 +479,7 @@
     "approve.notDoneBodyThisAccount": "Nothing was signed in. To approve it, sign in on the sign-in page as the account signed in here. {serverNamed, select, yes {If this keeps happening, tell whoever runs {serverName}.} other {If this keeps happening, tell whoever runs the server.}}",
     "approve.providerDownBody": "The sign-in service isn’t answering, so nothing was approved.",
     "approve.noDeviceTitle": "No device is waiting for that code",
-    "approve.noDeviceBody": "It may have expired or been used, or been typed wrong. If the device opened Home, it’s signed in. If it shows a code, scan or type that code.",
+    "approve.noDeviceBody": "It may have run out or been used. Check the code on the TV and type it again.",
     "approve.offlineTitle": "You’re offline",
     "approve.offlineBody": "Nothing was approved. Press Approve again once you’re back online.",
     "approve.noAnswerTitle": "No answer from the server",

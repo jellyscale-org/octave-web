@@ -427,7 +427,13 @@ async function expectRefusedCode(page: Page, code: string) {
   await expect(codeField(page)).toHaveAttribute("aria-invalid", "true");
   await expect(codeField(page)).toBeFocused();
   await expect(page.getByText("No device is waiting for that code.", { exact: false })).toBeVisible();
-  await expect(page.getByText("It may have expired or been used, or been typed wrong.", { exact: false })).toBeVisible();
+  await expect(page.getByText("It may have run out or been used. Check the code on the TV and type it again.")).toBeVisible();
+  // With a fine pointer the refused code's text is selected, so typing replaces it.
+  const selection = await page.evaluate(() => {
+    const field = document.getElementById("tv-code") as HTMLInputElement | null;
+    return [field?.selectionStart, field?.selectionEnd, field?.value.length];
+  });
+  expect(selection).toEqual([0, code.length, code.length]);
   const [fieldBox, alertBox, continueBox] = [
     await codeField(page).boundingBox(),
     await page.getByRole("alert").boundingBox(),
@@ -456,6 +462,66 @@ test("no device waits for the code, at the lookup or at Approve: the field stays
   await request.post(`${fakeServerAddress}fake/tv/end?code=${code}`);
   await approveButton(page).click();
   await expectRefusedCode(page, code);
+});
+
+test("Enter held down after a refusal sends one lookup, not one per repeat", async ({ page, request }) => {
+  const sent = recordRequests(page);
+  await seedSignIn(page, request);
+  const ended = await waitingTv(request, { ended: true });
+  await page.goto(`${fakeServerAddress}tv#code=${ended}`);
+  await expectRefusedCode(page, ended);
+  const before = lookups(sent).length;
+  for (let downs = 0; downs < 5; downs += 1) {
+    await page.keyboard.down("Enter");
+    await page.waitForTimeout(200);
+  }
+  await page.keyboard.up("Enter");
+  await expect.poll(() => lookups(sent).length).toBe(before + 1);
+  await page.waitForTimeout(300);
+  expect(lookups(sent)).toHaveLength(before + 1);
+  await expectRefusedCode(page, ended);
+});
+
+test("on touch, a refusal leaves focus where it is and the keyboard closed, and the alert still sounds", async ({ page, request }) => {
+  // The same coarse-pointer test the app reads, as a touch browser reports it.
+  await page.addInitScript(() => {
+    const original = window.matchMedia.bind(window);
+    window.matchMedia = (query: string) => {
+      const list = original(query);
+      if (query === "(pointer: coarse)") Object.defineProperty(list, "matches", { value: true });
+      return list;
+    };
+  });
+  await seedSignIn(page, request);
+  const ended = await waitingTv(request, { ended: true });
+  await page.goto(`${fakeServerAddress}tv#code=${ended}`);
+  await expect(page.getByRole("alert")).toContainText("No device is waiting for that code.");
+  await expect(page.getByText("It may have run out or been used. Check the code on the TV and type it again.")).toBeVisible();
+  await expect(codeField(page)).toHaveValue(ended);
+  await expect(codeField(page)).not.toBeFocused();
+
+  // A code of the wrong shape refused on touch, submitted with the field left: alert again, and focus
+  // does not move back to the field (which would reopen the keyboard).
+  await codeField(page).fill("BDFG");
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Continue")).toBeFocused();
+  await button(page, "Continue").click();
+  await expect(page.getByRole("alert")).toContainText("Letters only; the dash is optional.");
+  await expect(codeField(page)).not.toBeFocused();
+  await expect(button(page, "Continue")).toBeFocused();
+});
+
+test("the refused code at 320 wide: axe clean, no sideways scroll, Continue reached by keyboard", async ({ page, request }) => {
+  await seedSignIn(page, request);
+  await page.setViewportSize({ width: 320, height: 640 });
+  const ended = await waitingTv(request, { ended: true });
+  await page.goto(`${fakeServerAddress}tv#code=${ended}`);
+  await expectRefusedCode(page, ended);
+  const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+  expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Continue")).toBeFocused();
 });
 
 test("this browser's sign-in ends at Approve: the fallback says the sign-in expired, and Sign in again signs in once", async ({ page, request }) => {
@@ -495,6 +561,12 @@ test("Approve a device from the account menu: an empty field, then Continue goes
   await page.keyboard.press("Enter");
   await expect(codeField(page)).toHaveAttribute("aria-invalid", "true");
   await expect(codeField(page)).toBeFocused();
+  await expect(page.getByRole("alert")).toContainText("Letters only; the dash is optional.");
+  const localSelection = await page.evaluate(() => {
+    const field = document.getElementById("tv-code") as HTMLInputElement | null;
+    return [field?.selectionStart, field?.selectionEnd, field?.value.length];
+  });
+  expect(localSelection).toEqual([0, 4, 4]);
   await expect(codeField(page)).toHaveAccessibleDescription("Letters only; the dash is optional.");
 
   await codeField(page).fill(code.toLowerCase().replace("-", " "));
@@ -623,7 +695,13 @@ test("a lookup the server refuses says why beneath the field, and resubmitting l
   await expect(codeField(page)).toBeFocused();
   await expect(page.getByRole("alert")).toContainText("The server couldn’t do that.");
   await context.clearCookies({ name: "fake-find" });
+  // While the new lookup runs, focus rests on its busy status instead of nowhere.
+  await page.route("**/api/v1/tv-approvals/**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await route.continue();
+  });
   await button(page, "Continue").click();
+  await expect(page.getByRole("status")).toBeFocused();
   await expect(approveQuestion(page)).toBeFocused();
   // The held proof looked the same code up again: no second trip to the sign-in page.
   expect(trips(sent)).toHaveLength(1);
