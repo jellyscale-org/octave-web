@@ -339,7 +339,7 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
           singleKeysOn={singleKeys}
           skipSeconds={skipStep}
           onClose={() => {
-            setShortcuts(false);
+            flushSync(() => setShortcuts(false));
             shortcutOpener.current?.focus({ preventScroll: true });
           }}
         />

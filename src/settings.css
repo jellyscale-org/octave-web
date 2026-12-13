@@ -253,7 +253,11 @@
   margin-block-end: var(--sys-space-s);
 }
 
-/* The shortcut list, here in Settings until the dialog takes it over. */
+.settings__every-shortcut {
+  margin-block-start: var(--sys-space-s);
+}
+
+/* The shortcut list, as the dialog and Settings draw it. */
 .shortcuts__list {
   display: grid;
   margin: 0;

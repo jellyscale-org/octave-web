@@ -1,6 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type KeyboardEvent } from "react";
 import { Link } from "react-router";
-import { searchOffered } from "../data/search.ts";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
 
@@ -9,8 +8,6 @@ interface ShortcutRow {
   // The keys are alternatives ("Space or K"), not a pair ("← →").
   orBetween?: boolean;
   word: string;
-  // A key that types a character: hidden while single-key shortcuts are off.
-  singleKey: boolean;
 }
 
 interface ShortcutGroup {
@@ -21,25 +18,22 @@ interface ShortcutGroup {
 // Every web shortcut in two groups, as the player and the pages share them.
 function groupsFor(singleKeysOn: boolean, skipSeconds: number): ShortcutGroup[] {
   const anywhere: ShortcutRow[] = [];
-  if (singleKeysOn && searchOffered) {
-    anywhere.push({ keys: ["/"], word: words["search.fieldLabel"](), singleKey: true });
-  }
   if (singleKeysOn) {
-    anywhere.push({ keys: ["?"], word: words["shortcut.list"](), singleKey: true });
+    anywhere.push({ keys: ["?"], word: words["shortcut.list"]() });
   }
-  anywhere.push({ keys: ["Escape"], word: words["shortcut.escape"](), singleKey: false });
+  anywhere.push({ keys: ["Escape"], word: words["shortcut.escape"]() });
 
   const inPlayer: ShortcutRow[] = [
-    { keys: singleKeysOn ? [words["action.space"](), "K"] : [words["action.space"]()], orBetween: singleKeysOn, word: words["shortcut.playPause"](), singleKey: false },
-    { keys: singleKeysOn ? ["←", "→", "J", "L"] : ["←", "→"], word: words["shortcut.skip"]({ count: skipSeconds }), singleKey: false },
-    { keys: ["↑", "↓"], word: words["shortcut.volume"](), singleKey: false },
+    { keys: singleKeysOn ? [words["action.space"](), "K"] : [words["action.space"]()], orBetween: singleKeysOn, word: words["shortcut.playPause"]() },
+    { keys: ["←", "→"], word: words["shortcut.skip"]({ count: skipSeconds }) },
+    { keys: ["↑", "↓"], word: words["shortcut.volume"]() },
   ];
   if (singleKeysOn) {
     inPlayer.push(
-      { keys: ["M"], word: words["shortcut.mute"](), singleKey: true },
-      { keys: ["F"], word: words["shortcut.fullScreen"](), singleKey: true },
-      { keys: ["C"], word: words["shortcut.subtitles"](), singleKey: true },
-      { keys: ["Shift+N"], word: words["action.nextEpisode"](), singleKey: true },
+      { keys: ["M"], word: words["shortcut.mute"]() },
+      { keys: ["F"], word: words["shortcut.fullScreen"]() },
+      { keys: ["C"], word: words["shortcut.subtitles"]() },
+      { keys: ["Shift+N"], word: words["action.nextEpisode"]() },
     );
   }
 
@@ -65,15 +59,46 @@ export function ShortcutsDialog({ singleKeysOn, skipSeconds, onClose }: Shortcut
     closeButton.current?.focus();
   }, []);
 
+  // Closing is synchronous: the closed state lands at once, never a task later, so a `?` pressed
+  // right after Close opens the dialog again instead of being swallowed.
+  function close() {
+    onClose();
+  }
+
+  function keepTabInside(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.key !== "Tab") return;
+    const stops = Array.from(dialog.current?.querySelectorAll<HTMLElement>("button, a[href]") ?? []);
+    const first = stops.at(0);
+    const last = stops.at(-1);
+    if (!first || !last) return;
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+      return;
+    }
+    if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
   return (
     <dialog
       ref={dialog}
       className="shortcuts-dialog"
       aria-labelledby="shortcuts-dialog-title"
       onClose={onClose}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          close();
+          return;
+        }
+        keepTabInside(event);
+      }}
       onClick={(event) => {
         // A click on the dialog itself can only be on its backdrop.
-        if (event.target === event.currentTarget) dialog.current?.close();
+        if (event.target === event.currentTarget) close();
       }}
     >
       <div className="shortcuts-dialog__head">
@@ -83,7 +108,7 @@ export function ShortcutsDialog({ singleKeysOn, skipSeconds, onClose }: Shortcut
           type="button"
           ref={closeButton}
           aria-label={words["action.close"]()}
-          onClick={() => dialog.current?.close()}
+          onClick={close}
         >
           <Icon name="close" />
         </button>
@@ -109,7 +134,7 @@ export function ShortcutsDialog({ singleKeysOn, skipSeconds, onClose }: Shortcut
         </div>
       ))}
       <p className="shortcuts-dialog__foot">
-        {words["shortcut.singleKeyNoteLead"]()} <Link to="/settings" onClick={() => dialog.current?.close()}>{words["nav.settings"]()}</Link>.
+        {words["shortcut.singleKeyNoteLead"]()} <Link to="/settings" onClick={close}>{words["nav.settings"]()}</Link>.
       </p>
     </dialog>
   );
