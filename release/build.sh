@@ -33,6 +33,8 @@ fi
   export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
   # The archived checkout has no git history; its floor belongs to the tag's commit.
   export SOURCE_DATE_EPOCH="$commit_time"
+  # The version About reports: the release build's own, from the commit it was built from.
+  export OCTAVE_VERSION="0.0.0-$commit"
   corepack pnpm install --frozen-lockfile
   # A plain build: VITE_SAMPLE_DATA unset leaves out the sample data and test films.
   env -u VITE_SAMPLE_DATA corepack pnpm build

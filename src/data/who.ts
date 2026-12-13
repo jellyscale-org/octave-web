@@ -205,11 +205,6 @@ export function setShown(shown: boolean, fromOtherTab = false): boolean {
   return false;
 }
 
-export function switchProfile(): void {
-  tellOtherTabs("ask");
-  askNow();
-}
-
 // Only while one person is signed in. It never ends watching with others; from the question it opens their library.
 export function goStraight(personId: string): boolean {
   const [only] = state.people;

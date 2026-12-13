@@ -70,7 +70,7 @@ for (const size of [
     const copy = page.getByRole("button", { name: "Copy details for support" });
     await expect(copy).toBeFocused();
     await expectFocusedInView(page);
-    await expect(page.getByText("Version", { exact: true })).toBeVisible();
+    await expect(page.getByText("Octave", { exact: true })).toBeVisible();
     await expect(page.getByText("Server", { exact: true })).toBeVisible();
     await expect(page.getByText("Contract", { exact: true })).toBeVisible();
 

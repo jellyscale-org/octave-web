@@ -30,16 +30,14 @@ test("Copy details copies the About rows and nothing of the account or address",
   // Firefox has no clipboard permission to grant; there the copied confirmation is the evidence.
   if (browserName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto(settings);
-  await expect(page.getByText("Version", { exact: true })).toBeVisible();
-  await expect(page.getByText("1.0.0", { exact: true })).toBeVisible();
+  await expect(page.getByText("Octave", { exact: true })).toBeVisible();
+  await expect(page.getByText("development", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Copy details for support" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Details copied." })).toBeVisible();
   if (browserName !== "chromium") return;
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toContain("Version: 1.0.0");
-  expect(copied).toContain("Server: Unknown");
+  expect(copied).toBe(`Octave: development\nServer: Unknown\nContract: Unknown`);
   expect(copied).not.toContain(new URL(appAddress).host);
-  expect(copied.toLowerCase()).not.toContain("signed in");
 });
 
 test("single-key shortcuts persist and control letter keys, and / stays idle while search is not offered", async ({ page }) => {
@@ -249,15 +247,19 @@ test("the search shortcut stays out of an open dialog", async ({ page }) => {
   await expect(dialog).toBeVisible();
 });
 
-test("the shortcut sheet hides character-key hints when single keys are off", async ({ page }) => {
+test("turning single-key shortcuts off stops ? opening the shortcut list", async ({ page }) => {
   await page.goto(settings);
   await page.getByRole("heading", { level: 1, name: "Settings" }).focus();
   await page.keyboard.press("?");
-  await expect(page.getByRole("definition").filter({ hasText: "This list" })).toBeVisible();
-  await expect(page.getByRole("definition").filter({ hasText: searchName })).toHaveCount(0);
+  const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(dialog.getByRole("definition").filter({ hasText: "This list" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("switch", { name: "Single-key shortcuts" }).click();
-  await expect(page.getByRole("definition").filter({ hasText: "This list" })).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+
+  const singleKeys = page.getByRole("switch", { name: "Single-key shortcuts" });
+  await singleKeys.click();
+  await expect(singleKeys).not.toBeChecked();
   await page.keyboard.press("?");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("definition").filter({ hasText: "This list" })).toHaveCount(0);
 });

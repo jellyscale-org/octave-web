@@ -3,7 +3,6 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { breakpointConditions } from "./breakpoints.ts";
-import pkg from "./package.json" with { type: "json" };
 import { contentSecurityPolicy } from "./security-policy.ts";
 
 // A sample build serves the generated test films from its own folder; a release build has none.
@@ -41,7 +40,8 @@ export default defineConfig({
   // Relative asset addresses: one build serves "/" or a prefix.
   base: "./",
   define: {
-    __OCTAVE_VERSION__: JSON.stringify(pkg.version),
+    // The release build stamps its own version (see release/build.sh); anything else is a development build.
+    __OCTAVE_VERSION__: JSON.stringify(process.env.OCTAVE_VERSION ?? "development"),
   },
   plugins: [react(), breakpointConditions(), testFilms(), withoutSampleArt()],
   build: {

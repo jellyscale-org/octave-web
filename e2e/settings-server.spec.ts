@@ -27,9 +27,9 @@ test("About shows the server release and contract version, and Copy details excl
   await expect(page.getByRole("status").filter({ hasText: "Details copied." })).toBeVisible();
   if (browserName !== "chromium") return;
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toContain("Server: jellyscale 1.0.0");
-  expect(copied).toContain("Contract: version v1");
+  expect(copied).toBe("Octave: development\nServer: jellyscale 1.0.0\nContract: version v1");
   expect(copied).not.toContain(new URL(fakeServerAddress).host);
+  expect(copied).not.toContain("This account");
   expect(copied).not.toContain(seed.key);
   expect(copied).not.toContain(seed.session);
   expect(await page.evaluate((key) => localStorage.getItem(key), signInKey)).not.toBeNull();
