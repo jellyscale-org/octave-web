@@ -28,19 +28,23 @@ test("under 600 px the tab bar takes the top bar's place, and at 600 px the top 
   await page.setViewportSize({ width: 599, height: 844 });
   await page.goto(appAddress);
   await screenReady(page, "Home");
-  await expect(page.getByRole("banner")).toHaveCount(0);
   const tabs = mainNavigation(page);
+  const wordmark = page.getByRole("link", { name: "Octave" });
+  await expect(wordmark).toHaveCount(0);
   await expect(tabs.getByRole("link")).toHaveText(["Home", "Films", "Shows", "Search"]);
   // It floats at the window's foot.
   const bar = await box(tabs);
   expect(bar.y + bar.height).toBeGreaterThan(844 - 40);
   expect(bar.y + bar.height).toBeLessThan(844);
 
+  // A tab that has focus keeps it as the window widens.
+  await tabs.getByRole("link", { name: "Films" }).focus();
   await page.setViewportSize({ width: 600, height: 844 });
-  await expect(page.getByRole("banner")).toBeVisible();
-  await expect(page.getByRole("banner").getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Home", "Films", "Shows"]);
-  await expect(mainNavigation(page)).toHaveCount(1);
-  await expect(page.getByRole("banner").getByRole("link", { name: "Search" })).toBeVisible();
+  await expect(wordmark).toBeVisible();
+  await expect(tabs.getByRole("link")).toHaveText(["Home", "Films", "Shows"]);
+  await expect(tabs.getByRole("link", { name: "Films" })).toBeFocused();
+  expect((await box(tabs)).y).toBeLessThan(64);
+  await expect(page.getByRole("link", { name: "Search" })).toBeVisible();
 });
 
 test("the tab bar marks the page the viewer is on, a title page under its kind", async ({ page }) => {

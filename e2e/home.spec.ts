@@ -412,32 +412,6 @@ for (const width of [320, 640]) {
   });
 }
 
-// Narrow, the wordmark goes, and the links, the search and the account share one row on one ground: no part carries a
-// box of its own, and the account button takes no ring until the keyboard reaches it.
-test("at 390 px the top bar is one 64 px row with every control", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(appAddress);
-  await screenReady(page, "Home");
-  const header = await page.locator(".header").boundingBox();
-  expect(header?.height).toBe(64);
-  await expect(page.locator(".header__brandwrap")).toBeHidden();
-  await expect(page.getByRole("link", { name: "Home" })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("link", { name: "Films" })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("link", { name: "Shows" })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("link", { name: "Search", exact: true })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("button", { name: "Account: Robin" })).toBeInViewport({ ratio: 1 });
-  // The links, the search and the account sit on the same line.
-  const line = await page.evaluate(() => {
-    const middleOf = (selector: string) => {
-      const box = document.querySelector(selector)?.getBoundingClientRect();
-      return box === undefined ? Number.NaN : Math.round(box.top + box.height / 2);
-    };
-    return { nav: middleOf(".header__nav"), search: middleOf(".header__search-link"), account: middleOf(".header__account") };
-  });
-  expect(line.search).toBe(line.nav);
-  expect(line.account).toBe(line.nav);
-});
-
 // The account button's disc is the control tone; a border would read as focus before the keyboard ever arrives.
 test("the account button takes no ring until the keyboard reaches it", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -489,9 +463,9 @@ for (const width of [320, 390, 412]) {
   });
 }
 
-// The bar holds one row from the smallest phone to a wide window, with the wordmark only where there is room for it.
-test("the top bar keeps one row from 320 px to 1440 px on Home, Films and Shows", async ({ page }) => {
-  for (const width of [320, 360, 390, 412, 480, 599, 600, 700, 720, 900, 1200, 1440]) {
+// The bar holds one row wherever it is drawn, from 600 px to a wide window; under 600 px the tab bar takes its place.
+test("the top bar keeps one row from 600 px to 1440 px on Home, Films and Shows", async ({ page }) => {
+  for (const width of [600, 700, 720, 900, 1200, 1440]) {
     for (const route of ["", "#/films", "#/shows"]) {
       await page.setViewportSize({ width, height: 780 });
       await page.goto(`${appAddress}${route}`);
@@ -527,29 +501,28 @@ test("the top bar keeps one row from 320 px to 1440 px on Home, Films and Shows"
       expect(bar.navHeight, where).toBeLessThanOrEqual(48);
       expect(bar.navMiddle, where).toBe(bar.searchMiddle);
       expect(bar.navMiddle, where).toBe(bar.accountMiddle);
-      // A search button on every page, so search is one press away on a phone.
+      // A search button on every page, so search is one press away.
       expect(Math.round(bar.searchWidth), where).toBe(44);
-      expect(Math.round(bar.brandWidth), where).toBe(width < 600 ? 0 : 122);
+      expect(Math.round(bar.brandWidth), where).toBe(122);
       expect(bar.scrims, where).toEqual(["none", "none", "none", "none"]);
       expect(bar.barImage, where).toBe("none");
     }
   }
 });
 
-// The search screen's field takes a row of its own where the links leave no room for it, and the bar's search button
-// steps aside for it.
-test("the search field keeps a row of its own on a narrow window", async ({ page }) => {
+// Under 600 px Search is a tab, and its field heads the search screen, a row of its own above the page.
+test("on a phone the search field heads the search screen", async ({ page }) => {
   for (const width of [320, 390, 412]) {
     await page.setViewportSize({ width, height: 780 });
     await page.goto(`${appAddress}#/search`);
     await screenReady(page, "Search");
     const field = page.getByRole("search");
-    const nav = page.locator(".header__nav");
+    const heading = page.getByRole("heading", { level: 1, name: "Search" });
     const fieldBox = await field.boundingBox();
-    const navBox = await nav.boundingBox();
-    if (!fieldBox || !navBox) throw new Error("no field or links to measure");
-    expect(fieldBox.y).toBeGreaterThanOrEqual(navBox.y + navBox.height);
-    expect(navBox.height).toBeLessThanOrEqual(48);
+    const headingBox = await heading.boundingBox();
+    if (!fieldBox || !headingBox) throw new Error("no field or heading to measure");
+    await expect(field).toBeInViewport({ ratio: 1 });
+    expect(fieldBox.y + fieldBox.height).toBeLessThanOrEqual(headingBox.y);
     await expect(page.locator(".header__search-link")).toHaveCount(0);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);

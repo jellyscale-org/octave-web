@@ -7,7 +7,6 @@ import { revealKeyboardFocus } from "./components/revealFocus.ts";
 import "./tokens.css";
 import "./fonts.css";
 import "./app.css";
-import "./tabBar.css";
 import "./cards.css";
 import "./picture.css";
 import "./home.css";
@@ -27,6 +26,8 @@ import "./settings.css";
 import "./who.css";
 import "./signin.css";
 import "./approve.css";
+// Last: under 600 px it turns the top bar into the tab bar, over the rules above.
+import "./tabBar.css";
 
 revealKeyboardFocus();
 

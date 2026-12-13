@@ -220,7 +220,8 @@ test("a title kept for one viewer never shows at once once who is watching chang
   await page.getByRole("link", { name: "12 Rooms, 2004, no picture", exact: true }).click();
   const heading = page.getByRole("heading", { level: 1, name: "12 Rooms" });
   await expect(heading).toBeFocused();
-  await page.goBack();
+  // Under 600 px the account is in Home's corner.
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }).click();
   await page.getByRole("button", { name: /^Account/ }).click();
   await page.getByRole("menuitem", { name: /^Watch with others/ }).click();
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Films" }).click();
@@ -282,13 +283,15 @@ test("a title that can't be reached on asking again stays as shown, and says not
 
 test("after signing out, a title opened before never shows from memory", async ({ page }) => {
   await keepRooms(page);
+  // Under 600 px the account is in Home's corner.
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }).click();
   await page.getByRole("button", { name: /^Account/ }).click();
   await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Sign out", exact: true }).click();
   const rooms = page.getByRole("heading", { level: 1, name: "12 Rooms" });
   await expect(signInButton(page)).toBeVisible();
   await expect(rooms).toHaveCount(0);
-  // Back leads to the page before the title, still signed out, with nothing of the title kept.
+  // Back leads to the title's own address, still signed out, with nothing of the title kept.
   await page.goBack();
   await expect(signInButton(page)).toBeVisible();
   await expect(rooms).toHaveCount(0);

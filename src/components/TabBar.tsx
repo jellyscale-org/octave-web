@@ -1,12 +1,10 @@
 import { useSyncExternalStore } from "react";
 import { Link, type To } from "react-router";
 import { breakpoints } from "../breakpoints.generated.ts";
-import { words } from "../words.ts";
 import { Icon, type IconName } from "./Icons.tsx";
 
-export type Tab = "home" | "films" | "shows" | "search";
-
-// Under 600 px the phone's floating tab bar takes the top bar's place.
+// Under 600 px the main links float at the window's foot as the phone's tab bar, each an icon over its name, and the
+// top bar's other parts go or move.
 const tabBarQuery = `(max-width: ${breakpoints["ref.breakpoint.width.tab-bar-max"]})`;
 
 function subscribeToTabBar(change: () => void): () => void {
@@ -19,43 +17,21 @@ export function useTabBar(): boolean {
   return useSyncExternalStore(subscribeToTabBar, () => window.matchMedia(tabBarQuery).matches);
 }
 
-interface TabLink {
-  tab: Tab;
+interface MainLinkProps {
   to: To;
+  name: string;
+  current: boolean;
+  tabBar: boolean;
   icon: IconName;
   currentIcon: IconName;
-  name: string;
 }
 
-interface TabBarProps {
-  current: Tab | null;
-  films: To;
-  shows: To;
-}
-
-export function TabBar({ current, films, shows }: TabBarProps) {
-  const tabs: TabLink[] = [
-    { tab: "home", to: "/", icon: "home", currentIcon: "home-fill", name: words["nav.home"]() },
-    { tab: "films", to: films, icon: "film", currentIcon: "film-fill", name: words["nav.films"]() },
-    { tab: "shows", to: shows, icon: "show", currentIcon: "show-fill", name: words["nav.shows"]() },
-    { tab: "search", to: "/search", icon: "search", currentIcon: "search-fill", name: words["nav.search"]() },
-  ];
+// One link in the main navigation. The link itself stays as the window crosses 600 px, so it keeps focus.
+export function MainLink({ to, name, current, tabBar, icon, currentIcon }: MainLinkProps) {
   return (
-    <nav className="tab-bar" aria-label={words["nav.main"]()}>
-      {tabs.map(({ tab, to, icon, currentIcon, name }) => {
-        const isCurrent = tab === current;
-        return (
-          <Link
-            key={tab}
-            className={isCurrent ? "tab-bar__tab tab-bar__tab--current" : "tab-bar__tab"}
-            aria-current={isCurrent ? "page" : undefined}
-            to={to}
-          >
-            <Icon name={isCurrent ? currentIcon : icon} />
-            <span>{name}</span>
-          </Link>
-        );
-      })}
-    </nav>
+    <Link className={current ? "nav__link nav__link--current" : "nav__link"} aria-current={current ? "page" : undefined} to={to}>
+      {tabBar && <Icon name={current ? currentIcon : icon} />}
+      {name}
+    </Link>
   );
 }

@@ -76,9 +76,9 @@
    grows, shrinks or moves it under a dragging finger. It is centered in the window where that keeps it below the
    heading, and otherwise starts level with the grid; it always ends above the pill at the window's foot. */
 .letter-strip {
-  /* Below the top bar as it stands at the page's top (measured), and above the pill at the window's foot. */
+  /* Below the top bar as it stands at the page's top (measured), and above the pill and any tab bar at the window's foot. */
   --strip-least: calc(var(--strip-header, 0px) + var(--sys-space-s));
-  --strip-foot: calc(var(--sys-size-control) + var(--sys-space-s) * 4);
+  --strip-foot: calc(var(--sys-size-control) + var(--sys-space-s) * 4 + var(--tab-bar-reach));
   /* A very short window gives it what room is left between the two rather than push it under either. */
   --strip-height: clamp(
     min(calc(var(--sys-size-target-min) * 9), 100svh - var(--strip-least) - var(--strip-foot)),
@@ -174,10 +174,10 @@
 }
 
 /* A window too short for the strip above the pill, such as 320 by 256 (a desktop window at 400%): the pill moves
-   beside the strip, and the strip runs on to the window's foot. */
+   beside the strip, and the strip runs on to the window's foot, or the tab bar. */
 @media (max-height: @breakpoint-rem(ref.breakpoint.height.browse-tight-max)) {
   .letter-strip {
-    --strip-foot: var(--sys-space-s);
+    --strip-foot: calc(var(--sys-space-s) + var(--tab-bar-reach));
   }
 
   .browse__pill {
