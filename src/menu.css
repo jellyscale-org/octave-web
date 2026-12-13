@@ -132,8 +132,8 @@
 .toast {
   position: fixed;
   z-index: 40;
-  inset-block-end: calc(var(--sys-space-l) + var(--tab-bar-reach));
-  inset-inline-start: var(--sys-space-l);
+  inset-block-end: calc(var(--sys-space-l) + var(--foot-reach));
+  inset-inline-start: calc(var(--sys-space-l) + env(safe-area-inset-left, 0px));
   max-inline-size: calc(100vw - var(--sys-space-2xl));
   margin: 0;
   padding: var(--sys-space-m);
@@ -151,6 +151,8 @@
     max-inline-size: none;
     border-inline: 0;
     border-block-end: 0;
+    /* Its rows stay clear of a phone's home indicator and, in landscape, its notch. */
+    padding: var(--sys-space-xs) max(var(--sys-space-xs), env(safe-area-inset-right, 0px)) calc(var(--sys-space-xs) + env(safe-area-inset-bottom, 0px)) max(var(--sys-space-xs), env(safe-area-inset-left, 0px));
   }
 
   .menu--seasons {
@@ -158,6 +160,7 @@
     inset-block-start: calc(100% + var(--sys-space-xs));
     inset-block-end: auto;
     max-block-size: none;
+    padding: var(--sys-space-xs);
     border: var(--ref-border-hairline) solid var(--sys-color-line-strong);
   }
 }

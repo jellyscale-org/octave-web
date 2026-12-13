@@ -15,7 +15,7 @@
   inset-block-start: calc(100% + var(--sys-space-s));
   inset-inline-end: 0;
   inline-size: max(100%, min(26rem, calc(100vw - 2 * var(--header-inset))));
-  max-block-size: calc(100dvh - var(--header-block-size) - var(--sys-space-m) - var(--tab-bar-reach));
+  max-block-size: calc(100dvh - var(--header-block-size) - var(--sys-space-m) - var(--foot-reach));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--sys-space-xs);

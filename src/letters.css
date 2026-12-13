@@ -68,7 +68,7 @@
 
 /* The strip's column beside the grid: what of its 48 px the right gutter doesn't already give. */
 .browse__strip-room {
-  inline-size: max(0px, calc(var(--sys-size-target-min) * 2 - var(--page-inset)));
+  inline-size: max(0px, calc(var(--sys-size-target-min) * 2 + env(safe-area-inset-right, 0px) - var(--page-inset)));
 }
 
 /* One control down the window's right edge, 48 px wide, its letters drawn small. Its size and place come from the
@@ -78,7 +78,7 @@
 .letter-strip {
   /* Below the top bar as it stands at the page's top (measured), and above the pill and any tab bar at the window's foot. */
   --strip-least: calc(var(--strip-header, 0px) + var(--sys-space-s));
-  --strip-foot: calc(var(--sys-size-control) + var(--sys-space-s) * 4 + var(--tab-bar-reach));
+  --strip-foot: calc(var(--sys-size-control) + var(--sys-space-s) * 4 + var(--foot-reach));
   /* A very short window gives it what room is left between the two rather than push it under either. */
   --strip-height: clamp(
     min(calc(var(--sys-size-target-min) * 9), 100svh - var(--strip-least) - var(--strip-foot)),
@@ -91,7 +91,7 @@
     var(--strip-least),
     min(max(var(--strip-start, 50svh), 50svh - var(--strip-height) / 2), 100svh - var(--strip-height) - var(--strip-foot))
   );
-  inset-inline-end: 0;
+  inset-inline-end: env(safe-area-inset-right, 0px);
   inline-size: calc(var(--sys-size-target-min) * 2);
   block-size: var(--strip-height);
   font-family: var(--sys-type-card-title-font-family);
@@ -177,7 +177,7 @@
    beside the strip, and the strip runs on to the window's foot, or the tab bar. */
 @media (max-height: @breakpoint-rem(ref.breakpoint.height.browse-tight-max)) {
   .letter-strip {
-    --strip-foot: calc(var(--sys-space-s) + var(--tab-bar-reach));
+    --strip-foot: calc(var(--sys-space-s) + var(--foot-reach));
   }
 
   .browse__pill {

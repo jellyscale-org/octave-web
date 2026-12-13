@@ -22,7 +22,7 @@
 
 /* The design's page edge: 4% of the window, never under 16 px or over 56 px. */
 .main > .title-page.title-page--card {
-  --title-edge: clamp(16px, 4vw, 56px);
+  --title-edge: max(clamp(16px, 4vw, 56px), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   --stage-inset: var(--title-edge);
 }
 

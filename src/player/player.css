@@ -4,7 +4,7 @@
    a control. */
 .player {
   --player-ground: var(--title-ground, var(--sys-color-ground));
-  --top-inset: var(--sys-space-m);
+  --top-inset: max(var(--sys-space-m), calc(env(safe-area-inset-top, 0px) + 4px));
   --side-start: max(16px, calc(env(safe-area-inset-left) + 8px));
   --side-end: max(28px, calc(env(safe-area-inset-right) + 8px));
   --foot: max(12px, env(safe-area-max-inset-bottom, env(safe-area-inset-bottom)));
@@ -395,7 +395,7 @@
 
 @media (hover: none) {
   .player {
-    --top-inset: max(12px, calc(env(safe-area-inset-top) + 4px));
+    --top-inset: max(12px, calc(env(safe-area-inset-top, 0px) + 4px));
     --target: 48px;
   }
 
