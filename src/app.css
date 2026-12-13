@@ -264,11 +264,9 @@ a {
   background: var(--comp-field-fill);
 }
 
+/* Focus is a 2 px text-tone edge on the box, never a ring round the words. */
 .header__search:has(input:focus-visible) {
-  outline: var(--sys-focus-ring-width) solid var(--comp-field-ring);
-  outline-offset: var(--sys-focus-ring-offset);
-  box-shadow: 0 0 0 calc(var(--sys-focus-ring-offset) + var(--sys-focus-ring-width) + 2px)
-    color-mix(in srgb, var(--sys-color-ground) 94%, transparent);
+  border: var(--ref-border-rule) solid var(--sys-color-text-primary);
 }
 
 .header__search input {
