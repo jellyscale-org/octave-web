@@ -19,6 +19,8 @@
   pointer-events: auto;
   animation: player-appear var(--sys-motion-duration-enter) var(--sys-motion-easing-enter);
   --choice-size: 40px;
+  /* Its padding at the foot, which the note covers so no row shows under it. */
+  --menu-foot: var(--sys-space-s);
 }
 
 /* Without hover, every row is a 48 px target. */
@@ -72,19 +74,21 @@
 }
 
 /* A choice that didn't load, said under the lists in the secondary tone, and kept in view at the foot while the
-   lists scroll; empty, it takes no room. */
+   lists scroll, across its width and down over its own padding there, so no row shows beside or under it; empty, it
+   takes no room. */
 .player-tracks__note {
   position: sticky;
-  inset-block-end: 0;
-  max-inline-size: 60ch;
+  inset-block-end: calc(var(--menu-foot) * -1);
+  margin-block-end: calc(var(--menu-foot) * -1);
   background: var(--sys-color-surface-raised);
-  padding: var(--ref-space-6) var(--ref-space-12);
+  padding: var(--ref-space-6) var(--ref-space-12) calc(var(--ref-space-6) + var(--menu-foot));
   color: var(--sys-color-player-text-secondary);
   font-size: 0.8125rem;
   line-height: 1.35;
 }
 
 .player-tracks__note:empty {
+  margin: 0;
   padding: 0;
 }
 
@@ -143,7 +147,8 @@
     inset-inline: 0;
     max-inline-size: none;
     max-block-size: 78dvh;
-    padding: var(--ref-space-8) max(var(--ref-space-16), env(safe-area-inset-right)) max(var(--ref-space-24), env(safe-area-inset-bottom)) max(var(--ref-space-16), env(safe-area-inset-left));
+    padding: var(--ref-space-8) max(var(--ref-space-16), env(safe-area-inset-right)) var(--menu-foot) max(var(--ref-space-16), env(safe-area-inset-left));
+    --menu-foot: max(var(--ref-space-24), env(safe-area-inset-bottom));
     border-radius: var(--ref-radius-sheet) var(--ref-radius-sheet) 0 0;
   }
 
@@ -204,7 +209,7 @@
   }
 
   .player-tracks__note {
-    padding: var(--ref-space-16) 0 0;
+    padding: var(--ref-space-16) 0 var(--menu-foot);
   }
 
   .player-choice {
