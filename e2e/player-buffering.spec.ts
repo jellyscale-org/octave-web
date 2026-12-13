@@ -117,3 +117,35 @@ for (const size of [{ width: 1280, height: 720 }, { width: 844, height: 390 }]) 
     await expect(ring(page)).toHaveCount(0, { timeout: 15_000 });
   });
 }
+
+// A phone held sideways at 200% zoom, where the bands leave the ring no room between them: the ring shows over
+// them, and the controls under it still take a press.
+test("at 422×195 the ring stays shown with the bands, and the timeline under it and Pause still work", async ({ page }) => {
+  test.setTimeout(45_000);
+  const size = { width: 422, height: 195 };
+  await page.setViewportSize(size);
+  const release = await holdSegment(page);
+  await page.goto(stream);
+  await startPlaying(page);
+  await page.mouse.move(size.width / 2, size.height / 3);
+  await expect(ring(page)).toBeVisible({ timeout: 20_000 });
+
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".player-top").getByRole("link")).toBeFocused();
+  await expect(ring(page)).toBeVisible();
+  const timeline = page.getByRole("slider", { name: words["player.timeline"]() });
+  const track = await timeline.boundingBox();
+  const shown = await ring(page).locator(".buffering__ring").boundingBox();
+  if (!track || !shown) throw new Error("Nothing to measure");
+  // The press lands where the ring is drawn over the timeline.
+  expect(shown.x).toBeLessThan(size.width / 2);
+  expect(shown.x + shown.width).toBeGreaterThan(size.width / 2);
+  const before = Number(await timeline.inputValue());
+  await page.mouse.click(size.width / 2 + 20, track.y + track.height / 2);
+  await expect.poll(async () => Number(await timeline.inputValue())).not.toBe(before);
+  await page.getByRole("button", { name: words["action.pause"](), exact: true }).click();
+  await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
+
+  release();
+  await expect(ring(page)).toHaveCount(0, { timeout: 15_000 });
+});

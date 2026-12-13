@@ -423,3 +423,12 @@
 .player .buffering {
   background: rgb(0 0 0 / 40%);
 }
+
+/* Under 320 px tall the bands leave the ring no room between them, so the ring alone shows over them, on its own
+   dark disc, while the dimming stays under the controls; a menu or panel opened over the player still covers it. */
+@media (max-height: 319px) {
+  .player:not(:has(.player-scrim)) .buffering__ring {
+    position: relative;
+    z-index: 2;
+  }
+}

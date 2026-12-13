@@ -18,6 +18,14 @@
   border-radius: var(--ref-radius-row);
   pointer-events: auto;
   animation: player-appear var(--sys-motion-duration-enter) var(--sys-motion-easing-enter);
+  --choice-size: 40px;
+}
+
+/* Without hover, every row is a 48 px target. */
+@media (hover: none) {
+  .player-menu {
+    --choice-size: calc(var(--sys-size-target-min) * 2);
+  }
 }
 
 /* Where the title or the episode would be covered, the menu rises above their row. */
@@ -27,10 +35,13 @@
 }
 
 /* On a short screen the menu stands just above the foot band and leaves room under the top band for the caption
-   in use, its list scrolling. */
+   in use, its list scrolling. Where that would leave it less than both headings and two rows, it keeps those and
+   covers the caption instead. */
 :where(.player-panel--short) .player-menu {
+  --menu-room: calc(100dvh - var(--panel-block-size, 0px) - var(--top-block-size, 0px) - var(--sys-space-s));
+  --menu-least: calc(var(--sys-space-s) * 2 + var(--ref-space-12) + var(--ref-space-6) + 0.8125rem + var(--choice-size) * 2);
   inset-block-end: calc(100% + var(--sys-space-s));
-  max-block-size: calc(100dvh - var(--panel-block-size, 0px) - var(--top-block-size, 0px) - var(--sys-space-s) - var(--caption-room));
+  max-block-size: min(var(--menu-room), max(var(--menu-room) - var(--caption-room), var(--menu-least)));
 }
 
 .player-menu__head {
@@ -60,9 +71,13 @@
   line-height: 1;
 }
 
-/* A choice that didn't load, said under the lists in the secondary tone; empty, it takes no room. */
+/* A choice that didn't load, said under the lists in the secondary tone, and kept in view at the foot while the
+   lists scroll; empty, it takes no room. */
 .player-tracks__note {
+  position: sticky;
+  inset-block-end: 0;
   max-inline-size: 60ch;
+  background: var(--sys-color-surface-raised);
   padding: var(--ref-space-6) var(--ref-space-12);
   color: var(--sys-color-player-text-secondary);
   font-size: 0.8125rem;
@@ -79,7 +94,7 @@
   justify-content: space-between;
   gap: var(--ref-space-12);
   inline-size: 100%;
-  min-block-size: 40px;
+  min-block-size: var(--choice-size);
   padding: 0 var(--ref-space-12);
   color: inherit;
   font-family: var(--sys-type-body-font-family);
@@ -96,13 +111,6 @@
 @media (hover: hover) {
   .player-choice:hover {
     background: var(--sys-color-surface-highlight);
-  }
-}
-
-/* Without hover, every row is a 48 px target. */
-@media (hover: none) {
-  .player-choice {
-    min-block-size: calc(var(--sys-size-target-min) * 2);
   }
 }
 

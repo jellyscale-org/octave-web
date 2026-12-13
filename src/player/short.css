@@ -1,11 +1,18 @@
+/* Registered, so the player reads it in pixels to tell whether the menu kept it (Popover.tsx). */
+@property --caption-room {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 /* A short screen, under 500 px tall (a phone held sideways): two thin bands and nothing over the middle of the
    picture. At the top, Back, the title over the episode and when it ends; at the foot, the times either side of the
    timeline on one line, then the same row of icon buttons. Controls.tsx switches the bands on. */
 .player {
   --short-top-inset: max(var(--sys-space-s), env(safe-area-inset-top));
   /* A caption of two lines (each about 6% of the picture's height) and a gap either side, kept clear between the
-     top band and an open Subtitles and audio menu. */
-  --caption-room: calc(12dvh + var(--sys-space-s) * 2);
+     top band's scrim, which fades out over --sys-space-l below the band, and an open Subtitles and audio menu. */
+  --caption-room: calc(12dvh + var(--sys-space-s) * 2 + var(--sys-space-l));
 }
 
 .player-top--short,

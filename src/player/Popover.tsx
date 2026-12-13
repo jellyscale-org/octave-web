@@ -70,6 +70,18 @@ function useClearOfTitle(panel: RefObject<HTMLElement | null>, active: boolean):
   return raise;
 }
 
+// The line the captions stay above: the menu's top. Where the short menu took the caption's room to keep its
+// headings and two rows (tracks.css), the captions would sit under the top band there, so they stay above its
+// foot instead, and the menu covers them.
+function captionLine(menu: HTMLElement, player: HTMLElement): number {
+  const box = menu.getBoundingClientRect();
+  const band = player.querySelector(".player-top--short");
+  if (!band) return box.top;
+  const room = parseFloat(getComputedStyle(player).getPropertyValue("--caption-room"));
+  const kept = box.top - band.getBoundingClientRect().bottom >= room - 1;
+  return kept ? box.top : box.bottom;
+}
+
 // While a menu is open the captions rise above it as they rise above the bar, so a subtitle choice can be seen
 // at once: by the page's styles where they reach (player.css), else by moving the cues themselves (cuesAbove.ts).
 function useCaptionsAbove(panel: RefObject<HTMLElement | null>, active: boolean, raise: number | undefined) {
@@ -79,8 +91,9 @@ function useCaptionsAbove(panel: RefObject<HTMLElement | null>, active: boolean,
     if (!menu || !player || !active) return;
     const video = player.querySelector("video");
     const gap = parseFloat(getComputedStyle(menu).getPropertyValue("--sys-space-s")) || 0;
-    if (video && !stylesMoveCaptions()) return holdCuesAbove(video, menu, gap);
-    const place = () => player.style.setProperty("--menu-lift", `${player.clientHeight - menu.getBoundingClientRect().top}px`);
+    const line = () => captionLine(menu, player);
+    if (video && !stylesMoveCaptions()) return holdCuesAbove(video, menu, gap, line);
+    const place = () => player.style.setProperty("--menu-lift", `${player.clientHeight - line()}px`);
     place();
     const observer = new ResizeObserver(place);
     observer.observe(menu);
