@@ -6,6 +6,7 @@ import { words } from "../words.ts";
 import type { EngineFacts, Tracks } from "./engine.ts";
 import { HowItPlays } from "./HowItPlays.tsx";
 import { IconButton, IconLink } from "./IconButton.tsx";
+import { touchScreen } from "./sideways.ts";
 import { Timeline } from "./Timeline.tsx";
 import { TracksMenu } from "./TracksMenu.tsx";
 import type { Controls } from "./useControls.ts";
@@ -49,7 +50,7 @@ function useEndsAt(duration: number, time: number): string | undefined {
 // A phone or tablet held upright, where the browser refused the landscape lock, keeps the same top band and one-line
 // timeline on plain black. Short comes first: an upright phone at 200% zoom is under 500 px tall.
 const shortQuery = `(max-height: ${breakpoints["ref.breakpoint.height.player-short-max"]})`;
-const uprightQuery = "(orientation: portrait) and (pointer: coarse)";
+const uprightQuery = `(orientation: portrait) and ${touchScreen}`;
 
 type Layout = "bar" | "short" | "upright";
 
@@ -60,7 +61,7 @@ function currentLayout(): Layout {
 }
 
 function subscribeToLayout(change: () => void): () => void {
-  const queries = [window.matchMedia(shortQuery), window.matchMedia(uprightQuery)];
+  const queries = [window.matchMedia(shortQuery), window.matchMedia(uprightQuery), window.matchMedia(touchScreen)];
   for (const query of queries) query.addEventListener("change", change);
   return () => {
     for (const query of queries) query.removeEventListener("change", change);
@@ -71,17 +72,22 @@ function useLayout(): Layout {
   return useSyncExternalStore(subscribeToLayout, currentLayout);
 }
 
+// A phone or tablet leaves the volume to its own buttons and picture in picture to the system, in every layout.
+function useTouchScreen(): boolean {
+  return useSyncExternalStore(subscribeToLayout, () => window.matchMedia(touchScreen).matches);
+}
+
 // The web player's controls: Back alone at the top left, and one bar at the foot on a scrim of the
 // title's ground: the title and episode, the timeline and times, then one row of icon buttons.
 // On a short screen the title, the episode and when it ends join Back in a band at the top, and the
-// timeline puts its times either side of it on one line. Upright, when it ends stays under the timeline, and Mute
-// and picture in picture are left to the device.
+// timeline puts its times either side of it on one line. Upright, when it ends stays under the timeline. A phone or
+// tablet shows no Mute and no picture in picture in any layout.
 export function PlayerControls(props: ControlsProps) {
   const { state, controls, menu, onMenu } = props;
   const layout = useLayout();
   // Upright takes the short screen's top band and timeline.
   const short = layout !== "bar";
-  const upright = layout === "upright";
+  const touch = useTouchScreen();
   const topClass = { bar: "player-top", short: "player-top player-top--short", upright: "player-top player-top--short player-top--upright" }[layout];
   const panelClass = { bar: "player-panel", short: "player-panel player-panel--short", upright: "player-panel player-panel--short player-panel--upright" }[layout];
   const close = () => onMenu(undefined);
@@ -148,7 +154,7 @@ export function PlayerControls(props: ControlsProps) {
                 label={words["action.skipForward"]({ count: controls.skipSeconds })}
                 onPress={() => controls.skip(1)}
               />
-              {!upright && (
+              {!touch && (
                 <>
                   <IconButton
                     className="player-row__mute"
@@ -195,7 +201,7 @@ export function PlayerControls(props: ControlsProps) {
                   onClose={close}
                 />
               )}
-              {controls.hasPictureInPicture && !upright && (
+              {controls.hasPictureInPicture && !touch && (
                 <IconButton
                   icon="picture-in-picture"
                   label={words["action.pictureInPicture"]()}
