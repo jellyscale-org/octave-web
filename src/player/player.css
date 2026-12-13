@@ -417,39 +417,6 @@
   }
 }
 
-/* ---------- A short window: the bar compresses whole, clear of Back and inside the window ---------- */
-
-@media (max-height: 20rem) {
-  .player {
-    --target: 36px;
-  }
-
-  .player-panel__names {
-    flex-wrap: nowrap;
-  }
-
-  .player-panel__title {
-    font-size: 1.25rem;
-  }
-
-  .player-panel__episode {
-    font-size: 0.8125rem;
-  }
-
-  .player-row {
-    margin-block-start: var(--sys-space-xs);
-  }
-
-  .player-row,
-  .player-row__group {
-    gap: var(--sys-space-xs);
-  }
-
-  .player-volume {
-    inline-size: 64px;
-  }
-}
-
 /* ---------- Waiting for the picture ---------- */
 
 /* The ring dims the picture under it (States.tsx), and sits under the controls when something holds them. */

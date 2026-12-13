@@ -214,6 +214,13 @@
             "unit": "px"
           }
         },
+        "player-short-max": {
+          "$value": {
+            "value": 499,
+            "unit": "px"
+          },
+          "$description": "Below 500 px tall the player puts its controls in two thin bands, one at the top and one at the foot."
+        },
         "short": {
           "$value": {
             "value": 700,
