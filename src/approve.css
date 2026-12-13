@@ -140,7 +140,3 @@
   border: var(--ref-border-rule) solid var(--sys-color-text-primary);
 }
 
-/* A code refused here: the bright neutral rule the error board draws, with the alert beneath read as its error. */
-.approve__field[aria-invalid="true"] {
-  border: var(--ref-border-rule) solid var(--sys-color-text-display);
-}

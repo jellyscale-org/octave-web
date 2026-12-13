@@ -434,6 +434,14 @@ async function expectRefusedCode(page: Page, code: string) {
   await expect(codeField(page)).toBeFocused();
   await expect(page.getByText("No device is waiting for that code.", { exact: false })).toBeVisible();
   await expect(page.getByText("It may have run out or been used. Check the code on the TV and type it again.")).toBeVisible();
+  // A refused field looks like any other: keyboard focus brings the same text-tone edge, with no ring and no error edge.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(codeField(page)).toBeFocused();
+  await expect.poll(() => codeField(page).evaluate((field) => {
+    const style = getComputedStyle(field);
+    return [style.borderTopWidth, style.borderTopColor, style.outlineStyle];
+  })).toEqual(["2px", "rgb(236, 232, 225)", "none"]);
   // With a fine pointer the refused code's text is selected, so typing replaces it.
   const selection = await page.evaluate(() => {
     const field = document.getElementById("tv-code") as HTMLInputElement | null;
