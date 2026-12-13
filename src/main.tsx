@@ -7,6 +7,7 @@ import { revealKeyboardFocus } from "./components/revealFocus.ts";
 import "./tokens.css";
 import "./fonts.css";
 import "./app.css";
+import "./tabBar.css";
 import "./cards.css";
 import "./picture.css";
 import "./home.css";

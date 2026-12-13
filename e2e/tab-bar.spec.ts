@@ -1,0 +1,121 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { initialScreenReady, screenReady } from "./ready.ts";
+import { appAddress } from "./servers.ts";
+
+const phone = { width: 390, height: 844 };
+
+function mainNavigation(page: Page) {
+  return page.getByRole("navigation", { name: "Main" });
+}
+
+async function box(locator: Locator) {
+  const found = await locator.boundingBox();
+  if (!found) throw new Error("not drawn");
+  return found;
+}
+
+// Wholly in the window and the topmost thing at its middle, so nothing floating covers it.
+function inViewUncovered(locator: Locator) {
+  return locator.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const inside = rect.left >= -1 && rect.top >= -1 && rect.right <= window.innerWidth + 1 && rect.bottom <= window.innerHeight + 1;
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return inside && hit !== null && (element.contains(hit) || hit.contains(element));
+  });
+}
+
+test("under 600 px the tab bar takes the top bar's place, and at 600 px the top bar comes back", async ({ page }) => {
+  await page.setViewportSize({ width: 599, height: 844 });
+  await page.goto(appAddress);
+  await screenReady(page, "Home");
+  await expect(page.getByRole("banner")).toHaveCount(0);
+  const tabs = mainNavigation(page);
+  await expect(tabs.getByRole("link")).toHaveText(["Home", "Films", "Shows", "Search"]);
+  // It floats at the window's foot.
+  const bar = await box(tabs);
+  expect(bar.y + bar.height).toBeGreaterThan(844 - 40);
+  expect(bar.y + bar.height).toBeLessThan(844);
+
+  await page.setViewportSize({ width: 600, height: 844 });
+  await expect(page.getByRole("banner")).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Home", "Films", "Shows"]);
+  await expect(mainNavigation(page)).toHaveCount(1);
+  await expect(page.getByRole("banner").getByRole("link", { name: "Search" })).toBeVisible();
+});
+
+test("the tab bar marks the page the viewer is on, a title page under its kind", async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto(appAddress);
+  await screenReady(page, "Home");
+  const tabs = mainNavigation(page);
+  const current = tabs.locator("[aria-current=page]");
+  await expect(current).toHaveText("Home");
+
+  await tabs.getByRole("link", { name: "Films" }).click();
+  await screenReady(page, "Films");
+  await expect(current).toHaveText("Films");
+  await expect(current).toHaveCount(1);
+
+  await page.locator("#browse-grid").getByRole("link", { name: /^7 Days South/ }).click();
+  await screenReady(page, "7 Days South");
+  await expect(current).toHaveText("Films");
+
+  await tabs.getByRole("link", { name: "Search" }).click();
+  await expect(current).toHaveText("Search");
+  // Search's field heads its page.
+  await expect(page.getByRole("combobox", { name: "Search" })).toBeInViewport({ ratio: 1 });
+});
+
+test("Tab reaches each tab after Skip to content, with a ring in view and nothing over it", async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto(appAddress);
+  await initialScreenReady(page, "Home");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+  for (const name of ["Home", "Films", "Shows", "Search"]) {
+    await page.keyboard.press("Tab");
+    const tab = mainNavigation(page).getByRole("link", { name });
+    await expect(tab).toBeFocused();
+    expect(await tab.evaluate((element) => element.matches(":focus-visible") && getComputedStyle(element).outlineStyle !== "none")).toBe(true);
+    expect(await inViewUncovered(tab)).toBe(true);
+  }
+  // Home's own account button follows the tabs.
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Account: Robin" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toBeVisible();
+});
+
+test("under 600 px the account sits in Home's top corner only", async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto(appAddress);
+  await screenReady(page, "Home");
+  const account = page.getByRole("button", { name: "Account: Robin" });
+  const corner = await box(account);
+  expect(corner.y).toBeLessThan(40);
+  expect(phone.width - (corner.x + corner.width)).toBeLessThan(40);
+  expect(await inViewUncovered(account)).toBe(true);
+
+  await mainNavigation(page).getByRole("link", { name: "Films" }).click();
+  await screenReady(page, "Films");
+  await expect(account).toHaveCount(0);
+});
+
+test("on a phone, Films' sort pill sits just above the tab bar and the grid's last row ends above both", async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto(`${appAddress}#/films`);
+  await screenReady(page, "Films");
+  const pill = page.getByRole("button", { name: /^Sort: / });
+  const bar = await box(mainNavigation(page));
+  const pillBox = await box(pill);
+  expect(pillBox.y + pillBox.height).toBeLessThanOrEqual(bar.y);
+  expect(bar.y - (pillBox.y + pillBox.height)).toBeLessThan(24);
+  expect(await inViewUncovered(pill)).toBe(true);
+
+  // At the page's foot, the last card's words stand clear above the pill.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const lastCard = page.locator("#browse-grid [role=gridcell]").last();
+  await expect(lastCard).toBeInViewport();
+  const cardBox = await box(lastCard);
+  expect(cardBox.y + cardBox.height).toBeLessThanOrEqual((await box(pill)).y);
+});

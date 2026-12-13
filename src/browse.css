@@ -135,21 +135,21 @@
 
 /* ---------- A narrow window's pill ---------- */
 
-/* Near the window's foot at its trailing side, on the raised tone at 80%. The page keeps room for it at its foot, and a
-   card brought into view by the keyboard stops above it, never under it. */
+/* Near the window's foot at its trailing side, on the raised tone at 80%, or just above the tab bar where one floats there.
+   The page keeps room for it at its foot, and a card brought into view by the keyboard stops above it, never under it. */
 .browse--narrow {
   padding-block-end: calc(var(--sys-size-control) + var(--sys-space-s) * 4);
 }
 
 :root:has(.browse--narrow) {
-  scroll-padding-block-end: calc(var(--sys-size-control) + var(--sys-space-s) * 4);
+  scroll-padding-block-end: calc(var(--sys-size-control) + var(--sys-space-s) * 4 + var(--tab-bar-reach));
 }
 
-/* 16 from the window's trailing edge and its foot. */
+/* 16 from the window's trailing edge and its foot, or 8 above the tab bar. */
 .browse__pill {
   position: fixed;
   z-index: 12;
-  inset-block-end: calc(var(--sys-space-s) * 2);
+  inset-block-end: max(var(--sys-space-s) * 2, var(--tab-bar-reach) + var(--sys-space-s));
   inset-inline-end: calc(var(--sys-space-s) * 2);
   max-inline-size: calc(100vw - var(--sys-space-s) * 4);
 }
@@ -175,6 +175,14 @@
 
 .browse-pill:hover {
   background: var(--sys-color-surface-raised);
+}
+
+/* Above the tab bar it blurs as the bar does. */
+@media (max-width: @breakpoint(ref.breakpoint.width.tab-bar-max)) {
+  .browse-pill {
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
 }
 
 /* How many filters are on, in a circle drawn in the text tone. */

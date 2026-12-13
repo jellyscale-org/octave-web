@@ -1,0 +1,93 @@
+/* ---------- Under 600 px: the phone's floating tab bar in place of the top bar ---------- */
+
+/* What the bar takes from the window's foot: itself, the 16 below it, and the browser's own inset there. The page's
+   foot, its scroll padding and anything else at the foot stand clear of it by this much. */
+@media (max-width: @breakpoint(ref.breakpoint.width.tab-bar-max)) {
+  :root {
+    --tab-bar-reach: calc(var(--sys-size-nav-height) + var(--sys-space-m) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* A capsule 16 from the window's sides and foot, blurred like the phone's, or the raised tone at 80% without blur.
+   Menus and sheets open over it. */
+.tab-bar {
+  position: fixed;
+  z-index: 15;
+  inset-inline: var(--sys-space-m);
+  inset-block-end: calc(var(--sys-space-m) + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  min-block-size: var(--sys-size-nav-height);
+  align-items: center;
+  justify-content: space-around;
+  padding-inline: var(--sys-space-s);
+  border-radius: var(--ref-radius-full);
+  background: color-mix(in srgb, var(--sys-color-surface-raised) 80%, transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+/* Each tab an icon over its name, 76 by 56, giving way on the smallest phone. */
+.tab-bar__tab {
+  display: flex;
+  flex: 0 1 76px;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 56px;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sys-space-xs);
+  border-radius: var(--ref-radius-full);
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-label-font-family);
+  font-size: 0.75rem;
+  font-weight: var(--sys-type-label-font-weight);
+  line-height: 1;
+  text-decoration: none;
+}
+
+.tab-bar__tab:hover,
+.tab-bar__tab:active {
+  background: var(--sys-color-surface-raised);
+}
+
+/* The current tab: its fill icon in rose and its name in primary text, on a disc of the text tone at 12%. */
+.tab-bar__tab--current,
+.tab-bar__tab--current:hover {
+  background: color-mix(in srgb, var(--sys-color-text-primary) 12%, transparent);
+  color: var(--sys-color-text-primary);
+}
+
+.tab-bar__tab--current .icon {
+  color: var(--sys-color-accent-mark);
+}
+
+/* A dark halo under the rose ring, as in the top bar, so the ring meets 3:1 over whatever the bar floats on. */
+.tab-bar :focus-visible {
+  box-shadow: 0 0 0 calc(var(--sys-focus-ring-offset) + var(--sys-focus-ring-width) + 2px)
+    color-mix(in srgb, var(--sys-color-ground) 94%, transparent);
+}
+
+/* What the top bar held that stays at the page's top: Search's field heading its page, the line while watching with
+   others, and the account in Home's corner, all above the page and its stage. */
+.phone-top {
+  --header-inset: var(--page-edge);
+  position: relative;
+  z-index: 16;
+}
+
+.phone-top__search {
+  position: relative;
+  margin: var(--sys-space-m) var(--page-edge) 0;
+}
+
+/* The suggestions end above the tab bar: below the field at the page's top, never past the window's foot. */
+.phone-top__search .search-popup {
+  max-block-size: calc(100dvh - var(--tab-bar-reach) - var(--sys-size-control) * 2 - var(--sys-space-m));
+}
+
+/* 16 from the trailing edge, 16 below whatever is above it, scrolling with the page. */
+.phone-top__account {
+  position: absolute;
+  inset-block-start: calc(100% + var(--sys-space-m));
+  inset-inline-end: var(--page-edge);
+}

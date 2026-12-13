@@ -11,5 +11,6 @@ export const breakpoints = {
   "ref.breakpoint.width.lead-stacked-max": "599px",
   "ref.breakpoint.width.menu-sheet-max": "599px",
   "ref.breakpoint.width.page-roomy-min": "1200px",
+  "ref.breakpoint.width.tab-bar-max": "599px",
   "ref.breakpoint.width.title-stacked-max": "1000px",
 } as const;
