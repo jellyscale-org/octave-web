@@ -1,19 +1,28 @@
-# Serves one Octave Web release on port 8080, as a non-root user, with a read-only root filesystem allowed.
+# Serves one Octave Web release on port 8080, as any non-root user, with a read-only root filesystem allowed.
 # Build it beside the archive:
 #   cp octave-web-TAG.tar.gz release/ && docker build --build-arg ARCHIVE=octave-web-TAG.tar.gz release
-# It needs no setting. To pass /api to jellyscale without an ingress, set JELLYSCALE_ADDRESS (see start.sh).
-FROM nginx/nginx-unprivileged:1.30.9-alpine-slim@sha256:169b069632fc542f6cee7a4bc7df2c50c27364faa26df14a0fbff44ea2092607
+# It needs no setting. To pass /api to jellyscale without an ingress, set JELLYSCALE_ADDRESS (see Caddyfile).
+FROM docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS caddy
+
+# Runs on the build machine's own platform, so an arm64 image needs no emulation.
+FROM --platform=$BUILDPLATFORM docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS headers
 ARG ARCHIVE
 ADD ${ARCHIVE} /srv/
-COPY nginx.conf octave.conf jellyscale.conf.template /etc/nginx/
-COPY --chmod=755 start.sh /usr/local/bin/octave-web
-USER root
-# Each "Name: value" line of the release's headers becomes an add_header, sent with errors too.
-# The base image's start-up scripts and sample site go: the configuration is complete here.
-RUN sed -E 's/^([^:]+): (.*)$/add_header \1 "\2" always;/' /srv/octave-web/headers > /etc/nginx/octave-headers.conf \
- && rm -rf /docker-entrypoint.sh /docker-entrypoint.d /etc/nginx/conf.d /etc/nginx/templates \
- && mkdir -p /var/cache/nginx/client_temp /var/cache/nginx/proxy_temp /var/cache/nginx/fastcgi_temp \
-    /var/cache/nginx/uwsgi_temp /var/cache/nginx/scgi_temp \
- && chown -R 101:0 /var/cache/nginx
-USER 101
-ENTRYPOINT ["/usr/local/bin/octave-web"]
+# Each "Name: value" line of the release's headers becomes a header directive; a brace or backtick could start
+# a placeholder or end the value. Each is also set again as the reply is written, because Go drops
+# Cache-Control from a 416.
+RUN ! grep -q '[{}`]' /srv/octave-web/headers \
+ && sed -E 's/^([^:]+): (.*)$/header \1 `\2`\nheader >\1 `\2`/' /srv/octave-web/headers > /octave-headers.caddy
+
+# No shell and no package manager: only the CA certificates, the time zone data and a nonroot user.
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
+ARG ARCHIVE
+ADD ${ARCHIVE} /srv/
+COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
+COPY --from=headers /octave-headers.caddy /etc/caddy/octave-headers.caddy
+COPY Caddyfile /etc/caddy/Caddyfile
+# Caddy keeps a lock and an instance id in its data directory; /dev/shm stays writable under a read-only root,
+# in Docker and Kubernetes.
+ENV XDG_CONFIG_HOME=/dev/shm XDG_DATA_HOME=/dev/shm
+USER 65532
+ENTRYPOINT ["/usr/bin/caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
