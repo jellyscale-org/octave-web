@@ -269,6 +269,11 @@ a {
   border: var(--ref-border-rule) solid var(--sys-color-text-primary);
 }
 
+/* The header's halo round a focused control would paint over the field's own edge; the box carries the focus sign. */
+.header__search input:focus-visible {
+  box-shadow: none;
+}
+
 .header__search input {
   flex: 1 1 auto;
   min-inline-size: 0;
