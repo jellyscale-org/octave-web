@@ -1169,6 +1169,26 @@ test("any key shows the hidden bar, Tab enters it at Back, and focus shows the k
   await expect(fullScreen.getByText(words["player.fullScreenTip"](), { exact: true })).toBeVisible();
 });
 
+test("the web's first Back is Escape: it hides a showing bar and stays in the film, and a second Escape does not leave it", async ({ page }) => {
+  await page.goto(film);
+  await startPlaying(page);
+  const player = page.locator(".player");
+  const entries = await page.evaluate(() => window.history.length);
+
+  await page.keyboard.press("Escape");
+  await expect(player).toHaveAttribute("data-band", "hidden");
+  await expect(page).toHaveURL(film);
+  expect(await isPaused(page)).toBe(false);
+
+  // With the bar hidden, the keyboard's Back leaves the player to the browser's back, which is no part of Escape.
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(film);
+  await expect(player).toHaveAttribute("data-band", "hidden");
+  expect(await page.evaluate(() => window.history.length)).toBe(entries);
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(1);
+});
+
 test("switching single-key shortcuts off in Settings turns off the player's letter keys and stays off", async ({ page }) => {
   await page.goto(`${appAddress}#/settings`);
   await screenReady(page);
