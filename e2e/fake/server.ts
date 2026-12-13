@@ -492,6 +492,8 @@ addShow("0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4e11", "The Harbour", 2012, [
 ]);
 addShow("show-atlas", "Atlas", 2019, Array.from({ length: 6 }, (_, index) => ({
   id: `atlas-${index + 1}`, number: index + 1, episodes: [{ id: `atlas-${index + 1}-1`, number: 1 }],
+  // One long unbreakable season name, as a real server can send.
+  ...(index === 0 ? { name: "Herbstmeisterschaftsfinale" } : {}),
 })));
 addShow("show-ferry", "Night Ferry", 2021, [{ id: "ferry-1", number: 1, episodes: [{ id: "ferry-1-1", number: 1, ready: false }, { id: "ferry-1-2", number: 2 }] }]);
 addShow("show-ice", "Under the Ice", null, []);
