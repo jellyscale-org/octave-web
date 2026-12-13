@@ -24,11 +24,12 @@
     scroll-margin-block-start: 0;
   }
 
-  /* The links: a capsule 16 from the window's sides and foot, blurred like the phone's, on the raised tone. Menus and
-     sheets open over it. The tone is at 90%, not 80%: over a white picture that keeps the other tabs' names at 4.5:1. */
+  /* The links: a capsule 16 from the window's left and foot, ending 96 from its right where the phone puts Search's
+     button, blurred like the phone's, on the raised tone. Menus and sheets open over it. The tone is at 90%, not 80%:
+     over a white picture that keeps the other tabs' names at 4.5:1. */
   .header__nav {
     position: fixed;
-    inset-inline: max(var(--ref-space-16), env(safe-area-inset-left, 0px)) max(var(--ref-space-16), env(safe-area-inset-right, 0px));
+    inset-inline: max(var(--ref-space-16), env(safe-area-inset-left, 0px)) calc(var(--ref-space-96) + env(safe-area-inset-right, 0px));
     inset-block-end: calc(var(--ref-space-16) + env(safe-area-inset-bottom, 0px));
     flex-wrap: nowrap;
     min-block-size: var(--sys-size-nav-height);
