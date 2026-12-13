@@ -362,7 +362,7 @@ test("going straight, when hiding history from Home's prompt can't be kept, the 
     };
   });
   await page.getByRole("button", { name: "Watch with others", exact: true }).click();
-  await expect(page.getByRole("button", { name: playLead })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: playLead })).toHaveCount(1);
   await expect(page.getByRole("status").filter({ hasText: "Octave will ask who’s watching each time it opens here." })).toBeVisible();
   await page.reload();
   await expect(question(page)).toBeVisible();
