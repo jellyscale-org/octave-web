@@ -3,6 +3,7 @@ import { shortName } from "../data/untrusted.ts";
 import { actionLabels, kindOf, notYet, outcomeWords, type Action, type Message, type Outcome } from "../pages/approveWords.ts";
 import type { TvDevice } from "../signIn/tvApproval.ts";
 import { words } from "../words.ts";
+import { Icon } from "./Icons.tsx";
 import { Frame } from "./SignIn.tsx";
 
 // The approval pages, one narrow column under the wordmark. What the device says of itself is untrusted text:
@@ -61,13 +62,18 @@ function OneButton({ label, busy, onPress }: { label: string; busy: boolean; onP
   );
 }
 
-export function TypeCode({ tries, onCode }: { tries: number; onCode: (typed: string) => void }) {
+export function TypeCode({ tries, code, alert, onCode }: { tries: number; code: string; alert: { title: string; body: string } | null; onCode: (typed: string) => void }) {
   const field = useRef<HTMLInputElement>(null);
+  // The field takes focus as the page opens, so typing and Enter are enough.
+  useLayoutEffect(() => {
+    field.current?.focus({ preventScroll: true });
+  }, []);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     onCode(field.current?.value ?? "");
     field.current?.focus();
   }
+  const lead = alert === null || alert.title.endsWith(".") ? alert?.title : `${alert.title}.`;
   return (
     <Page heading={words["approve.typeCodeTitle"]()} viewKey="type-code">
       <p className="sign-in__address">{words["approve.typeCodeBody"]()}</p>
@@ -77,21 +83,32 @@ export function TypeCode({ tries, onCode }: { tries: number; onCode: (typed: str
           className="approve__field"
           id="tv-code"
           ref={field}
+          defaultValue={code}
           type="text"
           autoComplete="off"
           autoCapitalize="characters"
           autoCorrect="off"
           spellCheck={false}
           enterKeyHint="go"
-          aria-invalid={tries > 0}
-          aria-describedby="tv-code-hint"
+          aria-invalid={tries > 0 || alert !== null}
+          aria-describedby={alert !== null ? "tv-code-alert" : "tv-code-hint"}
         />
-        {/* A code that isn't eight letters is refused here, and the hint is read again as its error. */}
-        <p className="approve__hint" id="tv-code-hint" aria-live="polite">
-          <span key={tries}>{words["approve.typeCodeHint"]()}</span>
-        </p>
+        {alert !== null ? (
+          // A code the server refused: the heading and field stay, and the alert sits beneath the field.
+          <p className="error-line__words approve__alert" id="tv-code-alert" role="alert">
+            <Icon name="alert" />
+            <span>
+              <strong>{lead}</strong> {alert.body}
+            </span>
+          </p>
+        ) : (
+          /* A code that isn't eight letters is refused here, and the hint is read again as its error. */
+          <p className="approve__hint" id="tv-code-hint" aria-live="polite">
+            <span key={tries}>{words["approve.typeCodeHint"]()}</span>
+          </p>
+        )}
         <PlainPageWarning />
-        <button className="button button--primary sign-in__button" type="submit">{words["action.continue"]()}</button>
+        <button className="button button--primary" type="submit">{words["action.continue"]()}</button>
       </form>
     </Page>
   );

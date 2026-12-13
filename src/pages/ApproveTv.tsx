@@ -29,15 +29,15 @@ import { expiredMessage, refusalMessage, signedOutMessage, unnamed, type Action,
 // Approving a device from a phone or computer: the sign-in page first, then the question, then Approve approves at once.
 
 type View =
-  // Tries counts codes refused here, so each one is read out again.
-  | { kind: "type-code"; tries: number }
+  // Tries counts codes refused here, so each one is read out again. A code the server refused keeps the field,
+  // with its alert beneath it.
+  | { kind: "type-code"; tries: number; code: string; alert: { title: string; body: string } | null }
   | { kind: "leaving"; code: string }
   | { kind: "busy"; code: string }
   // Back from the sign-in page without a proof: one button to go again. Expired after a sign-in that ended.
   | { kind: "fallback"; code: string; message: Message; expired: boolean; leaving: boolean }
   | { kind: "question"; device: TvDevice; again: boolean; approving: boolean; offline: boolean }
-  | { kind: "outcome"; outcome: Outcome; device: TvDevice; leaving: boolean }
-  | { kind: "problem"; code: string; title: string; body: string };
+  | { kind: "outcome"; outcome: Outcome; device: TvDevice; leaving: boolean };
 
 function fallbackFor(code: string, refusal: string | null): View {
   const session = sessionState();
@@ -55,7 +55,7 @@ function firstView(signedIn: boolean): View {
   const kept = keptOutcome();
   if (kept) return { kind: "outcome", outcome: { kind: kept.outcome }, device: kept.device, leaving: false };
   const code = readTvCode();
-  if (code === null) return { kind: "type-code", tries: 0 };
+  if (code === null) return { kind: "type-code", tries: 0, code: "", alert: null };
   return fallbackOrLeaving(code);
 }
 
@@ -65,18 +65,22 @@ function fallbackOrLeaving(code: string): View {
   return fallbackFor(code, refusalAtSignIn());
 }
 
+const noDeviceAlert = { title: words["approve.noDeviceTitle"](), body: words["approve.noDeviceBody"]() };
+
+function refusedCode(code: string, alert: { title: string; body: string }): View {
+  return { kind: "type-code", tries: 0, code, alert };
+}
+
 function viewOf(found: Found, code: string): View {
   if (found.kind === "found") return { kind: "question", device: found.device, again: !firstShowing(), approving: false, offline: false };
-  if (found.kind === "code-ended") return { kind: "outcome", outcome: { kind: "code-ended" }, device: { code, app: "", name: null }, leaving: false };
+  if (found.kind === "code-ended") return refusedCode(code, noDeviceAlert);
   // This browser's sign-in ended: the page is usually being replaced, and if it isn't, a press signs in again.
   if (found.kind === "refused" && found.reason === "not-signed-in") return fallbackFor(code, "sign-in-ended");
-  if (found.kind === "refused") return { kind: "problem", code, ...refusalWords(found.reason, found.action) };
-  return {
-    kind: "problem",
-    code,
+  if (found.kind === "refused") return refusedCode(code, refusalWords(found.reason, found.action));
+  return refusedCode(code, {
     title: words["reason.octave.no-answer.title"]({ ...unnamed, address: "" }),
     body: words["reason.octave.no-answer.body"](),
-  };
+  });
 }
 
 // Waits until the tab is in view, so a link opened in a background tab leaves only once it is first shown, and until
@@ -154,10 +158,15 @@ export function ApproveTv() {
   function typed(text: string) {
     const code = normalizeTvCode(text);
     if (code === null) {
-      setView({ kind: "type-code", tries: view.kind === "type-code" ? view.tries + 1 : 1 });
+      setView({ kind: "type-code", tries: view.kind === "type-code" ? view.tries + 1 : 1, code: text, alert: null });
       return;
     }
     keepTvCode(code);
+    // The same code with its proof still held looks up again at once; any other code signs in for it first.
+    if (heldCode() === code) {
+      setView({ kind: "busy", code });
+      return;
+    }
     setView({ kind: "leaving", code });
     void leave(code);
   }
@@ -180,6 +189,10 @@ export function ApproveTv() {
       setView(fallbackFor(device.code, "sign-in-ended"));
       return;
     }
+    if (result.kind === "code-ended") {
+      setView(refusedCode(device.code, noDeviceAlert));
+      return;
+    }
     if (result.kind === "done" || result.kind === "no-answer") keepOutcome(result.kind, device);
     setView({ kind: "outcome", outcome: result, device, leaving: false });
   }
@@ -199,7 +212,7 @@ export function ApproveTv() {
     }
     if (action === "continue") {
       forgetApproval();
-      setView({ kind: "type-code", tries: 0 });
+      setView({ kind: "type-code", tries: 0, code: "", alert: null });
       return;
     }
     forgetTvOutcome();
@@ -219,7 +232,7 @@ export function ApproveTv() {
 
   switch (view.kind) {
     case "type-code":
-      return <TypeCode tries={view.tries} onCode={typed} />;
+      return <TypeCode tries={view.tries} code={view.code} alert={view.alert} onCode={typed} />;
     case "leaving":
       return <Leaving />;
     case "busy":
@@ -248,15 +261,6 @@ export function ApproveTv() {
     case "outcome":
       return (
         <OutcomePage outcome={view.outcome} device={view.device} leaving={view.leaving} onAction={(action) => act(action, view)} />
-      );
-    case "problem":
-      return (
-        <Page heading={view.title} viewKey="problem">
-          <p className="sign-in__address">{view.body}</p>
-          <button className="button button--primary sign-in__button" type="button" onClick={() => setView({ kind: "busy", code: view.code })}>
-            {words["action.tryAgain"]()}
-          </button>
-        </Page>
       );
   }
 }

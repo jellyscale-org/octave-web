@@ -420,21 +420,42 @@ test("offline at Approve: nothing is sent, the message stands above the buttons,
   expect(await approvedBy(request, code)).not.toBeNull();
 });
 
-test("no device waits for the code, at the lookup or at Approve: Continue opens Type the code", async ({ page, request }) => {
+// A refused code keeps the heading and field, with the alert beneath the field and focus on the field.
+async function expectRefusedCode(page: Page, code: string) {
+  await expect(heading(page, "Approve a device")).toBeVisible();
+  await expect(codeField(page)).toHaveValue(code);
+  await expect(codeField(page)).toHaveAttribute("aria-invalid", "true");
+  await expect(codeField(page)).toBeFocused();
+  await expect(page.getByText("No device is waiting for that code.", { exact: false })).toBeVisible();
+  await expect(page.getByText("It may have expired or been used, or been typed wrong.", { exact: false })).toBeVisible();
+  const [fieldBox, alertBox, continueBox] = [
+    await codeField(page).boundingBox(),
+    await page.getByRole("alert").boundingBox(),
+    await button(page, "Continue").boundingBox(),
+  ];
+  expect(alertBox?.y).toBeGreaterThan(fieldBox?.y ?? 0);
+  expect(continueBox?.y).toBeGreaterThan(alertBox?.y ?? 0);
+  // Continue is the minimum-width capsule, not the full column the field spans.
+  expect(continueBox?.width).toBeLessThan(fieldBox?.width ?? 0);
+}
+
+test("no device waits for the code, at the lookup or at Approve: the field stays with its alert, and resubmitting works", async ({ page, request }) => {
   await seedSignIn(page, request);
   const ended = await waitingTv(request, { ended: true });
   await page.goto(`${fakeServerAddress}tv#code=${ended}`);
-  await expect(heading(page, "No device is waiting for that code")).toBeFocused();
-  await expect(page.getByText("It may have expired or been used, or been typed wrong.", { exact: false })).toBeVisible();
-  await button(page, "Continue").click();
-  await expect(codeField(page)).toBeVisible();
+  await expectRefusedCode(page, ended);
+  const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+  expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 
+  // Resubmitting with a waiting code goes on to its question.
   const code = await waitingTv(request);
-  await page.goto(`${fakeServerAddress}tv#code=${code}`);
-  await expect(approveQuestion(page)).toBeVisible();
+  await codeField(page).fill(code);
+  await page.keyboard.press("Enter");
+  await expect(approveQuestion(page)).toBeFocused();
+
   await request.post(`${fakeServerAddress}fake/tv/end?code=${code}`);
   await approveButton(page).click();
-  await expect(heading(page, "No device is waiting for that code")).toBeVisible();
+  await expectRefusedCode(page, code);
 });
 
 test("this browser's sign-in ends at Approve: the fallback says the sign-in expired, and Sign in again signs in once", async ({ page, request }) => {
@@ -463,13 +484,17 @@ test("Approve a device from the account menu: an empty field, then Continue goes
   await screenReady(page, "Home");
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("menuitem", { name: "Approve a device" }).click();
-  await expect(heading(page, "Approve a device")).toBeFocused();
+  await expect(heading(page, "Approve a device")).toBeVisible();
+  await expect(codeField(page)).toBeFocused();
   await expect(page.getByText("Type the code your device shows. You’ll see which device it is before anything is approved.")).toBeVisible();
   await expect(codeField(page)).toHaveValue("");
+  const [entryFieldBox, entryContinueBox] = [await codeField(page).boundingBox(), await button(page, "Continue").boundingBox()];
+  expect(entryContinueBox?.width).toBeLessThan(entryFieldBox?.width ?? 0);
 
   await codeField(page).fill("BDFG");
   await page.keyboard.press("Enter");
   await expect(codeField(page)).toHaveAttribute("aria-invalid", "true");
+  await expect(codeField(page)).toBeFocused();
   await expect(codeField(page)).toHaveAccessibleDescription("Letters only; the dash is optional.");
 
   await codeField(page).fill(code.toLowerCase().replace("-", " "));
@@ -587,15 +612,22 @@ test("the device's name is untrusted text: cleaned, isolated and shortened as a 
   await expect(page.getByText("‮")).toHaveCount(0);
 });
 
-test("a lookup the server refuses says why and tries again; nothing is approved", async ({ page, request, context }) => {
+test("a lookup the server refuses says why beneath the field, and resubmitting looks it up again; nothing is approved", async ({ page, request, context }) => {
+  const sent = recordRequests(page);
   await seedSignIn(page, request);
   const code = await waitingTv(request);
   await steer(context, "fake-find", "too-many-codes");
   await page.goto(`${fakeServerAddress}tv#code=${code}`);
-  await expect(page.getByRole("heading", { level: 1, name: "The server couldn’t do that." })).toBeFocused();
+  await expect(heading(page, "Approve a device")).toBeVisible();
+  await expect(codeField(page)).toHaveValue(code);
+  await expect(codeField(page)).toBeFocused();
+  await expect(page.getByRole("alert")).toContainText("The server couldn’t do that.");
   await context.clearCookies({ name: "fake-find" });
-  await button(page, "Try again").click();
+  await button(page, "Continue").click();
   await expect(approveQuestion(page)).toBeFocused();
+  // The held proof looked the same code up again: no second trip to the sign-in page.
+  expect(trips(sent)).toHaveLength(1);
+  expect(await approvedBy(request, code)).toBeNull();
 });
 
 test("the approval pages have no serious accessibility finding, and work by keyboard at phone width", async ({ page, request, context }) => {

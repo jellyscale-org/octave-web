@@ -90,8 +90,17 @@
   gap: var(--sys-space-s);
 }
 
-.approve__form .sign-in__button {
+/* Continue is the shared button at its minimum width, at the start of its line. */
+.approve__form .button {
+  justify-self: start;
   margin-block-start: var(--sys-space-s);
+}
+
+/* A refused code, beneath the field in the text tone, never red. */
+.approve__alert {
+  font-family: var(--sys-type-note-font-family);
+  font-size: var(--sys-type-note-font-size);
+  line-height: var(--sys-type-note-line-height);
 }
 
 .approve__field {
