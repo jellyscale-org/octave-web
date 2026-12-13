@@ -18,6 +18,11 @@ export function SortPill({ sort, onPick }: { sort: SortId; onPick: (sort: SortId
         aria-haspopup="dialog"
         aria-label={words["sort.pill"]({ order: sortWord(sort) })}
         onClick={() => setOpen(true)}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown") return;
+          event.preventDefault();
+          setOpen(true);
+        }}
       >
         <Icon name="sort" />
         <span>{sortWord(sort)}</span>
@@ -36,6 +41,11 @@ export function FilterPill({ count, onOpen }: { count: number; onOpen: () => voi
       aria-haspopup="dialog"
       aria-label={count > 0 ? words["action.filtersCount"]({ count }) : words["action.filters"]()}
       onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowDown") return;
+        event.preventDefault();
+        onOpen();
+      }}
     >
       <Icon name="filter" />
       <span>{words["action.filters"]()}</span>

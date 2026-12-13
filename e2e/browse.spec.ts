@@ -459,6 +459,19 @@ test("a narrow window's sort pill names the order, and its sheet applies a choic
   await expect(page).toHaveURL(/sort=newest/);
 });
 
+test("ArrowDown on the narrow sort pill opens its sheet on the sort in use, and Escape returns focus to the pill", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await page.goto(films);
+  const pill = page.getByRole("button", { name: "Sort: Title, A to Z" });
+  await pill.focus();
+  await page.keyboard.press("ArrowDown");
+  const sheet = page.getByRole("dialog", { name: "Sort by" });
+  await expect(sheet.getByRole("button", { name: "Title, A to Z" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(pill).toBeFocused();
+});
+
 test("the Sort by sheet keeps Tab inside it, and a window widened while it is open hands focus to Sort", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 740 });
   await page.goto(films);
