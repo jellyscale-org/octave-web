@@ -7,7 +7,6 @@ import { recordRequests, seedSignIn } from "./signIn.ts";
 test.use({ storageState: emptyBrowser, viewport: { width: 1280, height: 800 } });
 
 const pause = 200;
-const harbour = "0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4e11";
 const roomsName = "12 Rooms, 2004, no picture";
 
 function titlesAsked(sent: readonly { url: string }[]): string[] {
@@ -253,21 +252,21 @@ test("after signing out, a title asked for ahead never shows from memory", async
   await expect(page.getByRole("heading", { level: 1, name: "12 Rooms" })).toBeVisible();
 });
 
-// Home itself never asks for its lead's details; only asking ahead does.
+// Home itself never asks for its lead's details; only asking ahead does. The lead is the newest film.
 test("Home's lead is asked for ahead once, and its Details opens drawn at once", async ({ page }) => {
   const sent = recordRequests(page);
   await seedSignIn(page, page.request);
   await page.goto(fakeServerAddress);
-  await page.waitForResponse(titleAsked(harbour));
+  await page.waitForResponse(titleAsked("film-229"));
   const details = page.locator("[data-focus-key='lead/details']");
   await expect(details).toBeVisible();
-  expect(titlesAsked(sent).filter((path) => path === `/api/v1/titles/${harbour}`)).toHaveLength(1);
+  expect(titlesAsked(sent).filter((path) => path === "/api/v1/titles/film-229")).toHaveLength(1);
 
   const release = await holdTitles(page);
   await details.click();
-  await expect(page.getByRole("heading", { level: 1, name: "The Harbour" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "North 10" })).toBeVisible();
   release();
-  await expect.poll(() => titlesAsked(sent).filter((path) => path === `/api/v1/titles/${harbour}`)).toHaveLength(2);
+  await expect.poll(() => titlesAsked(sent).filter((path) => path === "/api/v1/titles/film-229")).toHaveLength(2);
 });
 
 // No routes here: a page with routes skips the browser's cache, which is what this measures. Cinder 1's list gives no
@@ -291,11 +290,11 @@ test("a poster asked for ahead is fetched once, and never again through its page
     await expect(cinder).toBeVisible();
   }
 
-  // Home's lead and rows, a show's page and Back.
+  // Home's lead and rows, a show's page and Back. The lead is the newest film, which the server gives no picture for.
   await page.getByRole("link", { name: "Octave" }).click();
-  const lead = page.locator(".lead img");
-  await expect.poll(() => lead.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
-  const harbourCard = page.getByRole("region", { name: "Shows" }).getByRole("link", { name: "The Harbour 2012", exact: true });
+  const lead = page.locator(".lead .type-card");
+  await expect(lead).toBeVisible();
+  const harbourCard = page.getByRole("region", { name: "Recently added" }).getByRole("link", { name: "The Harbour 2012", exact: true });
   await harbourCard.click();
   await expect(page.getByRole("heading", { level: 1, name: "The Harbour" })).toBeVisible();
   await page.goBack();

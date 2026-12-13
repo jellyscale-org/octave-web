@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Link, useNavigate } from "react-router";
 import { askAhead, askAheadPause, stopAskingAhead } from "../data/askAhead.ts";
 import type { DisplayTitle, Place } from "../data/display.ts";
-import { nextEpisode, placeEpisode, placeKey, placeWatched, watchPath } from "../data/display.ts";
+import { factLine, nextEpisode, placeKey, placeWatched, watchPath } from "../data/display.ts";
 import { durationWord } from "../data/display.ts";
 import { onContinue } from "../data/home.ts";
 import { noteCard } from "../data/serverLists.ts";
@@ -12,11 +12,15 @@ import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
 import { PlayButton, type PlayDetail } from "./PlayButton.tsx";
 import { StackedStage, Stage } from "./Stage.tsx";
-import { CardDescription } from "./TitleCard.tsx";
 import { TitleMenu } from "./TitleMenu.tsx";
 import { endsAt, useMinuteClock } from "./useClock.ts";
 import { TitleColor } from "./useTitleColor.ts";
 import { useWideTitle } from "./useWideTitle.ts";
+
+// The lead's line under its title: its kind and its year, as the first release's Home draws it ("Film · 2022").
+function leadFacts(title: DisplayTitle): string {
+  return factLine({ kind: title.kind, year: title.year || null });
+}
 
 // The running time the lead would play: the length the place names, or without one a film's or a show's next episode's.
 function leadMinutes(title: DisplayTitle, place: Place | undefined): number | undefined {
@@ -44,8 +48,6 @@ export function Lead({ title }: { title: DisplayTitle }) {
   const hasPlace = viewer.hasPlace(placeKey(title), Boolean(title.place));
   // The place names the length of what plays; the lead's button never shows the place line itself.
   const place = hasPlace ? title.place : undefined;
-  const episodeNote = hasPlace ? placeEpisode(title)?.episode.note : undefined;
-  const note = episodeNote ?? title.note;
   const { wide, compact, probe, compactProbe } = useWideTitle();
   // The lead is the title most likely opened next; Home's own lists are asked for first.
   useEffect(() => {
@@ -86,14 +88,13 @@ export function Lead({ title }: { title: DisplayTitle }) {
   );
 
   // The lead is always on the stage a title's page has: wide or compact in a window at least as wide as tall, the
-  // stacked form otherwise. Its words keep one order at every width: the title, the note, then the button and Details.
+  // stacked form otherwise. Its words are the title, its kind and year, then the button and Details, at every width.
   const stacked = !wide && !compact;
-  const description = note && <CardDescription text={note} />;
   const body = (
     <>
       <div className="title-card__intro">
         <h2 className="title-card__name" id="lead-title">{title.name}</h2>
-        {description}
+        <p className="title-card__facts">{leadFacts(title)}</p>
       </div>
       <div className="title-card__actions">{actions}</div>
     </>

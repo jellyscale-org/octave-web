@@ -62,12 +62,12 @@ for (const width of widths) {
   }
 }
 
-test("on a phone, a Continue watching title keeps a 48 px touch target", async ({ browser, browserName }) => {
+test("on a phone, a Recently added title keeps a 48 px touch target", async ({ browser, browserName }) => {
   const context = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 3, hasTouch: true, isMobile: browserName === "chromium", storageState: goesStraightToRobin });
   const page = await context.newPage();
   await page.goto(appAddress);
   await screenReady(page, "Home");
-  const title = page.getByRole("region", { name: "Continue watching" }).getByRole("link", { name: "The Long Quiet", exact: true });
+  const title = page.getByRole("region", { name: "Recently added" }).getByRole("link", { name: "Paper Lanterns 1 h 47 min", exact: true });
   await title.scrollIntoViewIfNeeded();
   const reached = await title.evaluate((link) => {
     const words = link.firstElementChild?.getBoundingClientRect() ?? link.getBoundingClientRect();

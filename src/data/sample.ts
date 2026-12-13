@@ -215,6 +215,9 @@ export const sampleRows: readonly HomeRow[] = [
     heading: "heading.recentlyAdded",
     layout: "poster",
     titles: [
+      // The newest title leads Home, and the reference's Home leads with Glasshouse, a wide picture. Northbound keeps
+      // its place in the row as the type-card case.
+      glasshouse,
       film("northbound", "Northbound", 2026, 98, 3),
       paperLanterns,
       show("a-field-in-winter", "A Field in Winter", 2024, 48, 2, undefined, undefined, fieldInWinterSeasons),

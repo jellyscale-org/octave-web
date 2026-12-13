@@ -128,6 +128,12 @@
       "property": "gap",
       "value": "12px",
       "reason": "The design's gap between two web buttons; no spacing step names 12px."
+    },
+    {
+      "path": "src/lead.css",
+      "property": "padding-block-end",
+      "value": "48px",
+      "reason": "The board's gap between the stacked lead's words and the stage's foot; the spacing steps stop at 40."
     }
   ]
 }

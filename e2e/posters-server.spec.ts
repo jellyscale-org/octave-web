@@ -27,7 +27,7 @@ async function expectDrawn(picture: Locator, path: string) {
 test("Home's rows show a title's poster, sized before it loads, and a title without one keeps its letter", async ({ page }) => {
   const sent = recordRequests(page);
   await open(page, "");
-  const shows = page.getByRole("region", { name: "Shows" });
+  const shows = page.getByRole("region", { name: "Recently added" });
   const card = shows.getByRole("link", { name: "The Harbour 2012", exact: true });
   const picture = card.locator("img");
   await card.scrollIntoViewIfNeeded();
@@ -171,7 +171,7 @@ test.describe("a title's stage in a wide window", () => {
 
   test("a title's page opens in the color its poster gave on an earlier screen, at once", async ({ page }) => {
     await open(page, "");
-    const card = page.getByRole("region", { name: "Shows" }).getByRole("link", { name: "The Harbour 2012", exact: true });
+    const card = page.getByRole("region", { name: "Recently added" }).getByRole("link", { name: "The Harbour 2012", exact: true });
     await card.scrollIntoViewIfNeeded();
     await expectDrawn(card.locator("img"), harbourPoster);
     await card.click();
@@ -254,17 +254,17 @@ test.describe("a title's stage in a wide window", () => {
   });
 });
 
-// Home's lead is The Harbour, which has only a poster; 12 Rooms, further down Continue watching, has no picture.
-function homeLead(page: Page, name = "The Harbour") {
+// Home's lead is the newest film, North 10, which the fake server gives no picture; with no films and The Harbour the
+// only show, that last show leads with only a poster.
+function homeLead(page: Page, name = "North 10") {
   return page.getByRole("region", { name });
 }
 
-// Continue watching with only 12 Rooms in it, so it leads.
-async function leadWithNoPicture(page: Page) {
-  await page.route((address) => address.pathname === "/api/v1/continue-watching", async (route) => {
-    const answer = await (await route.fetch()).json();
-    const entries = answer.entries.filter((entry: { film?: { id: string } }) => entry.film?.id === "film-rooms");
-    await route.fulfill({ json: { entries, next: null } });
+async function onlyHarbourLeads(page: Page) {
+  await page.route((address) => address.pathname === "/api/v1/films", (route) => route.fulfill({ json: { films: [], next: null } }));
+  await page.route((address) => address.pathname === "/api/v1/shows", async (route) => {
+    const answer = await (await route.fetch()).json() as { shows: { id: string }[] };
+    await route.fulfill({ json: { shows: answer.shows.filter((show) => show.id === harbour), next: null } });
   });
 }
 
@@ -272,8 +272,9 @@ test.describe("Home's lead in a wide window", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
   test("with only a poster, shows it, and Home takes the lead's color, which a screen with no title leaves", async ({ page }) => {
+    await onlyHarbourLeads(page);
     await open(page, "");
-    const lead = homeLead(page);
+    const lead = homeLead(page, "The Harbour");
     await expect(lead.getByRole("heading", { level: 2, name: "The Harbour" })).toBeVisible();
     await expectDrawn(lead.locator("img"), harbourPoster);
     await expect.poll(() => screenColor(page)).toMatch(/^\d+$/);
@@ -285,21 +286,10 @@ test.describe("Home's lead in a wide window", () => {
   });
 
   test("with no picture, shows its type card", async ({ page }) => {
-    await leadWithNoPicture(page);
     await open(page, "");
-    const lead = homeLead(page, "12 Rooms");
-    await expect(lead.getByRole("heading", { level: 2, name: "12 Rooms" })).toBeVisible();
+    const lead = homeLead(page);
+    await expect(lead.getByRole("heading", { level: 2, name: "North 10" })).toBeVisible();
     await expect(lead.locator(".type-card")).toBeVisible();
     await expect(lead.locator("img")).toHaveCount(0);
-  });
-
-  test("with nothing to continue, Home stays neutral", async ({ page }) => {
-    await page.route((address) => address.pathname === "/api/v1/continue-watching", (route) => route.fulfill({ json: { entries: [], next: null } }));
-    await open(page, "");
-    await expect(page.getByRole("heading", { name: "Nothing to continue yet" })).toBeVisible();
-    const card = page.getByRole("region", { name: "Shows" }).getByRole("link", { name: "The Harbour 2012", exact: true });
-    await card.scrollIntoViewIfNeeded();
-    await expectDrawn(card.locator("img"), harbourPoster);
-    expect(await screenColor(page)).toBeNull();
   });
 });

@@ -25,12 +25,12 @@ test("a film opens with its heading, then Play, with its description, and offers
   const failures: string[] = [];
   page.on("pageerror", (error) => failures.push(error.message));
   await page.goto(appAddress);
-  await page.getByRole("link", { name: "The Long Quiet", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "The Long Quiet" })).toBeFocused();
+  await page.getByRole("region", { name: "Recently added" }).getByRole("link", { name: /^Paper Lanterns/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Paper Lanterns" })).toBeFocused();
   await page.keyboard.press("Tab");
-  // The sample keeps a place in this film, but the first release plays from the start and shows no place.
-  await expect(page.getByRole("button", { name: /^The Long Quiet, Play, Ends at / })).toBeFocused();
-  await expect(page.getByText("Two surveyors map a valley that is about to disappear under a new reservoir.")).toBeVisible();
+  // The sample keeps a place in some titles, but the first release plays from the start and shows no place.
+  await expect(page.getByRole("button", { name: /^Paper Lanterns, Play, Ends at / })).toBeFocused();
+  await expect(page.getByText(/A lantern maker’s three grown children come home/)).toBeVisible();
   for (const name of [/Resume/, "Start over", "Mark as watched", "More"]) {
     await expect(page.getByRole("button", { name, exact: typeof name === "string" })).toHaveCount(0);
   }
@@ -61,19 +61,18 @@ test("a film's choices say what will play, and its tracks can be changed there",
 
 test("a film's page works from the keyboard alone, in screen order", async ({ page }) => {
   await page.goto(appAddress);
-  await page.getByRole("link", { name: "The Long Quiet", exact: true }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { level: 1, name: "The Long Quiet" })).toBeFocused();
-  for (const name of [/^The Long Quiet, Play/, "Audio Spanish 5.1", "Subtitles English"]) {
+  await page.getByRole("region", { name: "Recently added" }).getByRole("link", { name: /^Paper Lanterns/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Paper Lanterns" })).toBeFocused();
+  for (const name of [/^Paper Lanterns, Play/, "Audio English 5.1", "Subtitles English"]) {
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name, exact: typeof name === "string" })).toBeFocused();
   }
-  await page.getByRole("button", { name: "Audio Spanish 5.1" }).focus();
+  await page.getByRole("button", { name: "Audio English 5.1" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitemradio", { name: "Spanish 5.1" })).toBeFocused();
+  await expect(page.getByRole("menuitemradio", { name: "English 5.1" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Audio English stereo" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Audio French 5.1" })).toBeFocused();
 });
 
 test("a film's Play opens the player at the film's own address", async ({ page }) => {
@@ -85,9 +84,9 @@ test("a film's Play opens the player at the film's own address", async ({ page }
 test("a card's menu opens without choosing, keeps its order and closes on Tab", async ({ page }) => {
   const violations = await watchPolicy(page);
   await page.goto(appAddress);
-  const card = await openCardMenu(page, /^Northbound/);
+  const card = await openCardMenu(page, /^Paper Lanterns/);
   const items = page.getByRole("menuitem");
-  await expect(items).toHaveText(["Mark as watched", "Details", "Open in new tab", "Play"]);
+  await expect(items).toHaveText(["Details", "Open in new tab", "Play"]);
   await expect(items.first()).toBeFocused();
   await expect(page).toHaveURL(appAddress);
 
@@ -103,27 +102,27 @@ test("a card's menu opens without choosing, keeps its order and closes on Tab", 
 
 test("Open in new tab goes to the title's page without leaving this one", async ({ page }) => {
   await page.goto(appAddress);
-  await openCardMenu(page, /^Northbound/);
+  await openCardMenu(page, /^Paper Lanterns/);
   const link = page.getByRole("menuitem", { name: "Open in new tab" });
   await expect(link).toHaveAttribute("target", "_blank");
-  await expect(link).toHaveAttribute("href", /#\/title\/northbound$/);
+  await expect(link).toHaveAttribute("href", /#\/title\/paper-lanterns$/);
   await link.click();
   await expect(page).toHaveURL(appAddress);
 });
 
 test("a click outside a menu closes it without pressing what is underneath", async ({ page }) => {
   await page.goto(appAddress);
-  const card = await openCardMenu(page, /^Northbound/);
+  const card = await openCardMenu(page, /^Paper Lanterns/);
   await page.getByRole("heading", { level: 2, name: "Recently added" }).click();
   await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(page).toHaveURL(appAddress);
   await card.click();
-  await expect(page.getByRole("heading", { level: 1, name: "Northbound" })).toBeFocused();
+  await expect(page.getByRole("heading", { level: 1, name: "Paper Lanterns" })).toBeFocused();
 });
 
 test("releasing a touch hold chooses nothing, but a key still opens the title", async ({ page }) => {
   await page.goto(appAddress);
-  const card = page.getByRole("link", { name: /^Northbound/ });
+  const card = page.getByRole("link", { name: /^Paper Lanterns/ });
   await card.dispatchEvent("pointerdown", { pointerType: "touch", clientX: 120, clientY: 120, bubbles: true });
   await page.waitForTimeout(600);
   await expect(page.getByRole("menu")).toBeVisible();
@@ -135,23 +134,13 @@ test("releasing a touch hold chooses nothing, but a key still opens the title", 
   await expect(page.getByRole("menu")).toHaveCount(0);
   await card.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { level: 1, name: "Northbound" })).toBeFocused();
-});
-
-test("removing a card from Continue watching moves focus to the card that replaces it", async ({ page }) => {
-  await page.goto(appAddress);
-  const card = page.getByRole("link", { name: "The Long Quiet", exact: true });
-  await card.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Remove from Continue watching" }).click();
-  await expect(page.getByRole("status")).toHaveText("Removed from Continue watching. Your place is kept.");
-  await expect(card).toHaveCount(0);
-  await expect(page.locator(":focus")).toHaveAccessibleName(/Signal Fires/);
+  await expect(page.getByRole("heading", { level: 1, name: "Paper Lanterns" })).toBeFocused();
 });
 
 test("a show offers Play episode 1 from season 1, with no place, watched marks or menus", async ({ page }) => {
   const violations = await watchPolicy(page);
-  await page.goto(appAddress);
-  await page.getByRole("region", { name: "Saltmarsh Radio" }).getByRole("link", { name: "Details" }).click();
+  await page.goto(`${appAddress}#/shows`);
+  await page.getByRole("link", { name: /^Saltmarsh Radio/ }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Saltmarsh Radio" })).toBeFocused();
   await page.keyboard.press("Tab");
   // The sample's place is in season 2, episode 4; the first release starts at the first episode.

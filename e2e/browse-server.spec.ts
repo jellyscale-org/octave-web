@@ -330,8 +330,10 @@ test("a type card shows the initial alone when its title needs four lines, and t
 test("Home's newest films tell two cuts of one film apart by their labels", async ({ page }) => {
   await page.route((address) => address.pathname === "/api/v1/films", (route) => route.fulfill({ json: { films: labeledFilms, next: null } }));
   await openSignedIn(page, fakeServerAddress);
-  const row = page.getByRole("region", { name: "Films" });
-  await expect(row.getByRole("link", { name: "12 Rooms 2004, no picture", exact: true })).toBeVisible();
+  // The newest film leads, so the row holds the other cut of it.
+  const lead = page.getByRole("region", { name: "12 Rooms" });
+  await expect(lead.getByRole("button", { name: /^Play 12 Rooms/ })).toBeVisible();
+  const row = page.getByRole("region", { name: "Recently added" });
   const cut = row.getByRole("link", { name: "12 Rooms 2004, Director's Cut, no picture", exact: true });
   await expect(cut.getByText("2004 · Director's Cut")).toBeVisible();
 });

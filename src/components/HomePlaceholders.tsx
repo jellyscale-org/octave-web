@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
 import { useStagePresent } from "./Stage.tsx";
-import { words } from "../words.ts";
 import { fitCards } from "./rowFit.ts";
 import { usePatience } from "./usePatience.ts";
 import { useWideTitle } from "./useWideTitle.ts";
@@ -10,8 +9,6 @@ const placeholderCount = 8;
 // What a waiting row's head will hold, drawn unseen so the row keeps the height it will have.
 export interface RowHead {
   heading: string;
-  note: string;
-  seeAll: boolean;
 }
 
 // The lead's picture in the placeholder tone, after a moment: the stage's form for the window, wide, compact or
@@ -28,7 +25,21 @@ export function LeadPlaceholder() {
       <span className="title-layout-probe" ref={probe} />
       <span className="title-layout-probe title-layout-probe--compact" ref={compactProbe} />
       {stacked
-        ? <div className="stacked stacked--plain"><div className="stacked__place">{picture}</div></div>
+        ? (
+          <div className="stacked stacked--plain">
+            <div className="stacked__place">{picture}</div>
+            {/* The words' room, unseen: the title, the kind and year, Play and Details, so the rows below never move
+                when the lead lands. */}
+            <div className="stacked__words" style={{ visibility: "hidden" }}>
+              <h2 className="title-card__name">{"\u00a0"}</h2>
+              <p className="title-card__facts">{"\u00a0"}</p>
+              <div className="title-card__actions">
+                <span className="play-button" />
+                <span className="icon-button" />
+              </div>
+            </div>
+          </div>
+        )
         : <div className={`title-card${compact ? " title-card--compact" : ""}`}><div className="title-card__art">{picture}</div></div>}
     </div>
   );
@@ -56,9 +67,7 @@ export function RowPlaceholder({ head }: { head?: RowHead }) {
       {head && (
         <div className="shelf__head">
           <span className="shelf__heading">{head.heading}</span>
-          <span className="shelf__note">{head.note}</span>
           <span className="shelf__tools">
-            {head.seeAll && <span className="shelf__see-all">{words["action.seeAll"]()}</span>}
             <span className="shelf__arrow" />
             <span className="shelf__arrow" />
           </span>

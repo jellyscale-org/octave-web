@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
 import type { DisplayTitle, Person } from "../data/display.ts";
 import { words } from "../words.ts";
 import { ChoiceMenu } from "./ChoiceMenu.tsx";
@@ -23,40 +23,6 @@ export function CardChoice({ label, value, choices, onPick }: ChoiceRowProps) {
       choices={choices}
       onPick={onPick}
     />
-  );
-}
-
-// Two lines, then More at the end of the second; More opens the rest in place and becomes Less.
-export function CardDescription({ text }: { text: string }) {
-  const note = useRef<HTMLParagraphElement>(null);
-  const [open, setOpen] = useState(false);
-  const [cut, setCut] = useState(false);
-
-  useLayoutEffect(() => {
-    const element = note.current;
-    if (!element || open) return;
-    const check = () => setCut(element.scrollHeight > element.clientHeight + 1);
-    check();
-    const observer = new ResizeObserver(check);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [open, text]);
-
-  return (
-    <div className="card-description" data-open={open || undefined}>
-      <p className="card-description__text" id="card-description" ref={note}>{text}</p>
-      {(cut || open) && (
-        <button
-          className="card-description__toggle"
-          type="button"
-          aria-expanded={open}
-          aria-controls="card-description"
-          onClick={() => setOpen(!open)}
-        >
-          {open ? words["action.lessText"]() : words["action.moreText"]()}
-        </button>
-      )}
-    </div>
   );
 }
 
