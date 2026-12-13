@@ -30,7 +30,7 @@ export interface ControlsProps {
   onAudio: (id: string) => void;
   // The episode that follows, played at once by its button in the row; episodes only.
   onNext?: () => void;
-  // Whether the single-key shortcuts are on, for the C key in the Subtitles and audio name.
+  // Whether the single-key shortcuts are on, for the keys their tooltips carry in brackets.
   singleKeys: boolean;
   // Measured, so the picture's subtitles keep clear of the panel.
   panel: Ref<HTMLDivElement>;
@@ -169,6 +169,7 @@ export function PlayerControls(props: ControlsProps) {
                     className="player-row__mute"
                     icon={state.muted ? "muted" : "volume"}
                     label={state.muted ? words["action.unmute"]() : words["action.mute"]()}
+                    tipLabel={props.singleKeys ? words[state.muted ? "player.unmuteTip" : "player.muteTip"]() : undefined}
                     onPress={controls.toggleMute}
                   />
                   <input
@@ -194,6 +195,7 @@ export function PlayerControls(props: ControlsProps) {
                 <IconButton
                   icon="skip-forward"
                   label={words["action.nextEpisode"]()}
+                  tipLabel={props.singleKeys ? words["player.nextEpisodeTip"]() : undefined}
                   onPress={props.onNext}
                 />
               )}
@@ -221,6 +223,7 @@ export function PlayerControls(props: ControlsProps) {
               <IconButton
                 icon={controls.fullScreen ? "exit-full-screen" : "full-screen"}
                 label={controls.fullScreen ? words["action.exitFullScreen"]() : words["action.fullScreen"]()}
+                tipLabel={props.singleKeys ? words[controls.fullScreen ? "player.exitFullScreenTip" : "player.fullScreenTip"]() : undefined}
                 onPress={controls.toggleFullScreen}
               />
             </div>
