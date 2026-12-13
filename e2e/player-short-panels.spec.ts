@@ -110,8 +110,9 @@ for (const [from, to] of [[390, 500], [500, 390], [390, 650]] as const) {
   });
 }
 
-// The inline menu at 844 and 600 wide, and the bottom sheet under 600.
-for (const size of [sideways, { width: 600, height: 240 }, { width: 599, height: 240 }, { width: 320, height: 390 }]) {
+// The inline menu at 844 wide, and the bottom sheet under 600. Under 320 px tall the sheet covers the picture on
+// purpose, caption and all (player-short.spec.ts).
+for (const size of [sideways, { width: 320, height: 390 }]) {
   test(`at ${size.width}×${size.height} the caption chosen in Subtitles and audio shows between the top band and the menu`, async ({ page, browserName }) => {
     test.skip(browserName !== "chromium", "Only Chrome's DevTools protocol reaches the caption's drawn box");
     await page.setViewportSize(size);

@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { appAddress } from "./servers.ts";
@@ -35,6 +36,15 @@ async function pauseWithBandsShown(page: Page) {
   await page.keyboard.press("k");
   await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
   await expect(page.locator(".player")).toHaveAttribute("data-band", "shown");
+}
+
+// Whether the element is what a press at its middle reaches, so nothing covers it.
+function topAtMiddle(locator: Locator) {
+  return locator.evaluate((element) => {
+    const place = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(place.left + place.width / 2, place.top + place.height / 2);
+    return hit !== null && element.contains(hit);
+  });
 }
 
 interface Drawn {
@@ -176,36 +186,94 @@ test("at 844×390 the keyboard goes from Back through the timeline and the row, 
   expect(reached).toEqual(expected);
 });
 
-for (const size of [sideways, { width: 600, height: 240 }]) {
-  test(`at ${size.width}×${size.height} Subtitles and audio opens between the bands and every choice can be reached`, async ({ page }) => {
+test("at 844×390 Subtitles and audio opens between the bands and every choice can be reached", async ({ page }) => {
+  await page.setViewportSize(sideways);
+  await page.goto(episode);
+  await startPlaying(page);
+  await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
+  const menu = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
+  await expect(menu).toBeVisible();
+
+  const box = await menu.boundingBox();
+  const back = await page.getByRole("link", { name: words["action.backToTitle"]({ title: "Saltmarsh Radio" }) }).boundingBox();
+  const timeline = await page.getByRole("slider", { name: words["player.timeline"]() }).boundingBox();
+  if (!box || !back || !timeline) throw new Error("Nothing to measure");
+  expect(box.y).toBeGreaterThanOrEqual(back.y + back.height);
+  expect(box.y + box.height).toBeLessThanOrEqual(timeline.y);
+  expect(box.x + box.width).toBeLessThanOrEqual(sideways.width);
+
+  // With the keyboard, English subtitles come on and play; the last choice, scrolled to where the list is short,
+  // still takes a press.
+  const subtitles = menu.getByRole("group", { name: words["heading.subtitles"]() });
+  await subtitles.getByRole("menuitemradio", { name: words["tracks.off"](), exact: true }).focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(subtitles.getByRole("menuitemradio", { name: "English" })).toHaveAttribute("aria-checked", "true");
+  await expect.poll(() => shownCue(page)).toContain("English subtitle");
+  const audio = menu.getByRole("group", { name: words["heading.audio"]() });
+  await audio.getByRole("menuitemradio", { name: "French" }).click();
+  await expect(audio.getByRole("menuitemradio", { name: "French" })).toHaveAttribute("aria-checked", "true");
+});
+
+// Under 320 px tall, where the menu would show one row and lose its headings, Subtitles and audio is a sheet the
+// window's height over the bands and the bar.
+for (const size of [{ width: 600, height: 240 }, { width: 422, height: 195 }]) {
+  test(`at ${size.width}×${size.height} Subtitles and audio is a full-height sheet that keeps the keyboard until it closes`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.goto(episode);
     await startPlaying(page);
-    await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
-    const menu = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
-    await expect(menu).toBeVisible();
+    const button = page.getByRole("button", { name: words["action.subtitlesAndAudio"]() });
+    await button.click();
+    const sheet = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
+    await expect(sheet).toBeVisible();
+    // The bands and the bar are out of reach behind it.
+    await expect(page.locator(".player-top")).toBeHidden();
+    expect(await topAtMiddle(page.getByRole("slider", { name: words["player.timeline"]() }))).toBe(false);
 
-    const box = await menu.boundingBox();
-    const back = await page.getByRole("link", { name: words["action.backToTitle"]({ title: "Saltmarsh Radio" }) }).boundingBox();
-    const timeline = await page.getByRole("slider", { name: words["player.timeline"]() }).boundingBox();
-    if (!box || !back || !timeline) throw new Error("Nothing to measure");
-    expect(box.y).toBeGreaterThanOrEqual(back.y + back.height);
-    expect(box.y + box.height).toBeLessThanOrEqual(timeline.y);
-    expect(box.x + box.width).toBeLessThanOrEqual(size.width);
-
-    // With the keyboard, English subtitles come on and play; the last choice, scrolled to where the list is short,
-    // still takes a press.
-    const subtitles = menu.getByRole("group", { name: words["heading.subtitles"]() });
-    await subtitles.getByRole("menuitemradio", { name: words["tracks.off"](), exact: true }).focus();
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("Enter");
+    // Each list shows under its heading with more than one row in view, and a choice applies with the sheet open.
+    const subtitles = sheet.getByRole("group", { name: words["heading.subtitles"]() });
+    await expect(subtitles.getByText(words["heading.subtitles"](), { exact: true })).toBeInViewport();
+    await expect(subtitles.getByRole("menuitemradio", { name: words["tracks.off"](), exact: true })).toBeInViewport();
+    await subtitles.getByRole("menuitemradio", { name: "English" }).click();
     await expect(subtitles.getByRole("menuitemradio", { name: "English" })).toHaveAttribute("aria-checked", "true");
     await expect.poll(() => shownCue(page)).toContain("English subtitle");
-    const audio = menu.getByRole("group", { name: words["heading.audio"]() });
+    const audio = sheet.getByRole("group", { name: words["heading.audio"]() });
+    await audio.getByText(words["heading.audio"](), { exact: true }).scrollIntoViewIfNeeded();
+    await expect(audio.getByRole("menuitemradio").first()).toBeInViewport();
     await audio.getByRole("menuitemradio", { name: "French" }).click();
     await expect(audio.getByRole("menuitemradio", { name: "French" })).toHaveAttribute("aria-checked", "true");
+    await expect(sheet).toBeVisible();
+
+    // Escape closes it onto its button; opened again from the keyboard, it starts on the subtitle in use.
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await expect(button).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(subtitles.getByRole("menuitemradio", { name: "English" })).toBeFocused();
+
+    // Tab and Shift+Tab go round between the choices and Close, never out of the sheet.
+    const close = sheet.getByRole("button", { name: words["action.close"]() });
+    for (const key of ["Tab", "Tab", "Shift+Tab", "Shift+Tab"]) {
+      await page.keyboard.press(key);
+      expect(await sheet.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+    }
+    await page.keyboard.press("Tab");
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(sheet).toBeHidden();
+    await expect(button).toBeFocused();
   });
 }
+
+test("at 600×240 the open Subtitles and audio sheet has no serious or critical accessibility finding", async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 240 });
+  await page.goto(episode);
+  await startPlaying(page);
+  await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
+  await expect(page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() })).toBeVisible();
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations.filter((violation) => ["serious", "critical"].includes(violation.impact ?? ""))).toEqual([]);
+});
 
 // The approved 36 px targets are for windows under 320 px tall alone; from 320 up a target is 48 on touch and 44
 // with a mouse.
