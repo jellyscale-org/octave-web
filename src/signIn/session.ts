@@ -5,6 +5,7 @@ import { clearKeptColors } from "../data/keptColors.ts";
 import { forgetGoingStraight, loadPreferences, savePreferences } from "../data/preferences.ts";
 import { approvalRoute, arrival } from "./arrival.ts";
 import { callServer, leaveForSignIn, onSignInEnded, type Answer } from "./client.ts";
+import { stillHoldsSignIn } from "./heldSignIn.ts";
 import { deviceName } from "./deviceName.ts";
 import { returnAddress } from "./returnAddress.ts";
 import {
@@ -295,8 +296,10 @@ function currentRoute(): string {
 // A sign-in this browser already holds stays as it was when the trip can't start: the viewer stays signed in, and the
 // notice is shown where the attempt was made.
 async function leave(tvCode: string | null, signedIn: boolean): Promise<boolean> {
+  // The trip waits on the server, whose answers can end the sign-in this browser holds meanwhile: it is put back only
+  // while it is still held.
   const failed = (notice: SessionNotice) => {
-    if (!signedIn) {
+    if (!stillHoldsSignIn(signedIn, state.status, readKey())) {
       fail(notice);
       return;
     }

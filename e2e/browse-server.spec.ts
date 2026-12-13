@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
-import { recordRequests, seedSignIn } from "./signIn.ts";
+import { recordRequests, seedSignIn, storedSignIn } from "./signIn.ts";
 
 // A release build signed in to the local fake of jellyscale, which serves its lists from the contract's examples
 // among invented titles: 354 films in pages of 100, 129 of them under Y, none under X.
@@ -659,6 +659,22 @@ test("a sign-in this browser already has stays when the trip can't start, and sa
   await page.unrouteAll();
   await page.reload();
   await expect(page.getByRole("grid", { name: "Films" })).toBeVisible();
+});
+
+test("a sign-in the server ends while the trip is under way leaves the viewer signed out, never signed in", async ({ page }) => {
+  await page.route((address) => address.pathname === "/api/v1/films", refusal("something-new", "sign-in", 409));
+  await openSignedIn(page, films);
+  const signIn = page.locator(".browse__state").getByRole("button", { name: "Sign in" });
+  await expect(signIn).toBeFocused();
+
+  // The answer to the trip itself is the server ending this browser's sign-in, partway through the await.
+  await page.route((address) => address.pathname === "/api", refusal("not-signed-in", "sign-in", 409));
+  await page.keyboard.press("Enter");
+  // Signed out: the sign-in screen says the sign-in ended, and nothing of the sign-in is kept.
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in", exact: true })).toBeVisible();
+  await expect(page.getByText("You’ve been signed out.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Sign-in didn’t finish")).toHaveCount(0);
+  expect(await storedSignIn(page)).toBeNull();
 });
 
 test("the faint wordmark steps aside from the sort pill at the window's foot in a narrow window", async ({ page }) => {
