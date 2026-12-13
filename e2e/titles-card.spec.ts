@@ -83,10 +83,14 @@ test("a film's stage works from the keyboard alone, in screen order", async ({ p
     await page.keyboard.press("Tab");
     await expect(control).toBeFocused();
   }
-  // More opens on its Version row, above the button; Escape closes it back to the button.
+  // More opens on its Version row, under the button, as Down does everywhere; Escape closes it back to the button.
   await more.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitem", { name: "Version: 4K" })).toBeFocused();
+  await expect(page.getByRole("menuitem", { name: "Version 4K" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Version 4K" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(more).toBeFocused();
 
@@ -120,6 +124,17 @@ test("the page keeps one layout at every width, keeping focus as the window chan
     await expect(play).toBeFocused();
   }
 });
+
+for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`with More open at ${size.width} px there is no serious accessibility finding`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openCard(page, film);
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await expect(page.getByRole("dialog").or(page.getByRole("menu"))).toBeVisible();
+    const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+    expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+  });
+}
 
 for (const address of [film, show, `${appAddress}#/title/paper-lanterns`]) {
   test(`${new URL(address).hash} card has no serious accessibility finding`, async ({ page }) => {

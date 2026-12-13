@@ -69,7 +69,6 @@
   color: inherit;
 }
 
-/* One group under another, as Subtitles and audio holds Audio, Subtitles and Version. */
 /* More's Version row: its name, then the value in use at the trailing edge, then what it opens. */
 .menu__item--more {
   display: flex;
@@ -81,10 +80,11 @@
   margin-inline-start: auto;
 }
 
-.menu__item--more:is(:focus-visible, :hover) .menu__help {
+.menu__item--more:hover .menu__help {
   color: inherit;
 }
 
+/* One group under another, as the compact stage's Subtitles and audio holds Audio, Subtitles and Version. */
 .menu__group + .menu__group {
   border-block-start: var(--ref-border-hairline) solid var(--sys-color-line-subtle);
 }
