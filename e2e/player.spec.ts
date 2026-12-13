@@ -994,9 +994,9 @@ test("tooltips and the time pointed at on the timeline stay inside a narrow wind
 
   const backLink = page.getByRole("link", { name: backName, exact: true });
   await backLink.hover();
-  const backTip = backLink.getByText(words["action.back"](), { exact: true });
+  const backTip = backLink.getByText(backName, { exact: true });
   await expect(backTip).toBeVisible();
-  expect(insideWindow(await backTip.boundingBox()), words["action.back"]()).toBe(true);
+  expect(insideWindow(await backTip.boundingBox()), backName).toBe(true);
 
   const keyed = [
     { name: words["action.mute"](), tip: words["player.muteTip"]() },

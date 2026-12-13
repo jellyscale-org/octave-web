@@ -1,6 +1,7 @@
 import { useSyncExternalStore, type CSSProperties, type Ref } from "react";
 import { breakpoints } from "../breakpoints.generated.ts";
 import type { How } from "../contract/models.ts";
+import { tabBehind } from "../components/goBack.ts";
 import { endsAt, useMinuteClock } from "../components/useClock.ts";
 import { words } from "../words.ts";
 import type { EngineFacts, Tracks } from "./engine.ts";
@@ -88,6 +89,14 @@ function useSevenFit(): boolean {
 // On a short screen the title, the episode and when it ends join Back in a band at the top, and the
 // timeline puts its times either side of it on one line. Upright, when it ends stays under the timeline. A phone or
 // tablet shows no Mute and no picture in picture in any layout.
+// The arrow is named for the screen it goes to, in its tooltip too: the tab it was opened from, or else the title's
+// page.
+function arrowName(back: { word: string; name?: string }): string {
+  const tab = tabBehind();
+  if (!tab) return back.name ?? back.word;
+  return words["action.backToTitle"]({ title: words[`nav.${tab}`]() });
+}
+
 export function PlayerControls(props: ControlsProps) {
   const { state, controls, menu, onMenu } = props;
   const layout = useLayout();
@@ -130,7 +139,7 @@ export function PlayerControls(props: ControlsProps) {
   return (
     <>
       <div className={topClass}>
-        <IconLink icon="back" label={props.back.name ?? props.back.word} caption={words["action.back"]()} to={props.back.to} />
+        <IconLink icon="back" label={arrowName(props.back)} to={props.back.to} />
         {short && names}
         {layout === "short" && rightSide}
       </div>
