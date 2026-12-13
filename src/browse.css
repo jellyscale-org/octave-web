@@ -405,14 +405,14 @@
   margin-block-start: var(--sys-space-s);
 }
 
-/* The menus' chosen item. */
+/* The menus' chosen item: a check in the text tone, never rose. */
 .menu__item--choice[aria-checked="true"]::after {
   content: "✓";
   margin-inline-start: var(--sys-space-m);
-  color: var(--sys-color-text-accent);
+  color: var(--sys-color-text-primary);
 }
 
-/* On the hover fill the accent check would vanish; the ink on focus keeps it readable. */
+/* On the hover fill the text-tone check would vanish; the dark ink keeps it readable there. */
 .menu__item--choice[aria-checked="true"]:hover::after {
   color: var(--sys-color-text-on-focus);
 }
