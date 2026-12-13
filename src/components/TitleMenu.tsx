@@ -10,6 +10,7 @@ import {
 } from "react";
 import { Link, useNavigate } from "react-router";
 import { useViewer } from "../data/viewer.tsx";
+import { goSideways } from "../player/sideways.ts";
 import { words } from "../words.ts";
 import { swallow, swallowRestOfPress } from "./menuDismiss.ts";
 import { menuItems, type MenuItem, type MenuTarget } from "./menuItems.ts";
@@ -279,7 +280,10 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
                     to={item.to}
                     target={item.external ? "_blank" : undefined}
                     rel={item.external ? "noopener noreferrer" : undefined}
-                    onClick={() => close(Boolean(item.external))}
+                    onClick={() => {
+                      if (item.action === "resume" || item.action === "startOver") goSideways();
+                      close(Boolean(item.external));
+                    }}
                   >
                     {item.label}
                   </Link>

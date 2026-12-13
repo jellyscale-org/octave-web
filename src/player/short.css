@@ -129,6 +129,44 @@
   gap: var(--sys-space-xs);
 }
 
+/* ---------- Upright on a phone or tablet ---------- */
+
+/* Where the browser refused the landscape lock: the short screen's top band and one-line timeline on plain black,
+   with no scrim, 16 from the sides; "Ends at" under the timeline at the trailing edge; the row spread across the
+   width. The picture sits between them, so nothing is drawn over it. */
+.player-top--upright,
+.player-panel--upright {
+  padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+}
+
+.player-top--upright::before,
+.player-panel--upright::before {
+  content: none;
+}
+
+.player-panel--upright .timeline__ends {
+  grid-area: 2 / 1 / 3 / 4;
+  justify-self: end;
+  color: var(--sys-color-player-text-primary);
+}
+
+/* The icons, not their targets, keep 16 from the sides, so the row's seven fit across a phone 390 wide. */
+.player-panel--upright .player-row {
+  justify-content: space-between;
+  gap: var(--sys-space-xs) var(--sys-space-m);
+  margin-inline: calc((var(--target) - 24px) / -2);
+}
+
+/* Each group spreads its own buttons; a window too narrow for one row puts the second group under the first. */
+.player-panel--upright .player-row__group {
+  flex: 1 1 auto;
+  justify-content: space-between;
+}
+
+.player-panel--upright .player-row__spacer {
+  display: none;
+}
+
 /* A window under 320 px tall, such as a phone held sideways at 200% zoom, where the row wraps: smaller targets keep
    the foot band clear of the top band. */
 @media (max-height: 319px) {

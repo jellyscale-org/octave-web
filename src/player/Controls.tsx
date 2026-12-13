@@ -46,25 +46,44 @@ function useEndsAt(duration: number, time: number): string | undefined {
 }
 
 // Under 500 px tall (a phone held sideways) the controls take two thin bands and leave the middle of the picture clear.
+// A phone or tablet held upright, where the browser refused the landscape lock, keeps the same top band and one-line
+// timeline on plain black. Short comes first: an upright phone at 200% zoom is under 500 px tall.
 const shortQuery = `(max-height: ${breakpoints["ref.breakpoint.height.player-short-max"]})`;
+const uprightQuery = "(orientation: portrait) and (pointer: coarse)";
 
-function subscribeToShort(change: () => void): () => void {
-  const query = window.matchMedia(shortQuery);
-  query.addEventListener("change", change);
-  return () => query.removeEventListener("change", change);
+type Layout = "bar" | "short" | "upright";
+
+function currentLayout(): Layout {
+  if (window.matchMedia(shortQuery).matches) return "short";
+  if (window.matchMedia(uprightQuery).matches) return "upright";
+  return "bar";
 }
 
-function useShortScreen(): boolean {
-  return useSyncExternalStore(subscribeToShort, () => window.matchMedia(shortQuery).matches);
+function subscribeToLayout(change: () => void): () => void {
+  const queries = [window.matchMedia(shortQuery), window.matchMedia(uprightQuery)];
+  for (const query of queries) query.addEventListener("change", change);
+  return () => {
+    for (const query of queries) query.removeEventListener("change", change);
+  };
+}
+
+function useLayout(): Layout {
+  return useSyncExternalStore(subscribeToLayout, currentLayout);
 }
 
 // The web player's controls: Back alone at the top left, and one bar at the foot on a scrim of the
 // title's ground: the title and episode, the timeline and times, then one row of icon buttons.
 // On a short screen the title, the episode and when it ends join Back in a band at the top, and the
-// timeline puts its times either side of it on one line.
+// timeline puts its times either side of it on one line. Upright, when it ends stays under the timeline, and Mute
+// and picture in picture are left to the device.
 export function PlayerControls(props: ControlsProps) {
   const { state, controls, menu, onMenu } = props;
-  const short = useShortScreen();
+  const layout = useLayout();
+  // Upright takes the short screen's top band and timeline.
+  const short = layout !== "bar";
+  const upright = layout === "upright";
+  const topClass = { bar: "player-top", short: "player-top player-top--short", upright: "player-top player-top--short player-top--upright" }[layout];
+  const panelClass = { bar: "player-panel", short: "player-panel player-panel--short", upright: "player-panel player-panel--short player-panel--upright" }[layout];
   const close = () => onMenu(undefined);
   const ends = useEndsAt(state.duration, state.time);
   const menuButton = (name: PlayerMenu, icon: string, label: string, keyed?: { tip: string; description: string }) => (
@@ -95,12 +114,12 @@ export function PlayerControls(props: ControlsProps) {
 
   return (
     <>
-      <div className={short ? "player-top player-top--short" : "player-top"}>
+      <div className={topClass}>
         <IconLink icon="back" label={props.back.name ?? props.back.word} caption={words["action.back"]()} to={props.back.to} />
         {short && names}
-        {short && rightSide}
+        {layout === "short" && rightSide}
       </div>
-      <div className={short ? "player-panel player-panel--short" : "player-panel"} ref={props.panel}>
+      <div className={panelClass} ref={props.panel}>
         {!short && names}
         {/* Subtitles and audio hangs from the top of the timeline, beside the title. */}
         <div className="player-panel__foot">
@@ -108,7 +127,7 @@ export function PlayerControls(props: ControlsProps) {
             time={state.time}
             duration={state.duration}
             buffered={state.buffered}
-            ends={short ? undefined : rightSide}
+            ends={layout === "short" ? undefined : rightSide}
             onSeek={controls.seek}
           />
           <div className="player-row">
@@ -129,24 +148,28 @@ export function PlayerControls(props: ControlsProps) {
                 label={words["action.skipForward"]({ count: controls.skipSeconds })}
                 onPress={() => controls.skip(1)}
               />
-              <IconButton
-                className="player-row__mute"
-                icon={state.muted ? "muted" : "volume"}
-                label={state.muted ? words["action.unmute"]() : words["action.mute"]()}
-                onPress={controls.toggleMute}
-              />
-              <input
-                className="player-volume"
-                type="range"
-                min={0}
-                max={1}
-                step={0.1}
-                value={state.muted ? 0 : state.volume}
-                style={{ "--volume": `${(state.muted ? 0 : state.volume) * 100}%` } as CSSProperties}
-                aria-label={words["player.volume"]()}
-                data-own-arrows=""
-                onChange={(event) => controls.setVolume(Number(event.target.value))}
-              />
+              {!upright && (
+                <>
+                  <IconButton
+                    className="player-row__mute"
+                    icon={state.muted ? "muted" : "volume"}
+                    label={state.muted ? words["action.unmute"]() : words["action.mute"]()}
+                    onPress={controls.toggleMute}
+                  />
+                  <input
+                    className="player-volume"
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.1}
+                    value={state.muted ? 0 : state.volume}
+                    style={{ "--volume": `${(state.muted ? 0 : state.volume) * 100}%` } as CSSProperties}
+                    aria-label={words["player.volume"]()}
+                    data-own-arrows=""
+                    onChange={(event) => controls.setVolume(Number(event.target.value))}
+                  />
+                </>
+              )}
             </div>
             <span className="player-row__spacer" aria-hidden="true" />
             <div className="player-row__group">
@@ -172,7 +195,7 @@ export function PlayerControls(props: ControlsProps) {
                   onClose={close}
                 />
               )}
-              {controls.hasPictureInPicture && (
+              {controls.hasPictureInPicture && !upright && (
                 <IconButton
                   icon="picture-in-picture"
                   label={words["action.pictureInPicture"]()}

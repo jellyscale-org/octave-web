@@ -5,6 +5,7 @@ import type { DisplayTitle, EpisodeAt } from "../data/display.ts";
 import { dotted, durationWord } from "../data/display.ts";
 import { episodeNumbers, episodeTitle, episodeWatchAddress, spansNumbers } from "../data/titleDetails.ts";
 import { untrusted } from "../data/untrusted.ts";
+import { goSideways } from "../player/sideways.ts";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
 
@@ -78,7 +79,7 @@ export function EpisodeCard(props: EpisodeProps) {
       </div>
       <h3 className="episode-card__name">
         {plays ? (
-          <Link className="episode-card__play" to={playAddress(episode, sample)} data-focus-key={focusKey} tabIndex={active ? 0 : -1} onKeyDown={onKeyDown} onFocus={onFocus}>
+          <Link className="episode-card__play" to={playAddress(episode, sample)} onClick={goSideways} data-focus-key={focusKey} tabIndex={active ? 0 : -1} onKeyDown={onKeyDown} onFocus={onFocus}>
             <span className="visually-hidden">{heard}</span>
             <span aria-hidden="true">{shown}</span>
           </Link>
@@ -111,7 +112,7 @@ export function EpisodeRow(props: EpisodeProps) {
   return (
     <li className="episode-row">
       {plays ? (
-        <Link className="episode-row__play" to={playAddress(episode, sample)} data-focus-key={focusKey} tabIndex={active ? 0 : -1} onKeyDown={onKeyDown} onFocus={onFocus}>
+        <Link className="episode-row__play" to={playAddress(episode, sample)} onClick={goSideways} data-focus-key={focusKey} tabIndex={active ? 0 : -1} onKeyDown={onKeyDown} onFocus={onFocus}>
           {inside}
         </Link>
       ) : (
