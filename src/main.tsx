@@ -29,9 +29,13 @@ import "./approve.css";
 
 revealKeyboardFocus();
 
-function cameFromReload(): boolean {
+// A page that came from a reload this recently fails the same way again: it shows the failure, so code truly missing
+// never loads the page forever.
+const settleMs = 10_000;
+
+function justReloaded(): boolean {
   const [navigation] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-  return navigation?.type === "reload";
+  return navigation?.type === "reload" && performance.now() < settleMs;
 }
 
 // A page on its way somewhere else has its code loads stopped by the browser: loading it again would undo that going.
@@ -39,13 +43,12 @@ let leaving = false;
 window.addEventListener("beforeunload", () => (leaving = true));
 window.addEventListener("pageshow", () => (leaving = false));
 
-// A page left open across a new release asks for code by names the server no longer has, and the browser keeps that
-// failure until the page loads again: load it once more. A page that already came from a reload shows the failure, so
-// code truly missing never loads the page forever.
-// shortcut: a page the viewer reloaded before the release shows the failure too; keep a mark across the reload if
-// that is seen.
+// A page left open across a new release asks for code by names the release no longer has, and asks for them again each
+// time: only the page loaded again learns the new names. Without a connection, loading it again would lose the app
+// itself, so the failure shows with its Try again.
 window.addEventListener("vite:preloadError", () => {
-  if (!leaving && !cameFromReload()) window.location.reload();
+  if (leaving || !navigator.onLine || justReloaded()) return;
+  window.location.reload();
 });
 
 const container = document.getElementById("root");

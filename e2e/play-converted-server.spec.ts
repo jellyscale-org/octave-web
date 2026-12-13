@@ -164,6 +164,44 @@ test("a stream player missing from the release itself says the film can't play, 
   expect(appLoads).toBe(2);
 });
 
+test("a page the viewer reloaded earlier still plays a converted film after a new release", async ({ page }) => {
+  test.setTimeout(60_000);
+  await cookie(page, "fake-film", "converted");
+  await openSignedIn(page, `${fakeServerAddress}#/title/${quietCoast}`);
+  await page.reload();
+  const play = page.getByRole("button", { name: /^The Quiet Coast, Play/ });
+  await expect(play).toBeVisible();
+  // The viewer stays a while on the reloaded page before the release changes under it.
+  await expect.poll(() => page.evaluate(() => performance.now()), { timeout: 20_000 }).toBeGreaterThan(10_000);
+  let replaced = false;
+  await page.route(/\/assets\/streamEngine-[^/]+\.js$/, async (route) => {
+    if (replaced) return route.continue();
+    replaced = true;
+    await route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Octave</title>" });
+  });
+  const playlist = page.waitForRequest((request) => path(request).startsWith("/api/stream/") && path(request).endsWith(".m3u8"));
+  await play.click();
+  await playlist;
+  expect(replaced).toBe(true);
+});
+
+test("the connection lost as the stream player loads keeps the app and its Try again, without loading the page again", async ({ page }) => {
+  await cookie(page, "fake-film", "converted");
+  let appLoads = 0;
+  page.on("request", (request) => {
+    if (request.isNavigationRequest() && path(request) === "/") appLoads += 1;
+  });
+  await page.route(/\/assets\/streamEngine-[^/]+\.js$/, async (route) => {
+    await page.context().setOffline(true);
+    await route.abort("internetdisconnected");
+  });
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeVisible();
+  await page.waitForTimeout(1_000);
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeVisible();
+  expect(appLoads).toBe(1);
+});
+
 test("leaving while the stream player is still loading goes where it was going, without loading the page again", async ({ page }) => {
   await cookie(page, "fake-film", "converted");
   const held = new Promise<void>((resolve) => {
