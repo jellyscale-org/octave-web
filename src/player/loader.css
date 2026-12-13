@@ -1,7 +1,7 @@
 /* ---------- The O loader ---------- */
 
 /* The O alone at the center of the picture, 80 px tall: the text tone at 16% as its track, and two lights running
-   around it. Under 320 px tall it shrinks between the bands (Player.tsx sets the size and the hairline). */
+   around it. Under 320 px tall it shrinks between the bands (placeLoader.ts sets the size and the hairline). */
 .loader {
   --loader-size: 80px;
   --loader-hairline: 0;

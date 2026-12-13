@@ -1,5 +1,8 @@
 const pressedName = "octave:play-pressed";
+// The first frame decoded, which the film holds while the O opens; then the film starting to move, as the viewer sees
+// it, once the O has begun to open.
 const frameName = "octave:first-frame";
+const startName = "octave:film-start";
 
 let playbackNumber = 0;
 let pendingNumber: number | undefined;
@@ -15,13 +18,19 @@ export function markPlayPressed(): void {
 export function watchFirstFrame(video: HTMLVideoElement): () => void {
   const number = pendingNumber;
   pendingNumber = undefined;
-  let marked = false;
+  let decoded = false;
+  let moving = false;
   let cancelFrame: (() => void) | undefined;
 
-  const onFrame = () => {
-    if (number === undefined || marked) return;
-    marked = true;
+  const onData = () => {
+    if (number === undefined || decoded) return;
+    decoded = true;
     performance.mark(frameName, { detail: number });
+  };
+  const onFrame = () => {
+    if (number === undefined || moving) return;
+    moving = true;
+    performance.mark(startName, { detail: number });
   };
   const onPlay = () => {
     video.removeEventListener("play", onPlay);
@@ -34,8 +43,10 @@ export function watchFirstFrame(video: HTMLVideoElement): () => void {
     video.addEventListener("playing", onFrame, { once: true });
   };
 
+  video.addEventListener("loadeddata", onData);
   video.addEventListener("play", onPlay);
   return () => {
+    video.removeEventListener("loadeddata", onData);
     video.removeEventListener("play", onPlay);
     video.removeEventListener("playing", onFrame);
     cancelFrame?.();

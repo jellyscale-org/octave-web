@@ -6,7 +6,8 @@ import { guardNavigation, mediaScope } from "./linkGuard.ts";
 export interface EngineHandle {
   readonly tracks: Tracks;
   readonly failed: boolean;
-  // Where this source started, once the engine has it; the film waits there until the opening plays it.
+  // Where this source started, once the engine has it and until it fails; the film waits there until the opening
+  // plays it.
   readonly started: PlayerStart | undefined;
   fail(): void;
   retry(): void;
@@ -28,13 +29,16 @@ export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, 
   const [attempt, setAttempt] = useState(0);
   const [failure, setFailure] = useState<{ source: PlayerSource; attempt: number }>();
   const [ready, setReady] = useState<{ source: PlayerSource; attempt: number; start: PlayerStart }>();
+  // Stopped by any failure, the caller's own included: nothing may play this attempt again.
+  const [stopped, setStopped] = useState<{ source: PlayerSource; attempt: number }>();
   const engine = useRef<Engine | undefined>(undefined);
   const startup = useRef<AbortController | undefined>(undefined);
   const retried = useRef<{ source: PlayerSource; start: PlayerStart }>(undefined);
   const errorTaker = useRef(takeError);
   errorTaker.current = takeError;
   const failed = failure?.source === source && failure.attempt === attempt;
-  const started = ready?.source === source && ready.attempt === attempt ? ready.start : undefined;
+  const halted = stopped?.source === source && stopped.attempt === attempt;
+  const started = ready?.source === source && ready.attempt === attempt && !halted ? ready.start : undefined;
 
   useEffect(() => {
     if (!video) return;
@@ -52,6 +56,7 @@ export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, 
         if (canceled) return;
         controller.abort();
         video.pause();
+        setStopped({ source, attempt });
         if (errorTaker.current?.(code)) return;
         setFailure({ source, attempt });
       },
@@ -77,9 +82,12 @@ export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, 
     };
   }, [video, source, attempt]);
 
+  // Playback that stopped moving fails as a media error does, so a caller that reports on it ends that too.
   const fail = useCallback(() => {
     startup.current?.abort();
     video?.pause();
+    setStopped({ source, attempt });
+    if (errorTaker.current?.(undefined)) return;
     setFailure({ source, attempt });
   }, [video, source, attempt]);
 

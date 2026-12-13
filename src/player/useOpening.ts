@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { PlayerStart } from "./engine.ts";
-import { filmStartOf, openingFor, type Opening } from "./opening.ts";
+import { filmStartOf, openingFor, openingSteps, type Opening } from "./opening.ts";
 
 const filmStart = filmStartOf(import.meta.env.VITE_FILM_START);
 const haveCurrentData = 2;
@@ -44,11 +44,11 @@ export function useOpening(video: HTMLVideoElement | null, start: PlayerStart | 
       // Played early by a browser that wouldn't fetch otherwise: the first frame still holds until the O opens.
       video.pause();
       setRun({ start, phase: opening });
-      later(opening.holdMs, () => {
+      const playNow = () => {
         hold();
-        if (!start.paused) play(video);
-      });
-      later(opening.totalMs, finish);
+        play(video);
+      };
+      for (const step of openingSteps(opening, start.paused)) later(step.atMs, step.does === "play" ? playNow : finish);
     };
     function stop() {
       timers.forEach((timer) => window.clearTimeout(timer));

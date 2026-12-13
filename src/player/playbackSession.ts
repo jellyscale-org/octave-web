@@ -54,6 +54,7 @@ const steadyMs = 30_000;
 // Leaving waits this long for a report's answer before it ends the playback anyway.
 const leaveWaitMs = 5_000;
 const haveMetadata = 1;
+const haveCurrentData = 2;
 const decodeError = 3;
 const sourceNotSupported = 4;
 
@@ -138,6 +139,9 @@ export function createSession(
   let inFlight: Promise<ReportResult> | undefined;
   // A pause, play or seek came while a report was in flight: one more goes as soon as it answers.
   let again = false;
+  // Played with no picture in yet, as a browser that loads nothing until play() is: it says paused until the
+  // picture moves.
+  let awaitingPicture = false;
   let playing = false;
   let startedAt = 0;
   let quickRestarts = 0;
@@ -206,7 +210,7 @@ export function createSession(
       again = true;
       return;
     }
-    const result = await send(playback, video?.paused ?? true);
+    const result = await send(playback, (video?.paused ?? true) || awaitingPicture);
     if (playback === current) answered(result);
     if (!again) return;
     again = false;
@@ -334,9 +338,26 @@ export function createSession(
     attach: (element) => {
       video = element;
       if (!element) return () => undefined;
-      const events = ["pause", "play", "seeked"];
-      events.forEach((name) => element.addEventListener(name, onChange));
-      return () => events.forEach((name) => element.removeEventListener(name, onChange));
+      awaitingPicture = false;
+      let playedFrom = element.currentTime;
+      const onPlay = () => {
+        awaitingPicture = element.readyState < haveCurrentData;
+        playedFrom = element.currentTime;
+        onChange();
+      };
+      const onMoving = () => {
+        if (!awaitingPicture) return;
+        awaitingPicture = false;
+        onChange();
+      };
+      const onTime = () => {
+        if (element.currentTime !== playedFrom) onMoving();
+      };
+      const events: [string, () => void][] = [
+        ["pause", onChange], ["play", onPlay], ["seeked", onChange], ["playing", onMoving], ["timeupdate", onTime],
+      ];
+      events.forEach(([name, then]) => element.addEventListener(name, then));
+      return () => events.forEach(([name, then]) => element.removeEventListener(name, then));
     },
     // The viewer asked: start afresh, from the server's own choice of version if what the app held was out of date.
     retry: (paused) => {

@@ -27,3 +27,16 @@ export function openingFor(start: FilmStart, reducedMotion: boolean, fromTheStar
   if (reducedMotion) return openings.crossfade;
   return openings[start];
 }
+
+// What happens once the first frame is in, each so long after: the film plays as the O begins to open, unless the
+// start waits paused, and the O has opened by the opening's end.
+export interface OpeningStep {
+  readonly atMs: number;
+  readonly does: "play" | "opened";
+}
+
+export function openingSteps(opening: Opening, paused: boolean): OpeningStep[] {
+  const opened: OpeningStep = { atMs: opening.totalMs, does: "opened" };
+  if (paused) return [opened];
+  return [{ atMs: opening.holdMs, does: "play" }, opened];
+}

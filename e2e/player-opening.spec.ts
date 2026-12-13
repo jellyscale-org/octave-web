@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
-import { appAddress } from "./servers.ts";
+import { appAddress, emptyBrowser } from "./servers.ts";
+import { choose, putTabAway } from "./who.ts";
 
 // A film starting: its first segment is held, so the player waits on the O until the test lets it go.
 const stream = `${appAddress}#/watch/saltmarsh-radio`;
@@ -106,10 +107,10 @@ test("with reduced motion the lights still turn, and the start is a 200 ms cross
   await expect(loader(page)).toHaveCount(0, { timeout: 15_000 });
   const seen = await watched(page);
   expect(seen.steps.map((each) => each.step)).toEqual(["waiting", "crossfade", undefined]);
-  // The film plays as the crossfade begins, and the crossfade takes about 200 ms.
+  // The film plays as the crossfade begins, well inside its 200 ms, and the crossfade takes about 200 ms.
   const [, opening, opened] = seen.steps;
   expect(seen.playedAt).toHaveLength(1);
-  expect(seen.playedAt[0]).toBeLessThan(opened?.at ?? 0);
+  expect((seen.playedAt[0] ?? Infinity) - (opening?.at ?? 0)).toBeLessThan(100);
   expect((opened?.at ?? 0) - (opening?.at ?? 0)).toBeGreaterThanOrEqual(150);
 });
 
@@ -128,13 +129,53 @@ test("a slow start still holds the first frame until the O opens, and plays no e
   await expectHeldOpening(page);
 });
 
-test("a start whose first frame never comes stops with the player's words", async ({ page }) => {
+// The film is held, never played, while it waits to open, so the player's own rule ends the start, not a stalled play.
+// A first frame that comes after that changes nothing: the film stays stopped behind the error.
+test("a start whose first frame never comes stops with the player's words, and a late frame never plays", async ({ page }) => {
   test.setTimeout(45_000);
-  await page.route(firstSegment, () => undefined);
+  const release = await holdFirstSegment(page);
   await page.goto(stream);
   await expect(loader(page)).toBeVisible();
-  await expect(page.getByRole("alert")).toContainText(words["reason.octave.player-failed.title"]({ kind: "show" }), { timeout: 25_000 });
+  await watchOpening(page);
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText(words["reason.octave.player-failed.title"]({ kind: "show" }), { timeout: 25_000 });
   await expect(loader(page)).toHaveCount(0);
+  expect((await watched(page)).playedAt).toEqual([]);
+
+  release();
+  await page.waitForTimeout(2_000);
+  expect((await watched(page)).playedAt).toEqual([]);
+  expect(await video(page).evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
+  await expect(alert).toBeVisible();
+});
+
+// Who's watching? came back: the film waits paused where it was, with Play, as long as the viewer does.
+test.describe("a start that waits paused", () => {
+  test.use({ storageState: emptyBrowser });
+
+  test("keeps its Play and never gives up on a first frame that doesn't come", async ({ page }) => {
+    test.setTimeout(60_000);
+    let holding = false;
+    // Routed from the start, so the browser's cache can't answer the second load.
+    await page.route("**/films/file/film.webm", async (route) => {
+      if (!holding) return route.continue();
+    });
+    await page.goto(appAddress);
+    await choose(page, "Robin");
+    await page.getByRole("button", { name: /^Play Glasshouse/ }).click();
+    await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => !element.paused && element.currentTime > 0.5)).toBe(true);
+    await putTabAway(page);
+    holding = true;
+
+    await choose(page, "Robin");
+    await expect(page).toHaveURL(`${appAddress}#/watch/glasshouse`);
+    const play = page.getByRole("button", { name: words["action.play"](), exact: true });
+    await expect(play).toBeVisible();
+    await page.waitForTimeout(17_000);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(play).toBeVisible();
+    expect(await video(page).evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
+  });
 });
 
 test("pointer movement, a key or Tab shows the bar while the film starts, with the O still there", async ({ page }) => {

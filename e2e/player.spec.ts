@@ -26,13 +26,13 @@ interface TimingMark {
   detail: number;
 }
 
-function timingMarks(page: Page): Promise<{ pressed: TimingMark[]; frames: TimingMark[] }> {
+function timingMarks(page: Page): Promise<{ pressed: TimingMark[]; frames: TimingMark[]; starts: TimingMark[] }> {
   return page.evaluate(() => {
     const read = (name: string): TimingMark[] => performance.getEntriesByName(name).map((entry) => ({
       startTime: entry.startTime,
       detail: (entry as PerformanceMark).detail as number,
     }));
-    return { pressed: read("octave:play-pressed"), frames: read("octave:first-frame") };
+    return { pressed: read("octave:play-pressed"), frames: read("octave:first-frame"), starts: read("octave:film-start") };
   });
 }
 
@@ -53,12 +53,14 @@ function requestedPaths(page: Page): string[] {
   return paths;
 }
 
-test("Play presses and first frames leave paired marks, with a new number for the next playback", async ({ page }) => {
+// The first frame is marked as it is decoded, before the film holds it for the O's opening, and the film's start as it
+// moves; both pair with the press.
+test("Play presses, first frames and film starts leave paired marks, with a new number for the next playback", async ({ page }) => {
   await page.goto(`${appAddress}#/title/glasshouse`);
   const playOnTitle = page.locator("[data-focus-key='title/primary']");
   await playOnTitle.click();
   await startPlaying(page);
-  await expect.poll(async () => (await timingMarks(page)).frames.length).toBe(1);
+  await expect.poll(async () => (await timingMarks(page)).starts.length).toBe(1);
 
   const first = await timingMarks(page);
   expect(first.pressed).toHaveLength(1);
@@ -66,12 +68,15 @@ test("Play presses and first frames leave paired marks, with a new number for th
   expect(first.pressed[0]?.detail).toBeDefined();
   expect(first.frames[0]?.startTime).toBeGreaterThan(first.pressed[0]?.startTime ?? Infinity);
   expect(first.frames[0]?.detail).toBe(first.pressed[0]?.detail);
+  expect(first.starts[0]?.detail).toBe(first.pressed[0]?.detail);
+  // The hold sits between them.
+  expect(first.starts[0]?.startTime).toBeGreaterThan(first.frames[0]?.startTime ?? Infinity);
 
   await page.getByRole("link", { name: backName }).click();
   await expect(page).toHaveURL(`${appAddress}#/title/glasshouse`);
   await playOnTitle.click();
   await startPlaying(page);
-  await expect.poll(async () => (await timingMarks(page)).frames.length).toBe(2);
+  await expect.poll(async () => (await timingMarks(page)).starts.length).toBe(2);
 
   const second = await timingMarks(page);
   expect(second.pressed).toHaveLength(2);
@@ -79,6 +84,7 @@ test("Play presses and first frames leave paired marks, with a new number for th
   expect(second.pressed[1]?.detail).toBe((second.pressed[0]?.detail ?? 0) + 1);
   expect(second.frames[1]?.detail).toBe(second.pressed[1]?.detail);
   expect(second.frames[1]?.startTime).toBeGreaterThan(second.pressed[1]?.startTime ?? Infinity);
+  expect(second.starts[1]?.detail).toBe(second.pressed[1]?.detail);
 });
 
 test("a Play press that never frames is not paired with a card-started playback", async ({ page }) => {
