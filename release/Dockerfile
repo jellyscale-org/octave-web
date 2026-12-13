@@ -2,7 +2,7 @@
 # Build it beside the archive:
 #   cp octave-web-TAG.tar.gz release/ && docker build --build-arg ARCHIVE=octave-web-TAG.tar.gz release
 # It needs no setting. To pass /api to jellyscale without an ingress, set JELLYSCALE_ADDRESS (see start.sh).
-FROM nginx/nginx-unprivileged:1.30.9-alpine-slim@sha256:169b069632fc542f6cee7a4bc7df2c50c27364faa26df14a0fbff44ea2092607
+FROM nginx/nginx-unprivileged:1.31.11-alpine-slim@sha256:bbe2a77dfa00129a3a321f4589d1c2c21d5ffb4be1d7912cca6a596e9357c957
 ARG ARCHIVE
 ADD ${ARCHIVE} /srv/
 COPY nginx.conf octave.conf jellyscale.conf.template /etc/nginx/
