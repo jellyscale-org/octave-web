@@ -14,6 +14,14 @@ export async function initialScreenReady(page: Page, heading?: string) {
 
 // The band hides five seconds after the last pointer move, and a hidden control can be neither read nor pressed: moving
 // the pointer over the player shows it again, and the caller waits until the player itself says it is there.
+// A film opens through the O with the bar hidden: it has opened once its first frame is in and the O has gone. The
+// player gives up on a start that makes no progress for 15 s, so this waits a little longer than that.
+export async function filmOpened(page: Page) {
+  const video = page.locator("video");
+  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.readyState), { timeout: 20_000 }).toBeGreaterThan(1);
+  await expect(page.locator(".loader")).toHaveCount(0, { timeout: 20_000 });
+}
+
 export async function showTheBand(page: Page) {
   await page.mouse.move(1, 1);
   await page.mouse.move(120, 120);

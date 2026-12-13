@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { appAddress } from "./servers.ts";
+import { filmOpened, showTheBand } from "./ready.ts";
 
 // A phone or tablet browser: Play goes full screen and asks for landscape. Where the lock is refused, the player
 // plays upright, Back and the names at the top and the times and the row at the foot, the picture clear between.
@@ -41,7 +42,7 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 // Where the browser will not start a film with sound, the player waits on Play, tapped as on a phone.
 async function startPlaying(page: Page) {
   const play = button(page, words["action.play"]());
-  await expect(play.or(button(page, words["action.pause"]()))).toBeVisible();
+  await filmOpened(page);
   await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(0);
   if (await isPaused(page)) await play.tap();
   await expect.poll(() => playedTo(page)).toBeGreaterThan(0.5);
@@ -392,6 +393,7 @@ test("with a mouse in a window as tall as a phone, Play stays in the page and th
 
   expect(await fullScreenElement(page)).toBeNull();
   expect(await orientationCalls(page)).toEqual([]);
+  await showTheBand(page);
   await expect(button(page, words["action.mute"]())).toBeVisible();
 });
 

@@ -3,7 +3,7 @@ import { expect, test, type Page, type Request } from "@playwright/test";
 import { untrusted } from "../src/data/untrusted.ts";
 import { clock } from "../src/player/time.ts";
 import { words } from "../src/words.ts";
-import { showTheBand } from "./ready.ts";
+import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 import { watchPolicy } from "./violations.ts";
@@ -80,8 +80,7 @@ async function openSignedIn(page: Page, address: string) {
 // Where the browser will not start a film with sound, the player waits on Play.
 async function startPlaying(page: Page) {
   const play = page.getByRole("button", { name: words["action.play"](), exact: true });
-  const pause = page.getByRole("button", { name: words["action.pause"](), exact: true });
-  await expect(play.or(pause)).toBeVisible();
+  await filmOpened(page);
   await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState), { timeout: appPatienceMs }).toBeGreaterThan(0);
   if (await video(page).evaluate((element: HTMLVideoElement) => element.paused)) await play.click();
   await expect.poll(() => currentTime(page), { timeout: appPatienceMs }).toBeGreaterThan(0.5);
@@ -112,6 +111,7 @@ test("a server film plays as it is from its page, reports while playing and paus
   expect(body.device.file.containers).toContain("webm");
 
   await startPlaying(page);
+  await showTheBand(page);
   await expect(page.getByRole("heading", { level: 1, name: "The Quiet Coast" })).toBeVisible();
   await expectReportsEvery(page, false, 4_000);
 
@@ -131,6 +131,31 @@ test("a server film plays as it is from its page, reports while playing and paus
   await ended;
   await expect(page.getByRole("heading", { level: 1, name: "The Quiet Coast" })).toBeVisible();
   expect(await violations()).toEqual([]);
+});
+
+test("the first playing report goes as the picture moves, once the O has opened onto the held first frame", async ({ page }) => {
+  await cookie(page, "fake-report-every", "4000");
+  await cookie(page, "fake-silence", "60000");
+  // When the film is first played, as the page's own clock says.
+  await page.addInitScript(() => {
+    document.addEventListener("play", () => Object.assign(window, { playedAt: (window as { playedAt?: number }).playedAt ?? Date.now() }), true);
+  });
+  const reports: { at: number; paused: boolean; positionMs: number }[] = [];
+  page.on("request", (request) => {
+    if (!isReport(request, false) && !isReport(request, true)) return;
+    reports.push({ at: Date.now(), ...(request.postDataJSON() as { paused: boolean; positionMs: number }) });
+  });
+  await openSignedIn(page, `${fakeServerAddress}#/title/${quietCoast}`);
+  await page.getByRole("button", { name: /^The Quiet Coast, Play, Ends at \d/ }).click();
+  await startPlaying(page);
+
+  await expect.poll(() => reports.some((report) => !report.paused)).toBe(true);
+  const playedAt = await page.evaluate(() => (window as { playedAt?: number }).playedAt ?? 0);
+  const playing = reports.filter((report) => !report.paused);
+  // Nothing says the film plays before it moves, and the first report that does goes at once, from its start.
+  for (const report of playing) expect(report.at).toBeGreaterThanOrEqual(playedAt);
+  expect((playing[0]?.at ?? 0) - playedAt).toBeLessThan(1_500);
+  expect(playing[0]?.positionMs ?? Infinity).toBeLessThan(1_000);
 });
 
 test("a version chosen on the page is the one asked for", async ({ page }) => {
@@ -305,6 +330,7 @@ test("a film Play gives no length runs for as long as the browser says", async (
   await startPlaying(page);
   const length = await video(page).evaluate((element: HTMLVideoElement) => element.duration);
   expect(length).toBeGreaterThan(29);
+  await showTheBand(page);
   await expect(page.getByRole("slider", { name: words["player.timeline"]() })).toHaveAttribute("max", String(length));
 });
 
@@ -491,6 +517,7 @@ test("a show's Play plays its episode, named on the band under the show", async 
   const body = (await asked).postDataJSON() as PlayBody;
   expect(body.titleId).not.toBe(harbour);
   await startPlaying(page);
+  await showTheBand(page);
   await expect(page.getByRole("heading", { level: 1, name: "The Harbour" })).toBeVisible();
   await expect(page.getByRole("link", { name: showBack })).toBeVisible();
 });
@@ -508,11 +535,10 @@ test.describe("choosing an episode in a narrow window", () => {
     // No start is asked, so the server picks: an episode never watched starts at its beginning.
     expect((first.request().postDataJSON() as PlayBody).startMs).toBeUndefined();
     expect(((await first.json()) as { startMs: number }).startMs).toBe(0);
-    await expect(page.getByText("Season 1, episode 2: ⁨Low Tide⁩")).toBeVisible();
-
     await startPlaying(page);
-    const pausedReport = page.waitForRequest((request) => isReport(request, true));
     await showTheBand(page);
+    await expect(page.getByText("Season 1, episode 2: ⁨Low Tide⁩")).toBeVisible();
+    const pausedReport = page.waitForRequest((request) => isReport(request, true));
     await page.getByRole("button", { name: words["action.pause"](), exact: true }).click();
     const place = ((await pausedReport).postDataJSON() as { positionMs: number }).positionMs;
     expect(place).toBeGreaterThan(0);

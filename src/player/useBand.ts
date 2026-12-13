@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 
 const hideAfterMs = 5000;
 
-// The band shows on any movement and hides 5 s later, never while something holds it
-// (paused, a menu open, the pointer or keyboard focus on it).
+// The band starts hidden, as the film opens, shows on any movement and hides 5 s later, never while something holds
+// it (paused, a menu open, the pointer or keyboard focus on it).
 export function useBand(held: boolean) {
-  const [shown, setShown] = useState(true);
+  const [shown, setShown] = useState(false);
   const [movedAt, setMovedAt] = useState(0);
 
   useEffect(() => {

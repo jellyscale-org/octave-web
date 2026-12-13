@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { initialScreenReady, screenReady } from "./ready.ts";
+import { filmOpened, initialScreenReady, screenReady, showTheBand } from "./ready.ts";
 import { appAddress, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 import { watchPolicy } from "./violations.ts";
@@ -301,6 +301,8 @@ test("every address the router accepts for Search fills and drives the field", a
 
 test("the player route has no search box", async ({ page }) => {
   await page.goto(`${appAddress}#/watch/the-long-quiet`);
+  await filmOpened(page);
+  await showTheBand(page);
   await expect(page.getByRole("link", { name: "Back to The Long Quiet" })).toBeVisible();
   await expect(page.getByRole("combobox", { name: fieldName })).toHaveCount(0);
 });

@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { untrusted } from "../src/data/untrusted.ts";
-import { showTheBand } from "./ready.ts";
+import { filmOpened, showTheBand } from "./ready.ts";
 import { appAddress } from "./servers.ts";
 
 // The sample's show is the only one with episodes to run on through: its second season has five.
@@ -19,8 +19,7 @@ const appPatienceMs = 15_000;
 
 async function startPlaying(page: Page) {
   const play = page.getByRole("button", { name: words["action.play"](), exact: true });
-  const pause = page.getByRole("button", { name: words["action.pause"](), exact: true });
-  await expect(play.or(pause)).toBeVisible();
+  await filmOpened(page);
   // The browser's own first frame, which the app itself gives up on after 15 s of no progress.
   await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState), { timeout: appPatienceMs }).toBeGreaterThan(0);
   if (await isPaused(page)) await play.click();

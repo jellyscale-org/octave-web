@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
-import { screenReady } from "./ready.ts";
+import { filmOpened, screenReady, showTheBand } from "./ready.ts";
 import { appAddress, fakeServerAddress, probeAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 import { watchPolicy } from "./violations.ts";
@@ -39,11 +39,12 @@ function timingMarks(page: Page): Promise<{ pressed: TimingMark[]; frames: Timin
 // Where the browser will not start a film with sound, the player waits on Play.
 async function startPlaying(page: Page) {
   const play = page.getByRole("button", { name: words["action.play"](), exact: true });
-  const pause = page.getByRole("button", { name: words["action.pause"](), exact: true });
-  await expect(play.or(pause)).toBeVisible();
+  await filmOpened(page);
   await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(0);
   if (await isPaused(page)) await play.click();
   await expect.poll(() => currentTime(page)).toBeGreaterThan(0.5);
+  // The bar stays hidden as a film starts; these tests begin with it showing.
+  await showTheBand(page);
 }
 
 function requestedPaths(page: Page): string[] {

@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref } from "react";
-import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
 
 // Loading, empty and error states, shared by every screen. Each takes its words from the screen that shows it; the
@@ -76,24 +75,6 @@ export function WholeScreenError({ title, context, body, headingRef, children }:
         {body && <p className="sign-in__address">{body}</p>}
       </div>
       <div className="sign-in__actions">{children}</div>
-    </>
-  );
-}
-
-// The player's wait: a faint track and a turning quarter arc in the text tone, never rose, with no words on screen.
-// The wait is heard from a status that is always there, so it is announced as it starts.
-export function BufferingRing({ shown }: { shown: boolean }) {
-  return (
-    <>
-      <span className="visually-hidden" role="status">{shown ? words["state.buffering"]() : ""}</span>
-      {shown && (
-        <div className="buffering" aria-hidden="true">
-          <svg className="buffering__ring" viewBox="0 0 96 96">
-            <circle className="buffering__track" cx="48" cy="48" r="44" />
-            <path className="buffering__arc" d="M48,4 A44,44 0 0 1 92,48" />
-          </svg>
-        </div>
-      )}
     </>
   );
 }
