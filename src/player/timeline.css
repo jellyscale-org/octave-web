@@ -160,18 +160,3 @@
     color: var(--sys-color-player-text-primary);
   }
 }
-
-/* A short window: the drag area stops reaching over the title row, and the bar compresses whole. */
-@media (max-height: 20rem) {
-  .timeline {
-    margin-block-start: var(--sys-space-s);
-  }
-
-  .timeline__track {
-    inset-block-end: var(--sys-space-s);
-  }
-
-  .timeline__times {
-    margin-block-start: var(--sys-space-xs);
-  }
-}

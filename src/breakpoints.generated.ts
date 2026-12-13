@@ -3,6 +3,7 @@
 export const breakpoints = {
   "ref.breakpoint.height.browse-compact-max": "699px",
   "ref.breakpoint.height.browse-tight-max": "399px",
+  "ref.breakpoint.height.player-short-max": "499px",
   "ref.breakpoint.height.short": "700px",
   "ref.breakpoint.width.browse-compact-max": "899px",
   "ref.breakpoint.width.browse-vertical-min": "900px",

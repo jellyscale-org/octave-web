@@ -1,4 +1,5 @@
-import type { CSSProperties, Ref } from "react";
+import { useSyncExternalStore, type CSSProperties, type Ref } from "react";
+import { breakpoints } from "../breakpoints.generated.ts";
 import type { How } from "../contract/models.ts";
 import { endsAt, useMinuteClock } from "../components/useClock.ts";
 import { words } from "../words.ts";
@@ -44,10 +45,26 @@ function useEndsAt(duration: number, time: number): string | undefined {
   return endsAt(Date.now(), Math.max(0, duration - time) / 60);
 }
 
+// Under 500 px tall (a phone held sideways) the controls take two thin bands and leave the middle of the picture clear.
+const shortQuery = `(max-height: ${breakpoints["ref.breakpoint.height.player-short-max"]})`;
+
+function subscribeToShort(change: () => void): () => void {
+  const query = window.matchMedia(shortQuery);
+  query.addEventListener("change", change);
+  return () => query.removeEventListener("change", change);
+}
+
+function useShortScreen(): boolean {
+  return useSyncExternalStore(subscribeToShort, () => window.matchMedia(shortQuery).matches);
+}
+
 // The web player's controls: Back alone at the top left, and one bar at the foot on a scrim of the
 // title's ground: the title and episode, the timeline and times, then one row of icon buttons.
+// On a short screen the title, the episode and when it ends join Back in a band at the top, and the
+// timeline puts its times either side of it on one line.
 export function PlayerControls(props: ControlsProps) {
   const { state, controls, menu, onMenu } = props;
+  const short = useShortScreen();
   const close = () => onMenu(undefined);
   const ends = useEndsAt(state.duration, state.time);
   const menuButton = (name: PlayerMenu, icon: string, label: string, keyed?: { tip: string; description: string }) => (
@@ -69,19 +86,31 @@ export function PlayerControls(props: ControlsProps) {
     ? { tip: words["player.tracksTip"](), description: words["player.toggleSubtitlesKey"]() }
     : undefined;
 
+  const names = (
+    <div className="player-panel__names">
+      <h1 className="player-panel__title" tabIndex={-1}>{props.title}</h1>
+      {props.episode && <p className="player-panel__episode">{props.episode}</p>}
+    </div>
+  );
+
   return (
     <>
-      <div className="player-top">
+      <div className={short ? "player-top player-top--short" : "player-top"}>
         <IconLink icon="back" label={props.back.name ?? props.back.word} caption={words["action.back"]()} to={props.back.to} />
+        {short && names}
+        {short && rightSide}
       </div>
-      <div className="player-panel" ref={props.panel}>
-        <div className="player-panel__names">
-          <h1 className="player-panel__title" tabIndex={-1}>{props.title}</h1>
-          {props.episode && <p className="player-panel__episode">{props.episode}</p>}
-        </div>
+      <div className={short ? "player-panel player-panel--short" : "player-panel"} ref={props.panel}>
+        {!short && names}
         {/* Subtitles and audio hangs from the top of the timeline, beside the title. */}
         <div className="player-panel__foot">
-          <Timeline time={state.time} duration={state.duration} buffered={state.buffered} ends={rightSide} onSeek={controls.seek} />
+          <Timeline
+            time={state.time}
+            duration={state.duration}
+            buffered={state.buffered}
+            ends={short ? undefined : rightSide}
+            onSeek={controls.seek}
+          />
           <div className="player-row">
             <div className="player-row__group">
               <IconButton

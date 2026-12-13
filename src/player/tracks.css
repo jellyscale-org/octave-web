@@ -26,6 +26,12 @@
   inset-block-end: calc(100% + var(--names-block-size) + var(--sys-space-s));
 }
 
+/* On a short screen the menu stands just above the foot band and stops below the top band, its list scrolling. */
+:where(.player-panel--short) .player-menu {
+  inset-block-end: calc(100% + var(--sys-space-s));
+  max-block-size: calc(100dvh - var(--panel-block-size, 0px) - var(--short-top-inset) - 48px - var(--sys-space-s) * 2);
+}
+
 .player-menu__head {
   display: none;
 }
