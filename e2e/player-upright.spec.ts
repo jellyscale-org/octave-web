@@ -132,12 +132,47 @@ test.describe("on a phone", () => {
     const opened = page.context().waitForEvent("page");
     await episodeLink.click({ modifiers: ["ControlOrMeta"] });
     await (await opened).close();
+
+    // A middle click opens a new tab too; browsers send it as auxclick, so this page never asks for full screen.
     await episodeLink.click({ button: "middle" });
     await page.waitForTimeout(500);
 
     await expect(page).toHaveURL(/#\/title\/saltmarsh-radio/);
     expect(await fullScreenElement(page)).toBeNull();
     expect(await orientationCalls(page)).toEqual([]);
+  });
+
+  test("the title menu's Play goes full screen only when it plays in this tab", async ({ page }) => {
+    await answerLock(page, "grant");
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(appAddress);
+    const card = page.getByRole("link", { name: /^Moon Through Cloud/ });
+    const play = page.getByRole("menuitem", { name: words["action.play"](), exact: true });
+
+    await card.click({ button: "right" });
+    const opened = page.context().waitForEvent("page");
+    await play.click({ modifiers: ["ControlOrMeta"] });
+    await (await opened).close();
+    await page.waitForTimeout(500);
+    expect(await fullScreenElement(page)).toBeNull();
+    expect(await orientationCalls(page)).toEqual([]);
+
+    await card.click({ button: "right" });
+    await play.click();
+    await expect(page).toHaveURL(/#\/watch\//);
+    await expect.poll(() => fullScreenElement(page)).toBe("HTML");
+    await expect.poll(() => orientationCalls(page)).toEqual(["lock landscape"]);
+  });
+
+  test("held sideways under 500 px tall, the short bands leave out Mute, the volume and picture in picture", async ({ page }) => {
+    await answerLock(page, "grant");
+    await page.setViewportSize(sideways);
+    await playFirstEpisode(page);
+    await pauseWithControlsShown(page);
+    await expect(page.locator(".player-panel--short")).toBeVisible();
+    await expect(button(page, words["action.mute"]())).toHaveCount(0);
+    await expect(page.getByRole("slider", { name: words["player.volume"]() })).toHaveCount(0);
+    await expect(button(page, words["action.pictureInPicture"]())).toHaveCount(0);
   });
 
   test("Back and then Play at once still opens the new player sideways, however slowly the old full screen ends", async ({ page }) => {
@@ -260,7 +295,63 @@ test.describe("on a phone", () => {
     await expect(button(page, words["action.pictureInPicture"]())).toHaveCount(0);
   });
 
-  test("upright at 320 px wide, the keyboard reaches every control, each in the window", async ({ page }) => {
+  // The row's buttons, in order, and how many lines they take.
+  const rowShape = (page: Page) => page.locator(".player-row button").evaluateAll((elements) => ({
+    names: elements.map((element) => element.getAttribute("aria-label")),
+    lines: new Set(elements.map((element) => Math.round(element.getBoundingClientRect().top))).size,
+  }));
+
+  test("upright at 360 px wide an episode's seven buttons keep to one row", async ({ page }) => {
+    await answerLock(page, "refuse");
+    await page.setViewportSize({ width: 360, height: 500 });
+    await playFirstEpisode(page);
+    await pauseWithControlsShown(page);
+    const shape = await rowShape(page);
+    expect(shape.names).toHaveLength(7);
+    expect(shape.names).toContain(words["action.nextEpisode"]());
+    expect(shape.lines).toBe(1);
+  });
+
+  test("upright at 320 px wide an episode's row leaves out Next episode and keeps its six to one row", async ({ page }) => {
+    await answerLock(page, "refuse");
+    await page.setViewportSize({ width: 320, height: 700 });
+    await playFirstEpisode(page);
+    await pauseWithControlsShown(page);
+    const shape = await rowShape(page);
+    expect(shape.names).toEqual([
+      words["action.skipBack"]({ count: 10 }),
+      words["action.play"](),
+      words["action.skipForward"]({ count: 10 }),
+      words["action.subtitlesAndAudio"](),
+      words["action.howItPlays"](),
+      words["action.exitFullScreen"](),
+    ]);
+    expect(shape.lines).toBe(1);
+
+    // Shift+N still plays the next episode.
+    await page.keyboard.press("Shift+N");
+    await expect(page).toHaveURL(/saltmarsh-radio@1\.2/);
+  });
+
+  // 360×400 is too short for the bands to keep off the picture, so they draw over its foot while they show.
+  for (const size of [upright, { width: 360, height: 400 }]) {
+    test(`upright at ${size.width}×${size.height} the picture neither moves nor shrinks as the controls show and hide`, async ({ page }) => {
+      await answerLock(page, "refuse");
+      await page.setViewportSize(size);
+      await playFirstEpisode(page);
+      await pauseWithControlsShown(page);
+      const shown = (await drawn(page)).picture;
+      expect(shown.right - shown.left).toBeCloseTo(size.width, 0);
+
+      await page.keyboard.press("k");
+      await expect.poll(() => isPaused(page)).toBe(false);
+      await page.touchscreen.tap(size.width / 2, size.height / 2);
+      await expect(page.locator(".player")).toHaveAttribute("data-band", "hidden");
+      expect((await drawn(page)).picture).toEqual(shown);
+    });
+  }
+
+  test("upright at 320 px wide, the keyboard reaches every control the row keeps, each in the window", async ({ page }) => {
     await answerLock(page, "refuse");
     await page.setViewportSize({ width: 320, height: 700 });
     await playFirstEpisode(page);
@@ -273,7 +364,6 @@ test.describe("on a phone", () => {
       words["action.play"](),
       words["action.skipForward"]({ count: 10 }),
       words["action.subtitlesAndAudio"](),
-      words["action.nextEpisode"](),
       words["action.howItPlays"](),
       words["action.exitFullScreen"](),
     ];
@@ -303,4 +393,16 @@ test("with a mouse in a window as tall as a phone, Play stays in the page and th
   expect(await fullScreenElement(page)).toBeNull();
   expect(await orientationCalls(page)).toEqual([]);
   await expect(button(page, words["action.mute"]())).toBeVisible();
+});
+
+test("with a mouse in a window under 500 px tall, the short bands keep Mute, the volume and picture in picture", async ({ page }) => {
+  await page.setViewportSize(sideways);
+  await page.goto(`${appAddress}#/watch/saltmarsh-radio?season=1&episode=1`);
+  await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(0);
+  await page.keyboard.press("k");
+  await expect(page.locator(".player-panel--short")).toBeVisible();
+  await expect(button(page, words["action.mute"]()).or(button(page, words["action.unmute"]()))).toBeVisible();
+  await expect(page.getByRole("slider", { name: words["player.volume"]() })).toBeVisible();
+  const offered = await page.evaluate(() => document.pictureInPictureEnabled);
+  await expect(button(page, words["action.pictureInPicture"]())).toHaveCount(offered ? 1 : 0);
 });

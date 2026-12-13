@@ -133,7 +133,8 @@
 
 /* Where the browser refused the landscape lock: the short screen's top band and one-line timeline on plain black,
    with no scrim, 16 from the sides; "Ends at" under the timeline at the trailing edge; the row spread across the
-   width. The picture sits between them, so nothing is drawn over it. */
+   width. The picture runs full width, centered, and never moves as the controls show or hide; where a band would
+   reach it, that band takes the short screen's scrim while it shows (Player.tsx notes which). */
 .player-top--upright,
 .player-panel--upright {
   padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
@@ -142,6 +143,11 @@
 .player-top--upright::before,
 .player-panel--upright::before {
   content: none;
+}
+
+.player[data-top-over-picture] .player-top--upright::before,
+.player[data-foot-over-picture] .player-panel--upright::before {
+  content: "";
 }
 
 .player-panel--upright .timeline__ends {
@@ -170,22 +176,6 @@
   inset-inline: auto calc(100% + var(--sys-space-xs));
 }
 
-/* The picture keeps to the middle, between equal margins as tall as the taller band and room for a focus ring, so it
-   stays centered and no control reaches it, however narrow the window. */
-.player:has(.player-panel--upright) {
-  --upright-room: calc(max(var(--top-block-size, 0px), var(--panel-block-size, 0px)) + var(--sys-space-s));
-}
-
-.player:has(.player-panel--upright) .player__picture {
-  inset-block: var(--upright-room) auto;
-  block-size: max(0px, calc(100% - var(--upright-room) * 2));
-}
-
-/* Captions rise above an open sheet as they do elsewhere, but only by what the margin under the picture leaves. */
-.player[data-band="shown"]:has(.player-panel--upright) .player__picture::-webkit-media-text-track-container {
-  transform: translateY(calc(max(0px, max(var(--panel-block-size, 0px), var(--menu-lift, 0px) + var(--sys-space-s)) - var(--upright-room)) * -1));
-}
-
 /* Each group spreads its own buttons; a window too narrow for one row puts the second group under the first. */
 .player-panel--upright .player-row__group {
   flex: 1 1 auto;
@@ -194,6 +184,20 @@
 
 .player-panel--upright .player-row__spacer {
   display: none;
+}
+
+/* Too narrow for the row at the 16 px sides: 12 px sides and the 48 px targets side by side, the icons 24 apart, so
+   seven fit on one line from 360 wide; narrower, Controls.tsx leaves out Next episode, so six fit from 312. */
+@media (max-width: 369.98px) {
+  .player-top--upright,
+  .player-panel--upright {
+    padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  }
+
+  .player-panel--upright :is(.player-row, .player-row__group) {
+    gap: 0;
+    margin-inline: 0;
+  }
 }
 
 /* A window under 320 px tall, such as a phone held sideways at 200% zoom, where the row wraps: smaller targets keep
