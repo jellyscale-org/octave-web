@@ -292,35 +292,53 @@ function currentRoute(): string {
 
 // Checks the server is there and can sign in a browser, then leaves. With a TV's code, the same trip also proves
 // who the person is for approving it, where the server offers that; otherwise it is a plain sign-in. True once leaving.
-async function leave(tvCode: string | null): Promise<boolean> {
+// A sign-in this browser already holds stays as it was when the trip can't start: the viewer stays signed in, and the
+// notice is shown where the attempt was made.
+async function leave(tvCode: string | null, signedIn: boolean): Promise<boolean> {
+  const failed = (notice: SessionNotice) => {
+    if (!signedIn) {
+      fail(notice);
+      return;
+    }
+    set({ status: "signed-in", notice });
+  };
   if (!canHash()) {
-    fail({ kind: "failed" });
+    failed({ kind: "failed" });
     return false;
   }
   const offer = offerOf(await callServer("identity"));
   if (offer.kind === "problem") {
-    fail(offer.notice);
+    failed(offer.notice);
     return false;
   }
   const proveFor = tvCode !== null && offer.proveFor ? tvCode : null;
   const pending = await beginPending(currentRoute(), proveFor);
   if (!pending) {
-    fail({ kind: "storage-blocked" });
+    failed({ kind: "storage-blocked" });
     return false;
   }
   const returnTo = returnAddress(window.location.pathname, window.location.search);
   if (leaveForSignIn(pending.challenge, pending.state, returnTo, proveFor === null ? null : { proveFor })) return true;
-  fail({ kind: "failed" });
+  failed({ kind: "failed" });
   return false;
 }
 
+// One trip at a time: a second press while the first is out starts nothing.
+let signingIn = false;
+
 // Only a deliberate action starts this: a press, or opening a TV's link. True once leaving. A signed-in browser
 // whose server asks it to sign in again takes the same trip to the same server; its sign-in stays until the new one
-// replaces it.
+// replaces it, and its screen stays until it leaves.
 export async function startSignIn(tvCode: string | null = null): Promise<boolean> {
-  if (state.status !== "signed-out" && state.status !== "signed-in") return false;
-  set({ status: "leaving", notice: null });
-  return leave(tvCode);
+  if (signingIn || (state.status !== "signed-out" && state.status !== "signed-in")) return false;
+  const signedIn = state.status === "signed-in";
+  if (!signedIn) set({ status: "leaving", notice: null });
+  signingIn = true;
+  try {
+    return await leave(tvCode, signedIn);
+  } finally {
+    signingIn = false;
+  }
 }
 
 // The person's own proof said they are no longer let in, or their account is off: Sign in asks who they are
@@ -334,7 +352,7 @@ export async function signInAfresh(tvCode: string): Promise<void> {
   forgetGoingStraight();
   clearKeptColors();
   clearKeptAnswers();
-  if (await leave(tvCode)) return;
+  if (await leave(tvCode, false)) return;
   end("signed-out");
 }
 
