@@ -150,8 +150,8 @@ test("a page opened before a new release still plays a converted film: it asks f
 
 test("a stream player missing from the release itself says the film can't play, after loading the page once more", async ({ page }) => {
   await cookie(page, "fake-film", "converted");
-  await page.route(/\/assets\/streamEngine-[^/]+\.js$/, (route) =>
-    route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Octave</title>" }));
+  // Missing, as release/octave.conf now answers a code file it lacks.
+  await page.route(/\/assets\/streamEngine-[^/]+\.js$/, (route) => route.fulfill({ status: 404, contentType: "text/html", body: "" }));
   let appLoads = 0;
   page.on("request", (request) => {
     if (request.isNavigationRequest() && path(request) === "/") appLoads += 1;
