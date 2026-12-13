@@ -150,11 +150,40 @@
   color: var(--sys-color-player-text-primary);
 }
 
-/* The icons, not their targets, keep 16 from the sides, so the row's seven fit across a phone 390 wide. */
+/* The row reaches past the 16 at the sides by what its targets add round the icons, so its seven fit across a phone
+   390 wide, less the 5 px a focus ring takes (3 px wide, 2 px out), so the ring at either end is drawn whole. */
 .player-panel--upright .player-row {
   justify-content: space-between;
   gap: var(--sys-space-xs) var(--sys-space-m);
-  margin-inline: calc((var(--target) - 24px) / -2);
+  margin-inline: calc((var(--target) - 24px) / -2 + 5px);
+}
+
+/* A row button's name shows beside it, so it never covers "Ends at" just above the row: the leading group's toward
+   the end, the trailing group's toward the start. */
+.player-panel--upright .player-row .player-tip {
+  inset-block: 50% auto;
+  inset-inline: calc(100% + var(--sys-space-xs)) auto;
+  translate: var(--shift, 0px) -50%;
+}
+
+.player-panel--upright .player-row__group:last-child .player-tip {
+  inset-inline: auto calc(100% + var(--sys-space-xs));
+}
+
+/* The picture keeps to the middle, between equal margins as tall as the taller band and room for a focus ring, so it
+   stays centered and no control reaches it, however narrow the window. */
+.player:has(.player-panel--upright) {
+  --upright-room: calc(max(var(--top-block-size, 0px), var(--panel-block-size, 0px)) + var(--sys-space-s));
+}
+
+.player:has(.player-panel--upright) .player__picture {
+  inset-block: var(--upright-room) auto;
+  block-size: max(0px, calc(100% - var(--upright-room) * 2));
+}
+
+/* Captions rise above an open sheet as they do elsewhere, but only by what the margin under the picture leaves. */
+.player[data-band="shown"]:has(.player-panel--upright) .player__picture::-webkit-media-text-track-container {
+  transform: translateY(calc(max(0px, max(var(--panel-block-size, 0px), var(--menu-lift, 0px) + var(--sys-space-s)) - var(--upright-room)) * -1));
 }
 
 /* Each group spreads its own buttons; a window too narrow for one row puts the second group under the first. */

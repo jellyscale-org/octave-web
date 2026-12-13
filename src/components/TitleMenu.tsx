@@ -280,8 +280,8 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
                     to={item.to}
                     target={item.external ? "_blank" : undefined}
                     rel={item.external ? "noopener noreferrer" : undefined}
-                    onClick={() => {
-                      if (item.action === "resume" || item.action === "startOver") goSideways();
+                    onClick={(event) => {
+                      if (item.action === "resume" || item.action === "startOver") goSideways(event);
                       close(Boolean(item.external));
                     }}
                   >
