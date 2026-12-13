@@ -73,7 +73,11 @@ for (const width of [320, 390, 720]) {
     const sort = page.getByRole("button", { name: width > 700 ? /^Sort by/ : /^Sort: / });
     await sort.focus();
     await expect(sort).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole("button", { name: "Account: Robin" })).toBeInViewport({ ratio: 1 });
+    // Under 600 px the account is in Home's corner only, and the tabs float at the window's foot.
+    const lastOfBar = width < 600
+      ? page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Search" })
+      : page.getByRole("button", { name: "Account: Robin" });
+    await expect(lastOfBar).toBeInViewport({ ratio: 1 });
     if (width > 700) {
       const index = page.getByRole("navigation", { name: "Letters" });
       await index.focus();

@@ -312,45 +312,6 @@ a {
   }
 }
 
-/* Narrow: the wordmark goes, and the links, the search and the account share one row on one ground, the links starting on
-   the page's leading edge. */
-@media (max-width: @breakpoint(ref.breakpoint.width.lead-stacked-max)) {
-  .header__brandwrap {
-    display: none;
-  }
-
-  .header__nav {
-    flex: none;
-    margin-inline-start: calc(-1 * var(--sys-space-s));
-  }
-
-  /* The search field takes a row of its own: beside the links there is no width for it. */
-  .header__end:has(.header__search) {
-    flex: 1 1 100%;
-  }
-}
-
-/* The smallest phone: the links, the search and the account still fit one line, so they take less room apart and the
-   links keep the page's leading edge with their smaller padding. */
-@media (max-width: @breakpoint(ref.breakpoint.width.header-compact-max)) {
-  .header {
-    column-gap: var(--sys-space-s);
-  }
-
-  .header__nav {
-    gap: 0;
-    margin-inline-start: calc(-1 * var(--sys-space-xs));
-  }
-
-  .nav__link {
-    padding-inline: var(--sys-space-xs);
-  }
-
-  .header__end {
-    gap: var(--sys-space-s);
-  }
-}
-
 /* ---------- Page ---------- */
 
 /* The main area spans the window, so rows can reach its edges; every page's words keep the one leading edge. */

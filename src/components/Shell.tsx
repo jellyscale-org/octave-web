@@ -22,7 +22,7 @@ import { Icon } from "./Icons.tsx";
 import { SearchBox } from "./SearchBox.tsx";
 import { ShortcutList } from "./Shortcuts.tsx";
 import { isPlainSingleKey } from "./singleKey.ts";
-import { TabBar, useTabBar, type Tab } from "./TabBar.tsx";
+import { MainLink, useTabBar } from "./TabBar.tsx";
 
 interface ShellProps {
   children: ReactNode;
@@ -87,7 +87,7 @@ export function Shell({ children, mainRef }: ShellProps) {
   const showsCurrent = onTitle && stageKind === "show";
   const homeCurrent = useMatch({ path: "/", end: true }) !== null;
   const tabBar = useTabBar();
-  let currentTab: Tab | null = null;
+  let currentTab: "home" | "films" | "shows" | "search" | null = null;
   if (homeCurrent) currentTab = "home";
   if (onFilms || filmsCurrent) currentTab = "films";
   if (onShows || showsCurrent) currentTab = "shows";
@@ -124,12 +124,6 @@ export function Shell({ children, mainRef }: ShellProps) {
     event.preventDefault();
     shortcutDone.current?.focus();
   }
-
-  const accountControl = account ? <AccountButton account={account} /> : (
-    <Link className="icon-button header__account" to="/settings/keyboard" aria-label={words["nav.account"]()} title={words["nav.account"]()}>
-      <Icon name="account" />
-    </Link>
-  );
 
   // The player fills the window with its own Back; a header behind it would only take focus out of sight.
   if (onPlayer) {
@@ -177,46 +171,38 @@ export function Shell({ children, mainRef }: ShellProps) {
           {words["nav.skipToLetters"]()}
         </a>
       )}
-      {tabBar && (
-        <>
-          <TabBar current={currentTab} films={browseAddress("films", viewer.preferences)} shows={browseAddress("shows", viewer.preferences)} />
-          {/* With no top bar, Search's field heads its page and the account sits in Home's corner only. */}
-          <div className="phone-top">
-            {onSearch && <div className="phone-top__search"><SearchBox /></div>}
-            {account && <WithOthersLine account={account} />}
-            {homeCurrent && <div className="phone-top__account">{accountControl}</div>}
-          </div>
-        </>
-      )}
-      {!tabBar && (
-        <header className={overStage ? "header header--over-stage" : "header"} ref={measureHeader}>
-          {/* The wordmark's mask would clip the link's own ring; the wrapper carries it whole. */}
+      {/* Under 600 px the links float as the tab bar, Search among them; each part keeps its place in the bar, so what
+          has focus keeps it as the window crosses that width. */}
+      <header className={overStage ? "header header--over-stage" : "header"} ref={measureHeader}>
+        {/* The wordmark's mask would clip the link's own ring; the wrapper carries it whole. */}
+        {!tabBar && (
           <span className="header__brandwrap">
             <Link className="header__brand" to="/" aria-label="Octave" />
           </span>
-          <nav className="header__nav" aria-label={words["nav.main"]()}>
-            <Link className={homeCurrent ? "nav__link nav__link--current" : "nav__link"} aria-current={homeCurrent ? "page" : undefined} to="/">
-              {words["nav.home"]()}
+        )}
+        <nav className="header__nav" aria-label={words["nav.main"]()}>
+          <MainLink to="/" name={words["nav.home"]()} current={currentTab === "home"} tabBar={tabBar} icon="home" currentIcon="home-fill" />
+          <MainLink to={browseAddress("films", viewer.preferences)} name={words["nav.films"]()} current={currentTab === "films"} tabBar={tabBar} icon="film" currentIcon="film-fill" />
+          <MainLink to={browseAddress("shows", viewer.preferences)} name={words["nav.shows"]()} current={currentTab === "shows"} tabBar={tabBar} icon="show" currentIcon="show-fill" />
+          {tabBar && <MainLink to="/search" name={words["nav.search"]()} current={onSearch} tabBar icon="search" currentIcon="search-fill" />}
+        </nav>
+        <div className="header__end">
+          {(onSearch || (searchOffered && !tabBar)) && <SearchBox />}
+          {!onSearch && !tabBar && (
+            <Link className="icon-button header__search-link" to="/search" aria-label={words["nav.search"]()} title={words["nav.search"]()}>
+              <Icon name="search" />
             </Link>
-            <Link className={onFilms || filmsCurrent ? "nav__link nav__link--current" : "nav__link"} aria-current={onFilms || filmsCurrent ? "page" : undefined} to={browseAddress("films", viewer.preferences)}>
-              {words["nav.films"]()}
+          )}
+          {/* Under 600 px the account is in Home's corner only. */}
+          {(!tabBar || homeCurrent) && account && <AccountButton account={account} />}
+          {(!tabBar || homeCurrent) && !account && (
+            <Link className="icon-button header__account" to="/settings/keyboard" aria-label={words["nav.account"]()} title={words["nav.account"]()}>
+              <Icon name="account" />
             </Link>
-            <Link className={onShows || showsCurrent ? "nav__link nav__link--current" : "nav__link"} aria-current={onShows || showsCurrent ? "page" : undefined} to={browseAddress("shows", viewer.preferences)}>
-              {words["nav.shows"]()}
-            </Link>
-          </nav>
-          <div className="header__end">
-            {(searchOffered || onSearch) && <SearchBox />}
-            {!onSearch && (
-              <Link className="icon-button header__search-link" to="/search" aria-label={words["nav.search"]()} title={words["nav.search"]()}>
-                <Icon name="search" />
-              </Link>
-            )}
-            {accountControl}
-          </div>
-          {account && <WithOthersLine account={account} />}
-        </header>
-      )}
+          )}
+        </div>
+        {account && <WithOthersLine account={account} />}
+      </header>
       <main className="main" id="content" tabIndex={-1} ref={mainRef} {...askAheadEvents}>
         {children}
       </main>
