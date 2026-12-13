@@ -70,6 +70,11 @@ export function minutesToGo(title: DisplayTitle, viewer: ViewerValue): number {
 const carriesWatching = (titles: readonly DisplayTitle[]) => titles.some((title) => title.watched !== undefined);
 export const carriesRunningTimes = (titles: readonly DisplayTitle[]) => titles.some((title) => title.minutes > 0);
 
+// The first release offers sort alone and no watched controls. The watch filter, Finish by, the whole Filter and sort
+// sheet and each poster's title menu and place line return together. Off, no filter kept on this device or named in the
+// address applies either.
+export const watchControlsOffered = false;
+
 // Each quick filter appears only once the list carries what it reads.
 export function filterOptions(titles: readonly DisplayTitle[], viewer: ViewerValue): FilterOption[] {
   const options: FilterOption[] = [];

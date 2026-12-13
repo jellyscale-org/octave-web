@@ -40,7 +40,7 @@ test("a suggestion is chosen only after Down and Enter opens its title", async (
   await expect(page.getByRole("heading", { level: 1, name: "Glasshouse" })).toBeVisible();
 });
 
-test("results rank title starts first and keep kind and watched filters in the address", async ({ page }) => {
+test("results rank title starts first and keep the kind in the address", async ({ page }) => {
   await page.goto(`${appAddress}#/search`);
   await screenReady(page, "Search");
   await page.getByRole("combobox", { name: fieldName }).fill("winter");
@@ -54,10 +54,7 @@ test("results rank title starts first and keep kind and watched filters in the a
   await page.getByRole("button", { name: "Films", exact: true }).click();
   await expect(grid.getByRole("link")).toHaveCount(2);
   await expect(page).toHaveURL(/kind=films/);
-  await page.getByRole("button", { name: "Not watched yet" }).click();
-  await expect(grid.getByRole("link")).toHaveCount(1);
-  await expect(grid.getByRole("link")).toHaveAccessibleName(/^Winter Crossing/);
-  await expect(page).toHaveURL(/filter=not-watched/);
+  await expect(page.getByRole("button", { name: "Not watched yet" })).toHaveCount(0);
   await page.getByRole("link", { name: "Home", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 });
@@ -162,7 +159,7 @@ test("no results and empty libraries explain what happens next", async ({ page, 
 });
 
 test("Back and reload restore a result, its query and its filters", async ({ page }) => {
-  await page.goto(`${appAddress}#/search?q=winter&kind=films&filter=not-watched`);
+  await page.goto(`${appAddress}#/search?q=winter&kind=films`);
   const card = page.getByRole("link", { name: /^Winter Crossing/ });
   await card.focus();
   await card.press("Enter");
@@ -172,7 +169,7 @@ test("Back and reload restore a result, its query and its filters", async ({ pag
   await page.reload();
   await expect(card).toBeFocused();
   await expect(page.getByRole("combobox", { name: fieldName })).toHaveValue("winter");
-  await expect(page.getByRole("button", { name: "Not watched yet" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Films", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("a result reuses the title menu and keeps focus when it closes", async ({ page }) => {
@@ -183,6 +180,23 @@ test("a result reuses the title menu and keeps focus when it closes", async ({ p
   await expect(page.getByRole("menuitem", { name: "Details" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(card).toBeFocused();
+});
+
+// The first release hides the watch filter, as Films and Shows hide their watched controls: the chip is gone, and an
+// address naming it filters nothing.
+test("Search offers the kind filters alone, in a window and in the address", async ({ page }) => {
+  await page.goto(`${appAddress}#/search?q=winter`);
+  await screenReady(page, "Search");
+  const filters = page.getByRole("group", { name: "Filters" });
+  await expect(filters.getByRole("button")).toHaveText(["Films and shows", "Films", "Shows"]);
+  const grid = page.getByRole("grid", { name: "Search" });
+  const unfiltered = await grid.getByRole("link").count();
+  expect(unfiltered).toBe(3);
+
+  await page.goto(`${appAddress}#/search?q=winter&filter=not-watched`);
+  await screenReady(page, "Search");
+  await expect(filters.getByRole("button")).toHaveText(["Films and shows", "Films", "Shows"]);
+  await expect(grid.getByRole("link")).toHaveCount(unfiltered);
 });
 
 test("the crowded collection finds the last title and mounts only the visible grid", async ({ page }) => {
@@ -254,9 +268,12 @@ test("result announcements advance once a second during continuous typing", asyn
   await expect(status).toHaveText("3 titles");
 });
 
-test("leaving Search drops its filter from the next search opened by address", async ({ page }) => {
+test("a search opened by address starts with every kind, and the address's watch filter never comes back", async ({ page }) => {
   await page.goto(`${appAddress}#/search?q=winter&filter=not-watched`);
-  await expect(page.getByRole("grid", { name: "Search" }).getByRole("link")).toHaveCount(2);
+  await screenReady(page, "Search");
+  const grid = page.getByRole("grid", { name: "Search" });
+  await expect(grid.getByRole("link")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: "Not watched yet" })).toHaveCount(0);
   await page.getByRole("link", { name: "Home", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeFocused();
   await page.goto(`${appAddress}#/search`);
@@ -265,18 +282,8 @@ test("leaving Search drops its filter from the next search opened by address", a
   await field.fill("winter");
   await field.press("Enter");
   await expect(page).toHaveURL(/#\/search\?q=winter$/);
-  await expect(page.getByRole("grid", { name: "Search" }).getByRole("link")).toHaveCount(3);
-
-  await page.getByRole("button", { name: "Not watched yet" }).click();
-  await expect(page.getByRole("grid", { name: "Search" }).getByRole("link")).toHaveCount(2);
-  await page.getByRole("link", { name: "Home", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeFocused();
-  await page.goto(`${appAddress}#/search`);
-  await screenReady(page, "Search");
-  await field.fill("winter");
-  await field.press("Enter");
-  await expect(page).toHaveURL(/#\/search\?q=winter$/);
-  await expect(page.getByRole("grid", { name: "Search" }).getByRole("link")).toHaveCount(3);
+  await expect(grid.getByRole("link")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: "Not watched yet" })).toHaveCount(0);
 });
 
 test("every address the router accepts for Search fills and drives the field", async ({ page }) => {

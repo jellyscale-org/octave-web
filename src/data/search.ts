@@ -1,10 +1,11 @@
 import type { DisplayTitle } from "./display.ts";
 import { placeKey } from "./display.ts";
 import { sampleLibrary } from "./home.ts";
-import { sortName } from "./browse.ts";
+import { sortName, watchControlsOffered } from "./browse.ts";
 import type { ViewerValue } from "./viewer.tsx";
 
-// Search is not offered in the shell yet: no entry point there and no "/" shortcut. Its field shows only on the search screen itself, reached by address.
+// The bar carries a search button on every screen, so search is one press away everywhere. The field in the bar and the
+// "/" shortcut show only on the search screen itself until the field is offered on every screen.
 export const searchOffered = false;
 
 export type SearchKind = "all" | "films" | "shows";
@@ -76,7 +77,7 @@ export function filterSearchTitles(
   state: Pick<SearchState, "kind" | "notWatched">,
   viewer: ViewerValue,
 ): DisplayTitle[] {
-  const filterWatched = state.notWatched && canFilterUnwatched(viewer.historyOf);
+  const filterWatched = watchControlsOffered && state.notWatched && canFilterUnwatched(viewer.historyOf);
   return titles.filter((title) => {
     if (state.kind === "films" && title.kind !== "film") return false;
     if (state.kind === "shows" && title.kind !== "show") return false;
