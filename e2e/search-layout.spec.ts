@@ -119,6 +119,31 @@ async function awaitLeadFlip(page: Page) {
   await page.waitForFunction(() => (window as unknown as { leadFlipped?: boolean }).leadFlipped === true, undefined, { timeout: 5000 });
 }
 
+test("at a narrow window the bar keeps one row, so the account stays beside the links", async ({ page }) => {
+  await page.goto(`${appAddress}#/search`);
+  await screenReady(page, "Search");
+  for (const width of [600, 640, 700, 760]) {
+    await page.setViewportSize({ width, height: 900 });
+    const boxes = await page.evaluate(() => {
+      const box = (selector: string) => {
+        const element = document.querySelector(selector);
+        if (!element) return null;
+        const { top, bottom } = element.getBoundingClientRect();
+        return { top, bottom };
+      };
+      return { nav: box(".header__nav"), field: box(".header__search"), account: box(".header__account") };
+    });
+    const { nav, field, account } = boxes;
+    if (!nav || !field || !account) throw new Error(`no bar at ${width} px`);
+    // Beside, not below: each of them overlaps the links' own line.
+    for (const beside of [field, account]) {
+      expect(beside.top).toBeLessThan(nav.bottom);
+      expect(beside.bottom).toBeGreaterThan(nav.top);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  }
+});
+
 test("when Home's lead changes layout, focus in the header keeps focus", async ({ page }) => {
   await page.setViewportSize({ width: 1001, height: 900 });
   await page.goto(appAddress);

@@ -247,9 +247,11 @@ a {
   margin-inline-start: auto;
 }
 
-/* While the search field is in the bar (on the search screen), the trailing end makes room for it. */
+/* While the search field is in the bar (on the search screen), the trailing end makes room for it, and gives some back
+   where the bar is narrow: the field keeps one row, so the account stays beside the links, never below them. */
 .header__end:has(.header__search) {
-  flex-basis: calc(var(--sys-size-row-poster-width) * 1.6);
+  flex: 1 1 0;
+  max-inline-size: calc(var(--sys-size-row-poster-width) * 1.6);
 }
 
 /* The search field: one outlined box holding the field and its button. */
