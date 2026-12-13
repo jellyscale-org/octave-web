@@ -421,10 +421,12 @@ test("a title with nothing known whose details don't come takes the whole screen
   await expect(page.getByRole("heading", { level: 1, name: "12 Rooms" })).toBeVisible();
 });
 
-test("Back on the whole-screen title error leads Home when the title was the first page opened", async ({ page }) => {
+test("Back on the whole-screen title error leads Home in the same entry when the title was the first page opened", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.route("**/api/v1/titles/**", (route: Route) => route.abort());
   await page.goto(`${fakeServerAddress}#/title/film-rooms`);
+  const arrived = await page.evaluate(() => window.history.length);
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(`${fakeServerAddress}#/`);
+  expect(await page.evaluate(() => window.history.length)).toBe(arrived);
 });

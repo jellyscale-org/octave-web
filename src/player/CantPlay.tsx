@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { refusalWords } from "../components/ListStates.tsx";
+import { useGoBack } from "../components/goBack.ts";
 import { WholeScreenError } from "../components/States.tsx";
 import { startSignIn } from "../signIn/session.ts";
 import { words } from "../words.ts";
@@ -88,6 +89,7 @@ export function CantPlay(props: CantPlayProps) {
   const offerFirst = offer !== undefined && !problem.backFirst;
   const forward = useRef<HTMLButtonElement>(null);
   const leave = useRef<HTMLAnchorElement>(null);
+  const goBack = useGoBack(back.to);
   useEffect(() => (offerFirst ? forward.current : leave.current)?.focus(), [offerFirst]);
 
   return (
@@ -100,7 +102,7 @@ export function CantPlay(props: CantPlayProps) {
           {offer === "sign-in" && (
             <button ref={forward} className={buttonClass(offerFirst)} type="button" onClick={() => void startSignIn()}>{words["action.signIn"]()}</button>
           )}
-          <Link ref={leave} className={buttonClass(!offerFirst)} to={back.to}>{back.name ?? back.word}</Link>
+          <Link ref={leave} className={buttonClass(!offerFirst)} to={back.to} onClick={goBack}>{back.name ?? back.word}</Link>
         </WholeScreenError>
       </div>
     </div>

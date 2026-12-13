@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type MouseEvent, type PointerEvent, type Ref, type RefObject } from "react";
 import { Link } from "react-router";
 import { keepInside } from "./keepInside.ts";
+import { useGoBack } from "../components/goBack.ts";
 
 function Face({ icon, label, tip }: { icon: string; label: string; tip: RefObject<HTMLSpanElement | null> }) {
   return (
@@ -131,8 +132,9 @@ export function IconButton({ icon, label, tipLabel, description, onPress, presse
 
 export function IconLink({ icon, label, caption, to }: { icon: string; label: string; caption?: string; to: string }) {
   const { tip, shown, handlers } = useTip();
+  const goBack = useGoBack(to);
   return (
-    <Link className="player-icon player-icon--back" to={to} aria-label={label} data-tip={shown || undefined} {...handlers}>
+    <Link className="player-icon player-icon--back" to={to} aria-label={label} data-tip={shown || undefined} onClick={goBack} {...handlers}>
       <Face icon={icon} label={caption ?? label} tip={tip} />
     </Link>
   );

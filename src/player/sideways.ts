@@ -24,7 +24,7 @@ let leaving: Promise<void> = Promise.resolve();
 
 // A press that opens the player in another tab or window, or that something else already took, leaves this page as
 // it is.
-function opensElsewhere(press: Press): boolean {
+export function opensElsewhere(press: Press): boolean {
   return press.defaultPrevented || press.button !== 0 || press.metaKey || press.ctrlKey || press.shiftKey || press.altKey;
 }
 
