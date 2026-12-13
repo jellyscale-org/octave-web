@@ -115,6 +115,56 @@ jobs:
             -e JELLYSCALE_ADDRESS= -p 127.0.0.1:8083:8080 octave-web-check
           curl -sS --retry 10 --retry-all-errors --retry-delay 1 -o /dev/null http://127.0.0.1:8083/
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8083/api/v1/me)" = 404
+      - name: Check proxy mode sends nothing to an https upstream whose certificate is self-signed or for another name
+        if: github.event_name == 'pull_request'
+        run: |
+          # A self-signed certificate for jellyscale, and a test CA's certificates for another name and for jellyscale.
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=jellyscale -addext subjectAltName=DNS:jellyscale \
+            -keyout self-signed.key -out self-signed.pem
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=octave-test-ca \
+            -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign -keyout test-ca.key -out test-ca.pem
+          for name in other.example jellyscale; do
+            openssl req -new -newkey rsa:2048 -nodes -subj "/CN=$name" -keyout "$name.key" -out "$name.csr"
+            printf 'subjectAltName=DNS:%s\n' "$name" > "$name.ext"
+            openssl x509 -req -in "$name.csr" -CA test-ca.pem -CAkey test-ca.key -CAcreateserial -days 1 \
+              -extfile "$name.ext" -out "$name.pem"
+          done
+          # Each upstream writes down every request that reaches it.
+          upstream='
+            const [certificate, key, port, log] = process.argv.slice(1);
+            const { appendFileSync, readFileSync } = require("node:fs");
+            const options = { cert: readFileSync(certificate), key: readFileSync(key) };
+            require("node:https").createServer(options, (request, response) => {
+              appendFileSync(log, `${request.url}\n`);
+              response.end("reached");
+            }).listen(Number(port));
+          '
+          touch self-signed.log other-name.log right-name.log
+          node -e "$upstream" self-signed.pem self-signed.key 9443 self-signed.log &
+          node -e "$upstream" other.example.pem other.example.key 9444 other-name.log &
+          node -e "$upstream" jellyscale.pem jellyscale.key 9445 right-name.log &
+          # The self-signed upstream is checked against the image's own CAs; the others against the test CA alone.
+          docker run -d --name octave-web-self-signed --read-only --user 10001:10001 --add-host jellyscale:host-gateway \
+            -e JELLYSCALE_ADDRESS=https://jellyscale:9443 -p 127.0.0.1:8090:8080 octave-web-check
+          docker run -d --name octave-web-other-name --read-only --user 10001:10001 --add-host jellyscale:host-gateway \
+            -v "$PWD/test-ca.pem:/test-ca.pem:ro" -e SSL_CERT_FILE=/test-ca.pem \
+            -e JELLYSCALE_ADDRESS=https://jellyscale:9444 -p 127.0.0.1:8091:8080 octave-web-check
+          docker run -d --name octave-web-right-name --read-only --user 10001:10001 --add-host jellyscale:host-gateway \
+            -v "$PWD/test-ca.pem:/test-ca.pem:ro" -e SSL_CERT_FILE=/test-ca.pem \
+            -e JELLYSCALE_ADDRESS=https://jellyscale:9445 -p 127.0.0.1:8092:8080 octave-web-check
+          for port in 8090 8091 8092; do
+            curl -sS --retry 10 --retry-all-errors --retry-delay 1 -o /dev/null "http://127.0.0.1:$port/"
+          done
+          # Neither bad certificate gets a request: Caddy answers 502 and says why.
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8090/api/v1/me?probe=1')" = 502
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8091/api/v1/me?probe=1')" = 502
+          test ! -s self-signed.log
+          test ! -s other-name.log
+          docker logs octave-web-self-signed 2>&1 | grep -q 'certificate signed by unknown authority'
+          docker logs octave-web-other-name 2>&1 | grep -q 'certificate is valid for other.example, not jellyscale'
+          # The test CA's certificate for jellyscale is accepted, so the refusal above is for the name alone.
+          test "$(curl -s 'http://127.0.0.1:8092/api/v1/me?probe=1')" = reached
+          test "$(cat right-name.log)" = '/api/v1/me?probe=1'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'push'
         with:
