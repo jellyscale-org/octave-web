@@ -164,7 +164,7 @@ const headingTop = (page: Page, name: string) =>
 for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
   const titles = [
     { list: "films", card: "Cinder 1, 1952, no picture", name: "Cinder 1", play: /^Cinder 1, Play/, is: "a film with no picture" },
-    // Its label, and a Version beside Audio and Subtitles that its card can't know of.
+    // Its label, and a More beside Audio and Subtitles that its card can't know of.
     { list: "films", card: roomsCard, name: "12 Rooms", play: /^12 Rooms, Play/, is: "a film with two versions" },
     { list: "shows", card: /^The Harbour, 2012/, name: "The Harbour", play: /^The Harbour, Play/, is: "a show with a poster" },
   ] as const;

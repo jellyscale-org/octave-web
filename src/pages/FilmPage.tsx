@@ -9,6 +9,7 @@ import { untrusted } from "../data/untrusted.ts";
 import { words } from "../words.ts";
 import { playDetail, PlayButton } from "../components/PlayButton.tsx";
 import { chosenSubtitle, chosenTrack, TrackRows, useDisplayShowsHdr } from "../components/TrackChoices.tsx";
+import { TitleMore } from "../components/TitleMore.tsx";
 import { CardChoice, TitleCard } from "../components/TitleCard.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import { useMinuteClock } from "../components/useClock.ts";
@@ -33,7 +34,6 @@ export function FilmPage({ details, sample, waited = false }: FilmPageProps) {
   const ready = readyVersions(details.versions);
   const names = versionNames(ready, showsHdr);
   const version = ready.find((item) => item.id === chosenVersion) ?? ready[0];
-  const versionName = names[version ? ready.indexOf(version) : 0] ?? "";
   const minutes = lengthMinutes(version);
   const audio = namedTracks(version, "audio");
   const subtitles = namedTracks(version, "subtitle");
@@ -63,15 +63,15 @@ export function FilmPage({ details, sample, waited = false }: FilmPageProps) {
         onSubtitles={setChosenSubtitles}
         Row={CardChoice}
       />
-      {ready.length > 1 && (
-        <CardChoice
-          label={words["heading.version"]()}
-          value={versionName}
-          choices={ready.map((item, index) => ({ id: item.id, label: names[index] ?? "", selected: item === version }))}
-          onPick={setChosenVersion}
-        />
-      )}
     </div>
+  );
+  // Version is chosen in More, and only where there is another to choose.
+  const more = ready.length > 1 && (
+    <TitleMore
+      name={details.name}
+      versions={ready.map((item, index) => ({ id: item.id, label: names[index] ?? "", selected: item === version }))}
+      onPick={setChosenVersion}
+    />
   );
 
   return (
@@ -84,7 +84,7 @@ export function FilmPage({ details, sample, waited = false }: FilmPageProps) {
         facts={facts}
         description={sample?.note}
         people={sample?.people}
-        actions={ready.length === 0 ? notReady : play}
+        actions={ready.length === 0 ? notReady : <>{play}{more}</>}
         choices={choices || undefined}
         hold={waited ? "keep" : undefined}
       />

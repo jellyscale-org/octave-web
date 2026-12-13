@@ -43,13 +43,13 @@ test("a film's card in Films opens its page from the server, with only what the 
   await expect(page.getByRole("button", { name: /^12 Rooms, Play, Ends at / })).toBeVisible();
   await expect(page.locator(".title-card .type-card")).toBeVisible();
   await expect(page.locator(".title-card__description, .title-card__cast")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Mark as|^More$/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Mark as/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^12 Rooms, Play, Ends at \d/ })).toBeVisible();
 });
 
 test("a film's versions are named by their picture, and choosing one changes its running time and tracks", async ({ page }) => {
   await openSignedIn(page, titleAddress("film-rooms"));
-  const version = page.getByRole("button", { name: "Version 4K" });
+  const more = page.getByRole("button", { name: "More", exact: true });
   await expect(page.getByRole("button", { name: "Audio English 5.1" })).toBeVisible();
   await page.getByRole("button", { name: "Subtitles Off" }).click();
   await expect(page.getByRole("menuitemradio")).toHaveText([
@@ -57,25 +57,34 @@ test("a film's versions are named by their picture, and choosing one changes its
   ]);
   await page.keyboard.press("Escape");
 
-  await version.click();
-  await expect(page.getByRole("menuitemradio", { name: "4K" })).toBeFocused();
-  await expect(page.getByRole("menuitemradio", { name: "4K" })).toHaveAttribute("aria-checked", "true");
-  // Up wraps to the last; a version not ready is never a choice.
-  await page.keyboard.press("ArrowUp");
-  await expect(page.getByRole("menuitemradio", { name: "1080p" })).toBeFocused();
-  await expect(page.getByRole("menuitemradio")).toHaveCount(2);
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Version 1080p" })).toBeFocused();
+  // Under 600 px wide, More is a bottom sheet with Close, headed by the title.
+  await more.click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("heading", { name: "12 Rooms" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeVisible();
+  const versionRow = sheet.getByRole("button", { name: "Version: 4K" });
+  await expect(versionRow).toBeFocused();
+  await versionRow.click();
+  await expect(sheet.getByRole("button", { name: "4K", exact: true })).toBeFocused();
+  await expect(sheet.getByRole("button", { name: "4K", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "4K", exact: true })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "1080p", exact: true })).toBeVisible();
+  await sheet.getByRole("button", { name: "1080p", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(more).toBeFocused();
   await expect(page.getByText("Film · 2004 · 1 h 50 min", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^12 Rooms, Play, Ends at \d/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Audio/ })).toHaveCount(0);
+  // The value in use stands at the Version row's end.
+  await more.click();
+  await expect(sheet.getByRole("button", { name: "Version: 1080p" })).toBeFocused();
 });
 
-test("the contract's film has one ready version, so no Version choice", async ({ page }) => {
+test("the contract's film has one ready version, so no Version choice and no More", async ({ page }) => {
   await openSignedIn(page, titleAddress(quietCoast));
   await expect(page.getByRole("heading", { level: 1, name: "The Quiet Coast" })).toBeVisible();
   await expect(page.getByText("Film · 1961 · 1 h 35 min", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Version/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Version|^More$/ })).toHaveCount(0);
   await expect(page.getByText("Audio", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Subtitles Off" })).toBeVisible();
 });
@@ -354,7 +363,7 @@ test("after signing out, a title opened before never shows from memory", async (
 test("a film's page works from the keyboard alone, and its choices close on Tab unchanged", async ({ page }) => {
   await openSignedIn(page, titleAddress("film-rooms"));
   await page.getByRole("heading", { level: 1, name: "12 Rooms" }).focus();
-  for (const name of [/^12 Rooms, Play, Ends at /, "Audio English 5.1", "Subtitles Off", "Version 4K"]) {
+  for (const name of [/^12 Rooms, Play, Ends at /, "More", "Audio English 5.1", "Subtitles Off"]) {
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name })).toBeFocused();
   }
@@ -362,7 +371,16 @@ test("a film's page works from the keyboard alone, and its choices close on Tab 
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("menu")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Version 4K" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Subtitles Off" })).toBeFocused();
+
+  // Under 600 px wide it is a sheet, so Tab stays inside it and Escape closes it back to More.
+  const more = page.getByRole("button", { name: "More", exact: true });
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Version: 4K" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(more).toBeFocused();
 });
 
 // Words that reach outside the window, or a page that scrolls sideways. A picture's own parts are decoration, cut by
@@ -401,6 +419,35 @@ for (const id of ["film-rooms", harbour]) {
 
 test.describe("in a wide window", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("More opens its Version menu above the button, and the choice applies at once", async ({ page }) => {
+    await openSignedIn(page, titleAddress("film-rooms"));
+    const more = page.getByRole("button", { name: "More", exact: true });
+    await more.click();
+    await expect(page.getByRole("menuitem", { name: "Version: 4K" })).toBeFocused();
+    await expect(more).toHaveAttribute("aria-expanded", "true");
+    const menu = await page.getByRole("menu").boundingBox();
+    const button = await more.boundingBox();
+    expect((menu?.y ?? 0) + (menu?.height ?? 0)).toBeLessThanOrEqual((button?.y ?? 0) + 1);
+
+    // The versions are choices, the one in use checked; Up wraps to the last.
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitemradio", { name: "4K" })).toBeFocused();
+    await expect(page.getByRole("menuitemradio", { name: "4K" })).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("ArrowUp");
+    await expect(page.getByRole("menuitemradio", { name: "1080p" })).toBeFocused();
+    // Escape goes back to the Version row before it closes the menu.
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menuitem", { name: "Version: 4K" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter");
+    await expect(more).toBeFocused();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(page.getByText("Film · 2004 · 1 h 50 min", { exact: true })).toBeVisible();
+    await more.click();
+    await expect(page.getByRole("menuitem", { name: "Version: 1080p" })).toBeFocused();
+  });
 
   test("a film's wide picture from the server fills its stage", async ({ page }) => {
 
@@ -460,13 +507,14 @@ test.describe("in a wide window", () => {
     await expect(page.getByText(/^With |^Starring|^Director /)).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Cast and crew" })).toHaveCount(0);
     await expect(page.getByRole("region", { name: "About this film" })).toHaveCount(0);
-    // The server remembers no place yet: Play, saying when the film would end, and no note, ring, mark or menu.
+    // The server remembers no place yet: Play, saying when the film would end, and no note, ring or mark.
     await expect(page.getByRole("button", { name: /^12 Rooms, Play, Ends at \d/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Mark as|^More$/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Mark as/ })).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Version 4K" }).click();
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Version: 4K" }).click();
     await page.getByRole("menuitemradio", { name: "1080p" }).click();
-    await expect(page.getByRole("button", { name: "Version 1080p" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "More", exact: true })).toBeFocused();
     await expect(page.getByText("Film · 2004 · 1 h 50 min", { exact: true })).toBeVisible();
   });
 

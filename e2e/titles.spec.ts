@@ -56,7 +56,7 @@ test("a film's choices say what will play, and its tracks can be changed there",
   await expect(page.getByRole("button", { name: /^Ash and Amber, Play, Ends at \d/ })).toBeVisible();
   await expect(page.getByText("Audio", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Audio/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Version/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Version|^More$/ })).toHaveCount(0);
 });
 
 test("a film's page works from the keyboard alone, in screen order", async ({ page }) => {
