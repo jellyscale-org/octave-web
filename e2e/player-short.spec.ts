@@ -108,7 +108,7 @@ test("on a phone with a notch, the bands keep every control and word inside the 
   test.skip(browserName !== "chromium", "Only Chrome's DevTools protocol sets the safe area's insets");
   await page.setViewportSize(sideways);
   const session = await page.context().newCDPSession(page);
-  const insets = { top: 0, left: 47, right: 47, bottom: 21 };
+  const insets = { top: 24, left: 47, right: 47, bottom: 21 };
   await session.send("Emulation.setSafeAreaInsetsOverride", {
     insets: { ...insets, topMax: insets.top, leftMax: insets.left, rightMax: insets.right, bottomMax: insets.bottom },
   });
@@ -117,7 +117,7 @@ test("on a phone with a notch, the bands keep every control and word inside the 
   await pauseWithBandsShown(page);
 
   const outside = (await drawnThings(page)).filter((thing) =>
-    thing.left < insets.left || thing.right > sideways.width - insets.right || thing.bottom > sideways.height - insets.bottom);
+    thing.top < insets.top || thing.left < insets.left || thing.right > sideways.width - insets.right || thing.bottom > sideways.height - insets.bottom);
   expect(outside).toEqual([]);
 });
 

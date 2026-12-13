@@ -35,6 +35,11 @@
   animation: player-appear var(--sys-motion-duration-enter) var(--sys-motion-easing-enter);
 }
 
+/* On a short screen the sheet stops below the top band, as the Subtitles and audio menu does. */
+:where(.player-panel--short) .player-sheet {
+  max-block-size: calc(100dvh - var(--panel-block-size, 0px) - var(--short-top-inset) - 48px - var(--sys-space-s) * 2);
+}
+
 /* Upright and narrow, the sheet rises from the foot, at most 78% of the height. */
 @container panel (max-width: @breakpoint-rem(ref.breakpoint.width.content-narrow-max)) {
   .player-sheet {

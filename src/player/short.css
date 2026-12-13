@@ -126,6 +126,14 @@
   gap: var(--sys-space-xs);
 }
 
+/* A very short window, such as a phone held sideways at 200% zoom, where the row wraps: smaller targets keep the
+   foot band clear of the top band. */
+@media (max-height: 20rem) {
+  .player {
+    --target: 36px;
+  }
+}
+
 @media (prefers-contrast: more) {
   .player-top--short,
   .player-panel--short {
