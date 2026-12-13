@@ -142,7 +142,7 @@ function AboutSettings() {
 
   const unknown = words["settings.unknown"]();
   const rows = [
-    { term: words["settings.version"](), value: __OCTAVE_VERSION__ },
+    { term: words["settings.octave"](), value: __OCTAVE_VERSION__ },
     { term: words["settings.server"](), value: details?.server ?? unknown },
     { term: words["settings.contract"](), value: details?.contract ?? unknown },
   ];
@@ -159,7 +159,7 @@ function AboutSettings() {
 
   return (
     <section className="settings__section" aria-labelledby="settings-about-heading">
-      <h2 className="settings__section-heading" id="settings-about-heading">{words["heading.aboutOctave"]()}</h2>
+      <h2 className="settings__section-heading" id="settings-about-heading">{words["settings.about"]()}</h2>
       <dl className="about__rows">
         {rows.map((row) => (
           <div className="about__row" key={row.term}>
