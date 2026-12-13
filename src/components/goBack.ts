@@ -1,6 +1,7 @@
 import type { MouseEvent } from "react";
 import { useNavigate } from "react-router";
 import { opensElsewhere } from "../player/sideways.ts";
+import { words } from "../words.ts";
 import { isSameTitlePage, tabOf, type Tab } from "./openedFrom.ts";
 
 // How many of Octave's entries lie behind this one, in this tab. A shared link or a new tab says nothing; an address
@@ -34,6 +35,13 @@ function titleBehind(title: string): boolean {
 export function tabBehind(): Tab | undefined {
   const from = openedFrom();
   return from === undefined ? undefined : tabOf(from);
+}
+
+// What a Back control is named: where it goes, when that is known. Arrived at directly, it opens the parent screen in
+// this entry's place; a tab behind is where it goes; any other page behind is named only as Back.
+export function backWord(parent: Tab): string {
+  const tab = depth() ? tabBehind() : parent;
+  return tab ? words["action.backToTitle"]({ title: words[`nav.${tab}`]() }) : words["action.back"]();
 }
 
 function addressOf(url: string | URL | null | undefined): string {

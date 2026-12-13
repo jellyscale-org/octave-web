@@ -527,7 +527,7 @@ const refusalsByAction = [
   { reason: "wrong-origin", action: "update-app", status: 403, line: "Couldn’t load your films. Updating Octave may fix it.", control: undefined },
   { reason: "something-new", action: "retry", status: 409, line: "Couldn’t load your films.", control: "Try again" },
   { reason: "something-new", action: "sign-in", status: 409, line: "Couldn’t load your films.", control: "Sign in" },
-  { reason: "something-new", action: "choose-another", status: 409, line: "Couldn’t load your films.", control: "Back" },
+  { reason: "something-new", action: "choose-another", status: 409, line: "Couldn’t load your films.", control: "Back to Home" },
 ];
 
 for (const { reason, action, status, line, control } of refusalsByAction) {
@@ -535,18 +535,45 @@ for (const { reason, action, status, line, control } of refusalsByAction) {
     await page.route((address) => address.pathname === "/api/v1/films", refusal(reason, action, status));
     await openSignedIn(page, films);
     await expect(page.getByRole("alert")).toHaveText(line);
-    const ways = page.locator("#browse-grid").getByRole(control === "Back" ? "link" : "button");
+    const ways = page.locator("#browse-grid").getByRole(control?.startsWith("Back") ? "link" : "button");
     if (!control) return expect(ways).toHaveCount(0);
     await expect(ways).toHaveAccessibleName(control);
     await expect(ways).toBeFocused();
   });
 }
 
-test("Back on a refusal that asks for something else returns Home", async ({ page }) => {
+test("Back on a refusal that asks for something else returns Home, the parent screen, in the list's own entry", async ({ page }) => {
   await page.route((address) => address.pathname === "/api/v1/films", refusal("something-new", "choose-another", 409));
   await openSignedIn(page, films);
-  await page.locator("#browse-grid").getByRole("link", { name: "Back" }).click();
-  await expect(page).toHaveURL(/#\/$/);
+  const opened = await page.evaluate(() => window.history.length);
+  await page.locator("#browse-grid").getByRole("link", { name: "Back to Home" }).click();
+  await expect(page).toHaveURL(new RegExp(`^${fakeServerAddress}#/$`));
+  expect(await page.evaluate(() => window.history.length)).toBe(opened);
+});
+
+test("Back on a refusal that asks for something else returns to the screen that opened the list, at the card and place left", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 500 });
+  await openSignedIn(page, shows);
+  await loadToEnd(page, /^\d+ shows$/);
+  await page.getByRole("grid").locator("[data-index='0']").focus();
+  await page.keyboard.press("End");
+  const card = page.locator("[data-focus-key]:focus");
+  const name = await card.getAttribute("aria-label");
+  const scrolled = await page.evaluate(() => window.scrollY);
+  expect(scrolled).toBeGreaterThan(0);
+
+  await page.route((address) => address.pathname === "/api/v1/films", refusal("something-new", "choose-another", 409));
+  // A press that leaves the card focused, as a mouse press does in Firefox.
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Films", exact: true }).evaluate((link) => (link as HTMLElement).click());
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t load your films.");
+  const opened = await page.evaluate(() => window.history.length);
+
+  // Named for where it goes, it goes back through history: no entry is added, and Shows is as it was left.
+  await page.getByRole("link", { name: "Back to Shows", exact: true }).click();
+  await expect(page).toHaveURL(shows);
+  expect(await page.evaluate(() => window.history.length)).toBe(opened);
+  await expect(card).toHaveAttribute("aria-label", name ?? "");
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolled);
 });
 
 test("the faint wordmark shows below an empty list where it clears the words, and steps aside where it would reach them", async ({ page }) => {
@@ -563,7 +590,7 @@ test("the faint wordmark shows below an empty list where it clears the words, an
 
 // A later page's Try again answered by a refusal whose action gives another way forward.
 const changedActions = [
-  { action: "choose-another", focused: (page: Page) => page.locator(".browse__state").getByRole("link", { name: "Back" }) },
+  { action: "choose-another", focused: (page: Page) => page.locator(".browse__state").getByRole("link", { name: "Back to Home" }) },
   { action: "ask-operator", focused: (page: Page) => page.getByRole("alert") },
 ];
 

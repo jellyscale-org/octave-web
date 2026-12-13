@@ -5,6 +5,7 @@ import { noticeWords } from "../signIn/noticeWords.ts";
 import { startSignIn, useSession } from "../signIn/session.ts";
 import { words } from "../words.ts";
 import { ErrorLine, Placeholder } from "./States.tsx";
+import { backWord, useGoBack } from "./goBack.ts";
 
 // The server's name isn't known on the web yet, so every sentence uses its general form.
 const unnamed = { serverNamed: "other", serverName: "" };
@@ -112,6 +113,7 @@ function sayingOf(problem: Problem): number {
 // leaves focus where it is.
 export function ListProblem({ problem, failed, onRetry, retrying = false, placement = "grid", onHome = false }: ListProblemProps) {
   const session = useSession();
+  const goBack = useGoBack("/");
   const message = useRef<HTMLParagraphElement>(null);
   const control = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
   // The sign-in this browser holds stays when the trip can't start, and says why above the button that asked for it.
@@ -167,8 +169,8 @@ export function ListProblem({ problem, failed, onRetry, retrying = false, placem
         </button>
       )}
       {way === "back" && (
-        <Link className="button button--secondary" to="/" ref={control}>
-          {words["action.back"]()}
+        <Link className="button button--secondary" to="/" ref={control} onClick={goBack}>
+          {backWord("home")}
         </Link>
       )}
     </ErrorLine>
