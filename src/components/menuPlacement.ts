@@ -5,6 +5,8 @@ export interface MenuPoint {
   y: number;
   // Where the menu ends when there is no room below: above the pointer, or above the focused item.
   flipY: number;
+  // x is the menu's right edge, for a menu that ends at its trigger's right edge.
+  alignRight?: boolean;
 }
 
 function fit(start: number, flippedEnd: number, size: number, room: number): number {
@@ -19,6 +21,7 @@ export function placeMenu(menu: HTMLElement, point: MenuPoint): void {
   menu.style.setProperty("--menu-y", "0px");
   const { offsetWidth, offsetHeight } = menu;
   const { clientWidth, clientHeight } = document.documentElement;
-  menu.style.setProperty("--menu-x", `${fit(point.x, point.x, offsetWidth, clientWidth)}px`);
+  const startX = point.alignRight ? point.x - offsetWidth : point.x;
+  menu.style.setProperty("--menu-x", `${fit(startX, startX, offsetWidth, clientWidth)}px`);
   menu.style.setProperty("--menu-y", `${fit(point.y, point.flipY, offsetHeight, clientHeight)}px`);
 }

@@ -132,7 +132,7 @@ test("on a phone, Films' sort pill sits just above the tab bar and the grid's la
 test.describe("watching with others", () => {
   test.use({ storageState: emptyBrowser });
 
-  test("on a phone, the line off Home opens the account sheet and closing it returns focus to the line", async ({ page }) => {
+  test("on a phone, the line off Home is only words and opens no account sheet there", async ({ page }) => {
     await page.setViewportSize(phone);
     await page.goto(`${appAddress}?people=3`);
     await expect(question(page)).toBeFocused();
@@ -143,14 +143,12 @@ test.describe("watching with others", () => {
 
     await mainNavigation(page).getByRole("link", { name: "Films" }).click();
     await screenReady(page, "Films");
-    const line = page.getByRole("button", { name: /^Watching with others\./ });
-    await line.click();
-    const sheet = page.getByRole("dialog", { name: "Account", exact: true });
-    await expect(sheet).toBeVisible();
-    await sheet.getByRole("button", { name: "Close" }).click();
-    await expect(sheet).toHaveCount(0);
+    const line = page.getByText(/^Watching with others\./);
     await expect(line).toBeVisible();
-    await expect(line).toBeFocused();
+    await expect(page.getByRole("button", { name: /^Watching with others\./ })).toHaveCount(0);
+    await line.click();
+    await expect(page.getByRole("dialog", { name: "Account", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: "Films" })).toBeVisible();
   });
 });
 

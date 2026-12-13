@@ -1,16 +1,16 @@
-import { useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
 import { breakpoints } from "../breakpoints.generated.ts";
 import type { Profile } from "../data/people.ts";
 import { historyOf, useWho } from "../data/who.ts";
-import { signOut } from "../signIn/session.ts";
+import { signOut, signOutForAnotherServer, useSession } from "../signIn/session.ts";
 import { words } from "../words.ts";
 import { SignOutConfirm } from "./SignOutConfirm.tsx";
 import { Sheet } from "./Sheet.tsx";
 import { Icon } from "./Icons.tsx";
 import type { MenuPoint } from "./menuPlacement.ts";
-import { pointBelow, ProfileMenu, type ProfileMenuItem } from "./ProfileMenu.tsx";
+import { pointBelowRight, ProfileMenu, type ProfileMenuItem } from "./ProfileMenu.tsx";
 
 // What a change can hold still: each of the page's sections in view under the top bar, in order, then the page.
 function anchors(): HTMLElement[] {
@@ -70,6 +70,7 @@ export interface AccountMenu {
   person: Profile;
   hidden: boolean;
   open: boolean;
+  sheet: boolean;
   button: RefObject<HTMLButtonElement | null>;
   openFrom: (opener: HTMLElement | null) => void;
   layer: ReactNode;
@@ -84,6 +85,8 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
   const opener = useRef<HTMLElement | null>(null);
   const [menu, setMenu] = useState<AccountMenuState | null>(null);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  const [failedSignOut, setFailedSignOut] = useState<"sign-out" | "change-server" | null>(null);
+  const sample = useSession().status === "sample";
   const hidden = historyOf(who) === null;
 
   // Back to what opened the menu, or to the account button when the line it was opened from has gone, or to the page
@@ -104,7 +107,18 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
       return;
     }
     opener.current = element;
-    setMenu({ point: pointBelow(element), byPointer: false });
+    setMenu({ point: pointBelowRight(element), byPointer: false });
+  }
+
+  // Only the server's confirmation signs out. A failure stays signed in, keeps the page key, and says so
+  // where the attempt was made, with Try again. A sample build has no server: its confirmations simply close.
+  async function finishSignOut(anotherServer: boolean) {
+    if (sample) {
+      returnFocus();
+      return;
+    }
+    const confirmed = anotherServer ? await signOutForAnotherServer() : await signOut();
+    if (!confirmed) setFailedSignOut(anotherServer ? "change-server" : "sign-out");
   }
 
   const actions: Actions = {
@@ -112,10 +126,9 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
       setMenu(null);
       navigate("/settings");
     },
-    // Signing in to another server starts by signing this one out; the sign-in page is this server's own.
     changeServer: () => {
       setMenu(null);
-      void signOut();
+      void finishSignOut(true);
     },
     confirmSignOut: () => {
       setMenu(null);
@@ -153,6 +166,7 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
       )}
       {menu && !asSheet && (
         <ProfileMenu
+          className="menu--account"
           name={words["nav.account"]()}
           detail={address}
           items={items}
@@ -168,13 +182,69 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
             setConfirmingSignOut(false);
             returnFocus();
           }}
-          onConfirm={() => void signOut()}
+          onConfirm={() => {
+            setConfirmingSignOut(false);
+            void finishSignOut(false);
+          }}
+        />
+      )}
+      {failedSignOut && (
+        <SignOutFailed
+          onCancel={() => {
+            setFailedSignOut(null);
+            returnFocus();
+          }}
+          onRetry={() => {
+            const anotherServer = failedSignOut === "change-server";
+            setFailedSignOut(null);
+            void finishSignOut(anotherServer);
+          }}
         />
       )}
     </>
   );
 
-  return { person, hidden, open: menu !== null, button, openFrom, layer };
+  return { person, hidden, open: menu !== null, sheet: asSheet, button, openFrom, layer };
+}
+
+// The server did not confirm signing out: still signed in, with Try again where the attempt was made.
+function SignOutFailed({ onCancel, onRetry }: { onCancel: () => void; onRetry: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const retry = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    dialog.current?.showModal();
+    retry.current?.focus();
+  }, []);
+
+  function finish(then: () => void) {
+    dialog.current?.close();
+    then();
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      className="sheet confirm"
+      aria-labelledby="sign-out-failed-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        finish(onCancel);
+      }}
+    >
+      <h2 className="sheet__title" id="sign-out-failed-title">
+        <Icon name="alert" /> {words["reason.octave.octave-failed.title"]()}
+      </h2>
+      <div className="sheet__actions">
+        <button className="button button--secondary" type="button" onClick={() => finish(onCancel)}>
+          {words["action.cancel"]()}
+        </button>
+        <button className="button button--primary" type="button" ref={retry} onClick={() => finish(onRetry)}>
+          {words["action.tryAgain"]()}
+        </button>
+      </div>
+    </dialog>
+  );
 }
 
 // The account icon, never an initial and never a name: the button is only ever Account. While history is hidden,
@@ -189,9 +259,14 @@ export function AccountButton({ account }: { account: AccountMenu }) {
       ref={account.button}
       aria-label={label}
       title={label}
-      aria-haspopup="menu"
+      aria-haspopup={account.sheet ? "dialog" : "menu"}
       aria-expanded={account.open}
       onClick={(event) => account.openFrom(event.currentTarget)}
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowDown") return;
+        event.preventDefault();
+        account.openFrom(event.currentTarget);
+      }}
     >
       <Icon name="account" />
       {hidden && <span className="account__mark" aria-hidden="true"><Icon name="hidden" /></span>}
@@ -199,23 +274,35 @@ export function AccountButton({ account }: { account: AccountMenu }) {
   );
 }
 
-// In view while watching with others, read before the page, and a way to the account menu.
-export function WithOthersLine({ account }: { account: AccountMenu }) {
+// In view while watching with others, read before the page. It opens the account menu where that menu is
+// allowed: everywhere wide, and on Home only under 600 px. Elsewhere narrow it is only words.
+export function WithOthersLine({ account, canOpen }: { account: AccountMenu; canOpen: boolean }) {
   const line = words["who.withOthersLineThisAccount"]();
   return (
     // Present while empty, so screen readers announce the line when it appears.
     <div className="with-others" aria-live="polite">
-      {account.hidden && (
+      {account.hidden && canOpen && (
         <button
           className="with-others__line"
           type="button"
-          aria-haspopup="menu"
+          aria-haspopup={account.sheet ? "dialog" : "menu"}
           aria-expanded={account.open}
           onClick={(event) => account.openFrom(event.currentTarget)}
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowDown") return;
+            event.preventDefault();
+            account.openFrom(event.currentTarget);
+          }}
         >
           <Icon name="hidden" />
           <span>{line}</span>
         </button>
+      )}
+      {account.hidden && !canOpen && (
+        <p className="with-others__line">
+          <Icon name="hidden" />
+          <span>{line}</span>
+        </p>
       )}
     </div>
   );

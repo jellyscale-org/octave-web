@@ -13,6 +13,7 @@ export interface ProfileMenuItem {
 
 interface ProfileMenuProps {
   name: string;
+  className?: string;
   heading?: string;
   detail?: string;
   items: readonly ProfileMenuItem[];
@@ -26,7 +27,7 @@ const pressEnds = ["mouseup", "click", "auxclick", "contextmenu"];
 const presses = ["pointerdown", "mousedown", ...pressEnds];
 
 // A name's menu and the account menu. It opens on its first item, and nothing that opened it chooses anything.
-export function ProfileMenu({ name, heading, detail, items, point, byPointer, onClose }: ProfileMenuProps) {
+export function ProfileMenu({ name, className, heading, detail, items, point, byPointer, onClose }: ProfileMenuProps) {
   const menu = useRef<HTMLDivElement>(null);
   const opening = useRef(byPointer);
 
@@ -75,7 +76,7 @@ export function ProfileMenu({ name, heading, detail, items, point, byPointer, on
   }
 
   return (
-    <div className="menu menu--profile" role="menu" aria-label={name} ref={menu} onKeyDown={onKeyDown}>
+    <div className={className ? `menu menu--profile ${className}` : "menu menu--profile"} role="menu" aria-label={name} ref={menu} onKeyDown={onKeyDown}>
       {heading && <p className="menu__heading" aria-hidden="true"><bdi>{heading}</bdi></p>}
       {detail && <p className="menu__detail"><bdi>{detail}</bdi></p>}
       <ul className="menu__list" role="none">
@@ -95,4 +96,10 @@ export function ProfileMenu({ name, heading, detail, items, point, byPointer, on
 export function pointBelow(element: Element | null): MenuPoint {
   const box = element?.getBoundingClientRect();
   return { x: box?.left ?? 0, y: box?.bottom ?? 0, flipY: box?.top ?? 0 };
+}
+
+// Below the element, ending at its right edge.
+export function pointBelowRight(element: Element | null): MenuPoint {
+  const box = element?.getBoundingClientRect();
+  return { x: box?.right ?? 0, y: box?.bottom ?? 0, flipY: box?.top ?? 0, alignRight: true };
 }
