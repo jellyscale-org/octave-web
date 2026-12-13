@@ -424,11 +424,24 @@
   background: rgb(0 0 0 / 40%);
 }
 
-/* Under 320 px tall the bands leave the ring no room between them, so the ring alone shows over them, on its own
-   dark disc, while the dimming stays under the controls; a menu, a panel or the next episode's offer still covers it. */
+/* Under 320 px tall the loader stands centered in the clear middle between the bands (from the title's foot where the
+   episode line gives way, Player.tsx), at least 8 px from each, and shrinks to fit, to no less than 40 px. The bands'
+   sizes hold whether they show or not, so it never moves. Its disc keeps a sixth of its size on each side. */
 @media (height < 320px) {
-  .player:not(:has(.player-scrim, .player-next)) .buffering__ring {
-    position: relative;
-    z-index: 2;
+  .player .buffering {
+    /* One track the middle's size, so a disc wider than the middle still centers on it. */
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    padding-block: var(--loader-top, 0px) var(--loader-foot, 0px);
+  }
+
+  .player .buffering__ring {
+    --loader: max(40px, min(6rem, 100dvh - var(--loader-top, 0px) - var(--loader-foot, 0px) - 16px));
+    inline-size: var(--loader);
+    block-size: var(--loader);
+    padding: calc(var(--loader) / 6);
+  }
+
+  .player[data-loader-tight]:has(.buffering) .player-top .player-panel__episode {
+    visibility: hidden;
   }
 }

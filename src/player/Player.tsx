@@ -80,6 +80,7 @@ function usePanelSize(panel: HTMLElement | null, container: HTMLElement | null, 
       const margin = pictureMargin(container, video);
       container.toggleAttribute("data-top-over-picture", margin < top.offsetHeight);
       container.toggleAttribute("data-foot-over-picture", margin < panel.offsetHeight);
+      placeLoader(container, top, panel);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(panel);
@@ -91,6 +92,23 @@ function usePanelSize(panel: HTMLElement | null, container: HTMLElement | null, 
       video.removeEventListener("resize", measure);
     };
   }, [panel, container, video]);
+}
+
+// The least room the loader takes under 320 px tall: 40 px, with 8 above and below it (player.css).
+const loaderLeast = 56;
+
+// Under 320 px tall the loader stands in the clear middle between the bands. Where even its least won't fit there, it
+// may take the episode line's place too, which gives way while it shows; hidden, the line keeps its room, so the
+// choice never flips back.
+function placeLoader(container: HTMLElement, top: HTMLElement, panel: HTMLElement) {
+  const frame = container.getBoundingClientRect();
+  const floor = panel.getBoundingClientRect().top - frame.top;
+  const title = top.querySelector("h1");
+  const tight = title !== null && floor - (top.getBoundingClientRect().bottom - frame.top) < loaderLeast;
+  container.toggleAttribute("data-loader-tight", tight);
+  const ceiling = (tight ? title : top).getBoundingClientRect().bottom - frame.top;
+  container.style.setProperty("--loader-top", `${ceiling}px`);
+  container.style.setProperty("--loader-foot", `${frame.height - floor}px`);
 }
 
 // The black above and below the picture, which fits the window's width or height whole; none until its size is known.
