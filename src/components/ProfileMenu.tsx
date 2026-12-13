@@ -6,12 +6,15 @@ export interface ProfileMenuItem {
   id: string;
   label: string;
   help?: string;
+  // Set apart from the items above by a rule and space.
+  separated?: boolean;
   onSelect: () => void;
 }
 
 interface ProfileMenuProps {
   name: string;
   heading?: string;
+  detail?: string;
   items: readonly ProfileMenuItem[];
   point: MenuPoint;
   // Opened by a mouse button or a held finger: the rest of that press belongs to the opening.
@@ -23,7 +26,7 @@ const pressEnds = ["mouseup", "click", "auxclick", "contextmenu"];
 const presses = ["pointerdown", "mousedown", ...pressEnds];
 
 // A name's menu and the account menu. It opens on its first item, and nothing that opened it chooses anything.
-export function ProfileMenu({ name, heading, items, point, byPointer, onClose }: ProfileMenuProps) {
+export function ProfileMenu({ name, heading, detail, items, point, byPointer, onClose }: ProfileMenuProps) {
   const menu = useRef<HTMLDivElement>(null);
   const opening = useRef(byPointer);
 
@@ -74,9 +77,10 @@ export function ProfileMenu({ name, heading, items, point, byPointer, onClose }:
   return (
     <div className="menu menu--profile" role="menu" aria-label={name} ref={menu} onKeyDown={onKeyDown}>
       {heading && <p className="menu__heading" aria-hidden="true"><bdi>{heading}</bdi></p>}
+      {detail && <p className="menu__detail"><bdi>{detail}</bdi></p>}
       <ul className="menu__list" role="none">
         {items.map((item) => (
-          <li key={item.id} role="none">
+          <li key={item.id} role="none" className={item.separated ? "menu__separated" : undefined}>
             <button className="menu__item menu__item--profile" role="menuitem" type="button" onClick={item.onSelect}>
               <span className="menu__label">{item.label}</span>
               {item.help && <span className="menu__help">{item.help}</span>}

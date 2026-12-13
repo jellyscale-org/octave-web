@@ -212,7 +212,10 @@ test("a title asked for ahead when who is watching changes is never kept, nor it
   await cinder.hover();
   await asked;
 
-  await page.getByRole("button", { name: /^Account/ }).click();
+  // Watching with others is chosen on the question, reached by asking each time in Settings.
+  await page.goto(`${fakeServerAddress}#/settings/account`);
+  await page.getByRole("radio", { name: "Ask each time" }).click();
+  await page.getByRole("button", { name: "Options for this account" }).click();
   await page.getByRole("menuitem", { name: /^Watch with others/ }).click();
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Films" }).click();
   // Asked for once Cinder 1's answer has come and been dealt with: one at a time.
@@ -225,7 +228,7 @@ test("a title asked for ahead when who is watching changes is never kept, nor it
 
   const holdAgain = await holdTitles(page);
   await cinder.click();
-  await expect(page.getByRole("status")).toHaveText("Loading…");
+  await expect(page.getByRole("status").filter({ hasText: "Loading…" })).toHaveText("Loading…");
   // Only what its card shows: no details from the first viewer's asking ahead.
   await expect(page.getByRole("button", { name: /^Cinder 1, Play/ })).toHaveCount(0);
   holdAgain();

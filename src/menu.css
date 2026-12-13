@@ -24,6 +24,7 @@
   max-block-size: calc(100dvh - 16px);
   overflow-y: auto;
   padding: var(--sys-space-xs);
+  border-radius: var(--ref-radius-row);
   background: var(--comp-sheet-fill);
   border: var(--ref-border-hairline) solid var(--sys-color-line-strong);
   box-shadow: 0 4px 16px var(--sys-color-scrim);
@@ -153,6 +154,8 @@
     max-inline-size: none;
     border-inline: 0;
     border-block-end: 0;
+    border-start-start-radius: var(--ref-radius-sheet);
+    border-start-end-radius: var(--ref-radius-sheet);
     /* Its rows stay clear of a phone's home indicator and, in landscape, its notch. */
     padding: var(--sys-space-xs) max(var(--sys-space-xs), env(safe-area-inset-right, 0px)) calc(var(--sys-space-xs) + env(safe-area-inset-bottom, 0px)) max(var(--sys-space-xs), env(safe-area-inset-left, 0px));
   }
