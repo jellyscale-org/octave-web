@@ -39,6 +39,16 @@ async function playFromHomesLead(page: Page) {
   await startPlaying(page);
 }
 
+// Films, then Home by its tab, then the lead's Play, which can't play.
+async function playFromHomesLeadUntilItFails(page: Page) {
+  await page.goto(films);
+  await screenReady(page);
+  await page.getByRole("link", { name: words["nav.home"](), exact: true }).first().click();
+  await leadPlay(page).click();
+  await expect(page).toHaveURL(film);
+  await expect(page.getByRole("alert")).toBeVisible();
+}
+
 // Home, then the film's page, then its Play.
 async function playFromFilmPage(page: Page) {
   await page.goto(home);
@@ -145,6 +155,49 @@ test("Settings opened from the player's shortcut list goes back to the film's pa
   await onTheFilmPageNotPlaying(page);
   await page.goBack();
   await expect(page).toHaveURL(home);
+});
+
+test("Can't play's Back to the title opens the film's page in the player's place, and goes back to the page it started from", async ({ page }) => {
+  await page.route("**/films/file/film.webm", (route) => route.abort());
+
+  await playFromHomesLeadUntilItFails(page);
+  const opened = await historyLength(page);
+  await filmBack(page).click();
+  await onTheFilmPageNotPlaying(page);
+  expect(await historyLength(page)).toBe(opened);
+  await page.goBack();
+  await expect(page).toHaveURL(home);
+  await expect(leadPlay(page)).toBeFocused();
+
+  await page.getByRole("region", { name: "Glasshouse" }).getByRole("link", { name: words["action.details"]() }).click();
+  await filmPlay(page).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await filmBack(page).click();
+  await onTheFilmPageNotPlaying(page);
+  await expect(filmPlay(page)).toBeFocused();
+  await page.goBack();
+  await expect(page).toHaveURL(home);
+});
+
+test("a player address typed into the same tab plays", async ({ page }) => {
+  await page.goto(home);
+  await leadPlay(page).waitFor();
+  await page.getByRole("region", { name: "Glasshouse" }).getByRole("link", { name: words["action.details"]() }).click();
+  await expect(page).toHaveURL(filmPage);
+
+  // What the HTML Standard asks of an address typed into the same page: a new entry carrying the film page's history
+  // state, then popstate. The browser's own history call, not the page's.
+  await page.evaluate((address) => {
+    History.prototype.pushState.call(window.history, window.history.state, "", address);
+    window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
+  }, film);
+  await expect(page).toHaveURL(film);
+  await startPlaying(page);
+
+  // Keys stamp the entry Octave now shows; it stays a live player.
+  await page.keyboard.press("k");
+  await page.keyboard.press("k");
+  await startPlaying(page);
 });
 
 test("a reload while the film plays keeps playing it", async ({ page }) => {
