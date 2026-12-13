@@ -270,9 +270,9 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
           ref={menu}
           onKeyDown={onMenuKeyDown}
         >
-          <ul className="menu__list">
+          <ul className="menu__list" role="none">
             {items.map((item) => (
-              <li key={item.action}>
+              <li key={item.action} role="none">
                 {item.to ? (
                   <Link
                     className="menu__item"

@@ -1,12 +1,15 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { breakpoints } from "../breakpoints.generated.ts";
 import { words } from "../words.ts";
 import type { Choice } from "./ChoiceMenu.tsx";
 import { Icon } from "./Icons.tsx";
-import { placeMenu, pointAbove, type MenuPoint } from "./menuPlacement.ts";
+import { swallow, swallowRestOfPress } from "./menuDismiss.ts";
+import { placeMenu, type MenuPoint } from "./menuPlacement.ts";
 import { Sheet } from "./Sheet.tsx";
 
 const sheetQuery = `(max-width: ${breakpoints["ref.breakpoint.width.menu-sheet-max"]})`;
+// The design's menu hangs this far under its button.
+const menuGap = 8;
 
 function subscribeSheet(change: () => void): () => void {
   const query = window.matchMedia(sheetQuery);
@@ -14,7 +17,7 @@ function subscribeSheet(change: () => void): () => void {
   return () => query.removeEventListener("change", change);
 }
 
-// Under 600 px the title's More is a bottom sheet, not a menu above its button.
+// Under 600 px the title's More is a bottom sheet, not a menu under its button.
 function useMoreSheet(): boolean {
   return useSyncExternalStore(subscribeSheet, () => window.matchMedia(sheetQuery).matches);
 }
@@ -23,9 +26,9 @@ function versionInUse(versions: readonly Choice[]): Choice | undefined {
   return versions.find((choice) => choice.selected) ?? versions[0];
 }
 
-// "Version: 4K", as the row reads: its name, then the value in use.
-function versionRowName(version: Choice | undefined): string {
-  return `${words["heading.version"]()}: ${version?.label ?? ""}`;
+function pointUnder(element: Element | null): MenuPoint {
+  const box = element?.getBoundingClientRect();
+  return { x: box?.left ?? 0, y: (box?.bottom ?? 0) + menuGap, flipY: box?.top ?? 0 };
 }
 
 interface TitleMoreProps {
@@ -47,12 +50,17 @@ export function TitleMore({ name, versions, onPick }: TitleMoreProps) {
     button.current?.focus({ preventScroll: true });
   }
 
+  function openMenu() {
+    if (open) return;
+    setPoint(pointUnder(button.current));
+  }
+
   function toggle() {
     if (open) {
       close();
       return;
     }
-    setPoint(pointAbove(button.current));
+    openMenu();
   }
 
   function pick(id: string) {
@@ -67,9 +75,15 @@ export function TitleMore({ name, versions, onPick }: TitleMoreProps) {
         type="button"
         ref={button}
         aria-label={words["action.more"]()}
+        title={words["action.more"]()}
         aria-haspopup={asSheet ? "dialog" : "menu"}
         aria-expanded={open}
         onClick={toggle}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown") return;
+          event.preventDefault();
+          openMenu();
+        }}
       >
         <Icon name="more" />
       </button>
@@ -109,6 +123,23 @@ function MoreMenu({ name, versions, point, onPick, onClose }: StepsProps & { nam
     chosen?.focus({ preventScroll: true });
   }, [point, listing]);
 
+  // A press outside only closes the menu: nothing beneath is pressed, followed or opened, and More takes focus back.
+  useEffect(() => {
+    function guard(event: Event) {
+      const node = event.target;
+      if (!(node instanceof Node)) return;
+      if (menu.current?.contains(node)) return;
+      swallow(event);
+      if (event.type !== "click") swallowRestOfPress();
+      onClose();
+    }
+    const names = ["pointerdown", "mousedown", "mouseup", "click", "auxclick", "contextmenu"];
+    for (const name of names) document.addEventListener(name, guard, true);
+    return () => {
+      for (const name of names) document.removeEventListener(name, guard, true);
+    };
+  }, [onClose]);
+
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const items = Array.from(menu.current?.querySelectorAll<HTMLElement>("[role^='menuitem']") ?? []);
     const index = items.indexOf(document.activeElement as HTMLElement);
@@ -132,10 +163,10 @@ function MoreMenu({ name, versions, point, onPick, onClose }: StepsProps & { nam
 
   return (
     <div className="menu menu--more" role="menu" aria-label={name} ref={menu} onKeyDown={onKeyDown}>
-      <ul className="menu__list">
+      <ul className="menu__list" role="none">
         {listing ? (
           versions.map((choice) => (
-            <li key={choice.id}>
+            <li key={choice.id} role="none">
               <button
                 className="menu__item menu__item--choice"
                 type="button"
@@ -148,15 +179,9 @@ function MoreMenu({ name, versions, point, onPick, onClose }: StepsProps & { nam
             </li>
           ))
         ) : (
-          <li>
-            <button
-              className="menu__item menu__item--more"
-              type="button"
-              role="menuitem"
-              aria-label={versionRowName(inUse)}
-              onClick={() => setListing(true)}
-            >
-              <span>{words["heading.version"]()}</span>
+          <li role="none">
+            <button className="menu__item menu__item--more" type="button" role="menuitem" onClick={() => setListing(true)}>
+              <span>{words["heading.version"]()}</span>{" "}
               <span className="menu__help">{inUse?.label ?? ""}</span>
               <Icon name="caret-right" />
             </button>
@@ -192,8 +217,8 @@ function MoreSteps({ versions, onPick }: StepsProps) {
           ))}
         </ul>
       ) : (
-        <button className="sheet-row more-sheet__row" type="button" aria-label={versionRowName(inUse)} data-autofocus="" onClick={() => setListing(true)}>
-          <span>{words["heading.version"]()}</span>
+        <button className="sheet-row more-sheet__row" type="button" data-autofocus="" onClick={() => setListing(true)}>
+          <span>{words["heading.version"]()}</span>{" "}
           <span className="more-sheet__value">
             {inUse?.label ?? ""}
             <Icon name="caret-right" />

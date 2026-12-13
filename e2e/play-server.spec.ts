@@ -136,7 +136,7 @@ test("a server film plays as it is from its page, reports while playing and paus
 test("a version chosen on the page is the one asked for", async ({ page }) => {
   await openSignedIn(page, `${fakeServerAddress}#/title/film-rooms`);
   await page.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Version: 4K" }).click();
+  await page.getByRole("menuitem", { name: "Version 4K" }).click();
   await page.getByRole("menuitemradio", { name: "1080p" }).click();
   const asked = page.waitForRequest(isPlay);
   await page.getByRole("button", { name: /^12 Rooms, Play(,|$)/ }).click();
@@ -156,7 +156,7 @@ test("a version chosen in a show's More is the one its episode plays", async ({ 
   });
   await openSignedIn(page, `${fakeServerAddress}#/title/${harbour}`);
   await page.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Version: 1080p" }).click();
+  await page.getByRole("menuitem", { name: "Version 1080p" }).click();
   await page.getByRole("menuitemradio", { name: "720p" }).click();
   const asked = page.waitForRequest(isPlay);
   await page.getByRole("button", { name: /^The Harbour, Play episode 1/ }).click();

@@ -32,7 +32,7 @@ interface ChoiceMenuProps {
 
 function MenuChoice({ choice, onChoose }: { choice: Choice; onChoose: (id: string) => void }) {
   return (
-    <li>
+    <li role="none">
       <button
         className="menu__item menu__item--choice"
         type="button"
@@ -142,7 +142,7 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
             groups.map((group) => (
               <div className="menu__group" role="group" aria-label={group.name} key={group.name}>
                 <p className="menu__group-name">{group.name}</p>
-                <ul className="menu__list">
+                <ul className="menu__list" role="none">
                   {group.choices.map((choice) => (
                     <MenuChoice key={choice.id} choice={choice} onChoose={(id) => pick(id, group.onPick)} />
                   ))}
@@ -150,7 +150,7 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
               </div>
             ))
           ) : (
-            <ul className="menu__list">
+            <ul className="menu__list" role="none">
               {(choices ?? []).map((choice) => (
                 <MenuChoice key={choice.id} choice={choice} onChoose={(id) => pick(id, onPick)} />
               ))}

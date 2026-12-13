@@ -62,7 +62,7 @@ test("a film's versions are named by their picture, and choosing one changes its
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByRole("heading", { name: "12 Rooms" })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeVisible();
-  const versionRow = sheet.getByRole("button", { name: "Version: 4K" });
+  const versionRow = sheet.getByRole("button", { name: "Version 4K" });
   await expect(versionRow).toBeFocused();
   await versionRow.click();
   await expect(sheet.getByRole("button", { name: "4K", exact: true })).toBeFocused();
@@ -77,7 +77,7 @@ test("a film's versions are named by their picture, and choosing one changes its
   await expect(page.getByRole("button", { name: /^Audio/ })).toHaveCount(0);
   // The value in use stands at the Version row's end.
   await more.click();
-  await expect(sheet.getByRole("button", { name: "Version: 1080p" })).toBeFocused();
+  await expect(sheet.getByRole("button", { name: "Version 1080p" })).toBeFocused();
 });
 
 test("the contract's film has one ready version, so no Version choice and no More", async ({ page }) => {
@@ -377,7 +377,7 @@ test("a film's page works from the keyboard alone, and its choices close on Tab 
   const more = page.getByRole("button", { name: "More", exact: true });
   await more.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog").getByRole("button", { name: "Version: 4K" })).toBeFocused();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Version 4K" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(more).toBeFocused();
@@ -420,15 +420,24 @@ for (const id of ["film-rooms", harbour]) {
 test.describe("in a wide window", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("More opens its Version menu above the button, and the choice applies at once", async ({ page }) => {
+  test("More opens its Version menu under the button, and the choice applies at once", async ({ page }) => {
     await openSignedIn(page, titleAddress("film-rooms"));
     const more = page.getByRole("button", { name: "More", exact: true });
-    await more.click();
-    await expect(page.getByRole("menuitem", { name: "Version: 4K" })).toBeFocused();
+    // Down opens a menu, as it does everywhere; the menu hangs 8 under its button.
+    await more.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("menuitem", { name: "Version 4K" })).toBeFocused();
     await expect(more).toHaveAttribute("aria-expanded", "true");
     const menu = await page.getByRole("menu").boundingBox();
     const button = await more.boundingBox();
-    expect((menu?.y ?? 0) + (menu?.height ?? 0)).toBeLessThanOrEqual((button?.y ?? 0) + 1);
+    expect((menu?.y ?? 0) - ((button?.y ?? 0) + (button?.height ?? 0))).toBeCloseTo(8, 0);
+
+    // A press outside only closes the menu, back on More.
+    await page.mouse.click(1100, 300);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(more).toBeFocused();
+    await more.click();
+    await expect(page.getByRole("menuitem", { name: "Version 4K" })).toBeFocused();
 
     // The versions are choices, the one in use checked; Up wraps to the last.
     await page.keyboard.press("Enter");
@@ -438,7 +447,7 @@ test.describe("in a wide window", () => {
     await expect(page.getByRole("menuitemradio", { name: "1080p" })).toBeFocused();
     // Escape goes back to the Version row before it closes the menu.
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("menuitem", { name: "Version: 4K" })).toBeFocused();
+    await expect(page.getByRole("menuitem", { name: "Version 4K" })).toBeFocused();
     await page.keyboard.press("Enter");
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("Enter");
@@ -446,7 +455,7 @@ test.describe("in a wide window", () => {
     await expect(page.getByRole("menu")).toHaveCount(0);
     await expect(page.getByText("Film · 2004 · 1 h 50 min", { exact: true })).toBeVisible();
     await more.click();
-    await expect(page.getByRole("menuitem", { name: "Version: 1080p" })).toBeFocused();
+    await expect(page.getByRole("menuitem", { name: "Version 1080p" })).toBeFocused();
   });
 
   test("a film's wide picture from the server fills its stage", async ({ page }) => {
@@ -512,7 +521,7 @@ test.describe("in a wide window", () => {
     await expect(page.getByRole("button", { name: /^Mark as/ })).toHaveCount(0);
 
     await page.getByRole("button", { name: "More", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Version: 4K" }).click();
+    await page.getByRole("menuitem", { name: "Version 4K" }).click();
     await page.getByRole("menuitemradio", { name: "1080p" }).click();
     await expect(page.getByRole("button", { name: "More", exact: true })).toBeFocused();
     await expect(page.getByText("Film · 2004 · 1 h 50 min", { exact: true })).toBeVisible();
