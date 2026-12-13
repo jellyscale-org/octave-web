@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { breakpoints } from "../breakpoints.generated.ts";
 import type { Profile } from "../data/people.ts";
 import { historyOf, useWho } from "../data/who.ts";
@@ -80,6 +80,7 @@ export interface AccountMenu {
 export function useAccountMenu(person: Profile | null): AccountMenu | null {
   const who = useWho();
   const navigate = useNavigate();
+  const location = useLocation();
   const asSheet = useAccountSheet();
   const button = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -100,6 +101,17 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
     setMenu(null);
     returnFocus();
   }
+
+  // The popup only exists where its opener does: wide everywhere, and on Home only under 600 px. A resize or
+  // navigation that leaves that ground closes it instead of stranding it over a page with no account button.
+  useEffect(() => {
+    if (!menu) return;
+    const allowed = !asSheet || location.pathname === "/";
+    if (!allowed) {
+      setMenu(null);
+      document.getElementById("content")?.focus({ preventScroll: true });
+    }
+  }, [menu, asSheet, location.pathname]);
 
   function openFrom(element: HTMLElement | null) {
     if (menu) {
@@ -208,7 +220,7 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
 }
 
 // The server did not confirm signing out: still signed in, with Try again where the attempt was made.
-function SignOutFailed({ onCancel, onRetry }: { onCancel: () => void; onRetry: () => void }) {
+export function SignOutFailed({ onCancel, onRetry }: { onCancel: () => void; onRetry: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const retry = useRef<HTMLButtonElement>(null);
 

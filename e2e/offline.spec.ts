@@ -299,45 +299,37 @@ for (const outcome of ["the server ends the sign-in", "the server answers"] as c
   });
 }
 
-test("confirming Sign out while a held answer would let them in still signs out", async ({ page, request }) => {
-  await page.clock.install();
+test("confirming Sign out while offline does not sign out locally, and Try again completes it once the server answers", async ({ page, request }) => {
   await seedSignIn(page, request);
-  const asks = watchAsks(page);
-  const held: Array<Route> = [];
-  let routed = 0;
-  await page.route("**/api/v1/me", (route) => {
-    routed += 1;
-    if (routed === 2) {
-      held.push(route);
-      return;
-    }
-    return route.abort();
-  });
-  await page.route("**/api/v1/sign-out", (route) => route.abort());
+  await noAnswer(page);
+  let failing = true;
+  await page.route("**/api/v1/sign-out", (route) => (failing ? route.abort() : route.continue()));
   await page.goto(`${fakeServerAddress}#/films`);
   await expect(tryAgain(page)).toBeFocused();
-  await page.clock.fastForward(15_000);
-  await expect.poll(() => held.length).toBe(1);
 
   await signOut(page).click();
   const dialog = page.getByRole("dialog", { name: words["account.signOutTitleUnnamed"]() });
   await expect(dialog).toBeVisible();
-  await held[0]?.continue();
-  await expect.poll(() => asks.ended(1)).toBe(true);
-  await settle(page);
-
   await dialog.getByRole("button", { name: words["action.signOut"](), exact: true }).click();
+
+  // No local-only sign-out: the HttpOnly cookie is still the server's to clear, so the key and sign-in stay.
+  const alert = page.getByRole("alert").filter({ hasText: "Something went wrong in Octave." });
+  await expect(alert).toContainText("Something went wrong in Octave. Try again.");
+  await expect(alert.getByRole("button", { name: words["action.tryAgain"](), exact: true })).toBeFocused();
+  expect(await storedSignIn(page)).not.toBeNull();
+  await expect(heading(page)).toBeVisible();
+
+  failing = false;
+  await alert.getByRole("button", { name: words["action.tryAgain"](), exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: words["signIn.headingUnnamed"]() })).toBeVisible();
-  await settle(page);
-  await expect(page.getByRole("heading", { level: 1, name: words["signIn.headingUnnamed"]() })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1, name: "Films" })).toHaveCount(0);
   expect(await storedSignIn(page)).toBeNull();
 });
 
-test("Sign out asks first, then ends the sign-in here with the server silent, and the key never leaves its header", async ({ page, request }) => {
+test("Sign out asks first, stays signed in while the server is silent, and the key never leaves its header", async ({ page, request }) => {
   const seed = await seedSignIn(page, request);
   await noAnswer(page);
-  await page.route("**/api/v1/sign-out", (route) => route.abort());
+  let failing = true;
+  await page.route("**/api/v1/sign-out", (route) => (failing ? route.abort() : route.continue()));
   const sent = recordRequests(page);
   await page.goto(`${fakeServerAddress}#/films`);
   await expect(tryAgain(page)).toBeFocused();
@@ -356,6 +348,13 @@ test("Sign out asks first, then ends the sign-in here with the server silent, an
 
   await signOut(page).click();
   await dialog.getByRole("button", { name: words["action.signOut"](), exact: true }).click();
+  const alert = page.getByRole("alert").filter({ hasText: "Something went wrong in Octave." });
+  await expect(alert).toContainText("Something went wrong in Octave. Try again.");
+  expect(await storedSignIn(page)).not.toBeNull();
+  await expect(heading(page)).toBeVisible();
+
+  failing = false;
+  await alert.getByRole("button", { name: words["action.tryAgain"](), exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: words["signIn.headingUnnamed"]() })).toBeVisible();
   await expect(page.getByText(words["signIn.signedOutTitle"]())).toBeVisible();
   expect(await storedSignIn(page)).toBeNull();

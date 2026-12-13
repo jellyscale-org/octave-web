@@ -16,12 +16,10 @@ import {
   forgetTvOutcome,
   isRoute,
   keepSignIn,
-  leaveAddressStep,
   leaveNotice,
   otherTabSigningIn,
   readKey,
   subscribeSignIn,
-  takeAddressStep,
   takeNotice,
   type Notice,
   type PendingSignIn,
@@ -63,6 +61,8 @@ export interface SessionState {
   readonly askDevice: boolean;
   // Signed out to use another server: the sign-in screen asks for an address instead.
   readonly addressStep: boolean;
+  // The last sign-out was not confirmed by the server; the sign-in, and its key, stay.
+  readonly signOutFailed: boolean;
 }
 
 function noticeOf(notice: Notice | null): SessionNotice | null {
@@ -77,7 +77,7 @@ function problemOf(answer: Answer): SessionNotice {
 }
 
 function startingState(): SessionState {
-  const quiet = { otherTab: false, askDevice: false, addressStep: false };
+  const quiet = { otherTab: false, askDevice: false, addressStep: false, signOutFailed: false };
   if (useSample) return { status: "sample", notice: null, ...quiet };
   const notice = noticeOf(takeNotice());
   const otherTab = otherTabSigningIn();
@@ -85,7 +85,10 @@ function startingState(): SessionState {
   if (arrival.kind === "refused") return { status: "signed-out", notice: { kind: "refused", reason: arrival.reason, action: arrival.action }, ...quiet, otherTab };
   if (arrival.kind === "failed") return { status: "signed-out", notice: { kind: "failed" }, ...quiet, otherTab };
   if (readKey() !== null) return { status: "checking", notice: null, ...quiet };
-  return { status: "signed-out", notice, ...quiet, otherTab, addressStep: takeAddressStep() };
+  // The address step rides in this history entry's state, not in storage: it must survive a storage failure.
+  const entryState: unknown = window.history.state;
+  const addressStep = typeof entryState === "object" && entryState !== null && "octaveAddressStep" in entryState && entryState.octaveAddressStep === true;
+  return { status: "signed-out", notice, ...quiet, otherTab, addressStep };
 }
 
 let state = startingState();
@@ -115,17 +118,16 @@ export function useSession(): SessionState {
 
 // Back, reload and other tabs show nothing of the person who left: the page is replaced, and says why. A TV's
 // approval stays on its own page, which shows nothing of anyone until someone signs in for it.
-function replaceWholePage(notice: Notice) {
+function replaceWholePage(notice: Notice, addressStep = false) {
   leaveNotice(notice);
   const route = window.location.hash === `#${approvalRoute}` ? approvalRoute : "/";
-  window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${route}`);
+  window.history.replaceState(addressStep ? { octaveAddressStep: true } : null, "", `${window.location.pathname}${window.location.search}#${route}`);
   window.location.reload();
 }
 
 // The key, both times and the device's answer go; nothing else of the person is stored. A TV's code waiting when
 // the sign-in ran out stays, so signing in again comes back to it; how an approval ended always goes.
 function end(notice: Notice, addressStep = false) {
-  if (addressStep) leaveAddressStep();
   forgetSignIn();
   if (notice === "signed-out") forgetTvCode();
   else forgetTvOutcome();
@@ -133,7 +135,7 @@ function end(notice: Notice, addressStep = false) {
   clearKeptColors();
   clearKeptAnswers();
   if (held) {
-    replaceWholePage(notice);
+    replaceWholePage(notice, addressStep);
     return;
   }
   set({ status: "signed-out", notice: noticeOf(notice), askDevice: false, addressStep, otherTab: otherTabSigningIn() });
@@ -336,22 +338,25 @@ export async function signInAfresh(tvCode: string): Promise<void> {
   end("signed-out");
 }
 
-// Signs out at the server. Only the server's confirmation ends the sign-in here: on any other answer the
-// session cookie may still live at the server, so the key stays and the viewer is still signed in.
+// Signs out at the server. Only the contract's 204 confirms it: on any other answer the session cookie
+// may still live at the server, so the key stays and the viewer is still signed in.
 // True when the server confirmed and this browser has signed out.
+async function confirmedSignOut(addressStep: boolean): Promise<boolean> {
+  const answer = await callServer("signOut");
+  if (answer.kind !== "ok" || answer.status !== 204) return false;
+  end("signed-out", addressStep);
+  return true;
+}
+
 export async function signOut(): Promise<boolean> {
   if (state.status !== "signed-in") return false;
-  if ((await callServer("signOut")).kind !== "ok") return false;
-  end("signed-out");
-  return true;
+  return confirmedSignOut(false);
 }
 
 // Use another server: the same confirmed sign-out, then the address step instead of this server's sign-in.
 export async function signOutForAnotherServer(): Promise<boolean> {
   if (state.status !== "signed-in") return false;
-  if ((await callServer("signOut")).kind !== "ok") return false;
-  end("signed-out", true);
-  return true;
+  return confirmedSignOut(true);
 }
 
 export function answerDeviceQuestion(): void {
@@ -364,12 +369,18 @@ export function tryAgain(): void {
   void verify("unreachable");
 }
 
-// Signing out while the server can't be reached: it can't answer, so the sign-in ends here at once; it is told as the
-// page goes, so its session ends too wherever the message gets through.
-export function signOutUnreachable(): void {
-  if (state.status !== "unreachable") return;
-  void callServer("signOut", { keepalive: true });
+// Signing out while the server can't be reached: there is no local-only sign-out, because script cannot
+// clear the HttpOnly cookie. Unconfirmed, the sign-in and its key stay and the screen says so, with Try again.
+export async function signOutUnreachable(): Promise<boolean> {
+  if (state.status !== "unreachable") return false;
+  set({ ...state, signOutFailed: false });
+  const answer = await callServer("signOut", { keepalive: true });
+  if (answer.kind !== "ok" || answer.status !== 204) {
+    set({ signOutFailed: true });
+    return false;
+  }
   end("signed-out");
+  return true;
 }
 
 // Before the browser keeps the page in its back-forward cache: nothing of the person stays drawn.

@@ -6,7 +6,6 @@ const signInName = "octave.web.sign-in";
 const markName = "octave.web.sign-in.mark";
 const pendingName = "octave.web.sign-in.pending";
 const noticeName = "octave.web.sign-in.notice";
-const addressStepName = "octave.web.sign-in.address-step";
 // A TV's code waiting to be approved, and a trip to prove who the person is for one, in this tab only.
 const tvCodeName = "octave.web.sign-in.tv-code";
 const proofName = "octave.web.sign-in.proof";
@@ -252,20 +251,6 @@ export function takeNotice(): Notice | null {
   return notices.find((notice) => notice === text) ?? null;
 }
 
-// After choosing Use another server, the next page asks for a server address instead of signing in here.
-export function leaveAddressStep(): void {
-  try {
-    sessionStorage.setItem(addressStepName, "yes");
-  } catch {
-    // Without storage the next page simply shows this server's sign-in.
-  }
-}
-
-export function takeAddressStep(): boolean {
-  const wanted = readSession(addressStepName) === "yes";
-  removeSession(addressStepName);
-  return wanted;
-}
 
 function writeSession(name: string, value: unknown): boolean {
   try {
