@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router";
+import { tabOf, type Tab } from "./openedFrom.ts";
 
 interface SavedView {
   focusKey: string | undefined;
@@ -37,26 +38,40 @@ function captureView(): SavedView {
   };
 }
 
+// Switching tabs adds an entry of its own, which carries no view yet, so the place each tab was left in is kept here
+// for the entry that opens it again.
+const leftIn = new Map<Tab, SavedView>();
+
+function tabHere(): Tab | undefined {
+  return tabOf(window.location.href);
+}
+
 // history.state survives a reload. It holds the view's position and nothing else of Octave's.
 function saveView(pageKey: string) {
   const state = entryState();
   // After Back or Forward, the old page is on screen for a moment under the new entry.
   if ((state?.key ?? "default") !== pageKey) return;
-  window.history.replaceState({ ...state, view: captureView() }, "");
+  const view = captureView();
+  window.history.replaceState({ ...state, view }, "");
+  const tab = tabHere();
+  if (tab) leftIn.set(tab, view);
 }
 
 // The card a restored view had focus on, so a list can mount it before focus goes back.
 export function savedFocusKey(): string | undefined {
-  return entryState()?.view?.focusKey;
+  const tab = tabHere();
+  return entryState()?.view?.focusKey ?? (tab === undefined ? undefined : leftIn.get(tab)?.focusKey);
 }
 
-function restoreView(view: SavedView) {
+// Puts the rows, the page and focus where the view left them, and says whether the control it had focus on is there.
+function restoreView(view: SavedView): boolean {
   for (const row of scrollingRows()) {
     row.scrollTo({ left: view.rowOffsets[row.dataset.scrollKey ?? ""] ?? 0, behavior: "instant" });
   }
   window.scrollTo({ top: view.scrollY, behavior: "instant" });
-  if (!view.focusKey) return;
-  document.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(view.focusKey)}"]`)?.focus({ preventScroll: true });
+  const control = view.focusKey ? document.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(view.focusKey)}"]`) : null;
+  control?.focus({ preventScroll: true });
+  return control !== null;
 }
 
 // A new page opens at its top on its heading; Back, Forward and reload put the viewer where they were.
@@ -70,9 +85,19 @@ export function useFocusOnNavigate(keepClaimedFocus = false) {
 
   useLayoutEffect(() => {
     const claimed = keepClaimedFocus && document.activeElement !== null && document.activeElement !== document.body;
+    const tab = tabHere();
+    const kept = tab === undefined ? undefined : leftIn.get(tab);
     if (navigationType === "PUSH" && !sameView && !claimed) {
-      window.scrollTo({ top: 0, behavior: "instant" });
-      heading.current?.focus({ preventScroll: true });
+      // Arriving at a tab the viewer left opens it where they left it; any other page opens at its top on its heading.
+      if (kept === undefined) {
+        window.scrollTo({ top: 0, behavior: "instant" });
+        heading.current?.focus({ preventScroll: true });
+      } else {
+        queueMicrotask(() => {
+          if (restoreView(kept)) return;
+          heading.current?.focus({ preventScroll: true });
+        });
+      }
     }
     const saved = entryState()?.view;
     // After this commit: a long list reaches its full height in its own layout effect.

@@ -174,9 +174,9 @@ export function Shell({ children, mainRef }: ShellProps) {
           </span>
         )}
         <nav className="header__nav" aria-label={words["nav.main"]()}>
-          <MainLink to="/" name={words["nav.home"]()} current={currentTab === "home"} tabBar={tabBar} icon="home" currentIcon="home-fill" />
-          <MainLink to={browseAddress("films", viewer.preferences)} name={words["nav.films"]()} current={currentTab === "films"} tabBar={tabBar} icon="film" currentIcon="film-fill" />
-          <MainLink to={browseAddress("shows", viewer.preferences)} name={words["nav.shows"]()} current={currentTab === "shows"} tabBar={tabBar} icon="show" currentIcon="show-fill" />
+          <MainLink to="/" name={words["nav.home"]()} current={currentTab === "home"} tabBar={tabBar} icon="home" currentIcon="home-fill" focusKey="nav/home" />
+          <MainLink to={browseAddress("films", viewer.preferences)} name={words["nav.films"]()} current={currentTab === "films"} tabBar={tabBar} icon="film" currentIcon="film-fill" focusKey="nav/films" />
+          <MainLink to={browseAddress("shows", viewer.preferences)} name={words["nav.shows"]()} current={currentTab === "shows"} tabBar={tabBar} icon="show" currentIcon="show-fill" focusKey="nav/shows" />
         </nav>
         <div className="header__end">
           {/* Under 600 px the account is in Home's corner only. */}
