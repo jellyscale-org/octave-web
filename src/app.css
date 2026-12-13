@@ -347,17 +347,41 @@ a {
     column-gap: var(--sys-space-s);
   }
 
-  .header__brand {
-    inline-size: calc(var(--sys-size-avatar) * 2.6);
-    block-size: calc(var(--sys-size-avatar) * 0.8);
-  }
-
   .header__nav {
     gap: 0;
   }
 
   .nav__link {
     padding-inline: var(--sys-space-s);
+  }
+}
+
+/* Narrow: the wordmark goes, and the links, the search and the account share one row on one ground. Each part loses the
+   scrim it carried on its own, and the bar takes a single one strong enough for its words over any picture; the links
+   start on the page's leading edge. */
+@media (max-width: @breakpoint(ref.breakpoint.width.lead-stacked-max)) {
+  .header__brandwrap {
+    display: none;
+  }
+
+  .header__brandwrap::before,
+  .header__nav::before,
+  .header__account::before {
+    display: none;
+  }
+
+  .header--over-stage {
+    background: color-mix(in srgb, var(--sys-color-ground) 94%, transparent);
+  }
+
+  .header__nav {
+    flex: none;
+    margin-inline-start: calc(-1 * var(--sys-space-s));
+  }
+
+  /* The search field takes a row of its own: beside the links there is no width for it. */
+  .header__end:has(.header__search) {
+    flex: 1 1 100%;
   }
 }
 
@@ -520,6 +544,10 @@ a {
 
 .icon--add {
   --icon-source: url("../public/icons/add.svg");
+}
+
+.icon--article {
+  --icon-source: url("../public/icons/article.svg");
 }
 
 .icon--more {

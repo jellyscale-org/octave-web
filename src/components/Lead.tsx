@@ -7,6 +7,7 @@ import { onContinue } from "../data/home.ts";
 import { noteCard } from "../data/serverLists.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
+import { Icon } from "./Icons.tsx";
 import { playDetail, PlayButton } from "./PlayButton.tsx";
 import { StackedStage, Stage } from "./Stage.tsx";
 import { CardDescription } from "./TitleCard.tsx";
@@ -77,7 +78,16 @@ export function Lead({ title }: { title: DisplayTitle }) {
         focusKey="lead/resume"
         onClick={() => navigate(watchPath(title))}
       />
-      <Link className="card-choice" to={`/title/${title.id}`} onClick={() => noteCard(title)} data-focus-key="lead/details">{words["action.details"]()}</Link>
+      <Link
+        className="icon-button lead__details"
+        to={`/title/${title.id}`}
+        onClick={() => noteCard(title)}
+        data-focus-key="lead/details"
+        aria-label={words["action.details"]()}
+      >
+        <Icon name="article" />
+        <span className="lead__details-tip" aria-hidden="true">{words["action.details"]()}</span>
+      </Link>
     </>
   );
 

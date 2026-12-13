@@ -194,6 +194,8 @@
 
 /* ---------- The account button and the line under the header ---------- */
 
+/* The control tone draws its disc; an edge would read as focus, so only the keyboard's ring and the dashed mark of hidden
+   history draw one. */
 .account {
   position: relative;
   display: inline-grid;
@@ -202,7 +204,7 @@
   block-size: var(--sys-size-control);
   flex: none;
   padding: 0;
-  border: var(--ref-border-rule) solid var(--sys-color-surface-control);
+  border: var(--ref-border-rule) solid transparent;
   color: var(--sys-color-text-primary);
   font-family: var(--sys-type-label-font-family);
   font-weight: var(--sys-type-label-font-weight);
