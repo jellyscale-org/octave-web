@@ -42,12 +42,14 @@ function useClearOfTitle(panel: RefObject<HTMLElement | null>, active: boolean):
   const [raise, setRaise] = useState<number>();
   useLayoutEffect(() => {
     const menu = panel.current;
-    const names = menu?.closest(".player-panel")?.querySelector<HTMLElement>(".player-panel__names");
+    const bar = menu?.closest<HTMLElement>(".player-panel");
     const foot = menu?.closest<HTMLElement>(".player-panel__foot");
-    if (!menu || !names || !foot || !active) return setRaise(undefined);
-    // Measured, not worked out: how far above the menu's anchor the title row starts, which a short window's
-    // compressed bar changes.
+    if (!menu || !bar || !foot || !active) return setRaise(undefined);
+    // Measured, not worked out: how far above the menu's anchor the title row starts. The row is looked up each
+    // time, because a short screen moves it out of the bar into the top band, and the bar's size changes with it.
     const place = () => {
+      const names = bar.querySelector<HTMLElement>(".player-panel__names");
+      if (!names) return setRaise(undefined);
       const box = menu.getBoundingClientRect();
       const crowded = [...names.children].some((line) => {
         const words = line.getBoundingClientRect();
@@ -57,7 +59,7 @@ function useClearOfTitle(panel: RefObject<HTMLElement | null>, active: boolean):
     };
     place();
     const observer = new ResizeObserver(place);
-    observer.observe(names);
+    observer.observe(bar);
     observer.observe(foot);
     return () => observer.disconnect();
   }, [panel, active]);

@@ -814,8 +814,8 @@ test.describe("on a touch screen", () => {
     });
   }
 
-  // 422×195 is a phone held sideways at 200% zoom, where the row wraps.
-  for (const size of [{ width: 844, height: 390 }, { width: 390, height: 844 }, { width: 422, height: 195 }]) {
+  // 422×195 is a phone held sideways at 200% zoom, where the row wraps; 640×320 is the shortest window with whole targets.
+  for (const size of [{ width: 844, height: 390 }, { width: 390, height: 844 }, { width: 640, height: 320 }, { width: 422, height: 195 }]) {
     test(`at ${size.width}×${size.height} no control covers another and each takes its corners`, async ({ page }) => {
       await page.setViewportSize(size);
       await page.goto(film);
