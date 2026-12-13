@@ -450,7 +450,7 @@ for (const size of [{ width: 390, height: 844 }]) {
       expect(focused.inside, focused.name).toBe(true);
     }
     expect(reached).toEqual(expect.arrayContaining([
-      "Home", "Films", "Shows", "Search", "Account: Robin",
+      "Home", "Films", "Shows", "Search", "Account",
       expect.stringMatching(/^Play Glasshouse,\s?1 h 43 min, ends at /), "Details",
       "Scroll Recently added back", last,
     ]));
@@ -466,7 +466,7 @@ for (const width of [320, 640]) {
     await screenReady(page, "Home");
     const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(pageOverflow).toBeLessThanOrEqual(0);
-    await expect(page.getByRole("button", { name: "Account: Robin" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Account" })).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole("button", { name: "Play Glasshouse" })).toBeInViewport({ ratio: 1 });
   });
 }
@@ -476,7 +476,7 @@ test("the account button takes no ring until the keyboard reaches it", async ({ 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(appAddress);
   await screenReady(page, "Home");
-  const account = page.getByRole("button", { name: "Account: Robin" });
+  const account = page.getByRole("button", { name: "Account" });
   const atRest = await account.evaluate((element) => {
     const style = getComputedStyle(element);
     return { borderColor: style.borderColor, outlineStyle: style.outlineStyle, boxShadow: style.boxShadow };

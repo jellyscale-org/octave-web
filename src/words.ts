@@ -326,6 +326,7 @@ export const words = {
   "signIn.retryIn": ({ wait }: { wait: string | number }) => `Trying again in ${wait}.`,
   "signIn.approveAtRefused": () => `This server’s approval page doesn’t use a secure connection, so Octave won’t show it. Ask whoever runs the server to fix it.`,
   "account.signedInTo": ({ accountName, serverName }: { accountName: string | number; serverName: string | number }) => `Signed in to ${serverName} as ${accountName}`,
+  "account.signedInAddress": ({ address }: { address: string | number }) => `Signed in to ${address}`,
   "account.signedInUnnamed": ({ accountName }: { accountName: string | number }) => `Signed in as ${accountName}`,
   "account.signOutTitle": ({ serverName }: { serverName: string | number }) => `Sign out of ${serverName}?`,
   "account.signOutTitleUnnamed": () => `Sign out?`,

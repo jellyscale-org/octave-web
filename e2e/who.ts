@@ -38,8 +38,14 @@ export async function choose(page: Page, name: string) {
 }
 
 export async function openAccountMenu(page: Page) {
-  await page.getByRole("button", { name: /^Account: / }).click();
-  return page.getByRole("menu", { name: /^Account: / });
+  await page.getByRole("button", { name: "Account", exact: true }).click();
+  return page.getByRole("menu", { name: "Account", exact: true });
+}
+
+// Watching with others is chosen on the question, from a name's Options: the account menu no longer offers it.
+export async function watchWithOthersFromQuestion(page: Page, name: string) {
+  await page.getByRole("button", { name: `Options for ${name}` }).click();
+  await page.getByRole("menuitem", { name: /^Watch with others/ }).click();
 }
 
 // The tab put away: another tab chosen, or the window minimized.

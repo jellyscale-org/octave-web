@@ -260,13 +260,16 @@ test("a title kept for one viewer never shows at once once who is watching chang
   await expect(heading).toBeFocused();
   // Under 600 px the account is in Home's corner.
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }).click();
-  await page.getByRole("button", { name: /^Account/ }).click();
+  // Watching with others is chosen on the question, reached by asking each time in Settings.
+  await page.goto(`${fakeServerAddress}#/settings/account`);
+  await page.getByRole("radio", { name: "Ask each time" }).click();
+  await page.getByRole("button", { name: "Options for this account" }).click();
   await page.getByRole("menuitem", { name: /^Watch with others/ }).click();
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Films" }).click();
 
   const release = await holdTitles(page);
   await page.getByRole("link", { name: "12 Rooms, 2004, no picture", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveText("Loading…");
+  await expect(page.getByRole("status").filter({ hasText: "Loading…" })).toHaveText("Loading…");
   // Only what the card on screen shows comes at once; nothing of the details kept for the first viewer does.
   await expect(heading).toBeVisible();
   await expect(page.getByText("Film · 2004", { exact: true })).toBeVisible();

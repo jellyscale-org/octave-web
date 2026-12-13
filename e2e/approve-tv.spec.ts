@@ -545,17 +545,21 @@ test("this browser's sign-in ends at Approve: the fallback says the sign-in expi
   expect(trips(sent).at(-1)).toEqual({ approve: null, proveFor: code });
 });
 
-test("Approve a device from the account menu: an empty field, then Continue goes straight to the sign-in page", async ({ page, request }) => {
+test("Approve a device by typing its code: an empty field, then Continue goes straight to the sign-in page", async ({ page, request }) => {
   const sent = recordRequests(page);
   await seedSignIn(page, request);
   const code = await waitingTv(request, { name: null });
   await page.goto(`${fakeServerAddress}tv#code=${await waitingTv(request)}`);
   await declineButton(page).click();
 
+  // The approval page itself, as the TV's link opens it: no account-menu entry remains. A new approval
+  // forgets the earlier code and outcome, as the menu's Approve a device used to.
   await page.goto(fakeServerAddress);
-  await screenReady(page, "Home");
-  await page.getByRole("button", { name: "Account", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Approve a device" }).click();
+  await page.evaluate(() => {
+    sessionStorage.removeItem("octave.web.sign-in.tv-code");
+    sessionStorage.removeItem("octave.web.sign-in.tv-outcome");
+  });
+  await page.goto(`${fakeServerAddress}tv`);
   await expect(heading(page, "Approve a device")).toBeVisible();
   await expect(codeField(page)).toBeFocused();
   await expect(page.getByText("Type the code your device shows. You’ll see which device it is before anything is approved.")).toBeVisible();

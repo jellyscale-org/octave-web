@@ -76,7 +76,7 @@ for (const width of [320, 390, 720]) {
     // Under 600 px the account is in Home's corner only, and the tabs float at the window's foot.
     const lastOfBar = width < 600
       ? page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Search" })
-      : page.getByRole("button", { name: "Account: Robin" });
+      : page.getByRole("button", { name: "Account" });
     await expect(lastOfBar).toBeInViewport({ ratio: 1 });
     if (width > 700) {
       const index = page.getByRole("navigation", { name: "Letters" });

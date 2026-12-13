@@ -40,7 +40,7 @@ test("Settings' Who's watching? has no serious accessibility finding", async ({ 
   await page.goto(appAddress);
   await choose(page, "Robin");
   await screenReady(page, "Home");
-  await page.getByRole("button", { name: "Account: Robin" }).click();
+  await page.getByRole("button", { name: "Account" }).click();
   await page.getByRole("menuitem", { name: /^Settings/ }).click();
   await page.getByRole("link", { name: "Account", exact: true }).click();
   await expect(page.getByRole("radio", { name: "Ask each time" })).toBeVisible();
@@ -81,25 +81,36 @@ for (const size of [
     await page.keyboard.press("Enter");
     await screenReady(page, "Home");
     await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeFocused();
-    const account = page.getByRole("button", { name: "Account: Robin, watching with others" });
+    const account = page.getByRole("button", { name: "Account, watching with others" });
     await account.focus();
     await expectWhollyInView(account);
-    const line = page.getByRole("button", { name: /^Watching with others as/ });
+    const line = page.getByRole("button", { name: /^Watching with others\./ });
     await expectWhollyInView(line);
 
     await page.keyboard.press("Enter");
-    const menu = page.getByRole("menu", { name: "Account: Robin" });
-    for (const entry of await menu.getByRole("menuitem").all()) {
-      await entry.focus();
-      await expectWhollyInView(entry);
+    if (size.width < 600) {
+      const sheet = page.getByRole("dialog", { name: "Account", exact: true });
+      await expect(sheet).toBeVisible();
+      await expect(sheet.getByRole("button", { name: "Close" })).toBeVisible();
+      await expect(sheet.getByText(/Signed in to /)).toBeVisible();
+      for (const entry of await sheet.getByRole("button").all()) {
+        await entry.focus();
+        await expectWhollyInView(entry);
+      }
+    } else {
+      const menu = page.getByRole("menu", { name: "Account" });
+      for (const entry of await menu.getByRole("menuitem").all()) {
+        await entry.focus();
+        await expectWhollyInView(entry);
+      }
+      await page.keyboard.press("Home");
+      await expect(menu.getByRole("menuitem", { name: /^Settings/ })).toBeFocused();
+      await page.keyboard.press("ArrowDown");
+      await expect(menu.getByRole("menuitem", { name: /^Use another server/ })).toBeFocused();
     }
-    await page.keyboard.press("Home");
-    await expect(menu.getByRole("menuitem", { name: /^Switch profile/ })).toBeFocused();
-    await page.keyboard.press("ArrowDown");
-    await expect(menu.getByRole("menuitem", { name: /^Stop watching with others/ })).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("button", { name: "Account: Robin" })).toBeFocused();
-    await expect(line).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Account, watching with others" })).toBeFocused();
+    await expect(line).toBeVisible();
     expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
   });
 }
@@ -121,8 +132,8 @@ test("without hover, every control for who's watching is at least 48 px", async 
   for (const entry of await page.getByRole("menuitem").all()) await measure(entry, "menu item");
   await page.getByRole("menuitem").first().tap();
   await screenReady(page, "Home");
-  await measure(page.getByRole("button", { name: /^Account: Robin/ }), "account");
-  await measure(page.getByRole("button", { name: /^Watching with others as/ }), "line");
+  await measure(page.getByRole("button", { name: /^Account/ }), "account");
+  await measure(page.getByRole("button", { name: /^Watching with others\./ }), "line");
   expect(sizes.filter(({ width, height }) => width < 48 || height < 48)).toEqual([]);
   await context.close();
 });

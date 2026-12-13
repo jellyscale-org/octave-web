@@ -1,16 +1,13 @@
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
+import { breakpoints } from "../breakpoints.generated.ts";
 import type { Profile } from "../data/people.ts";
-import { personWords } from "../data/personWords.ts";
-import { useViewer } from "../data/viewer.tsx";
-import { askEachTime, goStraight, historyOf, setShown, switchProfile, useWho, type WhoState } from "../data/who.ts";
-import { approvalRoute } from "../signIn/arrival.ts";
-import { signOut, useSession } from "../signIn/session.ts";
-import { forgetApproval } from "../signIn/tvApproval.ts";
+import { historyOf, useWho } from "../data/who.ts";
+import { signOut } from "../signIn/session.ts";
 import { words } from "../words.ts";
-import { GoStraightConfirm } from "./GoStraightConfirm.tsx";
 import { SignOutConfirm } from "./SignOutConfirm.tsx";
+import { Sheet } from "./Sheet.tsx";
 import { Icon } from "./Icons.tsx";
 import type { MenuPoint } from "./menuPlacement.ts";
 import { pointBelow, ProfileMenu, type ProfileMenuItem } from "./ProfileMenu.tsx";
@@ -37,33 +34,31 @@ export function keepInPlace(change: () => void) {
 }
 
 interface Actions {
-  hide: () => void;
-  show: () => void;
   settings: () => void;
-  approveTv: () => void;
-  confirmGoingStraight: () => void;
-  askEachTime: () => void;
-  // Only a browser signed in through the server can sign out; a sample build's people can't.
-  confirmSignOut: (() => void) | null;
+  changeServer: () => void;
+  confirmSignOut: () => void;
 }
 
-// The account menu's items, in the order that keeps one press from ever showing history.
-function accountItems(who: WhoState, person: Profile, actions: Actions): ProfileMenuItem[] {
-  const said = personWords(person);
-  const hidden = historyOf(who) === null;
-  const hide = { id: "with-others", label: words["who.withOthers"](), help: said.withOthersHere, onSelect: actions.hide };
-  const show = { id: "stop-with-others", label: words["who.stopWithOthers"](), help: said.stopWithOthersHelp, onSelect: actions.show };
-  const switching = { id: "switch", label: words["who.switchProfile"](), onSelect: switchProfile };
-  const settings = { id: "settings", label: words["nav.settings"](), onSelect: actions.settings };
-  const asking = { id: "ask-each-time", label: words["who.askEachTime"](), onSelect: actions.askEachTime };
-  const straight = { id: "go-straight", label: `${said.goStraight}…`, help: said.goStraightHelp, onSelect: actions.confirmGoingStraight };
-  const approving = { id: "approve-tv", label: words["action.approveTv"](), onSelect: actions.approveTv };
+// The account menu's items: the address above them, Settings, then set apart Use another server and Sign out.
+function accountItems(actions: Actions): ProfileMenuItem[] {
+  return [
+    { id: "settings", label: words["nav.settings"](), onSelect: actions.settings },
+    { id: "change-server", label: words["action.changeServer"](), separated: true, onSelect: actions.changeServer },
+    { id: "sign-out", label: words["action.signOut"](), onSelect: actions.confirmSignOut },
+  ];
+}
 
-  const signingOut = actions.confirmSignOut ? [{ id: "sign-out", label: words["action.signOut"](), onSelect: actions.confirmSignOut }] : [];
-  if (who.straight) return [...(hidden ? [settings, show, asking] : [hide, settings, asking]), approving, ...signingOut];
-  const items = hidden ? [switching, show, settings] : [hide, switching, settings];
-  if (who.people.length === 1) items.push(straight);
-  return [...items, approving, ...signingOut];
+const sheetQuery = `(max-width: ${breakpoints["ref.breakpoint.width.menu-sheet-max"]})`;
+
+function subscribeSheet(change: () => void): () => void {
+  const query = window.matchMedia(sheetQuery);
+  query.addEventListener("change", change);
+  return () => query.removeEventListener("change", change);
+}
+
+// Under 600 px the account menu is a bottom sheet, not a menu beside its button.
+function useAccountSheet(): boolean {
+  return useSyncExternalStore(subscribeSheet, () => window.matchMedia(sheetQuery).matches);
 }
 
 interface AccountMenuState {
@@ -83,14 +78,12 @@ export interface AccountMenu {
 // Nobody is signed in until sign-in is built, except in a sample build: then there is no account menu.
 export function useAccountMenu(person: Profile | null): AccountMenu | null {
   const who = useWho();
-  const viewer = useViewer();
   const navigate = useNavigate();
+  const asSheet = useAccountSheet();
   const button = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const [menu, setMenu] = useState<AccountMenuState | null>(null);
-  const [confirming, setConfirming] = useState(false);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
-  const canSignOut = useSession().status === "signed-in";
   const hidden = historyOf(who) === null;
 
   // Back to what opened the menu, or to the account button when the line it was opened from has gone, or to the page
@@ -115,72 +108,58 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
   }
 
   const actions: Actions = {
-    hide: () => {
-      let kept = true;
-      keepInPlace(() => {
-        setMenu(null);
-        kept = setShown(false);
-      });
-      returnFocus();
-      if (!kept) viewer.notify(words["toast.askingEachTime"]());
-    },
-    show: () => {
-      keepInPlace(() => {
-        setMenu(null);
-        setShown(true);
-      });
-      returnFocus();
-    },
     settings: () => {
       setMenu(null);
       navigate("/settings");
     },
-    // Always a new approval: an empty code field, never an earlier code or outcome.
-    approveTv: () => {
+    // Signing in to another server starts by signing this one out; the sign-in page is this server's own.
+    changeServer: () => {
       setMenu(null);
-      forgetApproval();
-      navigate(approvalRoute);
+      void signOut();
     },
-    confirmGoingStraight: () => {
+    confirmSignOut: () => {
       setMenu(null);
-      setConfirming(true);
+      setConfirmingSignOut(true);
     },
-    askEachTime: () => {
-      setMenu(null);
-      if (!askEachTime()) viewer.notify(`${words["reason.octave.octave-failed.title"]()} ${words["reason.octave.octave-failed.body"]()}`);
-      else viewer.notify(words["toast.askingEachTime"]());
-    },
-    confirmSignOut: canSignOut
-      ? () => {
-        setMenu(null);
-        setConfirmingSignOut(true);
-      }
-      : null,
   };
 
-  function finishGoingStraight(confirmed: boolean) {
-    setConfirming(false);
-    returnFocus();
-    if (!confirmed || !person) return;
-    if (goStraight(person.id)) viewer.notify(personWords(person).toastGoingStraight);
-    else viewer.notify(`${words["reason.octave.octave-failed.title"]()} ${words["reason.octave.octave-failed.body"]()}`);
-  }
-
   if (!person) return null;
+  const address = words["account.signedInAddress"]({ address: window.location.host });
+  const items = accountItems(actions);
   const layer = (
     <>
-      {menu && (
+      {menu && asSheet && (
+        <Sheet title={words["nav.account"]()} place="bottom" onClose={close}>
+          {() => (
+            <>
+              <p className="account-sheet__detail"><bdi>{address}</bdi></p>
+              <ul className="account-sheet__list">
+                {items.map((item, index) => (
+                  <li key={item.id} className={item.separated ? "menu__separated" : undefined}>
+                    <button
+                      className="sheet-row account-sheet__row"
+                      type="button"
+                      data-autofocus={index === 0 ? "" : undefined}
+                      onClick={() => item.onSelect()}
+                    >
+                      {item.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </Sheet>
+      )}
+      {menu && !asSheet && (
         <ProfileMenu
-          name={personWords(person).account}
-          heading={personWords(person).name}
-          items={accountItems(who, person, actions)}
+          name={words["nav.account"]()}
+          detail={address}
+          items={items}
           point={menu.point}
           byPointer={menu.byPointer}
           onClose={close}
         />
-      )}
-      {confirming && (
-        <GoStraightConfirm person={person} onCancel={() => finishGoingStraight(false)} onConfirm={() => finishGoingStraight(true)} />
       )}
       {confirmingSignOut && (
         <SignOutConfirm
@@ -198,12 +177,11 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
   return { person, hidden, open: menu !== null, button, openFrom, layer };
 }
 
-// The account icon, never an initial: no account names are shown. While history is hidden, with a mark, and named so,
-// so the mode shows in two places.
+// The account icon, never an initial and never a name: the button is only ever Account. While history is hidden,
+// it carries a mark and says so, so the mode shows in two places.
 export function AccountButton({ account }: { account: AccountMenu }) {
-  const { person, hidden } = account;
-  const said = personWords(person);
-  const label = hidden ? said.accountWithOthers : said.account;
+  const { hidden } = account;
+  const label = hidden ? words["who.accountWithOthersThisAccount"]() : words["nav.account"]();
   return (
     <button
       className={hidden ? "header__account account account--hidden" : "header__account account"}
@@ -223,7 +201,7 @@ export function AccountButton({ account }: { account: AccountMenu }) {
 
 // In view while watching with others, read before the page, and a way to the account menu.
 export function WithOthersLine({ account }: { account: AccountMenu }) {
-  const line = personWords(account.person).withOthersLine;
+  const line = words["who.withOthersLineThisAccount"]();
   return (
     // Present while empty, so screen readers announce the line when it appears.
     <div className="with-others" aria-live="polite">

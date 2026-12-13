@@ -45,7 +45,7 @@ test("upright, the tab bar clears the home indicator and Home's account clears t
   await screenReady(page, "Home");
   const bar = await box(tabs(page));
   expect(bar.bottom).toBe(upright.size.height - upright.insets.bottom - 16);
-  const account = page.getByRole("button", { name: "Account: Robin" });
+  const account = page.getByRole("button", { name: "Account" });
   expect((await box(account)).top).toBe(upright.insets.top + 16);
   await expectInsideSafeArea(account, upright);
 
@@ -90,7 +90,7 @@ test("on its side, the top bar, Films and a title page keep clear of the notch",
   await page.goto(appAddress);
   await screenReady(page, "Home");
   await expectInsideSafeArea(page.getByRole("link", { name: "Octave" }), onItsSide);
-  await expectInsideSafeArea(page.getByRole("button", { name: "Account: Robin" }), onItsSide);
+  await expectInsideSafeArea(page.getByRole("button", { name: "Account" }), onItsSide);
 
   await tabs(page).getByRole("link", { name: "Films" }).click();
   await screenReady(page, "Films");

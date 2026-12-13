@@ -86,16 +86,16 @@ test("Tab reaches each tab after Skip to content, with a ring in view and nothin
   }
   // Home's own account button follows the tabs.
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Account: Robin" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Account" })).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("menu")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Account", exact: true })).toBeVisible();
 });
 
 test("under 600 px the account sits in Home's top corner only", async ({ page }) => {
   await page.setViewportSize(phone);
   await page.goto(appAddress);
   await screenReady(page, "Home");
-  const account = page.getByRole("button", { name: "Account: Robin" });
+  const account = page.getByRole("button", { name: "Account" });
   const corner = await box(account);
   expect(corner.y).toBeLessThan(40);
   expect(phone.width - (corner.x + corner.width)).toBeLessThan(40);
@@ -132,7 +132,7 @@ test("on a phone, Films' sort pill sits just above the tab bar and the grid's la
 test.describe("watching with others", () => {
   test.use({ storageState: emptyBrowser });
 
-  test("on a phone, ending it from the line off Home leaves focus on the page", async ({ page }) => {
+  test("on a phone, the line off Home opens the account sheet and closing it returns focus to the line", async ({ page }) => {
     await page.setViewportSize(phone);
     await page.goto(`${appAddress}?people=3`);
     await expect(question(page)).toBeFocused();
@@ -143,11 +143,14 @@ test.describe("watching with others", () => {
 
     await mainNavigation(page).getByRole("link", { name: "Films" }).click();
     await screenReady(page, "Films");
-    const line = page.getByRole("button", { name: /^Watching with others as/ });
+    const line = page.getByRole("button", { name: /^Watching with others\./ });
     await line.click();
-    await page.getByRole("menuitem", { name: /^Stop watching with others/ }).click();
-    await expect(line).toHaveCount(0);
-    await expect(page.getByRole("main")).toBeFocused();
+    const sheet = page.getByRole("dialog", { name: "Account", exact: true });
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole("button", { name: "Close" }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(line).toBeVisible();
+    await expect(line).toBeFocused();
   });
 });
 
