@@ -72,7 +72,7 @@
       "shown": "start",
       "title": "{repeated, select, yes {{serverNamed, select, yes {{serverName} is still busy.} other {The server is still busy.}}} other {{kind, select, show {This episode can’t start yet.} episode {This episode can’t start yet.} other {This film can’t start yet.}}}}",
       "body": "{repeated, select, yes {Try again in a few minutes.} other {{serverNamed, select, yes {{serverName} is busy right now.} other {The server is busy right now.}} {hasWait, select, yes {Octave will try again in {wait}.} other {Try again in a moment.}}{resuming, select, yes { You’ll start where you left off, at {resumeAt}.} other {}}}}",
-      "actions": [{"key": "action.tryNow", "role": "primary", "does": "Asks again at once."}, {"key": "action.backToDetails", "role": "secondary", "does": "Returns to the title’s page and stops counting."}],
+      "actions": [{"key": "action.tryNow", "role": "primary", "does": "Asks again at once."}, {"key": "action.backToTitle", "role": "secondary", "does": "Returns to the title’s page and stops counting."}],
       "behavior": ["With a retry time, a countdown runs and Octave asks again when it ends, at most three times; the page announces the countdown when it starts and at 10 seconds, never every second.", "After the third refusal in a row the countdown stops and the ‘still busy’ words show; Try again stays.", "Without a retry time there is no countdown.", "The viewer’s place is never lost."]
     },
     "nothing-to-play": {
@@ -89,7 +89,7 @@
       "shown": "inline",
       "title": "{serverNamed, select, yes {Something went wrong on {serverName}.} other {Something went wrong on the server.}}",
       "body": "Try again in a moment.{repeated, select, yes {{serverNamed, select, yes { If it keeps happening, tell whoever runs {serverName}.} other { If it keeps happening, tell whoever runs the server.}}} other {}}",
-      "actions": [{"key": "action.tryAgain", "role": "primary", "does": "Asks again."}],
+      "actions": [{"key": "action.tryAgain", "role": "primary", "does": "Asks again."}, {"key": "action.backToTitle", "role": "secondary", "does": "On the player’s start screen, returns to the title’s page."}],
       "behavior": ["Shown where the failure happened: as a screen, inline, or as a start screen before playback.", "Playback keeps its place; a setting goes back to its saved value."]
     },
     "account-off": {
@@ -331,7 +331,7 @@
       "shown": "start",
       "title": "{kind, select, show {This device couldn’t play this episode.} episode {This device couldn’t play this episode.} other {This device couldn’t play this film.}}",
       "body": "Try again, or choose something else.",
-      "actions": [{"key": "action.tryAgain", "role": "primary", "does": "Starts the playback again."}, {"key": "action.backToDetails", "role": "secondary", "does": "Returns to the title’s page."}],
+      "actions": [{"key": "action.tryAgain", "role": "primary", "does": "Starts the playback again."}, {"key": "action.backToTitle", "role": "secondary", "does": "Returns to the title’s page."}],
       "behavior": ["The player’s own error goes to the diagnostics."]
     },
     "octave-failed": {

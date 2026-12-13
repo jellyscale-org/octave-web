@@ -54,7 +54,10 @@ export function ErrorLine({ line, children, className, messageRef, saying, ...re
 
 interface WholeScreenErrorProps {
   title: string;
-  body: string;
+  // Where what failed sits, in a small line above the heading, such as an episode's show and place.
+  context?: string;
+  // What may be wrong or what Octave does next, where the heading alone doesn't say it.
+  body?: string;
   // The heading, where the screen moves focus to it.
   headingRef?: Ref<HTMLHeadingElement>;
   // The ways forward, the first of them the primary.
@@ -63,13 +66,14 @@ interface WholeScreenErrorProps {
 
 // Nothing on the screen can work: the alert icon, what happened, what may be wrong or what Octave does next, then the
 // ways forward. Its words are read out as it appears.
-export function WholeScreenError({ title, body, headingRef, children }: WholeScreenErrorProps) {
+export function WholeScreenError({ title, context, body, headingRef, children }: WholeScreenErrorProps) {
   return (
     <>
       <div className="sign-in__error" role="alert">
         <span className="sign-in__alert"><Icon name="alert" /></span>
+        {context && <p className="sign-in__context">{context}</p>}
         <h1 className="page-heading" tabIndex={headingRef ? -1 : undefined} ref={headingRef}>{title}</h1>
-        <p className="sign-in__address">{body}</p>
+        {body && <p className="sign-in__address">{body}</p>}
       </div>
       <div className="sign-in__actions">{children}</div>
     </>
