@@ -79,7 +79,8 @@
 .player-tracks__note {
   position: sticky;
   inset-block-end: calc(var(--menu-foot) * -1);
-  margin-block-end: calc(var(--menu-foot) * -1);
+  /* Room above it for the focus ring of the last row. */
+  margin-block: calc(var(--sys-focus-ring-width) + var(--sys-focus-ring-offset)) calc(var(--menu-foot) * -1);
   background: var(--sys-color-surface-raised);
   padding: var(--ref-space-6) var(--ref-space-12) calc(var(--ref-space-6) + var(--menu-foot));
   color: var(--sys-color-player-text-secondary);

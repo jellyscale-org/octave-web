@@ -77,7 +77,9 @@ function captionLine(menu: HTMLElement, player: HTMLElement): number {
   const box = menu.getBoundingClientRect();
   const band = player.querySelector(".player-top--short");
   if (!band) return box.top;
+  // Read in pixels where the browser registers it (short.css); unread, the captions stay above the menu as before.
   const room = parseFloat(getComputedStyle(player).getPropertyValue("--caption-room"));
+  if (!Number.isFinite(room)) return box.top;
   const kept = box.top - band.getBoundingClientRect().bottom >= room - 1;
   return kept ? box.top : box.bottom;
 }
