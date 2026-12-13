@@ -101,6 +101,11 @@ function PersonPlate({ person, menuOpen, onChoose, onMenu }: PlateProps) {
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         onClick={() => onMenu(pointBelow(options.current), false, options.current)}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown") return;
+          event.preventDefault();
+          onMenu(pointBelow(options.current), false, options.current);
+        }}
       >
         <Icon name="more" />
       </button>

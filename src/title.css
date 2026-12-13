@@ -279,7 +279,6 @@
   line-height: var(--sys-type-meta-line-height);
 }
 
-.menu__item:focus-visible .menu__detail,
 .menu__item:hover .menu__detail {
   color: inherit;
 }

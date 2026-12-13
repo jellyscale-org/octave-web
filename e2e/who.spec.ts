@@ -194,6 +194,13 @@ test("a name's menu opens from Options, right-click and the menu key, and openin
   await page.keyboard.press("Escape");
   await expect(options).toBeFocused();
 
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitem").nth(1)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(options).toBeFocused();
+
   await name.click({ button: "right" });
   await expect(menu).toBeVisible();
   await question(page).click();

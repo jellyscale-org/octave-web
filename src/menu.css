@@ -58,11 +58,15 @@
   cursor: pointer;
 }
 
-.menu__item:focus-visible,
 .menu__item:hover {
   background: var(--sys-color-focus-fill);
   color: var(--sys-color-text-on-focus);
-  outline-color: var(--sys-color-text-primary);
+}
+
+/* Keyboard focus takes the rose ring alone: no fill, and the row's words stay as they were. */
+.menu__item:focus-visible {
+  background: transparent;
+  color: inherit;
 }
 
 /* One group under another, as Subtitles and audio holds Audio, Subtitles and Version. */

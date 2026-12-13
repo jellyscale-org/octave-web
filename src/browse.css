@@ -412,8 +412,8 @@
   color: var(--sys-color-text-accent);
 }
 
-/* On the focus fill the accent check would vanish; the ink on focus keeps it readable. */
-.menu__item--choice[aria-checked="true"]:is(:focus-visible, :hover)::after {
+/* On the hover fill the accent check would vanish; the ink on focus keeps it readable. */
+.menu__item--choice[aria-checked="true"]:hover::after {
   color: var(--sys-color-text-on-focus);
 }
 
