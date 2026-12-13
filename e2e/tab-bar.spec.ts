@@ -45,7 +45,7 @@ test("under 600 px the tab bar takes the top bar's place, and at 600 px the top 
   await expect(tabs.getByRole("link")).toHaveText(["Home", "Films", "Shows"]);
   await expect(tabs.getByRole("link", { name: "Films" })).toBeFocused();
   expect((await box(tabs)).y).toBeLessThan(64);
-  await expect(page.getByRole("link", { name: "Search" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Search", exact: true })).toHaveCount(0);
 });
 
 test("the tab bar marks the page the viewer is on, a title page under its kind", async ({ page }) => {

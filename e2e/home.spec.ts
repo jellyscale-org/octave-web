@@ -573,18 +573,15 @@ test("the top bar keeps one row from 600 px to 1440 px on Home, Films and Shows"
         };
         const header = document.querySelector(".header");
         const nav = document.querySelector(".header__nav");
-        const search = document.querySelector(".header__search-link");
         const account = document.querySelector(".header__account");
         return {
           height: header?.getBoundingClientRect().height ?? 0,
           navHeight: nav?.getBoundingClientRect().height ?? 0,
           navMiddle: middleOf(nav),
-          searchMiddle: middleOf(search),
           accountMiddle: middleOf(account),
-          searchWidth: search?.getBoundingClientRect().width ?? 0,
           brandWidth: document.querySelector(".header__brandwrap")?.getBoundingClientRect().width ?? 0,
           // One ground: no part carries a box of its own, nor the bar a picture behind it.
-          scrims: [".header__brandwrap", ".header__nav", ".header__search-link", ".header__account"]
+          scrims: [".header__brandwrap", ".header__nav", ".header__account"]
             .map((selector) => getComputedStyle(document.querySelector(selector) as Element, "::before").content),
           barImage: header === null ? "none" : getComputedStyle(header).backgroundImage,
           overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -594,12 +591,9 @@ test("the top bar keeps one row from 600 px to 1440 px on Home, Films and Shows"
       expect(bar.overflow, where).toBeLessThanOrEqual(0);
       expect(bar.height, where).toBeLessThanOrEqual(64);
       expect(bar.navHeight, where).toBeLessThanOrEqual(48);
-      expect(bar.navMiddle, where).toBe(bar.searchMiddle);
       expect(bar.navMiddle, where).toBe(bar.accountMiddle);
-      // A search button on every page, so search is one press away.
-      expect(Math.round(bar.searchWidth), where).toBe(44);
       expect(Math.round(bar.brandWidth), where).toBe(122);
-      expect(bar.scrims, where).toEqual(["none", "none", "none", "none"]);
+      expect(bar.scrims, where).toEqual(["none", "none", "none"]);
       expect(bar.barImage, where).toBe("none");
     }
   }
@@ -618,6 +612,7 @@ test("on a phone the search field heads the search screen", async ({ page }) => 
     if (!fieldBox || !headingBox) throw new Error("no field or heading to measure");
     await expect(field).toBeInViewport({ ratio: 1 });
     expect(fieldBox.y + fieldBox.height).toBeLessThanOrEqual(headingBox.y);
+    // No Search in the first release, so the bar carries no button to it.
     await expect(page.locator(".header__search-link")).toHaveCount(0);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
