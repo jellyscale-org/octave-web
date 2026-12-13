@@ -65,6 +65,16 @@ jobs:
           # This release's own code file loads, as JavaScript.
           asset="$(grep -o 'assets/index-[^"]*\.js' index.html)"
           curl -s -o /dev/null -w '%{http_code} %{content_type}' "http://127.0.0.1:8080/$asset" | grep -Eqx '200 text/javascript(; charset=utf-8)?'
+          # Code goes out compressed, with zstd where the browser takes it and gzip otherwise.
+          curl -s -o /dev/null -D zstd-headers.txt -H 'Accept-Encoding: gzip, br, zstd' "http://127.0.0.1:8080/$asset"
+          grep -qix 'Content-Encoding: zstd.' zstd-headers.txt
+          curl -s -o /dev/null -D gzip-headers.txt -H 'Accept-Encoding: gzip' "http://127.0.0.1:8080/$asset"
+          grep -qix 'Content-Encoding: gzip.' gzip-headers.txt
+          test "$(curl -s -o /dev/null -w '%{content_type}' http://127.0.0.1:8080/manifest.webmanifest)" = application/manifest+json
+          # A range past the end answers 416 with each of Octave Web's headers once, none dropped.
+          test "$(curl -s -D range-headers.txt -o /dev/null -w '%{http_code}' -H 'Range: bytes=99999999-' "http://127.0.0.1:8080/$asset")" = 416
+          test "$(grep -ci '^Content-Security-Policy:' range-headers.txt)" = 1
+          test "$(grep -ci '^Cache-Control: no-cache' range-headers.txt)" = 1
           # Starting under a read-only root and answering all of that logs no error.
           test -z "$(docker logs octave-web 2>&1 | grep '"level":"error"')"
       - name: Check proxy mode passes /api on unchanged and logs no request
@@ -90,7 +100,7 @@ jobs:
             and .headers["x-forwarded-host"] == "octave.example" and .headers.via == "1.1 ingress"' forwarded.json
           if grep -qi '^Via:' reply-headers.txt; then exit 1; fi
           test -z "$(docker logs octave-web-proxy 2>&1 | grep '"level":"error"')"
-      - name: Check a bad JELLYSCALE_ADDRESS answers /api with 502 and logs why, without the request
+      - name: Check a bad JELLYSCALE_ADDRESS answers /api with 502 and logs why, without the request, and an empty one 404
         if: github.event_name == 'pull_request'
         run: |
           docker run -d --name octave-web-bad --read-only --user 10001:10001 \
@@ -100,6 +110,11 @@ jobs:
             'http://127.0.0.1:8082/api/v1/me?token=query-value')" = 502
           docker logs octave-web-bad 2>&1 | grep '"level":"error"' | grep -q 'JELLYSCALE_ADDRESS must be'
           if docker logs octave-web-bad 2>&1 | grep -E 'query-value|page-key-value'; then exit 1; fi
+          # An empty address is no address: /api answers 404.
+          docker run -d --name octave-web-empty --read-only --user 10001:10001 \
+            -e JELLYSCALE_ADDRESS= -p 127.0.0.1:8083:8080 octave-web-check
+          curl -sS --retry 10 --retry-all-errors --retry-delay 1 -o /dev/null http://127.0.0.1:8083/
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8083/api/v1/me)" = 404
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'push'
         with:
