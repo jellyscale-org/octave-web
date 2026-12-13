@@ -76,11 +76,14 @@ export function TracksMenu({ tracks, onSubtitles, onAudio, onClose }: {
 }) {
   const subtitles = [{ id: off, label: words["tracks.off"]() }, ...tracks.subtitles];
   // The full-height sheet opens on the subtitle in use (the first track marked, as Subtitles comes first); the menu
-  // and the narrow sheet open on the first row. Read once: a resize while open leaves focus where it is.
-  const [opensOnChosen] = useState(() => window.matchMedia(fullHeightQuery).matches);
-  // A row is marked unless Audio is the only list and no sound is marked yet.
-  const marked = tracks.subtitles.length > 0 || tracks.audioId !== undefined;
-  const initialFocus = opensOnChosen && marked ? "[role=menuitemradio][aria-checked=true]" : "[role=menuitemradio]";
+  // and the narrow sheet open on the first row. Read once: a resize or a track arriving while open leaves focus
+  // where it is.
+  const [initialFocus] = useState(() => {
+    // A row is marked unless Audio is the only list and no sound is marked yet.
+    const marked = tracks.subtitles.length > 0 || tracks.audioId !== undefined;
+    const fullHeight = window.matchMedia(fullHeightQuery).matches;
+    return fullHeight && marked ? "[role=menuitemradio][aria-checked=true]" : "[role=menuitemradio]";
+  });
   return (
     <Popover name="tracks" label={words["heading.subtitlesAndAudio"]()} onClose={onClose} initialFocus={initialFocus}>
       <div
