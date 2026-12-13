@@ -327,7 +327,8 @@ test("after signing out, a title opened before never shows from memory", async (
   // Under 600 px the account is in Home's corner.
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }).click();
   await page.getByRole("button", { name: /^Account/ }).click();
-  await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
+  // Under 600 px the menu is a sheet, so Sign out is a plain button in it.
+  await page.getByRole("dialog", { name: "Account", exact: true }).getByRole("button", { name: "Sign out", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Sign out", exact: true }).click();
   const rooms = page.getByRole("heading", { level: 1, name: "12 Rooms" });
   await expect(signInButton(page)).toBeVisible();
