@@ -8,7 +8,9 @@
 
 .approve__fact {
   display: grid;
-  gap: var(--sys-space-xs);
+  grid-template-columns: minmax(5rem, 0.3fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--sys-space-s);
 }
 
 .approve__fact dt,
@@ -30,6 +32,7 @@
 /* The code in the display weight, with the slashed zero only sign-in codes use; at large text it may break at its
    dash, never inside a half. */
 .approve__code {
+  margin: 0;
   color: var(--sys-color-text-display);
   font-family: var(--sys-type-numeral-font-family);
   font-size: var(--sys-type-numeral-font-size);
@@ -39,18 +42,29 @@
   font-feature-settings: "ss09";
 }
 
-.approve__name {
+.approve__value {
   color: var(--sys-color-text-primary);
-  font-family: var(--sys-type-label-font-family);
-  font-size: var(--sys-type-label-font-size);
-  font-weight: var(--sys-type-label-font-weight);
-  line-height: var(--sys-type-label-line-height);
+  font-family: var(--sys-type-note-font-family);
+  font-size: var(--sys-type-note-font-size);
+  line-height: var(--sys-type-note-line-height);
   overflow-wrap: anywhere;
-  /* At the interface's start whatever the name's own direction. */
+  /* At the interface's start whatever the value's own direction. */
   justify-self: start;
 }
 
-.approve__kind,
+.approve__match {
+  display: grid;
+  gap: var(--sys-space-xs);
+}
+
+.approve__code-label {
+  margin: 0;
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-note-font-family);
+  font-size: var(--sys-type-note-font-size);
+  line-height: var(--sys-type-note-line-height);
+}
+
 .approve__hint {
   color: var(--sys-color-text-secondary);
   font-family: var(--sys-type-note-font-family);
@@ -59,18 +73,16 @@
   overflow-wrap: anywhere;
 }
 
+/* One warning sentence with its alert icon, in the text tone, with no box around it. */
 .approve__warn {
-  padding: var(--sys-space-m);
-  border: var(--ref-border-rule) solid var(--sys-color-line-strong);
-  border-radius: var(--ref-radius-small);
-  color: var(--sys-color-text-primary);
+  margin: 0;
   font-family: var(--sys-type-note-font-family);
   font-size: var(--sys-type-note-font-size);
   line-height: var(--sys-type-note-line-height);
 }
 
-/* Decline at the start, Approve at the end, the same size side by side; when they can't fit, they wrap in that order,
-   each the full width, so the tab order never changes. */
+/* Decline beside Approve, each at the shared button's minimum width, in that order; when they can't fit side by
+   side they wrap in the same order, so the tab order never changes. */
 .approve__choices {
   display: flex;
   flex-wrap: wrap;
@@ -78,7 +90,7 @@
 }
 
 .approve__choices .button {
-  flex: 1 1 160px;
+  flex: 0 1 auto;
 }
 
 .approve__choices .button[aria-disabled="true"] {

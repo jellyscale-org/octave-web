@@ -35,14 +35,15 @@ function MessageBox({ message }: { message: Message }) {
   );
 }
 
-export function Page({ heading, viewKey, children }: { heading?: string; viewKey: string; children?: ReactNode }) {
+export function Page({ heading, viewKey, focusHeading = true, children }: { heading?: string; viewKey: string; focusHeading?: boolean; children?: ReactNode }) {
   const title = useRef<HTMLHeadingElement>(null);
 
-  // Each step and outcome is read as it appears: focus moves to its heading, so no single press answers.
+  // Each step and outcome is read as it appears: focus moves to its heading, so no single press answers. The
+  // confirmation is the exception: nothing is focused when it opens.
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
-    title.current?.focus({ preventScroll: true });
-  }, [viewKey]);
+    if (focusHeading) title.current?.focus({ preventScroll: true });
+  }, [viewKey, focusHeading]);
 
   return (
     <Frame>
@@ -199,28 +200,35 @@ interface QuestionProps {
 
 export function Question({ device, again, approving, offline, onApprove, onDecline }: QuestionProps) {
   const name = shortName(device.name);
+  const deviceValue = name !== null ? `${name}, ${kindOf(device.app)}` : kindOf(device.app);
   return (
-    <Page heading={words["approve.title"]()} viewKey="question">
-      <p className="sign-in__address" dir="ltr">{window.location.host}</p>
+    <Page heading={words["approve.title"]()} viewKey="question" focusHeading={false}>
       {again && <MessageBox message={notYet} />}
       <dl className="approve__facts">
         <div className="approve__fact">
-          <dt>{words["approve.code"]()}</dt>
-          <dd>
-            <span className="approve__code" aria-hidden="true">{device.code}</span>
-            <span className="visually-hidden">{spelled(device.code)}</span>
-          </dd>
+          <dt>{words["approve.device"]()}</dt>
+          <dd><bdi className="approve__value">{deviceValue}</bdi></dd>
         </div>
         <div className="approve__fact">
-          <dt>{words["approve.device"]()}</dt>
-          <dd>
-            {name !== null && <bdi className="approve__name">{name}</bdi>}
-            <span className="approve__kind">{kindOf(device.app)}</span>
-          </dd>
+          <dt>{words["approve.server"]()}</dt>
+          <dd className="approve__value" dir="ltr">{window.location.host}</dd>
+        </div>
+        <div className="approve__fact">
+          <dt>{words["approve.account"]()}</dt>
+          <dd className="approve__value">{words["approve.accountValue"]()}</dd>
         </div>
       </dl>
-      <p className="sign-in__hint">{words["approve.check"]()}</p>
-      <p className="approve__warn">{words["approve.warnThisAccount"]()}</p>
+      <div className="approve__match">
+        <p className="approve__code-label">{words["approve.codeToMatch"]()}</p>
+        <p className="approve__code">
+          <span aria-hidden="true">{device.code}</span>
+          <span className="visually-hidden">{spelled(device.code)}</span>
+        </p>
+      </div>
+      <p className="error-line__words approve__warn">
+        <Icon name="alert" />
+        <span>{words["approve.warnOnly"]()}</span>
+      </p>
       <PlainPageWarning />
       {offline && <MessageBox message={{ title: words["approve.offlineTitle"](), body: words["approve.offlineBody"]() }} />}
       {/* Decline first and quieter, Approve last and filled: the same size, and Decline is never out of reach. */}

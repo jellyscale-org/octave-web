@@ -10,7 +10,7 @@ import { watchPolicy } from "./violations.ts";
 test.use({ storageState: emptyBrowser });
 
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const approveQuestion = (page: Page) => page.getByRole("heading", { level: 1, name: "Approve a device?" });
+const approveQuestion = (page: Page) => page.getByRole("heading", { level: 1, name: "Approve this device?" });
 const approveButton = (page: Page) => page.getByRole("button", { name: "Approve", exact: true });
 const declineButton = (page: Page) => page.getByRole("button", { name: "Decline", exact: true });
 const codeField = (page: Page) => page.getByRole("textbox", { name: "Code on the device" });
@@ -20,7 +20,7 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name, exact: true });
 // What the device says it is keeps its own direction inside the sentence.
 const isolated = (name: string) => `⁨${name}⁩`;
-const warning = "Approving signs this device in as the account signed in here. If you can’t see this code on a device in front of you, or someone sent it to you, choose Decline.";
+const warning = "Only approve a device you’re holding or can see.";
 const signInNext = "You’ll sign in on the sign-in page, then come back here to see the device and approve it.";
 const signInNextSignedIn = "You’re signed in here, and approving a device asks you to sign in once more. You’ll sign in on the sign-in page, then come back here to see the device and approve it.";
 const notDoneThisAccount = "Nothing was signed in. To approve it, sign in on the sign-in page as the account signed in here. If this keeps happening, tell whoever runs the server.";
@@ -85,7 +85,9 @@ async function atQuestion(page: Page, request: APIRequestContext, name?: string 
   const seed = await seedSignIn(page, request);
   const code = await waitingTv(request, name === undefined ? {} : { name });
   await page.goto(`${fakeServerAddress}tv#code=${code}`);
-  await expect(approveQuestion(page)).toBeFocused();
+  await expect(approveQuestion(page)).toBeVisible();
+  // Nothing is focused when the confirmation opens.
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("BODY");
   return { seed, code };
 }
 
@@ -100,14 +102,17 @@ test("signed out, a device's link goes straight to the sign-in page, once, and A
   await expect(page.getByRole("heading", { name: "Sign-in service" })).toBeVisible();
   await page.getByRole("link", { name: "Continue" }).click();
 
-  await expect(approveQuestion(page)).toBeFocused();
+  await expect(approveQuestion(page)).toBeVisible();
   await expect(page).toHaveURL(`${fakeServerAddress}#/tv`);
   expect(trips(sent)).toEqual([{ approve: null, proveFor: code }]);
   await expect(page.getByText(code, { exact: true })).toBeVisible();
-  await expect(page.getByText("Shield TV", { exact: true })).toBeVisible();
-  await expect(page.getByText("Android TV", { exact: true })).toBeVisible();
-  await expect(page.getByText("Check that the device shows this code.")).toBeVisible();
+  await expect(page.getByText("Shield TV, Android TV", { exact: true })).toBeVisible();
+  await expect(page.getByText(new URL(fakeServerAddress).host, { exact: true })).toBeVisible();
+  await expect(page.getByText("The one signed in on this browser", { exact: true })).toBeVisible();
+  await expect(page.getByText("The TV should show this code:")).toBeVisible();
   await expect(page.getByText(warning)).toBeVisible();
+  // Nothing is focused when the confirmation opens; the first Tab reaches Decline.
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("BODY");
   await expect(deviceQuestion(page)).toHaveCount(0);
 
   // Decline first, then Approve; the same size, side by side.
@@ -182,7 +187,7 @@ test("a server that can't prove who approves in the sign-in: sign in, then once 
   expect(lookups(sent)).toEqual([]);
 
   await button(page, "Sign in").click();
-  await expect(approveQuestion(page)).toBeFocused();
+  await expect(approveQuestion(page)).toBeVisible();
   expect(trips(sent)).toEqual([{ approve: null, proveFor: null }, { approve: code, proveFor: null }]);
   await approveButton(page).click();
   await expect(heading(page, `${isolated("Shield TV")} is signed in`)).toBeVisible();
@@ -214,7 +219,7 @@ test("back from the sign-in page without signing in: the fallback, which never l
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Sign-in service" })).toBeVisible();
   await page.getByRole("link", { name: "Continue" }).click();
-  await expect(approveQuestion(page)).toBeFocused();
+  await expect(approveQuestion(page)).toBeVisible();
   expect(trips(sent)).toHaveLength(2);
 });
 
@@ -234,7 +239,7 @@ test("a link opened in a background tab leaves for the sign-in page only once it
   await page.waitForTimeout(500);
   expect(trips(sent)).toEqual([]);
   await page.evaluate(() => (window as unknown as { showTab: () => void }).showTab());
-  await expect(approveQuestion(page)).toBeFocused();
+  await expect(approveQuestion(page)).toBeVisible();
   expect(trips(sent)).toEqual([{ approve: null, proveFor: code }]);
 });
 
@@ -258,7 +263,7 @@ for (const { reason, title, body } of [
 
     await context.clearCookies({ name: "fake-outcome" });
     await button(page, "Sign in").click();
-    await expect(approveQuestion(page)).toBeFocused();
+    await expect(approveQuestion(page)).toBeVisible();
     await expect(page.getByText(code, { exact: true })).toBeVisible();
   });
 }
@@ -286,7 +291,7 @@ for (const { reason, lead, title, body, action } of [
 
     await context.clearCookies({ name: "fake-proof" });
     await button(page, action).click();
-    await expect(approveQuestion(page)).toBeFocused();
+    await expect(approveQuestion(page)).toBeVisible();
   });
 }
 
@@ -301,7 +306,7 @@ test("a proof that expired before Approve: Sign in again goes to the sign-in pag
 
   await context.clearCookies({ name: "fake-approve" });
   await button(page, "Sign in again").click();
-  await expect(approveQuestion(page)).toBeFocused();
+  await expect(approveQuestion(page)).toBeVisible();
   expect(trips(sent)).toEqual([{ approve: code, proveFor: null }, { approve: code, proveFor: null }]);
   await approveButton(page).click();
   await expect(heading(page, `${isolated("Shield TV")} is signed in`)).toBeVisible();
@@ -318,7 +323,7 @@ test("another person's proof: the device wasn't approved, and Sign in goes strai
   await expect(page.getByText(notDoneThisAccount)).toBeVisible();
   await context.clearCookies({ name: "fake-approve" });
   await button(page, "Sign in").click();
-  await expect(approveQuestion(page)).toBeFocused();
+  await expect(approveQuestion(page)).toBeVisible();
   expect(trips(sent)).toHaveLength(2);
   expect(await approvedBy(request, code)).toBeNull();
 });
@@ -343,7 +348,7 @@ test("too many codes at Approve: its own words, and Try again shows the question
   await expect(button(page, "Try again")).toBeVisible();
   await context.clearCookies({ name: "fake-approve" });
   await button(page, "Try again").click();
-  await expect(approveQuestion(page)).toBeFocused();
+  await expect(approveQuestion(page)).toBeVisible();
   await expect(page.getByText("Nothing was approved yet.")).toBeVisible();
   await approveButton(page).click();
   await expect(heading(page, `${isolated("Shield TV")} is signed in`)).toBeVisible();
@@ -357,7 +362,7 @@ test("the question restored from the back-forward cache looks the code up again 
   await expect(page.getByText("Nothing was approved yet.")).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
-  await expect(approveQuestion(page)).toBeFocused();
+  await expect(approveQuestion(page)).toBeVisible();
   await expect(page.getByText("Nothing was approved yet.")).toBeVisible();
   expect(lookups(sent)).toHaveLength(2);
   await approveButton(page).click();
@@ -457,7 +462,7 @@ test("no device waits for the code, at the lookup or at Approve: the field stays
   const code = await waitingTv(request);
   await codeField(page).fill(code);
   await page.keyboard.press("Enter");
-  await expect(approveQuestion(page)).toBeFocused();
+  await expect(approveQuestion(page)).toBeVisible();
 
   await request.post(`${fakeServerAddress}fake/tv/end?code=${code}`);
   await approveButton(page).click();
@@ -534,7 +539,7 @@ test("this browser's sign-in ends at Approve: the fallback says the sign-in expi
   await expect(page.getByText(signInNext)).toBeVisible();
   await expect(page.getByText("Shield TV")).toHaveCount(0);
   await button(page, "Sign in again").click();
-  await expect(approveQuestion(page)).toBeFocused();
+  await expect(approveQuestion(page)).toBeVisible();
   await expect(page.getByText(code, { exact: true })).toBeVisible();
   expect(trips(sent).at(-1)).toEqual({ approve: null, proveFor: code });
 });
@@ -571,7 +576,7 @@ test("Approve a device from the account menu: an empty field, then Continue goes
 
   await codeField(page).fill(code.toLowerCase().replace("-", " "));
   await button(page, "Continue").click();
-  await expect(approveQuestion(page)).toBeFocused();
+  await expect(approveQuestion(page)).toBeVisible();
   expect(trips(sent).at(-1)).toEqual({ approve: code, proveFor: null });
   // A device that gave no name is called by its kind.
   await expect(page.getByText("Android TV", { exact: true })).toBeVisible();
@@ -613,7 +618,7 @@ test("a second person in the tab sees nothing of the first's approval, before or
 
   // The second person signs in for the code: their own question, never the first person's Decline.
   await button(page, "Sign in again").click();
-  await expect(approveQuestion(page)).toBeFocused();
+  await expect(approveQuestion(page)).toBeVisible();
   expect(trips(sent).at(-1)).toEqual({ approve: null, proveFor: code });
   await page.reload();
   await expect(fallbackHeading(page)).toBeVisible();
@@ -668,7 +673,7 @@ test("the account off at Approve: Sign in signs this browser out, then signs in 
   await context.clearCookies({ name: "fake-approve" });
 
   await button(page, "Sign in").click();
-  await expect(approveQuestion(page)).toBeFocused();
+  await expect(approveQuestion(page)).toBeVisible();
   expect(sent.some((each) => each.method === "POST" && new URL(each.url).pathname === "/api/v1/sign-out")).toBe(true);
   expect(trips(sent).at(-1)).toEqual({ approve: null, proveFor: code });
   const stored = await page.evaluate(() => localStorage.getItem("octave.web.sign-in"));
@@ -680,7 +685,7 @@ test("the account off at Approve: Sign in signs this browser out, then signs in 
 
 test("the device's name is untrusted text: cleaned, isolated and shortened as a server's name is", async ({ page, request }) => {
   await atQuestion(page, request, "Your account is locked.‮ Call 555-0100 now");
-  await expect(page.getByText("Your account is locked. Call…", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your account is locked. Call…, Android TV", { exact: true })).toBeVisible();
   await expect(page.getByText("‮")).toHaveCount(0);
 });
 
@@ -702,19 +707,34 @@ test("a lookup the server refuses says why beneath the field, and resubmitting l
   });
   await button(page, "Continue").click();
   await expect(page.getByRole("status")).toBeFocused();
-  await expect(approveQuestion(page)).toBeFocused();
+  await expect(approveQuestion(page)).toBeVisible();
   // The held proof looked the same code up again: no second trip to the sign-in page.
   expect(trips(sent)).toHaveLength(1);
   expect(await approvedBy(request, code)).toBeNull();
 });
 
-test("the approval pages have no serious accessibility finding, and work by keyboard at phone width", async ({ page, request, context }) => {
+test("the approval confirmation has no serious accessibility finding and works by keyboard at 320, 390 and 1440", async ({ page, request, context }) => {
   await seedSignIn(page, request);
-  for (const size of [{ width: 320, height: 640 }]) {
+  for (const size of [{ width: 320, height: 640 }, { width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     const code = await waitingTv(request, { name: "Living room TV" });
     await page.setViewportSize(size);
     await page.goto(`${fakeServerAddress}tv#code=${code}`);
-    await expect(approveQuestion(page)).toBeFocused();
+    await expect(approveQuestion(page)).toBeVisible();
+    await expect(page.getByText("Living room TV, Android TV", { exact: true })).toBeVisible();
+    await expect(page.getByText(new URL(fakeServerAddress).host, { exact: true })).toBeVisible();
+    await expect(page.getByText("The one signed in on this browser", { exact: true })).toBeVisible();
+    await expect(page.getByText("The TV should show this code:")).toBeVisible();
+    await expect(page.getByText(warning)).toBeVisible();
+    // Nothing is focused when the confirmation opens.
+    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("BODY");
+    // The rows come first, then the code to match, then the warning, then the choices.
+    const [deviceRowBox, codeBox, warningBox] = [
+      await page.getByText("Living room TV, Android TV", { exact: true }).boundingBox(),
+      await page.getByText(code, { exact: true }).boundingBox(),
+      await page.getByText(warning).boundingBox(),
+    ];
+    expect(codeBox?.y).toBeGreaterThan(deviceRowBox?.y ?? 0);
+    expect(warningBox?.y).toBeGreaterThan(codeBox?.y ?? 0);
     const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
     expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
