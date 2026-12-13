@@ -73,6 +73,14 @@
   line-height: 1;
 }
 
+/* While a choice that didn't load is said at the foot, each list's heading stays at the top as its rows scroll, over
+   the menu's own padding there, so the viewer still sees which list is which. */
+.player-menu:has(.player-tracks__note:not(:empty)) .player-choices__heading {
+  position: sticky;
+  inset-block-start: calc(var(--sys-space-s) * -1);
+  background: var(--sys-color-surface-raised);
+}
+
 /* A choice that didn't load, said under the lists in the secondary tone, and kept in view at the foot while the
    lists scroll, across its width and down over its own padding there, so no row shows beside or under it; empty, it
    takes no room. */
@@ -207,6 +215,11 @@
 
   .player-choices__heading {
     padding: 0 0 var(--ref-space-6);
+  }
+
+  /* Stacked, the headings scroll with their lists. */
+  .player-menu:has(.player-tracks__note:not(:empty)) .player-choices__heading {
+    position: static;
   }
 
   .player-tracks__note {

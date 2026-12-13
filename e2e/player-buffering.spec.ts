@@ -118,34 +118,81 @@ for (const size of [{ width: 1280, height: 720 }, { width: 844, height: 390 }]) 
   });
 }
 
-// A phone held sideways at 200% zoom, where the bands leave the ring no room between them: the ring shows over
-// them, and the controls under it still take a press.
-test("at 422×195 the ring stays shown with the bands, and the timeline under it and Pause still work", async ({ page }) => {
-  test.setTimeout(45_000);
-  const size = { width: 422, height: 195 };
-  await page.setViewportSize(size);
-  const release = await holdSegment(page);
-  await page.goto(stream);
-  await startPlaying(page);
-  await page.mouse.move(size.width / 2, size.height / 3);
-  await expect(ring(page)).toBeVisible({ timeout: 20_000 });
+// Where the ring, the bands and the title are drawn on the page. The ring stands inside its soft disc, which keeps a
+// sixth of the ring's size on each side.
+async function places(page: Page) {
+  const box = async (selector: string) => {
+    const found = await page.locator(selector).boundingBox();
+    if (!found) throw new Error(`Nothing to measure for ${selector}`);
+    return { top: found.y, bottom: found.y + found.height, height: found.height };
+  };
+  const disc = await box(".buffering__ring");
+  const ring = { top: disc.top + disc.height / 8, bottom: disc.bottom - disc.height / 8, height: (disc.height * 3) / 4 };
+  return { ring, top: await box(".player-top"), title: await box(".player-top h1"), foot: await box(".player-panel") };
+}
 
-  await page.keyboard.press("Tab");
-  await expect(page.locator(".player-top").getByRole("link")).toBeFocused();
-  await expect(ring(page)).toBeVisible();
-  const timeline = page.getByRole("slider", { name: words["player.timeline"]() });
-  const track = await timeline.boundingBox();
-  const shown = await ring(page).locator(".buffering__ring").boundingBox();
-  if (!track || !shown) throw new Error("Nothing to measure");
-  // The press lands where the ring is drawn over the timeline.
-  expect(shown.x).toBeLessThan(size.width / 2);
-  expect(shown.x + shown.width).toBeGreaterThan(size.width / 2);
-  const before = Number(await timeline.inputValue());
-  await page.mouse.click(size.width / 2 + 20, track.y + track.height / 2);
-  await expect.poll(async () => Number(await timeline.inputValue())).not.toBe(before);
-  await page.getByRole("button", { name: words["action.pause"](), exact: true }).click();
-  await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
+// The least size the ring keeps under 320 px tall, and how far it stands from the bands, both within a rounding.
+const leastRing = 40 - 0.5;
+const clear = 8 - 0.5;
 
-  release();
-  await expect(ring(page)).toHaveCount(0, { timeout: 15_000 });
+// A phone held sideways at 200% zoom, on its touch screen, where the row of buttons is the phone's: no Mute or volume.
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true });
+  test.skip(({ browserName }) => browserName === "firefox", "Firefox switches no pointer media query for a touch screen, so its row keeps the mouse's Mute and volume");
+
+  // A phone held sideways at 200% zoom: the ring stands centered in the clear middle between the bands, 8 px or more
+  // from each, shrunk to fit, and stays put as the bands show and hide.
+  test("at 422×195 the ring stands between the bands, and stays put as they show and hide", async ({ page }) => {
+    test.setTimeout(45_000);
+    const size = { width: 422, height: 195 };
+    await page.setViewportSize(size);
+    const release = await holdSegment(page);
+    await page.goto(stream);
+    await startPlaying(page);
+    await page.mouse.move(size.width / 2, size.height / 3);
+    await expect(ring(page)).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator(".player__controls")).toBeHidden();
+    const hidden = await places(page);
+
+    await page.keyboard.press("Tab");
+    await expect(page.locator(".player-top").getByRole("link")).toBeFocused();
+    const shown = await places(page);
+    expect(shown.ring).toEqual(hidden.ring);
+    expect(shown.ring.height).toBeGreaterThanOrEqual(leastRing);
+    expect(shown.ring.top).toBeGreaterThanOrEqual(shown.top.bottom + clear);
+    expect(shown.ring.bottom).toBeLessThanOrEqual(shown.foot.top - clear);
+    expect(Math.abs((shown.ring.top + shown.ring.bottom) / 2 - (shown.top.bottom + shown.foot.top) / 2)).toBeLessThan(1);
+
+    release();
+    await expect(ring(page)).toHaveCount(0, { timeout: 15_000 });
+  });
+
+  // Too short for even the least ring between the bands: the episode line gives way while the ring shows, and the
+  // ring takes its place below the title; the title, Back and the buttons stay.
+  test("at 422×170 the episode line gives way to the ring while it shows, and the title, Back and buttons stay", async ({ page }) => {
+    test.setTimeout(45_000);
+    const size = { width: 422, height: 170 };
+    await page.setViewportSize(size);
+    const release = await holdSegment(page);
+    await page.goto(stream);
+    await startPlaying(page);
+    await page.mouse.move(size.width / 2, size.height / 3);
+    await expect(ring(page)).toBeVisible({ timeout: 20_000 });
+
+    await page.keyboard.press("Tab");
+    const episode = page.locator(".player-top .player-panel__episode");
+    await expect(episode).toBeHidden();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.locator(".player-top").getByRole("link")).toBeVisible();
+    await expect(page.getByRole("button", { name: words["action.pause"](), exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: words["action.subtitlesAndAudio"]() })).toBeVisible();
+    const shown = await places(page);
+    expect(shown.ring.height).toBeGreaterThanOrEqual(leastRing);
+    expect(shown.ring.top).toBeGreaterThanOrEqual(shown.title.bottom + clear);
+    expect(shown.ring.bottom).toBeLessThanOrEqual(shown.foot.top - clear);
+
+    release();
+    await expect(ring(page)).toHaveCount(0, { timeout: 15_000 });
+    await expect(episode).toBeVisible();
+  });
 });

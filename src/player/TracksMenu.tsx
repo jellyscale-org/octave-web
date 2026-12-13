@@ -56,16 +56,20 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
   clearOfNote(target);
 }
 
-// The note stays in view at the menu's foot as the lists scroll; a focused row it would cover scrolls up clear of
-// it, focus ring and all.
+// The note stays in view at the menu's foot as the lists scroll, and the lists' headings at its top (tracks.css); a
+// focused row either would cover scrolls clear of it, focus ring and all.
 function clearOfNote(row: Element | null) {
   const menu = row?.closest(".player-menu");
   const note = menu?.querySelector(".player-tracks__note");
   if (!row?.matches("[role=menuitemradio]") || !menu || !note?.textContent) return;
   const style = getComputedStyle(row);
   const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
-  const covered = row.getBoundingClientRect().bottom + ring - note.getBoundingClientRect().top;
-  if (covered > 0) menu.scrollBy({ top: covered });
+  const place = row.getBoundingClientRect();
+  const below = place.bottom + ring - note.getBoundingClientRect().top;
+  if (below > 0) return menu.scrollBy({ top: below });
+  const heading = row.closest("[data-list]")?.querySelector(".player-choices__heading");
+  const above = (heading?.getBoundingClientRect().bottom ?? place.top) - (place.top - ring);
+  if (above > 0) menu.scrollBy({ top: -above });
 }
 
 // Subtitles and audio: opens on its first row, with the tracks in use marked. A choice applies at once and the

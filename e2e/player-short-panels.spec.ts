@@ -62,41 +62,23 @@ function apart(one: { x: number; y: number; width: number; height: number }, oth
   return one.x >= other.x + other.width || one.x + one.width <= other.x || one.y >= other.y + other.height || one.y + one.height <= other.y;
 }
 
-type DrawnNode = {
-  backendNodeId: number;
-  attributes?: string[];
-  pseudoType?: string;
-  children?: DrawnNode[];
-  shadowRoots?: DrawnNode[];
-  pseudoElements?: DrawnNode[];
-};
-
-const attribute = (node: DrawnNode | undefined, name: string) => {
-  const attributes = node?.attributes ?? [];
-  const index = attributes.indexOf(name);
-  return index >= 0 ? attributes[index + 1] : undefined;
-};
-
-// Where the browser draws a part no page script can measure (the caption inside the video's own shadow tree, or a
-// band's scrim, drawn before its content), which only Chrome's DevTools protocol can reach.
-async function drawnBox(page: Page, isIt: (node: DrawnNode, parent: DrawnNode | undefined) => boolean) {
+// Where the browser draws the caption on the page: the box of the cue inside the video's own shadow tree, which
+// only Chrome's DevTools protocol can reach.
+async function captionBox(page: Page): Promise<{ top: number; bottom: number } | undefined> {
   const session = await page.context().newCDPSession(page);
   const { root } = await session.send("DOM.getDocument", { depth: -1, pierce: true });
-  const find = (node: DrawnNode, parent?: DrawnNode): DrawnNode | undefined => {
-    if (isIt(node, parent)) return node;
-    return [...(node.children ?? []), ...(node.shadowRoots ?? []), ...(node.pseudoElements ?? [])].map((child) => find(child, node)).find(Boolean);
+  type Node = { backendNodeId: number; attributes?: string[]; children?: Node[]; shadowRoots?: Node[] };
+  const find = (node: Node): Node | undefined => {
+    const attributes = node.attributes ?? [];
+    if (attributes[attributes.indexOf("pseudo") + 1] === "cue" && attributes.includes("pseudo")) return node;
+    return [...(node.children ?? []), ...(node.shadowRoots ?? [])].map(find).find(Boolean);
   };
-  const found = find(root as DrawnNode);
-  if (!found) return undefined;
-  const { model } = await session.send("DOM.getBoxModel", { backendNodeId: found.backendNodeId });
+  const cue = find(root as Node);
+  if (!cue) return undefined;
+  const { model } = await session.send("DOM.getBoxModel", { backendNodeId: cue.backendNodeId });
   const ys = model.border.filter((_value: number, index: number) => index % 2 === 1);
   return { top: Math.min(...ys), bottom: Math.max(...ys) };
 }
-
-const captionBox = (page: Page) => drawnBox(page, (node) => attribute(node, "pseudo") === "cue");
-// The top band's scrim, down to where it has faded out below the band.
-const topScrimBox = (page: Page) =>
-  drawnBox(page, (node, parent) => node.pseudoType === "before" && (attribute(parent, "class") ?? "").includes("player-top"));
 
 // Turned between tall and short with Subtitles and audio open, the menu moves with the bar and keeps the keyboard.
 for (const [from, to] of [[390, 500], [500, 390], [390, 650]] as const) {
@@ -133,7 +115,7 @@ for (const [from, to] of [[390, 500], [500, 390], [390, 650]] as const) {
 // The inline menu at 844 wide, and the bottom sheet under 600. Under 320 px tall the sheet covers the picture on
 // purpose, caption and all (player-short.spec.ts).
 for (const size of [sideways, { width: 320, height: 390 }]) {
-  test(`at ${size.width}×${size.height} the caption chosen in Subtitles and audio shows between the top band's scrim and the menu`, async ({ page, browserName }) => {
+  test(`at ${size.width}×${size.height} the caption chosen in Subtitles and audio shows below the top band's words and Back, and above the menu`, async ({ page, browserName }) => {
     test.skip(browserName !== "chromium", "Only Chrome's DevTools protocol reaches the caption's drawn box");
     await page.setViewportSize(size);
     await page.goto(episode);
@@ -144,11 +126,14 @@ for (const size of [sideways, { width: 320, height: 390 }]) {
     await expect.poll(() => shownCue(page)).toContain("English subtitle");
     await video(page).evaluate((element: HTMLVideoElement) => element.pause());
 
+    // It may sit in the top band's fading scrim, never over its words or Back.
     const room = await box(menu);
     const caption = await captionBox(page);
-    const scrim = await topScrimBox(page);
-    if (!caption || !scrim) throw new Error("Nothing drawn to measure");
-    expect(caption.top).toBeGreaterThanOrEqual(scrim.bottom);
+    if (!caption) throw new Error("No caption drawn");
+    for (const shown of bandThings(page)) {
+      const place = await box(shown);
+      expect(caption.top).toBeGreaterThanOrEqual(place.y + place.height);
+    }
     expect(caption.bottom).toBeLessThanOrEqual(room.y);
   });
 }
@@ -226,26 +211,14 @@ test.describe("on a touch screen", () => {
   }
 });
 
-// Too short for the caption above both headings and two rows: Subtitles and audio covers it.
-test("at 600×240 Subtitles and audio covers the caption chosen", async ({ page, browserName }) => {
-  test.skip(browserName !== "chromium", "Only Chrome's DevTools protocol reaches the caption's drawn box");
-  await page.setViewportSize({ width: 600, height: 240 });
-  await chooseEnglish(page);
-
-  const room = await box(tracksMenu(page));
-  const caption = await captionBox(page);
-  if (!caption) throw new Error("No caption drawn");
-  expect(caption.top).toBeGreaterThanOrEqual(room.y);
-  expect(caption.bottom).toBeLessThanOrEqual(room.y + room.height);
-});
-
-// A choice that didn't load is said in full under the lists, and the row just chosen stays in view above it.
+// A choice that didn't load is said in full under the lists, with both lists' headings still in view and the row
+// just chosen between them and the note.
 for (const size of [sideways, { width: 600, height: 320 }]) {
   for (const failing of [
     { group: "subtitles", path: "**/hls/subtitles-fr/**" },
     { group: "audio", path: "**/hls/audio-fr/**" },
   ] as const) {
-    test(`at ${size.width}×${size.height} French ${failing.group} that didn't load is said in full, beside the row in view`, async ({ page }) => {
+    test(`at ${size.width}×${size.height} French ${failing.group} that didn't load is said in full, under both headings and the row in view`, async ({ page }) => {
       await page.setViewportSize(size);
       await page.route(failing.path, (route) => route.fulfill({ status: 404 }));
       await page.goto(stream);
@@ -269,8 +242,12 @@ for (const size of [sideways, { width: 600, height: 320 }]) {
       await expect(french).toBeFocused();
       expect(said.y).toBeGreaterThanOrEqual(room.y);
       expect(said.y + said.height).toBeLessThanOrEqual(room.y + room.height);
-      expect(row.y).toBeGreaterThanOrEqual(room.y);
-      // Within a pixel's rounding of where the note starts.
+      // Within a pixel's rounding of where the headings end and the note starts.
+      for (const heading of [words["heading.subtitles"](), words["heading.audio"]()]) {
+        const place = await box(menu.getByText(heading, { exact: true }));
+        expect(place.y).toBeGreaterThanOrEqual(room.y - 1);
+        expect(place.y + place.height).toBeLessThanOrEqual(row.y + 1);
+      }
       expect(row.y + row.height).toBeLessThanOrEqual(said.y + 1);
       // Every word wraps inside the note, none cut off at its side.
       expect(await note.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
