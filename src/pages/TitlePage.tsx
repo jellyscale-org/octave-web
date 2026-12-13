@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { useFocusOnNavigate } from "../components/focus.ts";
-import { rememberTitle, useGoBack } from "../components/goBack.ts";
+import { backWord, rememberTitle, useGoBack } from "../components/goBack.ts";
+import { Icon } from "../components/Icons.tsx";
+import { useTabBar } from "../components/TabBar.tsx";
 import { refusalWords } from "../components/ListStates.tsx";
 import { FaintWordmark, WholeScreenError } from "../components/States.tsx";
 import { TitleColor } from "../components/useTitleColor.ts";
@@ -17,8 +19,7 @@ import { ShowPage } from "./ShowPage.tsx";
 import { TitleWaiting, type TitleProblemState } from "./TitleWaiting.tsx";
 
 // Where a season's or an episode's id leads: its show's page, at its season.
-function showAddress(details: TitleDetails): string | undefined {
-  if (details.kind === "season") return `/title/${details.showId}/season/${seasonSlug(details)}`;
+function showAddress(details: TitleDetails): string | undefined {  if (details.kind === "season") return `/title/${details.showId}/season/${seasonSlug(details)}`;
   if (details.kind === "episode") {
     return `/title/${details.showId}/season/${seasonSlug({ number: details.seasonNumber, specials: details.seasonSpecials })}`;
   }
@@ -75,10 +76,25 @@ export function TitlePage() {
   return (
     <>
       <TitleColor key={details.id} title={sample ?? displayed(details, details.kind)} />
+      <TitleBack parent={details.kind === "film" ? "films" : "shows"} />
       {details.kind === "film"
         ? <FilmPage key={details.id} details={details} sample={sample} waited={waited} />
         : <ShowPage key={details.id} details={details} sample={sample} waited={waited} seasonId={seasonId ?? search.get("season") ?? undefined} />}
     </>
+  );
+}
+
+// A window under 600 px wide has no top bar to leave by, so the title's page keeps Back at its top left. It goes where
+// any Back goes, and is named for it.
+function TitleBack({ parent }: { parent: "films" | "shows" }) {
+  const narrow = useTabBar();
+  const goBack = useGoBack(`/${parent}`);
+  if (!narrow) return null;
+  const name = backWord(parent);
+  return (
+    <Link className="icon-button title-page__back" to={`/${parent}`} aria-label={name} title={name} onClick={goBack}>
+      <Icon name="back" />
+    </Link>
   );
 }
 

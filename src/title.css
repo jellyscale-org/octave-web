@@ -20,6 +20,27 @@
 
 /* ---------- The page ---------- */
 
+/* Under 600 px a title's page keeps its way out in sight: Back at the top left, on the tone the foot bar uses, blurred
+   so it reads over any picture. */
+@media (max-width: @breakpoint(ref.breakpoint.width.tab-bar-max)) {
+  .title-page__back {
+    position: fixed;
+    z-index: 10;
+    inset-block-start: calc(var(--ref-space-16) + env(safe-area-inset-top, 0px));
+    inset-inline-start: calc(var(--ref-space-16) + env(safe-area-inset-left, 0px));
+    margin: 0;
+    background: color-mix(in srgb, var(--sys-color-surface-raised) 90%, transparent);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
+
+  /* A dark halo under the rose ring, so it meets 3:1 over a bright picture, as the top bar's does. */
+  .title-page__back:focus-visible {
+    box-shadow: 0 0 0 calc(var(--sys-focus-ring-offset) + var(--sys-focus-ring-width) + 2px)
+      color-mix(in srgb, var(--sys-color-ground) 94%, transparent);
+  }
+}
+
 /* The design's page edge: 4% of the window, never under 16 px or over 56 px. */
 .main > .title-page.title-page--card {
   --title-edge: max(clamp(16px, 4vw, 56px), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
