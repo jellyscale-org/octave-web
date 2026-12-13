@@ -4,6 +4,7 @@ import { words } from "../src/words.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 import { watchPolicy } from "./violations.ts";
+import { filmOpened, showTheBand } from "./ready.ts";
 
 // A release build signed in to the local fake of jellyscale. With `fake-film=converted` its film has a sound no browser
 // plays, so it plays only as the converted stream, sent to a browser that lists hls. The stream's position 0 is 2 s
@@ -69,8 +70,7 @@ async function openSignedIn(page: Page, address: string) {
 // Where the browser will not start a film with sound, the player waits on Play.
 async function startPlaying(page: Page) {
   const play = page.getByRole("button", { name: words["action.play"](), exact: true });
-  const pause = page.getByRole("button", { name: words["action.pause"](), exact: true });
-  await expect(play.or(pause)).toBeVisible();
+  await filmOpened(page);
   await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(1);
   if (await video(page).evaluate((element: HTMLVideoElement) => element.paused)) await play.click();
   await expect.poll(() => currentTime(page)).toBeGreaterThan(0.5);
@@ -282,6 +282,7 @@ test("a converted film Play gives no length runs to the film's end: the stream's
   await startPlaying(page);
   const streamLength = await video(page).evaluate((element: HTMLVideoElement) => element.duration);
   expect(streamLength).toBeGreaterThan(27);
+  await showTheBand(page);
   await expect(page.getByRole("slider", { name: words["player.timeline"]() })).toHaveAttribute("max", String(streamLength + streamStartMs / 1000));
 });
 

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
-import { showTheBand } from "./ready.ts";
+import { filmOpened, showTheBand } from "./ready.ts";
 import { appAddress } from "./servers.ts";
 
 // What opens over the short player (Subtitles and audio, How it plays, the next episode's offer) stays between the
@@ -26,11 +26,12 @@ const shownCue = (page: Page) =>
 // Where the browser will not start a film with sound, the player waits on Play.
 async function startPlaying(page: Page) {
   const play = page.getByRole("button", { name: words["action.play"](), exact: true });
-  const pause = page.getByRole("button", { name: words["action.pause"](), exact: true });
-  await expect(play.or(pause)).toBeVisible();
+  await filmOpened(page);
   await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(0);
   if (await video(page).evaluate((element: HTMLVideoElement) => element.paused)) await play.click();
   await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0.5);
+  // The bar stays hidden as a film starts; these tests begin with it showing.
+  await showTheBand(page);
 }
 
 async function box(locator: Locator) {

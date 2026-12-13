@@ -167,7 +167,6 @@
     "state.signingIn": "Signing in…",
     "state.approving": "Approving…",
     "state.opening": "Opening {title}…",
-    "state.buffering": "Buffering…",
     "state.seeking": "Finding {time}…",
     "state.tryingAgain": "Trying again…",
     "state.switchingTrack": "Switching to {track}…",
@@ -556,6 +555,7 @@
     "stopAfter.thisOne": "Stops after this one",
 
     "player.resumedAt": "Resumed at {time}",
+    "player.loading": "Loading",
     "player.playingAsItIs": "Playing as it is",
     "player.convertedFor": "Converted to play on this device: {what}",
     "player.remaining": "−{time}",

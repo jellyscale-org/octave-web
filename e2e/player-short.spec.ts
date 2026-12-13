@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { appAddress } from "./servers.ts";
+import { filmOpened, showTheBand } from "./ready.ts";
 
 // A window under 500 px tall, such as a phone held sideways: the controls take a thin band at the top and one at
 // the foot, and the middle of the picture carries nothing.
@@ -24,8 +25,7 @@ const shownCue = (page: Page) =>
 // Where the browser will not start a film with sound, the player waits on Play.
 async function startPlaying(page: Page) {
   const play = page.getByRole("button", { name: words["action.play"](), exact: true });
-  const pause = page.getByRole("button", { name: words["action.pause"](), exact: true });
-  await expect(play.or(pause)).toBeVisible();
+  await filmOpened(page);
   await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(0);
   if (await video(page).evaluate((element: HTMLVideoElement) => element.paused)) await play.click();
   await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0.5);
@@ -190,6 +190,7 @@ test("at 844×390 Subtitles and audio opens between the bands and every choice c
   await page.setViewportSize(sideways);
   await page.goto(episode);
   await startPlaying(page);
+  await showTheBand(page);
   await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
   const menu = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
   await expect(menu).toBeVisible();

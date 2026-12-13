@@ -6,6 +6,8 @@ import { guardNavigation, mediaScope } from "./linkGuard.ts";
 export interface EngineHandle {
   readonly tracks: Tracks;
   readonly failed: boolean;
+  // Where this source started, once the engine has it; the film waits there until the opening plays it.
+  readonly started: PlayerStart | undefined;
   fail(): void;
   retry(): void;
   chooseAudio(id: string): void;
@@ -19,17 +21,20 @@ export type ErrorTaker = (code: number | undefined) => boolean;
 const fromTheStart: PlayerStart = { at: 0, paused: false };
 
 // Starts the engine for the source where the source says, holds the navigation guard while it runs, and starts
-// again on retry from where it was. A new source clears an earlier failure.
+// again on retry from where it was. A new source clears an earlier failure. It never plays: the opening does, once
+// the first frame has shown (useOpening).
 export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, takeError?: ErrorTaker): EngineHandle {
   const [tracks, setTracks] = useState(noTracks);
   const [attempt, setAttempt] = useState(0);
   const [failure, setFailure] = useState<{ source: PlayerSource; attempt: number }>();
+  const [ready, setReady] = useState<{ source: PlayerSource; attempt: number; start: PlayerStart }>();
   const engine = useRef<Engine | undefined>(undefined);
   const startup = useRef<AbortController | undefined>(undefined);
   const retried = useRef<{ source: PlayerSource; start: PlayerStart }>(undefined);
   const errorTaker = useRef(takeError);
   errorTaker.current = takeError;
   const failed = failure?.source === source && failure.attempt === attempt;
+  const started = ready?.source === source && ready.attempt === attempt ? ready.start : undefined;
 
   useEffect(() => {
     if (!video) return;
@@ -52,11 +57,11 @@ export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, 
       },
     };
     startEngine(video, source, start.at, listener, controller.signal).then(
-      (started) => {
-        if (canceled || controller.signal.aborted) return started.destroy();
-        engine.current = started;
-        if (start.paused) return;
-        video.play().catch(() => undefined);
+      (running) => {
+        if (canceled || controller.signal.aborted) return running.destroy();
+        engine.current = running;
+        // A copy, so each start is its own, even for sources that share the default.
+        setReady({ source, attempt, start: { ...start } });
       },
       () => {
         listener.failed();
@@ -87,6 +92,7 @@ export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, 
   return {
     tracks,
     failed,
+    started,
     fail,
     retry,
     chooseAudio: (id) => engine.current?.chooseAudio(id),

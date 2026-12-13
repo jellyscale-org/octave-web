@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
-import { BufferingRing } from "../components/States.tsx";
 import { useViewer } from "../data/viewer.tsx";
 import { beforeAsk, forgetPlayerStart, notePlayerTime } from "../data/who.ts";
 import { opened, pressed, startedByItself, startsByItself, tookNextEpisode } from "./autoPlay.ts";
@@ -21,6 +20,10 @@ import { useEngine, type EngineHandle, type ErrorTaker } from "./useEngine.ts";
 import { watchFirstFrame } from "./playMarks.ts";
 import { useVideoState } from "./useVideoState.ts";
 import { useWatchdog } from "./useWatchdog.ts";
+import { Loader } from "./Loader.tsx";
+import { useOpening, type OpeningPhase } from "./useOpening.ts";
+import type { Opening } from "./opening.ts";
+import { words } from "../words.ts";
 
 export interface PlayerProps {
   title: string;
@@ -94,8 +97,17 @@ function usePanelSize(panel: HTMLElement | null, container: HTMLElement | null, 
   }, [panel, container, video]);
 }
 
-// The least room the loader takes under 320 px tall: 40 px, with 8 above and below it (player.css).
-const loaderLeast = 56;
+// Under 320 px tall the loader shrinks between the bands from its 80 px, to no less than 40, with 8 above and below.
+const loaderMost = 80;
+const loaderSmallest = 40;
+const loaderClear = 8;
+// The O's height in its own units, and the size below which its hairlines thicken to stay 1 px (brand.md).
+const oUnits = 736;
+const thickensBelow = 74;
+
+function loaderHairline(size: number): number {
+  return size < thickensBelow ? oUnits / size - 10 : 0;
+}
 
 // Under 320 px tall the loader stands in the clear middle between the bands. Where even its least won't fit there, it
 // may take the episode line's place too, which gives way while it shows; hidden, the line keeps its room, so the
@@ -104,11 +116,14 @@ function placeLoader(container: HTMLElement, top: HTMLElement, panel: HTMLElemen
   const frame = container.getBoundingClientRect();
   const floor = panel.getBoundingClientRect().top - frame.top;
   const title = top.querySelector("h1");
-  const tight = title !== null && floor - (top.getBoundingClientRect().bottom - frame.top) < loaderLeast;
+  const tight = title !== null && floor - (top.getBoundingClientRect().bottom - frame.top) < loaderSmallest + loaderClear * 2;
   container.toggleAttribute("data-loader-tight", tight);
   const ceiling = (tight ? title : top).getBoundingClientRect().bottom - frame.top;
+  const size = Math.min(loaderMost, Math.max(loaderSmallest, floor - ceiling - loaderClear * 2));
   container.style.setProperty("--loader-top", `${ceiling}px`);
   container.style.setProperty("--loader-foot", `${frame.height - floor}px`);
+  container.style.setProperty("--loader-short-size", `${size}px`);
+  container.style.setProperty("--loader-short-hairline", String(loaderHairline(size)));
 }
 
 // The black above and below the picture, which fits the window's width or height whole; none until its size is known.
@@ -116,6 +131,13 @@ function pictureMargin(container: HTMLElement, video: HTMLVideoElement): number 
   if (!video.videoWidth || !video.videoHeight) return container.clientHeight / 2;
   const height = Math.min(container.clientHeight, (container.clientWidth * video.videoHeight) / video.videoWidth);
   return (container.clientHeight - height) / 2;
+}
+
+// The opening's step while the film starts; none once it has opened.
+function stepOf(opening: OpeningPhase): "waiting" | Opening["name"] | undefined {
+  if (opening === "done") return undefined;
+  if (opening === "waiting") return "waiting";
+  return opening.name;
 }
 
 export function Player({ title, episode, kind, back, source, next, id, onVideo, takeError, onRetry }: PlayerProps) {
@@ -132,6 +154,7 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
   const [asking, setAsking] = useState(false);
   // The countdown took this page there: it says which episode now plays, and the keyboard goes to the transport.
   const [arrived, setArrived] = useState(false);
+  const arriving = useRef(false);
   const lastSubtitle = useRef<string | undefined>(undefined);
   const pause = useRef<HTMLButtonElement>(null);
   // On touch a tap shows or hides the band; with a mouse a click plays or pauses.
@@ -147,7 +170,16 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
   const state = { ...shown, duration: filmLength(shown.duration, source) };
   const controls = useControls(video, container, skipStep, state.duration);
   const engine = useEngine(video, source, takeError);
-  const buffering = useWatchdog(engine.failed ? null : video, engine.fail);
+  const opening = useOpening(video, engine.started, () => {
+    // A page the countdown or Next episode took the viewer to gives the keyboard to its transport once it has opened.
+    if (!arriving.current) return;
+    arriving.current = false;
+    flushSync(band.show);
+    pause.current?.focus();
+  });
+  const step = engine.failed ? undefined : stepOf(opening);
+  const starting = step !== undefined;
+  const buffering = useWatchdog(engine.failed ? null : video, engine.fail, opening === "waiting");
   // A failure takes the controls away, and an open menu with them: Try again starts with none open.
   if (engine.failed && menu !== undefined) setMenu(undefined);
   // jellyscale marks no credits for the web yet, so the end stands in for them.
@@ -155,7 +187,8 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
   const atCredits = next !== undefined && state.duration > 0 && state.time >= state.duration - opensBeforeEndSeconds;
   const counting = atCredits && !countdownStopped && !asking;
   const left = counting ? countdownLeft(state.time, state.duration) : undefined;
-  const band = useBand(state.paused || menu !== undefined || bandHeld || counting || asking);
+  // The bar stays hidden as the film starts: paused only while it waits to open doesn't hold it.
+  const band = useBand((state.paused && !starting) || menu !== undefined || bandHeld || counting || asking);
   usePanelSize(panelBox, container, video);
 
   // The wait clears the bar from the picture, even with the pointer resting on it. An open menu, or a control the
@@ -173,7 +206,7 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
   useEffect(() => {
     if (!opened(id)) return;
     setArrived(true);
-    pause.current?.focus();
+    arriving.current = true;
   }, [id]);
 
   function playNext() {
@@ -273,6 +306,8 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
       ref={setContainer}
       className="player"
       data-band={band.shown ? "shown" : "hidden"}
+      data-opening={starting ? step : undefined}
+      style={typeof opening === "string" ? undefined : ({ "--opening-ms": `${opening.totalMs}ms` } as CSSProperties)}
       onPointerMove={(event) => {
         if (event.pointerType !== "touch") band.show();
       }}
@@ -285,6 +320,8 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
         className="player__picture"
         hidden={engine.failed}
         playsInline
+        // The first frame loads before the film plays, so the O can open onto it.
+        preload="auto"
         disableRemotePlayback
         controlsList="nodownload noremoteplayback"
         onContextMenu={(event) => event.preventDefault()}
@@ -301,7 +338,12 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
         }}
         onEnded={atTheEnd}
       />
-      <BufferingRing shown={buffering && !engine.failed} />
+      {/* Always there, so the wait is announced as it starts. */}
+      <span className="visually-hidden" role="status">
+        {!engine.failed && (opening === "waiting" || (buffering && !starting)) ? words["player.loading"]() : ""}
+      </span>
+      {step && <Loader step={step} />}
+      {!starting && buffering && !engine.failed && <Loader step="mid" />}
       {engine.failed && <CantPlay kind={kind} back={back} onRetry={onRetry ?? engine.retry} />}
       {!engine.failed && (
         <div

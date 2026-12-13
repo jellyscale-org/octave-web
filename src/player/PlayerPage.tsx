@@ -14,6 +14,7 @@ import { nextAfter } from "./nextEpisode.ts";
 import { Player } from "./Player.tsx";
 import { ServerPlayer } from "./ServerPlayer.tsx";
 import "./player.css";
+import "./loader.css";
 import "./timeline.css";
 import "./panels.css";
 import "./tracks.css";

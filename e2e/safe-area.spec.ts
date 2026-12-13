@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { screenReady } from "./ready.ts";
+import { filmOpened, screenReady, showTheBand } from "./ready.ts";
 import { appAddress } from "./servers.ts";
 
 // An iPhone's own insets: upright, the status bar and the home indicator; on its side, the notch and rounded corners at
@@ -109,6 +109,9 @@ test("on its side, the top bar, Films and a title page keep clear of the notch",
 test("on its side, the player's Back and its controls keep clear of the notch and the home indicator", async ({ page }) => {
   await asPhone(page, onItsSide);
   await page.goto(`${appAddress}#/watch/glasshouse`);
+  // The bar stays hidden as the film starts; movement brings it.
+  await filmOpened(page);
+  await showTheBand(page);
   const back = page.getByRole("link", { name: /^Back/ });
   await expect(back).toBeVisible();
   await expectInsideSafeArea(back, onItsSide);

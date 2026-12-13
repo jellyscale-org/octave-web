@@ -82,52 +82,6 @@
   margin-block-start: calc((1lh - var(--sys-size-icon)) / 2);
 }
 
-/* ---------- Buffering ---------- */
-
-/* 96 px at the center of what it waits for. */
-.buffering {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-}
-
-/* On a soft black disc at 50%, 128 px across, so the arc keeps its contrast over the brightest picture. */
-.buffering__ring {
-  box-sizing: content-box;
-  inline-size: 6rem;
-  block-size: 6rem;
-  padding: var(--sys-space-m);
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(0 0 0 / 50%) 85%, transparent);
-}
-
-.buffering__track,
-.buffering__arc {
-  fill: none;
-  stroke-width: 8;
-}
-
-.buffering__track {
-  stroke: color-mix(in srgb, var(--sys-color-text-primary) 28%, transparent);
-}
-
-.buffering__arc {
-  stroke: var(--sys-color-text-primary);
-  stroke-linecap: round;
-  transform-origin: 48px 48px;
-  /* A fixed time, not a motion token: reduced motion zeroes those, and the arc keeps turning even then, since it is
-     the only sign that playback is still coming, it is small, and it doesn't move across the screen. */
-  animation: buffering-turn 1s linear infinite;
-}
-
-@keyframes buffering-turn {
-  to {
-    transform: rotate(1turn);
-  }
-}
-
 /* ---------- The faint wordmark ---------- */
 
 /* Very large at the window's foot, behind nothing: it sits where no words do. */
