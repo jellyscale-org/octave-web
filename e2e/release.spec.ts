@@ -25,14 +25,14 @@ test("skip links focus a release library", async ({ page }) => {
 test("a release build's Home has nothing invented: only the server's lead and rows, and only the server's posters", async ({ page }) => {
   await page.goto(fakeServerAddress);
   await screenReady(page, "Home");
-  await expect(page.getByRole("region", { name: "Shows" })).toBeVisible();
-  // The lead and Continue watching are the fake server's own list; nothing else is drawn.
+  await expect(page.getByRole("region", { name: "Recently added" })).toBeVisible();
+  // The lead is the fake server's newest film and the rows its newest films and shows; nothing else is drawn.
   const regions = page.getByRole("region");
-  await expect(regions).toHaveCount(4);
+  await expect(regions).toHaveCount(2);
   const names = await regions.evaluateAll((elements) => elements.map((element) => document.getElementById(element.getAttribute("aria-labelledby") ?? "")?.textContent));
-  expect(names).toEqual(["The Harbour", "Continue watching", "Films", "Shows"]);
+  expect(names).toEqual(["North 10", "Recently added"]);
   await expect(page.getByRole("button", { name: /^Play/ })).toHaveCount(1);
-  await expect(page.getByRole("button", { name: /^Play The Harbour/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Play North 10/ })).toBeVisible();
   await expect(page.getByText(/Saltmarsh Radio|Robin|Sample/)).toHaveCount(0);
   // Every picture is a poster the server gave.
   const pictures = page.locator("img");

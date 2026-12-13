@@ -12,15 +12,17 @@
   min-inline-size: 0;
 }
 
+/* The heading and its caret arrows sit on one line, the arrows at the trailing edge. */
 .shelf__head {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: baseline;
   gap: var(--sys-space-xs) var(--sys-space-m);
   margin-inline: var(--page-inset);
 }
 
 .shelf__heading {
+  min-inline-size: 0;
   font-family: var(--sys-type-heading-font-family);
   font-size: var(--sys-type-lead-font-size);
   font-weight: var(--sys-type-heading-font-weight);

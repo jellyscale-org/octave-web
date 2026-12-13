@@ -18,7 +18,7 @@ test("a link opened on a shared browser shows only the question, named Octave, t
   expect(before.length).toBeGreaterThan(0);
   for (const screen of before) {
     expect(screen.text).not.toMatch(robinsHistory);
-    expect(screen.text).not.toContain("The Long Quiet");
+    expect(screen.text).not.toContain("Paper Lanterns");
     expect(screen.title).toBe("Octave");
   }
 
@@ -33,15 +33,15 @@ test("a reload or a second tab asks again and never draws the page first", async
   await recordScreens(page);
   await page.goto(appAddress);
   await choose(page, "Robin");
-  await page.getByRole("link", { name: "The Long Quiet", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "The Long Quiet" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^The Long Quiet, Play/ })).toBeVisible();
+  await page.getByRole("link", { name: /^Paper Lanterns/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Paper Lanterns" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Paper Lanterns, Play/ })).toBeVisible();
   await seenScreens(page);
 
   await page.reload();
   await expect(question(page)).toBeFocused();
   for (const screen of await seenScreens(page)) {
-    expect(screen.text).not.toContain("The Long Quiet");
+    expect(screen.text).not.toContain("Paper Lanterns");
     expect(screen.title).toBe("Octave");
   }
 
@@ -56,8 +56,8 @@ test("Back and Forward never draw a page from an earlier choice", async ({ page 
   await recordScreens(page);
   await page.goto(`${appAddress}?people=2`);
   await choose(page, "Robin");
-  await page.getByRole("link", { name: "The Long Quiet", exact: true }).click();
-  await expect(page.getByRole("button", { name: /^The Long Quiet, Play/ })).toBeVisible();
+  await page.getByRole("link", { name: /^Paper Lanterns/ }).click();
+  await expect(page.getByRole("button", { name: /^Paper Lanterns, Play/ })).toBeVisible();
   await page.getByRole("link", { name: "Films", exact: true }).click();
   await screenReady(page, "Films");
   const menu = await openAccountMenu(page);
@@ -77,7 +77,9 @@ test("Back and Forward never draw a page from an earlier choice", async ({ page 
   await screenReady(page, "Home");
   const screens = await page.evaluate(() => window.seenScreens);
   for (const screen of screens) {
-    expect(screen.text).not.toContain("The Long Quiet");
+    // Robin's title page is never drawn again; Home itself, the same page for everyone, may name a library title, but
+    // the page's own description never appears.
+    expect(screen.text).not.toContain("A lantern maker’s three grown children");
     expect(screen.text).not.toMatch(robinsHistory);
   }
 });
@@ -85,18 +87,18 @@ test("Back and Forward never draw a page from an earlier choice", async ({ page 
 test("putting the tab away pauses the film and clears the screen; the same person returns to it, paused", async ({ page }) => {
   await page.goto(appAddress);
   await choose(page, "Robin");
-  await page.getByRole("link", { name: /^Resume The Long Quiet/ }).click();
+  await page.getByRole("button", { name: /^Play Glasshouse/ }).click();
   const video = page.locator("video");
   await expect.poll(() => video.evaluate((element: HTMLVideoElement) => !element.paused && element.currentTime > 0.5)).toBe(true);
 
   const away = await putTabAway(page);
   expect(away).toMatchObject({ videos: 0, paused: true, heading: "Who’s watching?", address: "#/who" });
-  expect(away.text).not.toContain("The Long Quiet");
+  expect(away.text).not.toContain("Glasshouse");
   const awayTime = away.time ?? 0;
   expect(awayTime).toBeGreaterThan(0.5);
 
   await choose(page, "Robin");
-  await expect(page).toHaveURL(`${appAddress}#/watch/the-long-quiet`);
+  await expect(page).toHaveURL(`${appAddress}#/watch/glasshouse`);
   // The player moves to the place once the first picture is in.
   await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeCloseTo(awayTime, 0);
   expect(await video.evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
@@ -116,7 +118,7 @@ test("hiding history reaches every tab; showing it again changes only its own", 
   for (const page of [first, second]) {
     await expect(page.getByRole("button", { name: /^Watching with others as/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Account: Robin, watching with others" })).toBeVisible();
-    await expect(page.getByRole("button", { name: playLead })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: playLead })).toHaveCount(1);
   }
 
   const hidden = await openAccountMenu(first);
@@ -127,7 +129,7 @@ test("hiding history reaches every tab; showing it again changes only its own", 
   await expect(first.getByRole("button", { name: playLead }).first()).toBeVisible();
   await expect(first.getByRole("button", { name: "Account: Robin" })).toBeFocused();
   await second.waitForTimeout(500);
-  await expect(second.getByRole("button", { name: playLead })).toHaveCount(0);
+  await expect(second.getByRole("button", { name: playLead })).toHaveCount(1);
 
   const again = await openAccountMenu(first);
   await again.getByRole("menuitem", { name: /^Switch profile/ }).click();
@@ -212,8 +214,8 @@ test("a name's menu opens from Options, right-click and the menu key, and openin
   await page.keyboard.press("Enter");
   await screenReady(page, "Home");
   await expect(page.getByRole("button", { name: "Account: Robin, watching with others" })).toBeVisible();
-  await expect(page.getByRole("button", { name: playLead })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Nothing to continue yet" })).toBeVisible();
+  await expect(page.getByRole("button", { name: playLead })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /^Paper Lanterns/ })).toBeVisible();
 });
 
 test("going straight asks first, keeps only the id, and never asks again until asked to", async ({ page }) => {
@@ -350,7 +352,7 @@ test("going straight, a stored hidden-history choice that can't be read keeps th
     await page.reload();
     await screenReady(page, "Home");
     await expect(page.getByRole("button", { name: "Account: Robin, watching with others" })).toBeVisible();
-    await expect(page.getByRole("button", { name: playLead })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: playLead })).toHaveCount(1);
   }
 });
 
@@ -367,7 +369,7 @@ test("going straight, when hiding history can't be kept, the browser asks from t
   await expect(page.getByRole("button", { name: playLead }).first()).toBeVisible();
   const menu = await openAccountMenu(page);
   await menu.getByRole("menuitem", { name: /^Watch with others/ }).click();
-  await expect(page.getByRole("button", { name: playLead })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: playLead })).toHaveCount(1);
   await expect(page.getByRole("status").filter({ hasText: "Octave will ask who’s watching each time it opens here." })).toBeVisible();
   await page.reload();
   await expect(question(page)).toBeVisible();

@@ -68,7 +68,8 @@ test("leaving the grid before focus rests keeps the ground, and every new sort s
   await page.keyboard.press("Tab");
   await expect(grid.locator(":focus")).toHaveCount(0);
   await page.clock.runFor(1000);
-  expect(await screenColor(page)).toBe(zeroHour);
+  // The ground's color arrives from a picture's decode, not a timer, so it is waited for rather than read once.
+  await expect.poll(() => screenColor(page)).toBe(zeroHour);
 
   await grid.getByRole("link").first().focus();
   for (let step = 0; step < 3; step += 1) await page.keyboard.press("ArrowRight");
@@ -80,7 +81,7 @@ test("leaving the grid before focus rests keeps the ground, and every new sort s
   await page.getByRole("menuitemradio", { name: "Newest added" }).click();
   await expect(grid.getByRole("link").first()).toHaveAccessibleName(/^Zero Hour/);
   await page.clock.runFor(1000);
-  expect(await screenColor(page)).toBe(zeroHour);
+  await expect.poll(() => screenColor(page)).toBe(zeroHour);
 });
 
 test("in a narrow window, a letter tapped on the strip leaves the ground alone, and a new sort takes its first title's", async ({ page }) => {
@@ -135,13 +136,14 @@ test("in the phone's layout a type card keeps a title that fits at the serif's m
   await expect(blueHour.locator(".type-card__title")).toBeVisible();
   await expect(blueHour.locator(".type-card__initial")).toBeHidden();
 
-  // Home's narrower row has no room for "Northbound", one word, at 24 px.
+  // Home's narrower row has no room for "Northbound", one word, so its type card shows the initial alone there.
   await page.getByRole("link", { name: "Home", exact: true }).click();
   await screenReady(page, "Home");
   const northbound = page.getByRole("region", { name: "Recently added" }).getByRole("link", { name: /^Northbound/ });
   await expect(northbound.locator(".type-card__initial")).toBeVisible();
   await expect(northbound.locator(".type-card__initial")).toHaveAttribute("data-words", "N");
   await expect(northbound.locator(".type-card__title")).toBeHidden();
+
 });
 
 test("Films offers sort alone, with no watch filter, Finish by or Clear all", async ({ page }) => {

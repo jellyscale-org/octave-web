@@ -73,7 +73,8 @@
 
 /*
  * The picture runs edge to edge, laid out once at the stage's first height and never moved or rescaled as it grows.
- * It fades out at its foot onto the page's own ground, so the section beneath continues it with no edge.
+ * It runs full bleed to the stage's foot, easing into the page's ground only over the last few pixels, so the stage
+ * reads as one picture and the section beneath continues it with no edge.
  */
 .title-card__art {
   position: absolute;
@@ -82,7 +83,7 @@
   inset-inline: 0;
   block-size: var(--stage-height);
   overflow: hidden;
-  mask-image: linear-gradient(to top, transparent, rgb(0 0 0 / 40%) 14%, #000 34%);
+  mask-image: linear-gradient(to top, transparent, rgb(0 0 0 / 55%) 2.5%, #000 7%);
 }
 
 /* No picture: the title's type card, its initial only, fills the picture's place. */
@@ -313,11 +314,6 @@
   padding-inline: var(--page-edge);
 }
 
-/* Two lines of description, ended by More, as on a stage: the play group below keeps the page's own gap. */
-.stacked__words .card-description {
-  margin-block: var(--sys-space-s) 0;
-}
-
 /* The title, facts, description, actions, note and credits, at the foot on the leading side. */
 .title-card__body {
   position: relative;
@@ -358,77 +354,14 @@
 }
 
 .title-card__facts {
-  margin-block-end: var(--sys-space-s);
   font-family: var(--sys-type-label-font-family);
   font-size: 0.9375rem;
   font-weight: var(--sys-type-label-font-weight);
 }
 
-/* No description: the fact line sits on the action row. */
-.title-card__intro:not(:has(.card-description)) .title-card__facts {
+/* The fact line sits on the action row. */
+.title-card__facts {
   margin-block-end: var(--sys-space-l);
-}
-
-.card-description {
-  position: relative;
-  max-inline-size: 440px;
-  margin-block-end: var(--sys-space-l);
-  color: var(--sys-color-text-secondary);
-  font-size: 0.9375rem;
-  line-height: 1.45;
-}
-
-.card-description__text {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.card-description[data-open] .card-description__text {
-  display: block;
-  overflow: visible;
-}
-
-/*
- * Cut, the second line fades out before More rather than being covered, so More lies on the stage's own ground with
- * no patch of another tone around it, over any picture.
- */
-.card-description:not([data-open]):has(.card-description__toggle) .card-description__text {
-  --toggle-room: 4em;
-  mask:
-    linear-gradient(#000, #000) top / 100% calc(100% - 1lh) no-repeat,
-    linear-gradient(to left, transparent var(--toggle-room), #000 calc(var(--toggle-room) + 1.5em)) bottom / 100% 1lh no-repeat;
-}
-
-.card-description:not([data-open]):has(.card-description__toggle) .card-description__text:dir(rtl) {
-  mask:
-    linear-gradient(#000, #000) top / 100% calc(100% - 1lh) no-repeat,
-    linear-gradient(to right, transparent var(--toggle-room), #000 calc(var(--toggle-room) + 1.5em)) bottom / 100% 1lh no-repeat;
-}
-
-/* A small More at the end of the second line; open, Less follows the whole description. */
-.card-description__toggle {
-  position: absolute;
-  inset-inline-end: 0;
-  inset-block-end: 0;
-  display: inline-flex;
-  min-block-size: var(--sys-size-target-min);
-  align-items: flex-end;
-  padding: 0 0 0 var(--sys-space-l);
-  border: 0;
-  background: none;
-  color: var(--sys-color-text-primary);
-  font-family: var(--sys-type-label-font-family);
-  font-size: var(--sys-type-meta-font-size);
-  font-weight: var(--sys-type-label-font-weight);
-  line-height: 1.45;
-  cursor: pointer;
-}
-
-.card-description[data-open] .card-description__toggle {
-  position: static;
-  padding: 0;
 }
 
 /* ---------- The action row ---------- */

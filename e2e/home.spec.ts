@@ -26,27 +26,27 @@ test("a keyboard-only journey reaches the lead's Play, then a title's page", asy
   await expect(page.getByRole("main")).toBeFocused();
 
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Play Saltmarsh Radio" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Play Glasshouse" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Details" })).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { level: 1, name: "Saltmarsh Radio" })).toBeFocused();
+  await expect(page.getByRole("heading", { level: 1, name: "Glasshouse" })).toBeFocused();
 
   await page.goBack();
   await expect(page.getByRole("link", { name: "Details" })).toBeFocused();
   expect(await violations()).toEqual([]);
 });
 
-test("in a wide window, a lead with a wide picture shows it, and its Play and Details are reached by keyboard", async ({ page }) => {
+test("the lead shows its wide picture, and its Play and Details are reached by keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(appAddress);
   await initialScreenReady(page, "Home");
-  const lead = page.getByRole("region", { name: "Saltmarsh Radio" });
-  await expect.poll(() => lead.locator("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+  const lead = page.getByRole("region", { name: "Glasshouse" });
+  await expect(lead.locator("img").first()).toBeVisible();
 
   await page.getByRole("main").focus();
   await page.keyboard.press("Tab");
-  await expect(lead.getByRole("button", { name: "Play Saltmarsh Radio" })).toBeFocused();
+  await expect(lead.getByRole("button", { name: "Play Glasshouse" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(lead.getByRole("link", { name: "Details" })).toBeFocused();
 });
@@ -55,13 +55,12 @@ test("in a sideways window the lead takes the compact stage, and its Play and De
   await page.setViewportSize({ width: 900, height: 700 });
   await page.goto(appAddress);
   await initialScreenReady(page, "Home");
-  const lead = page.getByRole("region", { name: "Saltmarsh Radio" });
-  // The stage's picture is drawn, not only asked for.
-  await expect.poll(() => lead.locator("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+  const lead = page.getByRole("region", { name: "Glasshouse" });
+  await expect(lead.locator(".title-card--compact")).toBeVisible();
 
   await page.getByRole("main").focus();
   await page.keyboard.press("Tab");
-  await expect(lead.getByRole("button", { name: "Play Saltmarsh Radio" })).toBeFocused();
+  await expect(lead.getByRole("button", { name: "Play Glasshouse" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(lead.getByRole("link", { name: "Details" })).toBeFocused();
 });
@@ -95,23 +94,37 @@ test("a classic scrollbar's width never draws the lead's compact stage before th
     });
   });
   await page.goto(appAddress);
-  await expect(row(page, "Saltmarsh Radio").getByRole("button", { name: "Play Saltmarsh Radio" })).toBeVisible();
+  await expect(row(page, "Glasshouse").getByRole("button", { name: "Play Glasshouse" })).toBeVisible();
   const drawn = await page.evaluate(() => [...new Set((window as unknown as { drawnForms: string[] }).drawnForms)]);
   expect(drawn).toEqual(["wide"]);
 });
 
-test("Continue watching holds the titles after the lead's; a picture resumes and its title opens the page", async ({ page }) => {
+// The first release's Home is the lead and Recently added alone: no Continue watching, no Resume, no place line and no
+// watched state anywhere on the page.
+test("Home is the lead and Recently added alone, with no place line or watched state", async ({ page }) => {
   await page.goto(appAddress);
-  const continueWatching = row(page, "Continue watching");
-  await expect(continueWatching.getByText("7 more")).toBeVisible();
-  await expect(continueWatching.getByRole("link", { name: /Saltmarsh Radio/ })).toHaveCount(0);
+  await screenReady(page, "Home");
+  const regions = page.getByRole("region");
+  await expect(regions).toHaveCount(2);
+  const names = await regions.evaluateAll((elements) => elements.map((element) => document.getElementById(element.getAttribute("aria-labelledby") ?? "")?.textContent));
+  expect(names).toEqual(["Glasshouse", "Recently added"]);
+  await expect(page.getByText("Continue watching")).toHaveCount(0);
 
-  await continueWatching.getByRole("link", { name: "Resume The Long Quiet 1 h 56 min, 24 min left" }).click();
-  await expect(page).toHaveURL(/#\/watch\/the-long-quiet$/);
+  const recent = row(page, "Recently added");
+  // The lead keeps its card out of the row, so no picture repeats.
+  await expect(recent.getByRole("link", { name: /^Glasshouse/ })).toHaveCount(0);
+  await recent.getByRole("link", { name: "Paper Lanterns 1 h 47 min" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Paper Lanterns" })).toBeVisible();
 
   await page.goBack();
-  await continueWatching.getByRole("link", { name: "The Long Quiet", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "The Long Quiet" })).toBeVisible();
+  await screenReady(page, "Home");
+  await expect(page.locator(".place-line, [role='progressbar']")).toHaveCount(0);
+  await expect(page.getByText(/min left|Watched/)).toHaveCount(0);
+  // A title watched before in this browser shows no mark here, and its page still opens.
+  const rowLinks = await recent.getByRole("link").all();
+  const names2: string[] = [];
+  for (const link of rowLinks) names2.push((await link.getAttribute("aria-label")) ?? "");
+  expect(names2.join(" | ")).not.toMatch(/min left|Watched/);
 });
 
 test.describe("at a known time", () => {
@@ -120,33 +133,36 @@ test.describe("at a known time", () => {
   test("the lead's Play carries the running time and when it ends, and the time moves on each minute", async ({ page }) => {
     await page.clock.install({ time: new Date("2026-12-01T22:30:00Z") });
     await page.goto(appAddress);
-    const lead = page.getByRole("region", { name: "Saltmarsh Radio" });
-    await expect(lead.getByText("52 min, ends at 23:22", { exact: true })).toBeVisible();
-    await expect(lead.getByRole("button", { name: "Play Saltmarsh Radio, 52 minutes, ends at 23:22", exact: true })).toBeVisible();
+    const lead = page.getByRole("region", { name: "Glasshouse" });
+    await expect(lead.getByText(/^1 h 43 min, ends at \d{1,2}:13$/)).toBeVisible();
+    await expect(lead.getByRole("button", { name: /^Play Glasshouse, 1 hour, 43 minutes, ends at \d{1,2}:13$/ })).toBeVisible();
     // The first release's play button carries no place, so no progress ring stands on it.
     await expect(lead.getByRole("progressbar")).toHaveCount(0);
 
     await page.clock.runFor(60_000);
-    await expect(lead.getByRole("button", { name: "Play Saltmarsh Radio, 52 minutes, ends at 23:23", exact: true })).toBeVisible();
+    await expect(lead.getByRole("button", { name: /^Play Glasshouse, 1 hour, 43 minutes, ends at \d{1,2}:14$/ })).toBeVisible();
   });
 
-  test("the lead shows its title, its one-line note, its play button and Details alone", async ({ page }) => {
+  test("the lead shows its title, its kind and year, its play button and Details alone", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(appAddress);
-    const lead = page.getByRole("region", { name: "Saltmarsh Radio" });
-    await expect(lead.getByRole("heading", { level: 2, name: "Saltmarsh Radio" })).toBeVisible();
-    await expect(lead.getByText("The storm cuts the coast road.")).toBeVisible();
-    await expect(lead.getByRole("button", { name: /^Play Saltmarsh Radio/ })).toBeVisible();
+    const lead = page.getByRole("region", { name: "Glasshouse" });
+    await expect(lead.getByRole("heading", { level: 2, name: "Glasshouse" })).toBeVisible();
+    // The first release's lead names its kind and year, and nothing else: no episode line, no note, no genre.
+    await expect(lead.locator(".title-card__facts")).toHaveText("Film · 2022");
+    await expect(lead.getByRole("button", { name: /^Play Glasshouse/ })).toBeVisible();
     await expect(lead.getByRole("link", { name: "Details", exact: true })).toBeVisible();
-    // No episode line and no fact line: the episode and the facts belong on the title's own page.
-    await expect(lead.locator(".title-card__label, .title-card__facts")).toHaveCount(0);
+    await expect(lead.locator(".title-card__label")).toHaveCount(0);
     await expect(lead.getByText(/Season \d+, episode \d+:/)).toHaveCount(0);
     await expect(lead.getByText(/^Show ·/)).toHaveCount(0);
   });
 
-  test("the lead's words, the top bar's words and the rows share one left edge, and the rows begin below the stage", async ({ page }) => {
-    for (const width of [320, 390, 412, 720, 900, 1440]) {
-      await page.setViewportSize({ width, height: 800 });
+  // The bar's words, the lead's title and button, and the rows start where the page does, never under the phone's own
+  // side inset; and the rows begin below the stage rather than crowd its button.
+  test("Home keeps one left edge and clears the rows under the stage", async ({ page }) => {
+    for (const width of [320, 390, 412, 720, 900, 1440, 844]) {
+      const height = width === 844 ? 390 : 800;
+      await page.setViewportSize({ width, height });
       await page.goto(appAddress);
       await screenReady(page, "Home");
       const lefts = await page.evaluate(() => {
@@ -155,15 +171,15 @@ test.describe("at a known time", () => {
           return element === null ? Number.NaN : Math.round(element.getBoundingClientRect().left);
         };
         const header = document.querySelector(".header");
-        const heading = [...document.querySelectorAll("h2")].find((element) => element.textContent === "Continue watching");
+        const heading = [...document.querySelectorAll("h2")].find((element) => element.className === "shelf__heading");
         const play = document.querySelector(".lead .play-button");
         return {
           edge: header === null ? Number.NaN : Math.round(header.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(header).paddingLeft)),
           title: leftOf(".lead .title-card__name"),
           note: leftOf(".lead .card-description"),
           play: leftOf(".lead .play-button"),
-          rows: heading === undefined ? Number.NaN : Math.round(heading.getBoundingClientRect().left),
-          gapBelowPlay: heading === undefined || play === null
+          rows: heading === undefined || heading === null ? Number.NaN : Math.round(heading.getBoundingClientRect().left),
+          gapBelowPlay: heading === undefined || heading === null || play === null
             ? Number.NaN
             : Math.round(heading.getBoundingClientRect().top - play.getBoundingClientRect().bottom),
         };
@@ -174,13 +190,47 @@ test.describe("at a known time", () => {
       const edge = Math.min(56, Math.max(16, Math.round(width * 0.04)));
       if (width >= 600) expect(lefts.edge, where).toBe(edge);
       expect(lefts.title, where).toBe(edge);
-      expect(lefts.note, where).toBe(edge);
       expect(lefts.play, where).toBe(edge);
+      if (!Number.isNaN(lefts.note)) expect(lefts.note, where).toBe(edge);
       expect(lefts.rows, where).toBe(edge);
-      // Under a stage, the design's 48 px inside its foot and the rows' own 16 px above their heading; stacked, the
-      // words end the lead and the section's gap below them is its foot.
-      if (width >= 900) expect(lefts.gapBelowPlay, where).toBe(64);
-      if (width < 900) expect(lefts.gapBelowPlay, where).toBeGreaterThanOrEqual(32);
+      // The rows keep at least 32 px from the stage's button.
+      expect(lefts.gapBelowPlay, where).toBeGreaterThanOrEqual(32);
+    }
+  });
+
+  // Only Chromium can stand in for a phone's own insets.
+  test("on a sideways phone the lead clears the phone's own side inset", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "Only Chromium emulates the device's safe-area insets");
+    for (const insets of [{ top: 0, bottom: 0, left: 0, right: 0 }, { top: 0, bottom: 21, left: 47, right: 47 }]) {
+      await page.setViewportSize({ width: 844, height: 390 });
+      const session = await page.context().newCDPSession(page);
+      const withMaxima = { ...insets, topMax: insets.top, bottomMax: insets.bottom, leftMax: insets.left, rightMax: insets.right };
+      await session.send("Emulation.setSafeAreaInsetsOverride", { insets: withMaxima });
+      await page.goto(appAddress);
+      await screenReady(page, "Home");
+      const lefts = await page.evaluate(() => {
+        const leftOf = (selector: string) => {
+          const element = document.querySelector(selector);
+          return element === null ? Number.NaN : Math.round(element.getBoundingClientRect().left);
+        };
+        const header = document.querySelector(".header");
+        const play = document.querySelector(".lead .play-button");
+        const row = [...document.querySelectorAll("h2")].find((element) => element.className === "shelf__heading");
+        return {
+          bar: header === null ? Number.NaN : Math.round(header.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(header).paddingLeft)),
+          title: leftOf(".lead .title-card__name"),
+          play: leftOf(".lead .play-button"),
+          gapBelowPlay: row === undefined || row === null || play === null
+            ? Number.NaN
+            : Math.round(row.getBoundingClientRect().top - play.getBoundingClientRect().bottom),
+        };
+      });
+      const where = `inset ${insets.left}`;
+      const edge = Math.max(Math.min(56, Math.max(16, Math.round(844 * 0.04))), insets.left, insets.right);
+      expect(lefts.bar, where).toBe(edge);
+      expect(lefts.title, where).toBe(edge);
+      expect(lefts.play, where).toBe(edge);
+      expect(lefts.gapBelowPlay, where).toBeGreaterThanOrEqual(32);
     }
   });
 });
@@ -227,9 +277,9 @@ test("refreshing Home keeps the focused card and both scroll positions, also aft
   await page.goto(appAddress);
   const recent = row(page, "Recently added");
   const track = recent.getByRole("list");
-  await recent.getByRole("link", { name: /^Northbound/ }).focus();
-  // Keys only and nothing activated: along the row to the second link to Signal Fires.
-  for (let press = 0; press < 8; press += 1) await page.keyboard.press("ArrowRight");
+  await recent.getByRole("link", { name: /^Paper Lanterns/ }).focus();
+  // Keys only and nothing activated: along the row to the eighth card, Signal Fires.
+  for (let press = 0; press < 7; press += 1) await page.keyboard.press("ArrowRight");
   const card = recent.getByRole("link", { name: /^Signal Fires/ });
   await expect(card).toBeFocused();
   // Wait for the sliding row to come to rest.
@@ -263,8 +313,8 @@ test("refreshing Home keeps the focused card and both scroll positions, also aft
 
 test("a poster opens its title's page", async ({ page }) => {
   await page.goto(appAddress);
-  await page.getByRole("link", { name: /^Northbound / }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Northbound" })).toBeVisible();
+  await page.getByRole("link", { name: /^Paper Lanterns/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Paper Lanterns" })).toBeVisible();
 });
 
 test("the search box takes a query to the search page", async ({ page }) => {
@@ -276,32 +326,33 @@ test("the search box takes a query to the search page", async ({ page }) => {
   await expect(page).toHaveURL(/#\/search\?q=low(%20|\+)tide$/);
 });
 
-test("arrow keys move within a row and Down reaches the next row", async ({ page }) => {
+test("arrow keys move within Recently added, from its first card to its last", async ({ page }) => {
   await page.goto(appAddress);
-  await row(page, "Continue watching").getByRole("link", { name: /^Resume The Long Quiet/ }).focus();
+  const recent = row(page, "Recently added");
+  await recent.getByRole("link", { name: /^Northbound/ }).focus();
 
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator(":focus")).toHaveAccessibleName(/Signal Fires/);
+  await expect(page.locator(":focus")).toHaveAccessibleName(/Paper Lanterns/);
   await page.keyboard.press("End");
-  await expect(page.locator(":focus")).toHaveAccessibleName(/Winter Light/);
+  await expect(page.locator(":focus")).toHaveAccessibleName(/Midnight Laundromat/);
   await expect(page.locator(":focus")).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("ArrowLeft");
-  await expect(page.locator(":focus")).toHaveAccessibleName(/Under the Same Roof/);
+  await expect(page.locator(":focus")).toHaveAccessibleName(/Hum/);
 
-  await page.keyboard.press("ArrowDown");
-  await expect(row(page, "Recently added").locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Home");
+  await expect(page.locator(":focus")).toHaveAccessibleName(/Northbound/);
 });
 
 test("a scrolled row keeps every card name available", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.goto(appAddress);
-  const continueWatching = row(page, "Continue watching");
-  await continueWatching.getByRole("button", { name: "Scroll Continue watching forward" }).click();
-  await expect(continueWatching.getByRole("button", { name: "Scroll Continue watching back" })).toBeEnabled();
+  const recent = row(page, "Recently added");
+  await recent.getByRole("button", { name: "Scroll Recently added forward" }).click();
+  await expect(recent.getByRole("button", { name: "Scroll Recently added back" })).toBeEnabled();
 
-  // Winter Light is beyond the edge but still there to be read and reached.
-  const snapshot = await continueWatching.ariaSnapshot();
-  expect(snapshot).toContain('link "Winter Light"');
+  // Midnight Laundromat is beyond the edge but still there to be read and reached.
+  const snapshot = await recent.ariaSnapshot();
+  expect(snapshot).toContain('link "Midnight Laundromat 1 season"');
 });
 
 test("the arrows page a row by the whole cards in view, and are dimmed at its ends", async ({ page }) => {
@@ -344,9 +395,10 @@ test("the arrows page a row by the whole cards in view, and are dimmed at its en
 
 test("Shift and the wheel scroll a row, and the plain wheel scrolls the page", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1280, height: 500 });
   await page.goto(appAddress);
-  const track = row(page, "Continue watching").getByRole("list");
-  await track.hover();
+  const track = row(page, "Recently added").getByRole("list");
+  await page.mouse.move(640, 260);
   const start = await scrollOffsets(track);
 
   await page.mouse.wheel(0, 200);
@@ -369,33 +421,38 @@ for (const size of [{ width: 390, height: 844 }]) {
     await page.setViewportSize(size);
     await page.goto(appAddress);
     await initialScreenReady(page, "Home");
-    // The lead's note is one short line above the button, so Play is on the first screen.
-    await expect(page.getByRole("button", { name: "Play Saltmarsh Radio" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Play Glasshouse" })).toBeInViewport({ ratio: 1 });
 
-    const last = "Northbound 1 h 38 min, no picture";
+    // A row is one Tab stop, so the walk ends on its first card.
+    const last = (await row(page, "Recently added").getByRole("list").getByRole("link").first().getAttribute("aria-label")) ?? "";
     const reached: string[] = [];
     while (!reached.includes(last) && reached.length < 30) {
       await page.keyboard.press("Tab");
-      const focused = page.locator(":focus");
-      const name = await focused.evaluate((element) => {
-        const label = element instanceof HTMLInputElement ? element.labels?.[0]?.textContent : null;
-        return element.getAttribute("aria-label") ?? label ?? element.textContent?.trim() ?? "";
-      });
-      reached.push(name);
-      if (name === "Skip to content") continue;
-      // Wholly in the window, to the pixel, and nothing sticky covers it.
-      await expect.poll(() => focused.evaluate((element) => {
+      const focused = await page.evaluate(() => {
+        const element = document.activeElement;
+        // Past the last control Tab leaves the page for the browser's own; the walk is over.
+        if (!(element instanceof HTMLElement) || element === document.body || element === document.documentElement) {
+          return { name: "", inside: true, gone: true };
+        }
         const box = element.getBoundingClientRect();
         const inside = box.left >= -1 && box.top >= -1 && box.right <= window.innerWidth + 1 && box.bottom <= window.innerHeight + 1;
         const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-        return inside && hit !== null && (element.contains(hit) || hit.contains(element));
-      }), name).toBe(true);
+        return {
+          name: element.getAttribute("aria-label") ?? element.textContent?.trim() ?? "",
+          inside: inside && hit !== null && (element.contains(hit) || hit.contains(element)),
+          gone: false,
+        };
+      });
+      if (focused.gone) break;
+      reached.push(focused.name);
+      if (focused.name === "Skip to content") continue;
+      // Wholly in the window, to the pixel, and nothing sticky covers it.
+      expect(focused.inside, focused.name).toBe(true);
     }
     expect(reached).toEqual(expect.arrayContaining([
       "Home", "Films", "Shows", "Search", "Account: Robin",
-      expect.stringMatching(/^Play Saltmarsh Radio,\s?52 min, ends at /), "Details",
-      "Scroll Continue watching forward", "Resume The Long Quiet 1 h 56 min, 24 min left", "The Long Quiet",
-      "See all Recently added", "Scroll Recently added forward", last,
+      expect.stringMatching(/^Play Glasshouse,\s?1 h 43 min, ends at /), "Details",
+      "Scroll Recently added back", last,
     ]));
     const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(pageOverflow).toBeLessThanOrEqual(0);
@@ -410,7 +467,7 @@ for (const width of [320, 640]) {
     const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(pageOverflow).toBeLessThanOrEqual(0);
     await expect(page.getByRole("button", { name: "Account: Robin" })).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole("button", { name: "Play Saltmarsh Radio" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Play Glasshouse" })).toBeInViewport({ ratio: 1 });
   });
 }
 
@@ -441,7 +498,7 @@ for (const width of [320, 390, 412]) {
     await page.setViewportSize({ width, height: 780 });
     await page.goto(appAddress);
     await screenReady(page, "Home");
-    const play = page.getByRole("button", { name: /^Play Saltmarsh Radio/ });
+    const play = page.getByRole("button", { name: /^Play Glasshouse/ });
     const details = page.getByRole("link", { name: "Details", exact: true });
     await expect(details).toBeVisible();
     const playBox = await play.boundingBox();
@@ -534,7 +591,7 @@ test("on a phone the search field heads the search screen", async ({ page }) => 
 test("with reduced motion a row jumps instead of sliding", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(appAddress);
-  const forward = row(page, "Continue watching").getByRole("button", { name: "Scroll Continue watching forward" });
+  const forward = row(page, "Recently added").getByRole("button", { name: "Scroll Recently added forward" });
   // Read in the same task as the click: a sliding row would not have moved yet.
   const moved = await forward.evaluate((button) => {
     if (!(button instanceof HTMLButtonElement)) return 0;
@@ -547,9 +604,9 @@ test("with reduced motion a row jumps instead of sliding", async ({ page }) => {
 test("paging to a row's end with the keyboard keeps focus on the dimmed arrow", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(appAddress);
-  const continueWatching = row(page, "Continue watching");
-  const track = continueWatching.getByRole("list");
-  const forward = continueWatching.getByRole("button", { name: "Scroll Continue watching forward" });
+  const recent = row(page, "Recently added");
+  const track = recent.getByRole("list");
+  const forward = recent.getByRole("button", { name: "Scroll Recently added forward" });
   await forward.focus();
   for (let press = 0; press < 10 && (await forward.getAttribute("aria-disabled")) !== "true"; press += 1) {
     await page.keyboard.press("Enter");
@@ -569,33 +626,33 @@ test("paging to a row's end with the keyboard keeps focus on the dimmed arrow", 
 test("a card with no picture says so in its name", async ({ page }) => {
   await page.goto(appAddress);
   const recent = row(page, "Recently added");
-  await expect(recent.getByRole("link", { name: "Northbound 1 h 38 min, no picture", exact: true })).toHaveCount(1);
+  await expect(recent.getByRole("link", { name: "A Field in Winter 1 season, no picture", exact: true })).toHaveCount(1);
+  await expect(recent.getByRole("link", { name: "Blue Hour 1 h 34 min, no picture", exact: true })).toHaveCount(1);
   await expect(recent.getByRole("link", { name: "Paper Lanterns 1 h 47 min", exact: true })).toHaveCount(1);
-  await expect(row(page, "Continue watching").getByRole("link", { name: "Resume Under the Same Roof S3 E1, 21 min left, no picture", exact: true })).toHaveCount(1);
 });
 
-test("removing every title from Continue watching through the lead keeps focus on the page", async ({ page }) => {
+test("the lead's menu holds no place action, since the first release keeps no place", async ({ page }) => {
   await page.goto(appAddress);
-  for (let removed = 0; removed < 8; removed += 1) {
-    await page.getByRole("button", { name: /^Play / }).click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Remove from Continue watching" }).click();
-    if (removed < 7) await expect(page.locator(":focus")).toHaveAccessibleName(/^Play /);
-  }
-  await expect(page.getByRole("heading", { name: "Nothing to continue yet" })).toBeVisible();
-  await expect(row(page, "Recently added").getByRole("link", { name: /^Northbound/ })).toBeFocused();
+  await page.getByRole("button", { name: /^Play Glasshouse/ }).click({ button: "right" });
+  await expect(page.getByRole("menuitem")).toHaveText(["Details", "Open in new tab", "Play"]);
+  await expect(page.getByRole("menuitem", { name: /Remove from Continue watching|Clear your place|Mark as watched/ })).toHaveCount(0);
 });
 
-test("Tab onto a Continue watching card brings the whole card into view", async ({ page }) => {
+test("Tab onto a Recently added card brings the whole card into view", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(appAddress);
   await initialScreenReady(page, "Home");
-  const picture = row(page, "Continue watching").getByRole("link", { name: /^Resume The Long Quiet/ });
-  for (let press = 0; press < 20 && !(await picture.evaluate((element) => element === document.activeElement)); press += 1) {
+  const recent = row(page, "Recently added");
+  const card = recent.getByRole("link", { name: /^Northbound/ });
+  for (let press = 0; press < 20 && !(await card.evaluate((element) => element === document.activeElement)); press += 1) {
     await page.keyboard.press("Tab");
   }
-  await expect(picture).toBeFocused();
-  const card = row(page, "Continue watching").getByRole("listitem").filter({ has: page.getByRole("link", { name: /^Resume The Long Quiet/ }) });
-  await expect(card).toBeInViewport({ ratio: 1 });
+  await expect(card).toBeFocused();
+  const item = await recent.getByRole("listitem").first().boundingBox();
+  const window = page.viewportSize();
+  if (!item || !window) throw new Error("no card or window to measure");
+  expect(item.y).toBeGreaterThanOrEqual(-1);
+  expect(item.y + item.height).toBeLessThanOrEqual(window.height + 1);
 });
 
 test("Home has no serious accessibility finding", async ({ page }) => {

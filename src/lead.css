@@ -1,4 +1,4 @@
-/* Home's lead: Continue watching's first title, on the stage a title's page has. */
+/* Home's lead: the newest title, on the stage a title's page has. */
 
 .lead {
   display: block;
@@ -22,14 +22,45 @@
   max-inline-size: 100%;
 }
 
+/* The kind and year line is quiet: regular weight in the secondary text, at the board's 17 px on 1.5. */
+.lead .title-card__facts {
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-body-font-family);
+  font-size: var(--sys-type-body-font-size);
+  font-weight: 400;
+  line-height: var(--sys-type-body-line-height);
+}
+
+/*
+ * Under 600 px the lead fills the first screen, as the board draws it: a 600 px stage with the picture edge to edge
+ * behind the words, fading into the ground over its lower half, and the words at its foot. The rows begin just under it.
+ */
+@media (max-width: @breakpoint(ref.breakpoint.width.lead-stacked-max)) {
+  .lead--stacked .stacked {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    block-size: 600px;
+  }
+
+  .lead--stacked .stacked__place {
+    position: absolute;
+    inset: 0;
+    aspect-ratio: auto;
+    max-block-size: none;
+  }
+
+  .lead--stacked .stacked__words {
+    margin-block-start: 0;
+    /* The board's gap between the words and the stage's foot. */
+    padding-block-end: 48px;
+    inline-size: 100%;
+  }
+}
+
 /* Stacked, the words are the last of it: the rows beneath keep a section's gap. */
 .lead--stacked {
   margin-block-end: var(--sys-space-xl);
-}
-
-/* Stacked, the description keeps a gap under it, before the action row. */
-.lead--stacked .card-description {
-  margin-block: var(--sys-space-l) 0;
 }
 
 /* Waiting, the stage's picture place is the placeholder. */
@@ -40,23 +71,25 @@
   border-radius: 0;
 }
 
+/* Without a picture the stage is the title's own ground, the hue tone at or under the ceiling (foundations, Grounds),
+   not the lighter fill a card's type card takes. */
+.lead .type-card {
+  background: var(--color-ground);
+}
+
 /* Waiting for Continue watching: the picture's place, drawn once patience is over. */
 .lead--waiting:not([data-placeholders]) .picture {
   visibility: hidden;
 }
 
-/* Details keeps Resume's line at every width: the play button shrinks and wraps its second line, never pushes it down. */
+/* Details keeps Play's line at every width: the play button shrinks and wraps its second line rather than push it down,
+   and it is sized to its words at every width, as on a title's page (decision 72), never stretched to fill the line. */
 .lead .title-card__actions {
   flex-wrap: nowrap;
 }
 
 .lead .title-card__actions > .play-button {
   min-inline-size: 0;
-}
-
-/* Stacked, Resume takes the rest of the line. */
-.lead--stacked .title-card__actions > .play-button {
-  flex: 1 1 auto;
 }
 
 /* Details names itself in a tooltip for the pointer and the keyboard, never on touch; it is held inside the window from

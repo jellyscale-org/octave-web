@@ -234,9 +234,9 @@ test("the search shortcut stays out of an open menu", async ({ page }) => {
 
 test("the search shortcut stays out of an open dialog", async ({ page }) => {
   await page.goto(appAddress);
-  await page.getByRole("button", { name: "Play Saltmarsh Radio" }).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Clear your place" }).click();
-  const dialog = page.getByRole("dialog", { name: /Clear your place in Saltmarsh Radio/ });
+  await screenReady(page, "Home");
+  await page.keyboard.press("?");
+  const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   await expect(dialog).toBeVisible();
   await page.keyboard.press("/");
   await expect(page.getByRole("combobox", { name: searchName })).toHaveCount(0);

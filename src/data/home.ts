@@ -1,3 +1,4 @@
+import { watchControlsOffered } from "./browse.ts";
 import type { DisplayTitle, HomeRow } from "./display.ts";
 import { allSampleTitles, browseTitles, crowdTitles, sampleCapabilities, sampleHistoryOwner, sampleRows } from "./sample.ts";
 
@@ -24,13 +25,14 @@ function showsHistory(historyOf: string | null): boolean {
   return useSample && historyOf === sampleHistoryOwner;
 }
 
-// A title as if nobody had watched any of it: no place, no watched mark, on the title or any episode.
+// A title as if nobody had watched any of it: no place, no watched mark and nothing to resume, on the title or any
+// episode. What the viewer's browser keeps is left where it is; this is what a page draws.
 function withoutHistory(title: DisplayTitle): DisplayTitle {
   const seasons = title.seasons?.map((season) => ({
     ...season,
     episodes: season.episodes.map((episode) => ({ ...episode, place: undefined, watched: undefined })),
   }));
-  return { ...title, place: undefined, watched: undefined, seasons };
+  return { ...title, place: undefined, watched: undefined, resume: undefined, seasons };
 }
 
 // The same stripped object each time, so pages that hold a title keep holding the same one.
@@ -46,9 +48,11 @@ function stripped(title: DisplayTitle): DisplayTitle {
 
 let rowsWithoutHistory: readonly HomeRow[] | undefined;
 
+// The first release offers no watched controls, so Home draws no place, no watched mark and nothing to resume, and
+// Continue watching has no row: every viewer sees the same Home, and the places kept on this device stay kept, unseen.
 export function homeRows(historyOf: string | null): readonly HomeRow[] {
   if (!useSample) return [];
-  if (showsHistory(historyOf)) return sampleRows;
+  if (watchControlsOffered && showsHistory(historyOf)) return sampleRows;
   rowsWithoutHistory ??= sampleRows
     .filter((row) => row.id !== "continue-watching")
     .map((row) => ({ ...row, titles: row.titles.map(stripped) }));

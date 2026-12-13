@@ -1,6 +1,7 @@
 import type { To } from "react-router";
 import type { DisplayTitle, Episode, Season } from "../data/display.ts";
 import { placeEpisode } from "../data/display.ts";
+import { watchControlsOffered } from "../data/browse.ts";
 import { serverCan } from "../data/home.ts";
 import type { ViewerValue } from "../data/viewer.tsx";
 import { words } from "../words.ts";
@@ -55,12 +56,13 @@ export function menuItems(target: MenuTarget, viewer: ViewerValue): MenuItem[] {
   const watched = viewer.isWatched(target.key, target.watched);
   const hasPlace = viewer.hasPlace(target.key, target.hasPlace);
   const onContinue = viewer.isOnContinue(target.title.id, target.onContinue ?? false);
-  if (onContinue && serverCan.placeActions) {
+  // The first release hides every watched control: no place kept, nothing marked, nothing removed from Continue watching.
+  if (watchControlsOffered && onContinue && serverCan.placeActions) {
     items.push({ action: "remove", label: words["action.removeFromContinue"]() });
   }
   const cardEpisode = target.standsForEpisode && onContinue && placeEpisode(target.title) !== undefined;
   const canBeMarked = target.title.kind === "film" || target.episode !== undefined || cardEpisode;
-  if (canBeMarked && serverCan.placeActions && (serverCan.keepPlaceWhenMarking || !hasPlace)) {
+  if (watchControlsOffered && canBeMarked && serverCan.placeActions && (serverCan.keepPlaceWhenMarking || !hasPlace)) {
     items.push({ action: "mark", label: watched ? words["action.markNotWatched"]() : words["action.markWatched"]() });
   }
   if (target.showDetails) {
@@ -85,10 +87,10 @@ export function menuItems(target: MenuTarget, viewer: ViewerValue): MenuItem[] {
       to: watchPath(target),
     });
   }
-  if (hasPlace) {
+  if (watchControlsOffered && hasPlace) {
     items.push({ action: "startOver", label: words["action.startOver"](), to: watchPath(target, true) });
   }
-  if (hasPlace && serverCan.placeActions) {
+  if (watchControlsOffered && hasPlace && serverCan.placeActions) {
     items.push({ action: "clear", label: words["action.clearPlace"]() });
   }
 
