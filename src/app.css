@@ -2,6 +2,8 @@
   color-scheme: dark;
   /* The header's height where it stays in view; Shell measures it. */
   --header-block-size: 0px;
+  /* What the floating tab bar takes from the window's foot where it is drawn, under 600 px; none elsewhere. */
+  --tab-bar-reach: 0px;
   /* The one leading edge of the page, the header included: 4% of the window's width, never under 16 px nor over 56 px. */
   --page-edge: clamp(16px, 4vw, 56px);
 }
@@ -16,13 +18,13 @@ html {
   background: var(--sys-color-ground);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  scroll-padding-block-end: var(--sys-space-m);
+  scroll-padding-block-end: calc(var(--sys-space-m) + var(--tab-bar-reach));
 }
 
 /* Where the header stays in view, nothing that takes focus scrolls under it; a focused picture brings its caption with it. */
 @media (min-height: @breakpoint(ref.breakpoint.height.short)) {
   html {
-    scroll-padding-block: calc(var(--header-block-size) + var(--sys-space-m)) var(--sys-space-2xl);
+    scroll-padding-block: calc(var(--header-block-size) + var(--sys-space-m)) calc(var(--sys-space-2xl) + var(--tab-bar-reach));
   }
 }
 
@@ -355,7 +357,7 @@ a {
 .main {
   --page-inset: var(--page-edge);
   container: page / inline-size;
-  padding-block: var(--sys-space-inset-y) var(--sys-space-2xl);
+  padding-block: var(--sys-space-inset-y) calc(var(--sys-space-2xl) + var(--tab-bar-reach));
 }
 
 .main > * {
@@ -560,6 +562,34 @@ a {
 
 .icon--chosen {
   --icon-source: url("../public/icons/chosen.svg");
+}
+
+.icon--home {
+  --icon-source: url("../public/icons/home.svg");
+}
+
+.icon--home-fill {
+  --icon-source: url("../public/icons/home-fill.svg");
+}
+
+.icon--film {
+  --icon-source: url("../public/icons/film.svg");
+}
+
+.icon--film-fill {
+  --icon-source: url("../public/icons/film-fill.svg");
+}
+
+.icon--show {
+  --icon-source: url("../public/icons/show.svg");
+}
+
+.icon--show-fill {
+  --icon-source: url("../public/icons/show-fill.svg");
+}
+
+.icon--search-fill {
+  --icon-source: url("../public/icons/search-fill.svg");
 }
 
 /* Without hover, targets are at least twice the smallest. */

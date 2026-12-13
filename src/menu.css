@@ -132,7 +132,7 @@
 .toast {
   position: fixed;
   z-index: 40;
-  inset-block-end: var(--sys-space-l);
+  inset-block-end: calc(var(--sys-space-l) + var(--tab-bar-reach));
   inset-inline-start: var(--sys-space-l);
   max-inline-size: calc(100vw - var(--sys-space-2xl));
   margin: 0;
