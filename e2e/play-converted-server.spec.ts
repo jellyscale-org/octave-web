@@ -164,6 +164,21 @@ test("a stream player missing from the release itself says the film can't play, 
   expect(appLoads).toBe(2);
 });
 
+test("leaving while the stream player is still loading goes where it was going, without loading the page again", async ({ page }) => {
+  await cookie(page, "fake-film", "converted");
+  const held = new Promise<void>((resolve) => {
+    // Never answered: the browser stops this load as the page goes.
+    void page.route(/\/assets\/streamEngine-[^/]+\.js$/, () => resolve());
+  });
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await held;
+  await page.goto(`${fakeServerAddress}fake/blank`);
+  await expect(page.getByRole("heading", { name: "Elsewhere" })).toBeVisible();
+  await page.waitForTimeout(1_000);
+  expect(new URL(page.url()).pathname).toBe("/fake/blank");
+  await expect(page.getByRole("heading", { name: "Elsewhere" })).toBeVisible();
+});
+
 test("a converted film seeks on the film's clock, and played again starts at the viewer's place", async ({ page }) => {
   await cookie(page, "fake-film", "converted");
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
