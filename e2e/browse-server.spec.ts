@@ -639,6 +639,28 @@ test("Sign in on a list the server asks to sign in again takes this browser thro
   await expect(page).toHaveURL(films);
 });
 
+test("a sign-in this browser already has stays when the trip can't start, and says why above Sign in", async ({ page }) => {
+  await page.route((address) => address.pathname === "/api/v1/films", refusal("something-new", "sign-in", 409));
+  await openSignedIn(page, films);
+  const signIn = page.locator(".browse__state").getByRole("button", { name: "Sign in" });
+  await expect(signIn).toBeFocused();
+
+  // The server won't say it signs a browser in, so the trip stops before leaving for it.
+  await page.route((address) => address.pathname === "/api", refusal("unavailable", "retry", 503));
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert").filter({ hasText: "Sign-in didn’t finish" })).toBeVisible();
+  // The list stays as it was, with the notice above the button that asked; the sign-in screen never shows.
+  await expect(page.getByRole("heading", { level: 1, name: "Films" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in", exact: true })).toHaveCount(0);
+  await expect(signIn).toBeVisible();
+  await expect(page).toHaveURL(films);
+
+  // Nothing of the sign-in was thrown away: the next load finds this browser still signed in, on the same list.
+  await page.unrouteAll();
+  await page.reload();
+  await expect(page.getByRole("grid", { name: "Films" })).toBeVisible();
+});
+
 test("the faint wordmark steps aside from the sort pill at the window's foot in a narrow window", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await page.route((address) => address.pathname === "/api/v1/films", refusal("unavailable", "retry", 503));

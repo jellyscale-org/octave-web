@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { ServerList } from "../data/serverLists.ts";
-import { startSignIn } from "../signIn/session.ts";
+import { noticeWords } from "../signIn/noticeWords.ts";
+import { startSignIn, useSession } from "../signIn/session.ts";
 import { words } from "../words.ts";
 import { ErrorLine, Placeholder } from "./States.tsx";
 
@@ -110,13 +111,22 @@ function sayingOf(problem: Problem): number {
 // what failed it takes focus only when nothing has it, so a control the viewer is on keeps it; after what is shown it
 // leaves focus where it is.
 export function ListProblem({ problem, failed, onRetry, retrying = false, placement = "grid", onHome = false }: ListProblemProps) {
+  const session = useSession();
   const message = useRef<HTMLParagraphElement>(null);
   const control = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
+  // The sign-in this browser holds stays when the trip can't start, and says why above the button that asked for it.
+  const [signInFailed, setSignInFailed] = useState(false);
+  const notice = signInFailed && session.notice ? noticeWords(session.notice) : undefined;
   const { sentence, control: way } = nextStep(problem, onHome);
   const line = [failed, sentence].filter(Boolean).join(" ");
   const replacesGrid = placement === "grid";
   const takesFocus = placement !== "end";
   const shownWay = useRef(way);
+
+  async function signIn() {
+    if (await startSignIn()) return;
+    setSignInFailed(true);
+  }
 
   useEffect(() => {
     if (!takesFocus || document.activeElement !== document.body) return;
@@ -146,8 +156,13 @@ export function ListProblem({ problem, failed, onRetry, retrying = false, placem
           {words["action.tryAgain"]()}
         </button>
       )}
+      {notice && (
+        <p className="error-line__notice" role="alert">
+          {notice.title} {notice.body}
+        </p>
+      )}
       {way === "sign-in" && (
-        <button className="button button--secondary" type="button" ref={control} onClick={() => void startSignIn()}>
+        <button className="button button--secondary" type="button" ref={control} onClick={() => void signIn()}>
           {words["action.signIn"]()}
         </button>
       )}
