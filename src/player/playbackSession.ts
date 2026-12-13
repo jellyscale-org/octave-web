@@ -244,17 +244,17 @@ export function createSession(
     if (answer.kind === "refused") return set({ status: "refused", reason: answer.reason, action: answer.action });
     if (answer.kind === "failed") return set({ status: "failed" });
     const playback = answer.value;
-    const link = mediaLink(playback.link, origin);
     const kind = kindOf(playback.delivery);
-    if (!link) {
-      void server.end(playback.id);
-      return set({ status: "failed" });
-    }
-    // A delivery this player never stated, from a newer server: an answer this release does not know, so the
-    // general message shows rather than a refusal this app made up.
+    // A delivery this player never stated, from a newer server: an answer this release does not know, whatever its
+    // link, so it says so rather than blaming the device. Checked before the link, which such an answer may also break.
     if (!kind) {
       void server.end(playback.id);
       return set({ status: "unknown-answer" });
+    }
+    const link = mediaLink(playback.link, origin);
+    if (!link) {
+      void server.end(playback.id);
+      return set({ status: "failed" });
     }
     current = playback;
     startedAt = Date.now();

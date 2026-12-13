@@ -590,6 +590,17 @@ test("a delivery this app never stated shows the general message, never a device
   assert.deepEqual(ended.map((end) => end.id), ["p1"]);
 }));
 
+test("a delivery this app never stated, with a link it would refuse, still says Octave can't play it rather than blaming the device", withTimers(async () => {
+  const { server, ended } = fakeServer({ answer: (answer) => ({ ...answer, delivery: "teleport", link: "//elsewhere.example/film" }) });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.open();
+  await settle();
+
+  assert.deepEqual(states, [{ status: "unknown-answer" }]);
+  assert.deepEqual(ended.map((end) => end.id), ["p1"]);
+}));
+
 test("a report the server never answers leaves every gap inside the 45 s gate, one report at a time", withTimers(async () => {
   const cases = [
     { reportEveryMs: 10_000, endsAfterSilenceMs: 120_000 },

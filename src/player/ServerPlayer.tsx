@@ -23,6 +23,18 @@ function episodeLine(episode: EpisodeDetails): string {
   return words["format.episodeLong"]({ season: episode.seasonNumber, episode: numbers, title: name });
 }
 
+// What a failure names: an episode by its own name, under its show and its place there; a film by its name.
+function cantPlayNames(details: Playable): { title?: string; context?: string } {
+  if (details.kind === "film") return { title: untrusted(details.name) };
+  const show = untrusted(details.showName);
+  const numbers = episodeNumbers(details);
+  const place = details.seasonSpecials || numbers === undefined
+    ? undefined
+    : words["format.seasonEpisode"]({ season: details.seasonNumber, episode: numbers });
+  const context = show && place ? words["format.factPair"]({ first: show, rest: place }) : show ?? place;
+  return { title: episodeTitle(details), context };
+}
+
 // An episode goes back to its own season of the show. The player's arrow says Back; its name and the return
 // link after a failure say where it goes.
 function backFrom(details: Playable): { to: string; word: string; name?: string } {
@@ -58,13 +70,12 @@ function Playback({ details, versionId, resumeAt }: { details: Playable; version
   const kind = details.kind;
   const next = useNextUp(details.kind === "episode" ? details.showId : undefined, details.id);
   const showArt = useShowArt(details.kind === "episode" ? details.showId : undefined);
-  const name = details.kind === "episode" ? untrusted(details.showName) : untrusted(details.name);
 
   if (state.status === "starting") return <Starting />;
   if (state.status === "refused") {
     return (
       <div className="player">
-        <CantPlay kind={kind} title={name} back={back} refusal={state} onRetry={playback.retry} />
+        <CantPlay kind={kind} {...cantPlayNames(details)} back={back} refusal={state} onRetry={playback.retry} />
       </div>
     );
   }
@@ -78,11 +89,11 @@ function Playback({ details, versionId, resumeAt }: { details: Playable; version
   if (state.status === "unknown-answer") {
     return (
       <div className="player">
-        <CantPlay kind={kind} title={name} back={back} unknownAnswer />
+        <CantPlay kind={kind} {...cantPlayNames(details)} back={back} unknownAnswer />
       </div>
     );
   }
-  const title = name ?? "";
+  const title = details.kind === "episode" ? untrusted(details.showName) ?? "" : untrusted(details.name) ?? "";
   // The bar's scrim takes the title's ground: a film's own picture, an episode's show's picture, and only where
   // there is no picture the same color the name gives. Keyed by the picture, so a show's picture arriving after
   // the episode opened replaces the name's color instead of being locked out by it.

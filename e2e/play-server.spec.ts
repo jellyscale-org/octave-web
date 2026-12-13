@@ -19,6 +19,9 @@ const filmBack = words["action.backToTitle"]({ title: untrusted("The Quiet Coast
 const showBack = words["action.backToTitle"]({ title: untrusted("The Harbour") ?? "" });
 const inThisBrowser = words["reason.server.device-cannot-play.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" });
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+// The likely fix is the primary way forward; the other is secondary.
+const primary = /\bbutton--primary\b/;
+const secondary = /\bbutton--secondary\b/;
 
 interface PlayBody {
   titleId: string;
@@ -304,8 +307,8 @@ test("a film the browser fails on is named in cannotPlay, and the refusal that f
   const alert = page.getByRole("alert");
   await expect(alert).toContainText(inThisBrowser);
   await expect(alert).toContainText(words["reason.server.device-cannot-play.body"]());
-  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
-  await expect(page.getByRole("link", { name: filmBack })).toBeVisible();
+  await expect(page.getByRole("link", { name: filmBack })).toBeFocused();
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeVisible();
   expect(bodies).toHaveLength(2);
   expect(bodies[0]?.device.cannotPlay).toEqual([]);
   expect(bodies[1]?.device.cannotPlay).toEqual([{ versionId: quietCoastVersion, trackId: null }]);
@@ -313,13 +316,17 @@ test("a film the browser fails on is named in cannotPlay, and the refusal that f
 
 test("only a refusal saying this browser can't play the title names the browser; any other keeps its reason's words", async ({ page }) => {
   const general = words["reason.octave.unknown-reason.title"]({ serverNamed: "other", serverName: "" });
+  const tryAgain = page.getByRole("button", { name: words["action.tryAgain"]() });
+  const back = page.getByRole("link", { name: filmBack });
 
+  // Lasting: this browser can't play it, so the way back is the primary and has focus, with Try again beside it.
   await cookie(page, "fake-play", "device-cannot-play");
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   const alert = page.getByRole("alert");
   await expect(alert).toContainText(inThisBrowser);
-  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
-  await expect(page.getByRole("link", { name: filmBack })).toBeVisible();
+  await expect(back).toBeFocused();
+  await expect(back).toHaveClass(primary);
+  await expect(tryAgain).toHaveClass(secondary);
 
   // A title whose name can't be read is named by its kind.
   await openSignedIn(page, `${fakeServerAddress}#/watch/film-nameless`);
@@ -332,15 +339,53 @@ test("only a refusal saying this browser can't play the title names the browser;
   await expect(alert).toContainText(words["reason.server.nothing-to-play.body"]({ kind: "other" }));
   await expect(alert).not.toContainText(words["reason.server.device-cannot-play.body"]());
   await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
-  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: filmBack })).toBeFocused();
+  await expect(tryAgain).toHaveCount(0);
+  await expect(back).toBeFocused();
+  await expect(back).toHaveClass(primary);
 
-  // A film not ready yet says so in the general words, with Try again.
+  // A film not ready yet says so in the general words; trying again is the likely fix, so it is the primary.
   await cookie(page, "fake-play", "not-ready");
   await page.reload();
   await expect(alert).toContainText(general);
   await expect(alert).not.toContainText(words["reason.server.device-cannot-play.body"]());
-  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
+  await expect(tryAgain).toBeFocused();
+  await expect(tryAgain).toHaveClass(primary);
+  await expect(back).toHaveClass(secondary);
+
+  // Something that failed on the server passes too: Try again is the primary, Back the secondary.
+  await cookie(page, "fake-play", "failed");
+  await page.reload();
+  await expect(alert).toContainText(words["reason.server.failed.title"]({ serverNamed: "other", serverName: "" }));
+  await expect(tryAgain).toBeFocused();
+  await expect(tryAgain).toHaveClass(primary);
+  await expect(back).toHaveClass(secondary);
+});
+
+test("an episode that can't play is named by its own name under its show and place, and leads back to the show", async ({ page }) => {
+  await cookie(page, "fake-play", "device-cannot-play");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/harbour-1-2`);
+  const alert = page.getByRole("alert");
+  const place = words["format.factPair"]({ first: untrusted("The Harbour") ?? "", rest: words["format.seasonEpisode"]({ season: 1, episode: 2 }) });
+  await expect(alert).toContainText(place);
+  await expect(page.getByRole("heading", { level: 1, name: words["reason.server.device-cannot-play.title"]({ kind: "episode", titleNamed: "yes", title: untrusted("Low Tide") ?? "" }) })).toBeVisible();
+  await expect(page.getByRole("link", { name: showBack })).toBeFocused();
+
+  // An episode with no name of its own goes by its number.
+  await openSignedIn(page, `${fakeServerAddress}#/watch/nameless-episode`);
+  await expect(page.getByRole("heading", { level: 1, name: words["reason.server.device-cannot-play.title"]({ kind: "episode", titleNamed: "yes", title: words["format.episodeUntitled"]({ episode: 1 }) }) })).toBeVisible();
+});
+
+test("a Play refused because the sign-in ended says so, with Sign in as the way forward and no Try again", async ({ page }) => {
+  await cookie(page, "fake-play", "sign-in-ended");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText(words["reason.server.sign-in-ended.title"]());
+  await expect(alert).not.toContainText(words["reason.server.failed.body"]({ serverNamed: "other", serverName: "", repeated: "no" }));
+  const signIn = page.getByRole("button", { name: words["action.signIn"]() });
+  await expect(signIn).toBeFocused();
+  await expect(signIn).toHaveClass(primary);
+  await expect(page.getByRole("link", { name: filmBack })).toHaveClass(secondary);
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toHaveCount(0);
 });
 
 test("can't play works with the keyboard alone at 320 wide, with no serious accessibility finding", async ({ page }) => {
@@ -350,26 +395,23 @@ test("can't play works with the keyboard alone at 320 wide, with no serious acce
   await expect(page.getByRole("heading", { level: 1, name: inThisBrowser })).toBeVisible();
   const tryAgain = page.getByRole("button", { name: words["action.tryAgain"]() });
   const back = page.getByRole("link", { name: filmBack });
-  await expect(tryAgain).toBeFocused();
-  await expect(back).toBeInViewport();
+  await expect(back).toBeFocused();
+  await expect(tryAgain).toBeInViewport();
   const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
   // The screen scrolls by itself, never sideways, even with the way back's long name.
   const screen = page.locator(".player__cant-play");
   expect(await screen.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 
-  // Tab reaches the way back and Shift+Tab Try again, which asks again from the keyboard.
-  await page.keyboard.press("Tab");
-  await expect(back).toBeFocused();
+  // Shift+Tab reaches Try again, which asks again from the keyboard; the same answer puts focus back on the way back.
   await page.keyboard.press("Shift+Tab");
   await expect(tryAgain).toBeFocused();
   const asked = page.waitForRequest(isPlay);
   await page.keyboard.press("Enter");
   await asked;
-  await expect(tryAgain).toBeFocused();
+  await expect(back).toBeFocused();
 
   // The way back leaves for the title.
-  await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`#/title/${quietCoast}$`));
 });

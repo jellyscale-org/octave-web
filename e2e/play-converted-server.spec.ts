@@ -167,8 +167,8 @@ test("a browser without Media Source Extensions lists no hls, and the converted 
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   expect(((await asked).postDataJSON() as PlayBody).device.delivery).toEqual(["file"]);
   await expect(page.getByRole("alert")).toContainText(words["reason.server.device-cannot-play.body"]());
-  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
-  await expect(page.getByRole("link", { name: filmBack })).toBeVisible();
+  await expect(page.getByRole("link", { name: filmBack })).toBeFocused();
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeVisible();
 });
 
 test("a converted stream the browser can't decode is named in cannotPlay once; failing again, the player stops and offers Try again", async ({ page }) => {
@@ -212,6 +212,7 @@ test("a delivery from a newer server that this app never stated says Octave can'
   await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
   await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toHaveCount(0);
   await expect(page.getByRole("link", { name: filmBack })).toBeFocused();
+  await expect(page.getByRole("link", { name: filmBack })).toHaveClass(/\bbutton--primary\b/);
   await expect(video(page)).toHaveCount(0);
   await ended;
 });

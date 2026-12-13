@@ -20,6 +20,8 @@ function actionSentence(action: string): string {
   if (action === "ask-operator") return words["reason.action.ask-operator.sentence"](unnamed);
   if (action === "check-address") return words["reason.action.check-address.sentence"](unnamed);
   if (action === "update-app") return words["reason.action.update-app.sentence"]();
+  // Sign in is the way forward, and its button says so.
+  if (action === "sign-in") return "";
   // Back is the only button a choose-another refusal offers, so its body says to choose something else.
   if (action === "choose-another") return words["reason.server.nothing-to-play.body"]({ kind: "other" });
   return words["reason.server.failed.body"]({ ...unnamed, repeated: "no" });
@@ -39,6 +41,10 @@ export function refusalWords(reason: string, action: string): ProblemWords {
       return { title: words["reason.server.invalid-request.title"](), body: words["reason.server.invalid-request.body"]() };
     case "not-signed-in":
       return { title: words["reason.server.not-signed-in.title"](unnamed), body: words["reason.server.not-signed-in.body"]() };
+    case "permission-left-out":
+      return { title: words["reason.server.permission-left-out.title"](), body: "" };
+    case "sign-in-ended":
+      return { title: words["reason.server.sign-in-ended.title"](), body: "" };
     case "wrong-origin":
       return { title: words["reason.server.wrong-origin.title"](unnamed), body: words["reason.server.wrong-origin.body"](unnamed) };
     default:
