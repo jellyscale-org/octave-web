@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
-import { screenReady, showTheBand } from "./ready.ts";
+import { filmOpened, screenReady, showTheBand } from "./ready.ts";
 import { appAddress } from "./servers.ts";
 
 // Opening the player adds one history entry and leaving it takes that entry away, so no back ever lands in a film.
@@ -23,10 +23,8 @@ const homeBack = (page: Page) => backTo(page, words["nav.home"]());
 
 // Where the browser will not start a film with sound, the player waits on Play.
 async function startPlaying(page: Page) {
-  const play = button(page, words["action.play"]());
-  await expect(play.or(button(page, words["action.pause"]()))).toBeVisible();
-  await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(0);
-  if (await isPaused(page)) await play.click();
+  await filmOpened(page);
+  if (await isPaused(page)) await button(page, words["action.play"]()).click();
   await expect.poll(() => playedTo(page)).toBeGreaterThan(0.5);
 }
 
