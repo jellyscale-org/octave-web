@@ -362,6 +362,7 @@
     "signIn.approveAtRefused": "This server’s approval page doesn’t use a secure connection, so Octave won’t show it. Ask whoever runs the server to fix it.",
 
     "account.signedInTo": "Signed in to {serverName} as {accountName}",
+    "account.signedInAddress": "Signed in to {address}",
     "account.signedInUnnamed": "Signed in as {accountName}",
     "account.signOutTitle": "Sign out of {serverName}?",
     "account.signOutTitleUnnamed": "Sign out?",
