@@ -16,10 +16,12 @@ import {
   forgetTvOutcome,
   isRoute,
   keepSignIn,
+  leaveAddressStep,
   leaveNotice,
   otherTabSigningIn,
   readKey,
   subscribeSignIn,
+  takeAddressStep,
   takeNotice,
   type Notice,
   type PendingSignIn,
@@ -59,6 +61,8 @@ export interface SessionState {
   readonly otherTab: boolean;
   // "Is this your own device?", only in the page load right after a sign-in completes.
   readonly askDevice: boolean;
+  // Signed out to use another server: the sign-in screen asks for an address instead.
+  readonly addressStep: boolean;
 }
 
 function noticeOf(notice: Notice | null): SessionNotice | null {
@@ -73,7 +77,7 @@ function problemOf(answer: Answer): SessionNotice {
 }
 
 function startingState(): SessionState {
-  const quiet = { otherTab: false, askDevice: false };
+  const quiet = { otherTab: false, askDevice: false, addressStep: false };
   if (useSample) return { status: "sample", notice: null, ...quiet };
   const notice = noticeOf(takeNotice());
   const otherTab = otherTabSigningIn();
@@ -81,7 +85,7 @@ function startingState(): SessionState {
   if (arrival.kind === "refused") return { status: "signed-out", notice: { kind: "refused", reason: arrival.reason, action: arrival.action }, ...quiet, otherTab };
   if (arrival.kind === "failed") return { status: "signed-out", notice: { kind: "failed" }, ...quiet, otherTab };
   if (readKey() !== null) return { status: "checking", notice: null, ...quiet };
-  return { status: "signed-out", notice, ...quiet, otherTab };
+  return { status: "signed-out", notice, ...quiet, otherTab, addressStep: takeAddressStep() };
 }
 
 let state = startingState();
@@ -120,7 +124,8 @@ function replaceWholePage(notice: Notice) {
 
 // The key, both times and the device's answer go; nothing else of the person is stored. A TV's code waiting when
 // the sign-in ran out stays, so signing in again comes back to it; how an approval ended always goes.
-function end(notice: Notice) {
+function end(notice: Notice, addressStep = false) {
+  if (addressStep) leaveAddressStep();
   forgetSignIn();
   if (notice === "signed-out") forgetTvCode();
   else forgetTvOutcome();
@@ -131,7 +136,7 @@ function end(notice: Notice) {
     replaceWholePage(notice);
     return;
   }
-  set({ status: "signed-out", notice: noticeOf(notice), askDevice: false, otherTab: otherTabSigningIn() });
+  set({ status: "signed-out", notice: noticeOf(notice), askDevice: false, addressStep, otherTab: otherTabSigningIn() });
 }
 
 function fail(notice: SessionNotice) {
@@ -331,11 +336,22 @@ export async function signInAfresh(tvCode: string): Promise<void> {
   end("signed-out");
 }
 
-// Signs out at the server, then forgets everything here whatever it answered.
-export async function signOut(): Promise<void> {
-  if (state.status !== "signed-in") return;
-  await callServer("signOut");
+// Signs out at the server. Only the server's confirmation ends the sign-in here: on any other answer the
+// session cookie may still live at the server, so the key stays and the viewer is still signed in.
+// True when the server confirmed and this browser has signed out.
+export async function signOut(): Promise<boolean> {
+  if (state.status !== "signed-in") return false;
+  if ((await callServer("signOut")).kind !== "ok") return false;
   end("signed-out");
+  return true;
+}
+
+// Use another server: the same confirmed sign-out, then the address step instead of this server's sign-in.
+export async function signOutForAnotherServer(): Promise<boolean> {
+  if (state.status !== "signed-in") return false;
+  if ((await callServer("signOut")).kind !== "ok") return false;
+  end("signed-out", true);
+  return true;
 }
 
 export function answerDeviceQuestion(): void {

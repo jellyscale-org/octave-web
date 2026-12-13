@@ -348,3 +348,23 @@ test("going straight, a stored hidden-history choice that can't be read keeps th
   }
 });
 
+test("going straight, when hiding history from Home's prompt can't be kept, the browser asks from then on", async ({ page }) => {
+  await page.goto(appAddress);
+  await page.getByRole("button", { name: "Options for Robin" }).click();
+  await page.getByRole("menuitem", { name: /^Go straight/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /^Go straight to .*Robin.*’s library$/ }).click();
+  await screenReady(page, "Home");
+  const straightLine = page.getByText(/^Octave opened straight to .*Robin.*’s library\.$/);
+  await expect(straightLine).toBeVisible();
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("Storage is full", "QuotaExceededError");
+    };
+  });
+  await page.getByRole("button", { name: "Watch with others", exact: true }).click();
+  await expect(page.getByRole("button", { name: playLead })).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Octave will ask who’s watching each time it opens here." })).toBeVisible();
+  await page.reload();
+  await expect(question(page)).toBeVisible();
+});
+

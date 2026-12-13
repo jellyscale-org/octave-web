@@ -552,13 +552,9 @@ test("Approve a device by typing its code: an empty field, then Continue goes st
   await page.goto(`${fakeServerAddress}tv#code=${await waitingTv(request)}`);
   await declineButton(page).click();
 
-  // The approval page itself, as the TV's link opens it: no account-menu entry remains. A new approval
-  // forgets the earlier code and outcome, as the menu's Approve a device used to.
-  await page.goto(fakeServerAddress);
-  await page.evaluate(() => {
-    sessionStorage.removeItem("octave.web.sign-in.tv-code");
-    sessionStorage.removeItem("octave.web.sign-in.tv-outcome");
-  });
+  // Done forgets the earlier approval; opening the approval page again, as a typed code would, starts fresh.
+  await page.getByRole("button", { name: "Done" }).click();
+  await screenReady(page, "Home");
   await page.goto(`${fakeServerAddress}tv`);
   await expect(heading(page, "Approve a device")).toBeVisible();
   await expect(codeField(page)).toBeFocused();

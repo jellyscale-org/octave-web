@@ -209,7 +209,7 @@ export function Shell({ children, mainRef }: ShellProps) {
             </Link>
           )}
         </div>
-        {account && <WithOthersLine account={account} />}
+        {account && <WithOthersLine account={account} canOpen={!account.sheet || homeCurrent} />}
       </header>
       <main className="main" id="content" tabIndex={-1} ref={mainRef} {...askAheadEvents}>
         {children}

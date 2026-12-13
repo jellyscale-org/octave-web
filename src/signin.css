@@ -215,6 +215,40 @@
   margin-block-start: calc(var(--sys-space-m) * 2);
 }
 
+/* The address step after choosing another server: the field starts empty and takes focus. */
+.signed-out__address-form {
+  display: grid;
+  margin-block-start: var(--sys-space-l);
+}
+
+.signed-out__address-label {
+  font-family: var(--sys-type-label-font-family);
+  font-weight: var(--sys-type-label-font-weight);
+}
+
+.signed-out__field {
+  min-block-size: var(--sys-size-control);
+  margin-block-start: var(--sys-space-s);
+  padding-inline: var(--sys-space-m);
+  border: var(--ref-border-hairline) solid var(--comp-field-rule);
+  border-radius: var(--ref-radius-small);
+  background: var(--comp-field-fill);
+  color: var(--sys-color-text-primary);
+  caret-color: var(--sys-color-accent-mark);
+  font-family: var(--sys-type-label-font-family);
+  font-size: var(--sys-type-label-font-size);
+  font-weight: var(--sys-type-label-font-weight);
+}
+
+.signed-out__field:focus-visible {
+  outline: var(--sys-focus-ring-width) solid var(--comp-field-ring);
+  outline-offset: var(--sys-focus-ring-offset);
+}
+
+.signed-out__field[aria-invalid="true"] {
+  border: var(--ref-border-rule) solid var(--sys-color-text-display);
+}
+
 .signed-out__button[aria-disabled="true"] {
   cursor: progress;
 }

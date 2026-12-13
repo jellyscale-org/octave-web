@@ -170,6 +170,21 @@
   }
 }
 
+/* The account popup hangs under its button from 600 px up, ending at the button's right edge, with no shadow:
+   the narrow foot placement above is for sheets, and the account sheet is under 600 px only. */
+@media (min-width: calc(@breakpoint(ref.breakpoint.width.menu-sheet-max) + 1px)) {
+  .menu--account {
+    inset-inline-start: var(--menu-x, 0);
+    inset-block-start: var(--menu-y, 0);
+    inset-block-end: auto;
+    max-inline-size: min(320px, calc(100vw - 16px));
+    padding: var(--sys-space-xs);
+    border: var(--ref-border-hairline) solid var(--sys-color-line-strong);
+    border-radius: var(--ref-radius-row);
+    box-shadow: none;
+  }
+}
+
 /* Without hover, every menu item is a 48 px target. */
 @media (hover: none) {
   .menu__item {
