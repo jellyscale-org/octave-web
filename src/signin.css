@@ -246,10 +246,6 @@
   border: var(--ref-border-rule) solid var(--sys-color-text-primary);
 }
 
-.signed-out__field[aria-invalid="true"] {
-  border: var(--ref-border-rule) solid var(--sys-color-text-display);
-}
-
 .signed-out__button[aria-disabled="true"] {
   cursor: progress;
 }
