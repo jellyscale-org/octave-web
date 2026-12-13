@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { initialScreenReady, screenReady } from "./ready.ts";
-import { appAddress } from "./servers.ts";
+import { appAddress, emptyBrowser } from "./servers.ts";
+import { question } from "./who.ts";
 
 const phone = { width: 390, height: 844 };
 
@@ -99,6 +100,10 @@ test("under 600 px the account sits in Home's top corner only", async ({ page })
   expect(corner.y).toBeLessThan(40);
   expect(phone.width - (corner.x + corner.width)).toBeLessThan(40);
   expect(await inViewUncovered(account)).toBe(true);
+  // It scrolls away with the page, and comes back into view when the keyboard reaches it.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await account.focus();
+  expect(await inViewUncovered(account)).toBe(true);
 
   await mainNavigation(page).getByRole("link", { name: "Films" }).click();
   await screenReady(page, "Films");
@@ -122,4 +127,26 @@ test("on a phone, Films' sort pill sits just above the tab bar and the grid's la
   await expect(lastCard).toBeInViewport();
   const cardBox = await box(lastCard);
   expect(cardBox.y + cardBox.height).toBeLessThanOrEqual((await box(pill)).y);
+});
+
+test.describe("watching with others", () => {
+  test.use({ storageState: emptyBrowser });
+
+  test("on a phone, ending it from the line off Home leaves focus on the page", async ({ page }) => {
+    await page.setViewportSize(phone);
+    await page.goto(`${appAddress}?people=3`);
+    await expect(question(page)).toBeFocused();
+    await page.getByRole("button", { name: "Robin", exact: true }).focus();
+    await page.keyboard.press("Shift+F10");
+    await page.keyboard.press("Enter");
+    await screenReady(page, "Home");
+
+    await mainNavigation(page).getByRole("link", { name: "Films" }).click();
+    await screenReady(page, "Films");
+    const line = page.getByRole("button", { name: /^Watching with others as/ });
+    await line.click();
+    await page.getByRole("menuitem", { name: /^Stop watching with others/ }).click();
+    await expect(line).toHaveCount(0);
+    await expect(page.getByRole("main")).toBeFocused();
+  });
 });

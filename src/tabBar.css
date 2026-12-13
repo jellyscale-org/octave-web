@@ -18,8 +18,14 @@
     background: none;
   }
 
-  /* The links: a capsule 16 from the window's sides and foot, blurred like the phone's, or the raised tone at 80%
-     without blur. Menus and sheets open over it. */
+  /* It scrolls away with the page, so focus brings what is in it back into view. */
+  .header,
+  .header * {
+    scroll-margin-block-start: 0;
+  }
+
+  /* The links: a capsule 16 from the window's sides and foot, blurred like the phone's, on the raised tone. Menus and
+     sheets open over it. The tone is at 90%, not 80%: over a white picture that keeps the other tabs' names at 4.5:1. */
   .header__nav {
     position: fixed;
     inset-inline: var(--ref-space-16);
@@ -31,7 +37,7 @@
     margin: 0;
     padding-inline: var(--sys-space-s);
     border-radius: var(--ref-radius-full);
-    background: color-mix(in srgb, var(--sys-color-surface-raised) 80%, transparent);
+    background: color-mix(in srgb, var(--sys-color-surface-raised) 90%, transparent);
     -webkit-backdrop-filter: blur(18px);
     backdrop-filter: blur(18px);
   }
