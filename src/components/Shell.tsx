@@ -88,11 +88,11 @@ export function Shell({ children, mainRef }: ShellProps) {
   const showsCurrent = onTitle && stageKind === "show";
   const homeCurrent = useMatch({ path: "/", end: true }) !== null;
   const tabBar = useTabBar();
-  let currentTab: "home" | "films" | "shows" | "search" | null = null;
+  // Search is no tab and no link of its own: where it is open, none of the three is the current page.
+  let currentTab: "home" | "films" | "shows" | null = null;
   if (homeCurrent) currentTab = "home";
   if (onFilms || filmsCurrent) currentTab = "films";
   if (onShows || showsCurrent) currentTab = "shows";
-  if (onSearch) currentTab = "search";
 
   useLayoutEffect(() => {
     if (!viewer.preferences.singleKeys || onPlayer) return;
@@ -177,7 +177,6 @@ export function Shell({ children, mainRef }: ShellProps) {
           <MainLink to="/" name={words["nav.home"]()} current={currentTab === "home"} tabBar={tabBar} icon="home" currentIcon="home-fill" />
           <MainLink to={browseAddress("films", viewer.preferences)} name={words["nav.films"]()} current={currentTab === "films"} tabBar={tabBar} icon="film" currentIcon="film-fill" />
           <MainLink to={browseAddress("shows", viewer.preferences)} name={words["nav.shows"]()} current={currentTab === "shows"} tabBar={tabBar} icon="show" currentIcon="show-fill" />
-          {tabBar && <MainLink to="/search" name={words["nav.search"]()} current={onSearch} tabBar icon="search" currentIcon="search-fill" />}
         </nav>
         <div className="header__end">
           {/* Under 600 px the account is in Home's corner only. */}

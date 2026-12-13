@@ -32,11 +32,12 @@ test("under 600 px the tab bar takes the top bar's place, and at 600 px the top 
   const tabs = mainNavigation(page);
   const wordmark = page.getByRole("link", { name: "Octave" });
   await expect(wordmark).toHaveCount(0);
-  await expect(tabs.getByRole("link")).toHaveText(["Home", "Films", "Shows", "Search"]);
-  // It floats at the window's foot.
+  await expect(tabs.getByRole("link")).toHaveText(["Home", "Films", "Shows"]);
+  // It floats at the window's foot, 96 from the window's right where the phone puts Search's button.
   const bar = await box(tabs);
   expect(bar.y + bar.height).toBeGreaterThan(844 - 40);
   expect(bar.y + bar.height).toBeLessThan(844);
+  expect(Math.round(599 - (bar.x + bar.width))).toBe(96);
 
   // A tab that has focus keeps it as the window widens.
   await tabs.getByRole("link", { name: "Films" }).focus();
@@ -64,11 +65,6 @@ test("the tab bar marks the page the viewer is on, a title page under its kind",
   await page.locator("#browse-grid").getByRole("link", { name: /^7 Days South/ }).click();
   await screenReady(page, "7 Days South");
   await expect(current).toHaveText("Films");
-
-  await tabs.getByRole("link", { name: "Search" }).click();
-  await expect(current).toHaveText("Search");
-  // Search's field heads its page.
-  await expect(page.getByRole("combobox", { name: "Search" })).toBeInViewport({ ratio: 1 });
 });
 
 test("Tab reaches each tab after Skip to content, with a ring in view and nothing over it", async ({ page }) => {
@@ -77,7 +73,7 @@ test("Tab reaches each tab after Skip to content, with a ring in view and nothin
   await initialScreenReady(page, "Home");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
-  for (const name of ["Home", "Films", "Shows", "Search"]) {
+  for (const name of ["Home", "Films", "Shows"]) {
     await page.keyboard.press("Tab");
     const tab = mainNavigation(page).getByRole("link", { name });
     await expect(tab).toBeFocused();
@@ -89,6 +85,27 @@ test("Tab reaches each tab after Skip to content, with a ring in view and nothin
   await expect(page.getByRole("button", { name: "Account" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Account", exact: true })).toBeVisible();
+});
+
+test("under 600 px the foot bar holds three tabs and no Search control", async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto(appAddress);
+  await screenReady(page, "Home");
+  const tabs = mainNavigation(page);
+  await expect(tabs.getByRole("link")).toHaveCount(3);
+  await expect(tabs.getByRole("link")).toHaveText(["Home", "Films", "Shows"]);
+  for (const name of ["Search", "Search films and shows"]) {
+    await expect(page.getByRole("link", { name, exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+    await expect(page.getByRole("combobox", { name })).toHaveCount(0);
+  }
+
+  // Each tab is one press away, and the last of them opens its page.
+  await expect(tabs.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+  await tabs.getByRole("link", { name: "Shows" }).click();
+  await screenReady(page, "Shows");
+  await expect(page.getByRole("heading", { level: 1, name: "Shows" })).toBeVisible();
+  await expect(mainNavigation(page).getByRole("link", { name: "Shows" })).toHaveAttribute("aria-current", "page");
 });
 
 test("under 600 px the account sits in Home's top corner only", async ({ page }) => {

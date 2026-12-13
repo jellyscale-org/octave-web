@@ -486,7 +486,7 @@ for (const size of [{ width: 390, height: 844 }]) {
       expect(focused.inside, focused.name).toBe(true);
     }
     expect(reached).toEqual(expect.arrayContaining([
-      "Home", "Films", "Shows", "Search", "Account",
+      "Home", "Films", "Shows", "Account",
       expect.stringMatching(/^Play Glasshouse,\s?1 h 43 min, ends at /), "Details",
       "Scroll Recently added back", last,
     ]));
@@ -520,8 +520,6 @@ test("the account button takes no ring until the keyboard reaches it", async ({ 
   expect(atRest).toEqual({ borderColor: "rgba(0, 0, 0, 0)", outlineStyle: "none", boxShadow: "none" });
 
   await page.getByRole("link", { name: "Shows" }).focus();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "Search", exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(account).toBeFocused();
   expect(await account.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("solid");
@@ -599,7 +597,7 @@ test("the top bar keeps one row from 600 px to 1440 px on Home, Films and Shows"
   }
 });
 
-// Under 600 px Search is a tab, and its field heads the search screen, a row of its own above the page.
+// Under 600 px Search is no tab, and the search field heads the search screen, a row of its own above the page.
 test("on a phone the search field heads the search screen", async ({ page }) => {
   for (const width of [320, 390, 412]) {
     await page.setViewportSize({ width, height: 780 });
