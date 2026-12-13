@@ -36,14 +36,13 @@ test("Who's watching? has no serious accessibility finding and keeps to the poli
   expect(await violations()).toEqual([]);
 });
 
-test("Settings' Who's watching? has no serious accessibility finding", async ({ page }) => {
+test("Settings has no serious accessibility finding", async ({ page }) => {
   await page.goto(appAddress);
   await choose(page, "Robin");
   await screenReady(page, "Home");
   await page.getByRole("button", { name: "Account" }).click();
   await page.getByRole("menuitem", { name: /^Settings/ }).click();
-  await page.getByRole("link", { name: "Account", exact: true }).click();
-  await expect(page.getByRole("radio", { name: "Ask each time" })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Single-key shortcuts" })).toBeVisible();
   expect(await seriousFindings(page)).toEqual([]);
 });
 

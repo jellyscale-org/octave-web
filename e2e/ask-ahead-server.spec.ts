@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page, type Response, type Route } from "@playwright/test";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { recordRequests, seedSignIn } from "./signIn.ts";
+import { choose, putTabAway } from "./who.ts";
 
 // A release build signed in to the local fake of jellyscale. Resting the pointer or focus on a title's card, a
 // touch on it, and Home's lead ask for the title's details ahead, so its page draws them at once.
@@ -204,17 +205,18 @@ const cinderName = "Cinder 1, 1952, no picture";
 const isCinderPoster = (path: string) => path.startsWith("/api/stream/v1/pictures/film-2/");
 
 test("a title asked for ahead when who is watching changes is never kept, nor its poster loaded, for the next", async ({ page }) => {
-  const { session } = await seedSignIn(page, page.request);
+  const { session } = await seedSignIn(page, page.request, { goStraight: false });
   await page.goto(`${fakeServerAddress}#/films`);
+  await choose(page, "This account");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Films" }).click();
   const release = await holdTitles(page);
   const cinder = page.getByRole("link", { name: cinderName, exact: true });
   const asked = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/v1/titles/film-2");
   await cinder.hover();
   await asked;
 
-  // Watching with others is chosen on the question, reached by asking each time in Settings.
-  await page.goto(`${fakeServerAddress}#/settings/account`);
-  await page.getByRole("radio", { name: "Ask each time" }).click();
+  // Watching with others is chosen on the question, reached by putting the tab away.
+  await putTabAway(page);
   await page.getByRole("button", { name: "Options for this account" }).click();
   await page.getByRole("menuitem", { name: /^Watch with others/ }).click();
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Films" }).click();

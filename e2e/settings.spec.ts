@@ -3,31 +3,41 @@ import { screenReady } from "./ready.ts";
 import { appAddress } from "./servers.ts";
 import { choose } from "./who.ts";
 
-const settings = `${appAddress}#/settings/keyboard`;
+const settings = `${appAddress}#/settings`;
 const storageKey = "octave.web.preferences";
 const searchName = "Search films and shows";
 
-test("local playback choices save at once and survive a reload", async ({ page }) => {
-  await page.goto(`${appAddress}#/settings/playback`);
-  const autoplay = page.getByRole("switch", { name: "Autoplay next episode" });
-  await expect(autoplay).toBeChecked();
-  await autoplay.click();
-  await expect(autoplay).not.toBeChecked();
-  await page.getByLabel("Skip back and forward by").selectOption("30");
+test("the skip step saves at once and survives a reload", async ({ page }) => {
+  await page.goto(`${appAddress}#/settings`);
+  await expect(page.getByRole("radio", { name: "10 seconds" })).toBeChecked();
+  await page.getByRole("radio", { name: "30 seconds" }).click();
+  await expect(page.getByRole("radio", { name: "30 seconds" })).toBeChecked();
   await page.reload();
-  await expect(autoplay).not.toBeChecked();
-  await expect(page.getByLabel("Skip back and forward by")).toHaveValue("30");
+  await expect(page.getByRole("radio", { name: "30 seconds" })).toBeChecked();
 });
 
-test("a choice outside the fixed set is refused and nothing is stored", async ({ page }) => {
-  await page.goto(`${appAddress}#/settings/playback`);
-  const skipStep = page.getByLabel("Skip back and forward by");
-  await skipStep.selectOption("30");
-  const before = await page.evaluate((key) => localStorage.getItem(key), storageKey);
-  await skipStep.evaluate((select) => select.append(new Option("Off-list", "999")));
-  await skipStep.selectOption("999");
-  await expect(page.getByRole("alert")).toBeVisible();
-  expect(await page.evaluate((key) => localStorage.getItem(key), storageKey)).toBe(before);
+test("a skip step outside the fixed set is refused on load and the default stands", async ({ page }) => {
+  await page.goto(`${appAddress}#/settings`);
+  await page.evaluate((key) => {
+    const stored = JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, unknown>;
+    localStorage.setItem(key, JSON.stringify({ ...stored, skipStep: 999 }));
+  }, storageKey);
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "10 seconds" })).toBeChecked();
+});
+
+test("Copy details copies the About rows and nothing of the account or address", async ({ page }) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto(settings);
+  await expect(page.getByText("Version", { exact: true })).toBeVisible();
+  await expect(page.getByText("1.0.0", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Copy details for support" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Details copied." })).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain("Version: 1.0.0");
+  expect(copied).toContain("Server: Unknown");
+  expect(copied).not.toContain(new URL(appAddress).host);
+  expect(copied.toLowerCase()).not.toContain("signed in");
 });
 
 test("single-key shortcuts persist and control letter keys, and / stays idle while search is not offered", async ({ page }) => {
@@ -65,20 +75,19 @@ test("preference writes keep another tab's changes and follow them without a rel
   const otherPage = await context.newPage();
   await Promise.all([
     page.goto(settings),
-    otherPage.goto(`${appAddress}#/settings/playback`),
+    otherPage.goto(`${appAddress}#/settings`),
   ]);
   const singleKeys = page.getByRole("switch", { name: "Single-key shortcuts" });
   await page.evaluate((key) => {
     const stored = JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, unknown>;
-    localStorage.setItem(key, JSON.stringify({ ...stored, autoplay: false }));
+    localStorage.setItem(key, JSON.stringify({ ...stored, skipStep: 5 }));
   }, storageKey);
   await singleKeys.click();
   const stored = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "null") as unknown, storageKey);
-  expect(stored).toMatchObject({ singleKeys: false, autoplay: false });
+  expect(stored).toMatchObject({ singleKeys: false, skipStep: 5 });
 
-  await otherPage.getByRole("switch", { name: "Autoplay next episode" }).click();
-  await page.getByRole("link", { name: "Playback", exact: true }).click();
-  await expect(page.getByRole("switch", { name: "Autoplay next episode" })).toBeChecked();
+  await otherPage.getByRole("radio", { name: "30 seconds" }).click();
+  await expect(page.getByRole("radio", { name: "30 seconds" })).toBeChecked();
   await otherPage.close();
 });
 
@@ -118,7 +127,6 @@ test("invalid and hostile stored values are ignored and unknown fields are never
   await page.goto(settings);
   const hostile = JSON.stringify({
     singleKeys: "false",
-    autoplay: 0,
     skipStep: "10",
     filmsSort: "newest\"><img src=x onerror=alert(1)>",
     showsSort: "__proto__",
@@ -134,9 +142,7 @@ test("invalid and hostile stored values are ignored and unknown fields are never
     await choose(page, "Robin");
     await page.goto(settings);
     await expect(page.getByRole("switch", { name: "Single-key shortcuts" })).toBeChecked();
-    await page.goto(`${appAddress}#/settings/playback`);
-    await expect(page.getByRole("switch", { name: "Autoplay next episode" })).toBeChecked();
-    await expect(page.getByLabel("Skip back and forward by")).toHaveValue("10");
+    await expect(page.getByRole("radio", { name: "10 seconds" })).toBeChecked();
     await page.goto(`${appAddress}#/films`);
     await page.getByRole("button", { name: /^Sort by/ }).click();
     await expect(page.getByRole("menuitemradio", { name: "Title, A to Z" })).toBeChecked();
@@ -148,7 +154,6 @@ test("invalid and hostile stored values are ignored and unknown fields are never
   const stored = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "null") as unknown, storageKey);
   expect(stored).toEqual({
     singleKeys: false,
-    autoplay: true,
     skipStep: 10,
     filmsSort: "titleAsc",
     showsSort: "titleAsc",
@@ -180,9 +185,8 @@ test("blocked storage rolls settings back and explains the failure", async ({ pa
   await singleKeys.click();
   await expect(singleKeys).toBeChecked();
   await expect(page.getByRole("alert")).toHaveText("Something went wrong in Octave. Try again.");
-  await page.getByRole("link", { name: "Playback", exact: true }).click();
-  await page.getByLabel("Skip back and forward by").selectOption("30");
-  await expect(page.getByLabel("Skip back and forward by")).toHaveValue("10");
+  await page.getByRole("radio", { name: "30 seconds" }).click();
+  await expect(page.getByRole("radio", { name: "10 seconds" })).toBeChecked();
   expect(errors).toEqual([]);
 });
 
@@ -216,7 +220,7 @@ test("? opens the shortcut sheet outside Keyboard settings and returns focus", a
   await expect(sheet).toHaveCount(0);
   await expect(heading).toBeFocused();
 
-  await page.goto(`${appAddress}#/settings/playback`);
+  await page.goto(`${appAddress}#/settings`);
   await screenReady(page, "Settings");
   await page.keyboard.press("?");
   await expect(sheet).toBeVisible();
@@ -243,14 +247,15 @@ test("the search shortcut stays out of an open dialog", async ({ page }) => {
   await expect(dialog).toBeVisible();
 });
 
-test("Every shortcut hides character-key hints when they are off", async ({ page }) => {
+test("the shortcut sheet hides character-key hints when single keys are off", async ({ page }) => {
   await page.goto(settings);
-  await page.getByText("Every shortcut", { exact: true }).click();
+  await page.getByRole("heading", { level: 1, name: "Settings" }).focus();
+  await page.keyboard.press("?");
   await expect(page.getByRole("definition").filter({ hasText: "This list" })).toBeVisible();
   await expect(page.getByRole("definition").filter({ hasText: searchName })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await page.getByRole("switch", { name: "Single-key shortcuts" }).click();
   await expect(page.getByRole("definition").filter({ hasText: "This list" })).toHaveCount(0);
-  await expect(page.getByText("Play or pause", { exact: true })).toBeVisible();
   await page.keyboard.press("?");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });

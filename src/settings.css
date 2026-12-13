@@ -1,18 +1,13 @@
-/* Settings: one page, its groups at the side (above the settings when narrow), controls in place. */
+/* Settings: one column of Playback, Keyboard and About, controls in place. */
 
 .settings {
   display: grid;
-  grid-template-columns: minmax(10rem, 14rem) minmax(0, 46rem);
-  grid-template-areas:
-    "heading heading"
-    "groups panel";
-  align-items: start;
-  column-gap: var(--sys-space-xl);
+  grid-template-columns: minmax(0, 40rem);
+  gap: var(--sys-space-2xl);
+  max-inline-size: 40rem;
 }
 
 .settings__heading {
-  grid-area: heading;
-  margin-block-end: var(--sys-space-l);
   color: var(--sys-color-text-display);
   font-family: var(--sys-type-heading-font-family);
   font-size: var(--sys-type-heading-font-size);
@@ -21,73 +16,12 @@
   letter-spacing: var(--sys-type-heading-letter-spacing);
 }
 
-/* ---------- Groups ---------- */
-
-.settings__groups {
-  grid-area: groups;
-}
-
-.settings__group-list {
-  display: grid;
-  gap: var(--sys-space-xs);
-  padding: 0;
-  list-style: none;
-}
-
-.settings__group {
-  position: relative;
-  display: flex;
-  min-block-size: var(--sys-size-control);
-  align-items: center;
-  padding: var(--sys-space-s) var(--sys-space-m);
-  border-radius: var(--ref-radius-small);
-  color: var(--comp-tab-text-rest);
-  font-family: var(--sys-type-label-font-family);
-  font-size: var(--sys-type-label-font-size);
-  font-weight: var(--sys-type-label-font-weight);
-  line-height: var(--sys-type-label-line-height);
-  text-decoration: none;
-}
-
-.settings__group:hover {
-  color: var(--comp-tab-text-selected);
-}
-
-/* The current group: primary words and a rose bar, never color alone. */
-.settings__group[aria-current="page"] {
-  color: var(--comp-tab-text-selected);
-}
-
-.settings__group[aria-current="page"]::before {
-  content: "";
-  position: absolute;
-  inset-block: var(--sys-space-s);
-  inset-inline-start: 0;
-  inline-size: var(--ref-border-heavy);
-  border-radius: var(--ref-radius-full);
-  background: var(--comp-tab-indicator);
-}
-
-/* ---------- A group's settings ---------- */
-
-.settings__panel {
-  grid-area: panel;
-  min-inline-size: 0;
-  container-type: inline-size;
-}
-
-.settings__panel-heading {
+.settings__section-heading {
   margin-block-end: var(--sys-space-m);
   font-family: var(--sys-type-subheading-font-family);
   font-size: var(--sys-type-subheading-font-size);
   font-weight: var(--sys-type-subheading-font-weight);
   line-height: var(--sys-type-subheading-line-height);
-}
-
-.settings__intro {
-  max-inline-size: 60ch;
-  margin-block-end: var(--sys-space-l);
-  color: var(--sys-color-text-secondary);
 }
 
 .settings__list {
@@ -122,6 +56,7 @@
 
 .setting__help {
   max-inline-size: 60ch;
+  margin: 0;
   color: var(--sys-color-text-secondary);
   font-family: var(--sys-type-note-font-family);
   font-size: var(--sys-type-note-font-size);
@@ -138,6 +73,61 @@
 
 .settings__message .icon {
   margin-block-start: calc((1lh - var(--sys-size-icon)) / 2);
+}
+
+/* ---------- Skip step pills ---------- */
+
+.skip-step {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.skip-step legend {
+  float: inline-start;
+  margin-block-end: var(--sys-space-s);
+}
+
+.skip-step__pills {
+  display: flex;
+  flex-wrap: wrap;
+  clear: inline-start;
+  gap: var(--sys-space-s);
+}
+
+.skip-pill {
+  position: relative;
+  display: inline-flex;
+  min-block-size: var(--sys-size-control);
+  align-items: center;
+  padding-inline: var(--sys-space-m);
+  border-radius: var(--ref-radius-full);
+  background: var(--sys-color-surface-control);
+  color: var(--sys-color-text-primary);
+  font-family: var(--sys-type-label-font-family);
+  font-size: var(--sys-type-label-font-size);
+  font-weight: var(--sys-type-label-font-weight);
+  line-height: var(--sys-type-label-line-height);
+  cursor: pointer;
+}
+
+.skip-pill[data-checked] {
+  background: var(--sys-color-accent-fill);
+  color: #101010;
+}
+
+.skip-pill__input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.skip-pill__input:focus-visible {
+  outline: var(--sys-focus-ring-width) solid var(--sys-color-focus-ring);
+  outline-offset: var(--sys-focus-ring-offset);
+  border-radius: var(--ref-radius-full);
 }
 
 /* ---------- Switch ---------- */
@@ -167,7 +157,7 @@
   text-align: end;
 }
 
-/* Sized in em, so the switch grows with its word at larger text. */
+/* Sized in em, so the switch grows with its word at larger text. On is the text tone, never rose. */
 .switch__track {
   display: flex;
   inline-size: 2.75em;
@@ -194,91 +184,76 @@
 
 .switch[aria-checked="true"] .switch__track {
   justify-content: flex-end;
-  border-color: var(--sys-color-accent-mark);
-  background: var(--sys-color-accent-tint);
+  border-color: var(--sys-color-text-primary);
+  background: var(--sys-color-text-primary);
 }
 
 .switch[aria-checked="true"] .switch__thumb {
-  background: var(--sys-color-accent-fill);
+  background: #101010;
 }
 
-/* ---------- Menu of choices ---------- */
+/* ---------- About ---------- */
 
-.select {
-  position: relative;
-  display: inline-flex;
-  max-inline-size: 100%;
-  align-items: center;
+.about__rows {
+  display: grid;
+  margin: 0 0 var(--sys-space-l);
 }
 
-.select__control {
-  max-inline-size: 100%;
-  min-block-size: var(--sys-size-control);
-  padding-inline: var(--sys-space-m) calc(var(--sys-space-m) + max(var(--sys-size-icon), 1.15em));
-  border: var(--ref-border-rule) solid var(--sys-color-line-strong);
-  border-radius: var(--ref-radius-small);
-  appearance: none;
-  background: transparent;
-  color: var(--sys-color-text-primary);
-  font-family: var(--sys-type-label-font-family);
-  font-size: var(--sys-type-label-font-size);
-  font-weight: var(--sys-type-label-font-weight);
-  line-height: var(--sys-type-label-line-height);
-  cursor: pointer;
+.about__row {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: var(--sys-space-m);
+  padding-block: var(--sys-space-s);
 }
 
-.select__control:hover {
-  border-color: var(--sys-color-text-primary);
+.about__row dt {
+  color: var(--sys-color-text-secondary);
 }
 
-.select__control option {
-  background: var(--comp-sheet-fill);
-  color: var(--sys-color-text-primary);
+.about__row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
-.select .icon {
-  position: absolute;
-  inset-inline-end: var(--sys-space-s);
-  inline-size: max(var(--sys-size-icon), 1.15em);
-  block-size: max(var(--sys-size-icon), 1.15em);
-  pointer-events: none;
+.about__more {
+  border-block-start: var(--ref-border-hairline) solid var(--sys-color-line-subtle);
 }
 
-/* ---------- Every shortcut ---------- */
-
-.shortcuts {
-  border-block-end: var(--ref-border-hairline) solid var(--sys-color-line-subtle);
-}
-
-.shortcuts summary {
+.about__more summary {
   display: flex;
-  flex-wrap: wrap;
   min-block-size: var(--sys-size-control);
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sys-space-xs) var(--sys-space-m);
-  padding-block: var(--sys-space-m);
+  padding-block: var(--sys-space-s);
   font-weight: var(--sys-type-label-font-weight);
+  text-decoration: underline;
+  text-underline-offset: var(--sys-space-xs);
   list-style: none;
   cursor: pointer;
 }
 
-.shortcuts summary::-webkit-details-marker {
+.about__more summary::-webkit-details-marker {
   display: none;
 }
 
-.shortcuts__action {
+.about__licenses {
+  display: grid;
+  gap: var(--sys-space-xs);
+  margin: 0 0 var(--sys-space-m);
+  padding-inline-start: var(--sys-space-l);
   color: var(--sys-color-text-secondary);
-  font-weight: var(--sys-type-body-font-weight);
-  text-decoration: underline;
-  text-underline-offset: var(--sys-space-xs);
 }
 
-.shortcuts summary:hover .shortcuts__action {
-  color: var(--sys-color-text-primary);
+.about__credit {
+  max-inline-size: 60ch;
+  margin: 0 0 var(--sys-space-m);
+  color: var(--sys-color-text-secondary);
 }
 
-/* The list, here and in the shortcut sheet. */
+.about__copy {
+  margin-block-end: var(--sys-space-s);
+}
+
+/* The shortcut list, here in Settings until the dialog takes it over. */
 .shortcuts__list {
   display: grid;
   margin: 0;
@@ -302,7 +277,6 @@
   color: var(--sys-color-text-secondary);
 }
 
-.shortcuts kbd,
 .shortcuts__list kbd {
   display: inline-block;
   padding: 0 var(--sys-space-s);
@@ -315,41 +289,8 @@
 
 /* ---------- Narrow, or large text ---------- */
 
-/* The groups wrap above the settings as tabs: a line beneath the set, a rose bar under the current one. */
-@container page (max-width: @breakpoint-rem(ref.breakpoint.width.content-narrow-max)) {
-  .settings {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "heading"
-      "groups"
-      "panel";
-  }
-
-  .settings__groups {
-    margin-block-end: var(--sys-space-l);
-  }
-
-  .settings__group-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 var(--sys-space-m);
-    border-block-end: var(--ref-border-hairline) solid var(--sys-color-line-subtle);
-  }
-
-  .settings__group {
-    padding-inline: var(--sys-space-s);
-  }
-
-  .settings__group[aria-current="page"]::before {
-    inset-block: auto 0;
-    inset-inline: var(--sys-space-s);
-    inline-size: auto;
-    block-size: var(--ref-border-heavy);
-  }
-}
-
 /* A narrow panel puts each control under its words. */
-@container (max-width: 28rem) {
+@container page (max-width: 28rem) {
   .setting {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -358,8 +299,7 @@
     padding-block-start: 0;
   }
 
-  .switch,
-  .select {
+  .switch {
     justify-self: start;
   }
 
@@ -371,13 +311,17 @@
   .switch__word {
     text-align: start;
   }
+
+  .about__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
 }
 
 @media (hover: none) {
-  .settings__group,
   .switch,
-  .select__control,
-  .shortcuts summary {
+  .skip-pill,
+  .about__more summary {
     min-block-size: calc(var(--sys-size-target-min) * 2);
   }
 }
