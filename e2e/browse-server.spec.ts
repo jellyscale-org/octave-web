@@ -122,7 +122,9 @@ test("Back to the earlier order returns to the place in it, loading that far aga
   await page.getByRole("navigation", { name: "Letters" }).getByRole("button", { name: "Jump to Z" }).click();
   await expect(page.getByRole("link", { name: "Zephyr 1, 1973, no picture", exact: true })).toBeFocused();
   await page.getByRole("button", { name: "Back to Newest added" }).click();
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
+  // The grid's rows sit on fractional heights, so the place it restores can land a pixel off the one it left; the card
+  // the viewer stopped on is the promise, and it stays in view.
+  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - place)).toBeLessThanOrEqual(1);
   await expect(grid.locator("[data-index='199']")).toBeInViewport();
 });
 

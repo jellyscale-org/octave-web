@@ -1,42 +1,39 @@
 import { useEffect } from "react";
 import { Link, useNavigate } from "react-router";
 import { askAhead, askAheadPause, stopAskingAhead } from "../data/askAhead.ts";
-import type { DisplayTitle } from "../data/display.ts";
-import { durationWord, factLine, placeEpisode, placeKey, placeWatched, resumes, watchPath } from "../data/display.ts";
+import type { DisplayTitle, Place } from "../data/display.ts";
+import { nextEpisode, placeEpisode, placeKey, placeWatched, watchPath } from "../data/display.ts";
+import { durationWord } from "../data/display.ts";
 import { onContinue } from "../data/home.ts";
 import { noteCard } from "../data/serverLists.ts";
 import { useViewer } from "../data/viewer.tsx";
+import { spoken } from "../player/time.ts";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
-import { playDetail, PlayButton } from "./PlayButton.tsx";
+import { PlayButton, type PlayDetail } from "./PlayButton.tsx";
 import { StackedStage, Stage } from "./Stage.tsx";
 import { CardDescription } from "./TitleCard.tsx";
 import { TitleMenu } from "./TitleMenu.tsx";
-import { useMinuteClock } from "./useClock.ts";
+import { endsAt, useMinuteClock } from "./useClock.ts";
 import { TitleColor } from "./useTitleColor.ts";
 import { useWideTitle } from "./useWideTitle.ts";
 
-// The lead's fact line. A title known only from the server's list has no running time or seasons yet.
-function leadFacts(title: DisplayTitle): string {
-  const extent = title.kind === "film" ? durationWord(title.minutes) : words["format.seasonCount"]({ count: title.seasons?.length ?? 1 });
-  return factLine({ kind: title.kind, genre: title.genre, year: title.year || null, extent: title.listOnly ? undefined : extent });
-}
-
-// The episode the lead resumes, for a show with one.
-function leadEpisode(title: DisplayTitle, hasPlace: boolean): string | undefined {
-  if (title.resume?.episode) return title.resume.episode.long;
-  const current = hasPlace ? placeEpisode(title) : undefined;
-  const season = current?.season.number;
-  if (!current || season === undefined) return undefined;
-  const { episode } = current;
-  if (!episode.name) return words["format.seasonEpisode"]({ season, episode: episode.number });
-  return words["format.episodeLong"]({ season, episode: episode.number, title: episode.name });
-}
-
-// A film's length, for when it would end. A show's lead without a place has no one episode to time.
-function leadMinutes(title: DisplayTitle): number | undefined {
-  if (title.kind !== "film" || title.listOnly) return undefined;
+// The running time the lead would play: the length the place names, or without one a film's or a show's next episode's.
+function leadMinutes(title: DisplayTitle, place: Place | undefined): number | undefined {
+  if (place) return place.durationMinutes;
+  if (title.listOnly) return undefined;
+  if (title.kind === "show") return nextEpisode(title)?.episode.minutes ?? title.minutes;
   return title.minutes;
+}
+
+// The lead's play button in the first release: the running time and when it would end, never a place line.
+function leadDetail(now: number, minutes: number | undefined): PlayDetail | undefined {
+  if (!minutes) return undefined;
+  const time = endsAt(now, minutes);
+  const shown = words["format.endsAt"]({ length: durationWord(minutes), time });
+  const inWords = spoken(minutes * 60);
+  if (!inWords) return { shown, heard: shown };
+  return { shown, heard: words["format.endsAt"]({ length: inWords, time }) };
 }
 
 // Continue watching's first title, large. It never follows focus or the pointer.
@@ -45,11 +42,10 @@ export function Lead({ title }: { title: DisplayTitle }) {
   const viewer = useViewer();
   const now = useMinuteClock();
   const hasPlace = viewer.hasPlace(placeKey(title), Boolean(title.place));
-  const play = resumes(title, hasPlace) ? words["action.resume"]() : words["action.play"]();
+  // The place names the length of what plays; the lead's button never shows the place line itself.
   const place = hasPlace ? title.place : undefined;
   const episodeNote = hasPlace ? placeEpisode(title)?.episode.note : undefined;
   const note = episodeNote ?? title.note;
-  const episode = leadEpisode(title, hasPlace);
   const { wide, compact, probe, compactProbe } = useWideTitle();
   // The lead is the title most likely opened next; Home's own lists are asked for first.
   useEffect(() => {
@@ -66,15 +62,13 @@ export function Lead({ title }: { title: DisplayTitle }) {
     (resume ?? nextRow)?.focus();
   };
 
-  const facts = leadFacts(title);
   const actions = (
     <>
       <PlayButton
-        action={play}
+        action={words["action.play"]()}
         title={title.name}
         titleFirst={false}
-        detail={playDetail(now, place, leadMinutes(title))}
-        place={place}
+        detail={leadDetail(now, leadMinutes(title, place))}
         focusKey="lead/resume"
         onClick={() => navigate(watchPath(title))}
       />
@@ -92,20 +86,16 @@ export function Lead({ title }: { title: DisplayTitle }) {
   );
 
   // The lead is always on the stage a title's page has: wide or compact in a window at least as wide as tall, the
-  // stacked form otherwise. Stacked, its description follows the action row, as the phone's lead always has, so
-  // Resume stays on the first screen.
+  // stacked form otherwise. Its words keep one order at every width: the title, the note, then the button and Details.
   const stacked = !wide && !compact;
   const description = note && <CardDescription text={note} />;
   const body = (
     <>
       <div className="title-card__intro">
         <h2 className="title-card__name" id="lead-title">{title.name}</h2>
-        {episode && <p className="title-card__label">{episode}</p>}
-        {facts && <p className="title-card__facts">{facts}</p>}
-        {!stacked && description}
+        {description}
       </div>
       <div className="title-card__actions">{actions}</div>
-      {stacked && description}
     </>
   );
   const lead = (

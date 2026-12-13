@@ -2,9 +2,8 @@
   color-scheme: dark;
   /* The header's height where it stays in view; Shell measures it. */
   --header-block-size: 0px;
-  /* The one leading edge of the header, every page and a stage's words: the larger of the page inset and 3.75% of
-     the window's width. */
-  --page-edge: max(var(--sys-space-inset-x), 3.75vw);
+  /* The one leading edge of the page, the header included: 4% of the window's width, never under 16 px nor over 56 px. */
+  --page-edge: clamp(16px, 4vw, 56px);
 }
 
 *,

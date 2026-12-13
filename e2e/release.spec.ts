@@ -31,8 +31,8 @@ test("a release build's Home has nothing invented: only the server's lead and ro
   await expect(regions).toHaveCount(4);
   const names = await regions.evaluateAll((elements) => elements.map((element) => document.getElementById(element.getAttribute("aria-labelledby") ?? "")?.textContent));
   expect(names).toEqual(["The Harbour", "Continue watching", "Films", "Shows"]);
-  await expect(page.getByRole("button", { name: /^Resume/ })).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Resume The Harbour" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Play/ })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /^Play The Harbour/ })).toBeVisible();
   await expect(page.getByText(/Saltmarsh Radio|Robin|Sample/)).toHaveCount(0);
   // Every picture is a poster the server gave.
   const pictures = page.locator("img");
