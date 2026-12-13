@@ -86,8 +86,9 @@ async function atQuestion(page: Page, request: APIRequestContext, name?: string 
   const code = await waitingTv(request, name === undefined ? {} : { name });
   await page.goto(`${fakeServerAddress}tv#code=${code}`);
   await expect(approveQuestion(page)).toBeVisible();
-  // Nothing is focused when the confirmation opens.
+  // Nothing is focused when the confirmation opens, and its heading is spoken instead.
   expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("BODY");
+  await expect(page.getByRole("status")).toHaveText("Approve this device?");
   return { seed, code };
 }
 
@@ -725,8 +726,11 @@ test("the approval confirmation has no serious accessibility finding and works b
     await expect(page.getByText("The one signed in on this browser", { exact: true })).toBeVisible();
     await expect(page.getByText("The TV should show this code:")).toBeVisible();
     await expect(page.getByText(warning)).toBeVisible();
-    // Nothing is focused when the confirmation opens.
+    // Nothing is focused when the confirmation opens, and its heading is spoken instead.
     expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("BODY");
+    await expect(page.getByRole("status")).toHaveText("Approve this device?");
+    // The column stands at the leading page edge, as its board draws it, not centered.
+    expect((await approveQuestion(page).boundingBox())?.x).toBeLessThan(120);
     // The rows come first, then the code to match, then the warning, then the choices.
     const [deviceRowBox, codeBox, warningBox] = [
       await page.getByText("Living room TV, Android TV", { exact: true }).boundingBox(),
