@@ -7,7 +7,8 @@ import { words } from "../words.ts";
 
 // What the approval pages say.
 
-export type Outcome = Exclude<Approval, { kind: "signed-out" }> | { kind: "declined" };
+// A code that ended never reaches an outcome page: it goes back to the field with its alert beneath it.
+export type Outcome = Exclude<Approval, { kind: "signed-out" } | { kind: "code-ended" }> | { kind: "declined" };
 
 // What shows above a fallback's button: a lead line, then a message's title and body.
 export interface Message {
@@ -64,7 +65,7 @@ function deviceName(device: TvDevice): string {
   return shortName(device.name) ?? kindOf(device.app);
 }
 
-export type Action = "done" | "continue" | "sign-in" | "sign-in-again" | "sign-in-afresh" | "try-again";
+export type Action = "done" | "sign-in" | "sign-in-again" | "sign-in-afresh" | "try-again";
 
 interface OutcomeWords {
   heading: string;
@@ -83,8 +84,6 @@ export function outcomeWords(outcome: Outcome, device: TvDevice): OutcomeWords {
       return { heading: words["approve.notDoneTitle"](named), body: words["approve.declinedBody"](), action: "done" };
     case "no-answer":
       return { heading: words["approve.noAnswerTitle"](), body: words["approve.noAnswerBody"](named), action: "done" };
-    case "code-ended":
-      return { heading: words["approve.noDeviceTitle"](), body: words["approve.noDeviceBody"](), action: "continue" };
     case "proof-ended":
       return { heading: words["approve.expiredTitle"](), body: words["approve.expiredBody"](), action: "sign-in-again" };
     case "not-approved":
@@ -114,7 +113,6 @@ export function outcomeWords(outcome: Outcome, device: TvDevice): OutcomeWords {
 
 export const actionLabels: Record<Action, () => string> = {
   done: () => words["action.done"](),
-  continue: () => words["action.continue"](),
   "sign-in": () => words["action.signIn"](),
   "sign-in-again": () => words["action.signInAgain"](),
   "sign-in-afresh": () => words["action.signIn"](),

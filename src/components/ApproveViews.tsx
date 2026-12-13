@@ -62,22 +62,51 @@ function OneButton({ label, busy, onPress }: { label: string; busy: boolean; onP
   );
 }
 
+// Whether Enter is held down, from the first press until it is lifted: a held key repeats, and each repeat would
+// submit the code again. Tracked for the window, so a repeat landing after a re-render still counts as held.
+let enterHeld = false;
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.repeat) enterHeld = true;
+});
+window.addEventListener("keyup", (event) => {
+  if (event.key === "Enter") enterHeld = false;
+});
+window.addEventListener("blur", () => {
+  enterHeld = false;
+});
+
+// Touch opens no keyboard it wasn't asked for; a keyboard or fine pointer gets the field back, text selected.
+function coarsePointer(): boolean {
+  return window.matchMedia("(pointer: coarse)").matches;
+}
+
 export function TypeCode({ tries, code, alert, onCode }: { tries: number; code: string; alert: { title: string; body: string } | null; onCode: (typed: string) => void }) {
   const field = useRef<HTMLInputElement>(null);
-  // The field takes focus as the page opens, so typing and Enter are enough.
+  // The field takes focus as the page opens, so typing and Enter are enough. Coming back with a refusal, a fine
+  // pointer gets the field with its text selected; on touch focus stays put and the keyboard stays closed.
   useLayoutEffect(() => {
+    if (alert !== null && coarsePointer()) return;
     field.current?.focus({ preventScroll: true });
+    if (alert !== null) field.current?.select();
+    // Mount only: a later refusal is the submit handler's to focus, not this effect's.
   }, []);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     onCode(field.current?.value ?? "");
+    // A refusal here keeps the field: a fine pointer gets it back selected, on touch focus does not move.
+    if (coarsePointer()) return;
     field.current?.focus();
+    field.current?.select();
+  }
+  function keys(event: { key: string; repeat: boolean; preventDefault: () => void }) {
+    if (event.key !== "Enter") return;
+    if (event.repeat || enterHeld) event.preventDefault();
   }
   const lead = alert === null || alert.title.endsWith(".") ? alert?.title : `${alert.title}.`;
   return (
     <Page heading={words["approve.typeCodeTitle"]()} viewKey="type-code">
       <p className="sign-in__address">{words["approve.typeCodeBody"]()}</p>
-      <form className="approve__form" noValidate onSubmit={submit}>
+      <form className="approve__form" noValidate onSubmit={submit} onKeyDown={keys}>
         <label className="approve__label" htmlFor="tv-code">{words["approve.typeCodeLabel"]()}</label>
         <input
           className="approve__field"
@@ -103,13 +132,26 @@ export function TypeCode({ tries, code, alert, onCode }: { tries: number; code: 
           </p>
         ) : (
           /* A code that isn't eight letters is refused here, and the hint is read again as its error. */
-          <p className="approve__hint" id="tv-code-hint" aria-live="polite">
+          <p className="approve__hint" id="tv-code-hint" aria-live={tries > 0 ? undefined : "polite"} role={tries > 0 ? "alert" : undefined}>
             <span key={tries}>{words["approve.typeCodeHint"]()}</span>
           </p>
         )}
         <PlainPageWarning />
         <button className="button button--primary" type="submit">{words["action.continue"]()}</button>
       </form>
+    </Page>
+  );
+}
+
+export function Busy() {
+  const status = useRef<HTMLParagraphElement>(null);
+  // Looking a code up takes a moment: focus rests on the busy status until the answer moves it on.
+  useLayoutEffect(() => {
+    status.current?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <Page viewKey="busy">
+      <p className="visually-hidden" role="status" tabIndex={-1} ref={status}>{words["state.loading"]()}</p>
     </Page>
   );
 }
