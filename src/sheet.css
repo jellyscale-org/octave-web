@@ -23,7 +23,8 @@
   display: flex;
   flex-direction: column;
   max-block-size: 100dvh;
-  padding: var(--sys-space-l) var(--sys-space-inset-x);
+  /* Its words and buttons stay inside a phone's own insets. */
+  padding: calc(var(--sys-space-l) + env(safe-area-inset-top, 0px)) max(var(--sys-space-inset-x), env(safe-area-inset-right, 0px)) calc(var(--sys-space-l) + env(safe-area-inset-bottom, 0px)) max(var(--sys-space-inset-x), env(safe-area-inset-left, 0px));
   background: var(--comp-sheet-fill);
 }
 
@@ -47,7 +48,7 @@
 .sheet-dialog--bottom .sheet-dialog__body {
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--sys-space-s) var(--sys-space-m) var(--sys-space-xl);
+  padding: var(--sys-space-s) max(var(--sys-space-m), env(safe-area-inset-right, 0px)) calc(var(--sys-space-xl) + env(safe-area-inset-bottom, 0px)) max(var(--sys-space-m), env(safe-area-inset-left, 0px));
   border-start-start-radius: var(--ref-radius-sheet);
   border-start-end-radius: var(--ref-radius-sheet);
 }

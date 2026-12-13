@@ -345,8 +345,8 @@
 .still-here {
   position: fixed;
   z-index: 45;
-  inset-inline: var(--sys-space-m);
-  inset-block-end: var(--sys-space-m);
+  inset-inline: max(var(--sys-space-m), env(safe-area-inset-left, 0px)) max(var(--sys-space-m), env(safe-area-inset-right, 0px));
+  inset-block-end: calc(var(--sys-space-m) + var(--foot-reach));
   display: flex;
   flex-wrap: wrap;
   align-items: center;

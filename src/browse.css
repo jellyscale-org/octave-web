@@ -142,15 +142,15 @@
 }
 
 :root:has(.browse--narrow) {
-  scroll-padding-block-end: calc(var(--sys-size-control) + var(--sys-space-s) * 4 + var(--tab-bar-reach));
+  scroll-padding-block-end: calc(var(--sys-size-control) + var(--sys-space-s) * 4 + var(--foot-reach));
 }
 
-/* 16 from the window's trailing edge and its foot, or 8 above the tab bar. */
+/* 16 from the window's trailing edge and its foot, inside a phone's own insets, or 8 above the tab bar. */
 .browse__pill {
   position: fixed;
   z-index: 12;
-  inset-block-end: max(var(--sys-space-s) * 2, var(--tab-bar-reach) + var(--sys-space-s));
-  inset-inline-end: calc(var(--sys-space-s) * 2);
+  inset-block-end: max(var(--sys-space-s) * 2 + env(safe-area-inset-bottom, 0px), var(--foot-reach) + var(--sys-space-s));
+  inset-inline-end: calc(var(--sys-space-s) * 2 + env(safe-area-inset-right, 0px));
   max-inline-size: calc(100vw - var(--sys-space-s) * 4);
 }
 

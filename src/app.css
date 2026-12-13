@@ -2,10 +2,12 @@
   color-scheme: dark;
   /* The header's height where it stays in view; Shell measures it. */
   --header-block-size: 0px;
-  /* What the floating tab bar takes from the window's foot where it is drawn, under 600 px; none elsewhere. */
-  --tab-bar-reach: 0px;
-  /* The one leading edge of the page, the header included: 4% of the window's width, never under 16 px nor over 56 px. */
-  --page-edge: clamp(16px, 4vw, 56px);
+  /* What the window's foot takes from the page: the device's own bottom inset (a phone's home indicator), and under
+     600 px the floating tab bar too. */
+  --foot-reach: env(safe-area-inset-bottom, 0px);
+  /* The one leading edge of the page, the header included: 4% of the window's width, never under 16 px nor over 56 px,
+     and never inside a phone's notch or rounded corners on its side. */
+  --page-edge: max(clamp(16px, 4vw, 56px), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
 }
 
 *,
@@ -18,13 +20,13 @@ html {
   background: var(--sys-color-ground);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  scroll-padding-block-end: calc(var(--sys-space-m) + var(--tab-bar-reach));
+  scroll-padding-block-end: calc(var(--sys-space-m) + var(--foot-reach));
 }
 
 /* Where the header stays in view, nothing that takes focus scrolls under it; a focused picture brings its caption with it. */
 @media (min-height: @breakpoint(ref.breakpoint.height.short)) {
   html {
-    scroll-padding-block: calc(var(--header-block-size) + var(--sys-space-m)) calc(var(--sys-space-2xl) + var(--tab-bar-reach));
+    scroll-padding-block: calc(var(--header-block-size) + var(--sys-space-m)) calc(var(--sys-space-2xl) + var(--foot-reach));
   }
 }
 
@@ -88,8 +90,8 @@ a {
 .skip-link {
   position: fixed;
   z-index: 30;
-  inset-block-start: var(--sys-space-s);
-  inset-inline-start: var(--sys-space-s);
+  inset-block-start: calc(var(--sys-space-s) + env(safe-area-inset-top, 0px));
+  inset-inline-start: calc(var(--sys-space-s) + env(safe-area-inset-left, 0px));
   padding: var(--sys-space-s) var(--sys-space-m);
   border-radius: var(--ref-radius-small);
   background: var(--sys-color-accent-fill);
@@ -114,7 +116,8 @@ a {
   align-items: center;
   gap: var(--sys-space-s) var(--sys-space-l);
   min-block-size: var(--sys-size-nav-height);
-  padding: var(--sys-space-s) var(--header-inset);
+  /* Below a phone's status bar where the page runs under it. */
+  padding: calc(var(--sys-space-s) + env(safe-area-inset-top, 0px)) var(--header-inset) var(--sys-space-s);
   /* A focused control's halo reaches past its box sideways; the bar clips it at its own edges. */
   overflow-x: clip;
   background: var(--sys-color-ground);
@@ -304,7 +307,7 @@ a {
 @media (max-width: @breakpoint(ref.breakpoint.width.content-narrow-max)) {
   .header {
     row-gap: var(--sys-space-xs);
-    padding-block: var(--sys-space-s);
+    padding-block: calc(var(--sys-space-s) + env(safe-area-inset-top, 0px)) var(--sys-space-s);
   }
 
   .header__nav {
@@ -318,7 +321,7 @@ a {
 .main {
   --page-inset: var(--page-edge);
   container: page / inline-size;
-  padding-block: var(--sys-space-inset-y) calc(var(--sys-space-2xl) + var(--tab-bar-reach));
+  padding-block: var(--sys-space-inset-y) calc(var(--sys-space-2xl) + var(--foot-reach));
 }
 
 .main > * {

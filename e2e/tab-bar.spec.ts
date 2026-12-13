@@ -150,3 +150,20 @@ test.describe("watching with others", () => {
     await expect(page.getByRole("main")).toBeFocused();
   });
 });
+
+test("on a phone a bottom-sheet menu covers the tab bar, and closing it brings the bar back with focus on its button", async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto(`${appAddress}#/title/the-long-quiet`);
+  await screenReady(page, "The Long Quiet");
+  const subtitles = page.getByRole("button", { name: "Subtitles English" });
+  await subtitles.click();
+  const french = page.getByRole("menuitemradio", { name: "French" });
+  await expect(french).toBeVisible();
+  await expect(mainNavigation(page)).toBeHidden();
+  expect(await inViewUncovered(french)).toBe(true);
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(mainNavigation(page)).toBeVisible();
+  await expect(subtitles).toBeFocused();
+});

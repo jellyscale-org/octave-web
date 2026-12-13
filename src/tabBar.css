@@ -4,7 +4,7 @@
   /* What the bar takes from the window's foot: itself, the 16 below it, and the browser's own inset there. The page's
      foot, its scroll padding and anything else at the foot stand clear of it by this much. */
   :root {
-    --tab-bar-reach: calc(var(--sys-size-nav-height) + var(--ref-space-16) + env(safe-area-inset-bottom, 0px));
+    --foot-reach: calc(var(--sys-size-nav-height) + var(--ref-space-16) + env(safe-area-inset-bottom, 0px));
   }
 
   /* No bar at the top: what is left of it (Search's field heading its page, the line while watching with others)
@@ -14,7 +14,7 @@
   html[data-title-color] .header:not(.header--over-stage) {
     position: relative;
     min-block-size: 0;
-    padding: 0;
+    padding: env(safe-area-inset-top, 0px) 0 0;
     background: none;
   }
 
@@ -28,7 +28,7 @@
      sheets open over it. The tone is at 90%, not 80%: over a white picture that keeps the other tabs' names at 4.5:1. */
   .header__nav {
     position: fixed;
-    inset-inline: var(--ref-space-16);
+    inset-inline: max(var(--ref-space-16), env(safe-area-inset-left, 0px)) max(var(--ref-space-16), env(safe-area-inset-right, 0px));
     inset-block-end: calc(var(--ref-space-16) + env(safe-area-inset-bottom, 0px));
     flex-wrap: nowrap;
     min-block-size: var(--sys-size-nav-height);
@@ -100,14 +100,14 @@
   /* The account in Home's top corner, 16 from its edge. On a page with no stage it takes a row of its own, so it covers
      no words. */
   .header__end:not(:has(.header__search)) {
-    margin: var(--ref-space-16) var(--ref-space-16) 0 auto;
+    margin: var(--ref-space-16) calc(var(--ref-space-16) + env(safe-area-inset-right, 0px)) 0 auto;
   }
 
   /* Over a stage it floats on the picture, 16 below whatever is above it, and scrolls with the page. */
   .header--over-stage .header__end:not(:has(.header__search)) {
     position: absolute;
     inset-block-start: calc(100% + var(--ref-space-16));
-    inset-inline-end: var(--ref-space-16);
+    inset-inline-end: calc(var(--ref-space-16) + env(safe-area-inset-right, 0px));
     margin: 0;
   }
 }
