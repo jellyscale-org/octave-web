@@ -133,6 +133,11 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={toggle}
+        onKeyDown={(event) => {
+          if (open || event.key !== "ArrowDown") return;
+          event.preventDefault();
+          toggle();
+        }}
       >
         {button}
       </button>

@@ -161,6 +161,22 @@ test("Films offers sort alone, with no watch filter, Finish by or Clear all", as
   }
 });
 
+test("ArrowDown on Sort by opens its menu on the sort in use, the arrows move, and Escape returns focus to the button", async ({ page }) => {
+  await page.goto(films);
+  const sortBy = page.getByRole("button", { name: /^Sort by/ });
+  await sortBy.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitemradio", { name: "Title, A to Z" })).toBeFocused();
+  await expect(page.getByRole("menuitemradio", { name: "Title, A to Z" })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitemradio", { name: "Title, Z to A" })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("menuitemradio", { name: "Title, A to Z" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menuitemradio", { name: "Title, A to Z" })).toHaveCount(0);
+  await expect(sortBy).toBeFocused();
+});
+
 test("a filter named in the address or kept on this device leaves the whole list showing", async ({ page }) => {
   await page.goto(`${films}?filter=under`);
   await expect(page.getByText(/^40 films$/)).toBeVisible();
