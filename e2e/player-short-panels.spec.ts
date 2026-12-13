@@ -200,7 +200,13 @@ for (const size of [sideways, { width: 600, height: 320 }]) {
       await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
       const menu = tracksMenu(page);
       const french = menu.getByRole("group", { name: words[`heading.${failing.group}`]() }).getByRole("menuitemradio", { name: "French" });
-      await french.click();
+      // Subtitles are chosen with the keyboard, so the row carries its focus ring; audio with a press.
+      if (failing.group === "subtitles") {
+        await french.focus();
+        await page.keyboard.press("Enter");
+      } else {
+        await french.click();
+      }
       const note = menu.getByRole("status");
       await expect(note).toContainText("French didn’t load");
 

@@ -56,12 +56,15 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
   clearOfNote(target);
 }
 
-// The note stays in view at the menu's foot as the lists scroll; a focused row it would cover scrolls up clear of it.
+// The note stays in view at the menu's foot as the lists scroll; a focused row it would cover scrolls up clear of
+// it, focus ring and all.
 function clearOfNote(row: Element | null) {
   const menu = row?.closest(".player-menu");
   const note = menu?.querySelector(".player-tracks__note");
   if (!row?.matches("[role=menuitemradio]") || !menu || !note?.textContent) return;
-  const covered = row.getBoundingClientRect().bottom - note.getBoundingClientRect().top;
+  const style = getComputedStyle(row);
+  const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+  const covered = row.getBoundingClientRect().bottom + ring - note.getBoundingClientRect().top;
   if (covered > 0) menu.scrollBy({ top: covered });
 }
 
