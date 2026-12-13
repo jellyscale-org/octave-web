@@ -5,7 +5,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -22,7 +21,7 @@ import { focusControl } from "./browseLayout.ts";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
 import { SearchBox } from "./SearchBox.tsx";
-import { ShortcutList } from "./Shortcuts.tsx";
+import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { isPlainSingleKey } from "./singleKey.ts";
 import { MainLink, useTabBar } from "./TabBar.tsx";
 
@@ -70,7 +69,6 @@ export function Shell({ children, mainRef }: ShellProps) {
   const onSearch = useMatch("/search") !== null;
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const shortcutOpener = useRef<HTMLElement | null>(null);
-  const shortcutDone = useRef<HTMLButtonElement>(null);
   let skipWord: "nav.skipToFilms" | "nav.skipToShows" | null = null;
   if (onFilms) skipWord = "nav.skipToFilms";
   if (onShows) skipWord = "nav.skipToShows";
@@ -113,24 +111,9 @@ export function Shell({ children, mainRef }: ShellProps) {
     if (!onPlayer) leaveSideways();
   }, [onPlayer]);
 
-  useLayoutEffect(() => {
-    if (shortcutsOpen) shortcutDone.current?.focus();
-  }, [shortcutsOpen]);
-
   function closeShortcuts() {
     setShortcutsOpen(false);
     shortcutOpener.current?.focus({ preventScroll: true });
-  }
-
-  function onShortcutSheetKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      closeShortcuts();
-      return;
-    }
-    if (event.key !== "Tab") return;
-    event.preventDefault();
-    shortcutDone.current?.focus();
   }
 
   // The player fills the window with its own Back; a header behind it would only take focus out of sight.
@@ -216,28 +199,11 @@ export function Shell({ children, mainRef }: ShellProps) {
       </main>
       {account?.layer}
       {shortcutsOpen && (
-        <div
-          className="sheet-scrim"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) closeShortcuts();
-          }}
-        >
-          <div
-            className="sheet sheet--shortcuts"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="shortcut-sheet-title"
-            onKeyDown={onShortcutSheetKeyDown}
-          >
-            <h2 className="sheet__title" id="shortcut-sheet-title">{words["heading.shortcuts"]()}</h2>
-            <ShortcutList />
-            <div className="sheet__actions">
-              <button className="button button--primary" type="button" ref={shortcutDone} onClick={closeShortcuts}>
-                {words["action.done"]()}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ShortcutsDialog
+          singleKeysOn={viewer.preferences.singleKeys}
+          skipSeconds={viewer.preferences.skipStep}
+          onClose={closeShortcuts}
+        />
       )}
     </StagePresenceContext.Provider>
   );

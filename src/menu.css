@@ -106,9 +106,70 @@
   box-shadow: 0 4px 16px var(--sys-color-scrim);
 }
 
-.sheet--shortcuts {
-  max-block-size: calc(100dvh - var(--sys-space-2xl));
+/* The keyboard shortcuts dialog: centered over a 50% black scrim, 560 wide or the window less 16 a side. */
+.shortcuts-dialog {
+  inline-size: min(35rem, calc(100vw - var(--sys-space-m) * 2));
+  max-block-size: calc(100dvh - var(--sys-space-m) * 2);
   overflow-y: auto;
+  padding: var(--sys-space-l);
+  color: var(--sys-color-text-primary);
+  background: var(--comp-sheet-fill);
+  border: var(--ref-border-hairline) solid var(--sys-color-line-strong);
+  border-radius: var(--ref-radius-sheet);
+}
+
+.shortcuts-dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+.shortcuts-dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sys-space-m);
+}
+
+.shortcuts-dialog__head .sheet__title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: var(--sys-type-label-font-weight);
+}
+
+.shortcuts-dialog__close {
+  inline-size: var(--sys-size-control);
+  block-size: var(--sys-size-control);
+  flex: none;
+}
+
+.shortcuts-dialog__group {
+  margin-block-start: var(--sys-space-l);
+}
+
+.shortcuts-dialog__group-name {
+  margin: 0 0 var(--sys-space-s);
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-label-font-family);
+  font-size: var(--sys-type-label-font-size);
+  font-weight: var(--sys-type-label-font-weight);
+  line-height: var(--sys-type-label-line-height);
+}
+
+.shortcuts-dialog__or {
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-note-font-family);
+  font-size: var(--sys-type-note-font-size);
+}
+
+.shortcuts-dialog__foot {
+  margin: var(--sys-space-l) 0 0;
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-note-font-family);
+  font-size: var(--sys-type-note-font-size);
+  line-height: var(--sys-type-note-line-height);
+}
+
+.shortcuts-dialog__foot a {
+  color: inherit;
 }
 
 .sheet__title {

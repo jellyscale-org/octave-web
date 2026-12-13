@@ -213,7 +213,7 @@ test("? opens the shortcut sheet outside Keyboard settings and returns focus", a
   await page.keyboard.press("?");
   const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Done" })).toBeFocused();
+  await expect(sheet.getByRole("button", { name: "Close" })).toBeFocused();
   await expect(sheet.getByRole("definition").filter({ hasText: "This list" })).toBeVisible();
   await expect(sheet.getByRole("definition").filter({ hasText: searchName })).toHaveCount(0);
   await page.keyboard.press("Escape");

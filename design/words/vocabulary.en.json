@@ -587,7 +587,10 @@
     "shortcut.subtitles": "Subtitles on or off",
     "shortcut.skipIntro": "Skip intro, where a chapter says so",
     "shortcut.list": "This list",
-    "shortcut.escape": "Stop the countdown, close a menu, or hide the band; then leave full screen",
+    "shortcut.escape": "Close a menu or hide the bar, then leave full screen",
+    "shortcut.anywhere": "Anywhere",
+    "shortcut.inPlayer": "In the player",
+    "shortcut.singleKeyNoteLead": "Single-key shortcuts can be turned off in",
 
     "tracks.off": "Off",
     "tracks.notLoadedKeep": "{choice} didn’t load, so {current} plays on. Try again or choose another.",
