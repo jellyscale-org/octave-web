@@ -108,6 +108,21 @@ test("under 600 px the foot bar holds three tabs and no Search control", async (
   await expect(mainNavigation(page).getByRole("link", { name: "Shows" })).toHaveAttribute("aria-current", "page");
 });
 
+test("on a phone the foot bar stays on a title page, and its tabs still lead away", async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto(`${appAddress}#/title/glasshouse`);
+  await screenReady(page, "Glasshouse");
+  const tabs = mainNavigation(page);
+  await expect(tabs.getByRole("link")).toHaveText(["Home", "Films", "Shows"]);
+  const bar = await box(tabs);
+  expect(bar.y + bar.height).toBeGreaterThan(844 - 40);
+  expect(await inViewUncovered(tabs.getByRole("link", { name: "Home" }))).toBe(true);
+
+  await tabs.getByRole("link", { name: "Films" }).click();
+  await screenReady(page, "Films");
+  await expect(mainNavigation(page).getByRole("link", { name: "Films" })).toHaveAttribute("aria-current", "page");
+});
+
 test("under 600 px the account sits in Home's top corner only", async ({ page }) => {
   await page.setViewportSize(phone);
   await page.goto(appAddress);
