@@ -134,9 +134,10 @@
   font-feature-settings: "ss09";
 }
 
+/* Focus is a 2 px text-tone edge, never a ring round the words. */
 .approve__field:focus-visible {
-  outline: var(--sys-focus-ring-width) solid var(--comp-field-ring);
-  outline-offset: var(--sys-focus-ring-offset);
+  outline: none;
+  border: var(--ref-border-rule) solid var(--sys-color-text-primary);
 }
 
 /* A code refused here: the bright neutral rule the error board draws, with the alert beneath read as its error. */
