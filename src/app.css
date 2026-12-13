@@ -364,13 +364,15 @@ a {
 
 /* ---------- Buttons ---------- */
 
+/* The web button: 48 tall, at least 160 wide, 28 of side padding, 12 between icon and words. */
 .button {
   display: inline-flex;
-  min-block-size: var(--sys-size-control);
+  min-block-size: 48px;
+  min-inline-size: 160px;
   align-items: center;
   justify-content: center;
-  gap: var(--sys-space-s);
-  padding-inline: var(--sys-space-l);
+  gap: 12px;
+  padding-inline: 28px;
   border: var(--ref-border-rule) solid transparent;
   border-radius: var(--ref-radius-full);
   background: transparent;
@@ -386,7 +388,6 @@ a {
 
 /* Filled in the text color: the one thing on screen brighter than the pictures. Rose stays for here and now. */
 .button--primary {
-  min-inline-size: 196px;
   background: var(--comp-button-primary-fill-rest);
   color: var(--comp-button-primary-text-rest);
 }
@@ -395,17 +396,19 @@ a {
   background: var(--sys-color-text-display);
 }
 
+/* The control tone with no edge. */
 .button--secondary {
-  border-color: var(--comp-button-secondary-border-rest);
-  background: var(--comp-button-secondary-fill-rest);
+  border-color: transparent;
+  background: var(--sys-color-surface-control);
   color: var(--comp-button-secondary-text-rest);
 }
 
 .button--secondary:hover {
-  border-color: var(--sys-color-text-primary);
+  background: var(--sys-color-surface-raised);
 }
 
 .button--quiet {
+  min-inline-size: auto;
   padding-inline: var(--sys-space-s);
   color: var(--comp-button-quiet-text-rest);
   text-decoration: underline;
