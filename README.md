@@ -50,7 +50,7 @@ To serve it on jellyscale's host name, as jellyscale's operating notes allow:
 - Pass everything under `/api` to jellyscale unchanged: its path, query and headers, including `Cookie`, `Origin`, `Referer`, `Sec-Fetch-Site`, `Jellyscale-Page-Key`, `Range` and `If-Range`, and its replies' `Set-Cookie`. Don't cache `/api`, don't add `Access-Control-*` headers, and don't put Octave Web's headers on `/api` replies. The proxy may end HTTPS and rewrite `Host`.
 - Serve nothing else on that host name.
 
-`release/Dockerfile` is a pinned nginx that serves `site/` this way on port 8080, as any non-root user, with a read-only root filesystem and no setting; `/api` answers 404. Put HTTPS and the `/api` routing in front of it, such as a Kubernetes ingress that sends `/api` to jellyscale. The image's timestamps come from the tag's commit, so rebuilding a tag gives the same image digest.
+`release/Dockerfile` is a pinned Caddy on a distroless base, with no shell, that serves `site/` this way on port 8080, as any non-root user, with a read-only root filesystem and no setting; `/api` answers 404. It compresses replies with zstd or gzip, and logs no requests: an error is logged without its address or headers. Put HTTPS and the `/api` routing in front of it, such as a Kubernetes ingress that sends `/api` to jellyscale. The image's timestamps come from the tag's commit, so rebuilding a tag gives the same image digest.
 
 ```sh
 cp octave-web-TAG.tar.gz release/
@@ -58,10 +58,10 @@ docker build --build-arg ARCHIVE=octave-web-TAG.tar.gz -t octave-web release
 docker run -p 8080:8080 --read-only --user 10001 octave-web
 ```
 
-Without such a proxy, set `JELLYSCALE_ADDRESS` (a scheme, host and optional port, such as `http://jellyscale:8420`) and the image passes `/api` to it itself. That writes one file to `/tmp`, so with a read-only root also mount one there:
+Without such a proxy, set `JELLYSCALE_ADDRESS` (a scheme, host and optional port, such as `http://jellyscale:8420`) and the image passes `/api` to it itself, streamed, with the client's own forwarding headers and none of its own. An address of any other form does not stop the container: each `/api` request answers 502 and logs an error naming the problem.
 
 ```sh
-docker run -p 8080:8080 --read-only --tmpfs /tmp -e JELLYSCALE_ADDRESS=http://jellyscale:8420 octave-web
+docker run -p 8080:8080 --read-only -e JELLYSCALE_ADDRESS=http://jellyscale:8420 octave-web
 ```
 
 ## Security rules

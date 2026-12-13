@@ -51,15 +51,55 @@ jobs:
       - name: Check the image serves Octave Web read-only, as a non-root user, with no setting
         if: github.event_name == 'pull_request'
         run: |
-          docker run -d --read-only --user 10001:10001 -p 127.0.0.1:8080:8080 octave-web-check
-          curl -sS --retry 10 --retry-connrefused --retry-delay 1 -D headers.txt -o index.html http://127.0.0.1:8080/tv
+          docker run -d --name octave-web --read-only --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges \
+            -p 127.0.0.1:8080:8080 octave-web-check
+          curl -sS --retry 10 --retry-all-errors --retry-delay 1 -D headers.txt -o index.html http://127.0.0.1:8080/tv
           grep -qi '^Content-Security-Policy:' headers.txt
           grep -q '<title>Octave</title>' index.html
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/me)" = 404
-          # A code file of an earlier release is missing, never the app's page; this release's own still loads.
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/assets/streamEngine-earlier.js)" = 404
+          # /api answers 404 with none of Octave Web's headers.
+          test "$(curl -s -D api-headers.txt -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/me)" = 404
+          if grep -qi '^Content-Security-Policy:' api-headers.txt; then exit 1; fi
+          # A code file of an earlier release is missing, never the app's page, and still carries the policy.
+          test "$(curl -s -D missing-headers.txt -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/assets/streamEngine-earlier.js)" = 404
+          grep -qi '^Content-Security-Policy:' missing-headers.txt
+          # This release's own code file loads, as JavaScript.
           asset="$(grep -o 'assets/index-[^"]*\.js' index.html)"
-          test "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "http://127.0.0.1:8080/$asset")" = "200 application/javascript"
+          curl -s -o /dev/null -w '%{http_code} %{content_type}' "http://127.0.0.1:8080/$asset" | grep -Eqx '200 text/javascript(; charset=utf-8)?'
+          # Starting under a read-only root and answering all of that logs no error.
+          test -z "$(docker logs octave-web 2>&1 | grep '"level":"error"')"
+      - name: Check proxy mode passes /api on unchanged and logs no request
+        if: github.event_name == 'pull_request'
+        run: |
+          # An upstream that answers with the request that reached it.
+          node -e '
+            require("node:http").createServer((request, response) => {
+              response.end(JSON.stringify({ url: request.url, headers: request.headers }));
+            }).listen(8420);
+          ' &
+          docker run -d --name octave-web-proxy --read-only --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges \
+            --add-host jellyscale:host-gateway -e JELLYSCALE_ADDRESS=http://jellyscale:8420 -p 127.0.0.1:8081:8080 octave-web-check
+          curl -sS --retry 10 --retry-all-errors --retry-delay 1 -o /dev/null http://127.0.0.1:8081/
+          # Path, query, cookie and range go on unchanged, with no forwarding header or Via of the proxy's own.
+          curl -sS -H 'Cookie: a=b' -H 'Range: bytes=0-9' 'http://127.0.0.1:8081/api/v1/items?x=1&y=%2F' > plain.json
+          jq -e '.url == "/api/v1/items?x=1&y=%2F" and .headers.cookie == "a=b" and .headers.range == "bytes=0-9"' plain.json
+          jq -e '(.headers | keys) - ["host", "user-agent", "accept", "cookie", "range"] == []' plain.json
+          # The client's own forwarding headers go on as they came.
+          curl -sS -D reply-headers.txt -H 'X-Forwarded-For: 203.0.113.7' -H 'X-Forwarded-Proto: https' \
+            -H 'X-Forwarded-Host: octave.example' -H 'Via: 1.1 ingress' http://127.0.0.1:8081/api/v1/me > forwarded.json
+          jq -e '.headers["x-forwarded-for"] == "203.0.113.7" and .headers["x-forwarded-proto"] == "https"
+            and .headers["x-forwarded-host"] == "octave.example" and .headers.via == "1.1 ingress"' forwarded.json
+          if grep -qi '^Via:' reply-headers.txt; then exit 1; fi
+          test -z "$(docker logs octave-web-proxy 2>&1 | grep '"level":"error"')"
+      - name: Check a bad JELLYSCALE_ADDRESS answers /api with 502 and logs why, without the request
+        if: github.event_name == 'pull_request'
+        run: |
+          docker run -d --name octave-web-bad --read-only --user 10001:10001 \
+            -e JELLYSCALE_ADDRESS=jellyscale:8420 -p 127.0.0.1:8082:8080 octave-web-check
+          curl -sS --retry 10 --retry-all-errors --retry-delay 1 -o /dev/null http://127.0.0.1:8082/
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Jellyscale-Page-Key: page-key-value' \
+            'http://127.0.0.1:8082/api/v1/me?token=query-value')" = 502
+          docker logs octave-web-bad 2>&1 | grep '"level":"error"' | grep -q 'JELLYSCALE_ADDRESS must be'
+          if docker logs octave-web-bad 2>&1 | grep -E 'query-value|page-key-value'; then exit 1; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'push'
         with:
