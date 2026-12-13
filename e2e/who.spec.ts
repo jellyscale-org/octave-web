@@ -7,7 +7,7 @@ import { choose, openAccountMenu, putTabAway, question, recordScreens, robinsHis
 test.use({ storageState: emptyBrowser });
 
 const storageKey = "octave.web.preferences";
-const resume = /^Resume/;
+const playLead = /^Play/;
 
 test("a link opened on a shared browser shows only the question, named Octave, then Home", async ({ page }) => {
   await recordScreens(page);
@@ -25,7 +25,7 @@ test("a link opened on a shared browser shows only the question, named Octave, t
   await choose(page, "Robin");
   await screenReady(page, "Home");
   await expect(page).toHaveURL(`${appAddress}#/`);
-  await expect(page.getByRole("button", { name: resume }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: playLead }).first()).toBeVisible();
   await expect(page).toHaveTitle("Octave");
 });
 
@@ -108,7 +108,7 @@ test("hiding history reaches every tab; showing it again changes only its own", 
   for (const page of [first, second]) {
     await page.goto(appAddress);
     await choose(page, "Robin");
-    await expect(page.getByRole("button", { name: resume }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: playLead }).first()).toBeVisible();
   }
 
   const menu = await openAccountMenu(first);
@@ -116,7 +116,7 @@ test("hiding history reaches every tab; showing it again changes only its own", 
   for (const page of [first, second]) {
     await expect(page.getByRole("button", { name: /^Watching with others as/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Account: Robin, watching with others" })).toBeVisible();
-    await expect(page.getByRole("button", { name: resume })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: playLead })).toHaveCount(0);
   }
 
   const hidden = await openAccountMenu(first);
@@ -124,10 +124,10 @@ test("hiding history reaches every tab; showing it again changes only its own", 
   await expect(items.nth(0)).toHaveAccessibleName(/^Switch profile/);
   await expect(items.nth(1)).toHaveAccessibleName(/^Stop watching with others/);
   await items.nth(1).click();
-  await expect(first.getByRole("button", { name: resume }).first()).toBeVisible();
+  await expect(first.getByRole("button", { name: playLead }).first()).toBeVisible();
   await expect(first.getByRole("button", { name: "Account: Robin" })).toBeFocused();
   await second.waitForTimeout(500);
-  await expect(second.getByRole("button", { name: resume })).toHaveCount(0);
+  await expect(second.getByRole("button", { name: playLead })).toHaveCount(0);
 
   const again = await openAccountMenu(first);
   await again.getByRole("menuitem", { name: /^Switch profile/ }).click();
@@ -212,7 +212,7 @@ test("a name's menu opens from Options, right-click and the menu key, and openin
   await page.keyboard.press("Enter");
   await screenReady(page, "Home");
   await expect(page.getByRole("button", { name: "Account: Robin, watching with others" })).toBeVisible();
-  await expect(page.getByRole("button", { name: resume })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: playLead })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Nothing to continue yet" })).toBeVisible();
 });
 
@@ -234,7 +234,7 @@ test("going straight asks first, keeps only the id, and never asks again until a
   await dialog.getByRole("button", { name: /^Go straight to .*Robin.*’s library$/ }).click();
   await screenReady(page, "Home");
   await expect(page.getByText(/^Octave opened straight to .*Robin.*’s library\.$/)).toBeVisible();
-  await expect(page.getByRole("button", { name: resume }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: playLead }).first()).toBeVisible();
   const stored = await page.evaluate((key) => localStorage.getItem(key) ?? "", storageKey);
   expect(JSON.parse(stored)).toMatchObject({ goStraight: "robin" });
   expect(stored).not.toContain("Robin");
@@ -319,7 +319,7 @@ test("with several people signed in, Settings says the browser always asks and o
   await page.getByRole("link", { name: "Account", exact: true }).click();
   await expect(page.getByText("More than one person is signed in here, so Octave always asks.")).toBeVisible();
   await expect(page.getByRole("radio")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: resume })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: playLead })).toHaveCount(0);
 });
 
 test("an address typed after another, with no press between, isn't drawn after a switch", async ({ page }) => {
@@ -350,7 +350,7 @@ test("going straight, a stored hidden-history choice that can't be read keeps th
     await page.reload();
     await screenReady(page, "Home");
     await expect(page.getByRole("button", { name: "Account: Robin, watching with others" })).toBeVisible();
-    await expect(page.getByRole("button", { name: resume })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: playLead })).toHaveCount(0);
   }
 });
 
@@ -364,10 +364,10 @@ test("going straight, when hiding history can't be kept, the browser asks from t
   });
   await page.reload();
   await screenReady(page, "Home");
-  await expect(page.getByRole("button", { name: resume }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: playLead }).first()).toBeVisible();
   const menu = await openAccountMenu(page);
   await menu.getByRole("menuitem", { name: /^Watch with others/ }).click();
-  await expect(page.getByRole("button", { name: resume })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: playLead })).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Octave will ask who’s watching each time it opens here." })).toBeVisible();
   await page.reload();
   await expect(question(page)).toBeVisible();

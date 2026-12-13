@@ -37,15 +37,15 @@ test("in a narrow window a poster arriving moves nothing: its place is set by th
   expect(after).toEqual(before);
 });
 
-test("Home's lead takes the stacked form, its Resume on the first screen and reached by keyboard", async ({ page }) => {
+test("Home's lead takes the stacked form, its Play on the first screen and reached by keyboard", async ({ page }) => {
   await page.goto(appAddress);
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   const lead = page.getByRole("region", { name: "Saltmarsh Radio" });
   await expect(lead.locator(".stacked")).toBeVisible();
-  await expect(lead.getByRole("button", { name: "Resume Saltmarsh Radio" })).toBeInViewport({ ratio: 1 });
+  await expect(lead.getByRole("button", { name: "Play Saltmarsh Radio" })).toBeInViewport({ ratio: 1 });
   await page.getByRole("main").focus();
   await page.keyboard.press("Tab");
-  await expect(lead.getByRole("button", { name: "Resume Saltmarsh Radio" })).toBeFocused();
+  await expect(lead.getByRole("button", { name: "Play Saltmarsh Radio" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(lead.getByRole("link", { name: "Details" })).toBeFocused();
 });
@@ -56,14 +56,14 @@ test("in a taller-than-wide window Home's lead is stacked, with no scrim over a 
   const lead = page.getByRole("region", { name: "Saltmarsh Radio" });
   await expect(lead.locator(".stacked")).toBeVisible();
   await expect(lead.locator(".title-card__scrim")).toHaveCount(0);
-  await expect(lead.getByRole("button", { name: "Resume Saltmarsh Radio" })).toBeVisible();
+  await expect(lead.getByRole("button", { name: "Play Saltmarsh Radio" })).toBeVisible();
 });
 
 test("on Home's lead, at larger text, a description longer than two lines opens with More and closes with Less, keeping focus", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto(appAddress);
   // The next lead, The Long Quiet, has the longer note; at larger text it is cut at two lines in this window.
-  await page.getByRole("button", { name: "Resume Saltmarsh Radio" }).click({ button: "right" });
+  await page.getByRole("button", { name: "Play Saltmarsh Radio" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Remove from Continue watching" }).click();
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "150%";

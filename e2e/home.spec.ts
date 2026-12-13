@@ -14,7 +14,7 @@ function scrollOffsets(track: Locator) {
   return track.evaluate((element) => ({ page: Math.round(window.scrollY), row: Math.round(element.scrollLeft) }));
 }
 
-test("a keyboard-only journey reaches Resume, then a title's page", async ({ page }) => {
+test("a keyboard-only journey reaches the lead's Play, then a title's page", async ({ page }) => {
   const violations = await watchPolicy(page);
   await page.goto(appAddress, { waitUntil: "networkidle" });
   await initialScreenReady(page, "Home");
@@ -26,7 +26,7 @@ test("a keyboard-only journey reaches Resume, then a title's page", async ({ pag
   await expect(page.getByRole("main")).toBeFocused();
 
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Resume Saltmarsh Radio" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Play Saltmarsh Radio" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Details" })).toBeFocused();
   await page.keyboard.press("Enter");
@@ -37,7 +37,7 @@ test("a keyboard-only journey reaches Resume, then a title's page", async ({ pag
   expect(await violations()).toEqual([]);
 });
 
-test("in a wide window, a lead with a wide picture shows it, and its Resume and Details are reached by keyboard", async ({ page }) => {
+test("in a wide window, a lead with a wide picture shows it, and its Play and Details are reached by keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(appAddress);
   await initialScreenReady(page, "Home");
@@ -46,12 +46,12 @@ test("in a wide window, a lead with a wide picture shows it, and its Resume and 
 
   await page.getByRole("main").focus();
   await page.keyboard.press("Tab");
-  await expect(lead.getByRole("button", { name: "Resume Saltmarsh Radio" })).toBeFocused();
+  await expect(lead.getByRole("button", { name: "Play Saltmarsh Radio" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(lead.getByRole("link", { name: "Details" })).toBeFocused();
 });
 
-test("in a sideways window the lead takes the compact stage, and its Resume and Details are reached by keyboard", async ({ page }) => {
+test("in a sideways window the lead takes the compact stage, and its Play and Details are reached by keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 700 });
   await page.goto(appAddress);
   await initialScreenReady(page, "Home");
@@ -61,7 +61,7 @@ test("in a sideways window the lead takes the compact stage, and its Resume and 
 
   await page.getByRole("main").focus();
   await page.keyboard.press("Tab");
-  await expect(lead.getByRole("button", { name: "Resume Saltmarsh Radio" })).toBeFocused();
+  await expect(lead.getByRole("button", { name: "Play Saltmarsh Radio" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(lead.getByRole("link", { name: "Details" })).toBeFocused();
 });
@@ -95,7 +95,7 @@ test("a classic scrollbar's width never draws the lead's compact stage before th
     });
   });
   await page.goto(appAddress);
-  await expect(row(page, "Saltmarsh Radio").getByRole("button", { name: "Resume Saltmarsh Radio" })).toBeVisible();
+  await expect(row(page, "Saltmarsh Radio").getByRole("button", { name: "Play Saltmarsh Radio" })).toBeVisible();
   const drawn = await page.evaluate(() => [...new Set((window as unknown as { drawnForms: string[] }).drawnForms)]);
   expect(drawn).toEqual(["wide"]);
 });
@@ -117,18 +117,69 @@ test("Continue watching holds the titles after the lead's; a picture resumes and
 test.describe("at a known time", () => {
   test.use({ locale: "en-GB", timezoneId: "UTC" });
 
-  test("the lead's Resume carries the place and when it ends, and the time moves on each minute", async ({ page }) => {
+  test("the lead's Play carries the running time and when it ends, and the time moves on each minute", async ({ page }) => {
     await page.clock.install({ time: new Date("2026-12-01T22:30:00Z") });
     await page.goto(appAddress);
     const lead = page.getByRole("region", { name: "Saltmarsh Radio" });
-    await expect(lead.getByText("Season 2, episode 4: Storm Signal")).toBeVisible();
-    await expect(lead.getByText("38 min left, ends at 23:08")).toBeVisible();
-    await expect(lead.getByRole("button", { name: "Resume Saltmarsh Radio, 38 minutes left, ends at 23:08", exact: true })).toBeVisible();
-    // The place is on Resume alone, not on a line beside it.
+    await expect(lead.getByText("52 min, ends at 23:22", { exact: true })).toBeVisible();
+    await expect(lead.getByRole("button", { name: "Play Saltmarsh Radio, 52 minutes, ends at 23:22", exact: true })).toBeVisible();
+    // The first release's play button carries no place, so no progress ring stands on it.
     await expect(lead.getByRole("progressbar")).toHaveCount(0);
 
     await page.clock.runFor(60_000);
-    await expect(lead.getByRole("button", { name: "Resume Saltmarsh Radio, 38 minutes left, ends at 23:09", exact: true })).toBeVisible();
+    await expect(lead.getByRole("button", { name: "Play Saltmarsh Radio, 52 minutes, ends at 23:23", exact: true })).toBeVisible();
+  });
+
+  test("the lead shows its title, its one-line note, its play button and Details alone", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(appAddress);
+    const lead = page.getByRole("region", { name: "Saltmarsh Radio" });
+    await expect(lead.getByRole("heading", { level: 2, name: "Saltmarsh Radio" })).toBeVisible();
+    await expect(lead.getByText("The storm cuts the coast road.")).toBeVisible();
+    await expect(lead.getByRole("button", { name: /^Play Saltmarsh Radio/ })).toBeVisible();
+    await expect(lead.getByRole("link", { name: "Details", exact: true })).toBeVisible();
+    // No episode line and no fact line: the episode and the facts belong on the title's own page.
+    await expect(lead.locator(".title-card__label, .title-card__facts")).toHaveCount(0);
+    await expect(lead.getByText(/Season \d+, episode \d+:/)).toHaveCount(0);
+    await expect(lead.getByText(/^Show ·/)).toHaveCount(0);
+  });
+
+  test("the lead's words, the top bar's words and the rows share one left edge, and the rows begin below the stage", async ({ page }) => {
+    for (const width of [320, 390, 412, 720, 900, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(appAddress);
+      await screenReady(page, "Home");
+      const lefts = await page.evaluate(() => {
+        const leftOf = (selector: string) => {
+          const element = document.querySelector(selector);
+          return element === null ? Number.NaN : Math.round(element.getBoundingClientRect().left);
+        };
+        const header = document.querySelector(".header");
+        const heading = [...document.querySelectorAll("h2")].find((element) => element.textContent === "Continue watching");
+        const play = document.querySelector(".lead .play-button");
+        return {
+          edge: header === null ? Number.NaN : Math.round(header.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(header).paddingLeft)),
+          title: leftOf(".lead .title-card__name"),
+          note: leftOf(".lead .card-description"),
+          play: leftOf(".lead .play-button"),
+          rows: heading === undefined ? Number.NaN : Math.round(heading.getBoundingClientRect().left),
+          gapBelowPlay: heading === undefined || play === null
+            ? Number.NaN
+            : Math.round(heading.getBoundingClientRect().top - play.getBoundingClientRect().bottom),
+        };
+      });
+      const where = `${width} px`;
+      // The design's one edge: 4% of the window, never under 16 px nor over 56 px.
+      expect(lefts.edge, where).toBe(Math.min(56, Math.max(16, Math.round(width * 0.04))));
+      expect(lefts.title, where).toBe(lefts.edge);
+      expect(lefts.note, where).toBe(lefts.edge);
+      expect(lefts.play, where).toBe(lefts.edge);
+      expect(lefts.rows, where).toBe(lefts.edge);
+      // Under a stage, the design's 48 px inside its foot and the rows' own 16 px above their heading; stacked, the
+      // words end the lead and the section's gap below them is its foot.
+      if (width >= 900) expect(lefts.gapBelowPlay, where).toBe(64);
+      if (width < 900) expect(lefts.gapBelowPlay, where).toBeGreaterThanOrEqual(32);
+    }
   });
 });
 
@@ -316,8 +367,8 @@ for (const size of [{ width: 390, height: 844 }]) {
     await page.setViewportSize(size);
     await page.goto(appAddress);
     await initialScreenReady(page, "Home");
-    // The lead's description is clamped and follows the action row, so Resume is on the first screen.
-    await expect(page.getByRole("button", { name: "Resume Saltmarsh Radio" })).toBeInViewport({ ratio: 1 });
+    // The lead's note is one short line above the button, so Play is on the first screen.
+    await expect(page.getByRole("button", { name: "Play Saltmarsh Radio" })).toBeInViewport({ ratio: 1 });
 
     const last = "Northbound 1 h 38 min, no picture";
     const reached: string[] = [];
@@ -340,7 +391,7 @@ for (const size of [{ width: 390, height: 844 }]) {
     }
     expect(reached).toEqual(expect.arrayContaining([
       "Home", "Films", "Shows", "Search", "Account: Robin",
-      expect.stringMatching(/^Resume Saltmarsh Radio,\s?38 min left, ends at /), "Details",
+      expect.stringMatching(/^Play Saltmarsh Radio,\s?52 min, ends at /), "Details",
       "Scroll Continue watching forward", "Resume The Long Quiet 1 h 56 min, 24 min left", "The Long Quiet",
       "See all Recently added", "Scroll Recently added forward", last,
     ]));
@@ -357,7 +408,7 @@ for (const width of [320, 640]) {
     const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(pageOverflow).toBeLessThanOrEqual(0);
     await expect(page.getByRole("button", { name: "Account: Robin" })).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole("button", { name: "Resume Saltmarsh Radio" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Play Saltmarsh Radio" })).toBeInViewport({ ratio: 1 });
   });
 }
 
@@ -407,31 +458,31 @@ test("the account button takes no ring until the keyboard reaches it", async ({ 
   expect(await account.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("solid");
 });
 
-// Details stays beside Resume and never drops to a line of its own; it is named for the screen reader, in a tooltip for
+// Details stays beside Play and never drops to a line of its own; it is named for the screen reader, in a tooltip for
 // the pointer and the keyboard.
 for (const width of [320, 390, 412]) {
-  test(`at ${width} px Details is a named round button on Resume's line`, async ({ page }) => {
+  test(`at ${width} px Details is a named round button on the play button's line`, async ({ page }) => {
     await page.setViewportSize({ width, height: 780 });
     await page.goto(appAddress);
     await screenReady(page, "Home");
-    const resume = page.getByRole("button", { name: /^Resume Saltmarsh Radio/ });
+    const play = page.getByRole("button", { name: /^Play Saltmarsh Radio/ });
     const details = page.getByRole("link", { name: "Details", exact: true });
     await expect(details).toBeVisible();
-    const resumeBox = await resume.boundingBox();
+    const playBox = await play.boundingBox();
     const detailsBox = await details.boundingBox();
-    if (!resumeBox || !detailsBox) throw new Error("no Resume or Details to measure");
+    if (!playBox || !detailsBox) throw new Error("no play button or Details to measure");
     expect(Math.round(detailsBox.width)).toBe(44);
     expect(Math.round(detailsBox.height)).toBe(44);
-    expect(detailsBox.x).toBeGreaterThanOrEqual(resumeBox.x + resumeBox.width);
-    const resumeMiddle = resumeBox.y + resumeBox.height / 2;
+    expect(detailsBox.x).toBeGreaterThanOrEqual(playBox.x + playBox.width);
+    const playMiddle = playBox.y + playBox.height / 2;
     const detailsMiddle = detailsBox.y + detailsBox.height / 2;
-    expect(Math.abs(resumeMiddle - detailsMiddle)).toBeLessThanOrEqual(2);
+    expect(Math.abs(playMiddle - detailsMiddle)).toBeLessThanOrEqual(2);
 
     await details.hover();
     await expect(page.getByText("Details", { exact: true })).toBeVisible();
     await page.getByRole("main").focus();
     await page.keyboard.press("Tab");
-    await expect(resume).toBeFocused();
+    await expect(play).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(details).toBeFocused();
     await expect(page.getByText("Details", { exact: true })).toBeVisible();
@@ -551,9 +602,9 @@ test("a card with no picture says so in its name", async ({ page }) => {
 test("removing every title from Continue watching through the lead keeps focus on the page", async ({ page }) => {
   await page.goto(appAddress);
   for (let removed = 0; removed < 8; removed += 1) {
-    await page.getByRole("button", { name: /^Resume / }).click({ button: "right" });
+    await page.getByRole("button", { name: /^Play / }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Remove from Continue watching" }).click();
-    if (removed < 7) await expect(page.locator(":focus")).toHaveAccessibleName(/^Resume /);
+    if (removed < 7) await expect(page.locator(":focus")).toHaveAccessibleName(/^Play /);
   }
   await expect(page.getByRole("heading", { name: "Nothing to continue yet" })).toBeVisible();
   await expect(row(page, "Recently added").getByRole("link", { name: /^Northbound/ })).toBeFocused();

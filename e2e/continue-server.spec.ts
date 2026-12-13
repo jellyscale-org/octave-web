@@ -36,9 +36,11 @@ test("Home leads with the newest title to continue, and its row holds the rest w
   await openHome(page);
 
   await expect(lead(page).getByRole("heading", { level: 2, name: "The Harbour" })).toBeVisible();
-  await expect(lead(page).getByText("Season 1, episode 2: \u2068Low Tide\u2069")).toBeVisible();
-  await expect(lead(page).getByText(/^22 min left, ends at /)).toBeVisible();
-  await expect(lead(page).getByRole("button", { name: /^Resume The Harbour, 22 minutes left, ends at \d/ })).toBeVisible();
+  // The lead keeps its title, its play button and Details: the episode and the facts belong on the title's page, and the
+  // first release's button carries the running time and when it ends rather than the place.
+  await expect(lead(page).locator(".title-card__label, .title-card__facts")).toHaveCount(0);
+  await expect(lead(page).getByRole("button", { name: /^Play The Harbour, \d+ minutes?, ends at \d/ })).toBeVisible();
+  await expect(lead(page).getByText(/ min left/)).toHaveCount(0);
   await expect(lead(page).getByRole("link", { name: "Details" })).toHaveAttribute("href", "#/title/0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4e11");
 
   const row = continueRow(page);
@@ -58,7 +60,7 @@ test("Home leads with the newest title to continue, and its row holds the rest w
   await expect(page.getByRole("region", { name: "Films" })).toBeVisible();
 });
 
-test("a lead whose place is at its end is heard as shown, never as an empty time", async ({ page }) => {
+test("a lead whose place is at its end still plays from the start, with its running time and end time", async ({ page }) => {
   await page.route(isContinue, async (route) => {
     const answer = await route.fetch();
     const body = await answer.json() as { entries: { positionMs: number; lengthMs: number | null }[] };
@@ -67,8 +69,8 @@ test("a lead whose place is at its end is heard as shown, never as an empty time
     await route.fulfill({ response: answer, json: body });
   });
   await openHome(page);
-  await expect(lead(page).getByText(/^0 min left, ends at /)).toBeVisible();
-  await expect(lead(page).getByRole("button", { name: /^Resume The Harbour, 0 min left, ends at \d/ })).toBeVisible();
+  await expect(lead(page).getByRole("button", { name: /^Play The Harbour, \d+ minutes?, ends at \d/ })).toBeVisible();
+  await expect(lead(page).getByText(/ min left/)).toHaveCount(0);
 });
 
 test("Continue watching is asked for page by page through the signed-in client", async ({ page }) => {
@@ -98,7 +100,7 @@ test("the lead and the other rows show while later pages of Continue watching ar
   });
   await openHome(page);
 
-  await expect(lead(page).getByRole("button", { name: "Resume The Harbour" })).toBeVisible();
+  await expect(lead(page).getByRole("button", { name: "Play The Harbour" })).toBeVisible();
   await expect(continueRow(page).locator(".wide-card__picture")).toHaveCount(1);
   await expect(page.getByRole("region", { name: "Films" }).locator(".poster-card")).toHaveCount(20);
   release();
@@ -110,7 +112,7 @@ test("a server that keeps giving new cursors is asked a bounded number of times,
   await page.context().addCookies([{ name: "fake-continue-endless", value: "yes", url: fakeServerAddress }]);
   await openHome(page);
 
-  await expect(lead(page).getByText("Season 1, episode 2: \u2068Low Tide\u2069")).toBeVisible();
+  await expect(lead(page).getByRole("heading", { level: 2, name: "The Harbour" })).toBeVisible();
   await expect.poll(() => sent.filter((request) => isContinue(new URL(request.url))).length).toBe(5);
   await page.waitForTimeout(500);
   expect(sent.filter((request) => isContinue(new URL(request.url)))).toHaveLength(5);
@@ -120,11 +122,11 @@ test("a server that keeps giving new cursors is asked a bounded number of times,
   await expect(continueRow(page).getByRole("link", { name: "The Harbour", exact: true })).toHaveCount(1);
 });
 
-test("Resume and a card's picture play from the server's place, and a card's title opens its page", async ({ page }) => {
+test("the lead's Play and a card's picture play from the start or the server's place, and a card's title opens its page", async ({ page }) => {
   await openHome(page);
 
   const resume = page.waitForRequest(isPlay);
-  await lead(page).getByRole("button", { name: "Resume The Harbour" }).click();
+  await lead(page).getByRole("button", { name: "Play The Harbour" }).click();
   await expect(page).toHaveURL(`${fakeServerAddress}#/watch/harbour-1-2`);
   const resumed = (await resume).postDataJSON() as { titleId: string; startMs?: number };
   expect(resumed.titleId).toBe("harbour-1-2");
@@ -141,15 +143,15 @@ test("Resume and a card's picture play from the server's place, and a card's tit
   await expect(page).toHaveURL(`${fakeServerAddress}#/title/show-atlas`);
 });
 
-test("with the keyboard, Resume takes Tab, Enter to skip, Tab and Enter", async ({ page }) => {
+test("with the keyboard, the lead's Play takes Tab, Enter to skip, Tab and Enter", async ({ page }) => {
   await openHome(page);
-  const resume = lead(page).getByRole("button", { name: "Resume The Harbour" });
-  await expect(resume).toBeVisible();
+  const play = lead(page).getByRole("button", { name: "Play The Harbour" });
+  await expect(play).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
-  await expect(resume).toBeFocused();
+  await expect(play).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(`${fakeServerAddress}#/watch/harbour-1-2`);
 });
@@ -175,7 +177,7 @@ test("Continue watching that fails holds its error and Try again, and the other 
   fail = false;
   await row.getByRole("button", { name: "Try again" }).focus();
   await page.keyboard.press("Enter");
-  await expect(lead(page).getByRole("button", { name: "Resume The Harbour" })).toBeFocused();
+  await expect(lead(page).getByRole("button", { name: "Play The Harbour" })).toBeFocused();
   await expect(continueRow(page).locator(".wide-card__picture")).toHaveCount(4);
 });
 
@@ -216,7 +218,7 @@ test("watching with others and back, after a Try again, keeps Home's rows, scrol
   await account.click();
   await page.getByRole("menuitem", { name: /^Stop watching with others/ }).click();
 
-  await expect(lead(page).getByRole("button", { name: "Resume The Harbour" })).toBeVisible();
+  await expect(lead(page).getByRole("button", { name: "Play The Harbour" })).toBeVisible();
   await expect(continueRow(page).locator(".wide-card__picture")).toHaveCount(4);
   await expect(account).toBeFocused();
   await page.waitForTimeout(300);
@@ -257,7 +259,7 @@ test("Home with Continue watching has no serious accessibility finding", async (
 test("after playing, Back to Home waits for Continue watching's new answer instead of showing the one kept", async ({ page }) => {
   await openHome(page);
   const play = page.waitForRequest(isPlay);
-  await lead(page).getByRole("button", { name: "Resume The Harbour" }).click();
+  await lead(page).getByRole("button", { name: "Play The Harbour" }).click();
   await play;
 
   let release = () => {};
@@ -274,7 +276,7 @@ test("after playing, Back to Home waits for Continue watching's new answer inste
   await expect(lead(page)).toHaveCount(0);
   await expect(continueRow(page)).toHaveCount(0);
   release();
-  await expect(lead(page).getByRole("button", { name: "Resume The Harbour" })).toBeVisible();
+  await expect(lead(page).getByRole("button", { name: "Play The Harbour" })).toBeVisible();
 });
 
 test("a Continue watching the server refuses on asking again goes, and its words show", async ({ page }) => {
@@ -300,7 +302,7 @@ test("a Continue watching that can't be reached on asking again stays as shown, 
   await page.goBack();
   await asked;
   await page.waitForTimeout(300);
-  await expect(lead(page).getByRole("button", { name: "Resume The Harbour" })).toBeVisible();
+  await expect(lead(page).getByRole("button", { name: "Play The Harbour" })).toBeVisible();
   await expect(continueRow(page).locator(".wide-card__picture")).toHaveCount(4);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });

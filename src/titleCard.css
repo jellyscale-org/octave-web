@@ -46,6 +46,8 @@
   --stage-height: max(540px, calc(100svh - var(--sys-size-nav-height) - var(--sys-size-stage-peek)));
   --stage-words: var(--sys-size-stage-words);
   --stage-words-min: var(--sys-size-stage-words-min);
+  /* The words keep the page's leading edge, wherever a stage is drawn without its page saying otherwise. */
+  --stage-inset: var(--page-edge);
   --scrim: var(--sys-color-ground);
   --scrim-towards: to right;
   position: relative;
@@ -337,8 +339,8 @@
   margin-block-end: var(--sys-space-s);
   color: var(--sys-color-text-primary);
   font-family: var(--sys-type-hero-font-family);
-  /* From 1912 px wide the title grows with the window, at most 96 px; its measure stays about 14 characters. */
-  font-size: max(var(--sys-type-hero-font-size), min(3.4cqi, 96px));
+  /* 8% of the window's width, never under 52 px nor over 120 px: 115 px in a 1440 px window. */
+  font-size: clamp(52px, 8vw, 120px);
   font-weight: var(--sys-type-hero-font-weight);
   line-height: var(--sys-type-hero-line-height);
   letter-spacing: var(--sys-type-hero-letter-spacing);

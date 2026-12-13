@@ -24,7 +24,7 @@ interface PlayButtonProps {
 
 // The second line as shown ("1 h 12 min left, ends at 22:52") and as heard, its time left in words
 // ("1 hour, 12 minutes left, ends at 22:52").
-interface PlayDetail {
+export interface PlayDetail {
   shown: string;
   heard: string;
 }

@@ -5,12 +5,29 @@
   margin: calc(-1 * var(--sys-space-inset-y)) 0 0;
 }
 
+/* The wide and compact stage's own foot leaves 40 px under the words; the lead adds the rows' 24 px above their
+   heading, so the design's 64 px stands under the button and Continue watching begins below the stage. Stacked, the
+   words end the lead, and the section's gap below is its foot. */
+.lead:not(.lead--stacked) {
+  padding-block-end: var(--sys-space-l);
+}
+
+/* The lead's words take the page's width, as the board draws them: its title runs on one line where the board's does,
+   while the note keeps its own measure. */
+.lead .title-card__body {
+  inline-size: 100%;
+}
+
+.lead .title-card__name {
+  max-inline-size: 100%;
+}
+
 /* Stacked, the words are the last of it: the rows beneath keep a section's gap. */
 .lead--stacked {
   margin-block-end: var(--sys-space-xl);
 }
 
-/* Stacked, the description follows the action row, a gap under it. */
+/* Stacked, the description keeps a gap under it, before the action row. */
 .lead--stacked .card-description {
   margin-block: var(--sys-space-l) 0;
 }
@@ -21,17 +38,6 @@
   block-size: 100%;
   aspect-ratio: auto;
   border-radius: 0;
-}
-
-/* A column narrow in text widths has no room for the serif: the title takes the display weight. */
-@container page (max-width: 20rem) {
-  .lead .title-card__name {
-    font-family: var(--sys-type-subheading-font-family);
-    font-size: var(--sys-type-subheading-font-size);
-    font-weight: var(--sys-type-subheading-font-weight);
-    line-height: var(--sys-type-subheading-line-height);
-    letter-spacing: var(--sys-type-subheading-letter-spacing);
-  }
 }
 
 /* Waiting for Continue watching: the picture's place, drawn once patience is over. */

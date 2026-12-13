@@ -35,12 +35,12 @@ for (const size of [{ width: 1440, height: 900 }, { width: 800, height: 260 }, {
 
 test("removing the lead takes the show off Continue watching everywhere on Home", async ({ page }) => {
   await page.goto(appAddress);
-  await page.getByRole("button", { name: "Resume Saltmarsh Radio" }).click({ button: "right" });
+  await page.getByRole("button", { name: "Play Saltmarsh Radio" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Remove from Continue watching" }).click();
   await expect(page.getByRole("region", { name: "Continue watching" }).getByRole("link", { name: /Saltmarsh Radio/ })).toHaveCount(0);
   // The next title takes the lead.
   await expect(page.getByRole("button", { name: /Saltmarsh Radio$/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Resume The Long Quiet" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play The Long Quiet" })).toBeVisible();
 });
 
 test("a show with no season list is not offered a film's mark", async ({ page }) => {
@@ -51,14 +51,15 @@ test("a show with no season list is not offered a film's mark", async ({ page })
 
 test("a cleared place leaves the lead, its name and the show's page", async ({ page }) => {
   await page.goto(appAddress);
-  await page.getByRole("button", { name: "Resume Saltmarsh Radio" }).click({ button: "right" });
+  await page.getByRole("button", { name: "Play Saltmarsh Radio" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Clear your place" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Clear your place" }).click();
 
   const lead = page.getByRole("region", { name: "Saltmarsh Radio" });
   await expect(lead.getByRole("button", { name: "Play Saltmarsh Radio" })).toBeVisible();
-  await expect(lead.getByText("3 seasons")).toBeVisible();
+  // The lead keeps its title, its note, its button and Details; it carries no fact line.
+  await expect(lead.locator(".title-card__facts, .title-card__label")).toHaveCount(0);
   await expect(lead.getByRole("progressbar")).toHaveCount(0);
   await lead.getByRole("link", { name: "Details" }).click();
   await expect(page.getByRole("button", { name: /Saltmarsh Radio, Play episode 1/ })).toBeVisible();

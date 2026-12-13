@@ -234,7 +234,7 @@ test("the search shortcut stays out of an open menu", async ({ page }) => {
 
 test("the search shortcut stays out of an open dialog", async ({ page }) => {
   await page.goto(appAddress);
-  await page.getByRole("button", { name: "Resume Saltmarsh Radio" }).click({ button: "right" });
+  await page.getByRole("button", { name: "Play Saltmarsh Radio" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Clear your place" }).click();
   const dialog = page.getByRole("dialog", { name: /Clear your place in Saltmarsh Radio/ });
   await expect(dialog).toBeVisible();
