@@ -168,6 +168,47 @@ test("changing season keeps focus on its tab and adds no history, so one Back re
   await expect(page).toHaveURL(/#\/shows$/);
 });
 
+test("under 600 px a film's page keeps Back at its top left, named for where it goes, and it returns to the card that opened it", async ({ page }) => {
+  await page.goto(appAddress);
+  const card = page.getByRole("region", { name: "Recently added" }).getByRole("link", { name: /^Paper Lanterns/ });
+  await card.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Paper Lanterns" })).toBeFocused();
+
+  const back = page.getByRole("link", { name: "Back to Home", exact: true });
+  await expect(back).toBeVisible();
+  const box = await back.boundingBox();
+  if (!box) throw new Error("Back is not drawn");
+  expect(Math.round(box.x)).toBe(16);
+  expect(Math.round(box.y)).toBe(16);
+  expect(Math.round(box.width)).toBe(44);
+  expect(Math.round(box.height)).toBe(44);
+
+  // Reached by the keyboard before the page's own words, and it leaves by the browser's back.
+  await page.keyboard.press("Shift+Tab");
+  await expect(back).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(card).toBeFocused();
+  await expect(page).toHaveURL(appAddress);
+});
+
+test("under 600 px a show's page names Back for Shows, and at 600 px it goes", async ({ page }) => {
+  await page.goto(`${appAddress}#/shows`);
+  await page.getByRole("link", { name: /^Saltmarsh Radio/ }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Saltmarsh Radio" })).toBeFocused();
+
+  const back = page.getByRole("link", { name: "Back to Shows", exact: true });
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(/#\/shows$/);
+  await expect(page.getByRole("link", { name: /^Saltmarsh Radio/ }).first()).toBeFocused();
+
+  // A window 600 px wide keeps the top bar, whose links leave, so the page draws no Back of its own.
+  await page.setViewportSize({ width: 600, height: 800 });
+  await page.getByRole("link", { name: /^Saltmarsh Radio/ }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Saltmarsh Radio" })).toBeFocused();
+  await expect(page.locator(".title-page__back")).toHaveCount(0);
+});
+
 test("a season that doesn't exist shows the nearest one", async ({ page }) => {
   await page.goto(titleAddress("saltmarsh-radio", 9));
   await expect(page.getByRole("tab", { name: "Season 3" })).toHaveAttribute("aria-selected", "true");
