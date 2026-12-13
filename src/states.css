@@ -45,7 +45,6 @@
 }
 
 .empty-state > .button {
-  min-inline-size: 10rem;
   margin-block-start: var(--sys-space-m);
 }
 
@@ -74,10 +73,6 @@
 .error-line__words .icon {
   --sys-size-icon: 1.5rem;
   margin-block-start: calc((1lh - var(--sys-size-icon)) / 2);
-}
-
-.error-line > .button {
-  min-inline-size: 10rem;
 }
 
 /* ---------- Buffering ---------- */

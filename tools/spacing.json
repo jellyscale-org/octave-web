@@ -112,10 +112,16 @@
       "reason": "The reference board's gap above the ways forward, the same at both widths, which the app's steps cannot express."
     },
     {
-      "path": "src/signin.css",
+      "path": "src/app.css",
       "property": "padding-inline",
       "value": "28px",
       "reason": "The design's side padding inside a web button (components.md, Buttons), a size rather than a gap."
+    },
+    {
+      "path": "src/app.css",
+      "property": "gap",
+      "value": "12px",
+      "reason": "The design's gap between a web button's icon and its words; no spacing step names 12px."
     }
   ]
 }

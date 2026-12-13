@@ -127,29 +127,11 @@
   line-height: var(--sys-type-body-line-height);
 }
 
-/* The design's web buttons: 48 tall, at least 160 wide, 28 of side padding, 15 SemiBold words, 12 apart; the
-   secondary on the control tone with no edge, and the primary's words in the ground tone. */
 .sign-in__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
   margin-block-start: 32px;
-}
-
-.sign-in__actions .button {
-  min-block-size: 48px;
-  min-inline-size: 160px;
-  padding-inline: 28px;
-  font-size: 0.9375rem;
-}
-
-.sign-in__actions .button--secondary {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--sys-color-text-primary) 14%, transparent);
-}
-
-.sign-in__actions .button--primary {
-  color: var(--sys-color-ground);
 }
 
 .sign-in__button[aria-disabled="true"] {
@@ -229,13 +211,8 @@
   color: var(--sys-color-text-primary);
 }
 
-/* The web's general button: 48 tall, at least 160 wide, 15 SemiBold. */
 .signed-out__button {
-  min-block-size: 3rem;
-  min-inline-size: 10rem;
   margin-block-start: calc(var(--sys-space-m) * 2);
-  padding-inline: calc(var(--sys-space-l) + var(--sys-space-xs));
-  font-size: 0.9375rem;
 }
 
 .signed-out__button[aria-disabled="true"] {

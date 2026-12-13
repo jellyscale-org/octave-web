@@ -52,7 +52,6 @@ html[data-title-color] .title-page {
 /* Home's subject is its lead's title: its buttons and the rows' controls take the control tone, panels the raised. */
 html[data-title-color] .home {
   --sys-color-surface-control: var(--title-control);
-  --comp-button-secondary-fill-rest: var(--title-control);
   --sys-color-surface-raised: var(--title-raised);
 }
 
