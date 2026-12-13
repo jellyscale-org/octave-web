@@ -30,7 +30,10 @@ test("a film's stage says its facts, description and cast, and nothing the first
   await expect(page.getByText(/min left/)).toHaveCount(0);
   await expect(page.getByText(/^Director/)).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Cast and crew" })).toHaveCount(0);
-  for (const name of ["Mark as watched", "More"]) await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Mark as watched", exact: true })).toHaveCount(0);
+  // Two versions: More holds the choice. No Quality anywhere on the page.
+  await expect(page.getByRole("button", { name: "More", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Quality|^Version/ })).toHaveCount(0);
 });
 
 test.describe("at a known time", () => {
@@ -74,11 +77,19 @@ test("a film's stage works from the keyboard alone, in screen order", async ({ p
   await openCard(page, film);
   await page.getByRole("heading", { level: 1, name: "Glasshouse" }).focus();
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const order = [page.getByRole("button", { name: /^Glasshouse, Play/ }), button("Audio English 5.1"), button("Subtitles Off"), button("Version 4K")];
+  const more = button("More");
+  const order = [page.getByRole("button", { name: /^Glasshouse, Play/ }), more, button("Audio English 5.1"), button("Subtitles Off")];
   for (const control of order) {
     await page.keyboard.press("Tab");
     await expect(control).toBeFocused();
   }
+  // More opens on its Version row, above the button; Escape closes it back to the button.
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Version: 4K" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+
   // The choices open their menus as everywhere: focus on the one in use, Escape back to the button.
   const audio = page.getByRole("button", { name: "Audio English 5.1" });
   await audio.focus();

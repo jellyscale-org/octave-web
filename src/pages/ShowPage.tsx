@@ -17,6 +17,7 @@ import {
   seasonAt,
   seasonLabel,
   seasonSlug,
+  versionNames,
 } from "../data/titleDetails.ts";
 import { useEpisodeDetails } from "../data/titles.ts";
 import { useViewer } from "../data/viewer.tsx";
@@ -24,7 +25,8 @@ import { words } from "../words.ts";
 import { allHaveStills, EpisodeCard, EpisodeRow } from "../components/EpisodeCard.tsx";
 import { PlayButton } from "../components/PlayButton.tsx";
 import { ListProblem } from "../components/ListStates.tsx";
-import { chosenSubtitle, chosenTrack, TrackChoicesWaiting, TrackRows } from "../components/TrackChoices.tsx";
+import { chosenSubtitle, chosenTrack, TrackChoicesWaiting, TrackRows, useDisplayShowsHdr } from "../components/TrackChoices.tsx";
+import { TitleMore } from "../components/TitleMore.tsx";
 import { Seasons, seasonsAsTabs, seasonTabId } from "../components/Seasons.tsx";
 import { CardChoice, TitleCard } from "../components/TitleCard.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
@@ -92,6 +94,8 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
   const [activeEpisode, setActiveEpisode] = useState(0);
   const [chosenAudio, setChosenAudio] = useState<string>();
   const [chosenSubtitles, setChosenSubtitles] = useState<string>();
+  const [chosenVersion, setChosenVersion] = useState<string>();
+  const showsHdr = useDisplayShowsHdr();
 
   const seasons = orderedSeasons(details.seasons);
   const facts = factLine({ kind: "show", genre: sample?.genre, year: details.year, extent: words["format.seasonCount"]({ count: seasons.length }) });
@@ -107,8 +111,13 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
   const cards = allHaveStills(episodes, own);
 
   const { known, answered, problems, again, askAgain } = useEpisodeDetails([...(toPlay ? [toPlay.episode.id] : []), ...episodes.map((episode) => episode.id)], viewer.historyOf);
-  const minutesOf = (id: string) => lengthMinutes(readyVersions(known.get(id)?.versions ?? [])[0]);
-  const playVersion = toPlay ? readyVersions(known.get(toPlay.episode.id)?.versions ?? [])[0] : undefined;
+  const versionsOf = (id: string) => readyVersions(known.get(id)?.versions ?? []);
+  const firstMinutesOf = (id: string) => lengthMinutes(versionsOf(id)[0]);
+  const playVersions = toPlay ? versionsOf(toPlay.episode.id) : [];
+  // The version chosen in More plays, else the one the server chooses for this device.
+  const playVersion = playVersions.find((item) => item.id === chosenVersion) ?? playVersions[0];
+  const playNames = versionNames(playVersions, showsHdr);
+  const minutesOf = (id: string) => (id === toPlay?.episode.id ? lengthMinutes(playVersion) : firstMinutesOf(id));
   const audio = namedTracks(playVersion, "audio");
   const subtitles = namedTracks(playVersion, "subtitle");
   // Audio and subtitles come with the episode's own answer, after the show's; until then their room is kept.
@@ -149,10 +158,13 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
     if (event.currentTarget.matches(":focus-visible")) event.currentTarget.closest("li")?.scrollIntoView({ block: "nearest" });
   }
 
-  // A sample plays its own episode; a server plays the episode itself, by its id.
+  // A sample plays its own episode; a server plays the episode itself, by its id, with the version chosen here.
   function playFirst() {
     if (!toPlay) return;
-    if (!sample) return navigate(`/watch/${toPlay.episode.id}`);
+    if (!sample) {
+      const search = chosenVersion ? `?${new URLSearchParams({ version: chosenVersion })}` : "";
+      return navigate(`/watch/${toPlay.episode.id}${search}`);
+    }
     if (!playAt) return;
     const search = new URLSearchParams({ season: String(playAt.season.number ?? "specials"), episode: String(playAt.episode.number) });
     navigate({ pathname: `/watch/${sample.id}`, search: `?${search}` });
@@ -180,6 +192,14 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
   }
 
   const primary = action();
+  // Version is chosen in More, and only where the episode that plays has another to choose.
+  const more = playVersions.length > 1 && (
+    <TitleMore
+      name={details.name}
+      versions={playVersions.map((item, index) => ({ id: item.id, label: playNames[index] ?? "", selected: item === playVersion }))}
+      onPick={setChosenVersion}
+    />
+  );
   const tracks = primary && audio.length > 0 && toPlay?.episode.ready && (
     <div className="card-choices">
       <TrackRows
@@ -229,7 +249,7 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
         facts={facts}
         description={sample?.note}
         people={sample?.people}
-        actions={primary}
+        actions={<>{primary}{more}</>}
         choices={choices}
         hold={waited ? "keep" : undefined}
       />

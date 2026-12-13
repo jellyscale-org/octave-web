@@ -135,12 +135,34 @@ test("a server film plays as it is from its page, reports while playing and paus
 
 test("a version chosen on the page is the one asked for", async ({ page }) => {
   await openSignedIn(page, `${fakeServerAddress}#/title/film-rooms`);
-  await page.getByRole("button", { name: "Version 4K" }).click();
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Version: 4K" }).click();
   await page.getByRole("menuitemradio", { name: "1080p" }).click();
   const asked = page.waitForRequest(isPlay);
   await page.getByRole("button", { name: /^12 Rooms, Play(,|$)/ }).click();
   expect(((await asked).postDataJSON() as PlayBody).versionId).toBe("rooms-1080");
   await startPlaying(page);
+});
+
+test("a version chosen in a show's More is the one its episode plays", async ({ page }) => {
+  // Each of the fake's episodes has one ready version: a second, smaller one stands in for a server that has two.
+  const episode = "9a1c2e4f-6b7d-4c88-9d3e-2f4a6b8c0d12";
+  await page.route(`**/api/v1/titles/${episode}`, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const [version] = body.versions;
+    const smaller = { ...version, id: `${version.id}-small`, picture: { ...version.picture, width: 1280, height: 720 } };
+    await route.fulfill({ status: 200, json: { ...body, versions: [version, smaller] } });
+  });
+  await openSignedIn(page, `${fakeServerAddress}#/title/${harbour}`);
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Version: 1080p" }).click();
+  await page.getByRole("menuitemradio", { name: "720p" }).click();
+  const asked = page.waitForRequest(isPlay);
+  await page.getByRole("button", { name: /^The Harbour, Play episode 1/ }).click();
+  expect(((await asked).postDataJSON() as PlayBody).versionId).toBe(`${episode}-version-small`);
+  // The server knows no such version, so the player says so: the page settles before it goes.
+  await expect(page.getByRole("heading", { level: 1, name: /couldn’t do that/ })).toBeVisible();
 });
 
 test("after the server ends a playback, the film plays again from where the viewer was without a word", async ({ page }) => {
