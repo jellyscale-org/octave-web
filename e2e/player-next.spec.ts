@@ -76,10 +76,13 @@ test("the next episode is offered near the end of an episode, and Play now takes
   await expect(offer).toContainText(words["player.nextIn"]({ seconds: 10 }));
   await expect(offer.getByRole("button", { name: words["action.playNow"]() })).toBeFocused();
   expect(seriousOrCritical(await new AxeBuilder({ page }).analyze())).toEqual([]);
+  const entries = await page.evaluate(() => window.history.length);
 
   await offer.getByRole("button", { name: words["action.playNow"]() }).click();
   await expect(page).toHaveURL(next);
   await playingTheNewPage(page);
+  // The next episode takes this one's place in history.
+  expect(await page.evaluate(() => window.history.length)).toBe(entries);
 });
 
 test("the Next episode button in the bar advances with the transport focused and the episode announced", async ({ page }) => {
