@@ -17,7 +17,9 @@ const historyLength = (page: Page) => page.evaluate(() => window.history.length)
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const leadPlay = (page: Page) => page.getByRole("region", { name: "Glasshouse" }).getByRole("button", { name: /^Play Glasshouse/ });
 const filmPlay = (page: Page) => page.getByRole("button", { name: /^Glasshouse, Play/ });
-const filmBack = (page: Page) => page.getByRole("link", { name: words["action.backToTitle"]({ title: "Glasshouse" }) });
+const backTo = (page: Page, screen: string) => page.getByRole("link", { name: words["action.backToTitle"]({ title: screen }), exact: true });
+const filmBack = (page: Page) => backTo(page, "Glasshouse");
+const homeBack = (page: Page) => backTo(page, words["nav.home"]());
 
 // Where the browser will not start a film with sound, the player waits on Play.
 async function startPlaying(page: Page) {
@@ -67,7 +69,7 @@ async function onTheFilmPageNotPlaying(page: Page) {
 }
 
 const leaving = [
-  { route: "the player's Back", leave: (page: Page) => filmBack(page).click() },
+  { route: "the player's Back", leave: (page: Page) => homeBack(page).click() },
   { route: "the browser's back", leave: (page: Page) => page.goBack() },
 ];
 for (const { route, leave } of leaving) {
@@ -86,6 +88,24 @@ for (const { route, leave } of leaving) {
     await expect(video(page)).toHaveCount(0);
   });
 }
+
+test("the player's Back is named, in its tooltip too, for where it goes: Home from Home's lead, the film from its page", async ({ page }) => {
+  await playFromHomesLead(page);
+  await showTheBand(page);
+  await homeBack(page).hover();
+  await expect(homeBack(page).getByText(words["action.backToTitle"]({ title: words["nav.home"]() }), { exact: true })).toBeVisible();
+  await homeBack(page).click();
+  await expect(page).toHaveURL(home);
+
+  await page.getByRole("region", { name: "Glasshouse" }).getByRole("link", { name: words["action.details"]() }).click();
+  await filmPlay(page).click();
+  await startPlaying(page);
+  await showTheBand(page);
+  await filmBack(page).hover();
+  await expect(filmBack(page).getByText("Back to Glasshouse", { exact: true })).toBeVisible();
+  await filmBack(page).click();
+  await expect(page).toHaveURL(filmPage);
+});
 
 test("the next episode, subtitles, seeking and Escape add no entries, and Back still returns to the show's page", async ({ page }) => {
   await page.goto(home);

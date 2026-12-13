@@ -130,12 +130,12 @@ export function IconButton({ icon, label, tipLabel, description, onPress, presse
   );
 }
 
-export function IconLink({ icon, label, caption, to }: { icon: string; label: string; caption?: string; to: string }) {
+export function IconLink({ icon, label, to }: { icon: string; label: string; to: string }) {
   const { tip, shown, handlers } = useTip();
   const goBack = useGoBack(to);
   return (
     <Link className="player-icon player-icon--back" to={to} aria-label={label} data-tip={shown || undefined} onClick={goBack} {...handlers}>
-      <Face icon={icon} label={caption ?? label} tip={tip} />
+      <Face icon={icon} label={label} tip={tip} />
     </Link>
   );
 }
