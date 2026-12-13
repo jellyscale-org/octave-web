@@ -67,12 +67,18 @@ function filmLength(browserSeconds: number, source: PlayerSource): number {
   return browserSeconds + (source.streamStart ?? 0);
 }
 
-// Subtitles, the transport and the menus keep clear of the panel, whose height changes as it wraps.
+// Subtitles, the transport and the menus keep clear of the panel, whose height changes as it wraps; on a short
+// screen they keep clear of the top band too, which wraps in a narrow window.
 function usePanelSize(panel: HTMLElement | null, container: HTMLElement | null) {
   useEffect(() => {
-    if (!panel || !container) return;
-    const observer = new ResizeObserver(() => container.style.setProperty("--panel-block-size", `${panel.offsetHeight}px`));
+    const top = container?.querySelector<HTMLElement>(".player-top");
+    if (!panel || !container || !top) return;
+    const observer = new ResizeObserver(() => {
+      container.style.setProperty("--panel-block-size", `${panel.offsetHeight}px`);
+      container.style.setProperty("--top-block-size", `${top.offsetHeight}px`);
+    });
     observer.observe(panel);
+    observer.observe(top);
     return () => observer.disconnect();
   }, [panel, container]);
 }

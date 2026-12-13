@@ -3,6 +3,9 @@
    timeline on one line, then the same row of icon buttons. Controls.tsx switches the bands on. */
 .player {
   --short-top-inset: max(var(--sys-space-s), env(safe-area-inset-top));
+  /* A caption of two lines (each about 6% of the picture's height) and a gap either side, kept clear between the
+     top band and an open Subtitles and audio menu. */
+  --caption-room: calc(12dvh + var(--sys-space-s) * 2);
 }
 
 .player-top--short,
@@ -126,9 +129,9 @@
   gap: var(--sys-space-xs);
 }
 
-/* A very short window, such as a phone held sideways at 200% zoom, where the row wraps: smaller targets keep the
-   foot band clear of the top band. */
-@media (max-height: 20rem) {
+/* A window under 320 px tall, such as a phone held sideways at 200% zoom, where the row wraps: smaller targets keep
+   the foot band clear of the top band. */
+@media (max-height: 319px) {
   .player {
     --target: 36px;
   }
