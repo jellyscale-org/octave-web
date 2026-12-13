@@ -12,10 +12,12 @@ let entered = false;
 export function goSideways(): void {
   if (!window.matchMedia(touchScreen).matches) return;
   if (document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+  entered = true;
   document.documentElement
     .requestFullscreen()
     .then(() => {
-      entered = true;
+      // Left the player before full screen came: undo it at once.
+      if (!entered) return document.exitFullscreen();
       return screen.orientation.lock("landscape");
     })
     .catch(() => undefined);
