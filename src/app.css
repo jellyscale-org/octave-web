@@ -86,16 +86,16 @@ a {
   border: 0;
 }
 
-/* Rose fills only small things, a skip link among them. */
+/* A text-tone pill: the primary fill with the dark on-primary words, and the rose ring round it when focused. */
 .skip-link {
   position: fixed;
   z-index: 30;
   inset-block-start: calc(var(--sys-space-s) + env(safe-area-inset-top, 0px));
   inset-inline-start: calc(var(--sys-space-s) + env(safe-area-inset-left, 0px));
   padding: var(--sys-space-s) var(--sys-space-m);
-  border-radius: var(--ref-radius-small);
-  background: var(--sys-color-accent-fill);
-  color: var(--sys-color-text-on-accent);
+  border-radius: var(--ref-radius-full);
+  background: var(--sys-color-text-primary);
+  color: var(--sys-color-text-on-primary);
   font-weight: var(--ref-font-weight-semibold);
   text-decoration: none;
   transform: translateY(calc(-200% - env(safe-area-inset-top, 0px)));
