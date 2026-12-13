@@ -169,12 +169,14 @@ test.describe("at a known time", () => {
         };
       });
       const where = `${width} px`;
-      // The design's one edge: 4% of the window, never under 16 px nor over 56 px.
-      expect(lefts.edge, where).toBe(Math.min(56, Math.max(16, Math.round(width * 0.04))));
-      expect(lefts.title, where).toBe(lefts.edge);
-      expect(lefts.note, where).toBe(lefts.edge);
-      expect(lefts.play, where).toBe(lefts.edge);
-      expect(lefts.rows, where).toBe(lefts.edge);
+      // The design's one edge: 4% of the window, never under 16 px nor over 56 px. Under 600 px the tab bar takes the
+      // top bar's place, so only the lead and the rows keep it.
+      const edge = Math.min(56, Math.max(16, Math.round(width * 0.04)));
+      if (width >= 600) expect(lefts.edge, where).toBe(edge);
+      expect(lefts.title, where).toBe(edge);
+      expect(lefts.note, where).toBe(edge);
+      expect(lefts.play, where).toBe(edge);
+      expect(lefts.rows, where).toBe(edge);
       // Under a stage, the design's 48 px inside its foot and the rows' own 16 px above their heading; stacked, the
       // words end the lead and the section's gap below them is its foot.
       if (width >= 900) expect(lefts.gapBelowPlay, where).toBe(64);
