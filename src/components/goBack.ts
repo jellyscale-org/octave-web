@@ -1,6 +1,7 @@
 import type { MouseEvent } from "react";
 import { useNavigate } from "react-router";
 import { opensElsewhere } from "../player/sideways.ts";
+import { isSameTitlePage } from "./sameTitle.ts";
 
 // How many of Octave's entries lie behind this one, in this tab. A shared link or a new tab says nothing; an address
 // typed into the page may carry the entry before's count, which still says Octave lies behind it. The router's own
@@ -16,11 +17,11 @@ function written(): boolean {
   return state?.at === window.location.href;
 }
 
-// The entry before is one of Octave's title pages.
-function titleBehind(): boolean {
+// The entry before is Octave's page of this title.
+function titleBehind(title: string): boolean {
   const state: { from?: string } | null = window.history.state;
   if (!depth() || state?.from === undefined) return false;
-  return new URL(state.from).hash.startsWith("#/title/");
+  return isSameTitlePage(state.from, title);
 }
 
 function addressOf(url: string | URL | null | undefined): string {
@@ -85,7 +86,7 @@ export function useBackToTitle(title: string): (press?: MouseEvent) => void {
   const navigate = useNavigate();
   const goBack = useGoBack(title);
   return (press) => {
-    if (titleBehind()) return goBack(press);
+    if (titleBehind(title)) return goBack(press);
     if (press && opensElsewhere(press)) return;
     press?.preventDefault();
     void navigate(title, { replace: true });
