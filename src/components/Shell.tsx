@@ -1,5 +1,6 @@
 import {
   createContext,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -14,6 +15,7 @@ import { searchOffered } from "../data/search.ts";
 import type { Preferences } from "../data/preferences.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { useWho } from "../data/who.ts";
+import { leaveSideways } from "../player/sideways.ts";
 import { AccountButton, useAccountMenu, WithOthersLine } from "./AccountMenu.tsx";
 import { askAheadEvents } from "./askAheadEvents.ts";
 import { focusControl } from "./browseLayout.ts";
@@ -104,6 +106,12 @@ export function Shell({ children, mainRef }: ShellProps) {
     document.addEventListener("keydown", showShortcuts);
     return () => document.removeEventListener("keydown", showShortcuts);
   }, [viewer.preferences.singleKeys, onPlayer]);
+
+  // Off the player, a phone undoes the full screen and the landscape lock that Play asked for. The route decides, not
+  // the player's own unmounting, which also happens between one episode and the next.
+  useEffect(() => {
+    if (!onPlayer) leaveSideways();
+  }, [onPlayer]);
 
   useLayoutEffect(() => {
     if (shortcutsOpen) shortcutDone.current?.focus();

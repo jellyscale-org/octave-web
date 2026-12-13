@@ -1,0 +1,237 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { words } from "../src/words.ts";
+import { appAddress } from "./servers.ts";
+
+// A phone or tablet browser: Play goes full screen and asks for landscape. Where the lock is refused, the player
+// plays upright, Back and the names at the top and the times and the row at the foot, the picture clear between.
+const filmPage = `${appAddress}#/title/glasshouse`;
+const showPage = `${appAddress}#/title/saltmarsh-radio`;
+const upright = { width: 390, height: 844 };
+const sideways = { width: 844, height: 390 };
+
+declare global {
+  interface Window {
+    orientationCalls: string[];
+  }
+}
+
+// The browser grants or refuses the lock as the test says; every call is noted.
+function answerLock(page: Page, answer: "grant" | "refuse") {
+  return page.addInitScript((granted) => {
+    window.orientationCalls = [];
+    screen.orientation.lock = (orientation) => {
+      window.orientationCalls.push(`lock ${orientation}`);
+      if (granted) return Promise.resolve();
+      return Promise.reject(new DOMException("The lock is refused.", "NotSupportedError"));
+    };
+    screen.orientation.unlock = () => {
+      window.orientationCalls.push("unlock");
+    };
+  }, answer === "grant");
+}
+
+const orientationCalls = (page: Page) => page.evaluate(() => window.orientationCalls);
+const fullScreenElement = (page: Page) => page.evaluate(() => document.fullscreenElement?.tagName ?? null);
+const video = (page: Page) => page.locator("video");
+const isPaused = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.paused);
+const playedTo = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.currentTime);
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+// Where the browser will not start a film with sound, the player waits on Play.
+async function startPlaying(page: Page) {
+  const play = button(page, words["action.play"]());
+  await expect(play.or(button(page, words["action.pause"]()))).toBeVisible();
+  await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(0);
+  if (await isPaused(page)) await play.click();
+  await expect.poll(() => playedTo(page)).toBeGreaterThan(0.5);
+}
+
+// Paused, the controls stay showing to be measured.
+async function pauseWithControlsShown(page: Page) {
+  await page.keyboard.press("k");
+  await expect.poll(() => isPaused(page)).toBe(true);
+  await expect(page.locator(".player")).toHaveAttribute("data-band", "shown");
+}
+
+async function playFirstEpisode(page: Page) {
+  await page.goto(showPage);
+  await page.getByRole("button", { name: /^Saltmarsh Radio, Play episode 1/ }).click();
+  await expect(page).toHaveURL(/#\/watch\//);
+  await startPlaying(page);
+}
+
+interface Box {
+  name: string;
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+// Every control and word the player draws, and where the picture itself is drawn inside the video element.
+function drawn(page: Page): Promise<{ things: Box[]; picture: Box }> {
+  return page.evaluate(() => {
+    const place = (element: Element, name: string) => {
+      const box = element.getBoundingClientRect();
+      return { name, top: box.top, bottom: box.bottom, left: box.left, right: box.right };
+    };
+    const things = [...document.querySelectorAll(".player__controls :is(a, button, input, h1, p, .timeline__ends, .timeline__time, .timeline__remaining)")]
+      .filter((element) => element.checkVisibility())
+      .map((element) => place(element, element.getAttribute("aria-label") ?? element.textContent?.trim() ?? ""));
+    const element = document.querySelector("video");
+    if (!element) throw new Error("No video");
+    const box = element.getBoundingClientRect();
+    const scale = Math.min(box.width / element.videoWidth, box.height / element.videoHeight);
+    const width = element.videoWidth * scale;
+    const height = element.videoHeight * scale;
+    const left = box.left + (box.width - width) / 2;
+    const top = box.top + (box.height - height) / 2;
+    return { things, picture: { name: "picture", top, bottom: top + height, left, right: left + width } };
+  });
+}
+
+test.describe("on a phone", () => {
+  test.use({ hasTouch: true });
+  test.skip(({ browserName }) => browserName !== "chromium", "Firefox resizes the window to the screen in full screen, and WebKit's page has none on a phone");
+
+  test("Play goes full screen and asks for landscape with no words; the next episode keeps both and Back releases them", async ({ page }) => {
+    await answerLock(page, "grant");
+    await page.setViewportSize(upright);
+    await playFirstEpisode(page);
+
+    await expect.poll(() => fullScreenElement(page)).toBe("HTML");
+    expect(await orientationCalls(page)).toEqual(["lock landscape"]);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+
+    await pauseWithControlsShown(page);
+    await button(page, words["action.nextEpisode"]()).click();
+    await expect(page).toHaveURL(/saltmarsh-radio@1\.2/);
+    expect(await fullScreenElement(page)).toBe("HTML");
+    expect(await orientationCalls(page)).toEqual(["lock landscape"]);
+
+    await page.getByRole("link", { name: words["action.backToTitle"]({ title: "Saltmarsh Radio" }) }).click();
+    await expect(page).toHaveURL(/#\/title\/saltmarsh-radio/);
+    await expect.poll(() => fullScreenElement(page)).toBeNull();
+    expect(await orientationCalls(page)).toEqual(["lock landscape", "unlock"]);
+  });
+
+  test("where the lock is refused, the player plays upright with the picture clear, and no Mute or picture in picture", async ({ page }) => {
+    await answerLock(page, "refuse");
+    await page.setViewportSize(upright);
+    await playFirstEpisode(page);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await pauseWithControlsShown(page);
+
+    await expect(button(page, words["action.mute"]())).toHaveCount(0);
+    await expect(page.getByRole("slider", { name: words["player.volume"]() })).toHaveCount(0);
+    await expect(button(page, words["action.pictureInPicture"]())).toHaveCount(0);
+
+    const { things, picture } = await drawn(page);
+    const over = things.filter((thing) => thing.bottom > picture.top && thing.top < picture.bottom);
+    expect(over).toEqual([]);
+    const above = things.filter((thing) => thing.bottom <= picture.top).map((thing) => thing.name);
+    expect(above).toEqual([words["action.backToTitle"]({ title: "Saltmarsh Radio" }), "Saltmarsh Radio", expect.stringMatching(/^Season 1, episode 1/)]);
+
+    // Under the picture: the times either side of the timeline on one line, "Ends at" under them at the trailing
+    // edge, then the row, in the approved order.
+    const timeline = await page.getByRole("slider", { name: words["player.timeline"]() }).boundingBox();
+    const ends = await page.getByText(/^Ends at /).boundingBox();
+    if (!timeline || !ends) throw new Error("Nothing to measure");
+    expect(ends.y).toBeGreaterThanOrEqual(timeline.y + timeline.height - 1);
+    expect(upright.width - (ends.x + ends.width)).toBeLessThan(upright.width / 4);
+    const row = await page.locator(".player-row button").evaluateAll((elements) => elements.map((element) => element.getAttribute("aria-label")));
+    expect(row).toEqual([
+      words["action.skipBack"]({ count: 10 }),
+      words["action.play"](),
+      words["action.skipForward"]({ count: 10 }),
+      words["action.subtitlesAndAudio"](),
+      words["action.nextEpisode"](),
+      words["action.howItPlays"](),
+      words["action.exitFullScreen"](),
+    ]);
+
+    // Playing, a tap on the picture hides the title and the controls together, leaving only the picture.
+    await page.keyboard.press("k");
+    await expect.poll(() => isPaused(page)).toBe(false);
+    await video(page).tap({ position: { x: upright.width / 2, y: upright.height / 2 } });
+    await expect(page.locator(".player")).toHaveAttribute("data-band", "hidden");
+    await expect(page.getByRole("heading", { level: 1 })).toBeHidden();
+    await expect(page.getByRole("link", { name: words["action.backToTitle"]({ title: "Saltmarsh Radio" }) })).toBeHidden();
+  });
+
+  test("upright, the screen passes the automated accessibility check", async ({ page }) => {
+    await answerLock(page, "refuse");
+    await page.setViewportSize(upright);
+    await playFirstEpisode(page);
+    await pauseWithControlsShown(page);
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations.filter((violation) => ["serious", "critical"].includes(violation.impact ?? ""))).toEqual([]);
+  });
+
+  test("turning the phone sideways switches to the short bands and playback goes on", async ({ page }) => {
+    await answerLock(page, "refuse");
+    await page.setViewportSize(upright);
+    await playFirstEpisode(page);
+    await video(page).evaluate((element) => element.setAttribute("data-before-turning", ""));
+
+    await page.setViewportSize(sideways);
+    const before = await playedTo(page);
+    await expect.poll(() => playedTo(page)).toBeGreaterThan(before + 0.5);
+    await expect(page.locator("video[data-before-turning]")).toHaveCount(1);
+    expect(await isPaused(page)).toBe(false);
+
+    // Sideways, "Ends at" joins Back in the top band, and Mute is back in the row.
+    await pauseWithControlsShown(page);
+    const back = await page.getByRole("link", { name: words["action.backToTitle"]({ title: "Saltmarsh Radio" }) }).boundingBox();
+    const ends = await page.getByText(/^Ends at /).boundingBox();
+    if (!back || !ends) throw new Error("Nothing to measure");
+    expect(ends.y + ends.height).toBeLessThanOrEqual(back.y + back.height + 1);
+    await expect(button(page, words["action.mute"]())).toBeVisible();
+  });
+
+  test("upright at 320 px wide, the keyboard reaches every control, each in the window", async ({ page }) => {
+    await answerLock(page, "refuse");
+    await page.setViewportSize({ width: 320, height: 700 });
+    await playFirstEpisode(page);
+    await pauseWithControlsShown(page);
+
+    const expected = [
+      words["action.backToTitle"]({ title: "Saltmarsh Radio" }),
+      words["player.timeline"](),
+      words["action.skipBack"]({ count: 10 }),
+      words["action.play"](),
+      words["action.skipForward"]({ count: 10 }),
+      words["action.subtitlesAndAudio"](),
+      words["action.nextEpisode"](),
+      words["action.howItPlays"](),
+      words["action.exitFullScreen"](),
+    ];
+    await page.getByRole("link", { name: expected[0] }).focus();
+    const reached: string[] = [];
+    for (const [index] of expected.entries()) {
+      if (index > 0) await page.keyboard.press("Tab");
+      const place = await page.locator(":focus").evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const inside = box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight;
+        return { name: element.getAttribute("aria-label") ?? "", inside };
+      });
+      reached.push(place.name);
+      expect(place.inside, place.name).toBe(true);
+    }
+    expect(reached).toEqual(expected);
+  });
+});
+
+test("with a mouse in a window as tall as a phone, Play stays in the page and the bar keeps Mute", async ({ page }) => {
+  await answerLock(page, "grant");
+  await page.setViewportSize(upright);
+  await page.goto(filmPage);
+  await page.getByRole("button", { name: /^Glasshouse, Play/ }).click();
+  await startPlaying(page);
+
+  expect(await fullScreenElement(page)).toBeNull();
+  expect(await orientationCalls(page)).toEqual([]);
+  await expect(button(page, words["action.mute"]())).toBeVisible();
+});

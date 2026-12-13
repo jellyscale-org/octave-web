@@ -5,6 +5,7 @@ import { cardName, placeKey, placeWatched, resumes, titleMeta, watchPath } from 
 import { onContinue } from "../data/home.ts";
 import { noteCard } from "../data/serverLists.ts";
 import { useViewer } from "../data/viewer.tsx";
+import { goSideways } from "../player/sideways.ts";
 import { words } from "../words.ts";
 import { CardMeta } from "./CardMeta.tsx";
 import { Icon } from "./Icons.tsx";
@@ -253,7 +254,7 @@ function WideCard({ title, bind, titleBind }: { title: DisplayTitle; bind: CardB
   const play = resumes(title, hasPlace) ? words["action.resume"]() : words["action.play"]();
   return (
     <div className="wide-card">
-      <Link className="wide-card__picture" to={watchPath(title)} aria-label={`${play} ${pictureName(title, "wide", cardName(title, hasPlace))}`} {...bind}>
+      <Link className="wide-card__picture" to={watchPath(title)} onClick={goSideways} aria-label={`${play} ${pictureName(title, "wide", cardName(title, hasPlace))}`} {...bind}>
         <Picture title={title} shape="wide" />
         <span className="wide-card__play" aria-hidden="true"><Icon name="play" /></span>
       </Link>

@@ -3,6 +3,7 @@ import type { Place } from "../data/display.ts";
 import { timeLeft } from "../data/display.ts";
 import { words } from "../words.ts";
 import { markPlayPressed } from "../player/playMarks.ts";
+import { goSideways } from "../player/sideways.ts";
 import { spoken } from "../player/time.ts";
 import { Icon } from "./Icons.tsx";
 import { endsAt } from "./useClock.ts";
@@ -55,6 +56,7 @@ export function PlayButton({ action, title, titleFirst, detail, place, focusKey,
   const ring = place ? ({ "--played": playedShare(place) } as CSSProperties) : undefined;
   const play = () => {
     markPlayPressed();
+    goSideways();
     onClick();
   };
   return (

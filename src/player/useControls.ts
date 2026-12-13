@@ -40,14 +40,15 @@ function canPictureInPicture(): boolean {
 
 // skipSeconds is the viewer's stored skip step; length is the film's, in seconds, 0 while unknown.
 export function useControls(video: HTMLVideoElement | null, container: HTMLElement | null, skipSeconds: number, length: number): Controls {
-  const [fullScreen, setFullScreen] = useState(false);
+  // The page may already be in full screen, from Play on a phone; the button leaves it either way.
+  const [fullScreen, setFullScreen] = useState(() => document.fullscreenElement !== null);
   const [pictureInPicture, setPictureInPicture] = useState(false);
 
   useEffect(() => {
-    const onFullScreen = () => setFullScreen(document.fullscreenElement !== null && document.fullscreenElement === container);
+    const onFullScreen = () => setFullScreen(document.fullscreenElement !== null);
     document.addEventListener("fullscreenchange", onFullScreen);
     return () => document.removeEventListener("fullscreenchange", onFullScreen);
-  }, [container]);
+  }, []);
 
   useEffect(() => {
     if (!video) return;
