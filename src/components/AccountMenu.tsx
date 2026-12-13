@@ -93,9 +93,10 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
   const canSignOut = useSession().status === "signed-in";
   const hidden = historyOf(who) === null;
 
-  // Back to what opened the menu, or to the account button when the line it was opened from has gone.
+  // Back to what opened the menu, or to the account button when the line it was opened from has gone, or to the page
+  // where no account button is drawn (under 600 px it is on Home only).
   function returnFocus() {
-    const target = opener.current?.isConnected ? opener.current : button.current;
+    const target = opener.current?.isConnected ? opener.current : (button.current ?? document.getElementById("content"));
     target?.focus({ preventScroll: true });
   }
 
