@@ -480,7 +480,7 @@ test("an original file plays with WebVTT subtitles and the keyboard", async ({ p
   expect(await violations()).toEqual([]);
 });
 
-test("? on the player opens only the player's own shortcut list", async ({ page }) => {
+test("? on the player opens the shortcuts dialog", async ({ page }) => {
   await page.goto(film);
   await startPlaying(page);
 

@@ -12,7 +12,7 @@ import type { PlayerSource } from "./engine.ts";
 import { filmTime } from "./filmClock.ts";
 import { actionFor, type PlayerAction } from "./keys.ts";
 import type { NextUp } from "./nextEpisode.ts";
-import { ShortcutList } from "./ShortcutList.tsx";
+import { ShortcutsDialog } from "../components/ShortcutsDialog.tsx";
 import { StillWatching } from "./StillWatching.tsx";
 import { useBand } from "./useBand.ts";
 import { useControls, type Controls } from "./useControls.ts";
@@ -106,6 +106,7 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
   const [menu, setMenu] = useState<PlayerMenu>(undefined);
   const [shortcuts, setShortcuts] = useState(false);
+  const shortcutOpener = useRef<HTMLElement | null>(null);
   const [bandHeld, setBandHeld] = useState(false);
   // The viewer said "Watch the credits": this page ends by itself without offering the next one again.
   const [countdownStopped, setCountdownStopped] = useState(false);
@@ -237,7 +238,10 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
         if (counting) return stopCountdown();
         return band.hide();
       }
-      if (action === "shortcuts") return setShortcuts(true);
+      if (action === "shortcuts") {
+        shortcutOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        return setShortcuts(true);
+      }
       if (action === "subtitles") return toggleSubtitles(engine, lastSubtitle.current);
       if (action === "nextEpisode") return playNext();
       perform(action, controls);
@@ -330,7 +334,16 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
           {episode ?? title}
         </p>
       )}
-      {shortcuts && <ShortcutList singleKeysOn={singleKeys} skipSeconds={skipStep} onClose={() => setShortcuts(false)} />}
+      {shortcuts && (
+        <ShortcutsDialog
+          singleKeysOn={singleKeys}
+          skipSeconds={skipStep}
+          onClose={() => {
+            setShortcuts(false);
+            shortcutOpener.current?.focus({ preventScroll: true });
+          }}
+        />
+      )}
     </div>
   );
 }
