@@ -1,5 +1,5 @@
 import type { Playback } from "../contract/models.ts";
-import type { PlayerSource, PlayerStart } from "./engine.ts";
+import type { PlayerSource, PlayerStart, SubtitleLink } from "./engine.ts";
 
 // What the player takes from a Play answer: how often to report, the link it may play, and where it starts.
 
@@ -53,8 +53,22 @@ function streamStartOf(playback: Playback): number {
   return ((playback.streamStartMs ?? playback.fileStartMs) - playback.fileStartMs) / 1000;
 }
 
-export function sourceOf(playback: Playback, kind: PlayerSource["kind"], link: string, start: PlayerStart): PlayerSource {
-  const source = { link, kind, asItIs: playback.how.as === "as-it-is", how: playback.how, subtitles: [], start, lengthMs: playback.lengthMs };
+// The selected subtitle rides outside the stream at its WebVTT link. Its cues start at the file's start, so on the
+// stream's clock they shift by fileStartMs minus streamStartMs, whatever place the player starts or seeks to.
+function webvttSubtitles(playback: Playback, origin: string): readonly SubtitleLink[] {
+  const offset = (playback.fileStartMs - (playback.streamStartMs ?? playback.fileStartMs)) / 1000;
+  const subtitles: SubtitleLink[] = [];
+  for (const entry of playback.subtitles) {
+    if (entry.delivery !== "webvtt" || entry.link === undefined) continue;
+    if (playback.selectedSubtitleTrackId !== undefined && entry.trackId !== playback.selectedSubtitleTrackId) continue;
+    const link = mediaLink(entry.link, origin);
+    if (link) subtitles.push({ link, language: "", offset });
+  }
+  return subtitles;
+}
+
+export function sourceOf(playback: Playback, kind: PlayerSource["kind"], link: string, start: PlayerStart, origin: string): PlayerSource {
+  const source = { link, kind, asItIs: playback.how.as === "as-it-is", how: playback.how, subtitles: [] as readonly SubtitleLink[], start, lengthMs: playback.lengthMs };
   if (kind === "file") return source;
-  return { ...source, streamStart: streamStartOf(playback) };
+  return { ...source, subtitles: webvttSubtitles(playback, origin), streamStart: streamStartOf(playback) };
 }

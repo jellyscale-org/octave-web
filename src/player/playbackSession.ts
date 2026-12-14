@@ -268,7 +268,7 @@ export function createSession(
     positionMs = playback.startMs;
     const plays = (device.audio ?? []).map((sound) => sound.codec);
     const audio = { versionId: playback.versionId, tracks: playback.audio, how: playback.how, plays, picks: takes.audio };
-    shown = { source: sourceOf(playback, kind, link, start), audio };
+    shown = { source: sourceOf(playback, kind, link, start, origin), audio };
     set({ status: "playing", source: shown.source, audio: { ...audio, refusedId: refusedPick }, subtitles: { refusedId: refusedSubtitlePick } });
     startReports();
   }

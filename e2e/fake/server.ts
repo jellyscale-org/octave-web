@@ -605,6 +605,10 @@ interface FakePlayback {
   // A converted stream with a subtitle rendition the manifest marks as its default, in this language, so a test can
   // prove one is honored and can tell one stream's rendition from the next one's.
   subtitleLanguage: string | undefined;
+  // The subtitle picked on Play, whose cues the stream's playback-scoped link serves outside the stream, as the
+  // supported server sends them; `fake-vtt` steers that link's answer.
+  pickedSubtitleId: string | undefined;
+  vttOutcome: string | undefined;
 }
 
 const playbacks = new Map<string, FakePlayback>();
@@ -674,12 +678,14 @@ function versionsOf(details: Shaped): Shaped[] {
   return list(details.versions) as Shaped[];
 }
 
-// With hls the stream's sound is the picked audio track, else the default one, and no other track is sent yet.
-function streamDeliveries(version: Shaped, kind: "audio" | "subtitle", picked?: Shaped) {
+// With hls the stream's sound is the picked audio track, else the default one, and no other track is sent yet. A
+// picked subtitle rides outside the stream, at its playback-scoped WebVTT link.
+function streamDeliveries(version: Shaped, kind: "audio" | "subtitle", picked?: Shaped, subtitleLink?: string) {
   const tracks = (list(version.tracks) as Shaped[]).filter((track) => track.kind === kind);
   const sound = picked ?? tracks.find((track) => track.default) ?? tracks[0];
   return tracks.map((track) => {
     if (kind === "audio" && track === sound) return { trackId: track.id, delivery: "in-stream", fileOrder: null, reason: null };
+    if (kind === "subtitle" && picked && track === picked && subtitleLink) return { trackId: track.id, delivery: "webvtt", fileOrder: null, reason: null, link: subtitleLink };
     return { trackId: track.id, delivery: "unavailable", fileOrder: null, reason: "not-yet" };
   });
 }
@@ -750,6 +756,8 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     ended: false,
     stalledSegment: cookies(request).get("fake-stalled-segment"),
     subtitleLanguage: subtitleLanguage(cookies(request).get("fake-subs")),
+    pickedSubtitleId: pickedSubtitle ? String(pickedSubtitle.id) : undefined,
+    vttOutcome: cookies(request).get("fake-vtt"),
   };
   const secret = random();
   playbacks.set(playback.id, playback);
@@ -783,7 +791,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
         why: ["container-not-played", "sound-not-played", "fewer-channels"],
       },
       audio: streamDeliveries(version, "audio", picked),
-      subtitles: streamDeliveries(version, "subtitle", pickedSubtitle),
+      subtitles: streamDeliveries(version, "subtitle", pickedSubtitle, `/api/stream/v1/playbacks/${secret}/subtitles/selected.vtt`),
     });
   }
   json(response, 201, {
@@ -860,6 +868,34 @@ const subtitleCues = [
   "",
 ].join("\n");
 
+// The picked subtitle's cues, on the version's clock: the first cue ends where the stream starts, so it is never
+// shown, and the rest follow the film, not the place the player starts or seeks to.
+const pickedCues = [
+  "WEBVTT",
+  "",
+  "00:00:00.000 --> 00:00:02.000",
+  "Before the stream starts",
+  "",
+  "00:00:02.000 --> 00:00:06.000",
+  "Chosen subtitle one",
+  "",
+  "00:00:06.000 --> 00:00:10.000",
+  "Chosen subtitle two",
+  "",
+  "00:00:10.000 --> 00:00:14.000",
+  "Chosen subtitle three",
+  "",
+].join("\n");
+
+function sendPickedSubtitle(response: ServerResponse, secret: string) {
+  const playback = playbackLinks.get(secret);
+  if (!playback || playback.ended || playback.pickedSubtitleId === undefined) return refuse(response, "playback-ended");
+  if (playback.vttOutcome === "expired") return refuse(response, "playback-ended");
+  if (playback.vttOutcome === "failed") return refuse(response, "failed");
+  response.writeHead(200, { ...mediaHeaders, "Content-Type": "text/vtt; charset=utf-8" });
+  response.end(pickedCues);
+}
+
 function sendSubtitle(response: ServerResponse, secret: string, name: string) {
   const playback = playbackLinks.get(secret);
   if (!playback || playback.ended || playback.subtitleLanguage === undefined) return refuse(response, "playback-ended");
@@ -931,6 +967,11 @@ async function playbackRoutes(request: IncomingMessage, response: ServerResponse
   const part = /^\/api\/stream\/v1\/playbacks\/([A-Za-z0-9_-]{43})\/p\/([^/]+)$/.exec(address.pathname);
   if (request.method === "GET" && part?.[1] && part[2]) {
     sendStream(response, part[1], part[2]);
+    return true;
+  }
+  const picked = /^\/api\/stream\/v1\/playbacks\/([A-Za-z0-9_-]{43})\/subtitles\/selected\.vtt$/.exec(address.pathname);
+  if (request.method === "GET" && picked?.[1]) {
+    sendPickedSubtitle(response, picked[1]);
     return true;
   }
   const subtitle = /^\/api\/stream\/v1\/playbacks\/([A-Za-z0-9_-]{43})\/subs\/([^/]+)$/.exec(address.pathname);

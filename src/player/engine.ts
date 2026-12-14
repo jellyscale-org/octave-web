@@ -5,6 +5,8 @@ import { mediaScope } from "./linkGuard.ts";
 export interface SubtitleLink {
   readonly link: string;
   readonly language: string;
+  // Seconds to add to the WebVTT cue times to place them on the player's clock.
+  readonly offset?: number;
 }
 
 // Where the player starts, in seconds from the film's start, and whether it waits there paused.
@@ -102,7 +104,7 @@ export async function startEngine(
   if (source.kind === "stream") {
     const { startStream } = await import("./streamEngine.ts");
     if (signal.aborted) return idle;
-    return startStream(video, scope, startAt, listener, source.streamStart ?? 0);
+    return startStream(video, scope, startAt, listener, source.streamStart ?? 0, source.subtitles);
   }
   return startFile(video, source, scope, startAt, listener, signal);
 }
