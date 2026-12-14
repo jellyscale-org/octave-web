@@ -240,3 +240,12 @@
 .player__cant-play > .sign-in__main--error {
   margin-inline: var(--page-edge);
 }
+
+/* Forced colors: a sheet over the picture keeps a 1 px ButtonText edge, since its fill is gone. */
+@media (forced-colors: active) {
+  .player-sheet,
+  .player-next,
+  .player-still {
+    border: 1px solid ButtonText;
+  }
+}

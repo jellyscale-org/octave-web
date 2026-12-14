@@ -140,3 +140,10 @@
   border: var(--ref-border-rule) solid var(--sys-color-text-primary);
 }
 
+/* Forced colors: the focus edge is Highlight at full strength, where a forced mapping of the text tone fades. */
+@media (forced-colors: active) {
+  .approve__field:focus-visible {
+    border-color: Highlight;
+  }
+}
+

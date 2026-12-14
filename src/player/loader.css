@@ -54,6 +54,18 @@
   fill: var(--loader-rose);
 }
 
+/* Forced colors: the lights are one Highlight light on a CanvasText track. */
+@media (forced-colors: active) {
+  .loader__track {
+    fill: CanvasText;
+  }
+
+  .loader__rose,
+  .loader__magenta {
+    fill: Highlight;
+  }
+}
+
 /* One clockwise turn every 1.6 s. A fixed time, not a motion token: reduced motion zeroes those, and the lights keep
    turning even then, since they are the only sign that playback is still coming, the O is small, and it doesn't move
    across the screen. */

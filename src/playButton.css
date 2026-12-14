@@ -72,3 +72,17 @@
   line-height: var(--sys-type-meta-line-height);
   font-variant-numeric: tabular-nums;
 }
+
+/* Forced colors: the disc is Highlight with its glyph in HighlightText, and the place ring keeps its arc in
+   Highlight on GrayText; a gradient is taken away there, so the ring alone opts out of the adjustment. */
+@media (forced-colors: active) {
+  .play-button__disc {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+
+  .play-button__ring--place {
+    background: conic-gradient(Highlight 0 var(--played, 0%), GrayText var(--played, 0%) 100%);
+    forced-color-adjust: none;
+  }
+}

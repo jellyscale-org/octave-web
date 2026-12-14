@@ -74,6 +74,70 @@ a {
   outline-offset: var(--sys-focus-ring-offset);
 }
 
+/* Forced colors: the system's colors take over, and fills disappear, so meaning is kept by edges. Rose becomes
+   Highlight wherever the design uses it for focus, place and marks; disabled text is GrayText. Buttons keep a
+   1 px ButtonText edge. Masked icons and wordmarks are drawn in currentColor, kept as drawn so the glyph stays
+   the color its control carries, not the canvas under it. */
+@media (forced-colors: active) {
+  :root {
+    --sys-color-focus-ring: Highlight;
+    --sys-color-accent-fill: Highlight;
+    --sys-color-accent-mark: Highlight;
+    --sys-color-place-fill: Highlight;
+    --sys-color-player-fill: Highlight;
+    --sys-color-text-accent: Highlight;
+    --sys-color-text-disabled: GrayText;
+    --comp-button-disabled-text: GrayText;
+    --comp-card-ring: Highlight;
+    --comp-field-ring: Highlight;
+    --comp-progress-fill: Highlight;
+    --comp-scrubber-fill: Highlight;
+    --comp-tab-indicator: Highlight;
+  }
+
+  .button {
+    border: 1px solid ButtonText;
+  }
+
+  .icon-button {
+    border-color: ButtonText;
+  }
+
+  .header__account {
+    border: 1px solid ButtonText;
+  }
+
+  .icon,
+  .header__brand,
+  .faint-wordmark,
+  .who__brand,
+  .player-icon__glyph {
+    forced-color-adjust: none;
+  }
+
+  /* The adjustment keeps the glyph's own color as authored, which on a light system canvas would vanish;
+     so the glyphs and wordmarks take the system's text color themselves, the disc's glyph HighlightText. */
+  .icon,
+  .player-icon__glyph {
+    color: CanvasText;
+  }
+
+  .play-button__disc .icon {
+    color: HighlightText;
+  }
+
+  .header__brand,
+  .faint-wordmark,
+  .who__brand {
+    background-color: CanvasText;
+  }
+
+  /* The search box's focus edge, too, is Highlight at full strength. */
+  .header__search:has(input:focus-visible) {
+    border-color: Highlight;
+  }
+}
+
 .visually-hidden {
   position: absolute;
   inline-size: var(--ref-border-hairline);

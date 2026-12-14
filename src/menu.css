@@ -271,3 +271,12 @@
     min-block-size: calc(var(--sys-size-target-min) * 2);
   }
 }
+
+/* Forced colors: menus and sheets keep their 1 px edge, in ButtonText, since their fills are gone. */
+@media (forced-colors: active) {
+  .menu,
+  .sheet,
+  .shortcuts-dialog {
+    border-color: ButtonText;
+  }
+}

@@ -205,6 +205,22 @@
   background: color-mix(in srgb, var(--sys-color-surface-control) 85%, var(--sys-color-text-primary));
 }
 
+/* Forced colors: the pills' fill is gone, so they keep a 1 px ButtonText edge; the pill open on its menu is
+   the chosen one, with a 2 px Highlight edge. Episode stills keep their own colors. */
+@media (forced-colors: active) {
+  .title-page .card-choice {
+    border: 1px solid ButtonText;
+  }
+
+  .title-page .card-choice[aria-expanded="true"] {
+    border: 2px solid Highlight;
+  }
+
+  .episode-card__still img {
+    forced-color-adjust: none;
+  }
+}
+
 .title-page .card-choice > span:not(.card-choice__label) {
   font-weight: var(--sys-type-label-font-weight);
 }
