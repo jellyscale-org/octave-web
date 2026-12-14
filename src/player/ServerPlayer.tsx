@@ -11,6 +11,7 @@ import { audioChoice } from "./audioChoices.ts";
 import { CantPlay } from "./CantPlay.tsx";
 import type { Picks } from "./picks.ts";
 import { Player } from "./Player.tsx";
+import { subtitleChoice } from "./subtitleChoices.ts";
 import { useNextUp, useShowArt } from "./useNextUp.ts";
 import { usePlayback } from "./usePlayback.ts";
 
@@ -105,10 +106,12 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const art = details.kind === "film"
     ? { poster: posterArt(details.poster)?.poster, wide: wideArt(details.widePicture) }
     : showArt;
-  // The column offers a pick only where the server takes one.
-  const tracks = details.versions.find((version) => version.id === state.audio.versionId)?.tracks ?? [];
+  // The columns offer a pick only where the server takes one.
+  const playing = details.versions.find((version) => version.id === state.audio.versionId);
+  const tracks = playing?.tracks ?? [];
   const audio = state.audio.picks ? audioChoice(tracks, state.audio, playback.chooseAudio) : undefined;
   const convertedAtmos = tracks.find((track) => track.id === audio?.playingId)?.atmos === true;
+  const subtitleColumn = subtitleChoice(playing, state.subtitles, playback.chooseSubtitles);
   return (
     <>
       <TitleColor key={art?.poster ?? art?.wide ?? title} title={{ name: title, art }} loadPicture />
@@ -122,6 +125,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
         source={state.source}
         audio={audio}
         convertedAtmos={convertedAtmos}
+        subtitles={subtitleColumn}
         subtitlesOff={picks.subtitlesOff}
         refusedSubtitle={state.subtitles.refusedId !== undefined}
         next={next && { ...next, to: `/watch/${next.id}` }}

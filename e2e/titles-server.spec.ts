@@ -53,7 +53,7 @@ test("a film's versions are named by their picture, and choosing one changes its
   await expect(page.getByRole("button", { name: "Audio English 5.1" })).toBeVisible();
   await page.getByRole("button", { name: "Subtitles Off" }).click();
   await expect(page.getByRole("menuitemradio")).toHaveText([
-    "Off", "English", "English, for the deaf or hard of hearing", "French, signs and foreign words only",
+    "Off", "English", "English, for deaf and hard of hearing", "French (signs and foreign words only)", "Japanese",
   ]);
   await page.keyboard.press("Escape");
 
@@ -651,8 +651,8 @@ test.describe("in a narrow window", () => {
     await page.setViewportSize({ width: 320, height: 700 });
     await openSignedIn(page, titleAddress("film-rooms"));
     await page.getByRole("button", { name: "Subtitles Off" }).click();
-    await page.getByRole("menuitemradio", { name: "English, for the deaf or hard of hearing" }).click();
-    const chosen = page.getByRole("button", { name: "Subtitles English, for the deaf or hard of hearing" });
+    await page.getByRole("menuitemradio", { name: "English, for deaf and hard of hearing" }).click();
+    const chosen = page.getByRole("button", { name: "Subtitles English, for deaf and hard of hearing" });
     await expect(chosen).toBeFocused();
     expect(await overflow(page)).toEqual([]);
     // The ring, 3 px wide and 2 px out, stays inside the window too.

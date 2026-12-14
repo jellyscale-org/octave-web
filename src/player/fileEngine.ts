@@ -99,8 +99,8 @@ export async function startFile(
   const failedChoice = failedLinks[0] ? (failedLinks[0].label ?? languageName(failedLinks[0].language)) : undefined;
   const failedIds = new Set(failedLinks.map((subtitle) => `failed-${source.subtitles.indexOf(subtitle)}`));
   const subtitles = [
-    ...elements.map((element, index) => ({ id: String(index), label: element.label })),
-    ...failedLinks.map((subtitle) => ({ id: `failed-${source.subtitles.indexOf(subtitle)}`, label: subtitle.label ?? languageName(subtitle.language) })),
+    ...elements.map((element, index) => ({ id: String(index), label: element.label, outside: true })),
+    ...failedLinks.map((subtitle) => ({ id: `failed-${source.subtitles.indexOf(subtitle)}`, label: subtitle.label ?? languageName(subtitle.language), outside: true })),
   ];
 
   const choose = (id: string | undefined) => {

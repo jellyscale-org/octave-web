@@ -98,5 +98,5 @@ test("a label names the format ffprobe profiles, and adds Atmos only where the s
   // A track's purpose follows its format.
   assert.equal(labelOf(track("i", "ac3", 2, { commentary: true })), "English stereo, Dolby Digital, commentary");
   assert.equal(labelOf(track("j", "ac3", 2, { audioDescription: true })), "English stereo, Dolby Digital, audio description");
-  assert.equal(labelOf(track("k", "ac3", 2, { hearingImpaired: true })), "English stereo, Dolby Digital, for the deaf or hard of hearing");
+  assert.equal(labelOf(track("k", "ac3", 2, { hearingImpaired: true })), "English stereo, Dolby Digital, for deaf and hard of hearing");
 });

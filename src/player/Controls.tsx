@@ -26,7 +26,7 @@ export interface ControlsProps {
   audio: AudioChoice | undefined;
   // Whether the playing track carries Atmos, so a conversion can say what was lost.
   convertedAtmos?: boolean;
-  // The server refused the title page's subtitle pick, and plays its own instead.
+  // The server refused the subtitle last picked, on the title page or in the menu, and the film plays on.
   refusedSubtitle?: boolean;
   facts: () => EngineFacts;
   asItIs: boolean;

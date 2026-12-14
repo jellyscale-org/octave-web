@@ -65,7 +65,8 @@ function fakeServer(options: FakeOptions = {}) {
       await options.holdPlay;
       if (request.audioTrackId !== undefined && options.refusePick?.()) return { kind: "refused", reason: "track-unavailable", action: "retry" };
       if (request.subtitleTrackId !== undefined && options.refusePick?.()) return { kind: "refused", reason: "track-unavailable", action: "retry" };
-      const answer = playback(`p${started.length}`, request.startMs ?? 0, options.fileStartMs);
+      const plain = playback(`p${started.length}`, request.startMs ?? 0, options.fileStartMs);
+      const answer = request.subtitleTrackId === undefined ? plain : { ...plain, selectedSubtitleTrackId: request.subtitleTrackId };
       return { kind: "ok", value: options.answer?.(answer) ?? answer };
     },
     report: async (_id, report, keepalive = false) => {
@@ -946,6 +947,72 @@ test("a title page's pick the server refuses leaves the film playing with the se
   assert.equal(playingAudio(states)?.refusedId, "french");
   // A refused subtitle pick says so too, though the player's subtitle rows are the stream's own.
   assert.equal(refusedSubtitles(states), "sdh");
+  session.close();
+}));
+
+function playingSubtitles(states: readonly SessionState[]) {
+  const state = states.at(-1);
+  return state?.status === "playing" ? state.subtitles : undefined;
+}
+
+test("a subtitle turned on, changed and off plays each from where the film is, with the audio pick in force", withTimers(async () => {
+  const { server, started, ended } = fakeServer();
+  const states: SessionState[] = [];
+  const video = new FakeVideo();
+  const session = createSession({ titleId: "film", audioTrackId: "french" }, server, (state) => states.push(state), [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+  assert.equal(playingSubtitles(states)?.pickedId, undefined);
+
+  video.currentTime = 12;
+  assert.equal(await session.chooseSubtitles("sdh"), true);
+  assert.deepEqual({ startMs: started[1]?.startMs, audio: started[1]?.audioTrackId, subtitle: started[1]?.subtitleTrackId }, { startMs: 12_000, audio: "french", subtitle: "sdh" });
+  assert.equal(playingSubtitles(states)?.pickedId, "sdh");
+
+  assert.equal(await session.chooseSubtitles("english"), true);
+  assert.equal(started[2]?.subtitleTrackId, "english");
+  assert.equal(await session.chooseSubtitles(undefined), true);
+  assert.equal(started[3]?.subtitleTrackId, undefined);
+  assert.equal(started[3]?.audioTrackId, "french");
+  assert.equal(playingSubtitles(states)?.pickedId, undefined);
+  assert.deepEqual(ended.map((end) => end.id), ["p1", "p2", "p3"]);
+
+  // A restart by itself keeps what the viewer chose last.
+  session.retry(false);
+  await settle();
+  assert.equal(started[4]?.subtitleTrackId, undefined);
+  assert.equal(started[4]?.audioTrackId, "french");
+  session.close();
+}));
+
+test("a subtitle the server refuses keeps the playback playing as it was, and names the refused track", withTimers(async () => {
+  const { server, started, ended } = fakeServer({ refusePick: () => true });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  assert.equal(await session.chooseSubtitles("sdh"), false);
+
+  assert.equal(started.length, 2);
+  assert.deepEqual(ended, []);
+  assert.equal(states.at(-1)?.status, "playing");
+  assert.deepEqual(playingSubtitles(states), { picks: true, pickedId: undefined, refusedId: "sdh" });
+  session.close();
+}));
+
+test("a server that doesn't take a subtitle pick is never sent one", withTimers(async () => {
+  const { server, started } = fakeServer({ picks: { audio: true, subtitles: false } });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  assert.equal(await session.chooseSubtitles("sdh"), false);
+
+  assert.equal(started.length, 1);
+  assert.equal(playingSubtitles(states)?.picks, false);
   session.close();
 }));
 

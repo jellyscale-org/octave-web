@@ -9,7 +9,7 @@ import type { AudioChoice } from "./audioChoices.ts";
 import { PlayerControls, type PlayerMenu } from "./Controls.tsx";
 import { CantPlay } from "./CantPlay.tsx";
 import { Countdown } from "./Countdown.tsx";
-import type { PlayerSource } from "./engine.ts";
+import type { PlayerSource, Tracks } from "./engine.ts";
 import { filmTime } from "./filmClock.ts";
 import { actionFor, type PlayerAction } from "./keys.ts";
 import type { MediaSessionState } from "./mediaSession.ts";
@@ -19,7 +19,7 @@ import { StillWatching } from "./StillWatching.tsx";
 import { useBand } from "./useBand.ts";
 import { useControls, type Controls } from "./useControls.ts";
 import { countdownLeft, opensBeforeEndSeconds } from "./useCountdown.ts";
-import { useEngine, type EngineHandle, type ErrorTaker } from "./useEngine.ts";
+import { useEngine, type ErrorTaker } from "./useEngine.ts";
 import { useMediaSession } from "./useMediaSession.ts";
 import { watchFirstFrame } from "./playMarks.ts";
 import { useVideoState } from "./useVideoState.ts";
@@ -27,6 +27,7 @@ import { useWatchdog } from "./useWatchdog.ts";
 import { Loader } from "./Loader.tsx";
 import { placeLoader } from "./placeLoader.ts";
 import { useOpening, type OpeningPhase } from "./useOpening.ts";
+import { withTitleSubtitles, type SubtitleChoice } from "./subtitleChoices.ts";
 import type { Opening } from "./opening.ts";
 import { words } from "../words.ts";
 
@@ -42,10 +43,12 @@ export interface PlayerProps {
   audio?: AudioChoice;
   // Whether the playing track carries Atmos, so a conversion can say what was lost.
   convertedAtmos?: boolean;
+  // The title's subtitles, where the server takes a pick of one.
+  subtitles?: SubtitleChoice;
   // The viewer chose Off in the title page's Subtitles pill: the film starts with subtitles off, whatever the stream
   // offers. A choice made in the menu after it stands.
   subtitlesOff?: boolean;
-  // The server refused the subtitle the title page picked, and plays its own instead.
+  // The server refused the subtitle last picked, on the title page or in the menu, and the film plays on.
   refusedSubtitle?: boolean;
   // The episode that follows this one, and where playing it goes; episodes only.
   next?: NextUp & { to: string };
@@ -60,9 +63,9 @@ export interface PlayerProps {
 }
 
 // C turns subtitles off, a subtitle on its way included, or turns on the one that last played.
-function toggleSubtitles(engine: EngineHandle, choose: (id: string | undefined) => void, lastPlayed: string | undefined) {
-  if (engine.tracks.subtitleId !== undefined || engine.tracks.pendingSubtitleId !== undefined) return choose(undefined);
-  choose(lastPlayed ?? engine.tracks.subtitles[0]?.id);
+function toggleSubtitles(tracks: Tracks, choose: (id: string | undefined) => void, lastPlayed: string | undefined) {
+  if (tracks.subtitleId !== undefined || tracks.pendingSubtitleId !== undefined) return choose(undefined);
+  choose(lastPlayed ?? tracks.subtitles.find((track) => !track.disabled)?.id);
 }
 
 function perform(action: PlayerAction, controls: Controls) {
@@ -137,7 +140,7 @@ function stepOf(opening: OpeningPhase): "waiting" | Opening["name"] | undefined 
   return opening.name;
 }
 
-export function Player({ title, episode, artwork, kind, back, source, audio, convertedAtmos, subtitlesOff, refusedSubtitle, next, id, onVideo, takeError, onRetry }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, audio, convertedAtmos, subtitles, subtitlesOff, refusedSubtitle, next, id, onVideo, takeError, onRetry }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -170,21 +173,24 @@ export function Player({ title, episode, artwork, kind, back, source, audio, con
   const state = { ...shown, duration: filmLength(shown.duration, source) };
   const controls = useControls(video, container, skipStep, state.duration);
   const engine = useEngine(video, source, takeError);
-  // The viewer's own subtitle choice, which ends a title page's Off for this visit.
-  const choseSubtitles = useRef(false);
+  const tracks = withTitleSubtitles(engine.tracks, subtitles);
+  // Off, from the title page or the menu, holds for every source this visit plays until the viewer chooses a subtitle:
+  // each new source may carry a subtitle its stream marks as the default.
+  const holdOff = useRef(subtitlesOff === true);
+  // A subtitle already showing is no new choice; the title's own play in a new Play, the stream's switch at once.
   const chooseSubtitles = (id: string | undefined) => {
-    choseSubtitles.current = true;
+    if (id !== undefined && id === tracks.subtitleId) return;
+    holdOff.current = id === undefined;
+    if (subtitles?.choose(id)) return;
     engine.chooseSubtitles(id);
   };
-  // A title page's Off holds for every source this visit plays until the viewer chooses a subtitle: each new source may
-  // carry a subtitle its stream marks as the default.
   const offAppliedTo = useRef<string>(undefined);
   const subtitleTracks = engine.tracks.subtitles.length;
   useEffect(() => {
-    if (!subtitlesOff || choseSubtitles.current || subtitleTracks === 0 || offAppliedTo.current === source.link) return;
+    if (!holdOff.current || subtitleTracks === 0 || offAppliedTo.current === source.link) return;
     offAppliedTo.current = source.link;
     engine.chooseSubtitles(undefined);
-  }, [subtitlesOff, subtitleTracks, engine, source.link]);
+  }, [subtitleTracks, engine, source.link]);
   const opening = useOpening(video, engine.started, () => {
     // A page the countdown or Next episode took the viewer to gives the keyboard to its transport once it has opened.
     if (!arriving.current) return;
@@ -259,7 +265,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, con
   }
 
   // The subtitle that last played, never one that didn't load, for C to turn back on.
-  const playingSubtitle = engine.tracks.subtitleId;
+  const playingSubtitle = tracks.subtitleId;
   useEffect(() => {
     if (playingSubtitle !== undefined) lastSubtitle.current = playingSubtitle;
   }, [playingSubtitle]);
@@ -319,13 +325,13 @@ export function Player({ title, episode, artwork, kind, back, source, audio, con
         shortcutOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         return setShortcuts(true);
       }
-      if (action === "subtitles") return toggleSubtitles(engine, chooseSubtitles, lastSubtitle.current);
+      if (action === "subtitles") return toggleSubtitles(tracks, chooseSubtitles, lastSubtitle.current);
       if (action === "nextEpisode") return playNext();
       perform(action, controls);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [shortcuts, asking, counting, singleKeys, engine, band, controls, menu, container, playNext, chooseSubtitles]);
+  }, [shortcuts, asking, counting, singleKeys, engine, band, controls, menu, container, playNext, chooseSubtitles, tracks]);
 
   return (
     <div
@@ -385,7 +391,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, con
             back={back}
             state={state}
             controls={controls}
-            tracks={engine.tracks}
+            tracks={tracks}
             audio={audio}
             convertedAtmos={convertedAtmos}
             refusedSubtitle={refusedSubtitle}
