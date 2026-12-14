@@ -5,6 +5,7 @@ import { useGoBack } from "../components/goBack.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { beforeAsk, forgetPlayerStart, notePlayerTime } from "../data/who.ts";
 import { opened, pressed, startedByItself, startsByItself, tookNextEpisode } from "./autoPlay.ts";
+import type { AudioChoice } from "./audioChoices.ts";
 import { PlayerControls, type PlayerMenu } from "./Controls.tsx";
 import { CantPlay } from "./CantPlay.tsx";
 import { Countdown } from "./Countdown.tsx";
@@ -36,6 +37,8 @@ export interface PlayerProps {
   kind: string;
   back: { to: string; word: string; name?: string };
   source: PlayerSource;
+  // The server's audio tracks, in place of the stream's own.
+  audio?: AudioChoice;
   // The episode that follows this one, and where playing it goes; episodes only.
   next?: NextUp & { to: string };
   // The page's own address, so a page that starts by itself is told apart from one the viewer opened.
@@ -116,7 +119,7 @@ function stepOf(opening: OpeningPhase): "waiting" | Opening["name"] | undefined 
   return opening.name;
 }
 
-export function Player({ title, episode, artwork, kind, back, source, next, id, onVideo, takeError, onRetry }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, audio, next, id, onVideo, takeError, onRetry }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -349,6 +352,7 @@ export function Player({ title, episode, artwork, kind, back, source, next, id, 
             state={state}
             controls={controls}
             tracks={engine.tracks}
+            audio={audio}
             facts={engine.facts}
             asItIs={source.asItIs}
             how={source.how}

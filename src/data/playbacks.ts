@@ -1,4 +1,4 @@
-import { decodePlayback, nextAction } from "../contract/answers.ts";
+import { decodeIdentity, decodePlayback, nextAction } from "../contract/answers.ts";
 import type { Action, PlayRequest, Playback, PlaybackReport } from "../contract/models.ts";
 import { callServer } from "../signIn/client.ts";
 import { decoded, type CatalogResult } from "./catalog.ts";
@@ -35,4 +35,16 @@ export async function endPlayback(playbackId: string, keepalive = false): Promis
   playbackEnds(playing.get(playbackId) ?? []);
   playing.delete(playbackId);
   await callServer("endPlayback", { playbackId, keepalive });
+}
+
+// Whether Play takes an exact audio track, as identity lists it; a server that doesn't answer takes none.
+export async function playTakesAudioPick(): Promise<boolean> {
+  const answer = await callServer("identity");
+  if (answer.kind !== "ok") return false;
+  try {
+    const served = decodeIdentity(answer.body).versions.find((version) => version.version === "v1");
+    return served?.optionalFields?.["startPlayback"]?.includes("audioTrackId") === true;
+  } catch {
+    return false;
+  }
 }

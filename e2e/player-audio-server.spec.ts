@@ -1,0 +1,203 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page, type Request } from "@playwright/test";
+import { words } from "../src/words.ts";
+import { filmOpened, showTheBand } from "./ready.ts";
+import { emptyBrowser, fakeServerAddress } from "./servers.ts";
+import { seedSignIn } from "./signIn.ts";
+
+// A release build signed in to the local fake of jellyscale. 12 Rooms has three sounds: English 5.1, the file's main
+// track, French 5.1 in Opus, and an English commentary. A browser plays only a file's main sound, so the fake sends
+// any other track picked as a converted stream with that track as its sound.
+test.use({ storageState: emptyBrowser });
+
+const rooms = "film-rooms";
+const watchRooms = `${fakeServerAddress}#/watch/${rooms}`;
+const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+interface PlayBody {
+  versionId?: string;
+  startMs?: number;
+  audioTrackId?: string;
+}
+
+const video = (page: Page) => page.locator("video");
+const currentTime = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.currentTime);
+const audioColumn = (page: Page) => page.getByRole("group", { name: words["heading.audio"]() });
+const row = (page: Page, name: string) => audioColumn(page).getByRole("menuitemradio", { name, exact: true });
+
+function path(request: Request): string {
+  return new URL(request.url()).pathname;
+}
+
+function isPlay(request: Request): boolean {
+  return request.method() === "POST" && path(request) === "/api/v1/playbacks";
+}
+
+function isEnd(request: Request): boolean {
+  return request.method() === "DELETE" && path(request).startsWith("/api/v1/playbacks/");
+}
+
+function playBodies(page: Page): PlayBody[] {
+  const bodies: PlayBody[] = [];
+  page.on("request", (request) => {
+    if (isPlay(request)) bodies.push(request.postDataJSON() as PlayBody);
+  });
+  return bodies;
+}
+
+async function cookie(page: Page, name: string, value: string) {
+  await page.context().addCookies([{ name, value, url: fakeServerAddress }]);
+}
+
+// Where the browser will not start a film with sound, the player waits on Play.
+async function startPlaying(page: Page) {
+  await filmOpened(page);
+  if (await video(page).evaluate((element: HTMLVideoElement) => element.paused)) {
+    await page.getByRole("button", { name: words["action.play"](), exact: true }).click();
+  }
+  await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(0.5);
+}
+
+async function openAudio(page: Page) {
+  await showTheBand(page);
+  await page.getByRole("button", { name: words["action.subtitlesAndAudio"](), exact: true }).click();
+  await expect(audioColumn(page)).toBeVisible();
+}
+
+test("with no pick, Play sends no audio track; the column marks the file's own track, notes the others, and has no Auto row", async ({ page }) => {
+  const bodies = playBodies(page);
+  await seedSignIn(page, page.request);
+  await page.goto(watchRooms);
+  await startPlaying(page);
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]?.audioTrackId).toBeUndefined();
+
+  await openAudio(page);
+  const rows = audioColumn(page).getByRole("menuitemradio");
+  await expect(rows).toHaveCount(3);
+  await expect(row(page, "English 5.1")).toHaveAttribute("aria-checked", "true");
+  await expect(rows.filter({ hasText: /^Auto/ })).toHaveCount(0);
+  await expect(row(page, "French 5.1")).toHaveAttribute("aria-checked", "false");
+  await expect(row(page, "French 5.1")).toHaveAccessibleDescription(words["tracks.mainTrackOnly"]());
+  // Playing as it is, the main track carries no note.
+  await expect(row(page, "English 5.1")).toHaveAccessibleDescription("");
+  const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+  expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+});
+
+test("a pick from the keyboard plays converted from where the film is, marked from the stream with its note, and the next Play sends no pick", async ({ page }) => {
+  const streams: string[] = [];
+  page.on("request", (request) => {
+    if (path(request).endsWith(".m3u8")) streams.push(path(request));
+  });
+  await seedSignIn(page, page.request);
+  await page.goto(watchRooms);
+  await startPlaying(page);
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(2);
+  await openAudio(page);
+
+  await row(page, "English 5.1").focus();
+  const asked = page.waitForRequest(isPlay);
+  const ended = page.waitForRequest(isEnd);
+  await page.keyboard.press("ArrowDown");
+  await expect(row(page, "French 5.1")).toBeFocused();
+  await page.keyboard.press("Enter");
+  const body = (await asked).postDataJSON() as PlayBody;
+  expect(body.audioTrackId).toBe("rooms-fr");
+  expect(body.versionId).toBe("rooms-4k");
+  expect(body.startMs).toBeGreaterThanOrEqual(2_000);
+  // The playback it replaces ends once the pick plays.
+  await ended;
+
+  await expect(row(page, "French 5.1")).toHaveAttribute("aria-checked", "true");
+  await expect(row(page, "English 5.1")).toHaveAttribute("aria-checked", "false");
+  await expect(row(page, "French 5.1")).toHaveAccessibleDescription(words["tracks.convertedFromTo"]({ from: "5.1", to: words["tracks.stereo"]() }));
+  await expect(row(page, "French 5.1")).toBeFocused();
+  await expect.poll(() => streams.length).toBeGreaterThan(0);
+  await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(0.5);
+
+  // Opened again, the player starts on the server's own choice.
+  await page.goto(`${fakeServerAddress}#/title/${rooms}`);
+  const again = page.waitForRequest(isPlay);
+  await page.goto(watchRooms);
+  expect(((await again).postDataJSON() as PlayBody).audioTrackId).toBeUndefined();
+});
+
+test("a refused pick keeps the track playing, and its row says the pick isn't available", async ({ page }) => {
+  const ends: Request[] = [];
+  page.on("request", (request) => {
+    if (isEnd(request)) ends.push(request);
+  });
+  await cookie(page, "fake-pick", "refused");
+  await seedSignIn(page, page.request);
+  await page.goto(watchRooms);
+  await startPlaying(page);
+  await openAudio(page);
+
+  const refused = page.waitForResponse((response) => isPlay(response.request()));
+  await row(page, "French 5.1").click();
+  expect((await refused).ok()).toBe(false);
+
+  await expect(row(page, "French 5.1")).toHaveAccessibleDescription(words["tracks.unavailable"]());
+  await expect(row(page, "English 5.1")).toHaveAttribute("aria-checked", "true");
+  await expect(row(page, "French 5.1")).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("status").filter({ hasText: words["tracks.unavailable"]() })).toHaveCount(1);
+  const before = await currentTime(page);
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(before + 0.5);
+  expect(ends).toHaveLength(0);
+});
+
+test("a pick the server refuses when it plays again by itself gives way to the server's own choice, its row saying so", async ({ page }) => {
+  await cookie(page, "fake-report-every", "1000");
+  const bodies = playBodies(page);
+  const seed = await seedSignIn(page, page.request);
+  await page.goto(watchRooms);
+  await startPlaying(page);
+  await openAudio(page);
+  await row(page, "French 5.1").click();
+  await expect(row(page, "French 5.1")).toHaveAttribute("aria-checked", "true");
+
+  await cookie(page, "fake-pick", "refused");
+  await page.request.post(`${fakeServerAddress}fake/end-playbacks?session=${seed.session}`);
+  await expect.poll(() => bodies.length, { timeout: 15_000 }).toBe(4);
+  expect(bodies[2]?.audioTrackId).toBe("rooms-fr");
+  expect(bodies[3]?.audioTrackId).toBeUndefined();
+
+  await expect(row(page, "English 5.1")).toHaveAttribute("aria-checked", "true");
+  await expect(row(page, "French 5.1")).toHaveAccessibleDescription(words["tracks.unavailable"]());
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a film the server converts with no pick marks the stream's track, with how it was converted", async ({ page }) => {
+  const bodies = playBodies(page);
+  await cookie(page, "fake-film", "converted");
+  await seedSignIn(page, page.request);
+  await page.goto(watchRooms);
+  await startPlaying(page);
+  expect(bodies[0]?.audioTrackId).toBeUndefined();
+  await openAudio(page);
+
+  await expect(row(page, "English 5.1")).toHaveAttribute("aria-checked", "true");
+  const converted = words["tracks.convertedFromTo"]({ from: `${words["tracks.formatEac3"]()} 5.1`, to: words["tracks.stereo"]() });
+  await expect(row(page, "English 5.1")).toHaveAccessibleDescription(converted);
+  await expect(row(page, "English 5.1").getByText(converted)).toBeVisible();
+});
+
+test("at 390 wide the sheet shows every track with its note, each reachable from the keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedSignIn(page, page.request);
+  await page.goto(watchRooms);
+  await startPlaying(page);
+  await openAudio(page);
+  const sheet = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
+  await expect(sheet).toBeVisible();
+
+  await row(page, "English 5.1").focus();
+  for (const name of ["French 5.1", "English stereo, commentary"]) {
+    await page.keyboard.press("ArrowDown");
+    await expect(row(page, name)).toBeFocused();
+    await expect(row(page, name)).toBeInViewport();
+  }
+  await expect(row(page, "French 5.1").getByText(words["tracks.mainTrackOnly"]())).toBeVisible();
+  expect(await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+});

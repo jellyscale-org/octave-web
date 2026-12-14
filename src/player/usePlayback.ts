@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { CannotPlay } from "../contract/models.ts";
-import { endPlayback, reportPlayback, startPlayback } from "../data/playbacks.ts";
+import { endPlayback, playTakesAudioPick, reportPlayback, startPlayback } from "../data/playbacks.ts";
 import { deviceStatement } from "./deviceStatement.ts";
 import { mediaScope } from "./linkGuard.ts";
 import { linkAnswers } from "./mediaFetch.ts";
@@ -15,6 +15,7 @@ const server: PlaybackServer = {
   report: reportPlayback,
   end: endPlayback,
   statement: deviceStatement,
+  picksAudio: playTakesAudioPick,
   linkAnswers: async (link, kind) => {
     const scope = mediaScope(link);
     return scope ? linkAnswers(scope, kind === "stream" ? "GET" : "HEAD") : false;
@@ -30,6 +31,7 @@ window.addEventListener("pageshow", () => (pageLeaving = false), { capture: true
 export interface PlaybackHandle {
   state: SessionState;
   retry: () => void;
+  chooseAudio: (trackId: string) => void;
   // Takes every media error, so the session decides what the viewer sees.
   takeError: (code: number | undefined) => boolean;
 }
@@ -57,6 +59,7 @@ export function usePlayback(target: PlaybackTarget, video: HTMLVideoElement | nu
   return {
     state,
     retry: () => session.retry(false),
+    chooseAudio: session.chooseAudio,
     takeError: (code) => {
       void session.videoFailed(code);
       return true;
