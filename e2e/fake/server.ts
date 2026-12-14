@@ -205,6 +205,14 @@ async function finishWebSignIn(request: IncomingMessage, response: ServerRespons
   });
 }
 
+// `fake-subs`: "default" gives the converted stream an English subtitle marked as its default; "german" gives it a
+// German one, so a test can tell the stream it started from the one a pick started after it.
+function subtitleLanguage(choice: string | undefined): string | undefined {
+  if (choice === "default") return "en";
+  if (choice === "german") return "de";
+  return undefined;
+}
+
 // `fake-identity`: "old" offers no web sign-in and takes no exact track on Play; "no-prove-for" offers it without proving
 // who approves a TV in it; "no-audio-pick" takes no exact track on Play either.
 function identity(request: IncomingMessage, response: ServerResponse) {
@@ -592,8 +600,9 @@ interface FakePlayback {
   ended: boolean;
   // Read at Play, as the stream's own requests carry no cookie.
   stalledSegment: string | undefined;
-  // A converted stream with a subtitle rendition the manifest marks as its default, so a test can prove one is honored.
-  subtitleRendition: boolean;
+  // A converted stream with a subtitle rendition the manifest marks as its default, in this language, so a test can
+  // prove one is honored and can tell one stream's rendition from the next one's.
+  subtitleLanguage: string | undefined;
 }
 
 const playbacks = new Map<string, FakePlayback>();
@@ -738,7 +747,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     startMs,
     ended: false,
     stalledSegment: cookies(request).get("fake-stalled-segment"),
-    subtitleRendition: cookies(request).get("fake-subs") === "default",
+    subtitleLanguage: subtitleLanguage(cookies(request).get("fake-subs")),
   };
   const secret = random();
   playbacks.set(playback.id, playback);
@@ -821,9 +830,9 @@ function sendPlaylist(response: ServerResponse, playback: FakePlayback) {
   const offset = (playback.startMs - streamStartMs) / 1000;
   // Dolby Vision profile 5, which neither browser decodes.
   const codecs = playback.file === "converted-broken" ? "dvh1.05.06,opus" : "vp09.00.10.08,opus";
-  const subtitle = playback.subtitleRendition
-    ? '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",LANGUAGE="en",DEFAULT=YES,AUTOSELECT=YES,URI="subs/en.m3u8"'
-    : undefined;
+  const subtitle = playback.subtitleLanguage === undefined
+    ? undefined
+    : `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="${playback.subtitleLanguage}",LANGUAGE="${playback.subtitleLanguage}",DEFAULT=YES,AUTOSELECT=YES,URI="subs/cues.m3u8"`;
   const lines = [
     "#EXTM3U",
     "#EXT-X-VERSION:7",
@@ -842,21 +851,21 @@ const subtitleCues = [
   "WEBVTT",
   "",
   "00:00:00.000 --> 00:00:04.000",
-  "English subtitle 1",
+  "Subtitle 1",
   "",
   "00:00:04.000 --> 00:00:08.000",
-  "English subtitle 2",
+  "Subtitle 2",
   "",
 ].join("\n");
 
 function sendSubtitle(response: ServerResponse, secret: string, name: string) {
   const playback = playbackLinks.get(secret);
-  if (!playback || playback.ended || !playback.subtitleRendition) return refuse(response, "playback-ended");
-  if (name === "en.vtt") {
+  if (!playback || playback.ended || playback.subtitleLanguage === undefined) return refuse(response, "playback-ended");
+  if (name === "cues.vtt") {
     response.writeHead(200, { ...mediaHeaders, "Content-Type": "text/vtt; charset=utf-8" });
     return void response.end(subtitleCues);
   }
-  const lines = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:8", "#EXTINF:8.0,", "en.vtt", "#EXT-X-ENDLIST", ""];
+  const lines = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:8", "#EXTINF:8.0,", "cues.vtt", "#EXT-X-ENDLIST", ""];
   response.writeHead(200, { ...mediaHeaders, "Content-Type": "application/vnd.apple.mpegurl" });
   response.end(lines.join("\n"));
 }
