@@ -120,38 +120,41 @@ export function TracksMenu({ tracks, audio, onSubtitles, onAudio, onClose }: {
   // Said after a choice, which has the focus: it stays in view.
   useLayoutEffect(() => clearOfNote(document.activeElement), [note]);
   return (
-    <Popover name="tracks" label={words["heading.subtitlesAndAudio"]()} onClose={onClose} initialFocus={initialFocus}>
-      <div
-        className="player-tracks"
-        role="menu"
-        aria-label={words["heading.subtitlesAndAudio"]()}
-        onKeyDown={moveFocus}
-      >
-        {/* No subtitle to turn on leaves Off alone, which is no choice. */}
-        {tracks.subtitles.length > 0 && (
-          <Choices
-            name="subtitles"
-            heading={words["heading.subtitles"]()}
-            options={subtitles}
-            chosen={tracks.subtitleId ?? off}
-            onChoose={(id) => onSubtitles(id === off ? undefined : id)}
-          />
-        )}
-        {/* One sound is no choice. */}
-        {sounds.length > 1 && (
-          <Choices
-            name="audio"
-            heading={words["heading.audio"]()}
-            options={sounds}
-            chosen={playingSound ?? ""}
-            onChoose={audio?.choose ?? onAudio}
-          />
-        )}
-      </div>
-      {/* Always there, so a choice that didn't load is read out when it is said. */}
-      <p className="player-tracks__note" role="status">{note}</p>
-      {/* A pick the server refused is said as well as shown under its row, where focus already is. */}
+    <>
+      {/* A pick the server refused is said as well as shown under its row, where focus already is; beside the menu,
+          whose own status is the choice that didn't load. */}
       <span className="visually-hidden" role="status">{refused?.note}</span>
-    </Popover>
+      <Popover name="tracks" label={words["heading.subtitlesAndAudio"]()} onClose={onClose} initialFocus={initialFocus}>
+        <div
+          className="player-tracks"
+          role="menu"
+          aria-label={words["heading.subtitlesAndAudio"]()}
+          onKeyDown={moveFocus}
+        >
+          {/* No subtitle to turn on leaves Off alone, which is no choice. */}
+          {tracks.subtitles.length > 0 && (
+            <Choices
+              name="subtitles"
+              heading={words["heading.subtitles"]()}
+              options={subtitles}
+              chosen={tracks.subtitleId ?? off}
+              onChoose={(id) => onSubtitles(id === off ? undefined : id)}
+            />
+          )}
+          {/* One sound is no choice. */}
+          {sounds.length > 1 && (
+            <Choices
+              name="audio"
+              heading={words["heading.audio"]()}
+              options={sounds}
+              chosen={playingSound ?? ""}
+              onChoose={audio?.choose ?? onAudio}
+            />
+          )}
+        </div>
+        {/* Always there, so a choice that didn't load is read out when it is said. */}
+        <p className="player-tracks__note" role="status">{note}</p>
+      </Popover>
+    </>
   );
 }
