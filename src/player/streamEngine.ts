@@ -1,4 +1,4 @@
-import Hls, { FetchLoader, type MediaPlaylist } from "hls.js";
+import Hls, { FetchLoader, type LoaderResponse, type MediaPlaylist } from "hls.js";
 import type { Engine, EngineListener, TrackKind, Tracks } from "./engine.ts";
 import { forgetFilmStart, noteStreamStart } from "./filmClock.ts";
 import { languageName, sortedChoices, trackLabels, type TrackMarks } from "./labels.ts";
@@ -79,12 +79,28 @@ export function startStream(
 ): Engine {
   let refused = false;
   let destroyed = false;
+  // A refused or reset connection (status 0) while the browser says it is online is no reason for hls.js to ask again.
+  // It asks for a segment or the rendition's playlist again all the same, having no other rendition to turn to, but
+  // not for the stream's own playlist: that is asked for again here, as hls.js would after a server error, unless the
+  // app refused the link itself.
+  const playlistRetry = { maxNumRetry: 1, retryDelayMs: 1_000, maxRetryDelayMs: 8_000 };
+  const streamPlaylistPolicy = {
+    default: {
+      ...Hls.DefaultConfig.manifestLoadPolicy.default,
+      errorRetry: {
+        ...playlistRetry,
+        shouldRetry: (_config: unknown, count: number, _timeout: boolean, response: LoaderResponse | undefined, retry: boolean) =>
+          retry || (!refused && response?.code === 0 && count < playlistRetry.maxNumRetry),
+      },
+    },
+  };
   const hls = new Hls({
     debug: false,
     enableWorker: false,
     startPosition: startAt > 0 ? Math.max(0, startAt - streamStart) : -1,
     // hls.js's own <track> loads "data:,WEBVTT", which the policy refuses; cues go to tracks made here instead.
     renderTextTracksNatively: false,
+    manifestLoadPolicy: streamPlaylistPolicy,
     fragLoadPolicy: segmentPolicy,
     loader: FetchLoader,
     fetchSetup: (context, init: RequestInit) => {
