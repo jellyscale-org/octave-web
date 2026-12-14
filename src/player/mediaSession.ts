@@ -53,10 +53,25 @@ export function clearMediaSessionActions(session: MediaSessionControls, actions:
   actions.forEach((action) => session.setActionHandler(action, null));
 }
 
-// The specification throws where the duration is unknown or negative, or the place lies outside it, so an answer
-// it would refuse clears the position instead.
+// The specification throws where the duration or the playback rate is not a finite number, or the place lies
+// outside the duration, so an answer it would refuse clears the position instead of throwing from an event listener.
 export function setMediaSessionPosition(session: MediaSessionControls, position: number, duration: number, playbackRate: number): void {
   const inside = Number.isFinite(position) && position >= 0 && position <= duration;
-  if (!(duration > 0) || !inside) return session.setPositionState();
-  session.setPositionState({ duration, playbackRate, position });
+  const known = Number.isFinite(duration) && duration > 0;
+  const rate = Number.isFinite(playbackRate) && playbackRate !== 0;
+  if (!known || !inside || !rate) return clearMediaSessionPosition(session);
+  try {
+    session.setPositionState({ duration, playbackRate, position });
+  } catch {
+    clearMediaSessionPosition(session);
+  }
+}
+
+// An empty dictionary clears the position. A browser that refuses even that shows none either way.
+function clearMediaSessionPosition(session: MediaSessionControls): void {
+  try {
+    session.setPositionState();
+  } catch {
+    // Nothing left to clear.
+  }
 }

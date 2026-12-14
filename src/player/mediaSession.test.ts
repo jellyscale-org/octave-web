@@ -98,5 +98,25 @@ test("the position is stated inside the film's length, and no position where it 
   setMediaSessionPosition(session, 101, 100, 1);
   setMediaSessionPosition(session, -1, 100, 1);
   setMediaSessionPosition(session, 12.5, 0, 1);
-  assert.deepEqual(positions.slice(1), [undefined, undefined, undefined]);
+  setMediaSessionPosition(session, 12.5, Number.POSITIVE_INFINITY, 1);
+  setMediaSessionPosition(session, 12.5, Number.NaN, 1);
+  setMediaSessionPosition(session, 12.5, 100, 0);
+  setMediaSessionPosition(session, 12.5, 100, Number.POSITIVE_INFINITY);
+  assert.deepEqual(positions.slice(1), [undefined, undefined, undefined, undefined, undefined, undefined, undefined]);
+});
+
+test("a position the browser refuses is cleared rather than thrown", () => {
+  const cleared: (MediaPositionState | undefined)[] = [];
+  const session: MediaSessionControls = {
+    metadata: null,
+    setActionHandler: () => undefined,
+    setPositionState: (state) => {
+      if (state !== undefined) throw new TypeError("This browser refuses the position.");
+      cleared.push(state);
+    },
+  };
+
+  setMediaSessionPosition(session, 12.5, 100, 1);
+
+  assert.deepEqual(cleared, [undefined]);
 });
