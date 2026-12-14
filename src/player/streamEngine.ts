@@ -229,6 +229,7 @@ export function startStream(
     }),
     // A picture or sound segment still coming: hls.js's own timeouts and retries end in a fatal error if it never does.
     fetching: () => {
+      if (destroyed) return false;
       const { main, audio } = hls.inFlightFragments;
       return fetchingStates.has(main.state) || (audio !== undefined && fetchingStates.has(audio.state));
     },
