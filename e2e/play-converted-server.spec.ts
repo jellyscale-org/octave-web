@@ -290,6 +290,23 @@ for (const playlist of [{ name: "the stream's playlist", link: /\/api\/stream\/.
   });
 }
 
+test("the stream's playlist, its connection refused every time, is asked for once more, then the player says the film can't play", async ({ page }) => {
+  await cookie(page, "fake-film", "converted");
+  let refusals = 0;
+  await page.route(/\/api\/stream\/.+\/main\.m3u8$/, async (route) => {
+    refusals += 1;
+    await route.abort("connectionrefused");
+  });
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+
+  await expect(page.getByRole("alert")).toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeVisible();
+  expect(refusals).toBe(2);
+  // Nothing more is asked by itself.
+  await page.waitForTimeout(3_000);
+  expect(refusals).toBe(2);
+});
+
 test("a browser without Media Source Extensions lists no hls, and the converted film is refused as one this browser can't play", async ({ page }) => {
   await page.addInitScript(() => {
     Reflect.deleteProperty(window, "MediaSource");
