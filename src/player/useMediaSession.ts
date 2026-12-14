@@ -31,11 +31,13 @@ export interface MediaSessionProps {
   duration: number;
   // What the player is doing now, as its own state reports it.
   state: MediaSessionState;
+  // Whether the viewer has paused, which a stall or a seek leaves in place.
+  paused: boolean;
 }
 
 // The system's media controls follow the film while the player is open: its name and picture, its place, and
 // buttons that do what the player's own do. Leaving the player takes them away.
-export function useMediaSession({ title, episode, artwork, next, video, controls, duration, state }: MediaSessionProps): void {
+export function useMediaSession({ title, episode, artwork, next, video, controls, duration, state, paused }: MediaSessionProps): void {
   const [session] = useState(mediaSession);
   // The picture's blob address, kept with the address it was made from so a replaced picture is never shown.
   const [showing, setShowing] = useState<{ picture: string; address: string }>();
@@ -72,8 +74,8 @@ export function useMediaSession({ title, episode, artwork, next, video, controls
 
   useEffect(() => {
     if (!session) return;
-    session.playbackState = mediaPlaybackState(state);
-  }, [session, state]);
+    session.playbackState = mediaPlaybackState(state, paused);
+  }, [session, state, paused]);
 
   // Leaving the player leaves no state for the system to show.
   useEffect(() => {
