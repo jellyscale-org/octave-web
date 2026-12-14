@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decodePlayback } from "../contract/answers.ts";
-import { browserDecodes, readStatement } from "./deviceStatement.ts";
+import type { DeviceStatement } from "../contract/models.ts";
+import { browserDecodes, deviceStatement, readStatement } from "./deviceStatement.ts";
 
 // A browser that answers canPlayType from the given table, and "" for any type not in it.
 function containersFor(answers: Record<string, string>) {
@@ -153,4 +154,57 @@ test("a playback of a kind the app has never heard of is read without failing", 
 
   assert.equal(playback.mimeType, "video/x-new-kind");
   assert.equal(playback.link, "/api/stream/version/playbacks/secret/film.newkind");
+});
+
+// A browser whose display starts on SDR and can be moved to HDR while the app runs, which answers every decode.
+function fakeBrowser() {
+  const listeners: (() => void)[] = [];
+  const display = {
+    matches: false,
+    addEventListener: (_type: string, listener: () => void) => listeners.push(listener),
+  };
+  const asked: string[] = [];
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { matchMedia: () => display },
+  });
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: { createElement: () => ({ canPlayType: (type: string) => (type === "video/mp4" ? "maybe" : "") }) },
+  });
+  Object.defineProperty(globalThis.navigator, "mediaCapabilities", {
+    configurable: true,
+    value: {
+      decodingInfo: (configuration: MediaDecodingConfiguration) => {
+        asked.push(JSON.stringify(configuration));
+        return Promise.resolve({ supported: true, smooth: true, powerEfficient: false, keySystemAccess: null });
+      },
+    },
+  });
+  return {
+    showHdr() {
+      display.matches = true;
+      listeners.forEach((listener) => listener());
+    },
+    asked,
+  };
+}
+
+function rangesOf(statement: DeviceStatement, codec: string, profile: string): readonly string[] {
+  const picture = (statement.video ?? []).find((entry) => entry.codec === codec && entry.profiles.includes(profile));
+  assert.notEqual(picture, undefined);
+  return picture?.ranges ?? [];
+}
+
+test("a display moved to HDR between two statements is read again, and the decode answers are kept", async () => {
+  const browser = fakeBrowser();
+  const sdr = await deviceStatement([]);
+
+  browser.showHdr();
+  const hdr = await deviceStatement([]);
+
+  assert.deepEqual(rangesOf(sdr, "hevc", "main-10"), ["sdr"]);
+  assert.deepEqual(rangesOf(hdr, "hevc", "main-10"), ["sdr", "hdr10", "hlg"]);
+  // What the browser decodes is asked about once, however many statements are built.
+  assert.equal(new Set(browser.asked).size, browser.asked.length);
 });

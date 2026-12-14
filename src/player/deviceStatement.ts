@@ -178,20 +178,48 @@ export async function readStatement(report: BrowserReport): Promise<DeviceStatem
   };
 }
 
-let asked: Promise<DeviceStatement> | undefined;
+// What the browser decodes doesn't change while the app runs, so each configuration is asked about once.
+const decodeAnswers = new Map<string, Promise<boolean>>();
 
-// Asked once for the open app: what the browser decodes doesn't change while it runs.
+function rememberedDecodes(decodes: Decodes): Decodes {
+  return (configuration) => {
+    const key = JSON.stringify(configuration);
+    let answer = decodeAnswers.get(key);
+    if (answer === undefined) {
+      answer = decodes(configuration);
+      decodeAnswers.set(key, answer);
+    }
+    return answer;
+  };
+}
+
+// The statement keeps the display's answer it was built for: the answer changes as the window moves between
+// screens or HDR is switched, so each keeps its own, and a change drops both before the next Play.
+const statements = new Map<boolean, Promise<DeviceStatement>>();
+let display: MediaQueryList | undefined;
+
+function displayShowsHdr(): boolean {
+  if (display === undefined) {
+    display = window.matchMedia("(dynamic-range: high)");
+    display.addEventListener("change", () => statements.clear());
+  }
+  return display.matches;
+}
+
 export async function deviceStatement(cannotPlay: readonly CannotPlay[]): Promise<DeviceStatement> {
-  if (!asked) {
+  const showsHdr = displayShowsHdr();
+  let statement = statements.get(showsHdr);
+  if (statement === undefined) {
     const element = document.createElement("video");
     // Without Media Capabilities the browser says nothing of sizes, so no picture is stated.
-    const decodes: Decodes = "mediaCapabilities" in navigator ? browserDecodes : () => Promise.resolve(false);
-    asked = readStatement({
+    const decodes: Decodes = "mediaCapabilities" in navigator ? rememberedDecodes(browserDecodes) : () => Promise.resolve(false);
+    statement = readStatement({
       canPlayType: (type) => element.canPlayType(type),
       decodes,
-      displayShowsHdr: window.matchMedia("(dynamic-range: high)").matches,
+      displayShowsHdr: showsHdr,
       mediaSource: hasMediaSource(),
     });
+    statements.set(showsHdr, statement);
   }
-  return { ...(await asked), cannotPlay };
+  return { ...(await statement), cannotPlay };
 }
