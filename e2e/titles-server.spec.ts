@@ -668,6 +668,9 @@ test.describe("in a narrow window", () => {
     await heading.focus();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: /^The Quiet Coast, Play/ })).toBeFocused();
+    // The server's example film has several audio tracks, so Audio comes before Subtitles as a menu of its own.
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: /^Audio / })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Subtitles Off" })).toBeFocused();
     expect(await overflow(page)).toEqual([]);

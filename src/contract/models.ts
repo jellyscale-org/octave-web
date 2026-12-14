@@ -156,6 +156,7 @@ export interface How {
 }
 
 export interface IdentityVersion {
+  minimums?: Readonly<Record<string, Readonly<Record<string, number>>>>;
   operations: readonly string[];
   optionalFields?: Readonly<Record<string, readonly string[]>>;
   version: string;
@@ -190,6 +191,7 @@ export interface Picture {
 export interface PlayRequest {
   audioTrackId?: string;
   device: DeviceStatement;
+  maxBitrate?: number;
   startMs?: number;
   subtitleTrackId?: string;
   titleId: string;
@@ -280,6 +282,7 @@ export interface SignedInDevice {
 }
 
 export interface Track {
+  atmos?: boolean;
   audioDescription: boolean;
   beside: boolean;
   channels: number | null;
@@ -292,6 +295,7 @@ export interface Track {
   image: boolean;
   kind: string;
   language: string | null;
+  profile?: string;
   text: boolean;
   title: string | null;
 }
@@ -380,4 +384,4 @@ export interface WidePicture {
 export const service = "jellyscale";
 export const actions = ["ask-operator", "check-address", "choose-another", "play-again", "reload", "retry", "sign-in", "update-app"] as const;
 export type Action = (typeof actions)[number];
-export const reasons = ["account-off", "cannot-approve", "cannot-convert-now", "cannot-play-yet", "code-ended", "conversion-stopped", "device-cannot-play", "device-not-found", "failed", "film-changed", "film-gone", "film-unreadable", "invalid-range", "invalid-request", "list-changed", "machines-busy", "machines-too-slow", "no-access", "not-offered", "not-ready", "not-signed-in", "permission-left-out", "picture-not-found", "playback-ended", "proof-other-person", "provider-cannot-renew", "provider-did-not-ask", "provider-refused", "provider-unavailable", "request-timed-out", "sign-in-ended", "title-not-found", "too-busy", "too-many-codes", "track-not-found", "track-unavailable", "unavailable", "unknown-address", "version-not-found", "version-not-served", "wrong-origin"] as const;
+export const reasons = ["account-off", "cannot-approve", "cannot-convert-now", "cannot-play-yet", "code-ended", "conversion-stopped", "data-cap-not-met", "device-cannot-play", "device-not-found", "failed", "film-changed", "film-gone", "film-unreadable", "invalid-range", "invalid-request", "list-changed", "machines-busy", "machines-too-slow", "no-access", "not-offered", "not-ready", "not-signed-in", "permission-left-out", "picture-not-found", "playback-ended", "proof-other-person", "provider-cannot-renew", "provider-did-not-ask", "provider-refused", "provider-unavailable", "request-timed-out", "sign-in-ended", "title-not-found", "too-busy", "too-many-codes", "track-not-found", "track-unavailable", "unavailable", "unknown-address", "version-not-found", "version-not-served", "wrong-origin"] as const;
