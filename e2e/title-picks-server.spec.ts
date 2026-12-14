@@ -22,6 +22,35 @@ interface PlayBody {
 
 const video = (page: Page) => page.locator("video");
 const currentTime = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.currentTime);
+const shownCue = (page: Page) =>
+  video(page).evaluate((element: HTMLVideoElement) => {
+    const showing = [...element.textTracks].find((track) => track.mode === "showing");
+    const cue = showing?.activeCues?.[0];
+    return cue instanceof VTTCue ? cue.text : "";
+  });
+
+interface PlayAnswer {
+  selectedSubtitleTrackId?: string;
+  fileStartMs: number;
+  streamStartMs?: number;
+  subtitles: { trackId: string; delivery: string; link?: string }[];
+}
+
+// A click on the timeline at a place in the film, as a viewer makes it.
+async function clickTimeline(page: Page, seconds: number, lengthSeconds: number) {
+  await showTheBand(page);
+  const box = await page.getByRole("slider", { name: words["player.timeline"]() }).boundingBox();
+  if (!box) throw new Error("The timeline has no box");
+  await page.mouse.click(box.x + (box.width * seconds) / lengthSeconds, box.y + box.height / 2);
+}
+
+function isReportAt(page: Page, leastMs: number): Promise<Request> {
+  return page.waitForRequest((request) => {
+    if (request.method() !== "POST" || !/^\/api\/v1\/playbacks\/[^/]+\/reports$/.test(path(request))) return false;
+    const positionMs = (request.postDataJSON() as { positionMs?: number }).positionMs;
+    return positionMs !== undefined && positionMs >= leastMs;
+  });
+}
 const audioColumn = (page: Page) => page.getByRole("group", { name: words["heading.audio"]() });
 const audioRow = (page: Page, name: string) => audioColumn(page).getByRole("menuitemradio", { name, exact: true });
 const subtitleColumn = (page: Page) => page.getByRole("group", { name: words["heading.subtitles"]() });
@@ -256,6 +285,77 @@ test("a player address opened on its own carries no pick from another visit", as
   expect(bodies[0]?.subtitleTrackId).toBeUndefined();
   await copied.close();
 });
+
+test("a picked subtitle on a converted stream is answered with its WebVTT link and shown at the film's place after a seek", async ({ page }) => {
+  await cookies(page, [{ name: "fake-film", value: "converted" }]);
+  await seedSignIn(page, page.request);
+  await page.goto(titleRooms);
+  await pick(page, "Subtitles Off", "English, for the deaf or hard of hearing");
+  const answered = page.waitForResponse((response) => isPlay(response.request()) && response.status() === 201);
+  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+  const answer = (await (await answered).json()) as PlayAnswer;
+  expect(answer.selectedSubtitleTrackId).toBe("rooms-sdh");
+  // The stream starts 2 s into the film, whose own clock starts at 0: the cue offset is fileStartMs minus
+  // streamStartMs, so a cue is shown where the film is, never where the player sought to.
+  expect(answer.fileStartMs).toBe(0);
+  expect(answer.streamStartMs).toBe(2_000);
+  const selected = answer.subtitles.find((entry) => entry.trackId === "rooms-sdh");
+  expect(selected?.delivery).toBe("webvtt");
+  expect(selected?.link).toMatch(/^\/api\/stream\/v1\/playbacks\/[^/]+\/subtitles\/selected\.vtt$/);
+
+  await filmOpened(page);
+  await video(page).evaluate((element: HTMLVideoElement) => element.pause());
+  await clickTimeline(page, 3, 30);
+  await expect.poll(() => shownCue(page)).toBe("Chosen subtitle one");
+  await clickTimeline(page, 7, 30);
+  await expect.poll(() => shownCue(page)).toBe("Chosen subtitle two");
+  await clickTimeline(page, 11, 30);
+  await expect.poll(() => shownCue(page)).toBe("Chosen subtitle three");
+});
+
+test("a picked subtitle is shown at the film's place after a reload resumes where the viewer was", async ({ page }) => {
+  await cookies(page, [{ name: "fake-film", value: "converted" }]);
+  await seedSignIn(page, page.request);
+  await page.goto(titleRooms);
+  await pick(page, "Subtitles Off", "English, for the deaf or hard of hearing");
+  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+  await filmOpened(page);
+  await video(page).evaluate((element: HTMLVideoElement) => element.pause());
+  const reported = isReportAt(page, 6_500);
+  await clickTimeline(page, 7, 30);
+  await reported;
+  await expect.poll(() => shownCue(page)).toBe("Chosen subtitle two");
+
+  const asked = page.waitForRequest(isPlay);
+  await page.reload();
+  expect(((await asked).postDataJSON() as PlayBody).subtitleTrackId).toBe("rooms-sdh");
+  await filmOpened(page);
+  await video(page).evaluate((element: HTMLVideoElement) => element.pause());
+  await expect.poll(() => shownCue(page)).toBe("Chosen subtitle two");
+});
+
+for (const outcome of ["expired", "failed"] as const) {
+  test(`a picked subtitle whose WebVTT link has ${outcome === "expired" ? "expired" : "failed to load"} leaves the film playing with subtitles off, and the menu says so`, async ({ page }) => {
+    await cookies(page, [
+      { name: "fake-film", value: "converted" },
+      { name: "fake-vtt", value: outcome },
+    ]);
+    await seedSignIn(page, page.request);
+    await page.goto(titleRooms);
+    await pick(page, "Subtitles Off", "English, for the deaf or hard of hearing");
+    await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+    await filmOpened(page);
+    // No other track is substituted, and the film is not stopped for a subtitle that cannot be had.
+    await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(0.5);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect.poll(() => shownCue(page)).toBe("");
+    await openTracks(page);
+    await expect(page.locator(".player-tracks__note")).toHaveText(
+      words["tracks.notLoadedOff"]({ choice: words["tracks.undetermined"]() }),
+    );
+    await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
+  });
+}
 
 test("Back leaves the player and Forward opens the title page rather than playing the film again", async ({ page }) => {
   await seedSignIn(page, page.request);

@@ -36,17 +36,6 @@ function exampleAnswers() {
   return found;
 }
 
-// Track picks, WebVTT links and the film's own picture details are published for
-// apps that can use them; this release reads only what it plays.
-function playbackTheAppReads(example) {
-  const omit = (entry, fields) => Object.fromEntries(Object.entries(entry).filter(([key]) => !fields.includes(key)));
-  return {
-    ...omit(example, ["selectedAudioTrackId", "selectedSubtitleTrackId"]),
-    audio: example.audio.map((entry) => omit(entry, ["link"])),
-    subtitles: example.subtitles.map((entry) => omit(entry, ["link"])),
-    how: { ...example.how, picture: omit(example.how.picture, ["filmCodec", "filmHeight", "filmWidth"]) },
-  };
-}
 
 test("every published example answer decodes", () => {
   const examples = exampleAnswers();
@@ -132,7 +121,7 @@ test("every published example answer decodes", () => {
     } else if (schema === "#/components/schemas/ContinueWatching") {
       assert.deepEqual(decodeContinueWatching(example), example);
     } else if (schema === "#/components/schemas/Playback") {
-      assert.deepEqual(decodePlayback(example), playbackTheAppReads(example));
+      assert.deepEqual(decodePlayback(example), example);
     } else if (schema === "#/components/schemas/TvSignIn") {
       assert.deepEqual(decodeTvSignIn(example), example);
     } else if (schema === "#/components/schemas/TvSignInWaiting") {
@@ -141,6 +130,24 @@ test("every published example answer decodes", () => {
       assert.deepEqual(decodeTvApproval(example), example);
     } else {
       assert.equal(example.openapi, "3.1.0");
+    }
+  }
+});
+
+test("the request example's subtitle pick is the answer's selected subtitle, at its WebVTT link", () => {
+  const operation = contract.paths["/api/{version}/playbacks"].post;
+  const asked = operation.requestBody.content["application/json"].example;
+  assert.equal(typeof asked.subtitleTrackId, "string");
+  const examples = operation.responses["201"].content["application/json"].examples;
+  for (const { value } of Object.values(examples)) {
+    const playback = decodePlayback(value);
+    assert.equal(playback.selectedSubtitleTrackId, asked.subtitleTrackId);
+    assert.equal(playback.selectedAudioTrackId, asked.audioTrackId);
+    const selected = playback.subtitles.find((entry) => entry.trackId === playback.selectedSubtitleTrackId);
+    assert.ok(selected, "the selected subtitle is among the answer's subtitles");
+    if (playback.delivery === "hls") {
+      assert.equal(selected.delivery, "webvtt");
+      assert.match(selected.link, /^\/api\/stream\/v1\/playbacks\/[^/]+\/subtitles\/[^/]+\.vtt$/);
     }
   }
 });

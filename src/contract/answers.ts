@@ -388,8 +388,12 @@ function chosen(value: unknown): Chosen {
   };
 }
 
+// With a re-encoded picture, the film's own picture is said too.
 function howPicture(value: unknown): HowPicture {
   const entry = object(value, "how.picture");
+  const filmCodec = field(entry, "filmCodec");
+  const filmHeight = field(entry, "filmHeight");
+  const filmWidth = field(entry, "filmWidth");
   return {
     sent: text(field(entry, "sent"), "picture.sent"),
     codec: text(field(entry, "codec"), "picture.codec"),
@@ -397,6 +401,9 @@ function howPicture(value: unknown): HowPicture {
     height: wholeNumber(field(entry, "height"), "picture.height"),
     hdr: text(field(entry, "hdr"), "picture.hdr"),
     shown: text(field(entry, "shown"), "picture.shown"),
+    ...(absent(filmCodec) ? {} : { filmCodec: text(filmCodec, "picture.filmCodec") }),
+    ...(absent(filmHeight) ? {} : { filmHeight: wholeNumber(filmHeight, "picture.filmHeight") }),
+    ...(absent(filmWidth) ? {} : { filmWidth: wholeNumber(filmWidth, "picture.filmWidth") }),
   };
 }
 
@@ -440,11 +447,13 @@ function trackDelivery(value: unknown): TrackDelivery {
   const entry = object(value, "a track delivery");
   const fileOrder = field(entry, "fileOrder");
   const reason = field(entry, "reason");
+  const link = field(entry, "link");
   return {
     trackId: text(field(entry, "trackId"), "track.trackId"),
     delivery: text(field(entry, "delivery"), "track.delivery"),
     fileOrder: fileOrder === null ? null : wholeNumber(fileOrder, "track.fileOrder"),
     reason: reason === null ? null : text(reason, "track.reason"),
+    ...(absent(link) ? {} : { link: text(link, "track.link") }),
   };
 }
 
@@ -452,6 +461,8 @@ export function decodePlayback(body: unknown): Playback {
   const answer = object(body, "the playback");
   const instead = field(answer, "chosen");
   const streamStartMs = field(answer, "streamStartMs");
+  const selectedAudioTrackId = field(answer, "selectedAudioTrackId");
+  const selectedSubtitleTrackId = field(answer, "selectedSubtitleTrackId");
   return {
     id: text(field(answer, "id"), "playback.id"),
     titleId: text(field(answer, "titleId"), "playback.titleId"),
@@ -464,6 +475,8 @@ export function decodePlayback(body: unknown): Playback {
     fileStartMs: wholeNumber(field(answer, "fileStartMs"), "playback.fileStartMs"),
     startMs: wholeNumber(field(answer, "startMs"), "playback.startMs"),
     ...(absent(streamStartMs) ? {} : { streamStartMs: wholeNumber(streamStartMs, "playback.streamStartMs") }),
+    ...(absent(selectedAudioTrackId) ? {} : { selectedAudioTrackId: text(selectedAudioTrackId, "playback.selectedAudioTrackId") }),
+    ...(absent(selectedSubtitleTrackId) ? {} : { selectedSubtitleTrackId: text(selectedSubtitleTrackId, "playback.selectedSubtitleTrackId") }),
     how: how(field(answer, "how")),
     audio: array(field(answer, "audio"), "playback.audio").map(trackDelivery),
     subtitles: array(field(answer, "subtitles"), "playback.subtitles").map(trackDelivery),
