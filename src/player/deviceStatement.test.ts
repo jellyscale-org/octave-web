@@ -187,6 +187,12 @@ function fakeBrowser() {
       listeners.forEach((listener) => listener());
     },
     asked,
+    // The Node test environment has none of these of its own, so removing them puts the globals back.
+    restore() {
+      Reflect.deleteProperty(globalThis, "window");
+      Reflect.deleteProperty(globalThis, "document");
+      Reflect.deleteProperty(globalThis.navigator, "mediaCapabilities");
+    },
   };
 }
 
@@ -198,13 +204,17 @@ function rangesOf(statement: DeviceStatement, codec: string, profile: string): r
 
 test("a display moved to HDR between two statements is read again, and the decode answers are kept", async () => {
   const browser = fakeBrowser();
-  const sdr = await deviceStatement([]);
+  try {
+    const sdr = await deviceStatement([]);
 
-  browser.showHdr();
-  const hdr = await deviceStatement([]);
+    browser.showHdr();
+    const hdr = await deviceStatement([]);
 
-  assert.deepEqual(rangesOf(sdr, "hevc", "main-10"), ["sdr"]);
-  assert.deepEqual(rangesOf(hdr, "hevc", "main-10"), ["sdr", "hdr10", "hlg"]);
-  // What the browser decodes is asked about once, however many statements are built.
-  assert.equal(new Set(browser.asked).size, browser.asked.length);
+    assert.deepEqual(rangesOf(sdr, "hevc", "main-10"), ["sdr"]);
+    assert.deepEqual(rangesOf(hdr, "hevc", "main-10"), ["sdr", "hdr10", "hlg"]);
+    // What the browser decodes is asked about once, however many statements are built.
+    assert.equal(new Set(browser.asked).size, browser.asked.length);
+  } finally {
+    browser.restore();
+  }
 });
