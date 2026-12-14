@@ -194,6 +194,11 @@
   line-height: var(--sys-type-body-line-height);
 }
 
+.signed-out__https {
+  margin-block-start: var(--sys-space-m);
+  text-underline-offset: var(--sys-space-xs);
+}
+
 .signed-out__notes {
   margin-block-start: var(--sys-space-l);
 }

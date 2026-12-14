@@ -22,6 +22,33 @@ function addressOrigin(typed: string): string | null {
   }
 }
 
+// A page opened on a plain-http name that the browser doesn't treat as loopback cannot sign in: crypto needs a
+// secure context. Its only action takes the viewer to the same address over https, with their place kept.
+export function PlainHttp() {
+  const link = useRef<HTMLAnchorElement>(null);
+  const httpsAddress = window.location.href.replace(/^http:/, "https:");
+
+  useLayoutEffect(() => {
+    link.current?.focus({ preventScroll: true, focusVisible: false });
+  }, []);
+
+  return (
+    <div className="signed-out">
+      <main className="signed-out__main" id="content">
+        <div className="sign-in__error">
+          <span className="sign-in__alert"><Icon name="alert" /></span>
+          <h1 className="page-heading">{words["signIn.secureConnectionTitle"]()}</h1>
+          <p className="sign-in__address" dir="ltr">{window.location.host}</p>
+        </div>
+        <p className="signed-out__next">{words["signIn.secureConnectionBody"]()}</p>
+        <p className="signed-out__https"><a href={httpsAddress} dir="ltr" ref={link}>{httpsAddress}</a></p>
+        <p className="signed-out__next">{words["signIn.secureConnectionHelp"]()}</p>
+      </main>
+      <FaintWordmark />
+    </div>
+  );
+}
+
 export function SignedOut({ session }: { session: SessionState }) {
   const signIn = useRef<HTMLButtonElement>(null);
   const addressField = useRef<HTMLInputElement>(null);
@@ -36,7 +63,6 @@ export function SignedOut({ session }: { session: SessionState }) {
     "signed-out-address",
     notice && "signed-out-notice",
     otherTab && "signed-out-other-tab",
-    !window.isSecureContext && "signed-out-plain-http",
     "signed-out-next",
   ]
     .filter(Boolean)
@@ -84,15 +110,6 @@ export function SignedOut({ session }: { session: SessionState }) {
             </p>
           )}
         </div>
-        {!window.isSecureContext && (
-          <div className="sign-in__message sign-in__message--warning signed-out__notes" id="signed-out-plain-http">
-            <h2 className="sign-in__message-title signed-out__notice-line">
-              <Icon name="alert" />
-              {words["signIn.plainHttpTitle"]()}
-            </h2>
-            <p>{words["signIn.plainHttpBody"]()}</p>
-          </div>
-        )}
         {addressStep ? (
           <form
             className="signed-out__address-form"
