@@ -294,6 +294,26 @@ test("a browser that goes straight keeps reporting at Play's interval while the 
   expect(gaps.every((gap) => gap >= 3_000 && gap <= 7_000)).toBe(true);
 });
 
+// A hidden tab's timers may run only once a minute, so the report does not wait for them.
+test("a browser that goes straight reports a paused server film at once as the tab hides and again as it comes back", async ({ page }) => {
+  await cookie(page, "fake-report-every", "30000");
+  await cookie(page, "fake-silence", "120000");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+  const pausedReport = page.waitForRequest((request) => isReport(request, true));
+  await video(page).evaluate((element: HTMLVideoElement) => element.pause());
+  await pausedReport;
+
+  const hiding = page.waitForRequest((request) => isReport(request, true), { timeout: 2_000 });
+  const away = await putTabAway(page);
+  expect(away).toMatchObject({ videos: 1, paused: true });
+  await hiding;
+
+  const back = page.waitForRequest((request) => isReport(request, true), { timeout: 2_000 });
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await back;
+});
+
 test("a browser that goes straight keeps a server film's place when the page is left, and the page drawn again waits there", async ({ page }) => {
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   await startPlaying(page);

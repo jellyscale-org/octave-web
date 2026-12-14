@@ -48,6 +48,12 @@ export function usePlayback(target: PlaybackTarget, video: HTMLVideoElement | nu
 
   useEffect(() => session.attach(video), [session, video]);
 
+  useEffect(() => {
+    const onVisibility = () => session.visibilityChanged(document.visibilityState === "hidden");
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [session]);
+
   return {
     state,
     retry: () => session.retry(false),

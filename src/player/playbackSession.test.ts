@@ -131,6 +131,30 @@ test("a playback reports as often as Play asks while playing and paused", async 
   }
 });
 
+test("a page hidden or shown again reports at once, paused included, and the report as it hides outlives the page", withTimers(async () => {
+  const { server, reports } = fakeServer({ answer: (answer) => ({ ...answer, reportEveryMs: 30_000 }) });
+  const video = new FakeVideo();
+  const session = createSession({ titleId: "film" }, server, () => undefined, [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+  video.paused = true;
+  await passSeconds(2);
+
+  session.visibilityChanged(true);
+  await settle();
+  assert.deepEqual(reports.map(({ at, report, keepalive }) => ({ at, paused: report.paused, keepalive })), [{ at: 2_000, paused: true, keepalive: true }]);
+
+  await passSeconds(5);
+  session.visibilityChanged(false);
+  await settle();
+  assert.deepEqual(reports.slice(1).map(({ at, keepalive }) => ({ at, keepalive })), [{ at: 7_000, keepalive: false }]);
+  // The cadence counts from the report that went out on return.
+  await passSeconds(30);
+  assert.deepEqual(reports.slice(2).map(({ at }) => at), [37_000]);
+  session.close();
+}));
+
 test("a seek just after a report keeps the next gap inside the cadence and one tick", async () => {
   mock.timers.enable({ apis: ["setInterval", "Date"] });
   try {
