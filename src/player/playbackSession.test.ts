@@ -155,6 +155,65 @@ test("a page hidden or shown again reports at once, paused included, and the rep
   session.close();
 }));
 
+test("a page hidden while a report is in flight reports at once beside it, to outlive the page", withTimers(async () => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { server, reports, most } = fakeServer({
+    answer: (answer) => ({ ...answer, reportEveryMs: 30_000 }),
+    holdReport: (count) => (count === 0 ? held : undefined),
+  });
+  const video = new FakeVideo();
+  const session = createSession({ titleId: "film" }, server, () => undefined, [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+  video.paused = true;
+  video.dispatchEvent(new Event("pause"));
+  await settle();
+  assert.equal(reports.length, 1);
+
+  session.visibilityChanged(true);
+  await settle();
+  assert.deepEqual(reports.map(({ report, keepalive }) => ({ paused: report.paused, keepalive })), [
+    { paused: true, keepalive: false },
+    { paused: true, keepalive: true },
+  ]);
+  assert.equal(most.inFlight, 2);
+  release();
+  await settle();
+  session.close();
+}));
+
+test("a page shown again after the server ended its playback for the silence plays it again from the same place, saying nothing", withTimers(async () => {
+  // The server ends the playback while the page is hidden: every report after the one as it hid is refused.
+  const { server, started, reports } = fakeServer({
+    answer: (answer) => ({ ...answer, reportEveryMs: 30_000 }),
+    reportAnswer: (count) => (count === 0 ? { kind: "live" } : playAgain),
+  });
+  const states: SessionState[] = [];
+  const video = new FakeVideo();
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+  video.currentTime = 5;
+  video.paused = true;
+
+  session.visibilityChanged(true);
+  await settle();
+  session.visibilityChanged(false);
+  await settle();
+
+  assert.equal(reports.length, 2);
+  assert.equal(started.length, 2);
+  assert.equal(started[1]?.startMs, 5_000);
+  assert.ok(states.every((state) => state.status === "starting" || state.status === "playing"));
+  assert.equal(states.at(-1)?.status, "playing");
+  session.close();
+}));
+
 test("a seek just after a report keeps the next gap inside the cadence and one tick", async () => {
   mock.timers.enable({ apis: ["setInterval", "Date"] });
   try {
