@@ -11,7 +11,6 @@ const showPage = `${appAddress}#/title/saltmarsh-radio`;
 const film = `${appAddress}#/watch/glasshouse`;
 
 const video = (page: Page) => page.locator("video");
-const isPaused = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.paused);
 const playedTo = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.currentTime);
 const historyLength = (page: Page) => page.evaluate(() => window.history.length);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -21,10 +20,12 @@ const backTo = (page: Page, screen: string) => page.getByRole("link", { name: wo
 const filmBack = (page: Page) => backTo(page, "Glasshouse");
 const homeBack = (page: Page) => backTo(page, words["nav.home"]());
 
-// Where the browser will not start a film with sound, the player waits on Play.
+// Where the browser will not start a film with sound, the player waits on Play, which it shows in the bar. A start that
+// comes a moment after the O opens leaves no Play to press, so the press is made only while the player offers one.
 async function startPlaying(page: Page) {
   await filmOpened(page);
-  if (await isPaused(page)) await button(page, words["action.play"]()).click();
+  const play = button(page, words["action.play"]());
+  if (await play.isVisible()) await play.click();
   await expect.poll(() => playedTo(page)).toBeGreaterThan(0.5);
 }
 
