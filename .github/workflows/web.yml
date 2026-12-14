@@ -47,6 +47,8 @@ jobs:
         shard: [1, 2, 3, 4]
     env:
       COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+      # Firefox refuses to run as root when HOME belongs to another user, as the runner's /github/home does.
+      HOME: /root
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
