@@ -324,6 +324,53 @@ test("a converted film seeks on the film's clock, and played again starts at the
   await expect.poll(async () => Math.abs((await currentTime(page)) * 1000 + streamStartMs - startMs)).toBeLessThan(1_500);
 });
 
+test("a segment whose connection is refused while the browser still says it is online is asked for again, and the film plays on", async ({ page }) => {
+  test.setTimeout(60_000);
+  await cookie(page, "fake-film", "converted");
+  const bodies = playBodies(page);
+  let playlists = 0;
+  page.on("request", (request) => {
+    if (path(request).startsWith("/api/stream/") && path(request).endsWith(".m3u8")) playlists += 1;
+  });
+  let refusals = 0;
+  // Segment 4 is 8 s to 10 s into the stream.
+  await page.route(/\/api\/stream\/.+\/p\/4\.mp4$/, async (route) => {
+    if (refusals >= 2) return route.continue();
+    refusals += 1;
+    await route.abort("connectionrefused");
+  });
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+  expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+
+  await expect.poll(() => currentTime(page), { timeout: 30_000 }).toBeGreaterThan(11);
+  expect(refusals).toBe(2);
+  // A stream that is not live is never asked for its playlists again mid-film.
+  expect(playlists).toBe(2);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(bodies).toHaveLength(1);
+});
+
+// Before the first segment, the stream's own playlist and then the playlist of its one rendition, p.
+for (const playlist of [{ name: "the stream's playlist", link: /\/api\/stream\/.+\/main\.m3u8$/ }, { name: "its rendition's playlist", link: /\/api\/stream\/.+\/p\/index\.m3u8$/ }]) {
+  test(`${playlist.name}, its connection refused once while the browser still says it is online, is asked for again, and the film plays`, async ({ page }) => {
+    await cookie(page, "fake-film", "converted");
+    const bodies = playBodies(page);
+    let refusals = 0;
+    await page.route(playlist.link, async (route) => {
+      if (refusals >= 1) return route.continue();
+      refusals += 1;
+      await route.abort("connectionrefused");
+    });
+    await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+    await startPlaying(page);
+
+    expect(refusals).toBe(1);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    expect(bodies).toHaveLength(1);
+  });
+}
+
 test("a browser without Media Source Extensions lists no hls, and the converted film is refused as one this browser can't play", async ({ page }) => {
   await page.addInitScript(() => {
     Reflect.deleteProperty(window, "MediaSource");
