@@ -59,6 +59,11 @@ function titlePageBehind(): string | undefined {
   return from === undefined ? undefined : titleNames.get(routeOf(from));
 }
 
+// Where a tab's own link goes.
+export function tabAddress(tab: Tab): string {
+  return tab === "home" ? "/" : `/${tab}`;
+}
+
 // What a Back control is named: where it goes, when that is known. Arrived at directly, it opens the parent screen in
 // this entry's place; a title's page behind says the title's name; a tab behind says the tab's; and a page behind that
 // is neither is named only as Back.

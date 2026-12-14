@@ -5,7 +5,8 @@ import { noticeWords } from "../signIn/noticeWords.ts";
 import { startSignIn, useSession } from "../signIn/session.ts";
 import { words } from "../words.ts";
 import { ErrorLine, Placeholder } from "./States.tsx";
-import { backWord, useGoBack } from "./goBack.ts";
+import { backWord, tabAddress, useGoBack } from "./goBack.ts";
+import type { Tab } from "./openedFrom.ts";
 
 // The server's name isn't known on the web yet, so every sentence uses its general form.
 const unnamed = { serverNamed: "other", serverName: "" };
@@ -95,6 +96,8 @@ interface ListProblemProps {
   placement?: "grid" | "part" | "end";
   // On Home itself, where Back would lead nowhere new.
   onHome?: boolean;
+  // The screen this list belongs to, which its Back opens when nothing of Octave lies behind: Home unless it says.
+  backParent?: Tab;
 }
 
 // Each problem the server gives is said once, and again when a new one comes with the same words.
@@ -111,9 +114,9 @@ function sayingOf(problem: Problem): number {
 // A list or part that failed: the alert icon, one line, and the way forward the refusal's action gives. In place of
 // what failed it takes focus only when nothing has it, so a control the viewer is on keeps it; after what is shown it
 // leaves focus where it is.
-export function ListProblem({ problem, failed, onRetry, retrying = false, placement = "grid", onHome = false }: ListProblemProps) {
+export function ListProblem({ problem, failed, onRetry, retrying = false, placement = "grid", onHome = false, backParent = "home" }: ListProblemProps) {
   const session = useSession();
-  const goBack = useGoBack("/");
+  const goBack = useGoBack(tabAddress(backParent));
   const message = useRef<HTMLParagraphElement>(null);
   const control = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
   // The sign-in this browser holds stays when the trip can't start, and says why above the button that asked for it.
@@ -169,8 +172,8 @@ export function ListProblem({ problem, failed, onRetry, retrying = false, placem
         </button>
       )}
       {way === "back" && (
-        <Link className="button button--secondary" to="/" ref={control} onClick={goBack}>
-          {backWord("home")}
+        <Link className="button button--secondary" to={tabAddress(backParent)} ref={control} onClick={goBack}>
+          {backWord(backParent)}
         </Link>
       )}
     </ErrorLine>

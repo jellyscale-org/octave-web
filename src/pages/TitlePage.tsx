@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { useFocusOnNavigate } from "../components/focus.ts";
-import { backWord, rememberTitle, useGoBack } from "../components/goBack.ts";
-import { Icon } from "../components/Icons.tsx";
-import { useTabBar } from "../components/TabBar.tsx";
+import { backWord, rememberTitle, tabAddress, useGoBack } from "../components/goBack.ts";
+import { TitleBack } from "../components/TitleBack.tsx";
+import type { Tab } from "../components/openedFrom.ts";
 import { refusalWords } from "../components/ListStates.tsx";
 import { FaintWordmark, WholeScreenError } from "../components/States.tsx";
 import { TitleColor } from "../components/useTitleColor.ts";
@@ -17,6 +17,14 @@ import { words } from "../words.ts";
 import { FilmPage } from "./FilmPage.tsx";
 import { ShowPage } from "./ShowPage.tsx";
 import { TitleWaiting, type TitleProblemState } from "./TitleWaiting.tsx";
+
+// Where a title's page goes back to when the viewer arrived directly: the list its kind belongs to, or Home when the
+// kind is not known.
+function parentOf(kind: TitleDetails["kind"] | undefined): Tab {
+  if (kind === "film") return "films";
+  if (kind === "show" || kind === "season" || kind === "episode") return "shows";
+  return "home";
+}
 
 // Where a season's or an episode's id leads: its show's page, at its season.
 function showAddress(details: TitleDetails): string | undefined {  if (details.kind === "season") return `/title/${details.showId}/season/${seasonSlug(details)}`;
@@ -40,6 +48,7 @@ export function TitlePage() {
   // The last problem this title's details had, which stays shown while Try again asks.
   const [failed, setFailed] = useState<{ id: string; problem: TitleProblemState; retried: boolean }>();
   const card = knownCard(titleId);
+  const parent = parentOf(state.status === "ok" ? state.details.kind : card?.kind);
   // This title's page waited for its details before drawing them.
   const [waitedFor, setWaitedFor] = useState<string>();
   if (state.status === "loading" && waitedFor !== titleId) setWaitedFor(titleId);
@@ -55,14 +64,16 @@ export function TitlePage() {
   if (state.status === "ok" && failed) setFailed(undefined);
   // Try again pressed here: its line and button wait for the answer.
   const retrying = failed?.id === titleId && failed.retried ? failed.problem : undefined;
-  if (state.status === "loading" && retrying && card) return <TitleWaiting card={card} failure={{ problem: retrying, retrying: true, onRetry: retry }} />;
-  if (state.status === "loading" && retrying) return <TitleProblem state={retrying} retrying onRetry={retry} />;
-  if (state.status === "loading") return <TitleWaiting card={card} />;
+  if (state.status === "loading" && retrying && card) {
+    return <TitleWaiting card={card} parent={parent} failure={{ problem: retrying, retrying: true, onRetry: retry }} />;
+  }
+  if (state.status === "loading" && retrying) return <TitleProblem state={retrying} parent={parent} retrying onRetry={retry} />;
+  if (state.status === "loading") return <TitleWaiting card={card} parent={parent} />;
   if (state.status !== "ok") {
     const gone = state.status === "refused" && state.reason === "title-not-found";
     // What the card told stays, with the way forward where Play would be.
-    if (card && !gone) return <TitleWaiting card={card} failure={{ problem: state, retrying: false, onRetry: retry }} />;
-    return <TitleProblem state={state} onRetry={retry} />;
+    if (card && !gone) return <TitleWaiting card={card} parent={parent} failure={{ problem: state, retrying: false, onRetry: retry }} />;
+    return <TitleProblem state={state} parent={parent} onRetry={retry} />;
   }
 
   const { details } = state;
@@ -76,7 +87,7 @@ export function TitlePage() {
   return (
     <>
       <TitleColor key={details.id} title={sample ?? displayed(details, details.kind)} />
-      <TitleBack parent={details.kind === "film" ? "films" : "shows"} />
+      <TitleBack parent={parent} />
       {details.kind === "film"
         ? <FilmPage key={details.id} details={details} sample={sample} waited={waited} />
         : <ShowPage key={details.id} details={details} sample={sample} waited={waited} seasonId={seasonId ?? search.get("season") ?? undefined} />}
@@ -84,22 +95,10 @@ export function TitlePage() {
   );
 }
 
-// A window under 600 px wide has no top bar to leave by, so the title's page keeps Back at its top left. It goes where
-// any Back goes, and is named for it.
-function TitleBack({ parent }: { parent: "films" | "shows" }) {
-  const narrow = useTabBar();
-  const goBack = useGoBack(`/${parent}`);
-  if (!narrow) return null;
-  const name = backWord(parent);
-  return (
-    <Link className="icon-button title-page__back" to={`/${parent}`} aria-label={name} title={name} onClick={goBack}>
-      <Icon name="back" />
-    </Link>
-  );
-}
-
 interface TitleProblemProps {
   state: Exclude<TitleState, { status: "loading" | "ok" }>;
+  // The screen this title's Back opens when nothing of Octave lies behind.
+  parent: Tab;
   onRetry: () => void;
   // Try again was pressed and its answer hasn't come: the button waits, and the wait is heard.
   retrying?: boolean;
@@ -107,9 +106,10 @@ interface TitleProblemProps {
 
 // A title that is gone says so with Back. Any other problem, with nothing of the title known, takes the whole screen:
 // what failed and why, then Try again where trying again can help, and Back.
-function TitleProblem({ state, onRetry, retrying = false }: TitleProblemProps) {
+function TitleProblem({ state, parent, onRetry, retrying = false }: TitleProblemProps) {
   const heading = useFocusOnNavigate();
-  const goBack = useGoBack("/");
+  const goBack = useGoBack(tabAddress(parent));
+  const back = backWord(parent);
   const retryButton = useRef<HTMLButtonElement>(null);
   const reason = state.status === "refused" ? state.reason : "failed";
   const action = state.status === "refused" ? state.action : "retry";
@@ -123,16 +123,18 @@ function TitleProblem({ state, onRetry, retrying = false }: TitleProblemProps) {
   if (gone) {
     return (
       <>
+        <TitleBack parent={parent} />
         <h1 className="page-title" tabIndex={-1} ref={heading}>
           {words["reason.server.title-not-found.title"]({ kind: "other" })}
         </h1>
         <p className="title-page__note title-page__message">{words["reason.server.title-not-found.body"]()}</p>
-        <Link className="button button--quiet" to="/" onClick={goBack}>{words["action.back"]()}</Link>
+        <Link className="button button--quiet" to={tabAddress(parent)} onClick={goBack}>{back}</Link>
       </>
     );
   }
   return (
     <div className="sign-in__main sign-in__main--error">
+      <TitleBack parent={parent} />
       <FaintWordmark />
       <WholeScreenError title={words["error.loadTitle"]()} body={refusalWords(reason, action).body} headingRef={heading}>
         {canRetry && (
@@ -146,7 +148,7 @@ function TitleProblem({ state, onRetry, retrying = false }: TitleProblemProps) {
             {words["action.tryAgain"]()}
           </button>
         )}
-        <button className="button button--secondary" type="button" onClick={() => goBack()}>{words["action.back"]()}</button>
+        <button className="button button--secondary" type="button" onClick={() => goBack()}>{back}</button>
       </WholeScreenError>
       <span className="visually-hidden" role="status">{retrying ? words["state.loading"]() : ""}</span>
     </div>

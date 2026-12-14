@@ -17,6 +17,7 @@ import "./browse.css";
 import "./states.css";
 import "./letters.css";
 import "./sheet.css";
+import "./tip.css";
 import "./search.css";
 import "./title.css";
 import "./titleCard.css";

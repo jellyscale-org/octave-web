@@ -162,55 +162,14 @@
 }
 
 /* Back's name hangs below it, where there is room; above it would leave the window. */
-.player-icon--back .player-tip {
+.player-icon--back > .player-tip {
   inset-block-end: auto;
   inset-block-start: calc(100% + var(--sys-space-s));
 }
 
-/* A tooltip names the icon for the pointer and the keyboard, on a solid box; on touch a long press shows it. */
-.player-tip {
-  position: absolute;
-  z-index: 3;
-  inset-block-end: calc(100% + var(--sys-space-s));
-  inset-inline-start: 50%;
-  padding: var(--sys-space-xs) var(--sys-space-s);
+/* A tooltip names the icon for the pointer and the keyboard, on a solid box; on touch a long press shows it (tip.css). */
+.player-icon > .player-tip {
   color: var(--sys-color-player-text-primary);
-  font-family: var(--sys-type-meta-font-family);
-  font-size: var(--sys-type-meta-font-size);
-  font-weight: var(--ref-font-weight-semibold);
-  line-height: var(--sys-type-meta-line-height);
-  inline-size: max-content;
-  max-inline-size: calc(100vw - var(--sys-space-m));
-  background: var(--comp-sheet-fill);
-  border: var(--ref-border-hairline) solid var(--sys-color-line-strong);
-  border-radius: var(--ref-radius-small);
-  /* --shift keeps it inside the window (keepInside.ts). */
-  translate: calc(-50% + var(--shift, 0px)) 0;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition:
-    opacity var(--sys-motion-duration-focus) var(--sys-motion-easing-standard),
-    visibility 0s var(--sys-motion-duration-focus);
-}
-
-.player-tip:dir(rtl) {
-  translate: calc(50% + var(--shift, 0px)) 0;
-}
-
-.player-icon:focus-visible > .player-tip,
-.player-icon[data-tip] > .player-tip {
-  opacity: 1;
-  visibility: visible;
-  transition-delay: 0s;
-}
-
-@media (hover: hover) {
-  .player-icon:hover > .player-tip {
-    opacity: 1;
-    visibility: visible;
-    transition-delay: 0s;
-  }
 }
 
 /* ---------- The volume, with Mute after the transport ---------- */
