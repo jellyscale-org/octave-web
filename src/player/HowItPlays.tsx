@@ -36,7 +36,7 @@ function convertedParts(how: How | undefined): string {
 
 // Any fact neither the player nor the server reported says Unknown. HDR is left out: no display report is read yet.
 // The title shows whole here, where the band stops it at one line.
-export function HowItPlays({ title, episode, state, facts, tracks, asItIs, how, onClose }: {
+export function HowItPlays({ title, episode, state, facts, tracks, asItIs, how, convertedAtmos, onClose }: {
   title: string;
   episode: string | undefined;
   state: VideoState;
@@ -44,6 +44,7 @@ export function HowItPlays({ title, episode, state, facts, tracks, asItIs, how, 
   tracks: Tracks;
   asItIs: boolean;
   how: How | undefined;
+  convertedAtmos?: boolean;
   onClose: () => void;
 }) {
   const unknown = words["info.unknown"]();
@@ -51,7 +52,7 @@ export function HowItPlays({ title, episode, state, facts, tracks, asItIs, how, 
   const pictureAsItIs = how ? sentAsItIs(how.picture.sent) : asItIs;
   const rows: [string, string | undefined][] = [
     [words["info.picture"](), picture(state, pictureAsItIs)],
-    [words["heading.audio"](), chosenLabel(tracks.audio, tracks.audioId) ?? convertedSound(how)],
+    [words["heading.audio"](), chosenLabel(tracks.audio, tracks.audioId) ?? convertedSound(how, convertedAtmos === true)],
     [words["heading.subtitles"](), subtitles],
     [words["info.frameRate"](), facts.frameRate ? words["info.frameRateValue"]({ rate: number.format(facts.frameRate) }) : undefined],
     [words["info.connection"](), facts.bitsPerSecond ? words["info.connectionValue"]({ rate: megabits.format(facts.bitsPerSecond / 1e6) }) : undefined],

@@ -18,7 +18,7 @@ const quietCoastVersion = "7d2a4f10-5c3e-4b9a-8f61-0e2d3c4b5a69";
 const harbour = "0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4e11";
 const filmBack = words["action.backToTitle"]({ title: untrusted("The Quiet Coast") ?? "" });
 const showBack = words["action.backToTitle"]({ title: untrusted("The Harbour") ?? "" });
-const inThisBrowser = words["reason.server.device-cannot-play.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" });
+const cannotPlayHere = words["reason.server.device-cannot-play.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" });
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 // The likely fix is the primary way forward; the other is secondary.
 const primary = /\bbutton--primary\b/;
@@ -419,13 +419,13 @@ test("a film Play gives no length runs for as long as the browser says", async (
   await expect(page.getByRole("slider", { name: words["player.timeline"]() })).toHaveAttribute("max", String(length));
 });
 
-test("a film the browser fails on is named in cannotPlay, and the refusal that follows says this browser can't play it", async ({ page }) => {
+test("a film the browser fails on is named in cannotPlay, and the refusal that follows says this device can't play it", async ({ page }) => {
   await cookie(page, "fake-film", "broken");
   const bodies = playBodies(page);
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
 
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText(inThisBrowser);
+  await expect(alert).toContainText(cannotPlayHere);
   await expect(alert).toContainText(words["reason.server.device-cannot-play.body"]());
   await expect(page.getByRole("link", { name: filmBack })).toBeFocused();
   await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeVisible();
@@ -434,16 +434,16 @@ test("a film the browser fails on is named in cannotPlay, and the refusal that f
   expect(bodies[1]?.device.cannotPlay).toEqual([{ versionId: quietCoastVersion, trackId: null }]);
 });
 
-test("only a refusal saying this browser can't play the title names the browser; any other keeps its reason's words", async ({ page }) => {
+test("only a refusal saying this device can't play the title names the device; any other keeps its reason's words", async ({ page }) => {
   const general = words["reason.octave.unknown-reason.title"]({ serverNamed: "other", serverName: "" });
   const tryAgain = page.getByRole("button", { name: words["action.tryAgain"]() });
   const back = page.getByRole("link", { name: filmBack });
 
-  // Lasting: this browser can't play it, so the way back is the primary and has focus, with Try again beside it.
+  // Lasting: this device can't play it, so the way back is the primary and has focus, with Try again beside it.
   await cookie(page, "fake-play", "device-cannot-play");
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText(inThisBrowser);
+  await expect(alert).toContainText(cannotPlayHere);
   await expect(back).toBeFocused();
   await expect(back).toHaveClass(primary);
   await expect(tryAgain).toHaveClass(secondary);
@@ -452,7 +452,7 @@ test("only a refusal saying this browser can't play the title names the browser;
   await openSignedIn(page, `${fakeServerAddress}#/watch/film-nameless`);
   await expect(alert).toContainText(words["reason.server.device-cannot-play.title"]({ kind: "film", titleNamed: "other", title: "" }));
 
-  // A kind of film the server can't play yet is no fault of this browser: the general words, then Back alone.
+  // A kind of film the server can't play yet is no fault of this device: the general words, then Back alone.
   await cookie(page, "fake-play", "cannot-play-yet");
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   await expect(alert).toContainText(general);
@@ -512,7 +512,7 @@ test("can't play works with the keyboard alone at 320 wide, with no serious acce
   await page.setViewportSize({ width: 320, height: 568 });
   await cookie(page, "fake-play", "device-cannot-play");
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
-  await expect(page.getByRole("heading", { level: 1, name: inThisBrowser })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: cannotPlayHere })).toBeVisible();
   const tryAgain = page.getByRole("button", { name: words["action.tryAgain"]() });
   const back = page.getByRole("link", { name: filmBack });
   await expect(back).toBeFocused();

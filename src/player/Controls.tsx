@@ -24,6 +24,8 @@ export interface ControlsProps {
   controls: Controls;
   tracks: Tracks;
   audio: AudioChoice | undefined;
+  // Whether the playing track carries Atmos, so a conversion can say what was lost.
+  convertedAtmos?: boolean;
   // The server refused the title page's subtitle pick, and plays its own instead.
   refusedSubtitle?: boolean;
   facts: () => EngineFacts;
@@ -223,6 +225,7 @@ export function PlayerControls(props: ControlsProps) {
                   tracks={props.tracks}
                   asItIs={props.asItIs}
                   how={props.how}
+                  convertedAtmos={props.convertedAtmos}
                   onClose={close}
                 />
               )}

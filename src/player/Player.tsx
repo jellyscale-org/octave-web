@@ -40,6 +40,8 @@ export interface PlayerProps {
   source: PlayerSource;
   // The server's audio tracks, in place of the stream's own.
   audio?: AudioChoice;
+  // Whether the playing track carries Atmos, so a conversion can say what was lost.
+  convertedAtmos?: boolean;
   // The viewer chose Off in the title page's Subtitles pill: the film starts with subtitles off, whatever the stream
   // offers. A choice made in the menu after it stands.
   subtitlesOff?: boolean;
@@ -135,7 +137,7 @@ function stepOf(opening: OpeningPhase): "waiting" | Opening["name"] | undefined 
   return opening.name;
 }
 
-export function Player({ title, episode, artwork, kind, back, source, audio, subtitlesOff, refusedSubtitle, next, id, onVideo, takeError, onRetry }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, audio, convertedAtmos, subtitlesOff, refusedSubtitle, next, id, onVideo, takeError, onRetry }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -385,6 +387,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, sub
             controls={controls}
             tracks={engine.tracks}
             audio={audio}
+            convertedAtmos={convertedAtmos}
             refusedSubtitle={refusedSubtitle}
             facts={engine.facts}
             asItIs={source.asItIs}
