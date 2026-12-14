@@ -321,6 +321,36 @@ test("a segment the browser fails to decode again just after it was asked for ag
   expect(bodies[1]?.device.cannotPlay).toEqual([{ versionId: quietCoastVersion, trackId: null }]);
 });
 
+test("a second segment the browser fails to decode, long after the first was recovered, names the version", async ({ page }) => {
+  test.setTimeout(60_000);
+  await cookie(page, "fake-film", "converted");
+  const bodies = playBodies(page);
+  // Segment 4, 8 s into the stream, decodes wrong the first time. Segment 10, 20 s in, decodes wrong the first time it
+  // is asked for after that recovery, which drops what hls.js had fetched ahead.
+  let earlierAsked = 0;
+  let laterSpoiled = false;
+  await page.route(/\/api\/stream\/.+\/p\/(4|10)\.mp4$/, async (route) => {
+    const spoil = async () => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: undecodable(await response.body()) });
+    };
+    if (path(route.request()).endsWith("/4.mp4")) {
+      earlierAsked += 1;
+      return earlierAsked === 1 ? spoil() : route.continue();
+    }
+    if (earlierAsked < 2 || laterSpoiled) return route.continue();
+    laterSpoiled = true;
+    await spoil();
+  });
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+
+  await expect.poll(() => bodies.length, { timeout: 40_000 }).toBe(2);
+  expect(earlierAsked).toBe(2);
+  expect(laterSpoiled).toBe(true);
+  expect(bodies[1]?.device.cannotPlay).toEqual([{ versionId: quietCoastVersion, trackId: null }]);
+});
+
 test("a converted film Play gives no length runs to the film's end: the stream's own length and where it starts", async ({ page }) => {
   await cookie(page, "fake-film", "converted");
   await cookie(page, "fake-length", "0");
