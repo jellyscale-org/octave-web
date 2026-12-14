@@ -65,8 +65,10 @@ const channelCounts = [8, 6, 2];
 
 type Decodes = (configuration: MediaDecodingConfiguration) => Promise<boolean>;
 
-function browserDecodes(configuration: MediaDecodingConfiguration): Promise<boolean> {
-  return navigator.mediaCapabilities.decodingInfo(configuration).then((info) => info.supported, () => false);
+// A browser that can decode a configuration at all is not enough: it is stated only where it also plays it
+// without dropping frames, which is what the sizes and frame rates below ask it about.
+export function browserDecodes(configuration: MediaDecodingConfiguration): Promise<boolean> {
+  return navigator.mediaCapabilities.decodingInfo(configuration).then((info) => info.supported && info.smooth, () => false);
 }
 
 async function firstThat<T>(candidates: readonly T[], test: (candidate: T) => Promise<boolean>): Promise<T | undefined> {
