@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { filmTime } from "./filmClock.ts";
+import { artworkAddress } from "./mediaSessionArtwork.ts";
 import {
   clearMediaSessionActions,
   setMediaSessionActions,
@@ -18,6 +19,8 @@ function mediaSession(): MediaSessionControls | undefined {
 export interface MediaSessionProps {
   title: string;
   episode: string | undefined;
+  // The address of the picture the system's controls show, where the page has one.
+  artwork: string | undefined;
   // Where the next episode goes, where one follows.
   next: (() => void) | undefined;
   video: HTMLVideoElement | null;
@@ -26,18 +29,42 @@ export interface MediaSessionProps {
   duration: number;
 }
 
-// The system's media controls follow the film while the player is open: its name, its place, and buttons that
-// do what the player's own do. Leaving the player takes them away.
-export function useMediaSession({ title, episode, next, video, controls, duration }: MediaSessionProps): void {
+// The system's media controls follow the film while the player is open: its name and picture, its place, and
+// buttons that do what the player's own do. Leaving the player takes them away.
+export function useMediaSession({ title, episode, artwork, next, video, controls, duration }: MediaSessionProps): void {
   const [session] = useState(mediaSession);
+  // The picture's blob address, kept with the address it was made from so a replaced picture is never shown.
+  const [showing, setShowing] = useState<{ picture: string; address: string }>();
+
+  // The picture's bytes are fetched through the app's client; replacing the picture revokes the address it
+  // replaces, and leaving revokes the last one.
+  useEffect(() => {
+    if (artwork === undefined) return;
+    let current = true;
+    let made: string | undefined;
+    void artworkAddress(artwork).then((address) => {
+      if (!current || address === undefined) {
+        if (address !== undefined) URL.revokeObjectURL(address);
+        return;
+      }
+      made = address;
+      setShowing({ picture: artwork, address });
+    });
+    return () => {
+      current = false;
+      if (made !== undefined) URL.revokeObjectURL(made);
+    };
+  }, [artwork]);
+
+  const picture = showing !== undefined && showing.picture === artwork ? showing.address : undefined;
 
   useEffect(() => {
     if (!session) return;
-    setMediaSessionMetadata(session, title, episode);
+    setMediaSessionMetadata(session, title, episode, picture);
     return () => {
       session.metadata = null;
     };
-  }, [session, title, episode]);
+  }, [session, title, episode, picture]);
 
   const { playPause, skip, seek } = controls;
   useEffect(() => {

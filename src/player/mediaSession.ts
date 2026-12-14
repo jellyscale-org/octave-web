@@ -17,9 +17,11 @@ export interface MediaSessionActions {
   next?: () => void;
 }
 
-// What the controls say: the film's name, or a show's with the episode line under it.
-export function setMediaSessionMetadata(session: MediaSessionControls, title: string, episode: string | undefined): void {
-  session.metadata = new MediaMetadata(episode === undefined ? { title } : { title, artist: episode });
+// What the controls say: the film's name, or a show's with the episode line under it, and the picture to show
+// beside it. The picture is a blob address the app made from bytes it fetched itself, never one the browser fetches.
+export function setMediaSessionMetadata(session: MediaSessionControls, title: string, episode: string | undefined, artwork: string | undefined): void {
+  const images = artwork === undefined ? [] : [{ src: artwork }];
+  session.metadata = new MediaMetadata(episode === undefined ? { title, artwork: images } : { title, artist: episode, artwork: images });
 }
 
 // The controls the browser accepted; a browser that offers no such control throws, and the rest stay.
