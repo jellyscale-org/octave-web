@@ -37,14 +37,20 @@ export async function endPlayback(playbackId: string, keepalive = false): Promis
   await callServer("endPlayback", { playbackId, keepalive });
 }
 
-// Whether Play takes an exact audio track, as identity lists it; a server that doesn't answer takes none.
-export async function playTakesAudioPick(): Promise<boolean> {
+// The exact tracks Play takes, as identity lists them; a server that doesn't answer, or names neither, takes none.
+export interface PlayPicks {
+  readonly audio: boolean;
+  readonly subtitles: boolean;
+}
+
+export async function playTakesPicks(): Promise<PlayPicks> {
   const answer = await callServer("identity");
-  if (answer.kind !== "ok") return false;
+  if (answer.kind !== "ok") return { audio: false, subtitles: false };
   try {
     const served = decodeIdentity(answer.body).versions.find((version) => version.version === "v1");
-    return served?.optionalFields?.["startPlayback"]?.includes("audioTrackId") === true;
+    const fields = served?.optionalFields?.["startPlayback"] ?? [];
+    return { audio: fields.includes("audioTrackId"), subtitles: fields.includes("subtitleTrackId") };
   } catch {
-    return false;
+    return { audio: false, subtitles: false };
   }
 }

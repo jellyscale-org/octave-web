@@ -39,6 +39,9 @@ export interface PlayerProps {
   source: PlayerSource;
   // The server's audio tracks, in place of the stream's own.
   audio?: AudioChoice;
+  // The viewer chose Off in the title page's Subtitles pill: the film starts with subtitles off, whatever the stream
+  // offers. A choice made in the menu after it stands.
+  subtitlesOff?: boolean;
   // The episode that follows this one, and where playing it goes; episodes only.
   next?: NextUp & { to: string };
   // The page's own address, so a page that starts by itself is told apart from one the viewer opened.
@@ -119,7 +122,7 @@ function stepOf(opening: OpeningPhase): "waiting" | Opening["name"] | undefined 
   return opening.name;
 }
 
-export function Player({ title, episode, artwork, kind, back, source, audio, next, id, onVideo, takeError, onRetry }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, audio, subtitlesOff, next, id, onVideo, takeError, onRetry }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -152,6 +155,14 @@ export function Player({ title, episode, artwork, kind, back, source, audio, nex
   const state = { ...shown, duration: filmLength(shown.duration, source) };
   const controls = useControls(video, container, skipStep, state.duration);
   const engine = useEngine(video, source, takeError);
+  // A title page's Off is applied once, as the stream's own subtitle tracks arrive.
+  const offApplied = useRef(false);
+  const subtitleTracks = engine.tracks.subtitles.length;
+  useEffect(() => {
+    if (!subtitlesOff || offApplied.current || subtitleTracks === 0) return;
+    offApplied.current = true;
+    engine.chooseSubtitles(undefined);
+  }, [subtitlesOff, subtitleTracks, engine]);
   const opening = useOpening(video, engine.started, () => {
     // A page the countdown or Next episode took the viewer to gives the keyboard to its transport once it has opened.
     if (!arriving.current) return;

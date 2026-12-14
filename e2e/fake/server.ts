@@ -205,15 +205,15 @@ async function finishWebSignIn(request: IncomingMessage, response: ServerRespons
   });
 }
 
-// `fake-identity`: "old" offers no web sign-in and takes no audio pick; "no-prove-for" offers it without proving who
-// approves a TV in it; "no-audio-pick" takes no audio pick on Play.
+// `fake-identity`: "old" offers no web sign-in and takes no exact track on Play; "no-prove-for" offers it without proving
+// who approves a TV in it; "no-audio-pick" takes no exact track on Play either.
 function identity(request: IncomingMessage, response: ServerResponse) {
   const offered = cookies(request).get("fake-identity");
   const old = offered === "old";
   const operations = old ? operationIds.filter((name) => name !== "webSignIn" && name !== "finishWebSignIn") : operationIds;
   const optionalFields = {
     ...(offered === "no-prove-for" || old ? {} : { webSignIn: ["proveFor"] }),
-    ...(offered === "no-audio-pick" || old ? {} : { startPlayback: ["audioTrackId"] }),
+    ...(offered === "no-audio-pick" || old ? {} : { startPlayback: ["audioTrackId", "subtitleTrackId"] }),
   };
   json(response, 200, { service: "jellyscale", release: "1.0.0", versions: [{ version: "v1", operations, optionalFields }] });
 }
@@ -592,6 +592,8 @@ interface FakePlayback {
   ended: boolean;
   // Read at Play, as the stream's own requests carry no cookie.
   stalledSegment: string | undefined;
+  // A converted stream with a subtitle rendition the manifest marks as its default, so a test can prove one is honored.
+  subtitleRendition: boolean;
 }
 
 const playbacks = new Map<string, FakePlayback>();
@@ -688,7 +690,7 @@ function cookieNumber(request: IncomingMessage, name: string, fallback: number):
 async function startPlayback(request: IncomingMessage, response: ServerResponse) {
   const session = signedIn(request);
   if (!session) return refuse(response, "not-signed-in");
-  const body = await readBody(request) as { titleId?: unknown; versionId?: unknown; startMs?: unknown; audioTrackId?: unknown; device?: Statement } | null;
+  const body = await readBody(request) as { titleId?: unknown; versionId?: unknown; startMs?: unknown; audioTrackId?: unknown; subtitleTrackId?: unknown; device?: Statement } | null;
   if (!body || typeof body.titleId !== "string" || typeof body.device !== "object" || body.device === null) return refuse(response, "invalid-request");
   if (body.startMs !== undefined && (!Number.isInteger(body.startMs) || Number(body.startMs) < 0)) return refuse(response, "invalid-request");
   const outcome = cookies(request).get("fake-play");
@@ -710,12 +712,17 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   const version = candidates[0];
   if (!version) return refuse(response, ready.length === 0 ? "not-ready" : "device-cannot-play");
   // An exact audio pick: the version's default track plays as the film does, any other only converted, with it as the
-  // stream's sound.
+  // stream's sound. An exact subtitle pick rides the same way; neither is a guess the app made.
   const picked = body.audioTrackId === undefined
     ? undefined
     : (list(version.tracks) as Shaped[]).find((track) => track.kind === "audio" && track.id === body.audioTrackId);
   if (body.audioTrackId !== undefined && !picked) return refuse(response, "track-not-found");
   if (picked && cookies(request).get("fake-pick") === "refused") return refuse(response, "track-unavailable");
+  const pickedSubtitle = body.subtitleTrackId === undefined
+    ? undefined
+    : (list(version.tracks) as Shaped[]).find((track) => track.kind === "subtitle" && track.id === body.subtitleTrackId);
+  if (body.subtitleTrackId !== undefined && !pickedSubtitle) return refuse(response, "track-not-found");
+  if (pickedSubtitle && cookies(request).get("fake-pick") === "refused") return refuse(response, "track-unavailable");
   const file = picked && !picked.default ? "converted" : filmFile(request);
   if (!plays(file, body.device)) return refuse(response, picked ? "track-unavailable" : "device-cannot-play");
   const fileStartMs = file === "late" ? lateStartMs : 0;
@@ -731,6 +738,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     startMs,
     ended: false,
     stalledSegment: cookies(request).get("fake-stalled-segment"),
+    subtitleRendition: cookies(request).get("fake-subs") === "default",
   };
   const secret = random();
   playbacks.set(playback.id, playback);
@@ -748,6 +756,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     reportEveryMs: cookieNumber(request, "fake-report-every", 10_000),
     endsAfterSilenceMs: cookieNumber(request, "fake-silence", 120_000),
     ...(picked ? { selectedAudioTrackId: picked.id } : {}),
+    ...(pickedSubtitle ? { selectedSubtitleTrackId: pickedSubtitle.id } : {}),
   };
   if (isConverted(file)) {
     return json(response, 201, {
@@ -763,7 +772,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
         why: ["container-not-played", "sound-not-played", "fewer-channels"],
       },
       audio: streamDeliveries(version, "audio", picked),
-      subtitles: streamDeliveries(version, "subtitle"),
+      subtitles: streamDeliveries(version, "subtitle", pickedSubtitle),
     });
   }
   json(response, 201, {
@@ -807,18 +816,47 @@ function endPlayback(request: IncomingMessage, response: ServerResponse, id: str
 const mediaHeaders = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" };
 
 // The multivariant playlist: one stream, p, and where to start when the playback starts after the stream's start.
+// A playback with a subtitle rendition carries one subtitle, marked as the stream's default as a server's may be.
 function sendPlaylist(response: ServerResponse, playback: FakePlayback) {
   const offset = (playback.startMs - streamStartMs) / 1000;
   // Dolby Vision profile 5, which neither browser decodes.
   const codecs = playback.file === "converted-broken" ? "dvh1.05.06,opus" : "vp09.00.10.08,opus";
+  const subtitle = playback.subtitleRendition
+    ? '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",LANGUAGE="en",DEFAULT=YES,AUTOSELECT=YES,URI="subs/en.m3u8"'
+    : undefined;
   const lines = [
     "#EXTM3U",
     "#EXT-X-VERSION:7",
     ...(offset > 0 ? [`#EXT-X-START:TIME-OFFSET=${offset.toFixed(3)}`] : []),
-    `#EXT-X-STREAM-INF:BANDWIDTH=200000,RESOLUTION=320x180,FRAME-RATE=24.000,CODECS="${codecs}"`,
+    ...(subtitle === undefined ? [] : [subtitle]),
+    `#EXT-X-STREAM-INF:BANDWIDTH=200000,RESOLUTION=320x180,FRAME-RATE=24.000,CODECS="${codecs}"${subtitle === undefined ? "" : ',SUBTITLES="subs"'}`,
     "p/index.m3u8",
     "",
   ];
+  response.writeHead(200, { ...mediaHeaders, "Content-Type": "application/vnd.apple.mpegurl" });
+  response.end(lines.join("\n"));
+}
+
+// The converted stream's one subtitle rendition: its playlist and its cues.
+const subtitleCues = [
+  "WEBVTT",
+  "",
+  "00:00:00.000 --> 00:00:04.000",
+  "English subtitle 1",
+  "",
+  "00:00:04.000 --> 00:00:08.000",
+  "English subtitle 2",
+  "",
+].join("\n");
+
+function sendSubtitle(response: ServerResponse, secret: string, name: string) {
+  const playback = playbackLinks.get(secret);
+  if (!playback || playback.ended || !playback.subtitleRendition) return refuse(response, "playback-ended");
+  if (name === "en.vtt") {
+    response.writeHead(200, { ...mediaHeaders, "Content-Type": "text/vtt; charset=utf-8" });
+    return void response.end(subtitleCues);
+  }
+  const lines = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:8", "#EXTINF:8.0,", "en.vtt", "#EXT-X-ENDLIST", ""];
   response.writeHead(200, { ...mediaHeaders, "Content-Type": "application/vnd.apple.mpegurl" });
   response.end(lines.join("\n"));
 }
@@ -882,6 +920,11 @@ async function playbackRoutes(request: IncomingMessage, response: ServerResponse
   const part = /^\/api\/stream\/v1\/playbacks\/([A-Za-z0-9_-]{43})\/p\/([^/]+)$/.exec(address.pathname);
   if (request.method === "GET" && part?.[1] && part[2]) {
     sendStream(response, part[1], part[2]);
+    return true;
+  }
+  const subtitle = /^\/api\/stream\/v1\/playbacks\/([A-Za-z0-9_-]{43})\/subs\/([^/]+)$/.exec(address.pathname);
+  if (request.method === "GET" && subtitle?.[1] && subtitle[2]) {
+    sendSubtitle(response, subtitle[1], subtitle[2]);
     return true;
   }
   // For tests: the server ends a session's playbacks, as when they fall silent.

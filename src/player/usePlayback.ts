@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { CannotPlay } from "../contract/models.ts";
-import { endPlayback, playTakesAudioPick, reportPlayback, startPlayback } from "../data/playbacks.ts";
+import { endPlayback, playTakesPicks, reportPlayback, startPlayback } from "../data/playbacks.ts";
 import { deviceStatement } from "./deviceStatement.ts";
 import { mediaScope } from "./linkGuard.ts";
 import { linkAnswers } from "./mediaFetch.ts";
@@ -15,7 +15,7 @@ const server: PlaybackServer = {
   report: reportPlayback,
   end: endPlayback,
   statement: deviceStatement,
-  picksAudio: playTakesAudioPick,
+  picks: playTakesPicks,
   linkAnswers: async (link, kind) => {
     const scope = mediaScope(link);
     return scope ? linkAnswers(scope, kind === "stream" ? "GET" : "HEAD") : false;

@@ -8,11 +8,12 @@ import { lengthMinutes, namedTracks, readyVersions, versionNames } from "../data
 import { untrusted } from "../data/untrusted.ts";
 import { words } from "../words.ts";
 import { playDetail, PlayButton } from "../components/PlayButton.tsx";
-import { chosenSubtitle, chosenTrack, TrackRows, useDisplayShowsHdr } from "../components/TrackChoices.tsx";
+import { chosenSubtitle, chosenTrack, subtitlesOff, TrackRows, useDisplayShowsHdr } from "../components/TrackChoices.tsx";
 import { TitleMore } from "../components/TitleMore.tsx";
 import { CardChoice, TitleCard } from "../components/TitleCard.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import { useMinuteClock } from "../components/useClock.ts";
+import type { Picks } from "../player/picks.ts";
 
 interface FilmPageProps {
   details: FilmDetails;
@@ -41,6 +42,12 @@ export function FilmPage({ details, sample, waited = false }: FilmPageProps) {
 
   // A sample plays its own film. A server's plays the version chosen here, or the one the server chooses for this device.
   const watch = sample ? `/watch/${sample.id}` : `/watch/${details.id}${chosenVersion ? `?${new URLSearchParams({ version: chosenVersion })}` : ""}`;
+  // Only what the viewer chose here is a pick, for this Play alone: the default the pills show is no choice of theirs.
+  const picks: Picks = {
+    ...(chosenAudio === undefined ? {} : { audioTrackId: chosenAudio }),
+    ...(chosenSubtitles === undefined || chosenSubtitles === subtitlesOff ? {} : { subtitleTrackId: chosenSubtitles }),
+    ...(chosenSubtitles === subtitlesOff ? { subtitlesOff: true } : {}),
+  };
   const play = (
     <PlayButton
       action={words["action.play"]()}
@@ -48,7 +55,7 @@ export function FilmPage({ details, sample, waited = false }: FilmPageProps) {
       titleFirst
       detail={playDetail(now, undefined, minutes)}
       focusKey="title/primary"
-      onClick={() => navigate(watch)}
+      onClick={() => navigate(watch, { state: sample ? null : picks })}
     />
   );
   const notReady = <p className="title-page__not-ready" role="status">{words["title.notReady"]()}</p>;

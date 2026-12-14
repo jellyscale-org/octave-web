@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import type { CannotPlay, PlayRequest, Playback, PlaybackReport } from "../contract/models.ts";
-import type { ReportResult } from "../data/playbacks.ts";
+import type { ReportResult, PlayPicks } from "../data/playbacks.ts";
 import { answerWait } from "../signIn/client.ts";
 import { forgetFilmStart, noteFilmStart, noteStreamStart } from "./filmClock.ts";
 import { mediaLink } from "./playbackAnswer.ts";
@@ -41,8 +41,10 @@ interface FakeOptions {
   fileStartMs?: number;
   // Play's answer as the server would change it, such as a converted stream.
   answer?: (playback: Playback) => Playback;
-  // Whether the server refuses an audio pick now.
+  // Whether the server refuses an exact track now.
   refusePick?: () => boolean;
+  // Which exact tracks the server takes, as identity lists them.
+  picks?: PlayPicks;
 }
 
 function fakeServer(options: FakeOptions = {}) {
@@ -60,6 +62,7 @@ function fakeServer(options: FakeOptions = {}) {
       started.push(request);
       await options.holdPlay;
       if (request.audioTrackId !== undefined && options.refusePick?.()) return { kind: "refused", reason: "track-unavailable", action: "retry" };
+      if (request.subtitleTrackId !== undefined && options.refusePick?.()) return { kind: "refused", reason: "track-unavailable", action: "retry" };
       const answer = playback(`p${started.length}`, request.startMs ?? 0, options.fileStartMs);
       return { kind: "ok", value: options.answer?.(answer) ?? answer };
     },
@@ -78,7 +81,7 @@ function fakeServer(options: FakeOptions = {}) {
       calls.push("end");
     },
     statement: async (cannotPlay) => ({ delivery: ["file"], cannotPlay: [...cannotPlay] }),
-    picksAudio: async () => true,
+    picks: async () => options.picks ?? { audio: true, subtitles: true },
     linkAnswers: async (_link, kind) => {
       asked.push(kind);
       return options.linkAnswers ?? true;
@@ -840,9 +843,9 @@ test("a restart in the same visit keeps the audio pick; one the server then refu
 }));
 
 test("a server that doesn't take an audio pick is never sent one", withTimers(async () => {
-  const { server, started } = fakeServer();
+  const { server, started } = fakeServer({ picks: { audio: false, subtitles: false } });
   const states: SessionState[] = [];
-  const session = createSession({ titleId: "film" }, { ...server, picksAudio: async () => false }, (state) => states.push(state), [], origin);
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
   session.attach(new FakeVideo());
   session.open();
   await settle();
@@ -857,8 +860,8 @@ test("a server that doesn't take an audio pick is never sent one", withTimers(as
 test("the first Play never waits for the server to say whether it takes an audio pick", withTimers(async () => {
   const { server, started } = fakeServer();
   const states: SessionState[] = [];
-  const unanswered = new Promise<boolean>(() => undefined);
-  const session = createSession({ titleId: "film" }, { ...server, picksAudio: () => unanswered }, (state) => states.push(state), [], origin);
+  const unanswered = new Promise<PlayPicks>(() => undefined);
+  const session = createSession({ titleId: "film" }, { ...server, picks: () => unanswered }, (state) => states.push(state), [], origin);
   session.attach(new FakeVideo());
   session.open();
   await settle();
@@ -866,6 +869,48 @@ test("the first Play never waits for the server to say whether it takes an audio
   assert.equal(started.length, 1);
   assert.equal(states.at(-1)?.status, "playing");
   assert.equal(playingAudio(states)?.picks, false);
+  session.close();
+}));
+
+test("a title page's picks go with that Play and its restarts, and nowhere the server doesn't list them", withTimers(async () => {
+  for (const [picks, asks] of [
+    [{ audio: true, subtitles: true }, { audioTrackId: "french", subtitleTrackId: "sdh" }],
+    [{ audio: true, subtitles: false }, { audioTrackId: "french", subtitleTrackId: undefined }],
+    [{ audio: false, subtitles: false }, { audioTrackId: undefined, subtitleTrackId: undefined }],
+  ] as const) {
+    const { server, started } = fakeServer({ picks });
+    const session = createSession({ titleId: "film", audioTrackId: "french", subtitleTrackId: "sdh" }, server, () => undefined, [], origin);
+    session.attach(new FakeVideo());
+    session.open();
+    await settle();
+    assert.deepEqual(asks, { audioTrackId: started[0]?.audioTrackId, subtitleTrackId: started[0]?.subtitleTrackId });
+
+    // A pick of the audio column plays from where the film is, and keeps the title page's subtitle pick with it.
+    if (picks.audio) {
+      session.chooseAudio("english");
+      await settle();
+      assert.equal(started[1]?.audioTrackId, "english");
+      assert.equal(started[1]?.subtitleTrackId, asks.subtitleTrackId);
+    }
+    session.close();
+  }
+}));
+
+test("a title page's pick the server refuses leaves the film playing with the server's own choice, and its row says so", withTimers(async () => {
+  const { server, started } = fakeServer({ refusePick: () => true });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film", audioTrackId: "french", subtitleTrackId: "sdh" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+
+  assert.equal(started.length, 2);
+  assert.equal(started[0]?.audioTrackId, "french");
+  assert.equal(started[0]?.subtitleTrackId, "sdh");
+  assert.equal(started[1]?.audioTrackId, undefined);
+  assert.equal(started[1]?.subtitleTrackId, undefined);
+  assert.equal(states.at(-1)?.status, "playing");
+  assert.equal(playingAudio(states)?.refusedId, "french");
   session.close();
 }));
 

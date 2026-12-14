@@ -11,6 +11,7 @@ import { takePlayerStart } from "../data/who.ts";
 import { words } from "../words.ts";
 import { CantPlay } from "./CantPlay.tsx";
 import { nextAfter } from "./nextEpisode.ts";
+import { picksOf } from "./picks.ts";
 import { Player } from "./Player.tsx";
 import { ServerPlayer } from "./ServerPlayer.tsx";
 import "./player.css";
@@ -46,9 +47,10 @@ function episodeLine(title: DisplayTitle, chosen: ChosenEpisode | undefined): st
 export default function PlayerPage() {
   const { titleId = "" } = useParams();
   const [search] = useSearchParams();
-  const { pathname, search: query } = useLocation();
+  const { pathname, search: query, state } = useLocation();
   const [startAt] = useState(() => takePlayerStart(`${pathname}${query}`));
-  if (listsFromServer) return <ServerPlayer titleId={titleId} versionId={search.get("version") ?? undefined} resumeAt={startAt} />;
+  const [picks] = useState(() => picksOf(state));
+  if (listsFromServer) return <ServerPlayer titleId={titleId} versionId={search.get("version") ?? undefined} resumeAt={startAt} picks={picks} />;
   return <SamplePlayer titleId={titleId} search={search} startAt={startAt} />;
 }
 
