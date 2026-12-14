@@ -498,6 +498,8 @@ test("? on the player opens the shortcuts dialog", async ({ page }) => {
   // The app's own list was never asked for, so it doesn't appear once the viewer leaves the player.
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The band hides five seconds after the last pointer move, and its Back with it.
+  await showTheBand(page);
   await page.getByRole("link", { name: backName }).click();
   // The band's heading has the same name, so wait for the app's header, drawn in the same pass as its list would be.
   await expect(page).toHaveURL(`${appAddress}#/title/glasshouse`);
