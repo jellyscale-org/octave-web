@@ -7,7 +7,7 @@ import { checkAfterRestore, hideForCache, holdRetries, signOutUnreachable, tryAg
 import { words } from "../words.ts";
 import { DeviceQuestion } from "./DeviceQuestion.tsx";
 import { Icon } from "./Icons.tsx";
-import { SignedOut } from "./SignedOut.tsx";
+import { PlainHttp, SignedOut } from "./SignedOut.tsx";
 import { SignOutConfirm } from "./SignOutConfirm.tsx";
 import { FaintWordmark, WholeScreenError } from "./States.tsx";
 
@@ -110,5 +110,6 @@ export function SignInGate({ children }: { children: ReactNode }) {
   if (session.status === "checking") return <Frame />;
   if (session.status === "unreachable") return <CantCheck session={session} />;
   if (approving) return session.status === "finishing" ? <Frame /> : children;
+  if (!window.isSecureContext) return <PlainHttp />;
   return <SignedOut session={session} />;
 }
