@@ -61,8 +61,8 @@ interface Pending {
   readonly before: number;
 }
 
-// A segment still being made is answered unavailable, and its Retry-After is not read by hls.js: wait longer than
-// hls.js would, backing off up to 8 s, over a minute in all, before the stream fails.
+// A segment still being made is answered unavailable, and its Retry-After is not read by hls.js: ask again for longer
+// than hls.js would, backing off up to 8 s. Mid-film the player waits for it a minute at most (useWatchdog).
 const segmentPolicy = {
   default: {
     ...Hls.DefaultConfig.fragLoadPolicy.default,

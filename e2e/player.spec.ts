@@ -1195,9 +1195,8 @@ test("the media link never reaches the address bar or a window", async ({ page }
   await expect.poll(() => currentTime(page)).toBeGreaterThan(1);
 });
 
-// A segment that never answers is asked for five times, each given 20 s for its first byte; the player says it can't
-// play once hls.js gives up, not at its own 15 s limit.
-const streamGivesUpMs = 5 * 20_000;
+// Mid-film, a segment hls.js is still asking for gets a minute before the player says it can't play.
+const streamGivesUpMs = 60_000;
 
 test("a stalled stream stops with the player's words and can be tried again", async ({ page }) => {
   test.setTimeout(streamGivesUpMs + 60_000);
