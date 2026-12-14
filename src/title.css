@@ -46,6 +46,12 @@
     inset-block-start: calc(100% + var(--sys-space-s));
   }
 
+  /* A menu sheet here leaves the window's top clear for Back, by as much as Back stands from it: its first row
+     is never under Back, however long its list is. */
+  .title-page .menu {
+    max-block-size: calc(100dvh - var(--ref-space-16) * 2 - var(--sys-size-control) - var(--sys-space-s) - env(safe-area-inset-top, 0px));
+  }
+
   /* A page that failed says so below the Back, never under it. */
   .title-page__back ~ .page-title,
   .title-page__back ~ .sign-in__main {
@@ -72,8 +78,11 @@
 
 /* ---------- The words on the stage ---------- */
 
-/* Words taller than the stage push it down, never up under the bar that rides over its top. */
+/* Words taller than the stage push it down, never up under the bar that rides over its top. The stage's z-index:
+   its isolation would confine a choice sheet's z-index inside it, and the episode rows below are grid items,
+   painted above a level-0 group however late the sheet comes in the tree. */
 .title-page .title-card {
+  z-index: 1;
   padding-block-start: calc(var(--header-block-size) + var(--sys-space-xl));
 }
 
