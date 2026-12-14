@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { decodeIdentity, decodeMe, decodeWebDevice } from "../contract/answers.ts";
 import { clearKeptAnswers } from "../data/keptAnswers.ts";
+import { clearTabPlaces } from "../data/tabPlaces.ts";
 import { clearKeptColors } from "../data/keptColors.ts";
 import { forgetGoingStraight, loadPreferences, savePreferences } from "../data/preferences.ts";
 import { approvalRoute, arrival } from "./arrival.ts";
@@ -135,6 +136,7 @@ function end(notice: Notice, addressStep = false) {
   forgetGoingStraight();
   clearKeptColors();
   clearKeptAnswers();
+  clearTabPlaces();
   if (held) {
     replaceWholePage(notice, addressStep);
     return;
@@ -355,6 +357,7 @@ export async function signInAfresh(tvCode: string): Promise<void> {
   forgetGoingStraight();
   clearKeptColors();
   clearKeptAnswers();
+  clearTabPlaces();
   if (await leave(tvCode, false)) return;
   end("signed-out");
 }

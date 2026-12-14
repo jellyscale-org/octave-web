@@ -14,7 +14,7 @@ import { PlaceLine } from "./PlaceLine.tsx";
 import { EmptyState } from "./States.tsx";
 import { Picture, pictureName } from "./Picture.tsx";
 import { TitleMenu } from "./TitleMenu.tsx";
-import { savedFocusKey } from "./focus.ts";
+import { savedCardIndex, savedFocusKey } from "./focus.ts";
 import { endsAt } from "./useClock.ts";
 import { rowShapes, useRowWindow, type RowShape } from "./rowWindow.ts";
 import { dwellMilliseconds } from "./stage/strength.ts";
@@ -90,9 +90,13 @@ export function PosterGrid(props: PosterGridProps) {
   const ground = useGround(titles, order);
   // The tab stop before a letter strip preview, put back if the finger leaves without choosing.
   const previewFrom = useRef<number | undefined>(undefined);
+  // The card the viewer was on, when this page opens: by its key if its title is in, and by its place in the list if the
+  // titles are still coming, so the rows walk on to it as they arrive.
   const [chosen, setActive] = useState(() => {
     const key = savedFocusKey();
-    return Math.max(0, titles.findIndex((title) => `${kind}/${title.id}` === key));
+    const found = titles.findIndex((title) => `${kind}/${title.id}` === key);
+    if (found !== -1) return found;
+    return savedCardIndex() ?? 0;
   });
   const active = Math.max(0, Math.min(chosen, titles.length - 1));
   const restoreFocus = useRef(false);

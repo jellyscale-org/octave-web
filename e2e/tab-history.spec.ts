@@ -4,7 +4,6 @@ import { appAddress } from "./servers.ts";
 
 const home = appAddress;
 const films = `${appAddress}#/films`;
-const shows = `${appAddress}#/shows`;
 
 function mainLink(page: Page, name: string) {
   return page.getByRole("navigation", { name: "Main" }).getByRole("link", { name, exact: true });
@@ -24,20 +23,31 @@ function rowOffset(track: Locator) {
   return track.evaluate((element) => Math.round(element.scrollLeft));
 }
 
-test("returning to Films by its link brings back the card and the place it was left at", async ({ page }) => {
-  await page.setViewportSize({ width: 800, height: 500 });
-  await page.goto(films);
+function historyLength(page: Page) {
+  return page.evaluate(() => window.history.length);
+}
+
+async function scrolledToACard(page: Page) {
   const card = page.getByRole("link", { name: /^The Paper Orchard/ });
   await card.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
   const scrolled = await scrollY(page);
   expect(scrolled).toBeGreaterThan(0);
   await card.focus();
+  return { card, scrolled };
+}
+
+test("returning to Films by its link brings back the card and the place it was left at, one entry a visit", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 500 });
+  await page.goto(films);
+  const { card, scrolled } = await scrolledToACard(page);
+  const opened = await historyLength(page);
 
   await switchTo(page, "Shows");
   await switchTo(page, "Films");
 
   await expect(card).toBeFocused();
   await expect.poll(() => scrollY(page)).toBe(scrolled);
+  expect(await historyLength(page)).toBe(opened + 2);
 });
 
 test("returning to Home by its link brings back the card and the row's place it was left at", async ({ page }) => {
@@ -58,29 +68,35 @@ test("returning to Home by its link brings back the card and the row's place it 
   await expect(card).toBeFocused();
   await expect.poll(() => rowOffset(track)).toBe(left);
 });
-test("a tab left by its own link comes back with focus on that link, and no new entry", async ({ page }) => {
+
+test("a tab left by its own link comes back to that link, not to where the viewer moved focus meanwhile", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 500 });
   await page.goto(films);
-  await screenReady(page, "Films");
-  const opened = await page.evaluate(() => window.history.length);
   await page.getByRole("link", { name: /^The Paper Orchard/ }).focus();
 
+  // Pressed, the link takes focus, as a mouse press does in Chrome, and the place Films was left in is saved with it.
   await mainLink(page, "Shows").click();
   await screenReady(page, "Shows");
-  await page.goBack();
+  // Focus moves on before the viewer goes back, so only the saved place can bring it to the link again.
+  await page.getByRole("heading", { level: 1, name: "Shows" }).focus();
+  const opened = await historyLength(page);
 
+  await page.goBack();
   await expect(page).toHaveURL(films);
   await expect(mainLink(page, "Shows")).toBeFocused();
-  expect(await page.evaluate(() => window.history.length)).toBe(opened + 1);
+  expect(await historyLength(page)).toBe(opened);
 });
 
-test("switching back and forth adds one entry a visit, and never more", async ({ page }) => {
-  await page.goto(shows);
-  await screenReady(page, "Shows");
-  const opened = await page.evaluate(() => window.history.length);
+test("a tab's place is still there after a reload, so opening the tab again finds the card and the place left", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 500 });
+  await page.goto(films);
+  const { card, scrolled } = await scrolledToACard(page);
 
-  await switchTo(page, "Home");
   await switchTo(page, "Shows");
-  await switchTo(page, "Home");
+  await page.reload();
+  await screenReady(page, "Shows");
+  await switchTo(page, "Films");
 
-  expect(await page.evaluate(() => window.history.length)).toBe(opened + 3);
+  await expect(card).toBeFocused();
+  await expect.poll(() => scrollY(page)).toBe(scrolled);
 });

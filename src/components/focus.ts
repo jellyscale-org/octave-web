@@ -1,9 +1,12 @@
 import { useLayoutEffect, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router";
+import { keepTabPlace, tabPlace, type TabPlace } from "../data/tabPlaces.ts";
 import { tabOf, type Tab } from "./openedFrom.ts";
 
 interface SavedView {
   focusKey: string | undefined;
+  // Where the focused card sits in its list, so a list that has to load again can reach it.
+  card: number | undefined;
   scrollY: number;
   rowOffsets: Record<string, number>;
 }
@@ -29,22 +32,39 @@ function scrollingRows() {
   return Array.from(document.querySelectorAll<HTMLElement>("[data-scroll-key]"));
 }
 
+function indexOf(focused: Element | null): number | undefined {
+  if (!(focused instanceof HTMLElement)) return undefined;
+  const index = Number(focused.dataset.index);
+  return Number.isInteger(index) && index >= 0 ? index : undefined;
+}
+
 function captureView(): SavedView {
   const focused = document.activeElement;
   return {
     focusKey: focused instanceof HTMLElement ? focused.dataset.focusKey : undefined,
+    card: indexOf(focused),
     scrollY: window.scrollY,
     rowOffsets: Object.fromEntries(scrollingRows().map((row) => [row.dataset.scrollKey ?? "", row.scrollLeft])),
   };
 }
 
-// Switching tabs adds an entry of its own, which carries no view yet, so the place each tab was left in is kept here
-// for the entry that opens it again.
-const leftIn = new Map<Tab, SavedView>();
+// The place a tab was left in, as the page holds it.
+function viewOf(place: TabPlace): SavedView {
+  return { focusKey: place.focusKey ?? undefined, card: place.card ?? undefined, scrollY: place.scrollY, rowOffsets: { ...place.rows } };
+}
+
+// The place as this browser keeps it.
+function placeOf(view: SavedView): TabPlace {
+  return { focusKey: view.focusKey ?? null, card: view.card ?? null, scrollY: view.scrollY, rows: view.rowOffsets };
+}
 
 function tabHere(): Tab | undefined {
   return tabOf(window.location.href);
 }
+
+// The tab whose place is still being put back. Its own saves wait until then, so a page drawn before its titles are in
+// cannot write its short scroll and empty focus over the place it is trying to restore.
+let restoring: Tab | undefined;
 
 // history.state survives a reload. It holds the view's position and nothing else of Octave's.
 function saveView(pageKey: string) {
@@ -54,24 +74,85 @@ function saveView(pageKey: string) {
   const view = captureView();
   window.history.replaceState({ ...state, view }, "");
   const tab = tabHere();
-  if (tab) leftIn.set(tab, view);
+  if (tab && tab !== restoring) keepTabPlace(tab, placeOf(view));
 }
 
 // The card a restored view had focus on, so a list can mount it before focus goes back.
 export function savedFocusKey(): string | undefined {
   const tab = tabHere();
-  return entryState()?.view?.focusKey ?? (tab === undefined ? undefined : leftIn.get(tab)?.focusKey);
+  const place = tab === undefined ? undefined : tabPlace(tab);
+  return entryState()?.view?.focusKey ?? place?.focusKey ?? undefined;
 }
 
-// Puts the rows, the page and focus where the view left them, and says whether the control it had focus on is there.
+// Where that card sits in its list, so a list whose titles are not in yet can load as far as it.
+export function savedCardIndex(): number | undefined {
+  const tab = tabHere();
+  const place = tab === undefined ? undefined : tabPlace(tab);
+  return entryState()?.view?.card ?? place?.card ?? undefined;
+}
+
+function controlFor(focusKey: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(focusKey)}"]`);
+}
+
+// Puts the rows and the page where the view left them, takes focus to the control it had, and says whether that control
+// is drawn yet.
 function restoreView(view: SavedView): boolean {
   for (const row of scrollingRows()) {
     row.scrollTo({ left: view.rowOffsets[row.dataset.scrollKey ?? ""] ?? 0, behavior: "instant" });
   }
   window.scrollTo({ top: view.scrollY, behavior: "instant" });
-  const control = view.focusKey ? document.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(view.focusKey)}"]`) : null;
+  const control = view.focusKey === undefined ? null : controlFor(view.focusKey);
   control?.focus({ preventScroll: true });
-  return control !== null;
+  return view.focusKey === undefined || control !== null;
+}
+
+// A card can be drawn after the page's first commit, as a list comes in: the place is put back when it is, while the
+// page's heading still holds focus. A card that never comes, because the list shrank or failed, leaves the heading with
+// it, so the page still says where the viewer is.
+const waitingForCard = 10_000;
+
+function waitForCard(view: SavedView, heading: HTMLElement | null, done: () => void) {
+  const drawn = () => view.focusKey !== undefined && controlFor(view.focusKey) !== null;
+  // Focus the viewer moved elsewhere is theirs to keep; focus on the page itself, or on nothing, is the place's.
+  const resting = () => document.activeElement === heading || nothingHolds(document.activeElement);
+  let waiting = true;
+  const stop = () => {
+    waiting = false;
+    observer.disconnect();
+    done();
+  };
+  const observer = new MutationObserver(() => {
+    if (!waiting) return;
+    if (!resting()) return stop();
+    if (drawn()) {
+      stop();
+      return void restoreView(view);
+    }
+    // Focus went with the page that failed or waited: the heading says where the viewer is until the card comes.
+    if (heading !== null && document.activeElement !== heading) heading.focus({ preventScroll: true });
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  window.setTimeout(stop, waitingForCard);
+}
+
+// Focus that went with the page it was on, or was never anywhere: the page's own to take back.
+function nothingHolds(focused: Element | null): boolean {
+  return focused === null || focused === document.body || !focused.isConnected;
+}
+
+// The whole of a saved view: its place, its card when the page has drawn it, and the heading until it does.
+function keepPlace(view: SavedView, heading: HTMLElement | null) {
+  const finished = () => {
+    restoring = undefined;
+  };
+  if (view.focusKey === undefined) {
+    restoreView(view);
+    return finished();
+  }
+  if (restoreView(view)) return finished();
+  if (nothingHolds(document.activeElement)) heading?.focus({ preventScroll: true });
+  waitForCard(view, heading, finished);
 }
 
 // A new page opens at its top on its heading; Back, Forward and reload put the viewer where they were.
@@ -86,22 +167,25 @@ export function useFocusOnNavigate(keepClaimedFocus = false) {
   useLayoutEffect(() => {
     const claimed = keepClaimedFocus && document.activeElement !== null && document.activeElement !== document.body;
     const tab = tabHere();
-    const kept = tab === undefined ? undefined : leftIn.get(tab);
+    const place = tab === undefined ? undefined : tabPlace(tab);
+    const kept = place === undefined ? undefined : viewOf(place);
     if (navigationType === "PUSH" && !sameView && !claimed) {
       // Arriving at a tab the viewer left opens it where they left it; any other page opens at its top on its heading.
       if (kept === undefined) {
         window.scrollTo({ top: 0, behavior: "instant" });
         heading.current?.focus({ preventScroll: true });
       } else {
-        queueMicrotask(() => {
-          if (restoreView(kept)) return;
-          heading.current?.focus({ preventScroll: true });
-        });
+        // The place is put back before this tab's own saves may write over it.
+        restoring = tab;
+        queueMicrotask(() => keepPlace(kept, heading.current));
       }
     }
     const saved = entryState()?.view;
     // After this commit: a long list reaches its full height in its own layout effect.
-    if (navigationType === "POP" && saved) queueMicrotask(() => restoreView(saved));
+    if (navigationType === "POP" && saved) {
+      restoring = tab;
+      queueMicrotask(() => keepPlace(saved, heading.current));
+    }
 
     // Capture: a click is saved before its link adds an entry, and a row's scrollend does not bubble.
     const save = () => saveView(key);
