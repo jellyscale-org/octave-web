@@ -9,6 +9,7 @@ import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 import { audioChoice } from "./audioChoices.ts";
 import { CantPlay } from "./CantPlay.tsx";
+import type { Picks } from "./picks.ts";
 import { Player } from "./Player.tsx";
 import { useNextUp, useShowArt } from "./useNextUp.ts";
 import { usePlayback } from "./usePlayback.ts";
@@ -63,9 +64,9 @@ function Starting() {
   );
 }
 
-function Playback({ details, versionId, resumeAt }: { details: Playable; versionId?: string; resumeAt?: number }) {
+function Playback({ details, versionId, resumeAt, picks }: { details: Playable; versionId?: string; resumeAt?: number; picks: Picks }) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
-  const playback = usePlayback({ titleId: details.id, versionId, resumeAt }, video);
+  const playback = usePlayback({ titleId: details.id, versionId, resumeAt, audioTrackId: picks.audioTrackId, subtitleTrackId: picks.subtitleTrackId }, video);
   const { state } = playback;
   const back = backFrom(details);
   const kind = details.kind;
@@ -116,6 +117,7 @@ function Playback({ details, versionId, resumeAt }: { details: Playable; version
         back={back}
         source={state.source}
         audio={audio}
+        subtitlesOff={picks.subtitlesOff}
         next={next && { ...next, to: `/watch/${next.id}` }}
         onVideo={setVideo}
         takeError={playback.takeError}
@@ -126,14 +128,14 @@ function Playback({ details, versionId, resumeAt }: { details: Playable; version
 }
 
 // A film or an episode from the signed-in server. Anything else has nothing to play by itself.
-export function ServerPlayer({ titleId, versionId, resumeAt }: { titleId: string; versionId?: string; resumeAt?: number }) {
+export function ServerPlayer({ titleId, versionId, resumeAt, picks }: { titleId: string; versionId?: string; resumeAt?: number; picks: Picks }) {
   const viewer = useViewer();
   const [attempt, setAttempt] = useState(0);
   const title = useTitle(titleId, viewer.historyOf, attempt);
 
   if (title.status === "loading") return <Starting />;
   if (title.status === "ok" && (title.details.kind === "film" || title.details.kind === "episode")) {
-    return <Playback key={`${title.details.id} ${versionId ?? ""}`} details={title.details} versionId={versionId} resumeAt={resumeAt} />;
+    return <Playback key={`${title.details.id} ${versionId ?? ""}`} details={title.details} versionId={versionId} resumeAt={resumeAt} picks={picks} />;
   }
   const back = { to: `/title/${titleId}`, word: words["action.backToDetails"]() };
   if (title.status === "ok") {

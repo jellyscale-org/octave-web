@@ -1,7 +1,7 @@
 import type { Action, CannotPlay, DeviceStatement, PlayRequest, Playback, PlaybackReport } from "../contract/models.ts";
 import type { SessionAudio } from "./audioChoices.ts";
 import type { CatalogResult } from "../data/catalog.ts";
-import type { ReportResult } from "../data/playbacks.ts";
+import type { ReportResult, PlayPicks } from "../data/playbacks.ts";
 import type { PlayerSource, PlayerStart } from "./engine.ts";
 import { filmTime, knowsFilmStart } from "./filmClock.ts";
 import { readAnswer, reportEvery, sourceOf, startOf } from "./playbackAnswer.ts";
@@ -17,8 +17,8 @@ export interface PlaybackServer {
   statement(cannotPlay: readonly CannotPlay[]): Promise<DeviceStatement>;
   // Whether the link still answers with its file or playlist, asked without any credential.
   linkAnswers(link: string, kind: PlayerSource["kind"]): Promise<boolean>;
-  // Whether the server takes an exact audio track on Play.
-  picksAudio(): Promise<boolean>;
+  // Which exact tracks the server takes on Play.
+  picks(): Promise<PlayPicks>;
 }
 
 export type SessionState =
@@ -34,6 +34,9 @@ export interface PlaybackTarget {
   versionId?: string;
   // Seconds into the film where this person was when Who's watching? came back: it waits there, paused.
   resumeAt?: number;
+  // The tracks the title page's pills chose, for this visit to the player only and never stored.
+  audioTrackId?: string;
+  subtitleTrackId?: string;
 }
 
 export type SessionVideo = Pick<HTMLVideoElement, "currentTime" | "paused" | "readyState" | "addEventListener" | "removeEventListener">;
@@ -116,12 +119,14 @@ export function createSession(
   let quickRestarts = 0;
   // After a refusal saying what the app holds is out of date, Try again lets the server choose the version.
   let outOfDate = false;
-  // The viewer's audio pick: sent with every Play of this visit, restarts included, and never stored.
-  let pick: string | undefined;
+  // The viewer's audio pick: sent with every Play of this visit, restarts included, and never stored. The title page's
+  // picks start it.
+  let pick: string | undefined = target.audioTrackId;
+  let subtitlePick: string | undefined = target.subtitleTrackId;
   let refusedPick: string | undefined;
-  // Asked of identity once a visit; the first Play never waits for it, as it carries no pick.
-  let picksAudio: Promise<boolean> | undefined;
-  let picks = false;
+  // Asked of identity once a visit; the first Play waits for it only when it carries a pick.
+  let askedPicks: Promise<PlayPicks> | undefined;
+  let takes: PlayPicks = { audio: false, subtitles: false };
   let shown: { source: PlayerSource; audio: SessionAudio } | undefined;
 
   const set = (state: SessionState) => {
@@ -220,27 +225,28 @@ export function createSession(
     ticker = setInterval(tick, tickMs);
   }
 
-  function askPicks(): Promise<boolean> {
-    picksAudio ??= server.picksAudio().then((answer) => {
-      picks = answer;
+  function askPicks(): Promise<PlayPicks> {
+    askedPicks ??= server.picks().then((answer) => {
+      takes = answer;
       showPlaying();
       return answer;
     });
-    return picksAudio;
+    return askedPicks;
   }
 
-  function ask(device: DeviceStatement, fromMs: number | undefined, audioTrackId: string | undefined) {
+  function ask(device: DeviceStatement, fromMs: number | undefined, audioTrackId: string | undefined, subtitleTrackId: string | undefined) {
     return server.start({
       titleId: target.titleId,
       device,
       ...(versionId === undefined ? {} : { versionId }),
       ...(fromMs === undefined ? {} : { startMs: fromMs }),
       ...(audioTrackId === undefined ? {} : { audioTrackId }),
+      ...(subtitleTrackId === undefined ? {} : { subtitleTrackId }),
     });
   }
 
   function showPlaying() {
-    if (shown && playing) set({ status: "playing", source: shown.source, audio: { ...shown.audio, picks, refusedId: refusedPick } });
+    if (shown && playing) set({ status: "playing", source: shown.source, audio: { ...shown.audio, picks: takes.audio, refusedId: refusedPick } });
   }
 
   function play(playback: Playback, kind: PlayerSource["kind"], link: string, start: PlayerStart, device: DeviceStatement) {
@@ -251,7 +257,7 @@ export function createSession(
     versionId = playback.versionId;
     positionMs = playback.startMs;
     const plays = (device.audio ?? []).map((sound) => sound.codec);
-    const audio = { versionId: playback.versionId, tracks: playback.audio, how: playback.how, plays, picks };
+    const audio = { versionId: playback.versionId, tracks: playback.audio, how: playback.how, plays, picks: takes.audio };
     shown = { source: sourceOf(playback, kind, link, start), audio };
     set({ status: "playing", source: shown.source, audio: { ...audio, refusedId: refusedPick } });
     startReports();
@@ -260,21 +266,25 @@ export function createSession(
   async function begin(fromMs: number | undefined, paused: boolean) {
     generation += 1;
     const asked = generation;
-    void askPicks();
+    const mayPick = askPicks();
     const device = await server.statement(cannotPlay);
     if (asked !== generation) return;
-    // A pick is kept only where the server takes one.
-    const audioTrackId = pick;
-    const answer = await ask(device, fromMs, audioTrackId);
+    // A pick is kept only where the server takes one, so a Play that carries one waits for identity's answer.
+    const takesPicks = pick !== undefined || subtitlePick !== undefined ? await mayPick : undefined;
+    if (asked !== generation) return;
+    const audioTrackId = takesPicks?.audio ? pick : undefined;
+    const subtitleTrackId = takesPicks?.subtitles ? subtitlePick : undefined;
+    const answer = await ask(device, fromMs, audioTrackId, subtitleTrackId);
     if (asked !== generation) {
       if (answer.kind === "ok") void server.end(answer.value.id);
       return;
     }
     // A pick the server refuses as unavailable on a restart: the film plays again with the server's own choice, and the
     // picked row says so. Any other failure keeps the pick, for Try again.
-    if (unavailable(answer) && audioTrackId !== undefined) {
+    if (unavailable(answer) && (audioTrackId !== undefined || subtitleTrackId !== undefined)) {
+      if (audioTrackId !== undefined) refusedPick = audioTrackId;
       pick = undefined;
-      refusedPick = audioTrackId;
+      subtitlePick = undefined;
       return begin(fromMs, paused);
     }
     if (answer.kind === "refused") return set({ status: "refused", reason: answer.reason, action: answer.action });
@@ -299,8 +309,8 @@ export function createSession(
     const asked = generation;
     const paused = video?.paused ?? false;
     const [device, takesPick] = await Promise.all([server.statement(cannotPlay), askPicks()]);
-    if (asked !== generation || !takesPick) return;
-    const answer = await ask(device, position(), trackId);
+    if (asked !== generation || !takesPick.audio) return;
+    const answer = await ask(device, position(), trackId, takesPick.subtitles ? subtitlePick : undefined);
     if (asked !== generation || playback !== current) {
       if (answer.kind === "ok") void server.end(answer.value.id);
       return;
@@ -421,6 +431,7 @@ export function createSession(
       if (outOfDate) {
         versionId = undefined;
         pick = undefined;
+        subtitlePick = undefined;
       }
       restart(paused);
     },

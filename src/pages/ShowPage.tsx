@@ -25,11 +25,12 @@ import { words } from "../words.ts";
 import { allHaveStills, EpisodeCard, EpisodeRow } from "../components/EpisodeCard.tsx";
 import { PlayButton } from "../components/PlayButton.tsx";
 import { ListProblem } from "../components/ListStates.tsx";
-import { chosenSubtitle, chosenTrack, TrackChoicesWaiting, TrackRows, useDisplayShowsHdr } from "../components/TrackChoices.tsx";
+import { chosenSubtitle, chosenTrack, subtitlesOff, TrackChoicesWaiting, TrackRows, useDisplayShowsHdr } from "../components/TrackChoices.tsx";
 import { TitleMore } from "../components/TitleMore.tsx";
 import { Seasons, seasonsAsTabs, seasonTabId } from "../components/Seasons.tsx";
 import { CardChoice, TitleCard } from "../components/TitleCard.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
+import type { Picks } from "../player/picks.ts";
 
 interface ShowPageProps {
   details: ShowDetails;
@@ -158,12 +159,18 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
     if (event.currentTarget.matches(":focus-visible")) event.currentTarget.closest("li")?.scrollIntoView({ block: "nearest" });
   }
 
-  // A sample plays its own episode; a server plays the episode itself, by its id, with the version chosen here.
+  // A sample plays its own episode; a server plays the episode itself, by its id, with the version chosen here and the
+  // tracks the viewer chose in the pills beside Play.
   function playFirst() {
     if (!toPlay) return;
     if (!sample) {
       const search = chosenVersion ? `?${new URLSearchParams({ version: chosenVersion })}` : "";
-      return navigate(`/watch/${toPlay.episode.id}${search}`);
+      const picks: Picks = {
+        ...(chosenAudio === undefined ? {} : { audioTrackId: chosenAudio }),
+        ...(chosenSubtitles === undefined || chosenSubtitles === subtitlesOff ? {} : { subtitleTrackId: chosenSubtitles }),
+        ...(chosenSubtitles === subtitlesOff ? { subtitlesOff: true } : {}),
+      };
+      return navigate(`/watch/${toPlay.episode.id}${search}`, { state: picks });
     }
     if (!playAt) return;
     const search = new URLSearchParams({ season: String(playAt.season.number ?? "specials"), episode: String(playAt.episode.number) });
