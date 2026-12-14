@@ -1,0 +1,62 @@
+// The system's own media controls, as the player uses them: Media Session says what plays and does what the
+// player's own controls do. The API is checked against the Media Session specification
+// (https://w3c.github.io/mediasession/) and MDN's MediaSession pages.
+
+// The parts of the browser's Media Session this app touches.
+export type MediaSessionControls = Pick<MediaSession, "metadata" | "setActionHandler" | "setPositionState">;
+
+// What each of the system's controls does, in the player's own terms.
+export interface MediaSessionActions {
+  play(): void;
+  pause(): void;
+  // One skip step back (-1) or forward (1), as long as the viewer set it.
+  skip(direction: 1 | -1): void;
+  // To an absolute place in the film, in seconds.
+  seek(time: number): void;
+  // Only where an episode follows this one.
+  next?: () => void;
+}
+
+// What the controls say: the film's name, or a show's with the episode line under it.
+export function setMediaSessionMetadata(session: MediaSessionControls, title: string, episode: string | undefined): void {
+  session.metadata = new MediaMetadata(episode === undefined ? { title } : { title, artist: episode });
+}
+
+// The controls the browser accepted; a browser that offers no such control throws, and the rest stay.
+export function setMediaSessionActions(session: MediaSessionControls, actions: MediaSessionActions): MediaSessionAction[] {
+  const handlers: Partial<Record<MediaSessionAction, MediaSessionActionHandler>> = {
+    play: () => actions.play(),
+    pause: () => actions.pause(),
+    seekbackward: () => actions.skip(-1),
+    seekforward: () => actions.skip(1),
+    // The system sends where to go; one with no time says nothing.
+    seekto: (details) => {
+      if (details.seekTime !== undefined) actions.seek(details.seekTime);
+    },
+  };
+  if (actions.next !== undefined) handlers.nexttrack = () => actions.next?.();
+  const accepted: MediaSessionAction[] = [];
+  for (const action of Object.keys(handlers) as MediaSessionAction[]) {
+    const handler = handlers[action];
+    if (handler === undefined) continue;
+    try {
+      session.setActionHandler(action, handler);
+      accepted.push(action);
+    } catch {
+      // This browser knows no such control: the others still work.
+    }
+  }
+  return accepted;
+}
+
+export function clearMediaSessionActions(session: MediaSessionControls, actions: readonly MediaSessionAction[]): void {
+  actions.forEach((action) => session.setActionHandler(action, null));
+}
+
+// The specification throws where the duration is unknown or negative, or the place lies outside it, so an answer
+// it would refuse clears the position instead.
+export function setMediaSessionPosition(session: MediaSessionControls, position: number, duration: number, playbackRate: number): void {
+  const inside = Number.isFinite(position) && position >= 0 && position <= duration;
+  if (!(duration > 0) || !inside) return session.setPositionState();
+  session.setPositionState({ duration, playbackRate, position });
+}
