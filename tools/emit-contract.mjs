@@ -20,7 +20,7 @@ const supportedKeywords = {
   array: ["type", "items", "example", "description"],
   string: ["type", "const", "enum", "example", "pattern", "format", "description"],
   boolean: ["type", "example", "description"],
-  integer: ["type", "example", "minimum", "description"],
+  integer: ["type", "example", "minimum", "format", "description"],
   number: ["type", "example", "description"],
 };
 

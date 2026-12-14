@@ -475,6 +475,8 @@ titleDetails.set("film-rooms", film("film-rooms", "12 Rooms", 2004, [
     track("rooms-en", "audio", "eng", { default: true, codec: "aac" }),
     track("rooms-fr", "audio", "fre", { codec: "opus" }),
     track("rooms-commentary", "audio", "eng", { channels: 2, commentary: true }),
+    track("rooms-dts", "audio", "deu", { channels: 8, codec: "dts", profile: "DTS-HD MA" }),
+    track("rooms-atmos", "audio", "spa", { channels: 8, codec: "truehd", profile: "Dolby TrueHD + Dolby Atmos", atmos: true }),
     track("rooms-en-sub", "subtitle", "eng"),
     track("rooms-sdh", "subtitle", "eng", { hearingImpaired: true }),
     track("rooms-forced", "subtitle", "fre", { forced: true }),

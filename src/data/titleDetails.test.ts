@@ -51,7 +51,7 @@ test("the contract's film plays its one ready version, named by its picture, and
   assert.deepEqual(versionNames(ready, true), ["4K HDR10"]);
   assert.equal(lengthMinutes(ready[0]), 95);
   assert.deepEqual(notReadyVersions(film.versions).map(versionProblem), ["Couldn’t be read. It will be tried again."]);
-  assert.deepEqual(namedTracks(ready[0], "audio").map((named) => named.name), ["English 5.1"]);
+  assert.deepEqual(namedTracks(ready[0], "audio").map((named) => named.name), ["\u2068English Atmos\u2069", "\u2068English Master Audio\u2069", "English stereo", "English 5.1"]);
   assert.deepEqual(namedTracks(ready[0], "subtitle").map((named) => named.name), ["English, for the deaf or hard of hearing"]);
 });
 

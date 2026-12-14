@@ -93,7 +93,7 @@ test("a sound chosen in the title page's Audio pill goes with the Play it starts
   await showTheBand(page);
   await page.getByRole("button", { name: words["action.subtitlesAndAudio"](), exact: true }).click();
   await expect(audioRow(page, "French 5.1")).toHaveAttribute("aria-checked", "true");
-  await expect(audioRow(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "false");
+  await expect(audioRow(page, "English 5.1, AAC, original")).toHaveAttribute("aria-checked", "false");
 });
 
 test("a subtitle chosen in the title page's Subtitles pill goes with the Play it starts", async ({ page }) => {
@@ -120,7 +120,7 @@ test("a title page's pick the server refuses keeps the film playing, its row say
   await showTheBand(page);
   await page.getByRole("button", { name: words["action.subtitlesAndAudio"](), exact: true }).click();
   await expect(audioRow(page, "French 5.1")).toHaveAccessibleDescription(words["tracks.unavailable"]());
-  await expect(audioRow(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "true");
+  await expect(audioRow(page, "English 5.1, AAC, original")).toHaveAttribute("aria-checked", "true");
 });
 
 test("a reload of the player keeps the pick, and the next Play from the title page starts with none", async ({ page }) => {
