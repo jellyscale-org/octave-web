@@ -66,6 +66,7 @@ jobs:
       - name: Add the Chrome and Edge channels and ffmpeg
         run: |
           pnpm exec playwright install chrome msedge
+          apt-get update
           apt-get install -y --no-install-recommends ffmpeg
       # pnpm appends these to the last command of the e2e script, `playwright test`.
       - name: Run the suite
