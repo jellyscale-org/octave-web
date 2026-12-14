@@ -9,17 +9,17 @@
   "packageManager": "pnpm@12.23.0+sha512.02da94ffaf133f46074322afe552f90d40b5f71ae259aefbccdacc5085b1d617e98d65e0131f5748b9b67445978ee5055d7d59a473f1eef0d504854fefcd5975",
   "scripts": {
     "dev": "vite",
-    "build": "pnpm compat && vite build",
+    "build": "\"$npm_execpath\" run compat && vite build",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings 0 && node tools/spelling.mjs && node tools/spacing.mjs",
     "compat": "eslint src --max-warnings 0",
     "generate": "node tools/generate.mjs",
     "typecheck": "tsc",
     "test": "node --test 'src/**/*.test.ts'",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
+    "check": "\"$npm_execpath\" run typecheck && \"$npm_execpath\" run lint && \"$npm_execpath\" run test && \"$npm_execpath\" run build",
     "films": "node e2e/films/make.ts",
-    "e2e": "pnpm films && vite build --outDir dist-release && VITE_SAMPLE_DATA=true pnpm build && vite build --config e2e/probe/vite.config.ts && playwright test",
-    "budgets": "pnpm films && VITE_SAMPLE_DATA=true pnpm build && node budgets/size.ts && playwright test --config budgets/playwright.config.ts"
+    "e2e": "\"$npm_execpath\" run films && vite build --outDir dist-release && VITE_SAMPLE_DATA=true \"$npm_execpath\" run build && vite build --config e2e/probe/vite.config.ts && playwright test",
+    "budgets": "\"$npm_execpath\" run films && VITE_SAMPLE_DATA=true \"$npm_execpath\" run build && node budgets/size.ts && playwright test --config budgets/playwright.config.ts"
   },
   "dependencies": {
     "hls.js": "1.7.5",
