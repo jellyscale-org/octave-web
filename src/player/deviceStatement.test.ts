@@ -67,14 +67,25 @@ test("a browser that plays QuickTime lists mov, whether it says maybe or probabl
   assert.deepEqual(await containersFor({ "video/quicktime": "probably" }), ["mov"]);
 });
 
-// A 4K picture at 60 fps, the largest the statement asks about.
+// The largest picture the statement asks about, and the sizes the smooth rule splits at.
 const uhdAtSixty: MediaDecodingConfiguration = {
   type: "file",
   video: { contentType: 'video/mp4; codecs="avc1.640034"', width: 3840, height: 2160, bitrate: 40_000_000, framerate: 60 },
 };
+const fullHdAtSixty: MediaDecodingConfiguration = {
+  type: "file",
+  video: { contentType: 'video/mp4; codecs="avc1.640034"', width: 1920, height: 1080, bitrate: 20_000_000, framerate: 60 },
+};
+const hdAtSixty: MediaDecodingConfiguration = {
+  type: "file",
+  video: { contentType: 'video/mp4; codecs="avc1.640034"', width: 1280, height: 720, bitrate: 8_000_000, framerate: 60 },
+};
+
+// The answer a browser gives, with `smooth` optional so an engine that leaves it out can be tested.
+type DecodingAnswer = Pick<MediaCapabilitiesDecodingInfo, "supported" | "powerEfficient" | "keySystemAccess"> & { smooth?: boolean };
 
 // Runs as a browser whose decodingInfo answers as given, then puts the real one back.
-async function withDecodingInfo(answer: MediaCapabilitiesDecodingInfo, run: () => Promise<void>): Promise<void> {
+async function withDecodingInfo(answer: DecodingAnswer, run: () => Promise<void>): Promise<void> {
   Object.defineProperty(globalThis.navigator, "mediaCapabilities", {
     configurable: true,
     value: { decodingInfo: () => Promise.resolve(answer) },
@@ -96,6 +107,27 @@ test("a 4K 60 fps picture the browser decodes but would drop frames in is not st
 
 test("a 4K 60 fps picture the browser decodes smoothly is stated as one it plays", async () => {
   await withDecodingInfo({ ...decodingInfo, supported: true, smooth: true }, async () => {
+    assert.equal(await browserDecodes(uhdAtSixty), true);
+  });
+});
+
+// Chrome can call a 1080p or smaller picture not smooth while it plays it with almost no dropped frames.
+const withoutSmooth = { ...decodingInfo, supported: true, smooth: false };
+
+test("a 1080p 60 fps picture the browser decodes but doesn't call smooth is stated at the boundary", async () => {
+  await withDecodingInfo(withoutSmooth, async () => {
+    assert.equal(await browserDecodes(fullHdAtSixty), true);
+  });
+});
+
+test("a 720p 60 fps picture the browser decodes but doesn't call smooth is stated", async () => {
+  await withDecodingInfo(withoutSmooth, async () => {
+    assert.equal(await browserDecodes(hdAtSixty), true);
+  });
+});
+
+test("a 4K picture with no smooth field is stated, as the missing answer is not a refusal", async () => {
+  await withDecodingInfo({ ...decodingInfo, supported: true }, async () => {
     assert.equal(await browserDecodes(uhdAtSixty), true);
   });
 });

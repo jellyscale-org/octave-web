@@ -65,10 +65,15 @@ const channelCounts = [8, 6, 2];
 
 type Decodes = (configuration: MediaDecodingConfiguration) => Promise<boolean>;
 
-// A browser that can decode a configuration at all is not enough: it is stated only where it also plays it
-// without dropping frames, which is what the sizes and frame rates below ask it about.
+// Chrome can report a picture that plays with almost no dropped frames as not smooth (video-dev/hls.js issue
+// 7917), and a needless conversion costs a server short of capacity. So only a picture larger than 1920×1080 has
+// to be smooth as well as supported; at 1080p and below, decoding at all decides, as it did before. A browser
+// that leaves `smooth` out counts as smooth.
 export function browserDecodes(configuration: MediaDecodingConfiguration): Promise<boolean> {
-  return navigator.mediaCapabilities.decodingInfo(configuration).then((info) => info.supported && info.smooth, () => false);
+  return navigator.mediaCapabilities.decodingInfo(configuration).then((info) => {
+    const larger = configuration.video !== undefined && (configuration.video.width > 1920 || configuration.video.height > 1080);
+    return info.supported && (!larger || (info.smooth ?? true));
+  }, () => false);
 }
 
 async function firstThat<T>(candidates: readonly T[], test: (candidate: T) => Promise<boolean>): Promise<T | undefined> {
