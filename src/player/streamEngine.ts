@@ -31,8 +31,6 @@ function asSubtitleTracks(playlists: readonly MediaPlaylist[]) {
 
 // The media element's code for a picture or sound it can't decode.
 const decodeError = 3;
-// How soon after hls.js tried a decode error again another one counts as the browser being unable to decode it.
-const recoverEveryMs = 5_000;
 
 // hls.js's errors that mean the browser can't decode what the stream carries. Any other fatal error, a corrupt
 // segment or a full buffer among them, is no reason to name the version.
@@ -196,14 +194,14 @@ export function startStream(
     if (!cannotDecode.has(data.details)) return fail();
     fail(video.error?.code ?? decodeError);
   });
-  // hls.js only notes the element's own error, so it is taken here. A decode error is tried once more from where the
-  // film is, as hls.js's own recovery sample does; another within 5 s of that fails with its code.
-  let recoveredAt = -Infinity;
+  // hls.js only notes the element's own error, so it is taken here. A playback's first decode error is tried once more
+  // from where the film is, as hls.js's own recovery sample does; any later one fails with its code, so the version
+  // is named for this browser.
+  let recovered = false;
   const onError = () => {
     const code = video.error?.code;
-    const now = performance.now();
-    if (destroyed || code !== decodeError || now - recoveredAt < recoverEveryMs) return fail(code);
-    recoveredAt = now;
+    if (destroyed || code !== decodeError || recovered) return fail(code);
+    recovered = true;
     hls.recoverMediaError();
   };
   // The film's clock is known once the first picture is in, after hls.js has moved to where it starts.
