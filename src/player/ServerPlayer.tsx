@@ -118,6 +118,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
         source={state.source}
         audio={audio}
         subtitlesOff={picks.subtitlesOff}
+        refusedSubtitle={state.subtitles.refusedId !== undefined}
         next={next && { ...next, to: `/watch/${next.id}` }}
         onVideo={setVideo}
         takeError={playback.takeError}

@@ -95,10 +95,13 @@ function notLoadedNote(tracks: Tracks): string | undefined {
   return words["tracks.notLoadedKeep"]({ choice: failed.choice, current });
 }
 
-export function TracksMenu({ tracks, audio, onSubtitles, onAudio, onClose }: {
+export function TracksMenu({ tracks, audio, refusedSubtitle, onSubtitles, onAudio, onClose }: {
   tracks: Tracks;
   // The server's tracks, where it takes a pick, in place of the stream's own.
   audio: AudioChoice | undefined;
+  // The server refused the title page's subtitle pick. Its row would be the stream's, which carries no server id, so
+  // the menu's one status says it instead.
+  refusedSubtitle?: boolean;
   onSubtitles: (id: string | undefined) => void;
   onAudio: (id: string) => void;
   onClose: () => void;
@@ -116,7 +119,7 @@ export function TracksMenu({ tracks, audio, onSubtitles, onAudio, onClose }: {
     const fullHeight = window.matchMedia(fullHeightQuery).matches;
     return fullHeight && marked ? "[role=menuitemradio][aria-checked=true]" : "[role=menuitemradio]";
   });
-  const note = notLoadedNote(tracks);
+  const note = notLoadedNote(tracks) ?? (refusedSubtitle ? words["tracks.unavailable"]() : undefined);
   // Said after a choice, which has the focus: it stays in view.
   useLayoutEffect(() => clearOfNote(document.activeElement), [note]);
   return (

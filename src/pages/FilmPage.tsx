@@ -40,6 +40,13 @@ export function FilmPage({ details, sample, waited = false }: FilmPageProps) {
   const subtitles = namedTracks(version, "subtitle");
   const facts = factLine({ kind: "film", genre: sample?.genre, year: details.year, extent: minutes === undefined ? undefined : durationWord(minutes) });
 
+  // A pick belongs to the tracks of the version that listed it, so another version starts with none of them.
+  function chooseVersion(id: string) {
+    setChosenVersion(id);
+    setChosenAudio(undefined);
+    setChosenSubtitles(undefined);
+  }
+
   // A sample plays its own film. A server's plays the version chosen here, or the one the server chooses for this device.
   const watch = sample ? `/watch/${sample.id}` : `/watch/${details.id}${chosenVersion ? `?${new URLSearchParams({ version: chosenVersion })}` : ""}`;
   // Only what the viewer chose here is a pick, for this Play alone: the default the pills show is no choice of theirs.
@@ -77,7 +84,7 @@ export function FilmPage({ details, sample, waited = false }: FilmPageProps) {
     <TitleMore
       name={details.name}
       versions={ready.map((item, index) => ({ id: item.id, label: names[index] ?? "", selected: item === version }))}
-      onPick={setChosenVersion}
+      onPick={chooseVersion}
     />
   );
 

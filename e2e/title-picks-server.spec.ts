@@ -13,6 +13,7 @@ const rooms = "film-rooms";
 const titleRooms = `${fakeServerAddress}#/title/${rooms}`;
 
 interface PlayBody {
+  titleId?: string;
   versionId?: string;
   startMs?: number;
   audioTrackId?: string;
@@ -52,6 +53,31 @@ async function playFromTitle(page: Page): Promise<PlayBody> {
   const asked = page.waitForRequest(isPlay);
   await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
   return (await asked).postDataJSON() as PlayBody;
+}
+
+// More's Version row, then the version to play.
+async function chooseVersion(page: Page, name: string) {
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Version / }).click();
+  await page.getByRole("menuitemradio", { name, exact: true }).click();
+}
+
+async function openTracks(page: Page) {
+  await showTheBand(page);
+  await page.getByRole("button", { name: words["action.subtitlesAndAudio"](), exact: true }).click();
+}
+
+// The only subtitle the converted stream carries, marked as its default.
+const streamedSubtitle = "English";
+
+// The converted stream's subtitle rendition, so a stream the player starts offers a subtitle it would turn on.
+const streamedSubtitles = [
+  { name: "fake-film", value: "converted" },
+  { name: "fake-subs", value: "default" },
+];
+
+async function cookies(page: Page, pairs: readonly { name: string; value: string }[]) {
+  await page.context().addCookies(pairs.map((pair) => ({ ...pair, url: fakeServerAddress })));
 }
 
 test("a sound chosen in the title page's Audio pill goes with the Play it starts, and the player marks it", async ({ page }) => {
@@ -138,4 +164,110 @@ test("an Off chosen in the title page's Subtitles pill starts the film with subt
   await page.getByRole("button", { name: words["action.subtitlesAndAudio"](), exact: true }).click();
   await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
   await expect(subtitleRow(page, "English")).toHaveAttribute("aria-checked", "false");
+});
+
+test("a version chosen after a pick starts the Play with no pick, since the new version's tracks are its own", async ({ page }) => {
+  await seedSignIn(page, page.request);
+  await page.goto(titleRooms);
+  await pick(page, "Audio English 5.1", "French 5.1");
+  await chooseVersion(page, "1080p");
+  // The 1080p version has one sound and no subtitle to choose, so the pills are words rather than menus.
+  await expect(page.getByText("Audio English 5.1", { exact: true })).toBeVisible();
+  await expect(page.locator(".card-choices")).toContainText(words["details.noSubtitlesInFile"]());
+
+  const body = await playFromTitle(page);
+  expect(body.versionId).toBe("rooms-1080");
+  expect(body.audioTrackId).toBeUndefined();
+});
+
+test("a refused subtitle pick from a pill says so in the subtitles and audio menu, and the film plays on", async ({ page }) => {
+  await cookies(page, [...streamedSubtitles, { name: "fake-pick", value: "refused" }]);
+  const bodies = playBodies(page);
+  await seedSignIn(page, page.request);
+  await page.goto(titleRooms);
+  await pick(page, "Subtitles Off", "English, for the deaf or hard of hearing");
+  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+  await filmOpened(page);
+  await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(0.5);
+  expect(bodies.map((body) => body.subtitleTrackId)).toEqual(["rooms-sdh", undefined]);
+
+  await openTracks(page);
+  await expect(page.locator(".player-tracks__note")).toHaveText(words["tracks.unavailable"]());
+});
+
+test("an Off chosen on the title page still holds after another sound starts a new stream", async ({ page }) => {
+  await cookies(page, streamedSubtitles);
+  await seedSignIn(page, page.request);
+  await page.goto(titleRooms);
+  await pick(page, "Subtitles Off", "English");
+  await pick(page, "Subtitles English", words["tracks.off"]());
+  await playFromTitle(page);
+  await filmOpened(page);
+  await openTracks(page);
+  await expect(subtitleRow(page, streamedSubtitle)).toHaveAttribute("aria-checked", "false");
+
+  // Another sound plays a stream of its own, whose subtitle the manifest marks as its default.
+  await audioRow(page, "French 5.1").click();
+  await expect(subtitleRow(page, streamedSubtitle)).toBeVisible();
+  await expect(subtitleRow(page, streamedSubtitle)).toHaveAttribute("aria-checked", "false");
+  await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
+
+  // The viewer's own choice wins over the title page's Off, from then on.
+  await subtitleRow(page, streamedSubtitle).click();
+  await expect(subtitleRow(page, streamedSubtitle)).toHaveAttribute("aria-checked", "true");
+});
+
+test("the next episode starts with none of the picks the one before carried", async ({ page }) => {
+  const bodies = playBodies(page);
+  await seedSignIn(page, page.request);
+  // An episode's entry as the show's Play writes it, carrying a pick of its own.
+  await page.goto(`${fakeServerAddress}#/watch/harbour-1-2`);
+  await expect.poll(() => bodies.length).toBe(1);
+  await page.evaluate(() => {
+    window.history.replaceState({ ...window.history.state, usr: { audioTrackId: "plain-audio" } }, "");
+  });
+  await page.reload();
+  await expect.poll(() => bodies.length).toBe(2);
+  expect(bodies[1]?.audioTrackId).toBe("plain-audio");
+
+  await filmOpened(page);
+  await showTheBand(page);
+  // The episode that follows is known once the bar offers it.
+  await expect(page.getByRole("button", { name: words["action.nextEpisode"](), exact: true })).toBeVisible();
+  const after = page.waitForRequest((request) => isPlay(request) && (request.postDataJSON() as PlayBody).titleId === "harbour-1-4");
+  await page.keyboard.press("Shift+N");
+  expect(((await after).postDataJSON() as PlayBody).audioTrackId).toBeUndefined();
+});
+
+test("a player address opened on its own carries no pick from another visit", async ({ page, context }) => {
+  await seedSignIn(page, page.request);
+  await page.goto(titleRooms);
+  await pick(page, "Audio English 5.1", "French 5.1");
+  expect((await playFromTitle(page)).audioTrackId).toBe("rooms-fr");
+
+  // A copied address, or one typed into a fresh tab: the same screen, without what the title page handed the player.
+  const copied = await context.newPage();
+  const bodies = playBodies(copied);
+  await copied.goto(`${fakeServerAddress}#/watch/${rooms}`);
+  await expect.poll(() => bodies.length).toBe(1);
+  expect(bodies[0]?.audioTrackId).toBeUndefined();
+  expect(bodies[0]?.subtitleTrackId).toBeUndefined();
+  await copied.close();
+});
+
+test("Back leaves the player and Forward opens the title page rather than playing the film again", async ({ page }) => {
+  await seedSignIn(page, page.request);
+  await page.goto(titleRooms);
+  await pick(page, "Audio English 5.1", "French 5.1");
+  expect((await playFromTitle(page)).audioTrackId).toBe("rooms-fr");
+  await filmOpened(page);
+
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1, name: "12 Rooms" })).toBeVisible();
+  // Forward onto a player that is no longer live opens its title's page ready to play, and starts nothing.
+  const bodies = playBodies(page);
+  await page.goForward();
+  await expect(page).toHaveURL(/\/title\/film-rooms$/);
+  await expect(page.getByRole("button", { name: /^12 Rooms, Play, Ends at / })).toBeVisible();
+  expect(bodies).toHaveLength(0);
 });

@@ -42,6 +42,8 @@ export interface PlayerProps {
   // The viewer chose Off in the title page's Subtitles pill: the film starts with subtitles off, whatever the stream
   // offers. A choice made in the menu after it stands.
   subtitlesOff?: boolean;
+  // The server refused the subtitle the title page picked, and plays its own instead.
+  refusedSubtitle?: boolean;
   // The episode that follows this one, and where playing it goes; episodes only.
   next?: NextUp & { to: string };
   // The page's own address, so a page that starts by itself is told apart from one the viewer opened.
@@ -55,9 +57,9 @@ export interface PlayerProps {
 }
 
 // C turns subtitles off, a subtitle on its way included, or turns on the one that last played.
-function toggleSubtitles(engine: EngineHandle, lastPlayed: string | undefined) {
-  if (engine.tracks.subtitleId !== undefined || engine.tracks.pendingSubtitleId !== undefined) return engine.chooseSubtitles(undefined);
-  engine.chooseSubtitles(lastPlayed ?? engine.tracks.subtitles[0]?.id);
+function toggleSubtitles(engine: EngineHandle, choose: (id: string | undefined) => void, lastPlayed: string | undefined) {
+  if (engine.tracks.subtitleId !== undefined || engine.tracks.pendingSubtitleId !== undefined) return choose(undefined);
+  choose(lastPlayed ?? engine.tracks.subtitles[0]?.id);
 }
 
 function perform(action: PlayerAction, controls: Controls) {
@@ -122,7 +124,7 @@ function stepOf(opening: OpeningPhase): "waiting" | Opening["name"] | undefined 
   return opening.name;
 }
 
-export function Player({ title, episode, artwork, kind, back, source, audio, subtitlesOff, next, id, onVideo, takeError, onRetry }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, audio, subtitlesOff, refusedSubtitle, next, id, onVideo, takeError, onRetry }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -155,14 +157,21 @@ export function Player({ title, episode, artwork, kind, back, source, audio, sub
   const state = { ...shown, duration: filmLength(shown.duration, source) };
   const controls = useControls(video, container, skipStep, state.duration);
   const engine = useEngine(video, source, takeError);
-  // A title page's Off is applied once, as the stream's own subtitle tracks arrive.
-  const offApplied = useRef(false);
+  // The viewer's own subtitle choice, which ends a title page's Off for this visit.
+  const choseSubtitles = useRef(false);
+  const chooseSubtitles = (id: string | undefined) => {
+    choseSubtitles.current = true;
+    engine.chooseSubtitles(id);
+  };
+  // A title page's Off holds for every source this visit plays until the viewer chooses a subtitle: each new source may
+  // carry a subtitle its stream marks as the default.
+  const offAppliedTo = useRef<string>(undefined);
   const subtitleTracks = engine.tracks.subtitles.length;
   useEffect(() => {
-    if (!subtitlesOff || offApplied.current || subtitleTracks === 0) return;
-    offApplied.current = true;
+    if (!subtitlesOff || choseSubtitles.current || subtitleTracks === 0 || offAppliedTo.current === source.link) return;
+    offAppliedTo.current = source.link;
     engine.chooseSubtitles(undefined);
-  }, [subtitlesOff, subtitleTracks, engine]);
+  }, [subtitlesOff, subtitleTracks, engine, source.link]);
   const opening = useOpening(video, engine.started, () => {
     // A page the countdown or Next episode took the viewer to gives the keyboard to its transport once it has opened.
     if (!arriving.current) return;
@@ -296,13 +305,13 @@ export function Player({ title, episode, artwork, kind, back, source, audio, sub
         shortcutOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         return setShortcuts(true);
       }
-      if (action === "subtitles") return toggleSubtitles(engine, lastSubtitle.current);
+      if (action === "subtitles") return toggleSubtitles(engine, chooseSubtitles, lastSubtitle.current);
       if (action === "nextEpisode") return playNext();
       perform(action, controls);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [shortcuts, asking, counting, singleKeys, engine, band, controls, menu, container, playNext]);
+  }, [shortcuts, asking, counting, singleKeys, engine, band, controls, menu, container, playNext, chooseSubtitles]);
 
   return (
     <div
@@ -364,12 +373,13 @@ export function Player({ title, episode, artwork, kind, back, source, audio, sub
             controls={controls}
             tracks={engine.tracks}
             audio={audio}
+            refusedSubtitle={refusedSubtitle}
             facts={engine.facts}
             asItIs={source.asItIs}
             how={source.how}
             menu={menu}
             onMenu={setMenu}
-            onSubtitles={engine.chooseSubtitles}
+            onSubtitles={chooseSubtitles}
             onAudio={engine.chooseAudio}
             onNext={next ? playNext : undefined}
             singleKeys={singleKeys}

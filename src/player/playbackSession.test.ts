@@ -774,6 +774,11 @@ function playingAudio(states: readonly SessionState[]) {
   return playingAudioAt(states, -1);
 }
 
+function refusedSubtitles(states: readonly SessionState[]) {
+  const state = states.at(-1);
+  return state?.status === "playing" ? state.subtitles.refusedId : undefined;
+}
+
 test("an audio pick plays beside the playback it replaces, from where the film is, which ends only once the pick plays", withTimers(async () => {
   const { server, started, ended } = fakeServer();
   const states: SessionState[] = [];
@@ -911,6 +916,8 @@ test("a title page's pick the server refuses leaves the film playing with the se
   assert.equal(started[1]?.subtitleTrackId, undefined);
   assert.equal(states.at(-1)?.status, "playing");
   assert.equal(playingAudio(states)?.refusedId, "french");
+  // A refused subtitle pick says so too, though the player's subtitle rows are the stream's own.
+  assert.equal(refusedSubtitles(states), "sdh");
   session.close();
 }));
 
