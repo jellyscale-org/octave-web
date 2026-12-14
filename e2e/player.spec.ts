@@ -87,6 +87,22 @@ test("Play presses, first frames and film starts leave paired marks, with a new 
   expect(second.starts[1]?.detail).toBe(second.pressed[1]?.detail);
 });
 
+// The system's media controls take what plays from the page: the film's name, or a show's with the episode line under it.
+test("the system's media controls name the film, and an episode line under its show", async ({ page }) => {
+  const metadataTitle = () => page.evaluate(() => navigator.mediaSession.metadata?.title ?? null);
+  const metadataArtist = () => page.evaluate(() => navigator.mediaSession.metadata?.artist ?? null);
+
+  await page.goto(film);
+  await filmOpened(page);
+  await expect.poll(metadataTitle).toBe("Glasshouse");
+  await expect.poll(metadataArtist).toBe("");
+
+  await page.goto(`${appAddress}#/watch/saltmarsh-radio?season=2&episode=1`);
+  await filmOpened(page);
+  await expect.poll(metadataTitle).toBe("Saltmarsh Radio");
+  await expect.poll(metadataArtist).toMatch(/^Season 2, episode 1/);
+});
+
 test("a Play press that never frames is not paired with a card-started playback", async ({ page }) => {
   const filmLink = "**/films/file/film.webm";
   await page.route(filmLink, (route) => route.abort());

@@ -18,6 +18,7 @@ import { useBand } from "./useBand.ts";
 import { useControls, type Controls } from "./useControls.ts";
 import { countdownLeft, opensBeforeEndSeconds } from "./useCountdown.ts";
 import { useEngine, type EngineHandle, type ErrorTaker } from "./useEngine.ts";
+import { useMediaSession } from "./useMediaSession.ts";
 import { watchFirstFrame } from "./playMarks.ts";
 import { useVideoState } from "./useVideoState.ts";
 import { useWatchdog } from "./useWatchdog.ts";
@@ -194,6 +195,9 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
     tookNextEpisode(next.id);
     navigate(next.to, { replace: true });
   }
+
+  // The system's own media controls say what plays and do what the player does.
+  useMediaSession({ title, episode, next: next === undefined ? undefined : playNext, video, controls, duration: state.duration });
 
   function startNext() {
     if (!next) return;
