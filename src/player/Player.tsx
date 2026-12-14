@@ -12,6 +12,7 @@ import { Countdown } from "./Countdown.tsx";
 import type { PlayerSource } from "./engine.ts";
 import { filmTime } from "./filmClock.ts";
 import { actionFor, type PlayerAction } from "./keys.ts";
+import type { MediaSessionState } from "./mediaSession.ts";
 import type { NextUp } from "./nextEpisode.ts";
 import { ShortcutsDialog } from "../components/ShortcutsDialog.tsx";
 import { StillWatching } from "./StillWatching.tsx";
@@ -115,6 +116,16 @@ function pictureMargin(container: HTMLElement, video: HTMLVideoElement): number 
   if (!video.videoWidth || !video.videoHeight) return container.clientHeight / 2;
   const height = Math.min(container.clientHeight, (container.clientWidth * video.videoHeight) / video.videoWidth);
   return (container.clientHeight - height) / 2;
+}
+
+// What the system's media controls declare, from the player's own state in the order it settles.
+function mediaSessionState(failed: boolean, starting: boolean, buffering: boolean, seeking: boolean, paused: boolean): MediaSessionState {
+  if (failed) return "none";
+  if (starting) return "starting";
+  if (buffering) return "buffering";
+  if (seeking) return "seeking";
+  if (paused) return "paused";
+  return "playing";
 }
 
 // The opening's step while the film starts; none once it has opened.
@@ -222,7 +233,8 @@ export function Player({ title, episode, artwork, kind, back, source, audio, sub
   }
 
   // The system's own media controls say what plays and do what the player does.
-  useMediaSession({ title, episode, artwork, next: next === undefined ? undefined : playNext, video, controls, duration: state.duration });
+  const activity = mediaSessionState(engine.failed, starting, buffering, shown.seeking, shown.paused);
+  useMediaSession({ title, episode, artwork, next: next === undefined ? undefined : playNext, video, controls, duration: state.duration, state: activity });
 
   function startNext() {
     if (!next) return;

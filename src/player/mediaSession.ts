@@ -3,7 +3,17 @@
 // (https://w3c.github.io/mediasession/) and MDN's MediaSession pages.
 
 // The parts of the browser's Media Session this app touches.
-export type MediaSessionControls = Pick<MediaSession, "metadata" | "setActionHandler" | "setPositionState">;
+export type MediaSessionControls = Pick<MediaSession, "metadata" | "playbackState" | "setActionHandler" | "setPositionState">;
+
+// The states the player can be in while its page is open; "none" says there is no state to declare.
+export type MediaSessionState = "none" | "starting" | "playing" | "paused" | "buffering" | "seeking";
+
+// Starting, buffering and seeking are not playing or paused, so the session leaves them unspecified.
+export function mediaPlaybackState(state: MediaSessionState): MediaSessionPlaybackState {
+  if (state === "playing") return "playing";
+  if (state === "paused") return "paused";
+  return "none";
+}
 
 // What each of the system's controls does, in the player's own terms.
 export interface MediaSessionActions {
