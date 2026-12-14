@@ -3,6 +3,7 @@ import { elementTime, filmTime } from "./filmClock.ts";
 
 export interface VideoState {
   readonly paused: boolean;
+  readonly seeking: boolean;
   readonly time: number;
   readonly duration: number;
   readonly buffered: number;
@@ -12,9 +13,9 @@ export interface VideoState {
   readonly height: number;
 }
 
-const initial: VideoState = { paused: true, time: 0, duration: 0, buffered: 0, volume: 1, muted: false, width: 0, height: 0 };
+const initial: VideoState = { paused: true, seeking: false, time: 0, duration: 0, buffered: 0, volume: 1, muted: false, width: 0, height: 0 };
 
-const events = ["play", "pause", "timeupdate", "durationchange", "progress", "volumechange", "seeked", "loadedmetadata", "resize", "emptied"];
+const events = ["play", "pause", "timeupdate", "durationchange", "progress", "volumechange", "seeking", "seeked", "loadedmetadata", "resize", "emptied"];
 
 function bufferedEnd(video: HTMLVideoElement): number {
   const ranges = video.buffered;
@@ -30,6 +31,7 @@ function read(video: HTMLVideoElement): VideoState {
   const zero = elementTime(video, 0);
   return {
     paused: video.paused,
+    seeking: video.seeking,
     time: filmTime(video),
     duration: Number.isFinite(video.duration) ? video.duration : 0,
     buffered: Math.max(0, bufferedEnd(video) - zero),

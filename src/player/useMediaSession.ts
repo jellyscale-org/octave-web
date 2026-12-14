@@ -3,10 +3,12 @@ import { filmTime } from "./filmClock.ts";
 import { artworkAddress } from "./mediaSessionArtwork.ts";
 import {
   clearMediaSessionActions,
+  mediaPlaybackState,
   setMediaSessionActions,
   setMediaSessionMetadata,
   setMediaSessionPosition,
   type MediaSessionControls,
+  type MediaSessionState,
 } from "./mediaSession.ts";
 import type { Controls } from "./useControls.ts";
 
@@ -27,11 +29,13 @@ export interface MediaSessionProps {
   controls: Controls;
   // The film's length, in seconds, 0 until known.
   duration: number;
+  // What the player is doing now, as its own state reports it.
+  state: MediaSessionState;
 }
 
 // The system's media controls follow the film while the player is open: its name and picture, its place, and
 // buttons that do what the player's own do. Leaving the player takes them away.
-export function useMediaSession({ title, episode, artwork, next, video, controls, duration }: MediaSessionProps): void {
+export function useMediaSession({ title, episode, artwork, next, video, controls, duration, state }: MediaSessionProps): void {
   const [session] = useState(mediaSession);
   // The picture's blob address, kept with the address it was made from so a replaced picture is never shown.
   const [showing, setShowing] = useState<{ picture: string; address: string }>();
@@ -65,6 +69,19 @@ export function useMediaSession({ title, episode, artwork, next, video, controls
       session.metadata = null;
     };
   }, [session, title, episode, picture]);
+
+  useEffect(() => {
+    if (!session) return;
+    session.playbackState = mediaPlaybackState(state);
+  }, [session, state]);
+
+  // Leaving the player leaves no state for the system to show.
+  useEffect(() => {
+    if (!session) return;
+    return () => {
+      session.playbackState = "none";
+    };
+  }, [session]);
 
   const { playPause, skip, seek } = controls;
   useEffect(() => {

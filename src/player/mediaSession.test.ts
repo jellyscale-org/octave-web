@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   clearMediaSessionActions,
+  mediaPlaybackState,
   setMediaSessionActions,
   setMediaSessionPosition,
   type MediaSessionActions,
@@ -14,6 +15,7 @@ function fakeSession(unsupported: readonly MediaSessionAction[] = []) {
   const positions: (MediaPositionState | undefined)[] = [];
   const session: MediaSessionControls = {
     metadata: null,
+    playbackState: "none",
     setActionHandler: (action, handler) => {
       if (unsupported.includes(action)) throw new TypeError(`This browser offers no ${action}.`);
       handlers.set(action, handler);
@@ -105,10 +107,20 @@ test("the position is stated inside the film's length, and no position where it 
   assert.deepEqual(positions.slice(1), [undefined, undefined, undefined, undefined, undefined, undefined, undefined]);
 });
 
+test("the system's playback state says only what the player is doing", () => {
+  assert.equal(mediaPlaybackState("starting"), "none");
+  assert.equal(mediaPlaybackState("playing"), "playing");
+  assert.equal(mediaPlaybackState("paused"), "paused");
+  assert.equal(mediaPlaybackState("buffering"), "none");
+  assert.equal(mediaPlaybackState("seeking"), "none");
+  assert.equal(mediaPlaybackState("none"), "none");
+});
+
 test("a position the browser refuses is cleared rather than thrown", () => {
   const cleared: (MediaPositionState | undefined)[] = [];
   const session: MediaSessionControls = {
     metadata: null,
+    playbackState: "none",
     setActionHandler: () => undefined,
     setPositionState: (state) => {
       if (state !== undefined) throw new TypeError("This browser refuses the position.");
