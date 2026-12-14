@@ -103,6 +103,61 @@ test("the system's media controls name the film, and an episode line under its s
   await expect.poll(metadataArtist).toMatch(/^Season 2, episode 1/);
 });
 
+// What the page made and released as blob addresses, so a test can read the bytes behind an address the
+// page's policy keeps it from fetching again.
+interface BlobMade {
+  address: string;
+  type: string;
+  size: number;
+}
+
+declare global {
+  interface Window {
+    madeBlobs?: BlobMade[];
+    revokedBlobs?: string[];
+  }
+}
+
+// The system's controls take the film's picture from bytes the app's client fetched, so the browser is never
+// asked for an artwork address of its own.
+test("the system's media controls show the film's picture from bytes the app fetched", async ({ page }) => {
+  await page.addInitScript(() => {
+    const make = URL.createObjectURL.bind(URL);
+    const revoke = URL.revokeObjectURL.bind(URL);
+    window.madeBlobs = [];
+    window.revokedBlobs = [];
+    URL.createObjectURL = (object) => {
+      const address = make(object);
+      if (object instanceof Blob) window.madeBlobs?.push({ address, type: object.type, size: object.size });
+      return address;
+    };
+    URL.revokeObjectURL = (address) => {
+      window.revokedBlobs?.push(address);
+      revoke(address);
+    };
+  });
+  const artworkAddressShown = () => page.evaluate(() => navigator.mediaSession.metadata?.artwork?.[0]?.src ?? null);
+
+  await page.goto(film);
+  await filmOpened(page);
+  await expect.poll(artworkAddressShown).toMatch(/^blob:/);
+
+  // The address holds the picture's bytes, as the client fetched them.
+  const shown = await page.evaluate(() => {
+    const address = navigator.mediaSession.metadata?.artwork?.[0]?.src;
+    const made = window.madeBlobs?.find((blob) => blob.address === address);
+    return { address, made };
+  });
+  expect(shown.made?.type).toMatch(/^image\//);
+  expect(shown.made?.size).toBeGreaterThan(0);
+
+  // Leaving the player releases the address.
+  await showTheBand(page);
+  await page.getByRole("link", { name: backName }).click();
+  await expect(page).toHaveURL(`${appAddress}#/title/glasshouse`);
+  await expect.poll(() => page.evaluate((address) => window.revokedBlobs?.includes(address) ?? false, shown.address ?? "")).toBe(true);
+});
+
 // What the page asked of the system's media controls: each action with whether it was taken away, and each
 // position it was given. Handlers cannot be read back, so the calls are recorded as the page makes them.
 interface MediaSessionCalls {

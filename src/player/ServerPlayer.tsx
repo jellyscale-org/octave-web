@@ -107,6 +107,7 @@ function Playback({ details, versionId, resumeAt }: { details: Playable; version
         id={details.id}
         title={title}
         episode={details.kind === "episode" ? episodeLine(details) : undefined}
+        artwork={art?.poster ?? art?.wide}
         kind={kind}
         back={back}
         source={state.source}

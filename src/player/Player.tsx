@@ -31,6 +31,8 @@ import { words } from "../words.ts";
 export interface PlayerProps {
   title: string;
   episode: string | undefined;
+  // The address of the picture the system's media controls show, where the page has one.
+  artwork?: string;
   kind: string;
   back: { to: string; word: string; name?: string };
   source: PlayerSource;
@@ -114,7 +116,7 @@ function stepOf(opening: OpeningPhase): "waiting" | Opening["name"] | undefined 
   return opening.name;
 }
 
-export function Player({ title, episode, kind, back, source, next, id, onVideo, takeError, onRetry }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, next, id, onVideo, takeError, onRetry }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -197,7 +199,7 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
   }
 
   // The system's own media controls say what plays and do what the player does.
-  useMediaSession({ title, episode, next: next === undefined ? undefined : playNext, video, controls, duration: state.duration });
+  useMediaSession({ title, episode, artwork, next: next === undefined ? undefined : playNext, video, controls, duration: state.duration });
 
   function startNext() {
     if (!next) return;

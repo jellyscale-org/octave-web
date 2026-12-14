@@ -91,6 +91,7 @@ function SamplePlayer({ titleId, search, startAt }: { titleId: string; search: U
         id={playing}
         title={title.name}
         episode={episodeLine(title, chosen)}
+        artwork={title.art?.poster ?? title.art?.wide}
         kind={kind}
         back={back}
         source={source}
