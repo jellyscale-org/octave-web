@@ -103,6 +103,54 @@ test("the system's media controls name the film, and an episode line under its s
   await expect.poll(metadataArtist).toMatch(/^Season 2, episode 1/);
 });
 
+// What the page asked of the system's media controls: each action with whether it was taken away, and each
+// position it was given. Handlers cannot be read back, so the calls are recorded as the page makes them.
+interface MediaSessionCalls {
+  actions: [MediaSessionAction, boolean][];
+  positions: (MediaPositionState | undefined)[];
+}
+
+declare global {
+  interface Window {
+    mediaSessionCalls?: MediaSessionCalls;
+  }
+}
+
+test("leaving the player takes the title, the position and the buttons out of the system's media controls", async ({ page }) => {
+  await page.addInitScript(() => {
+    const calls: MediaSessionCalls = { actions: [], positions: [] };
+    window.mediaSessionCalls = calls;
+    const setActionHandler = navigator.mediaSession.setActionHandler.bind(navigator.mediaSession);
+    const setPositionState = navigator.mediaSession.setPositionState.bind(navigator.mediaSession);
+    navigator.mediaSession.setActionHandler = (action, handler) => {
+      calls.actions.push([action, handler === null]);
+      setActionHandler(action, handler);
+    };
+    navigator.mediaSession.setPositionState = (state) => {
+      calls.positions.push(state);
+      setPositionState(state);
+    };
+  });
+  await page.goto(film);
+  await filmOpened(page);
+  await expect.poll(() => page.evaluate(() => window.mediaSessionCalls?.actions.length ?? 0)).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => window.mediaSessionCalls?.positions.length ?? 0)).toBeGreaterThan(0);
+
+  await showTheBand(page);
+  await page.getByRole("link", { name: backName }).click();
+  await expect(page).toHaveURL(`${appAddress}#/title/glasshouse`);
+
+  await expect.poll(() => page.evaluate(() => navigator.mediaSession.metadata === null)).toBe(true);
+  const calls = await page.evaluate(() => window.mediaSessionCalls ?? { actions: [], positions: [] });
+  // The last call for every action takes it away again.
+  const lastByAction = new Map(calls.actions.map(([action, cleared]) => [action, cleared]));
+  expect([...lastByAction.keys()]).not.toHaveLength(0);
+  expect([...lastByAction.values()]).toEqual([...lastByAction.keys()].map(() => true));
+  // The position was shown during the film, and the last call clears it.
+  expect(calls.positions.some((state) => state !== undefined)).toBe(true);
+  expect(calls.positions.at(-1)).toBeUndefined();
+});
+
 test("a Play press that never frames is not paired with a card-started playback", async ({ page }) => {
   const filmLink = "**/films/file/film.webm";
   await page.route(filmLink, (route) => route.abort());
