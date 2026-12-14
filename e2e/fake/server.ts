@@ -690,10 +690,13 @@ function streamDeliveries(version: Shaped, kind: "audio" | "subtitle", picked?: 
   });
 }
 
-function trackDeliveries(version: Shaped, kind: "audio" | "subtitle") {
+// A picked subtitle the player cannot be shown from inside the file rides outside it at its WebVTT link, as with
+// a stream; every other subtitle is one the player cannot show from the file.
+function trackDeliveries(version: Shaped, kind: "audio" | "subtitle", picked?: Shaped, subtitleLink?: string) {
   const tracks = (list(version.tracks) as Shaped[]).filter((track) => track.kind === kind);
   return tracks.map((track, index) => {
     if (kind === "audio" && (track.default || index === 0)) return { trackId: track.id, delivery: "in-file", fileOrder: index, reason: null };
+    if (kind === "subtitle" && picked && track === picked && subtitleLink) return { trackId: track.id, delivery: "webvtt", fileOrder: null, reason: null, link: subtitleLink };
     const reason = kind === "audio" ? "player-plays-default-audio-only" : "player-cannot-show";
     return { trackId: track.id, delivery: "unavailable", fileOrder: index, reason };
   });
@@ -800,7 +803,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     mimeType: file === "late" ? "video/webm" : "video/mp4",
     how: { as: "as-it-is", picture, sound: { sent: "as-it-is" }, container: { sent: "as-it-is" }, why: [] },
     audio: trackDeliveries(version, "audio"),
-    subtitles: trackDeliveries(version, "subtitle"),
+    subtitles: trackDeliveries(version, "subtitle", pickedSubtitle, `/api/stream/v1/playbacks/${secret}/subtitles/selected.vtt`),
   });
 }
 
@@ -868,13 +871,13 @@ const subtitleCues = [
   "",
 ].join("\n");
 
-// The picked subtitle's cues, on the version's clock: the first cue ends where the stream starts, so it is never
-// shown, and the rest follow the film, not the place the player starts or seeks to.
+// The picked subtitle's cues at the file's own times, on the version's clock: on a stream the first cue ends where
+// the stream starts, so it is never shown there, and the rest follow the film, not the place it starts or seeks to.
 const pickedCues = [
   "WEBVTT",
   "",
   "00:00:00.000 --> 00:00:02.000",
-  "Before the stream starts",
+  "Chosen subtitle zero",
   "",
   "00:00:02.000 --> 00:00:06.000",
   "Chosen subtitle one",

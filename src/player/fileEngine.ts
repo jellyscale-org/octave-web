@@ -10,6 +10,8 @@ const idle: Engine = { chooseAudio: () => undefined, chooseSubtitles: () => unde
 interface LoadedSubtitle {
   readonly language: string;
   readonly text: string;
+  readonly label?: string;
+  readonly selected?: boolean;
 }
 
 // Cancels subtitle fetches if the player closes or the server stops answering.
@@ -41,7 +43,7 @@ async function loadSubtitle(
 ): Promise<LoadedSubtitle | undefined> {
   const text = await fetchMediaText(scope, subtitle.link, signal);
   if (text === undefined) return undefined;
-  return { language: subtitle.language, text };
+  return { language: subtitle.language, text, ...(subtitle.label ? { label: subtitle.label } : {}), ...(subtitle.selected ? { selected: true } : {}) };
 }
 
 // Hands loaded subtitle text to <track> as a blob: address, revoked once read.
@@ -86,18 +88,28 @@ export async function startFile(
 
   const found = loaded.filter((subtitle) => subtitle !== undefined);
   const names = composeLabels(found.map((subtitle) => ({ language: subtitle.language })));
-  const entries = found.map((subtitle, index) => ({ subtitle, name: names[index] ?? languageName(subtitle.language) }));
+  const entries = found.map((subtitle, index) => ({ subtitle, name: subtitle.label ?? names[index] ?? languageName(subtitle.language) }));
   const ordered = sortByLabel(entries, (entry) => entry.name);
   const labels = numberLabels(ordered.map((entry) => entry.name));
   const elements = ordered.map((entry, index) => subtitleTrack(entry.subtitle, labels[index] ?? entry.name));
   elements.forEach((element) => video.append(element));
-  const subtitles = elements.map((element, index) => ({ id: String(index), label: element.label }));
+  // A picked subtitle whose link the server no longer answers keeps its row, unchecked: the film plays on with
+  // subtitles off, and the menu says which choice failed. One merely offered and unanswered is left out, as before.
+  const failedLinks = source.subtitles.filter((subtitle, index) => subtitle.selected && loaded[index] === undefined);
+  const failedChoice = failedLinks[0] ? (failedLinks[0].label ?? languageName(failedLinks[0].language)) : undefined;
+  const failedIds = new Set(failedLinks.map((subtitle) => `failed-${source.subtitles.indexOf(subtitle)}`));
+  const subtitles = [
+    ...elements.map((element, index) => ({ id: String(index), label: element.label })),
+    ...failedLinks.map((subtitle) => ({ id: `failed-${source.subtitles.indexOf(subtitle)}`, label: subtitle.label ?? languageName(subtitle.language) })),
+  ];
 
   const choose = (id: string | undefined) => {
+    const showing = id !== undefined && failedIds.has(id) ? undefined : id;
     elements.forEach((element, index) => {
-      element.track.mode = String(index) === id ? "showing" : "disabled";
+      element.track.mode = String(index) === showing ? "showing" : "disabled";
     });
-    listener.tracks({ audio: [], subtitles, subtitleId: id });
+    const notLoaded = showing === undefined && failedChoice !== undefined ? { kind: "subtitles" as const, choice: failedChoice } : undefined;
+    listener.tracks({ audio: [], subtitles, subtitleId: showing, notLoaded });
   };
 
   // Only the code is read: an error's message can carry the link.
@@ -110,7 +122,9 @@ export async function startFile(
   video.addEventListener("error", onError);
   video.addEventListener("loadeddata", onData, { once: true });
   video.src = scope.link;
-  choose(undefined);
+  // The picked subtitle shows from the start; one merely offered waits for the viewer to choose it.
+  const pickedAt = ordered.findIndex((entry) => entry.subtitle.selected);
+  choose(pickedAt >= 0 ? String(pickedAt) : undefined);
 
   return {
     chooseAudio: () => undefined,

@@ -2,7 +2,7 @@ import type { Action, CannotPlay, DeviceStatement, PlayRequest, Playback, Playba
 import type { SessionAudio } from "./audioChoices.ts";
 import type { CatalogResult } from "../data/catalog.ts";
 import type { ReportResult, PlayPicks } from "../data/playbacks.ts";
-import type { PlayerSource, PlayerStart } from "./engine.ts";
+import type { PlayerSource, PlayerStart, SubtitleName } from "./engine.ts";
 import { filmTime, knowsFilmStart } from "./filmClock.ts";
 import { readAnswer, reportEvery, sourceOf, startOf } from "./playbackAnswer.ts";
 
@@ -43,6 +43,8 @@ export interface PlaybackTarget {
   // The tracks the title page's pills chose, for this visit to the player only and never stored.
   audioTrackId?: string;
   subtitleTrackId?: string;
+  // The title's subtitle tracks under their own names, for the selected one's WebVTT link.
+  subtitles?: readonly SubtitleName[];
 }
 
 export type SessionVideo = Pick<HTMLVideoElement, "currentTime" | "paused" | "readyState" | "addEventListener" | "removeEventListener">;
@@ -268,7 +270,7 @@ export function createSession(
     positionMs = playback.startMs;
     const plays = (device.audio ?? []).map((sound) => sound.codec);
     const audio = { versionId: playback.versionId, tracks: playback.audio, how: playback.how, plays, picks: takes.audio };
-    shown = { source: sourceOf(playback, kind, link, start, origin), audio };
+    shown = { source: sourceOf(playback, kind, link, start, origin, target.subtitles), audio };
     set({ status: "playing", source: shown.source, audio: { ...audio, refusedId: refusedPick }, subtitles: { refusedId: refusedSubtitlePick } });
     startReports();
   }

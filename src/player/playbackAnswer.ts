@@ -1,5 +1,5 @@
 import type { Playback } from "../contract/models.ts";
-import type { PlayerSource, PlayerStart, SubtitleLink } from "./engine.ts";
+import type { PlayerSource, PlayerStart, SubtitleLink, SubtitleName } from "./engine.ts";
 
 // What the player takes from a Play answer: how often to report, the link it may play, and where it starts.
 
@@ -53,22 +53,37 @@ function streamStartOf(playback: Playback): number {
   return ((playback.streamStartMs ?? playback.fileStartMs) - playback.fileStartMs) / 1000;
 }
 
-// The selected subtitle rides outside the stream at its WebVTT link. Its cues start at the file's start, so on the
-// stream's clock they shift by fileStartMs minus streamStartMs, whatever place the player starts or seeks to.
-function webvttSubtitles(playback: Playback, origin: string): readonly SubtitleLink[] {
-  const offset = (playback.fileStartMs - (playback.streamStartMs ?? playback.fileStartMs)) / 1000;
+// The selected subtitle rides outside the file or stream at its WebVTT link, named as the title names its track.
+// Its cues start at the file's start: on a stream's clock they shift by fileStartMs minus streamStartMs, whatever
+// place the player starts or seeks to, and on a file's clock they are already in place.
+function webvttSubtitles(
+  playback: Playback,
+  kind: PlayerSource["kind"],
+  origin: string,
+  names: readonly SubtitleName[] = [],
+): readonly SubtitleLink[] {
+  const offset = kind === "stream" ? (playback.fileStartMs - (playback.streamStartMs ?? playback.fileStartMs)) / 1000 : 0;
   const subtitles: SubtitleLink[] = [];
   for (const entry of playback.subtitles) {
     if (entry.delivery !== "webvtt" || entry.link === undefined) continue;
     if (playback.selectedSubtitleTrackId !== undefined && entry.trackId !== playback.selectedSubtitleTrackId) continue;
     const link = mediaLink(entry.link, origin);
-    if (link) subtitles.push({ link, language: "", offset });
+    if (!link) continue;
+    const named = names.find((candidate) => candidate.trackId === entry.trackId);
+    subtitles.push({ link, language: named?.language ?? "", ...(named ? { label: named.label } : {}), offset, selected: true });
   }
   return subtitles;
 }
 
-export function sourceOf(playback: Playback, kind: PlayerSource["kind"], link: string, start: PlayerStart, origin: string): PlayerSource {
-  const source = { link, kind, asItIs: playback.how.as === "as-it-is", how: playback.how, subtitles: [] as readonly SubtitleLink[], start, lengthMs: playback.lengthMs };
+export function sourceOf(
+  playback: Playback,
+  kind: PlayerSource["kind"],
+  link: string,
+  start: PlayerStart,
+  origin: string,
+  names: readonly SubtitleName[] = [],
+): PlayerSource {
+  const source = { link, kind, asItIs: playback.how.as === "as-it-is", how: playback.how, subtitles: webvttSubtitles(playback, kind, origin, names), start, lengthMs: playback.lengthMs };
   if (kind === "file") return source;
-  return { ...source, subtitles: webvttSubtitles(playback, origin), streamStart: streamStartOf(playback) };
+  return { ...source, streamStart: streamStartOf(playback) };
 }
