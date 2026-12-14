@@ -608,6 +608,8 @@
     "tracks.browserDoesNotPlay": "This browser doesn’t play {format}, so the server converts it.",
     "tracks.convertedFromTo": "Converted by the server from {from} to {to}.",
     "tracks.convertedFromToWithoutAtmos": "Converted by the server from {from} to {to}, without Atmos.",
+    "tracks.convertedSameChannels": "Converted by the server from {from} to {to}, still {channels}.",
+    "tracks.convertedSameChannelsWithoutAtmos": "Converted by the server from {from} to {to}, still {channels}, without Atmos.",
     "tracks.withFormat": "{name}, {format}",
     "tracks.original": "{name}, original",
     "tracks.formatAtmos": "{format} Atmos",

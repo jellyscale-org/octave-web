@@ -1,6 +1,6 @@
 import type { How } from "../contract/models.ts";
-import { channelWords } from "../data/titleDetails.ts";
 import { words } from "../words.ts";
+import { convertedSound } from "./audioChoices.ts";
 import type { EngineFacts, Tracks } from "./engine.ts";
 import { Popover } from "./Popover.tsx";
 import type { VideoState } from "./useVideoState.ts";
@@ -32,15 +32,6 @@ function convertedParts(how: How | undefined): string {
   ].filter((part) => !sentAsItIs(part.sent));
   if (converted.length === 0) return words["info.unknown"]();
   return parts.format(converted.map((part) => part.word));
-}
-
-// The sound the server says the player gets, and the film's own where it has fewer channels.
-function convertedSound(how: How | undefined): string | undefined {
-  const channels = how?.sound.channels;
-  if (!how || channels === undefined) return undefined;
-  const filmChannels = how.sound.filmChannels;
-  if (!how.why.includes("fewer-channels") || filmChannels === undefined) return channelWords(channels);
-  return words["info.fewerChannels"]({ channels: channelWords(channels), filmChannels: channelWords(filmChannels) });
 }
 
 // Any fact neither the player nor the server reported says Unknown. HDR is left out: no display report is read yet.

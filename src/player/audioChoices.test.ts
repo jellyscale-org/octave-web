@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { How, Track, TrackDelivery } from "../contract/models.ts";
 import { words } from "../words.ts";
-import { audioChoice, convertedNote, type SessionAudio } from "./audioChoices.ts";
+import { audioChoice, convertedNote, convertedSound, type SessionAudio } from "./audioChoices.ts";
 
 function track(id: string, codec: string, channels: number, marks: Partial<Track> = {}): Track {
   return {
@@ -19,23 +19,30 @@ function converted(sound: How["sound"], why: string[] = ["sound-not-played"]): H
 
 const asItIs: How = { as: "as-it-is", picture, sound: { sent: "as-it-is" }, container: { sent: "as-it-is" }, why: [] };
 
-test("the converted note names the film's sound and what the server sends, by the answer's channels and format", () => {
-  const trueHd = track("a", "truehd", 8);
-  assert.equal(convertedNote(trueHd, converted({ sent: "converted", codec: "eac3", channels: 6 })), "Converted by the server from Dolby TrueHD 7.1 to Dolby Digital Plus 5.1.");
-  assert.equal(convertedNote(trueHd, converted({ sent: "converted", codec: "aac", channels: 2 })), "Converted by the server from Dolby TrueHD 7.1 to stereo.");
-  assert.equal(convertedNote(trueHd, converted({ sent: "converted" }, ["sound-not-played", "fewer-channels"])), words["tracks.convertedFewerChannels"]());
-  assert.equal(convertedNote(trueHd, converted({ sent: "converted" })), words["tracks.convertedToPlay"]());
+test("the converted note names what changed, from both sides of the Play answer", () => {
+  const trueHd = { filmCodec: "truehd", filmChannels: 8 };
+  assert.equal(convertedNote(converted({ sent: "converted", codec: "eac3", channels: 6, ...trueHd }), false), "Converted by the server from Dolby TrueHD 7.1 to Dolby Digital Plus 5.1.");
+  assert.equal(convertedNote(converted({ sent: "converted", codec: "aac", channels: 2, ...trueHd }), false), "Converted by the server from Dolby TrueHD 7.1 to stereo.");
+  // Only the codec changed: the channels stay in the sentence, never "from stereo to stereo".
+  assert.equal(convertedNote(converted({ sent: "converted", codec: "aac", channels: 2, filmCodec: "ac3", filmChannels: 2 }), false), "Converted by the server from Dolby Digital to AAC, still stereo.");
+  assert.equal(convertedNote(converted({ sent: "converted", codec: "eac3", channels: 8, ...trueHd }), false), "Converted by the server from Dolby TrueHD to Dolby Digital Plus, still 7.1.");
+  // Any conversion loses Atmos, including one that keeps the channels.
+  assert.equal(convertedNote(converted({ sent: "converted", codec: "eac3", channels: 6, ...trueHd }), true), "Converted by the server from Dolby TrueHD 7.1 to Dolby Digital Plus 5.1, without Atmos.");
+  assert.equal(convertedNote(converted({ sent: "converted", codec: "eac3", channels: 8, ...trueHd }), true), "Converted by the server from Dolby TrueHD to Dolby Digital Plus, still 7.1, without Atmos.");
+  // A format the design doesn't name, on either side, takes the general wording.
+  assert.equal(convertedNote(converted({ sent: "converted", codec: "opus", channels: 8, filmCodec: "ac3", filmChannels: 8 }), false), words["tracks.convertedToPlay"]());
+  assert.equal(convertedNote(converted({ sent: "converted", codec: "aac", channels: 2, filmChannels: 6 }, ["sound-not-played", "fewer-channels"]), false), words["tracks.convertedFewerChannels"]());
+  assert.equal(convertedNote(converted({ sent: "converted", ...trueHd }, ["sound-not-played", "fewer-channels"]), false), words["tracks.convertedFewerChannels"]());
+  assert.equal(convertedNote(converted({ sent: "converted", ...trueHd }), false), words["tracks.convertedToPlay"]());
   // A value the contract may add later counts as converted.
-  assert.equal(convertedNote(trueHd, converted({ sent: "made-up", codec: "aac", channels: 2 })), "Converted by the server from Dolby TrueHD 7.1 to stereo.");
-  assert.equal(convertedNote(trueHd, asItIs), undefined);
-  // Atmos, which the server reports, is lost in any converted sound.
-  const atmos = track("c", "truehd", 8, { profile: "Dolby TrueHD + Dolby Atmos", atmos: true });
-  assert.equal(convertedNote(atmos, converted({ sent: "converted", codec: "eac3", channels: 6 })), "Converted by the server from Dolby TrueHD 7.1 to Dolby Digital Plus 5.1, without Atmos.");
-  // A title that mentions Atmos is no claim of it.
-  const titled = track("d", "truehd", 8, { title: "English Atmos" });
-  assert.equal(convertedNote(titled, converted({ sent: "converted", codec: "eac3", channels: 6 })), "Converted by the server from Dolby TrueHD 7.1 to Dolby Digital Plus 5.1.");
-  // A film sound in a format the design doesn't name takes the general wording.
-  assert.equal(convertedNote(track("b", "opus", 6), converted({ sent: "converted", codec: "aac", channels: 2 }, ["sound-not-played", "fewer-channels"])), words["tracks.convertedFewerChannels"]());
+  assert.equal(convertedNote(converted({ sent: "made-up", codec: "aac", channels: 2, ...trueHd }), false), "Converted by the server from Dolby TrueHD 7.1 to stereo.");
+  assert.equal(convertedNote(asItIs, false), undefined);
+});
+
+test("how it plays uses the same conversion sentence, without claiming a lost Atmos it cannot know", () => {
+  assert.equal(convertedSound(converted({ sent: "converted", codec: "aac", channels: 2, filmCodec: "ac3", filmChannels: 6 })), "Converted by the server from Dolby Digital 5.1 to stereo.");
+  assert.equal(convertedSound(converted({ sent: "converted", codec: "aac", channels: 2, filmCodec: "ac3", filmChannels: 2 })), "Converted by the server from Dolby Digital to AAC, still stereo.");
+  assert.equal(convertedSound(asItIs), undefined);
 });
 
 function sessionAudio(tracks: TrackDelivery[], how: How, refusedId?: string): SessionAudio {
@@ -44,7 +51,7 @@ function sessionAudio(tracks: TrackDelivery[], how: How, refusedId?: string): Se
 
 const english = track("en", "eac3", 6, { default: true });
 const french = track("fr", "opus", 6, { language: "fre" });
-const commentary = track("dts", "dts", 6, { commentary: true });
+const commentary = track("dts", "dts", 2, { commentary: true });
 
 test("the column marks only the one track the answer sends, and notes every other track by what the server would do", () => {
   const sent: TrackDelivery[] = [
@@ -55,7 +62,7 @@ test("the column marks only the one track the answer sends, and notes every othe
   const choice = audioChoice([english, french, commentary], sessionAudio(sent, asItIs, "fr"), () => undefined);
   assert.equal(choice.playingId, "en");
   // Each label names the format where the design names one.
-  assert.deepEqual(choice.rows.map((row) => row.label), ["English 5.1, Dolby Digital Plus, original", "French 5.1", "English 5.1, commentary, DTS"]);
+  assert.deepEqual(choice.rows.map((row) => row.label), ["English 5.1, Dolby Digital Plus, original", "French 5.1", "English stereo, DTS, commentary"]);
   const atmos = audioChoice([track("t", "truehd", 8, { profile: "Dolby TrueHD + Dolby Atmos", atmos: true })], sessionAudio([], asItIs), () => undefined);
   assert.equal(atmos.rows[0]?.label, "English 7.1, Dolby TrueHD Atmos");
   assert.deepEqual(choice.rows.map((row) => row.note), [
@@ -91,4 +98,8 @@ test("a label names the format ffprobe profiles, and adds Atmos only where the s
   assert.equal(labelOf(track("g", "dts", 6, { profile: "DTS 96/24", title: "English Atmos" })), "English 5.1, DTS");
   // The file's own main track is the title's original sound, and says so after its format.
   assert.equal(labelOf(track("h", "aac", 6, { default: true })), "English 5.1, AAC, original");
+  // A track's purpose follows its format.
+  assert.equal(labelOf(track("i", "ac3", 2, { commentary: true })), "English stereo, Dolby Digital, commentary");
+  assert.equal(labelOf(track("j", "ac3", 2, { audioDescription: true })), "English stereo, Dolby Digital, audio description");
+  assert.equal(labelOf(track("k", "ac3", 2, { hearingImpaired: true })), "English stereo, Dolby Digital, for the deaf or hard of hearing");
 });
