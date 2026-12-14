@@ -576,6 +576,19 @@ test("Back on a refusal that asks for something else returns to the screen that 
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolled);
 });
 
+test("Back with a title's page behind is named for the title it goes to", async ({ page }) => {
+  await openSignedIn(page, `${fakeServerAddress}#/title/film-rooms`);
+  await expect(page.getByRole("heading", { level: 1, name: "12 Rooms" })).toBeVisible();
+  await page.route((address) => address.pathname === "/api/v1/films", refusal("something-new", "choose-another", 409));
+
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Films", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t load your films.");
+  await expect(page.locator("#browse-grid").getByRole("link")).toHaveAccessibleName("Back to 12 Rooms");
+
+  await page.getByRole("link", { name: "Back to 12 Rooms", exact: true }).click();
+  await expect(page).toHaveURL(`${fakeServerAddress}#/title/film-rooms`);
+});
+
 test("the faint wordmark shows below an empty list where it clears the words, and steps aside where it would reach them", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 640 });
   await page.route((address) => address.pathname === "/api/v1/films", (route) => route.fulfill({ json: { films: [], next: null } }));
