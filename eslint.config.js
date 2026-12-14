@@ -16,6 +16,7 @@ import {
   preferenceStorageRules,
   serverClientRules,
   tabMessageRules,
+  tabPlaceStorageRules,
 } from "./eslint.boundary.js";
 
 export default defineConfig(
@@ -47,6 +48,7 @@ export default defineConfig(
   { ignores: ["e2e/**", "budgets/**", ...pageKeyImporters], rules: pageKeyImportRules },
   { files: ["src/data/preferences.ts"], rules: preferenceStorageRules },
   { files: ["src/data/keptColors.ts"], rules: keptColorStorageRules },
+  { files: ["src/data/tabPlaces.ts"], rules: tabPlaceStorageRules },
   { files: ["src/signIn/pageKey.ts"], rules: pageKeyStorageRules },
   { files: ["src/signIn/client.ts"], rules: serverClientRules },
   { files: ["src/player/mediaFetch.ts"], rules: mediaClientRules },

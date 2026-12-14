@@ -9,7 +9,7 @@ import { ListPlaceholders, ListProblem } from "../components/ListStates.tsx";
 import { FaintWordmark } from "../components/States.tsx";
 import { PosterGrid, type PosterGridHandle } from "../components/PosterGrid.tsx";
 import { focusControl, useBrowseLayout } from "../components/browseLayout.ts";
-import { useFocusOnNavigate } from "../components/focus.ts";
+import { savedCardIndex, useFocusOnNavigate } from "../components/focus.ts";
 import { useMinuteClock } from "../components/useClock.ts";
 import { usePatience } from "../components/usePatience.ts";
 import {
@@ -167,6 +167,14 @@ export function Browse({ kind }: { kind: BrowseKind }) {
     // After this commit: a grid drawn in it, from a list kept, reaches its full height in its own layout effect.
     queueMicrotask(() => window.scrollTo({ top: place.scroll, behavior: "instant" }));
   }, [allTitles, complete, version, loader]);
+
+  // A tab opened again at a card its list has not loaded yet asks for the titles up to that card, as Back to an earlier
+  // order does, so the card and the place it was left at are there to go back to.
+  const wantedCard = listsFromServer ? savedCardIndex() : undefined;
+  useLayoutEffect(() => {
+    if (wantedCard === undefined || complete || allTitles.length > wantedCard) return;
+    loader.loadThrough(wantedCard);
+  }, [wantedCard, allTitles, complete, loader]);
 
   // The address and the page carry the filters; this device remembers them where its storage allows.
   function keep(filters: readonly FilterId[], finish: number | undefined) {

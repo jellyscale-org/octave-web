@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { words } from "../src/words.ts";
+import { screenReady } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { recordRequests, seedSignIn, storedSignIn } from "./signIn.ts";
 
@@ -587,6 +588,41 @@ test("Back with a title's page behind is named for the title it goes to", async 
 
   await page.getByRole("link", { name: "Back to 12 Rooms", exact: true }).click();
   await expect(page).toHaveURL(`${fakeServerAddress}#/title/film-rooms`);
+});
+
+test("returning to Films after a reload puts the card and place back when the titles arrive, however long they take", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 500 });
+  await openSignedIn(page, films);
+  await loadToEnd(page, /^354 films$/);
+  // The list's end is the card the viewer was on: the grid draws only the rows near it.
+  await page.keyboard.press("End");
+  const card = page.locator("[data-focus-key]:focus");
+  const key = await card.getAttribute("data-focus-key");
+  const scrolled = await page.evaluate(() => Math.round(window.scrollY));
+  const nav = page.getByRole("navigation", { name: "Main" });
+
+  // Away to Shows, and a reload: this page keeps the place, and has no titles at all.
+  await nav.getByRole("link", { name: "Shows", exact: true }).evaluate((link) => (link as HTMLElement).click());
+  await screenReady(page, "Shows");
+  await page.reload();
+  await screenReady(page, "Shows");
+
+  // Films is asked for and held, so the card and the place can only come back once the titles do.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route((address) => address.pathname === "/api/v1/films", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await nav.getByRole("link", { name: "Films", exact: true }).evaluate((link) => (link as HTMLElement).click());
+  await expect(page.getByRole("heading", { level: 1, name: "Films" })).toBeFocused();
+  await expect(page.getByRole("grid", { name: "Films" })).toHaveCount(0);
+
+  release();
+  await expect(page.locator(`[data-focus-key="${key}"]`)).toBeFocused();
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(scrolled);
 });
 
 test("the faint wordmark shows below an empty list where it clears the words, and steps aside where it would reach them", async ({ page }) => {
