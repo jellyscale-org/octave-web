@@ -263,6 +263,9 @@ test("with nothing focused in the page, Space or K is still a press, so Still wa
     await expect(nextOffer(page)).toBeVisible();
     await expect(page).toHaveURL(`${appAddress}#/watch/saltmarsh-radio@2.${number}`, { timeout: 25_000 });
     await playingTheNewPage(page);
+    // The page gives the keyboard to its transport once it has opened, a moment after it plays; the keyboard is
+    // taken off the page only after that.
+    await expect(page.getByRole("button", { name: words["action.pause"](), exact: true })).toBeFocused();
   }
 
   // On the third of them the keyboard is on the page itself, as it is after the countdown took it there.
