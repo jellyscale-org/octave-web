@@ -356,6 +356,52 @@ test("a converted stream the browser can't decode is named in cannotPlay once; f
   expect(bodies).toHaveLength(2);
 });
 
+// A segment whose boxes hls.js reads but whose pictures and sound no decoder takes.
+function undecodable(segment: Buffer): Buffer {
+  const copy = Buffer.from(segment);
+  copy.fill(0xff, copy.indexOf("mdat") + 4);
+  return copy;
+}
+
+test("a segment the browser fails to decode once is asked for again and the film plays on, naming nothing", async ({ page }) => {
+  test.setTimeout(60_000);
+  await cookie(page, "fake-film", "converted");
+  const bodies = playBodies(page);
+  let asked = 0;
+  // Segment 4 is 8 s to 10 s into the stream.
+  await page.route(/\/api\/stream\/.+\/p\/4\.mp4$/, async (route) => {
+    asked += 1;
+    if (asked > 1) return route.continue();
+    const response = await route.fetch();
+    await route.fulfill({ response, body: undecodable(await response.body()) });
+  });
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+
+  await expect.poll(() => currentTime(page), { timeout: 30_000 }).toBeGreaterThan(11);
+  expect(asked).toBe(2);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(bodies).toHaveLength(1);
+});
+
+test("a segment the browser fails to decode again just after it was asked for again names the version, as any decode failure does", async ({ page }) => {
+  test.setTimeout(60_000);
+  await cookie(page, "fake-film", "converted");
+  const bodies = playBodies(page);
+  let asked = 0;
+  await page.route(/\/api\/stream\/.+\/p\/4\.mp4$/, async (route) => {
+    asked += 1;
+    const response = await route.fetch();
+    await route.fulfill({ response, body: undecodable(await response.body()) });
+  });
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+
+  await expect.poll(() => bodies.length, { timeout: 30_000 }).toBe(2);
+  expect(asked).toBeGreaterThan(1);
+  expect(bodies[1]?.device.cannotPlay).toEqual([{ versionId: quietCoastVersion, trackId: null }]);
+});
+
 test("a converted film Play gives no length runs to the film's end: the stream's own length and where it starts", async ({ page }) => {
   await cookie(page, "fake-film", "converted");
   await cookie(page, "fake-length", "0");
