@@ -14,6 +14,7 @@ export interface EngineHandle {
   chooseAudio(id: string): void;
   chooseSubtitles(id: string | undefined): void;
   facts(): EngineFacts;
+  fetching(): boolean;
 }
 
 // Told of a media element's error first; true when it handles the error itself, so the player shows no failure.
@@ -106,5 +107,6 @@ export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, 
     chooseAudio: (id) => engine.current?.chooseAudio(id),
     chooseSubtitles: (id) => engine.current?.chooseSubtitles(id),
     facts: () => engine.current?.facts() ?? {},
+    fetching: () => engine.current?.fetching?.() ?? false,
   };
 }

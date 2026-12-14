@@ -43,6 +43,9 @@ const cannotDecode: ReadonlySet<string> = new Set([
 // hls.js's NetworkErrorAction.RetryRequest, a const enum this build cannot read: hls.js will ask again itself.
 const retryRequest = 5;
 
+// hls.js's stream states while a segment is on its way or waiting to be asked for again; hls.js does not export them.
+const fetchingStates: ReadonlySet<string> = new Set(["FRAG_LOADING", "FRAG_LOADING_WAITING_RETRY"]);
+
 // Which choice a non-fatal error belongs to: a track's playlist or one of its segments.
 function errorKind(details: string, fragmentType: string | undefined): TrackKind | undefined {
   if (details === Hls.ErrorDetails.AUDIO_TRACK_LOAD_ERROR || details === Hls.ErrorDetails.AUDIO_TRACK_LOAD_TIMEOUT) return "audio";
@@ -224,6 +227,11 @@ export function startStream(
       frameRate: hls.levels[hls.currentLevel]?.frameRate || undefined,
       bitsPerSecond: Number.isFinite(hls.bandwidthEstimate) ? hls.bandwidthEstimate : undefined,
     }),
+    // A picture or sound segment still coming: hls.js's own timeouts and retries end in a fatal error if it never does.
+    fetching: () => {
+      const { main, audio } = hls.inFlightFragments;
+      return fetchingStates.has(main.state) || (audio !== undefined && fetchingStates.has(audio.state));
+    },
     destroy: () => {
       video.removeEventListener("error", onError);
       video.removeEventListener("loadeddata", onData);
