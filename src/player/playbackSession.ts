@@ -21,9 +21,15 @@ export interface PlaybackServer {
   picks(): Promise<PlayPicks>;
 }
 
+// The Subtitles column's own state: the server's subtitle track last picked, when the server refused it. The player's
+// subtitle rows are the stream's own, which carry no server id, so the menu says it in its one status instead.
+export interface SessionSubtitles {
+  readonly refusedId?: string;
+}
+
 export type SessionState =
   | { status: "starting" }
-  | { status: "playing"; source: PlayerSource; audio: SessionAudio }
+  | { status: "playing"; source: PlayerSource; audio: SessionAudio; subtitles: SessionSubtitles }
   | { status: "refused"; reason: string; action: Action }
   | { status: "failed" }
   // An answer whose delivery this release does not know: the general message, never a claim about the device.
@@ -124,6 +130,7 @@ export function createSession(
   let pick: string | undefined = target.audioTrackId;
   let subtitlePick: string | undefined = target.subtitleTrackId;
   let refusedPick: string | undefined;
+  let refusedSubtitlePick: string | undefined;
   // Asked of identity once a visit; the first Play waits for it only when it carries a pick.
   let askedPicks: Promise<PlayPicks> | undefined;
   let takes: PlayPicks = { audio: false, subtitles: false };
@@ -246,7 +253,10 @@ export function createSession(
   }
 
   function showPlaying() {
-    if (shown && playing) set({ status: "playing", source: shown.source, audio: { ...shown.audio, picks: takes.audio, refusedId: refusedPick } });
+    if (shown && playing) {
+      const audio = { ...shown.audio, picks: takes.audio, refusedId: refusedPick };
+      set({ status: "playing", source: shown.source, audio, subtitles: { refusedId: refusedSubtitlePick } });
+    }
   }
 
   function play(playback: Playback, kind: PlayerSource["kind"], link: string, start: PlayerStart, device: DeviceStatement) {
@@ -259,7 +269,7 @@ export function createSession(
     const plays = (device.audio ?? []).map((sound) => sound.codec);
     const audio = { versionId: playback.versionId, tracks: playback.audio, how: playback.how, plays, picks: takes.audio };
     shown = { source: sourceOf(playback, kind, link, start), audio };
-    set({ status: "playing", source: shown.source, audio: { ...audio, refusedId: refusedPick } });
+    set({ status: "playing", source: shown.source, audio: { ...audio, refusedId: refusedPick }, subtitles: { refusedId: refusedSubtitlePick } });
     startReports();
   }
 
@@ -283,6 +293,7 @@ export function createSession(
     // picked row says so. Any other failure keeps the pick, for Try again.
     if (unavailable(answer) && (audioTrackId !== undefined || subtitleTrackId !== undefined)) {
       if (audioTrackId !== undefined) refusedPick = audioTrackId;
+      if (subtitleTrackId !== undefined) refusedSubtitlePick = subtitleTrackId;
       pick = undefined;
       subtitlePick = undefined;
       return begin(fromMs, paused);
@@ -322,6 +333,7 @@ export function createSession(
     // Any other failure ends the film as a failed Play does, keeping the pick for Try again.
     pick = trackId;
     refusedPick = undefined;
+    refusedSubtitlePick = undefined;
     stopReports();
     void server.end(playback.id);
     if (answer.kind === "refused") return set({ status: "refused", reason: answer.reason, action: answer.action });

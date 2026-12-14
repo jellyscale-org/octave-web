@@ -159,6 +159,13 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
     if (event.currentTarget.matches(":focus-visible")) event.currentTarget.closest("li")?.scrollIntoView({ block: "nearest" });
   }
 
+  // A pick belongs to the tracks of the version that listed it, so another version starts with none of them.
+  function chooseVersion(id: string) {
+    setChosenVersion(id);
+    setChosenAudio(undefined);
+    setChosenSubtitles(undefined);
+  }
+
   // A sample plays its own episode; a server plays the episode itself, by its id, with the version chosen here and the
   // tracks the viewer chose in the pills beside Play.
   function playFirst() {
@@ -204,7 +211,7 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
     <TitleMore
       name={details.name}
       versions={playVersions.map((item, index) => ({ id: item.id, label: playNames[index] ?? "", selected: item === playVersion }))}
-      onPick={setChosenVersion}
+      onPick={chooseVersion}
     />
   );
   const tracks = primary && audio.length > 0 && toPlay?.episode.ready && (

@@ -24,6 +24,8 @@ export interface ControlsProps {
   controls: Controls;
   tracks: Tracks;
   audio: AudioChoice | undefined;
+  // The server refused the title page's subtitle pick, and plays its own instead.
+  refusedSubtitle?: boolean;
   facts: () => EngineFacts;
   asItIs: boolean;
   how: How | undefined;
@@ -202,7 +204,7 @@ export function PlayerControls(props: ControlsProps) {
             <span className="player-row__spacer" aria-hidden="true" />
             <div className="player-row__group">
               {offersTracks && menuButton("tracks", "subtitles-and-audio", words["action.subtitlesAndAudio"](), tracksKey)}
-              {offersTracks && menu === "tracks" && <TracksMenu tracks={props.tracks} audio={props.audio} onSubtitles={props.onSubtitles} onAudio={props.onAudio} onClose={close} />}
+              {offersTracks && menu === "tracks" && <TracksMenu tracks={props.tracks} audio={props.audio} refusedSubtitle={props.refusedSubtitle} onSubtitles={props.onSubtitles} onAudio={props.onAudio} onClose={close} />}
               {props.onNext && offersNext && (
                 <IconButton
                   icon="skip-forward"

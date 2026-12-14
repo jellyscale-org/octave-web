@@ -49,7 +49,9 @@ export default function PlayerPage() {
   const [search] = useSearchParams();
   const { pathname, search: query, state } = useLocation();
   const [startAt] = useState(() => takePlayerStart(`${pathname}${query}`));
-  const [picks] = useState(() => picksOf(state));
+  // Read on every /watch navigation, never kept from the first: Next replaces this entry with no picks, and the same
+  // page draws the episode that follows.
+  const picks = picksOf(state);
   if (listsFromServer) return <ServerPlayer titleId={titleId} versionId={search.get("version") ?? undefined} resumeAt={startAt} picks={picks} />;
   return <SamplePlayer titleId={titleId} search={search} startAt={startAt} />;
 }
