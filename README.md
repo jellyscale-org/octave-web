@@ -6,7 +6,7 @@ A single-page app: React, React Aria Components, Vite and TypeScript.
 
 ## Commands
 
-You need mise 2026.12.8 or newer and installed Google Chrome and Playwright's Firefox (`pnpm exec playwright install firefox`; set `PLAYWRIGHT_SKIP_BROWSER_GC=1` to keep other projects' browsers). Install the tools with `MISE_LOCKED_SCOPES=project mise install --locked`: that reads the pins in `mise.toml` and the checksums in `mise.lock`, and the scope keeps tools from your global config out of the project's lockfile. Run the commands below in an activated shell or through `mise exec --`.
+You need mise 2026.12.7 or newer and installed Google Chrome and Playwright's Firefox (`pnpm exec playwright install firefox`; set `PLAYWRIGHT_SKIP_BROWSER_GC=1` to keep other projects' browsers). Install the tools with `MISE_LOCKED_SCOPES=project mise install --locked`: that reads the pins in `mise.toml` and the checksums in `mise.lock`, and the scope keeps tools from your global config out of the project's lockfile. Run the commands below in an activated shell or through `mise exec --`.
 
 | Command | What it does |
 |---|---|
