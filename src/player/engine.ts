@@ -63,6 +63,8 @@ export interface Engine {
   chooseAudio(id: string): void;
   chooseSubtitles(id: string | undefined): void;
   facts(): EngineFacts;
+  // Whether the engine is still asking for what the film waits for, retries included; it says when it gives up.
+  fetching?(): boolean;
   destroy(): void;
 }
 

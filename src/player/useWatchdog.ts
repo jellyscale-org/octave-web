@@ -10,11 +10,14 @@ function hasSource(video: HTMLVideoElement): boolean {
 }
 
 // Says when to show the O mid-film, and calls onStall once when playback stops moving or never gets a source. A film
-// held paused for its first frame (starting) is waiting, not paused by the viewer, so it can stall too.
-export function useWatchdog(video: HTMLVideoElement | null, onStall: () => void, starting: boolean): boolean {
+// held paused for its first frame (starting) is waiting, not paused by the viewer, so it can stall too. Once the film
+// has opened, it has not stalled while the engine is still fetching what it waits for: the engine's retries decide.
+export function useWatchdog(video: HTMLVideoElement | null, onStall: () => void, starting: boolean, fetching: () => boolean): boolean {
   const [buffering, setBuffering] = useState(false);
   const stalled = useRef(onStall);
   stalled.current = onStall;
+  const stillFetching = useRef(fetching);
+  stillFetching.current = fetching;
   const waiting = useRef(starting);
   waiting.current = starting;
 
@@ -35,7 +38,8 @@ export function useWatchdog(video: HTMLVideoElement | null, onStall: () => void,
     const check = () => {
       const moved = video.currentTime !== lastTime;
       lastTime = video.currentTime;
-      if (hasSource(video) && (moved || (video.paused && !waiting.current) || video.ended)) {
+      const fetchingMidFilm = !waiting.current && stillFetching.current();
+      if (fetchingMidFilm || (hasSource(video) && (moved || (video.paused && !waiting.current) || video.ended))) {
         lastProgress = performance.now();
         return;
       }

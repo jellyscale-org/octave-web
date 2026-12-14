@@ -1195,20 +1195,24 @@ test("the media link never reaches the address bar or a window", async ({ page }
   await expect.poll(() => currentTime(page)).toBeGreaterThan(1);
 });
 
+// A segment that never answers is asked for five times, each given 20 s for its first byte; the player says it can't
+// play once hls.js gives up, not at its own 15 s limit.
+const streamGivesUpMs = 5 * 20_000;
+
 test("a stalled stream stops with the player's words and can be tried again", async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(streamGivesUpMs + 60_000);
   await page.route("**/films/hls/video/seg3.m4s", () => undefined);
   await page.goto(stream);
   await startPlaying(page);
 
-  await expect(page.getByRole("alert")).toContainText(failedWords, { timeout: 30_000 });
+  await expect(page.getByRole("alert")).toContainText(failedWords, { timeout: streamGivesUpMs + 15_000 });
   await page.unroute("**/films/hls/video/seg3.m4s");
   await page.getByRole("button", { name: words["action.tryAgain"]() }).click();
   await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(7);
 });
 
 test("a menu open when the stream stalls does not come back by itself after Try again", async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(streamGivesUpMs + 60_000);
   await page.route("**/films/hls/video/seg3.m4s", () => undefined);
   await page.goto(stream);
   await startPlaying(page);
@@ -1216,7 +1220,7 @@ test("a menu open when the stream stalls does not come back by itself after Try 
   const menu = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
   await expect(menu).toBeVisible();
 
-  await expect(page.getByRole("alert")).toContainText(failedWords, { timeout: 30_000 });
+  await expect(page.getByRole("alert")).toContainText(failedWords, { timeout: streamGivesUpMs + 15_000 });
   await page.unroute("**/films/hls/video/seg3.m4s");
   await page.getByRole("button", { name: words["action.tryAgain"]() }).click();
   await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(7);

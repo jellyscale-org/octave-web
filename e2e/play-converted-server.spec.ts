@@ -131,6 +131,54 @@ test("a film whose sound the browser can't play as a file plays converted, repor
   expect(await violations()).toEqual([]);
 });
 
+// The player gives up on playback that makes no progress for 15 s, but hls.js asks for a segment for longer than that:
+// while it still asks, the film waits. Segment 1 is 2 s to 4 s into the stream.
+test("a segment the server answers unavailable for longer than 15 s keeps the film waiting until it comes, then plays on", async ({ page }) => {
+  test.setTimeout(90_000);
+  await cookie(page, "fake-film", "converted");
+  const bodies = playBodies(page);
+  let unavailable = true;
+  await page.route(/\/api\/stream\/.+\/p\/1\.mp4$/, async (route) => {
+    if (!unavailable) return route.continue();
+    await route.fulfill({ status: 503, body: "" });
+  });
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(1.5);
+  await page.waitForTimeout(17_000);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  unavailable = false;
+  await expect.poll(() => currentTime(page), { timeout: 20_000 }).toBeGreaterThan(4.5);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(bodies).toHaveLength(1);
+});
+
+test("a segment whose first byte takes longer than 15 s keeps the film waiting until it comes, then plays on", async ({ page }) => {
+  test.setTimeout(90_000);
+  await cookie(page, "fake-film", "converted");
+  const bodies = playBodies(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/api\/stream\/.+\/p\/1\.mp4$/, async (route) => {
+    await held;
+    // hls.js may have given up on this request and asked again.
+    await route.continue().catch(() => undefined);
+  });
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(1.5);
+  await page.waitForTimeout(17_000);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  release();
+  await expect.poll(() => currentTime(page), { timeout: 20_000 }).toBeGreaterThan(4.5);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(bodies).toHaveLength(1);
+});
+
 test("a page opened before a new release still plays a converted film: it asks for the playlist", async ({ page }) => {
   await cookie(page, "fake-film", "converted");
   // The release now served has no stream player by the name the open page knows, so the server answers its page

@@ -158,7 +158,7 @@ export function Player({ title, episode, kind, back, source, next, id, onVideo, 
   // A start that waits paused, where Who's watching? left it, keeps its Play and waits as long as the viewer does; only
   // a start waiting to play gives up on a first frame that never comes.
   const pausedStart = source.start?.paused === true;
-  const buffering = useWatchdog(engine.failed ? null : video, engine.fail, opening === "waiting" && !pausedStart);
+  const buffering = useWatchdog(engine.failed ? null : video, engine.fail, opening === "waiting" && !pausedStart, engine.fetching);
   // A failure takes the controls away, and an open menu with them: Try again starts with none open.
   if (engine.failed && menu !== undefined) setMenu(undefined);
   // jellyscale marks no credits for the web yet, so the end stands in for them.
