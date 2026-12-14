@@ -4,10 +4,10 @@ import { appAddress, fakeServerAddress, goesStraightToRobin, prefixedAddress, pr
 // The scripts build first; these only serve what was built, under the policy.
 const port = (address: string) => new URL(address).port;
 const servers = [
-  { command: `pnpm preview --bypass-lock --port ${port(appAddress)}`, url: appAddress },
-  { command: `pnpm preview --bypass-lock --port ${port(prefixedAddress)} --base /some/prefix/`, url: prefixedAddress },
-  { command: `pnpm preview --bypass-lock --port ${port(releaseAddress)} --outDir dist-release`, url: releaseAddress },
-  { command: `pnpm preview --bypass-lock --config e2e/probe/vite.config.ts --port ${port(probeAddress)}`, url: probeAddress },
+  { command: `vite preview --bypass-lock --port ${port(appAddress)}`, url: appAddress },
+  { command: `vite preview --bypass-lock --port ${port(prefixedAddress)} --base /some/prefix/`, url: prefixedAddress },
+  { command: `vite preview --bypass-lock --port ${port(releaseAddress)} --outDir dist-release`, url: releaseAddress },
+  { command: `vite preview --bypass-lock --config e2e/probe/vite.config.ts --port ${port(probeAddress)}`, url: probeAddress },
   { command: `node e2e/fake/server.ts ${port(fakeServerAddress)}`, url: fakeServerAddress },
 ];
 

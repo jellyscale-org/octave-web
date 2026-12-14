@@ -9,7 +9,7 @@ export default defineConfig({
   // Measured as a returning viewer whose browser opens straight to their library.
   use: { channel: "chrome", storageState: goesStraightToRobin },
   webServer: {
-    command: `pnpm preview --bypass-lock --port ${new URL(appAddress).port}`,
+    command: `vite preview --bypass-lock --port ${new URL(appAddress).port}`,
     cwd: "..",
     url: appAddress,
     reuseExistingServer: false,

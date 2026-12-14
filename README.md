@@ -6,7 +6,7 @@ A single-page app: React, React Aria Components, Vite and TypeScript.
 
 ## Commands
 
-You need Node 24, the pnpm version `package.json` pins (`corepack enable` provides it), installed Google Chrome, and Playwright's Firefox (`pnpm exec playwright install firefox`; set `PLAYWRIGHT_SKIP_BROWSER_GC=1` to keep other projects' browsers).
+You need mise (`mise install` reads Node and pnpm from `mise.toml`; run the commands below in an activated shell or through `mise exec --`), installed Google Chrome, and Playwright's Firefox (`pnpm exec playwright install firefox`; set `PLAYWRIGHT_SKIP_BROWSER_GC=1` to keep other projects' browsers).
 
 | Command | What it does |
 |---|---|
