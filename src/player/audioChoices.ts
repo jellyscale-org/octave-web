@@ -113,22 +113,11 @@ export function convertedNote(track: Track | undefined, how: How): string | unde
   return words["tracks.convertedToPlay"]();
 }
 
-// A track that goes out as it is has no note in the list; once it plays, its row says what may go wrong. Stereo, mono
-// and audio-description tracks keep quiet, and so does a format the design doesn't name.
-function sentAsItIsNote(track: Track, how: How): string | undefined {
-  if (how.sound.sent !== "as-it-is") return undefined;
-  if (track.audioDescription) return undefined;
-  if (track.channels === null || track.channels <= 2) return undefined;
-  const format = trackFormat(track);
-  if (!format) return undefined;
-  return words["tracks.sentAsItIs"]({ format });
-}
-
 // A browser plays only a file's main sound: any other track, or one in a format the browser doesn't play, the server
 // converts once picked.
 function noteFor(track: Track, audio: SessionAudio, playingId: string | undefined): string | undefined {
   if (track.id === audio.refusedId) return words["tracks.unavailable"]();
-  if (track.id === playingId) return convertedNote(track, audio.how) ?? sentAsItIsNote(track, audio.how);
+  if (track.id === playingId) return convertedNote(track, audio.how);
   const format = trackFormat(track);
   if (format && !audio.plays.includes(track.codec)) return words["tracks.browserDoesNotPlay"]({ format });
   if (!track.default) return words["tracks.mainTrackOnly"]();

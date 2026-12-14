@@ -559,7 +559,6 @@ export const words = {
   "tracks.notLoadedOff": ({ choice }: { choice: string | number }) => `${choice} didn’t load, so subtitles stay off. Try again or choose another.`,
   "tracks.unavailable": () => `This track isn’t available right now.`,
   "tracks.mainTrackOnly": () => `This browser plays only the file’s main audio track, so the server converts this one.`,
-  "tracks.sentAsItIs": ({ format }: { format: string | number }) => `Sent as it is. If you hear nothing, your TV or sound system may not play ${format}: choose another track.`,
   "tracks.browserDoesNotPlay": ({ format }: { format: string | number }) => `This browser doesn’t play ${format}, so the server converts it.`,
   "tracks.convertedFromTo": ({ from, to }: { from: string | number; to: string | number }) => `Converted by the server from ${from} to ${to}.`,
   "tracks.convertedFromToWithoutAtmos": ({ from, to }: { from: string | number; to: string | number }) => `Converted by the server from ${from} to ${to}, without Atmos.`,

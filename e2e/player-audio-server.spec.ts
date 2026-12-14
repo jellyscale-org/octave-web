@@ -78,12 +78,12 @@ test("with no pick, Play sends no audio track; the column marks the file's own t
   await openAudio(page);
   const rows = audioColumn(page).getByRole("menuitemradio");
   await expect(rows).toHaveCount(5);
-  // The file's own main track is the title's original, and playing as it is, it says what may go wrong.
+  // The file's own main track is the title's original, and no track says it plays as it is on the web.
   await expect(row(page, "English 5.1, AAC, original")).toHaveAttribute("aria-checked", "true");
   await expect(rows.filter({ hasText: /^Auto/ })).toHaveCount(0);
   await expect(row(page, "French 5.1")).toHaveAttribute("aria-checked", "false");
   await expect(row(page, "French 5.1")).toHaveAccessibleDescription(words["tracks.mainTrackOnly"]());
-  await expect(row(page, "English 5.1, AAC, original")).toHaveAccessibleDescription(words["tracks.sentAsItIs"]({ format: words["tracks.formatAac"]() }));
+  await expect(row(page, "English 5.1, AAC, original")).toHaveAccessibleDescription("");
   // The profile ffprobe reports names the format, and Atmos shows only where the server says the track has it.
   await expect(row(page, "German 7.1, DTS-HD MA")).toHaveAccessibleDescription(words["tracks.browserDoesNotPlay"]({ format: words["tracks.formatDtsHdMa"]() }));
   await expect(row(page, "Spanish 7.1, Dolby TrueHD Atmos")).toHaveAccessibleDescription(words["tracks.browserDoesNotPlay"]({ format: words["tracks.formatTruehd"]() }));

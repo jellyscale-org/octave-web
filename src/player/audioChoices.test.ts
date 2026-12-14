@@ -59,7 +59,7 @@ test("the column marks only the one track the answer sends, and notes every othe
   const atmos = audioChoice([track("t", "truehd", 8, { profile: "Dolby TrueHD + Dolby Atmos", atmos: true })], sessionAudio([], asItIs), () => undefined);
   assert.equal(atmos.rows[0]?.label, "English 7.1, Dolby TrueHD Atmos");
   assert.deepEqual(choice.rows.map((row) => row.note), [
-    words["tracks.sentAsItIs"]({ format: "Dolby Digital Plus" }),
+    undefined,
     words["tracks.unavailable"](),
     words["tracks.browserDoesNotPlay"]({ format: "DTS" }),
   ]);
@@ -91,21 +91,4 @@ test("a label names the format ffprobe profiles, and adds Atmos only where the s
   assert.equal(labelOf(track("g", "dts", 6, { profile: "DTS 96/24", title: "English Atmos" })), "English 5.1, DTS");
   // The file's own main track is the title's original sound, and says so after its format.
   assert.equal(labelOf(track("h", "aac", 6, { default: true })), "English 5.1, AAC, original");
-});
-
-function notePlaying(entry: Track): string | undefined {
-  const sent: TrackDelivery[] = [{ trackId: entry.id, delivery: "in-file", fileOrder: 0, reason: null }];
-  return audioChoice([entry], sessionAudio(sent, asItIs), () => undefined).rows[0]?.note;
-}
-
-test("a surround track sent as it is says so once it plays; a stereo, audio-described or unnamed-format one says nothing", () => {
-  assert.equal(notePlaying(track("a", "eac3", 6, { default: true })), words["tracks.sentAsItIs"]({ format: "Dolby Digital Plus" }));
-  assert.equal(notePlaying(track("b", "aac", 2, { default: true })), undefined);
-  assert.equal(notePlaying(track("c", "aac", 1, { default: true })), undefined);
-  assert.equal(notePlaying(track("d", "eac3", 6, { default: true, audioDescription: true })), undefined);
-  assert.equal(notePlaying(track("e", "opus", 6, { default: true })), undefined);
-  // A track that doesn't play carries no note in the list.
-  const waiting = track("f", "aac", 6);
-  const sent: TrackDelivery[] = [{ trackId: waiting.id, delivery: "unavailable", fileOrder: 0, reason: "player-plays-default-audio-only" }];
-  assert.equal(audioChoice([waiting], sessionAudio(sent, asItIs), () => undefined).rows[0]?.note, words["tracks.mainTrackOnly"]());
 });
