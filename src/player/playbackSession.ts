@@ -188,10 +188,10 @@ export function createSession(
     set({ status: "refused", reason: refusal.reason, action: refusal.action });
   }
 
-  async function send(playback: Playback, paused: boolean, keepalive = false): Promise<ReportResult> {
+  async function send(playback: Playback, paused: boolean): Promise<ReportResult> {
     // The next report is due from the one that actually went out, including one sent early by a seek.
     lastReportAt = Date.now();
-    const sending = server.report(playback.id, reportBody(paused), keepalive);
+    const sending = server.report(playback.id, reportBody(paused));
     inFlight = sending;
     try {
       return await sending;
@@ -205,18 +205,32 @@ export function createSession(
     if (result.kind === "live" && Date.now() - startedAt >= steadyMs) quickRestarts = 0;
   }
 
-  async function reportNow(keepalive = false) {
+  function pausedNow(): boolean {
+    return (video?.paused ?? true) || awaitingPicture;
+  }
+
+  async function reportNow() {
     const playback = current;
     if (!playback || ticker === undefined) return;
     if (inFlight) {
       again = true;
       return;
     }
-    const result = await send(playback, (video?.paused ?? true) || awaitingPicture, keepalive);
+    const result = await send(playback, pausedNow());
     if (playback === current) answered(result);
     if (!again) return;
     again = false;
     void reportNow();
+  }
+
+  // As the page hides, a report goes at once, sent to outlive the page, which may not come back: even beside one still
+  // in flight, so it never waits for that one's answer. Its answer counts as any report's does.
+  async function reportHidden() {
+    const playback = current;
+    if (!playback || ticker === undefined) return;
+    lastReportAt = Date.now();
+    const result = await server.report(playback.id, reportBody(pausedNow()), true);
+    if (playback === current) answered(result);
   }
 
   // Checked every second against the state the player is in now, so no missed event stretches a gap.
@@ -368,8 +382,11 @@ export function createSession(
       restart(paused);
     },
     videoFailed,
-    // A hidden page's timers may run only once a minute, short of the cadence Play asks for, so a report goes at once
-    // as the page hides and again as it comes back. The one as it hides is sent to outlive the page, which may not.
-    visibilityChanged: (hidden) => void reportNow(hidden),
+    // While the page is hidden, the browser may run its timers only about once a minute (Chrome does so for a page
+    // hidden over 5 minutes: https://developer.chrome.com/blog/timer-throttling-in-chrome-88), short of the cadence Play
+    // asks for, which a hidden page therefore can't keep. A report goes as the page hides and another as it comes back.
+    // If the server ended the playback for the silence between, that one is refused, and the film plays again from
+    // the same place without a word.
+    visibilityChanged: (hidden) => void (hidden ? reportHidden() : reportNow()),
   };
 }

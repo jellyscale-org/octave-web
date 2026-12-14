@@ -314,6 +314,31 @@ test("a browser that goes straight reports a paused server film at once as the t
   await back;
 });
 
+// A hidden page can't keep Play's cadence, so the server may end the playback for the silence; coming back recovers it.
+test("a paused server film whose playback the server ended while the tab was hidden plays again from the same place on return, without a word", async ({ page }) => {
+  await cookie(page, "fake-report-every", "30000");
+  await cookie(page, "fake-silence", "120000");
+  const bodies = playBodies(page);
+  const seed = await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(2);
+  const pausedReport = page.waitForRequest((request) => isReport(request, true));
+  await video(page).evaluate((element: HTMLVideoElement) => element.pause());
+  const pausedAt = ((await pausedReport).postDataJSON() as { positionMs: number }).positionMs;
+
+  await putTabAway(page);
+  await page.request.post(`${fakeServerAddress}fake/end-playbacks?session=${seed.session}`);
+  const again = page.waitForRequest(isPlay);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  const body = (await again).postDataJSON() as PlayBody;
+  expect(Math.abs((body.startMs ?? 0) - pausedAt)).toBeLessThan(1_000);
+  expect(bodies).toHaveLength(2);
+
+  await expect.poll(async () => Math.abs((await currentTime(page)) * 1000 - pausedAt)).toBeLessThan(1_000);
+  expect(await isPaused(page)).toBe(true);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("a browser that goes straight keeps a server film's place when the page is left, and the page drawn again waits there", async ({ page }) => {
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   await startPlaying(page);
