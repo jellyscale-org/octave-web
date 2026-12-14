@@ -677,4 +677,64 @@ test.describe("in a narrow window", () => {
     const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
     expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
   });
+
+  test("at 390 by 844 the open Subtitles and Audio sheets sit over the episode play discs, with their first row below Back", async ({ page }) => {
+    const languages = ["afr", "ara", "bul", "ces", "dan", "deu", "ell", "fin", "fra", "heb", "hin", "hrv", "hun", "ita", "jpn", "kor", "lav", "lit", "nor", "pol", "por", "ron", "spa", "swe"];
+    const track = (id: string, kind: string, language: string) => ({
+      id, kind, codec: kind === "audio" ? "aac" : "subrip", language, title: null, channels: kind === "audio" ? 6 : null,
+      text: kind === "subtitle", image: false, beside: false, default: false, forced: false, hearingImpaired: false,
+      audioDescription: false, commentary: false,
+    });
+    // The episode Play starts has tracks in many languages, so its Audio and Subtitles sheets reach the window's top.
+    await page.route("**/api/v1/titles/9a1c2e4f-6b7d-4c88-9d3e-2f4a6b8c0d12", async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      const tracks = body.versions[0].tracks;
+      for (const language of languages) tracks.push(track(`extra-sub-${language}`, "subtitle", language));
+      for (const language of languages) tracks.push(track(`extra-audio-${language}`, "audio", language));
+      await route.fulfill({ status: 200, json: body });
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openSignedIn(page, titleAddress(harbour));
+    // Behind the open sheet, at each episode disc's point: what is hit there, and where the first row and Back stand.
+    async function sheetStanding() {
+      await page.evaluate(() => document.querySelector(".episode-row__disc")?.scrollIntoView({ block: "center" }));
+      return page.evaluate(() => {
+        const menu = document.querySelector<HTMLElement>(".menu");
+        const back = document.querySelector<HTMLElement>(".title-page__back");
+        const firstRow = menu?.querySelector<HTMLElement>("[role='menuitemradio']");
+        if (!menu || !back || !firstRow) return null;
+        const sheets = menu.getBoundingClientRect();
+        const row = firstRow.getBoundingClientRect();
+        const discs = [...document.querySelectorAll<HTMLElement>(".episode-row__disc")].flatMap((disc) => {
+          const box = disc.getBoundingClientRect();
+          const point = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+          const behindSheet = point.x >= sheets.left && point.x <= sheets.right && point.y >= sheets.top && point.y <= sheets.bottom;
+          if (!behindSheet) return [];
+          const hit = document.elementFromPoint(point.x, point.y);
+          return [{ atSheet: hit !== null && menu.contains(hit), hit: hit?.className ?? "nothing" }];
+        });
+        const underBack = document.elementFromPoint(row.left + 24, row.top + row.height / 2);
+        return {
+          discs,
+          firstRowTop: row.top,
+          backBottom: back.getBoundingClientRect().bottom,
+          firstRowHitBySheet: underBack !== null && menu.contains(underBack),
+        };
+      });
+    }
+    for (const pill of [/^Subtitles /, /^Audio /]) {
+      await page.getByRole("button", { name: pill }).click();
+      await expect(page.locator(".menu")).toBeVisible();
+      await expect(page.locator("[role='menuitemradio']").first()).toBeVisible();
+      const standing = await sheetStanding();
+      expect(standing).not.toBeNull();
+      expect(standing?.discs.length).toBeGreaterThanOrEqual(2);
+      expect(standing?.discs.every((disc) => disc.atSheet)).toBe(true);
+      expect(standing?.firstRowTop).toBeGreaterThanOrEqual(standing?.backBottom ?? 0);
+      expect(standing?.firstRowHitBySheet).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".menu")).toHaveCount(0);
+    }
+  });
 });
