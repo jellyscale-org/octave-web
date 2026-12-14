@@ -1,6 +1,7 @@
-import { useLayoutEffect, useState, type KeyboardEvent } from "react";
+import { useId, useLayoutEffect, useState, type KeyboardEvent } from "react";
 import { words } from "../words.ts";
-import type { PlayerTrack, Tracks } from "./engine.ts";
+import type { AudioChoice, AudioRow } from "./audioChoices.ts";
+import type { Tracks } from "./engine.ts";
 import { fullHeightQuery, Popover } from "./Popover.tsx";
 
 const off = "off";
@@ -8,24 +9,33 @@ const off = "off";
 function Choices({ name, heading, options, chosen, onChoose }: {
   name: string;
   heading: string;
-  options: readonly PlayerTrack[];
+  options: readonly AudioRow[];
   chosen: string;
   onChoose: (id: string) => void;
 }) {
+  const ids = useId();
   return (
     <div className="player-choices" role="group" aria-labelledby={`player-${name}`} data-list={name}>
       <p className="player-choices__heading" id={`player-${name}`}>{heading}</p>
-      {options.map((option) => (
+      {options.map((option, index) => (
         <button
           key={option.id}
           className="player-choice"
           type="button"
           role="menuitemradio"
           aria-checked={option.id === chosen}
+          // A note describes its row, so the row's name stays the track's.
+          aria-labelledby={option.note ? `${ids}-${index}-name` : undefined}
+          aria-describedby={option.note ? `${ids}-${index}-note` : undefined}
           tabIndex={-1}
           onClick={() => onChoose(option.id)}
         >
-          {option.label}
+          {option.note ? (
+            <span className="player-choice__words">
+              <span id={`${ids}-${index}-name`}>{option.label}</span>
+              <small className="player-choice__note" id={`${ids}-${index}-note`}>{option.note}</small>
+            </span>
+          ) : option.label}
         </button>
       ))}
     </div>
@@ -85,19 +95,24 @@ function notLoadedNote(tracks: Tracks): string | undefined {
   return words["tracks.notLoadedKeep"]({ choice: failed.choice, current });
 }
 
-export function TracksMenu({ tracks, onSubtitles, onAudio, onClose }: {
+export function TracksMenu({ tracks, audio, onSubtitles, onAudio, onClose }: {
   tracks: Tracks;
+  // The server's tracks, where it takes a pick, in place of the stream's own.
+  audio: AudioChoice | undefined;
   onSubtitles: (id: string | undefined) => void;
   onAudio: (id: string) => void;
   onClose: () => void;
 }) {
   const subtitles = [{ id: off, label: words["tracks.off"]() }, ...tracks.subtitles];
+  const sounds = audio?.rows ?? tracks.audio;
+  const playingSound = audio ? audio.playingId : tracks.audioId;
+  const refused = audio?.rows.find((row) => row.id === audio.refusedId);
   // The full-height sheet opens on the subtitle in use (the first track marked, as Subtitles comes first); the menu
   // and the narrow sheet open on the first row. Read once: a resize or a track arriving while open leaves focus
   // where it is.
   const [initialFocus] = useState(() => {
     // A row is marked unless Audio is the only list and no sound is marked yet.
-    const marked = tracks.subtitles.length > 0 || tracks.audioId !== undefined;
+    const marked = tracks.subtitles.length > 0 || playingSound !== undefined;
     const fullHeight = window.matchMedia(fullHeightQuery).matches;
     return fullHeight && marked ? "[role=menuitemradio][aria-checked=true]" : "[role=menuitemradio]";
   });
@@ -123,18 +138,20 @@ export function TracksMenu({ tracks, onSubtitles, onAudio, onClose }: {
           />
         )}
         {/* One sound is no choice. */}
-        {tracks.audio.length > 1 && (
+        {sounds.length > 1 && (
           <Choices
             name="audio"
             heading={words["heading.audio"]()}
-            options={tracks.audio}
-            chosen={tracks.audioId ?? ""}
-            onChoose={onAudio}
+            options={sounds}
+            chosen={playingSound ?? ""}
+            onChoose={audio?.choose ?? onAudio}
           />
         )}
       </div>
       {/* Always there, so a choice that didn't load is read out when it is said. */}
       <p className="player-tracks__note" role="status">{note}</p>
+      {/* A pick the server refused is said as well as shown under its row, where focus already is. */}
+      <span className="visually-hidden" role="status">{refused?.note}</span>
     </Popover>
   );
 }

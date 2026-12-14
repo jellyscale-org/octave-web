@@ -4,6 +4,7 @@ import type { How } from "../contract/models.ts";
 import { tabBehind } from "../components/goBack.ts";
 import { endsAt, useMinuteClock } from "../components/useClock.ts";
 import { words } from "../words.ts";
+import type { AudioChoice } from "./audioChoices.ts";
 import type { EngineFacts, Tracks } from "./engine.ts";
 import { HowItPlays } from "./HowItPlays.tsx";
 import { IconButton, IconLink } from "./IconButton.tsx";
@@ -22,6 +23,7 @@ export interface ControlsProps {
   state: VideoState;
   controls: Controls;
   tracks: Tracks;
+  audio: AudioChoice | undefined;
   facts: () => EngineFacts;
   asItIs: boolean;
   how: How | undefined;
@@ -123,7 +125,8 @@ export function PlayerControls(props: ControlsProps) {
   );
   const rightSide = ends && <span className="timeline__ends">{words["player.endsAt"]({ time: ends })}</span>;
   // A choice needs a subtitle to turn on, or a second sound; without one the button would offer nothing.
-  const offersTracks = props.tracks.subtitles.length > 0 || props.tracks.audio.length > 1;
+  const sounds = props.audio?.rows.length ?? props.tracks.audio.length;
+  const offersTracks = props.tracks.subtitles.length > 0 || sounds > 1;
   // With single keys on, the tooltip shows the C key and the spoken description says what it does.
   const tracksKey = props.singleKeys
     ? { tip: words["player.tracksTip"](), description: words["player.toggleSubtitlesKey"]() }
@@ -199,7 +202,7 @@ export function PlayerControls(props: ControlsProps) {
             <span className="player-row__spacer" aria-hidden="true" />
             <div className="player-row__group">
               {offersTracks && menuButton("tracks", "subtitles-and-audio", words["action.subtitlesAndAudio"](), tracksKey)}
-              {offersTracks && menu === "tracks" && <TracksMenu tracks={props.tracks} onSubtitles={props.onSubtitles} onAudio={props.onAudio} onClose={close} />}
+              {offersTracks && menu === "tracks" && <TracksMenu tracks={props.tracks} audio={props.audio} onSubtitles={props.onSubtitles} onAudio={props.onAudio} onClose={close} />}
               {props.onNext && offersNext && (
                 <IconButton
                   icon="skip-forward"

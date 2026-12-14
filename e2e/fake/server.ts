@@ -205,12 +205,16 @@ async function finishWebSignIn(request: IncomingMessage, response: ServerRespons
   });
 }
 
-// `fake-identity`: "old" offers no web sign-in; "no-prove-for" offers it without proving who approves a TV in it.
+// `fake-identity`: "old" offers no web sign-in and takes no audio pick; "no-prove-for" offers it without proving who
+// approves a TV in it; "no-audio-pick" takes no audio pick on Play.
 function identity(request: IncomingMessage, response: ServerResponse) {
   const offered = cookies(request).get("fake-identity");
   const old = offered === "old";
   const operations = old ? operationIds.filter((name) => name !== "webSignIn" && name !== "finishWebSignIn") : operationIds;
-  const optionalFields = offered === "no-prove-for" || old ? {} : { webSignIn: ["proveFor"] };
+  const optionalFields = {
+    ...(offered === "no-prove-for" || old ? {} : { webSignIn: ["proveFor"] }),
+    ...(offered === "no-audio-pick" || old ? {} : { startPlayback: ["audioTrackId"] }),
+  };
   json(response, 200, { service: "jellyscale", release: "1.0.0", versions: [{ version: "v1", operations, optionalFields }] });
 }
 
@@ -461,7 +465,7 @@ for (const name of ["film", "show", "season", "episode"] as const) {
 titleDetails.set("film-rooms", film("film-rooms", "12 Rooms", 2004, [
   ready("rooms-4k", 112, 3840, "dolby-vision", [
     track("rooms-en", "audio", "eng", { default: true }),
-    track("rooms-fr", "audio", "fre", { channels: 2 }),
+    track("rooms-fr", "audio", "fre", { codec: "opus" }),
     track("rooms-commentary", "audio", "eng", { channels: 2, commentary: true }),
     track("rooms-en-sub", "subtitle", "eng"),
     track("rooms-sdh", "subtitle", "eng", { hearingImpaired: true }),
@@ -574,7 +578,7 @@ function getTitle(request: IncomingMessage, response: ServerResponse, id: string
 // `fake-film=late` sends a film whose own clock starts at 2 s, `fake-film=converted` is a film whose sound no browser
 // plays, sent converted as an HLS stream to a device that lists hls and refused to any other (`fake-film=converted-broken`:
 // the same, its playlist naming a picture no browser here decodes, and sent again whatever cannotPlay says), `fake-delivery` answers
-// with that delivery, `fake-length=0` says a length of 0, `fake-report-every` and `fake-silence` set the answer's times, and
+// with that delivery, `fake-pick=refused` refuses any audio pick as track-unavailable, `fake-length=0` says a length of 0, `fake-report-every` and `fake-silence` set the answer's times, and
 // `fake-stalled-segment` names a converted segment whose first half comes and then nothing more.
 type FilmFile = "film" | "broken" | "late" | "converted" | "converted-broken";
 
@@ -657,10 +661,10 @@ function versionsOf(details: Shaped): Shaped[] {
   return list(details.versions) as Shaped[];
 }
 
-// With hls the stream's sound is the default audio track, and no other track is sent yet.
-function streamDeliveries(version: Shaped, kind: "audio" | "subtitle") {
+// With hls the stream's sound is the picked audio track, else the default one, and no other track is sent yet.
+function streamDeliveries(version: Shaped, kind: "audio" | "subtitle", picked?: Shaped) {
   const tracks = (list(version.tracks) as Shaped[]).filter((track) => track.kind === kind);
-  const sound = tracks.find((track) => track.default) ?? tracks[0];
+  const sound = picked ?? tracks.find((track) => track.default) ?? tracks[0];
   return tracks.map((track) => {
     if (kind === "audio" && track === sound) return { trackId: track.id, delivery: "in-stream", fileOrder: null, reason: null };
     return { trackId: track.id, delivery: "unavailable", fileOrder: null, reason: "not-yet" };
@@ -684,7 +688,7 @@ function cookieNumber(request: IncomingMessage, name: string, fallback: number):
 async function startPlayback(request: IncomingMessage, response: ServerResponse) {
   const session = signedIn(request);
   if (!session) return refuse(response, "not-signed-in");
-  const body = await readBody(request) as { titleId?: unknown; versionId?: unknown; startMs?: unknown; device?: Statement } | null;
+  const body = await readBody(request) as { titleId?: unknown; versionId?: unknown; startMs?: unknown; audioTrackId?: unknown; device?: Statement } | null;
   if (!body || typeof body.titleId !== "string" || typeof body.device !== "object" || body.device === null) return refuse(response, "invalid-request");
   if (body.startMs !== undefined && (!Number.isInteger(body.startMs) || Number(body.startMs) < 0)) return refuse(response, "invalid-request");
   const outcome = cookies(request).get("fake-play");
@@ -705,8 +709,15 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   const candidates = [...(asked?.state === "ready" ? [asked] : []), ...ready].filter((version) => !failed.has(version.id));
   const version = candidates[0];
   if (!version) return refuse(response, ready.length === 0 ? "not-ready" : "device-cannot-play");
-  const file = filmFile(request);
-  if (!plays(file, body.device)) return refuse(response, "device-cannot-play");
+  // An exact audio pick: the version's default track plays as the film does, any other only converted, with it as the
+  // stream's sound.
+  const picked = body.audioTrackId === undefined
+    ? undefined
+    : (list(version.tracks) as Shaped[]).find((track) => track.kind === "audio" && track.id === body.audioTrackId);
+  if (body.audioTrackId !== undefined && !picked) return refuse(response, "track-not-found");
+  if (picked && cookies(request).get("fake-pick") === "refused") return refuse(response, "track-unavailable");
+  const file = picked && !picked.default ? "converted" : filmFile(request);
+  if (!plays(file, body.device)) return refuse(response, picked ? "track-unavailable" : "device-cannot-play");
   const fileStartMs = file === "late" ? lateStartMs : 0;
   // Before the file's own start is taken as its start, past its end as its end, as the contract says.
   const from = typeof body.startMs === "number" ? body.startMs : places.get(`${session} ${String(details.id)}`) ?? fileStartMs;
@@ -736,6 +747,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     startMs,
     reportEveryMs: cookieNumber(request, "fake-report-every", 10_000),
     endsAfterSilenceMs: cookieNumber(request, "fake-silence", 120_000),
+    ...(picked ? { selectedAudioTrackId: picked.id } : {}),
   };
   if (isConverted(file)) {
     return json(response, 201, {
@@ -746,11 +758,11 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
       how: {
         as: "converted",
         picture,
-        sound: { sent: "converted", codec: "opus", channels: 2, filmCodec: "dts", filmChannels: 6 },
+        sound: { sent: "converted", codec: "opus", channels: 2, filmCodec: picked?.codec ?? "dts", filmChannels: picked?.channels ?? 6 },
         container: { sent: "converted" },
         why: ["container-not-played", "sound-not-played", "fewer-channels"],
       },
-      audio: streamDeliveries(version, "audio"),
+      audio: streamDeliveries(version, "audio", picked),
       subtitles: streamDeliveries(version, "subtitle"),
     });
   }

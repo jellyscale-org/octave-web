@@ -1,8 +1,9 @@
-import type { Action, CannotPlay, DeviceStatement, PlayRequest, Playback, PlaybackReport } from "../contract/models.ts";
+import type { Action, CannotPlay, DeviceStatement, How, PlayRequest, Playback, PlaybackReport, TrackDelivery } from "../contract/models.ts";
 import type { CatalogResult } from "../data/catalog.ts";
 import type { ReportResult } from "../data/playbacks.ts";
 import type { PlayerSource, PlayerStart } from "./engine.ts";
 import { filmTime, knowsFilmStart } from "./filmClock.ts";
+import { readAnswer, reportEvery, sourceOf, startOf } from "./playbackAnswer.ts";
 
 // One title played from the server: Play, reports while it plays and while paused, Play again after any end,
 // and its end when the viewer leaves. One report is in flight at a time, and each says where the player is as it goes.
@@ -15,11 +16,26 @@ export interface PlaybackServer {
   statement(cannotPlay: readonly CannotPlay[]): Promise<DeviceStatement>;
   // Whether the link still answers with its file or playlist, asked without any credential.
   linkAnswers(link: string, kind: PlayerSource["kind"]): Promise<boolean>;
+  // Whether the server takes an exact audio track on Play.
+  picksAudio(): Promise<boolean>;
+}
+
+// The sound a playback sends, for the Audio column.
+export interface SessionAudio {
+  readonly versionId: string;
+  readonly tracks: readonly TrackDelivery[];
+  readonly how: How;
+  // The sound formats this browser plays from a file, as its statement says.
+  readonly plays: readonly string[];
+  // Whether the viewer may pick a track: the server takes one.
+  readonly picks: boolean;
+  // The track last picked, when the server refused it.
+  readonly refusedId?: string;
 }
 
 export type SessionState =
   | { status: "starting" }
-  | { status: "playing"; source: PlayerSource }
+  | { status: "playing"; source: PlayerSource; audio: SessionAudio }
   | { status: "refused"; reason: string; action: Action }
   | { status: "failed" }
   // An answer whose delivery this release does not know: the general message, never a claim about the device.
@@ -41,13 +57,12 @@ export interface Session {
   attach(video: SessionVideo | null): () => void;
   retry(paused: boolean): void;
   videoFailed(code: number | undefined): Promise<void>;
+  // The viewer picked this audio track, for this visit to the player only.
+  chooseAudio(trackId: string): void;
   // The page hidden or shown again.
   visibilityChanged(hidden: boolean): void;
 }
 
-// The Play answer sets the cadence in every state, kept inside the server's silence and short of the 45 s gate.
-const shortestEveryMs = 1_000;
-const longestEveryMs = 40_000;
 const tickMs = 1_000;
 // Play again silently at most this many times before a playback is steady, then say why it ended.
 const quickRestartLimit = 2;
@@ -59,47 +74,6 @@ const haveMetadata = 1;
 const haveCurrentData = 2;
 const decodeError = 3;
 const sourceNotSupported = 4;
-
-export function reportEvery(playback: Pick<Playback, "reportEveryMs" | "endsAfterSilenceMs">): number {
-  const wanted = Math.min(playback.reportEveryMs, longestEveryMs, Math.floor(playback.endsAfterSilenceMs / 3));
-  return Math.max(shortestEveryMs, wanted);
-}
-
-// The link is a path on the address the app reached. One that resolves anywhere else, or outside the stream's
-// folders, is never given to the player.
-export function mediaLink(link: string, origin: string): string | undefined {
-  let url: URL;
-  try {
-    url = new URL(link, origin);
-  } catch {
-    return undefined;
-  }
-  if (url.origin !== origin || !url.pathname.startsWith("/api/stream/")) return undefined;
-  return url.href;
-}
-
-// The player counts from the film's start, so the version's own clock is the file's start plus the player's time.
-function startOf(playback: Playback, paused: boolean): PlayerStart {
-  return { at: Math.max(0, (playback.startMs - playback.fileStartMs) / 1000), paused };
-}
-
-// How this player takes each delivery it states; any other is one it can't take.
-const deliveries: Readonly<Record<string, PlayerSource["kind"]>> = { file: "file", hls: "stream" };
-
-function kindOf(delivery: string): PlayerSource["kind"] | undefined {
-  return Object.hasOwn(deliveries, delivery) ? deliveries[delivery] : undefined;
-}
-
-// A stream counts from streamStartMs on the version's own clock; one that doesn't say starts with the file.
-function streamStartOf(playback: Playback): number {
-  return ((playback.streamStartMs ?? playback.fileStartMs) - playback.fileStartMs) / 1000;
-}
-
-function sourceOf(playback: Playback, kind: PlayerSource["kind"], link: string, start: PlayerStart): PlayerSource {
-  const source = { link, kind, asItIs: playback.how.as === "as-it-is", how: playback.how, subtitles: [], start, lengthMs: playback.lengthMs };
-  if (kind === "file") return source;
-  return { ...source, streamStart: streamStartOf(playback) };
-}
 
 type Refused = Extract<ReportResult, { kind: "refused" }>;
 
@@ -149,6 +123,11 @@ export function createSession(
   let quickRestarts = 0;
   // After a refusal saying what the app holds is out of date, Try again lets the server choose the version.
   let outOfDate = false;
+  // The viewer's audio pick: sent with every Play of this visit, restarts included, and never stored.
+  let pick: string | undefined;
+  let refusedPick: string | undefined;
+  let picksAudio: Promise<boolean> | undefined;
+  let shown: { source: PlayerSource; audio: SessionAudio } | undefined;
 
   const set = (state: SessionState) => {
     playing = state.status === "playing";
@@ -246,46 +225,97 @@ export function createSession(
     ticker = setInterval(tick, tickMs);
   }
 
-  async function begin(fromMs: number | undefined, paused: boolean) {
-    generation += 1;
-    const asked = generation;
-    const device = await server.statement(cannotPlay);
-    if (asked !== generation) return;
-    const answer = await server.start({
+  // The statement, and whether the server takes an audio pick, which identity says once a visit.
+  async function prepare(): Promise<{ device: DeviceStatement; picks: boolean }> {
+    picksAudio ??= server.picksAudio();
+    const [device, picks] = await Promise.all([server.statement(cannotPlay), picksAudio]);
+    return { device, picks };
+  }
+
+  function ask(device: DeviceStatement, fromMs: number | undefined, audioTrackId: string | undefined) {
+    return server.start({
       titleId: target.titleId,
       device,
       ...(versionId === undefined ? {} : { versionId }),
       ...(fromMs === undefined ? {} : { startMs: fromMs }),
+      ...(audioTrackId === undefined ? {} : { audioTrackId }),
     });
-    if (asked !== generation) {
-      if (answer.kind === "ok") void server.end(answer.value.id);
-      return;
-    }
-    if (answer.kind === "refused") return set({ status: "refused", reason: answer.reason, action: answer.action });
-    if (answer.kind === "failed") return set({ status: "failed" });
-    const playback = answer.value;
-    const kind = kindOf(playback.delivery);
-    // A delivery this player never stated, from a newer server: an answer this release does not know, whatever its
-    // link, so it says so rather than blaming the device. Checked before the link, which such an answer may also break.
-    if (!kind) {
-      void server.end(playback.id);
-      return set({ status: "unknown-answer" });
-    }
-    const link = mediaLink(playback.link, origin);
-    if (!link) {
-      void server.end(playback.id);
-      return set({ status: "failed" });
-    }
+  }
+
+  function showPlaying() {
+    if (shown) set({ status: "playing", source: shown.source, audio: { ...shown.audio, refusedId: refusedPick } });
+  }
+
+  function play(playback: Playback, kind: PlayerSource["kind"], link: string, start: PlayerStart, device: DeviceStatement, picks: boolean) {
     current = playback;
     startedAt = Date.now();
     currentLink = link;
     currentKind = kind;
     versionId = playback.versionId;
     positionMs = playback.startMs;
+    const plays = (device.audio ?? []).map((sound) => sound.codec);
+    const audio = { versionId: playback.versionId, tracks: playback.audio, how: playback.how, plays, picks };
+    shown = { source: sourceOf(playback, kind, link, start), audio };
+    showPlaying();
+    startReports();
+  }
+
+  async function begin(fromMs: number | undefined, paused: boolean) {
+    generation += 1;
+    const asked = generation;
+    const { device, picks } = await prepare();
+    if (asked !== generation) return;
+    const audioTrackId = picks ? pick : undefined;
+    const answer = await ask(device, fromMs, audioTrackId);
+    if (asked !== generation) {
+      if (answer.kind === "ok") void server.end(answer.value.id);
+      return;
+    }
+    // A pick refused on a restart: the film plays again with the server's own choice, and the picked row says so.
+    if (answer.kind !== "ok" && audioTrackId !== undefined) {
+      pick = undefined;
+      refusedPick = audioTrackId;
+      return begin(fromMs, paused);
+    }
+    if (answer.kind === "refused") return set({ status: "refused", reason: answer.reason, action: answer.action });
+    if (answer.kind === "failed") return set({ status: "failed" });
+    const playback = answer.value;
+    const read = readAnswer(playback, origin);
+    if ("status" in read) {
+      void server.end(playback.id);
+      return set(read);
+    }
     const resuming = fromMs === undefined && target.resumeAt !== undefined;
     const start = resuming ? { at: target.resumeAt ?? 0, paused: true } : startOf(playback, paused);
-    set({ status: "playing", source: sourceOf(playback, kind, link, start) });
-    startReports();
+    play(playback, read.kind, read.link, start, device, picks);
+  }
+
+  // A pick plays from where the film is, in a playback of its own: the one playing goes on until the server answers,
+  // and plays on if it refuses, the picked row saying so.
+  async function chooseAudio(trackId: string) {
+    const playback = current;
+    if (!playback) return;
+    generation += 1;
+    const asked = generation;
+    const paused = video?.paused ?? false;
+    const { device, picks } = await prepare();
+    if (asked !== generation || !picks) return;
+    const answer = await ask(device, position(), trackId);
+    if (asked !== generation || playback !== current) {
+      if (answer.kind === "ok") void server.end(answer.value.id);
+      return;
+    }
+    const read = answer.kind === "ok" ? readAnswer(answer.value, origin) : undefined;
+    if (answer.kind !== "ok" || !read || "status" in read) {
+      if (answer.kind === "ok") void server.end(answer.value.id);
+      refusedPick = trackId;
+      return showPlaying();
+    }
+    pick = trackId;
+    refusedPick = undefined;
+    stopReports();
+    void server.end(playback.id);
+    play(answer.value, read.kind, read.link, startOf(answer.value, paused), device, picks);
   }
 
   // After any end, Play again from where the viewer was, saying nothing unless Play is refused.
@@ -378,10 +408,15 @@ export function createSession(
     // The viewer asked: start afresh, from the server's own choice of version if what the app held was out of date.
     retry: (paused) => {
       quickRestarts = 0;
-      if (outOfDate) versionId = undefined;
+      // Tracks belong to a version, so a pick goes with it.
+      if (outOfDate) {
+        versionId = undefined;
+        pick = undefined;
+      }
       restart(paused);
     },
     videoFailed,
+    chooseAudio: (trackId) => void chooseAudio(trackId),
     // While the page is hidden, the browser may run its timers only about once a minute (Chrome does so for a page
     // hidden over 5 minutes: https://developer.chrome.com/blog/timer-throttling-in-chrome-88), short of the cadence Play
     // asks for, which a hidden page therefore can't keep. A report goes as the page hides and another as it comes back.

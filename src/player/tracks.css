@@ -50,10 +50,11 @@
   display: none;
 }
 
-/* Subtitles 330 wide, then Audio 260 where the film has a choice of sound; both give way in a window too narrow for them. */
+/* Subtitles 330 wide, then Audio as wide, so its notes wrap, where the film has a choice of sound; both give way in a
+   window too narrow for them. */
 .player-tracks {
   display: grid;
-  grid-auto-columns: minmax(0, 260px);
+  grid-auto-columns: minmax(0, 330px);
   grid-auto-flow: column;
   grid-template-columns: minmax(0, 330px);
   gap: var(--sys-space-s);
@@ -125,6 +126,20 @@
   .player-choice:hover {
     background: var(--sys-color-surface-highlight);
   }
+}
+
+/* A track's note under its name, in the secondary tone; the row grows to hold it. */
+.player-choice__words {
+  display: grid;
+  gap: var(--ref-space-2);
+  padding-block: var(--ref-space-8);
+}
+
+.player-choice__note {
+  color: var(--sys-color-player-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: var(--ref-font-weight-regular);
+  line-height: 1.35;
 }
 
 /* The track in use: its words in SemiBold and a check at the row's end, in the text tone; rose is focus and place. */
@@ -232,6 +247,10 @@
     font-size: 1.0625rem;
     border-radius: 0;
   }
+
+  .player-choice__note {
+    font-size: 0.9375rem;
+  }
 }
 
 /* Under 320 px tall the sheet takes the window's height less 16 at the top, over the bands and the bar; it covers the
@@ -263,6 +282,7 @@
    caption that rises above the sheet so a choice can be seen. */
 @media (prefers-contrast: more) {
   .player-choices__heading,
+  .player-choice__note,
   .player-tracks__note {
     color: var(--sys-color-player-text-primary);
   }

@@ -7,6 +7,7 @@ import { useTitle } from "../data/titles.ts";
 import { untrusted } from "../data/untrusted.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
+import { audioChoice } from "./audioChoices.ts";
 import { CantPlay } from "./CantPlay.tsx";
 import { Player } from "./Player.tsx";
 import { useNextUp, useShowArt } from "./useNextUp.ts";
@@ -100,6 +101,9 @@ function Playback({ details, versionId, resumeAt }: { details: Playable; version
   const art = details.kind === "film"
     ? { poster: posterArt(details.poster)?.poster, wide: wideArt(details.widePicture) }
     : showArt;
+  // The column offers a pick only where the server takes one.
+  const tracks = details.versions.find((version) => version.id === state.audio.versionId)?.tracks ?? [];
+  const audio = state.audio.picks ? audioChoice(tracks, state.audio, playback.chooseAudio) : undefined;
   return (
     <>
       <TitleColor key={art?.poster ?? art?.wide ?? title} title={{ name: title, art }} loadPicture />
@@ -111,6 +115,7 @@ function Playback({ details, versionId, resumeAt }: { details: Playable; version
         kind={kind}
         back={back}
         source={state.source}
+        audio={audio}
         next={next && { ...next, to: `/watch/${next.id}` }}
         onVideo={setVideo}
         takeError={playback.takeError}

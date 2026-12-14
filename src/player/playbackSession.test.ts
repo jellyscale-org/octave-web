@@ -4,7 +4,8 @@ import type { CannotPlay, PlayRequest, Playback, PlaybackReport } from "../contr
 import type { ReportResult } from "../data/playbacks.ts";
 import { answerWait } from "../signIn/client.ts";
 import { forgetFilmStart, noteFilmStart, noteStreamStart } from "./filmClock.ts";
-import { createSession, mediaLink, type PlaybackServer, type SessionState } from "./playbackSession.ts";
+import { mediaLink } from "./playbackAnswer.ts";
+import { createSession, type PlaybackServer, type SessionState } from "./playbackSession.ts";
 
 const origin = "https://films.example";
 
@@ -40,6 +41,8 @@ interface FakeOptions {
   fileStartMs?: number;
   // Play's answer as the server would change it, such as a converted stream.
   answer?: (playback: Playback) => Playback;
+  // Whether the server refuses an audio pick now.
+  refusePick?: () => boolean;
 }
 
 function fakeServer(options: FakeOptions = {}) {
@@ -56,6 +59,7 @@ function fakeServer(options: FakeOptions = {}) {
     start: async (request) => {
       started.push(request);
       await options.holdPlay;
+      if (request.audioTrackId !== undefined && options.refusePick?.()) return { kind: "refused", reason: "track-unavailable", action: "retry" };
       const answer = playback(`p${started.length}`, request.startMs ?? 0, options.fileStartMs);
       return { kind: "ok", value: options.answer?.(answer) ?? answer };
     },
@@ -74,6 +78,7 @@ function fakeServer(options: FakeOptions = {}) {
       calls.push("end");
     },
     statement: async (cannotPlay) => ({ delivery: ["file"], cannotPlay: [...cannotPlay] }),
+    picksAudio: async () => true,
     linkAnswers: async (_link, kind) => {
       asked.push(kind);
       return options.linkAnswers ?? true;
@@ -753,5 +758,93 @@ test("a play with the picture already in says playing at once", withTimers(async
   video.dispatchEvent(new Event("play"));
   await settle();
   assert.deepEqual(reports.map((sent) => sent.report.paused), [false]);
+  session.close();
+}));
+
+function playingAudio(states: readonly SessionState[]) {
+  const last = states.at(-1);
+  return last?.status === "playing" ? last.audio : undefined;
+}
+
+test("an audio pick plays beside the playback it replaces, from where the film is, which ends only once the pick plays", withTimers(async () => {
+  const { server, started, ended } = fakeServer();
+  const states: SessionState[] = [];
+  const video = new FakeVideo();
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+  assert.equal(started[0]?.audioTrackId, undefined);
+  video.currentTime = 12;
+  session.chooseAudio("french");
+  await settle();
+
+  assert.equal(started[1]?.audioTrackId, "french");
+  assert.equal(started[1]?.startMs, 12_000);
+  assert.equal(started[1]?.versionId, "version");
+  assert.deepEqual(ended.map((end) => end.id), ["p1"]);
+  assert.deepEqual(states.map((state) => state.status), ["playing", "playing"]);
+  session.close();
+}));
+
+test("a refused audio pick keeps the playback playing, its source unchanged, and names the refused track", withTimers(async () => {
+  const { server, started, ended } = fakeServer({ refusePick: () => true });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  const before = states.at(-1);
+  session.chooseAudio("french");
+  await settle();
+
+  assert.equal(started.length, 2);
+  assert.deepEqual(ended, []);
+  const after = states.at(-1);
+  assert.equal(after?.status, "playing");
+  assert.equal(after?.status === "playing" && before?.status === "playing" && after.source === before.source, true);
+  assert.equal(playingAudio(states)?.refusedId, "french");
+  session.close();
+}));
+
+test("a restart in the same visit keeps the audio pick; one the server then refuses plays again with its own choice", withTimers(async () => {
+  let refusing = false;
+  const ending = new Set([1, 3]);
+  const { server, started } = fakeServer({
+    refusePick: () => refusing,
+    reportAnswer: (count) => (ending.has(count) ? playAgain : { kind: "live" }),
+  });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  session.chooseAudio("french");
+  await settle();
+  // Reports go on: the second is refused, and the film plays again with the pick.
+  await passSeconds(25);
+  assert.equal(started[2]?.audioTrackId, "french");
+
+  refusing = true;
+  await passSeconds(25);
+  assert.equal(started[3]?.audioTrackId, "french");
+  assert.equal(started[4]?.audioTrackId, undefined);
+  assert.equal(states.at(-1)?.status, "playing");
+  assert.equal(playingAudio(states)?.refusedId, "french");
+  session.close();
+}));
+
+test("a server that doesn't take an audio pick is never sent one", withTimers(async () => {
+  const { server, started } = fakeServer();
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, { ...server, picksAudio: async () => false }, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  session.chooseAudio("french");
+  await settle();
+
+  assert.equal(started.length, 1);
+  assert.equal(playingAudio(states)?.picks, false);
   session.close();
 }));
