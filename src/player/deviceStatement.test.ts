@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decodePlayback } from "../contract/answers.ts";
-import { readStatement } from "./deviceStatement.ts";
+import { browserDecodes, readStatement } from "./deviceStatement.ts";
 
 // A browser that answers canPlayType from the given table, and "" for any type not in it.
 function containersFor(answers: Record<string, string>) {
@@ -65,6 +65,39 @@ test("a browser that plays WebM but not Matroska lists webm and not mkv", async 
 test("a browser that plays QuickTime lists mov, whether it says maybe or probably", async () => {
   assert.deepEqual(await containersFor({ "video/quicktime": "maybe" }), ["mov"]);
   assert.deepEqual(await containersFor({ "video/quicktime": "probably" }), ["mov"]);
+});
+
+// A 4K picture at 60 fps, the largest the statement asks about.
+const uhdAtSixty: MediaDecodingConfiguration = {
+  type: "file",
+  video: { contentType: 'video/mp4; codecs="avc1.640034"', width: 3840, height: 2160, bitrate: 40_000_000, framerate: 60 },
+};
+
+// Runs as a browser whose decodingInfo answers as given, then puts the real one back.
+async function withDecodingInfo(answer: MediaCapabilitiesDecodingInfo, run: () => Promise<void>): Promise<void> {
+  Object.defineProperty(globalThis.navigator, "mediaCapabilities", {
+    configurable: true,
+    value: { decodingInfo: () => Promise.resolve(answer) },
+  });
+  try {
+    await run();
+  } finally {
+    Reflect.deleteProperty(globalThis.navigator, "mediaCapabilities");
+  }
+}
+
+const decodingInfo = { powerEfficient: false, keySystemAccess: null };
+
+test("a 4K 60 fps picture the browser decodes but would drop frames in is not stated as one it plays", async () => {
+  await withDecodingInfo({ ...decodingInfo, supported: true, smooth: false }, async () => {
+    assert.equal(await browserDecodes(uhdAtSixty), false);
+  });
+});
+
+test("a 4K 60 fps picture the browser decodes smoothly is stated as one it plays", async () => {
+  await withDecodingInfo({ ...decodingInfo, supported: true, smooth: true }, async () => {
+    assert.equal(await browserDecodes(uhdAtSixty), true);
+  });
 });
 
 test("a browser that plays every container lists each one", async () => {
