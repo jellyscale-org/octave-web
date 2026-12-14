@@ -264,8 +264,9 @@ test("after the server ends a playback it plays again from where the viewer was,
     assert.equal(started[0]?.startMs, undefined);
     assert.equal(started[1]?.startMs, 42_500);
     assert.equal(started[1]?.versionId, "version");
-    // Nothing is said: the viewer sees only the film carry on from the new link.
-    assert.deepEqual(states.map((state) => state.status), ["playing", "playing"]);
+    // Nothing is said: the viewer sees only the film carry on from the new link, with no track marked in between.
+    assert.deepEqual(states.map((state) => state.status), ["playing", "playing", "playing"]);
+    assert.deepEqual(playingAudioAt(states, 1)?.tracks, []);
     session.close();
   } finally {
     mock.timers.reset();
@@ -761,9 +762,13 @@ test("a play with the picture already in says playing at once", withTimers(async
   session.close();
 }));
 
+function playingAudioAt(states: readonly SessionState[], index: number) {
+  const state = states.at(index);
+  return state?.status === "playing" ? state.audio : undefined;
+}
+
 function playingAudio(states: readonly SessionState[]) {
-  const last = states.at(-1);
-  return last?.status === "playing" ? last.audio : undefined;
+  return playingAudioAt(states, -1);
 }
 
 test("an audio pick plays beside the playback it replaces, from where the film is, which ends only once the pick plays", withTimers(async () => {
@@ -861,5 +866,27 @@ test("the first Play never waits for the server to say whether it takes an audio
   assert.equal(started.length, 1);
   assert.equal(states.at(-1)?.status, "playing");
   assert.equal(playingAudio(states)?.picks, false);
+  session.close();
+}));
+
+test("a pick that fails for any reason but an unavailable track ends as a failed Play does, and Try again keeps the pick", withTimers(async () => {
+  let failing = false;
+  const { server, started } = fakeServer();
+  const flaky: PlaybackServer = { ...server, start: async (request) => (failing ? { kind: "failed" } : server.start(request)) };
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, flaky, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  failing = true;
+  session.chooseAudio("french");
+  await settle();
+  assert.equal(states.at(-1)?.status, "failed");
+
+  failing = false;
+  session.retry(false);
+  await settle();
+  assert.equal(started.at(-1)?.audioTrackId, "french");
+  assert.equal(states.at(-1)?.status, "playing");
   session.close();
 }));

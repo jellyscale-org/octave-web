@@ -65,6 +65,11 @@ const sourceNotSupported = 4;
 
 type Refused = Extract<ReportResult, { kind: "refused" }>;
 
+// The one refusal of a pick that keeps the film playing: the server can't send that track now.
+function unavailable(answer: CatalogResult<Playback>): boolean {
+  return answer.kind === "refused" && answer.reason === "track-unavailable";
+}
+
 // Whether a report's answer stops the film. A report the server couldn't read changes nothing the viewer sees,
 // and one it may take later is sent again when due.
 function interrupts(result: ReportResult): result is Refused {
@@ -265,8 +270,9 @@ export function createSession(
       if (answer.kind === "ok") void server.end(answer.value.id);
       return;
     }
-    // A pick refused on a restart: the film plays again with the server's own choice, and the picked row says so.
-    if (answer.kind !== "ok" && audioTrackId !== undefined) {
+    // A pick the server refuses as unavailable on a restart: the film plays again with the server's own choice, and the
+    // picked row says so. Any other failure keeps the pick, for Try again.
+    if (unavailable(answer) && audioTrackId !== undefined) {
       pick = undefined;
       refusedPick = audioTrackId;
       return begin(fromMs, paused);
@@ -299,16 +305,22 @@ export function createSession(
       if (answer.kind === "ok") void server.end(answer.value.id);
       return;
     }
-    const read = answer.kind === "ok" ? readAnswer(answer.value, origin) : undefined;
-    if (answer.kind !== "ok" || !read || "status" in read) {
-      if (answer.kind === "ok") void server.end(answer.value.id);
+    if (unavailable(answer)) {
       refusedPick = trackId;
       return showPlaying();
     }
+    // Any other failure ends the film as a failed Play does, keeping the pick for Try again.
     pick = trackId;
     refusedPick = undefined;
     stopReports();
     void server.end(playback.id);
+    if (answer.kind === "refused") return set({ status: "refused", reason: answer.reason, action: answer.action });
+    if (answer.kind === "failed") return set({ status: "failed" });
+    const read = readAnswer(answer.value, origin);
+    if ("status" in read) {
+      void server.end(answer.value.id);
+      return set(read);
+    }
     play(answer.value, read.kind, read.link, startOf(answer.value, paused), device);
   }
 
@@ -319,6 +331,9 @@ export function createSession(
     stopReports();
     if (old) void server.end(old.id);
     if (!playing) set({ status: "starting" });
+    // No track is known to play until the new answer says which.
+    if (shown) shown = { ...shown, audio: { ...shown.audio, tracks: [] } };
+    showPlaying();
     void begin(from, paused);
   }
 

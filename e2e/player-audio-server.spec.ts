@@ -12,6 +12,8 @@ test.use({ storageState: emptyBrowser });
 
 const rooms = "film-rooms";
 const watchRooms = `${fakeServerAddress}#/watch/${rooms}`;
+// Where the fake's converted stream starts in the film.
+const streamStartSeconds = 2;
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 interface PlayBody {
@@ -75,12 +77,12 @@ test("with no pick, Play sends no audio track; the column marks the file's own t
   await openAudio(page);
   const rows = audioColumn(page).getByRole("menuitemradio");
   await expect(rows).toHaveCount(3);
-  await expect(row(page, "English 5.1")).toHaveAttribute("aria-checked", "true");
+  await expect(row(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "true");
   await expect(rows.filter({ hasText: /^Auto/ })).toHaveCount(0);
   await expect(row(page, "French 5.1")).toHaveAttribute("aria-checked", "false");
   await expect(row(page, "French 5.1")).toHaveAccessibleDescription(words["tracks.mainTrackOnly"]());
   // Playing as it is, the main track carries no note.
-  await expect(row(page, "English 5.1")).toHaveAccessibleDescription("");
+  await expect(row(page, "English 5.1, AAC")).toHaveAccessibleDescription("");
   const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 });
@@ -94,9 +96,13 @@ test("a pick from the keyboard plays converted from where the film is, marked fr
   await page.goto(watchRooms);
   await startPlaying(page);
   await expect.poll(() => currentTime(page)).toBeGreaterThan(2);
+  // Paused, so the place the pick plays from can be compared with the place it was asked from.
+  await showTheBand(page);
+  await page.getByRole("button", { name: words["action.pause"](), exact: true }).click();
+  const before = await currentTime(page);
   await openAudio(page);
 
-  await row(page, "English 5.1").focus();
+  await row(page, "English 5.1, AAC").focus();
   const asked = page.waitForRequest(isPlay);
   const ended = page.waitForRequest(isEnd);
   await page.keyboard.press("ArrowDown");
@@ -105,17 +111,19 @@ test("a pick from the keyboard plays converted from where the film is, marked fr
   const body = (await asked).postDataJSON() as PlayBody;
   expect(body.audioTrackId).toBe("rooms-fr");
   expect(body.versionId).toBe("rooms-4k");
-  expect(body.startMs).toBeGreaterThanOrEqual(2_000);
+  expect(Math.abs((body.startMs ?? 0) - before * 1000)).toBeLessThan(300);
   // The playback it replaces ends once the pick plays.
   await ended;
 
   await expect(row(page, "French 5.1")).toHaveAttribute("aria-checked", "true");
-  await expect(row(page, "English 5.1")).toHaveAttribute("aria-checked", "false");
+  await expect(row(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "false");
   // Opus is no format the design names, so the note says what the answer does.
   await expect(row(page, "French 5.1")).toHaveAccessibleDescription(words["tracks.convertedFewerChannels"]());
   await expect(row(page, "French 5.1")).toBeFocused();
   await expect.poll(() => streams.length).toBeGreaterThan(0);
-  await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(0.5);
+  // The stream's position 0 is 2 s into the film: the pick waits, paused, where the film was.
+  await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState), { timeout: 15_000 }).toBeGreaterThan(1);
+  await expect.poll(async () => Math.abs((await currentTime(page)) + streamStartSeconds - before), { timeout: 15_000 }).toBeLessThan(0.5);
 
   // Opened again, the player starts on the server's own choice.
   await page.goto(`${fakeServerAddress}#/title/${rooms}`);
@@ -140,7 +148,7 @@ test("a refused pick keeps the track playing, and its row says the pick isn't av
   expect((await refused).ok()).toBe(false);
 
   await expect(row(page, "French 5.1")).toHaveAccessibleDescription(words["tracks.unavailable"]());
-  await expect(row(page, "English 5.1")).toHaveAttribute("aria-checked", "true");
+  await expect(row(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "true");
   await expect(row(page, "French 5.1")).toHaveAttribute("aria-checked", "false");
   await expect(page.locator("[aria-live=polite]").filter({ hasText: words["tracks.unavailable"]() })).toHaveCount(1);
   const before = await currentTime(page);
@@ -164,7 +172,7 @@ test("a pick the server refuses when it plays again by itself gives way to the s
   expect(bodies[2]?.audioTrackId).toBe("rooms-fr");
   expect(bodies[3]?.audioTrackId).toBeUndefined();
 
-  await expect(row(page, "English 5.1")).toHaveAttribute("aria-checked", "true");
+  await expect(row(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "true");
   await expect(row(page, "French 5.1")).toHaveAccessibleDescription(words["tracks.unavailable"]());
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
@@ -178,10 +186,10 @@ test("a film the server converts with no pick marks the stream's track, with how
   expect(bodies[0]?.audioTrackId).toBeUndefined();
   await openAudio(page);
 
-  await expect(row(page, "English 5.1")).toHaveAttribute("aria-checked", "true");
+  await expect(row(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "true");
   const converted = words["tracks.convertedFromTo"]({ from: `${words["tracks.formatAac"]()} 5.1`, to: words["tracks.stereo"]() });
-  await expect(row(page, "English 5.1")).toHaveAccessibleDescription(converted);
-  await expect(row(page, "English 5.1").getByText(converted)).toBeVisible();
+  await expect(row(page, "English 5.1, AAC")).toHaveAccessibleDescription(converted);
+  await expect(row(page, "English 5.1, AAC").getByText(converted)).toBeVisible();
 });
 
 test("a server that takes no audio pick leaves the player as it was, with no Audio column", async ({ page }) => {
@@ -204,8 +212,8 @@ test("at 390 wide the sheet shows every track with its note, each reachable from
   const sheet = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
   await expect(sheet).toBeVisible();
 
-  await row(page, "English 5.1").focus();
-  for (const name of ["French 5.1", "English stereo, commentary"]) {
+  await row(page, "English 5.1, AAC").focus();
+  for (const name of ["French 5.1", "English stereo, commentary, Dolby Digital Plus"]) {
     await page.keyboard.press("ArrowDown");
     await expect(row(page, name)).toBeFocused();
     await expect(row(page, name)).toBeInViewport();
