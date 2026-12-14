@@ -113,7 +113,7 @@ test("a film whose sound the browser can't play as a file plays converted, repor
   const what = new Intl.ListFormat("en", { type: "conjunction" }).format([words["info.convertedKindOfFile"](), words["info.convertedSound"]()]);
   await expect(facts).toContainText(words["player.convertedFor"]({ what }));
   await expect(facts).toContainText(words["info.asItIs"]({ resolution: "320 × 180" }));
-  await expect(facts).toContainText(words["info.fewerChannels"]({ channels: words["tracks.stereo"](), filmChannels: "5.1" }));
+  await expect(facts).toContainText(words["tracks.convertedFromTo"]({ from: `${words["tracks.formatDts"]()} 5.1`, to: words["tracks.stereo"]() }));
   await page.keyboard.press("Escape");
 
   // Every playlist and segment is asked for inside the link, with nothing of the account, and never shows.

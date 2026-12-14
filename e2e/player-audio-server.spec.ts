@@ -83,6 +83,7 @@ test("with no pick, Play sends no audio track; the column marks the file's own t
   await expect(rows.filter({ hasText: /^Auto/ })).toHaveCount(0);
   await expect(row(page, "French 5.1")).toHaveAttribute("aria-checked", "false");
   await expect(row(page, "French 5.1")).toHaveAccessibleDescription(words["tracks.mainTrackOnly"]());
+  await expect(row(page, "English stereo, Dolby Digital Plus, commentary")).toHaveAccessibleDescription(words["tracks.browserDoesNotPlay"]({ format: words["tracks.formatEac3"]() }));
   await expect(row(page, "English 5.1, AAC, original")).toHaveAccessibleDescription("");
   // The profile ffprobe reports names the format, and Atmos shows only where the server says the track has it.
   await expect(row(page, "German 7.1, DTS-HD MA")).toHaveAccessibleDescription(words["tracks.browserDoesNotPlay"]({ format: words["tracks.formatDtsHdMa"]() }));
@@ -191,7 +192,7 @@ test("a film the server converts with no pick marks the stream's track, with how
   await openAudio(page);
 
   await expect(row(page, "English 5.1, AAC, original")).toHaveAttribute("aria-checked", "true");
-  const converted = words["tracks.convertedFromTo"]({ from: `${words["tracks.formatAac"]()} 5.1`, to: words["tracks.stereo"]() });
+  const converted = words["tracks.convertedFromTo"]({ from: `${words["tracks.formatDts"]()} 5.1`, to: words["tracks.stereo"]() });
   await expect(row(page, "English 5.1, AAC, original")).toHaveAccessibleDescription(converted);
   await expect(row(page, "English 5.1, AAC, original").getByText(converted)).toBeVisible();
 });
@@ -230,7 +231,7 @@ test("at 390 wide the sheet shows every track with its note, each reachable from
   await expect(sheet).toBeVisible();
 
   await row(page, "English 5.1, AAC, original").focus();
-  for (const name of ["French 5.1", "English stereo, commentary, Dolby Digital Plus", "German 7.1, DTS-HD MA", "Spanish 7.1, Dolby TrueHD Atmos"]) {
+  for (const name of ["French 5.1", "English stereo, Dolby Digital Plus, commentary", "German 7.1, DTS-HD MA", "Spanish 7.1, Dolby TrueHD Atmos"]) {
     await page.keyboard.press("ArrowDown");
     await expect(row(page, name)).toBeFocused();
     await expect(row(page, name)).toBeInViewport();

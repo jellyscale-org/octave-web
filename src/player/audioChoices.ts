@@ -98,43 +98,80 @@ function sentSound(sound: HowSound): string | undefined {
   return soundName(formatName(sound.codec), sound.channels);
 }
 
-// How the playing track is converted, from the film's own track and the Play answer; none when its sound goes as it
-// is. A value the contract may add later counts as converted. The film's sound is named only by a format the design
-// names; any other takes the general wording.
-export function convertedNote(track: Track | undefined, how: How): string | undefined {
-  if (how.sound.sent === "as-it-is") return undefined;
-  const fromFormat = track ? trackFormat(track) : undefined;
-  const from = fromFormat ? soundName(fromFormat, track?.channels) : undefined;
-  const to = sentSound(how.sound);
-  // The server's converted sound carries no Atmos, so a film sound with Atmos loses it.
-  if (from && to && track && hasAtmos(track)) return words["tracks.convertedFromToWithoutAtmos"]({ from, to });
-  if (from && to) return words["tracks.convertedFromTo"]({ from, to });
+// The note when the Play answer gives no format for the result, or names neither side of the conversion.
+function generalNote(how: How): string {
   if (how.why.includes("fewer-channels")) return words["tracks.convertedFewerChannels"]();
   return words["tracks.convertedToPlay"]();
+}
+
+// How the playing track is converted, from both sides of the Play answer; none when its sound goes as it is. A value
+// the contract may add later counts as converted. The server's converted sound carries no Atmos.
+export function convertedNote(how: How, atmos: boolean): string | undefined {
+  if (how.sound.sent === "as-it-is") return undefined;
+  const fromFormat = formatName(how.sound.filmCodec);
+  const toFormat = formatName(how.sound.codec);
+  const channels = how.sound.channels;
+  const filmChannels = how.sound.filmChannels;
+  // Only the codec changed: saying "from stereo to stereo" would imply stereo could not play.
+  if (channels !== undefined && filmChannels !== undefined && channels === filmChannels) {
+    if (!fromFormat || !toFormat) return generalNote(how);
+    const name = { from: fromFormat, to: toFormat, channels: channelWords(channels) };
+    return atmos
+      ? words["tracks.convertedSameChannelsWithoutAtmos"](name)
+      : words["tracks.convertedSameChannels"](name);
+  }
+  const from = fromFormat ? soundName(fromFormat, filmChannels) : undefined;
+  const to = sentSound(how.sound);
+  if (from && to) {
+    return atmos
+      ? words["tracks.convertedFromToWithoutAtmos"]({ from, to })
+      : words["tracks.convertedFromTo"]({ from, to });
+  }
+  return generalNote(how);
+}
+
+// How it plays has no track to name Atmos from; the Audio note carries that loss.
+export function convertedSound(how: How | undefined): string | undefined {
+  return how ? convertedNote(how, false) : undefined;
 }
 
 // A browser plays only a file's main sound: any other track, or one in a format the browser doesn't play, the server
 // converts once picked.
 function noteFor(track: Track, audio: SessionAudio, playingId: string | undefined): string | undefined {
   if (track.id === audio.refusedId) return words["tracks.unavailable"]();
-  if (track.id === playingId) return convertedNote(track, audio.how);
+  if (track.id === playingId) return convertedNote(audio.how, hasAtmos(track));
   const format = trackFormat(track);
   if (format && !audio.plays.includes(track.codec)) return words["tracks.browserDoesNotPlay"]({ format });
   if (!track.default) return words["tracks.mainTrackOnly"]();
   return undefined;
 }
 
-// The title page's name for the track, then its format: "English 7.1, Dolby TrueHD Atmos". The file's own main track
-// is the title's original sound, and its row says so: "English 5.1, AAC, original".
+// The purpose comes after the format: "English stereo, Dolby Digital, commentary".
+function purposeOf(name: string, track: Track): string {
+  if (track.forced) return words["tracks.forced"]({ language: name });
+  if (track.hearingImpaired) return words["tracks.forDeaf"]({ language: name });
+  if (track.audioDescription) return words["tracks.audioDescription"]({ language: name });
+  if (track.commentary) return words["tracks.commentary"]({ language: name });
+  return name;
+}
+
+// The names from the title page put the purpose before the format; the Audio column puts it after.
+function withoutPurpose(track: Track): Track {
+  return { ...track, forced: false, hearingImpaired: false, audioDescription: false, commentary: false };
+}
+
+// The title page's name for the track, its format, then its purpose. The file's own main track is the title's original
+// sound: "English 5.1, AAC, original".
 function labelOf(name: string, track: Track): string {
   const format = formatOf(track);
   const named = format ? words["tracks.withFormat"]({ name, format }) : name;
-  return track.default ? words["tracks.original"]({ name: named }) : named;
+  const marked = purposeOf(named, track);
+  return track.default ? words["tracks.original"]({ name: marked }) : marked;
 }
 
 export function audioChoice(tracks: readonly Track[], audio: SessionAudio, choose: (id: string) => void): AudioChoice {
   const sounds = tracks.filter((track) => track.kind === "audio");
-  const names = trackNames(sounds);
+  const names = trackNames(sounds.map(withoutPurpose));
   const playingId = playingTrack(audio.tracks);
   const rows = sounds.map((track, index) => ({
     id: track.id,
