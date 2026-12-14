@@ -26,7 +26,7 @@ const fromTheStart: PlayerStart = { at: 0, paused: false };
 // again on retry from where it was. A new source clears an earlier failure. It never plays: the opening does, once
 // the first frame has shown (useOpening).
 export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, takeError?: ErrorTaker): EngineHandle {
-  const [tracks, setTracks] = useState(noTracks);
+  const [reported, setReported] = useState<{ source: PlayerSource; attempt: number; tracks: Tracks }>();
   const [attempt, setAttempt] = useState(0);
   const [failure, setFailure] = useState<{ source: PlayerSource; attempt: number }>();
   const [ready, setReady] = useState<{ source: PlayerSource; attempt: number; start: PlayerStart }>();
@@ -38,6 +38,9 @@ export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, 
   const errorTaker = useRef(takeError);
   errorTaker.current = takeError;
   const failed = failure?.source === source && failure.attempt === attempt;
+  // Only the tracks a source reported itself: another source's are never shown with it, as a new one starts before it
+  // has said anything.
+  const tracks = reported?.source === source && reported.attempt === attempt ? reported.tracks : noTracks;
   const halted = stopped?.source === source && stopped.attempt === attempt;
   const started = ready?.source === source && ready.attempt === attempt && !halted ? ready.start : undefined;
 
@@ -51,7 +54,7 @@ export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, 
     const start = retried.current?.source === source ? retried.current.start : source.start ?? fromTheStart;
     const listener = {
       tracks: (next: Tracks) => {
-        if (!canceled) setTracks(next);
+        if (!canceled) setReported({ source, attempt, tracks: next });
       },
       failed: (code?: number) => {
         if (canceled) return;
@@ -94,7 +97,7 @@ export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, 
 
   const retry = useCallback(() => {
     retried.current = { source, start: { at: video ? filmTime(video) : 0, paused: false } };
-    setTracks(noTracks);
+    setReported(undefined);
     setAttempt((count) => count + 1);
   }, [video, source]);
 

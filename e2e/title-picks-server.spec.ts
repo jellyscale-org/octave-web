@@ -195,7 +195,7 @@ test("a refused subtitle pick from a pill says so in the subtitles and audio men
   await expect(page.locator(".player-tracks__note")).toHaveText(words["tracks.unavailable"]());
 });
 
-test("an Off chosen on the title page still holds after another sound starts a new stream", async ({ page }) => {
+test("an Off chosen on the title page still holds after another sound starts a stream that offers a subtitle", async ({ page }) => {
   await cookies(page, streamedSubtitles);
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
@@ -206,15 +206,17 @@ test("an Off chosen on the title page still holds after another sound starts a n
   await openTracks(page);
   await expect(subtitleRow(page, streamedSubtitle)).toHaveAttribute("aria-checked", "false");
 
-  // Another sound plays a stream of its own, whose subtitle the manifest marks as its default.
+  // Another sound plays a stream of its own, whose subtitle the manifest marks as its default. The stream it replaces
+  // leaves its own subtitle rows behind until this one reports, so the German one tells the new stream's rows apart.
+  await cookies(page, [{ name: "fake-subs", value: "german" }]);
   await audioRow(page, "French 5.1").click();
-  await expect(subtitleRow(page, streamedSubtitle)).toBeVisible();
-  await expect(subtitleRow(page, streamedSubtitle)).toHaveAttribute("aria-checked", "false");
+  await expect(subtitleRow(page, "German")).toBeVisible();
+  await expect(subtitleRow(page, "German")).toHaveAttribute("aria-checked", "false");
   await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
 
   // The viewer's own choice wins over the title page's Off, from then on.
-  await subtitleRow(page, streamedSubtitle).click();
-  await expect(subtitleRow(page, streamedSubtitle)).toHaveAttribute("aria-checked", "true");
+  await subtitleRow(page, "German").click();
+  await expect(subtitleRow(page, "German")).toHaveAttribute("aria-checked", "true");
 });
 
 test("the next episode starts with none of the picks the one before carried", async ({ page }) => {
