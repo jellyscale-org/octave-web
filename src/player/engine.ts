@@ -5,8 +5,19 @@ import { mediaScope } from "./linkGuard.ts";
 export interface SubtitleLink {
   readonly link: string;
   readonly language: string;
+  // The track's name at the title, where the server's answer carries none of its own.
+  readonly label?: string;
   // Seconds to add to the WebVTT cue times to place them on the player's clock.
   readonly offset?: number;
+  // The subtitle the viewer picked: it shows from the start, where one merely offered waits to be chosen.
+  readonly selected?: boolean;
+}
+
+// A subtitle track as the title names it, so a link the Play answer carries can be shown under its own name.
+export interface SubtitleName {
+  readonly trackId: string;
+  readonly language: string;
+  readonly label: string;
 }
 
 // Where the player starts, in seconds from the film's start, and whether it waits there paused.

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { TitleColor } from "../components/useTitleColor.ts";
 import { posterArt, wideArt } from "../data/posters.ts";
 import type { EpisodeDetails, FilmDetails } from "../contract/models.ts";
-import { episodeNumbers, episodeTitle, seasonSlug } from "../data/titleDetails.ts";
+import { episodeNumbers, episodeTitle, namedTracks, seasonSlug } from "../data/titleDetails.ts";
 import { useTitle } from "../data/titles.ts";
 import { untrusted } from "../data/untrusted.ts";
 import { useViewer } from "../data/viewer.tsx";
@@ -66,7 +66,10 @@ function Starting() {
 
 function Playback({ details, versionId, resumeAt, picks }: { details: Playable; versionId?: string; resumeAt?: number; picks: Picks }) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
-  const playback = usePlayback({ titleId: details.id, versionId, resumeAt, audioTrackId: picks.audioTrackId, subtitleTrackId: picks.subtitleTrackId }, video);
+  const subtitles = details.versions.flatMap((version) =>
+    namedTracks(version, "subtitle").map((named) => ({ trackId: named.track.id, language: named.track.language ?? "", label: named.name })),
+  );
+  const playback = usePlayback({ titleId: details.id, versionId, resumeAt, audioTrackId: picks.audioTrackId, subtitleTrackId: picks.subtitleTrackId, subtitles }, video);
   const { state } = playback;
   const back = backFrom(details);
   const kind = details.kind;

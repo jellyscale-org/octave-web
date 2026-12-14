@@ -131,7 +131,7 @@ export function startStream(
   let notLoaded: Tracks["notLoaded"];
   const externals: ExternalChoice[] = subtitles.map((subtitle, index) => ({
     id: `external-${index}`,
-    label: languageName(subtitle.language || undefined),
+    label: subtitle.label ?? languageName(subtitle.language || undefined),
     state: "loading",
     shown: true,
   }));
