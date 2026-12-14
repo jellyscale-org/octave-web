@@ -202,6 +202,8 @@ function track(value: unknown): Track {
   const channels = field(entry, "channels");
   const language = field(entry, "language");
   const title = field(entry, "title");
+  const profile = field(entry, "profile");
+  const atmos = field(entry, "atmos");
   return {
     id: text(field(entry, "id"), "track.id"),
     kind: text(field(entry, "kind"), "track.kind"),
@@ -217,6 +219,9 @@ function track(value: unknown): Track {
     hearingImpaired: bool(field(entry, "hearingImpaired"), "track.hearingImpaired"),
     audioDescription: bool(field(entry, "audioDescription"), "track.audioDescription"),
     commentary: bool(field(entry, "commentary"), "track.commentary"),
+    // Both are optional: absent means the server made no claim about the track's profile or Atmos.
+    ...(profile === undefined ? {} : { profile: text(profile, "track.profile") }),
+    ...(atmos === undefined ? {} : { atmos: bool(atmos, "track.atmos") }),
   };
 }
 

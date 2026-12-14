@@ -203,6 +203,11 @@
       "use": "octave.unknown-reason",
       "designReview": true
     },
+    "data-cap-not-met": {
+      "when": "The viewer’s data cap can’t be met for this film on this device.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
     "device-cannot-play": {
       "when": "This device can’t play the film or its sound as it is, and the server can’t convert it.",
       "shown": "start",
