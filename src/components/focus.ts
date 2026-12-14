@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router";
 import { keepTabPlace, tabPlace, type TabPlace } from "../data/tabPlaces.ts";
+import { historyOf, whoState } from "../data/who.ts";
 import { tabOf, type Tab } from "./openedFrom.ts";
 
 interface SavedView {
@@ -62,6 +63,11 @@ function tabHere(): Tab | undefined {
   return tabOf(window.location.href);
 }
 
+// Whose places these are: the person whose library is showing, by id, or nobody while watching with others.
+function profileHere(): string | null {
+  return historyOf(whoState());
+}
+
 // The tab whose place is still being put back. Its own saves wait until then, so a page drawn before its titles are in
 // cannot write its short scroll and empty focus over the place it is trying to restore.
 let restoring: Tab | undefined;
@@ -74,20 +80,20 @@ function saveView(pageKey: string) {
   const view = captureView();
   window.history.replaceState({ ...state, view }, "");
   const tab = tabHere();
-  if (tab && tab !== restoring) keepTabPlace(tab, placeOf(view));
+  if (tab && tab !== restoring) keepTabPlace(profileHere(), tab, placeOf(view));
 }
 
 // The card a restored view had focus on, so a list can mount it before focus goes back.
 export function savedFocusKey(): string | undefined {
   const tab = tabHere();
-  const place = tab === undefined ? undefined : tabPlace(tab);
+  const place = tab === undefined ? undefined : tabPlace(profileHere(), tab);
   return entryState()?.view?.focusKey ?? place?.focusKey ?? undefined;
 }
 
 // Where that card sits in its list, so a list whose titles are not in yet can load as far as it.
 export function savedCardIndex(): number | undefined {
   const tab = tabHere();
-  const place = tab === undefined ? undefined : tabPlace(tab);
+  const place = tab === undefined ? undefined : tabPlace(profileHere(), tab);
   return entryState()?.view?.card ?? place?.card ?? undefined;
 }
 
@@ -167,7 +173,7 @@ export function useFocusOnNavigate(keepClaimedFocus = false) {
   useLayoutEffect(() => {
     const claimed = keepClaimedFocus && document.activeElement !== null && document.activeElement !== document.body;
     const tab = tabHere();
-    const place = tab === undefined ? undefined : tabPlace(tab);
+    const place = tab === undefined ? undefined : tabPlace(profileHere(), tab);
     const kept = place === undefined ? undefined : viewOf(place);
     if (navigationType === "PUSH" && !sameView && !claimed) {
       // Arriving at a tab the viewer left opens it where they left it; any other page opens at its top on its heading.
