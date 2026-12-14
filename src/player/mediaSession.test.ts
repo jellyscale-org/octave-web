@@ -107,13 +107,15 @@ test("the position is stated inside the film's length, and no position where it 
   assert.deepEqual(positions.slice(1), [undefined, undefined, undefined, undefined, undefined, undefined, undefined]);
 });
 
-test("the system's playback state says only what the player is doing", () => {
-  assert.equal(mediaPlaybackState("starting"), "none");
-  assert.equal(mediaPlaybackState("playing"), "playing");
-  assert.equal(mediaPlaybackState("paused"), "paused");
-  assert.equal(mediaPlaybackState("buffering"), "none");
-  assert.equal(mediaPlaybackState("seeking"), "none");
-  assert.equal(mediaPlaybackState("none"), "none");
+test("a stall or a seek keeps the state the viewer chose", () => {
+  assert.equal(mediaPlaybackState("starting", false), "none");
+  assert.equal(mediaPlaybackState("none", false), "none");
+  assert.equal(mediaPlaybackState("playing", false), "playing");
+  assert.equal(mediaPlaybackState("paused", true), "paused");
+  assert.equal(mediaPlaybackState("buffering", false), "playing");
+  assert.equal(mediaPlaybackState("buffering", true), "paused");
+  assert.equal(mediaPlaybackState("seeking", false), "playing");
+  assert.equal(mediaPlaybackState("seeking", true), "paused");
 });
 
 test("a position the browser refuses is cleared rather than thrown", () => {

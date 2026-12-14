@@ -234,7 +234,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, sub
 
   // The system's own media controls say what plays and do what the player does.
   const activity = mediaSessionState(engine.failed, starting, buffering, shown.seeking, shown.paused);
-  useMediaSession({ title, episode, artwork, next: next === undefined ? undefined : playNext, video, controls, duration: state.duration, state: activity });
+  useMediaSession({ title, episode, artwork, next: next === undefined ? undefined : playNext, video, controls, duration: state.duration, state: activity, paused: shown.paused });
 
   function startNext() {
     if (!next) return;

@@ -8,11 +8,12 @@ export type MediaSessionControls = Pick<MediaSession, "metadata" | "playbackStat
 // The states the player can be in while its page is open; "none" says there is no state to declare.
 export type MediaSessionState = "none" | "starting" | "playing" | "paused" | "buffering" | "seeking";
 
-// Starting, buffering and seeking are not playing or paused, so the session leaves them unspecified.
-export function mediaPlaybackState(state: MediaSessionState): MediaSessionPlaybackState {
-  if (state === "playing") return "playing";
-  if (state === "paused") return "paused";
-  return "none";
+// Starting declares no state. A stall or a seek keeps the viewer's intent: with none the browser guesses from the
+// media element, which would flicker the system's play and pause button.
+export function mediaPlaybackState(state: MediaSessionState, paused: boolean): MediaSessionPlaybackState {
+  if (state === "none" || state === "starting") return "none";
+  if (state === "buffering" || state === "seeking") return paused ? "paused" : "playing";
+  return state;
 }
 
 // What each of the system's controls does, in the player's own terms.
