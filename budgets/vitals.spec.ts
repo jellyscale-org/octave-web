@@ -67,10 +67,10 @@ async function measureColdLoad(browser: Browser, options: BrowserContextOptions)
 }
 
 // An interaction's latency is the longest event in its group; the entry list is kept raw so each phase is read apart.
-function worstInteraction(interactions: { startTime: number; interactionId: number; duration: number }[], since: number) {
+function worstInteraction(interactions: { startTime: number; interactionId: number; duration: number }[], since: number, until: number) {
   const longestByInteraction = new Map<number, number>();
   for (const interaction of interactions) {
-    if (interaction.startTime < since) continue;
+    if (interaction.startTime < since || interaction.startTime >= until) continue;
     const longest = longestByInteraction.get(interaction.interactionId) ?? 0;
     longestByInteraction.set(interaction.interactionId, Math.max(longest, interaction.duration));
   }
@@ -93,9 +93,9 @@ async function driveInteractions(page: Page) {
   await expect(page.getByRole("heading", { level: 1, name: "Films" })).toBeVisible();
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const vitals = await page.evaluate(() => window.vitals);
-  const keys = worstInteraction(vitals.interactions, 0);
-  const click = worstInteraction(vitals.interactions, clickSince);
-  // Below the observer's 16 ms floor no event entry exists; the first key press still left its input delay.
+  const keys = worstInteraction(vitals.interactions, 0, clickSince);
+  const click = worstInteraction(vitals.interactions, clickSince, Number.POSITIVE_INFINITY);
+  // Below the observer's 16 ms floor no event entry exists; the first key press still left its input delay, if any.
   return { keys: keys || vitals.firstInput, click };
 }
 
@@ -114,15 +114,15 @@ for (const [name, options] of Object.entries(screens)) {
     const layoutShift = median(runs.map((vitals) => vitals.layoutShift));
     const keysInp = median(runs.map((vitals) => vitals.keys));
     const clickInp = median(runs.map((vitals) => vitals.click));
-    // No entry at all means the tap stayed under the 16 ms reporting floor, not that it was never measured:
-    // the Films heading assertion in driveInteractions is what proves the tap landed.
+    // No entry at all means the interaction stayed under the 16 ms reporting floor, not that it was never measured:
+    // the focus and Films heading assertions in driveInteractions are what prove the interactions landed.
+    const keysLabel = keysInp === 0 ? "under 16 ms" : `${Math.round(keysInp)} ms`;
     const clickLabel = clickInp === 0 ? "under 16 ms" : `${Math.round(clickInp)} ms`;
-    console.log(`${name}: LCP ${Math.round(largestPaint)} ms, CLS ${layoutShift.toFixed(3)}, INP keys ${Math.round(keysInp)} ms, INP Films ${clickLabel}`);
+    console.log(`${name}: LCP ${Math.round(largestPaint)} ms, CLS ${layoutShift.toFixed(3)}, INP keys ${keysLabel}, INP Films ${clickLabel}`);
 
     expect(largestPaint).toBeGreaterThan(0);
     expect(largestPaint).toBeLessThanOrEqual(2500);
     expect(layoutShift).toBeLessThanOrEqual(0.1);
-    expect(keysInp).toBeGreaterThan(0);
     expect(keysInp).toBeLessThanOrEqual(200);
     expect(clickInp).toBeLessThanOrEqual(200);
   });
