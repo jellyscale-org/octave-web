@@ -1,10 +1,22 @@
 import type { How, HowSound, Track, TrackDelivery } from "../contract/models.ts";
 import { channelWords, trackName, trackNames } from "../data/titleDetails.ts";
 import { words } from "../words.ts";
-import type { SessionAudio } from "./playbackSession.ts";
 
 // The Audio column of a playback from the server: every audio track of the version playing, the one known to play
 // marked, and under each track that won't go out as it is, a note saying what the server does with it.
+
+// The sound a playback sends, for the Audio column.
+export interface SessionAudio {
+  readonly versionId: string;
+  readonly tracks: readonly TrackDelivery[];
+  readonly how: How;
+  // The sound formats this browser plays from a file, as its statement says.
+  readonly plays: readonly string[];
+  // Whether the viewer may pick a track: the server takes one.
+  readonly picks: boolean;
+  // The track last picked, when the server refused it.
+  readonly refusedId?: string;
+}
 
 export interface AudioRow {
   readonly id: string;
@@ -57,10 +69,11 @@ function sentSound(sound: HowSound): string | undefined {
 }
 
 // How the playing track is converted, from the film's own track and the Play answer; none when its sound goes as it
-// is. A value the contract may add later counts as converted.
+// is. A value the contract may add later counts as converted. The film's sound is named only by a format the design
+// names; any other takes the general wording.
 export function convertedNote(track: Track | undefined, how: How): string | undefined {
   if (how.sound.sent === "as-it-is") return undefined;
-  const from = track ? soundName(track.codec, track.channels ?? undefined) : undefined;
+  const from = track && formatName(track.codec) ? soundName(track.codec, track.channels ?? undefined) : undefined;
   const to = sentSound(how.sound);
   if (from && to) return words["tracks.convertedFromTo"]({ from, to });
   if (how.why.includes("fewer-channels")) return words["tracks.convertedFewerChannels"]();
@@ -87,5 +100,9 @@ export function audioChoice(tracks: readonly Track[], audio: SessionAudio, choos
     label: names[index] ?? trackName(track),
     note: noteFor(track, audio, playingId),
   }));
-  return { rows, playingId, refusedId: audio.refusedId, choose };
+  // The track already playing is no new pick.
+  const pick = (id: string) => {
+    if (id !== playingId) choose(id);
+  };
+  return { rows, playingId, refusedId: audio.refusedId, choose: pick };
 }

@@ -5,8 +5,8 @@ import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 
-// A release build signed in to the local fake of jellyscale. 12 Rooms has three sounds: English 5.1, the file's main
-// track, French 5.1 in Opus, and an English commentary. A browser plays only a file's main sound, so the fake sends
+// A release build signed in to the local fake of jellyscale. 12 Rooms has three sounds: English 5.1 in AAC, the file's
+// main track, French 5.1 in Opus, and an English commentary in Dolby Digital Plus. A browser plays only a file's main sound, so the fake sends
 // any other track picked as a converted stream with that track as its sound.
 test.use({ storageState: emptyBrowser });
 
@@ -111,7 +111,8 @@ test("a pick from the keyboard plays converted from where the film is, marked fr
 
   await expect(row(page, "French 5.1")).toHaveAttribute("aria-checked", "true");
   await expect(row(page, "English 5.1")).toHaveAttribute("aria-checked", "false");
-  await expect(row(page, "French 5.1")).toHaveAccessibleDescription(words["tracks.convertedFromTo"]({ from: "5.1", to: words["tracks.stereo"]() }));
+  // Opus is no format the design names, so the note says what the answer does.
+  await expect(row(page, "French 5.1")).toHaveAccessibleDescription(words["tracks.convertedFewerChannels"]());
   await expect(row(page, "French 5.1")).toBeFocused();
   await expect.poll(() => streams.length).toBeGreaterThan(0);
   await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(0.5);
@@ -141,7 +142,7 @@ test("a refused pick keeps the track playing, and its row says the pick isn't av
   await expect(row(page, "French 5.1")).toHaveAccessibleDescription(words["tracks.unavailable"]());
   await expect(row(page, "English 5.1")).toHaveAttribute("aria-checked", "true");
   await expect(row(page, "French 5.1")).toHaveAttribute("aria-checked", "false");
-  await expect(page.getByRole("status").filter({ hasText: words["tracks.unavailable"]() })).toHaveCount(1);
+  await expect(page.locator("[aria-live=polite]").filter({ hasText: words["tracks.unavailable"]() })).toHaveCount(1);
   const before = await currentTime(page);
   await expect.poll(() => currentTime(page)).toBeGreaterThan(before + 0.5);
   expect(ends).toHaveLength(0);
@@ -178,9 +179,20 @@ test("a film the server converts with no pick marks the stream's track, with how
   await openAudio(page);
 
   await expect(row(page, "English 5.1")).toHaveAttribute("aria-checked", "true");
-  const converted = words["tracks.convertedFromTo"]({ from: `${words["tracks.formatEac3"]()} 5.1`, to: words["tracks.stereo"]() });
+  const converted = words["tracks.convertedFromTo"]({ from: `${words["tracks.formatAac"]()} 5.1`, to: words["tracks.stereo"]() });
   await expect(row(page, "English 5.1")).toHaveAccessibleDescription(converted);
   await expect(row(page, "English 5.1").getByText(converted)).toBeVisible();
+});
+
+test("a server that takes no audio pick leaves the player as it was, with no Audio column", async ({ page }) => {
+  const bodies = playBodies(page);
+  await cookie(page, "fake-identity", "no-audio-pick");
+  await seedSignIn(page, page.request);
+  await page.goto(watchRooms);
+  await startPlaying(page);
+  await showTheBand(page);
+  await expect(page.getByRole("button", { name: words["action.subtitlesAndAudio"](), exact: true })).toHaveCount(0);
+  expect(bodies[0]?.audioTrackId).toBeUndefined();
 });
 
 test("at 390 wide the sheet shows every track with its note, each reachable from the keyboard", async ({ page }) => {

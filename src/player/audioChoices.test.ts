@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { How, Track, TrackDelivery } from "../contract/models.ts";
 import { words } from "../words.ts";
-import { audioChoice, convertedNote } from "./audioChoices.ts";
-import type { SessionAudio } from "./playbackSession.ts";
+import { audioChoice, convertedNote, type SessionAudio } from "./audioChoices.ts";
 
 function track(id: string, codec: string, channels: number, marks: Partial<Track> = {}): Track {
   return {
@@ -29,6 +28,8 @@ test("the converted note names the film's sound and what the server sends, by th
   // A value the contract may add later counts as converted.
   assert.equal(convertedNote(trueHd, converted({ sent: "made-up", codec: "aac", channels: 2 })), "Converted by the server from Dolby TrueHD 7.1 to stereo.");
   assert.equal(convertedNote(trueHd, asItIs), undefined);
+  // A film sound in a format the design doesn't name takes the general wording.
+  assert.equal(convertedNote(track("b", "opus", 6), converted({ sent: "converted", codec: "aac", channels: 2 }, ["sound-not-played", "fewer-channels"])), words["tracks.convertedFewerChannels"]());
 });
 
 function sessionAudio(tracks: TrackDelivery[], how: How, refusedId?: string): SessionAudio {
@@ -52,6 +53,12 @@ test("the column marks only the one track the answer sends, and notes every othe
     words["tracks.unavailable"](),
     words["tracks.browserDoesNotPlay"]({ format: "DTS" }),
   ]);
+
+  const picks: string[] = [];
+  const picking = audioChoice([english, french, commentary], sessionAudio(sent, asItIs), (id) => picks.push(id));
+  picking.choose("en");
+  picking.choose("fr");
+  assert.deepEqual(picks, ["fr"]);
 
   const unknown = audioChoice([english, french], sessionAudio([], asItIs), () => undefined);
   assert.equal(unknown.playingId, undefined);

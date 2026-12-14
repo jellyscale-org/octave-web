@@ -848,3 +848,18 @@ test("a server that doesn't take an audio pick is never sent one", withTimers(as
   assert.equal(playingAudio(states)?.picks, false);
   session.close();
 }));
+
+test("the first Play never waits for the server to say whether it takes an audio pick", withTimers(async () => {
+  const { server, started } = fakeServer();
+  const states: SessionState[] = [];
+  const unanswered = new Promise<boolean>(() => undefined);
+  const session = createSession({ titleId: "film" }, { ...server, picksAudio: () => unanswered }, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+
+  assert.equal(started.length, 1);
+  assert.equal(states.at(-1)?.status, "playing");
+  assert.equal(playingAudio(states)?.picks, false);
+  session.close();
+}));
