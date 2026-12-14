@@ -210,7 +210,8 @@ test("a show with no seasons says so", async ({ page }) => {
 test("a title that is gone says so, and a problem says why with Try again, which asks again", async ({ page }) => {
   await openSignedIn(page, titleAddress("not-a-title"));
   await expect(page.getByRole("heading", { level: 1, name: "This isn’t available any more." })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Back" })).toBeVisible();
+  // The page's own Back, and the narrow window's Back at its top left, both say where they go.
+  await expect(page.getByRole("link", { name: "Back to Home", exact: true })).toHaveCount(2);
 
   let refusals = 1;
   await page.route("**/api/v1/titles/**", (route: Route) => {
