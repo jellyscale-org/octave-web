@@ -574,7 +574,8 @@ function getTitle(request: IncomingMessage, response: ServerResponse, id: string
 // `fake-film=late` sends a film whose own clock starts at 2 s, `fake-film=converted` is a film whose sound no browser
 // plays, sent converted as an HLS stream to a device that lists hls and refused to any other (`fake-film=converted-broken`:
 // the same, its playlist naming a picture no browser here decodes, and sent again whatever cannotPlay says), `fake-delivery` answers
-// with that delivery, `fake-length=0` says a length of 0, and `fake-report-every` and `fake-silence` set the answer's times.
+// with that delivery, `fake-length=0` says a length of 0, `fake-report-every` and `fake-silence` set the answer's times, and
+// `fake-stalled-segment` names a converted segment whose first half comes and then nothing more.
 type FilmFile = "film" | "broken" | "late" | "converted" | "converted-broken";
 
 interface FakePlayback {
@@ -585,6 +586,8 @@ interface FakePlayback {
   file: FilmFile;
   startMs: number;
   ended: boolean;
+  // Read at Play, as the stream's own requests carry no cookie.
+  stalledSegment: string | undefined;
 }
 
 const playbacks = new Map<string, FakePlayback>();
@@ -716,6 +719,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     file,
     startMs,
     ended: false,
+    stalledSegment: cookies(request).get("fake-stalled-segment"),
   };
   const secret = random();
   playbacks.set(playback.id, playback);
@@ -817,6 +821,7 @@ function sendStream(response: ServerResponse, secret: string, name: string) {
   const type = name === "index.m3u8" ? "application/vnd.apple.mpegurl" : "video/mp4";
   const bytes = readFileSync(path);
   response.writeHead(200, { ...mediaHeaders, "Content-Type": type, "Content-Length": bytes.length });
+  if (name === playback.stalledSegment) return void response.write(bytes.subarray(0, bytes.length / 2));
   response.end(bytes);
 }
 

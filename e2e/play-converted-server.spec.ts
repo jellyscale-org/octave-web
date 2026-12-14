@@ -179,6 +179,39 @@ test("a segment whose first byte takes longer than 15 s keeps the film waiting u
   expect(bodies).toHaveLength(1);
 });
 
+// Mid-film, the player waits a minute at most for what hls.js is still fetching, then says the film can't play.
+async function expectGivesUpAfterAMinute(page: Page) {
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(1.5);
+  const stalledAt = Date.now();
+  await expect(page.getByRole("alert")).toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }), { timeout: 90_000 });
+  const waited = Date.now() - stalledAt;
+  expect(waited).toBeGreaterThan(50_000);
+  expect(waited).toBeLessThan(80_000);
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeVisible();
+}
+
+test("a segment that stops coming after its first bytes keeps the film waiting a minute at most, then says it can't play", async ({ page }) => {
+  test.setTimeout(150_000);
+  await cookie(page, "fake-film", "converted");
+  await cookie(page, "fake-stalled-segment", "1.mp4");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+  await expectGivesUpAfterAMinute(page);
+});
+
+test("the connection lost mid-film keeps the film waiting a minute at most, then says it can't play", async ({ page }) => {
+  test.setTimeout(150_000);
+  await cookie(page, "fake-film", "converted");
+  await page.route(/\/api\/stream\/.+\/p\/1\.mp4$/, async (route) => {
+    await page.context().setOffline(true);
+    await route.abort("internetdisconnected");
+  });
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+  expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+  await expectGivesUpAfterAMinute(page);
+});
+
 test("a page opened before a new release still plays a converted film: it asks for the playlist", async ({ page }) => {
   await cookie(page, "fake-film", "converted");
   // The release now served has no stream player by the name the open page knows, so the server answers its page
