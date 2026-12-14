@@ -24,6 +24,13 @@
   object-fit: contain;
 }
 
+/* Forced colors: a picture keeps its own colors; only the picture opts out, never words over it. */
+@media (forced-colors: active) {
+  .picture__image {
+    forced-color-adjust: none;
+  }
+}
+
 /* No picture at all: a field of the title's own hue with its title in Geist Serif at the bottom left. Where the title
    can't fit at the serif's minimum (28 px on the web, 24 in the phone's layout), the card shows its initial alone in
    the same place, never behind the name; Picture.tsx measures that and marks the card. Both are part of the picture:

@@ -376,6 +376,60 @@
   }
 }
 
+/* ---------- Forced colors: the picture keeps its own colors, and cues sit on a Canvas backplate in
+   CanvasText over any frame. The panel becomes a solid Canvas surface with a CanvasText edge, since its
+   scrim gradient is taken away there and no word may sit straight on the film; Back gets the same surface
+   and a ButtonText edge. Player buttons carry a CanvasText-colored edge only when pressed or open, in
+   Highlight, and the volume's place is a GrayText track with a CanvasText thumb. ---------- */
+@media (forced-colors: active) {
+  .player__picture {
+    forced-color-adjust: none;
+  }
+
+  .player__picture::cue {
+    background-color: Canvas;
+    color: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .player-panel {
+    background-color: Canvas;
+    border-top: 1px solid CanvasText;
+  }
+
+  .player-icon {
+    border: 2px solid Canvas;
+  }
+
+  .player-icon[aria-expanded="true"],
+  .player-icon[aria-pressed="true"] {
+    border-color: Highlight;
+  }
+
+  .player-icon--back {
+    background-color: Canvas;
+    border: 1px solid ButtonText;
+  }
+
+  .player-volume::-webkit-slider-runnable-track {
+    background: CanvasText;
+  }
+
+  .player-volume::-moz-range-track {
+    background: CanvasText;
+  }
+
+  .player-volume::-webkit-slider-thumb {
+    background-color: Highlight;
+    border: 1px solid Canvas;
+  }
+
+  .player-volume::-moz-range-thumb {
+    background-color: Highlight;
+    border: 1px solid Canvas;
+  }
+}
+
 /* ---------- Waiting for the picture ---------- */
 
 /* Under 320 px tall the loader stands centered in the clear middle between the bands (from the title's foot where the

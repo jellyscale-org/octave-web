@@ -169,3 +169,15 @@
 .sheet-row[aria-pressed="true"] {
   font-weight: var(--sys-type-label-font-weight);
 }
+
+/* Forced colors: every row carries the chosen row's 2 px border's geometry in the canvas color, so only
+   the row in use shows its Highlight edge. */
+@media (forced-colors: active) {
+  .sheet-row {
+    border: 2px solid Canvas;
+  }
+
+  .sheet-row[aria-pressed="true"] {
+    border-color: Highlight;
+  }
+}

@@ -287,3 +287,25 @@
     color: var(--sys-color-player-text-primary);
   }
 }
+
+/* Forced colors: the menu keeps a 1 px ButtonText edge over the picture. Every row carries the chosen row's
+   2 px border's geometry in the canvas color, so only the choice in use shows its Highlight edge, and its
+   check keeps its currentColor. */
+@media (forced-colors: active) {
+  .player-menu {
+    border: 1px solid ButtonText;
+  }
+
+  .player-choice {
+    border: 2px solid Canvas;
+  }
+
+  .player-choice[aria-checked="true"] {
+    border-color: Highlight;
+  }
+
+  .player-choice[aria-checked="true"]::after {
+    color: CanvasText;
+    forced-color-adjust: none;
+  }
+}

@@ -160,3 +160,21 @@
     color: var(--sys-color-player-text-primary);
   }
 }
+
+/* Forced colors: every fill is forced to the canvas, so the bar is told by edges and system colors instead;
+   the track is a 1 px CanvasText outline on Canvas, the played part Highlight, and the knob CanvasText,
+   so the place can always be told. The buffered part goes with the fills. */
+@media (forced-colors: active) {
+  .timeline__track {
+    background-color: Canvas;
+    border: 1px solid CanvasText;
+  }
+
+  .timeline__fill {
+    background-color: Highlight;
+  }
+
+  .timeline__track::after {
+    background-color: CanvasText;
+  }
+}
