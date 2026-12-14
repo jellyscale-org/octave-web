@@ -46,6 +46,19 @@ function formatName(codec: string | undefined): string | undefined {
   return formats[codec]?.();
 }
 
+// shortcut: getTitle has no Atmos field, so Atmos is read from the track's own title; read the field once the contract
+// has one.
+function hasAtmos(track: Track): boolean {
+  return /\batmos\b/i.test(track.title ?? "");
+}
+
+// "Dolby TrueHD Atmos"; none for a format the design doesn't name.
+function formatOf(track: Track): string | undefined {
+  const format = formatName(track.codec);
+  if (!format || !hasAtmos(track)) return format;
+  return words["tracks.formatAtmos"]({ format });
+}
+
 // The track that plays: the one the stream carries or, as a browser plays only a file's main sound, the one in the
 // file. With none or several, which one plays is not known, so none is.
 export function playingTrack(tracks: readonly TrackDelivery[]): string | undefined {
@@ -75,6 +88,8 @@ export function convertedNote(track: Track | undefined, how: How): string | unde
   if (how.sound.sent === "as-it-is") return undefined;
   const from = track && formatName(track.codec) ? soundName(track.codec, track.channels ?? undefined) : undefined;
   const to = sentSound(how.sound);
+  // The server's converted sound carries no Atmos, so a film sound with Atmos loses it.
+  if (from && to && track && hasAtmos(track)) return words["tracks.convertedFromToWithoutAtmos"]({ from, to });
   if (from && to) return words["tracks.convertedFromTo"]({ from, to });
   if (how.why.includes("fewer-channels")) return words["tracks.convertedFewerChannels"]();
   return words["tracks.convertedToPlay"]();
@@ -91,13 +106,19 @@ function noteFor(track: Track, audio: SessionAudio, playingId: string | undefine
   return undefined;
 }
 
+// The title page's name for the track, then its format: "English 7.1, Dolby TrueHD Atmos".
+function labelOf(name: string, track: Track): string {
+  const format = formatOf(track);
+  return format ? words["tracks.withFormat"]({ name, format }) : name;
+}
+
 export function audioChoice(tracks: readonly Track[], audio: SessionAudio, choose: (id: string) => void): AudioChoice {
   const sounds = tracks.filter((track) => track.kind === "audio");
   const names = trackNames(sounds);
   const playingId = playingTrack(audio.tracks);
   const rows = sounds.map((track, index) => ({
     id: track.id,
-    label: names[index] ?? trackName(track),
+    label: labelOf(names[index] ?? trackName(track), track),
     note: noteFor(track, audio, playingId),
   }));
   // The track already playing is no new pick.

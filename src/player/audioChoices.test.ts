@@ -28,6 +28,9 @@ test("the converted note names the film's sound and what the server sends, by th
   // A value the contract may add later counts as converted.
   assert.equal(convertedNote(trueHd, converted({ sent: "made-up", codec: "aac", channels: 2 })), "Converted by the server from Dolby TrueHD 7.1 to stereo.");
   assert.equal(convertedNote(trueHd, asItIs), undefined);
+  // Atmos, named in the track's own title, is lost in any converted sound.
+  const atmos = track("c", "truehd", 8, { title: "English Atmos" });
+  assert.equal(convertedNote(atmos, converted({ sent: "converted", codec: "eac3", channels: 6 })), "Converted by the server from Dolby TrueHD 7.1 to Dolby Digital Plus 5.1, without Atmos.");
   // A film sound in a format the design doesn't name takes the general wording.
   assert.equal(convertedNote(track("b", "opus", 6), converted({ sent: "converted", codec: "aac", channels: 2 }, ["sound-not-played", "fewer-channels"])), words["tracks.convertedFewerChannels"]());
 });
@@ -48,6 +51,10 @@ test("the column marks only the one track the answer sends, and notes every othe
   ];
   const choice = audioChoice([english, french, commentary], sessionAudio(sent, asItIs, "fr"), () => undefined);
   assert.equal(choice.playingId, "en");
+  // Each label names the format where the design names one.
+  assert.deepEqual(choice.rows.map((row) => row.label), ["English 5.1, Dolby Digital Plus", "French 5.1", "English 5.1, commentary, DTS"]);
+  const atmos = audioChoice([track("t", "truehd", 8, { title: "TrueHD Atmos" })], sessionAudio([], asItIs), () => undefined);
+  assert.equal(atmos.rows[0]?.label, "English 7.1, Dolby TrueHD Atmos");
   assert.deepEqual(choice.rows.map((row) => row.note), [
     undefined,
     words["tracks.unavailable"](),
