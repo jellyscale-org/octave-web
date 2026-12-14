@@ -116,6 +116,8 @@ test("the next episode, subtitles, seeking and Escape add no entries, and Back s
 
   await page.getByRole("button", { name: words["action.nextEpisode"](), exact: true }).click();
   await expect(page).toHaveURL(/#\/watch\/saltmarsh-radio@1\.2$/);
+  // The address changes before the next episode's own player replaces the last one's.
+  await expect(page.getByText("Season 1, episode 2: A Long Wave", { exact: true }).first()).toBeAttached();
   await startPlaying(page);
   for (const key of ["c", "ArrowRight", "ArrowLeft", "Escape"]) await page.keyboard.press(key);
   expect(await historyLength(page)).toBe(opened);
