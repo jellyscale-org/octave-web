@@ -7,7 +7,8 @@ export const contentSecurityPolicy = [
   "default-src 'none'",
   "script-src 'self'",
   `style-src 'self' ${reactAriaPressStyle}`,
-  "img-src 'self'",
+  // The player hands the system's media controls its artwork as a blob: address of bytes the app fetched.
+  "img-src 'self' blob:",
   "font-src 'self'",
   "manifest-src 'self'",
   "connect-src 'self'",
