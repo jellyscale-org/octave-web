@@ -24,11 +24,14 @@ function Choices({ name, heading, options, chosen, onChoose }: {
           type="button"
           role="menuitemradio"
           aria-checked={option.id === chosen}
+          aria-disabled={option.disabled || undefined}
           // A note describes its row, so the row's name stays the track's.
           aria-labelledby={option.note ? `${ids}-${index}-name` : undefined}
           aria-describedby={option.note ? `${ids}-${index}-note` : undefined}
           tabIndex={-1}
-          onClick={() => onChoose(option.id)}
+          onClick={() => {
+            if (!option.disabled) onChoose(option.id);
+          }}
         >
           {option.note ? (
             <span className="player-choice__words">
@@ -83,7 +86,7 @@ function clearOfNote(row: Element | null) {
 }
 
 // Subtitles and audio: opens on its first row, with the tracks in use marked. A choice applies at once and the
-// menu stays open, so both can be set in one visit, and it never pauses or restarts the picture.
+// menu stays open, so both can be set in one visit; a server's track plays from where the film is in a new Play.
 // Where a choice didn't load, what plays instead.
 function notLoadedNote(tracks: Tracks): string | undefined {
   const failed = tracks.notLoaded;
@@ -99,8 +102,7 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, onSubtitles, onAudi
   tracks: Tracks;
   // The server's tracks, where it takes a pick, in place of the stream's own.
   audio: AudioChoice | undefined;
-  // The server refused the title page's subtitle pick. Its row would be the stream's, which carries no server id, so
-  // the menu's one status says it instead.
+  // The server refused the subtitle last picked, on the title page or in the menu: the menu's one status says so.
   refusedSubtitle?: boolean;
   onSubtitles: (id: string | undefined) => void;
   onAudio: (id: string) => void;
@@ -110,6 +112,8 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, onSubtitles, onAudi
   const sounds = audio?.rows ?? tracks.audio;
   const playingSound = audio ? audio.playingId : tracks.audioId;
   const refused = audio?.rows.find((row) => row.id === audio.refusedId);
+  // A picked subtitle that didn't load says so under its row, as a refused sound does.
+  const failedSubtitle = tracks.subtitles.find((row) => row.note !== undefined && !row.disabled);
   // The full-height sheet opens on the subtitle in use (the first track marked, as Subtitles comes first); the menu
   // and the narrow sheet open on the first row. Read once: a resize or a track arriving while open leaves focus
   // where it is.
@@ -155,7 +159,7 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, onSubtitles, onAudi
       <p className="player-tracks__note" role="status">{note}</p>
       {/* A pick the server refused is said as well as shown under its row, where focus already is; inside the menu, as
           a modal sheet hides the rest of the page, and no status of its own, as the menu's one status is the note. */}
-      <span className="visually-hidden" aria-live="polite">{refused?.note}</span>
+      <span className="visually-hidden" aria-live="polite">{refused?.note ?? failedSubtitle?.note}</span>
     </Popover>
   );
 }

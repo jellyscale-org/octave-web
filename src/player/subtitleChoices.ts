@@ -1,0 +1,74 @@
+import type { Track, Version } from "../contract/models.ts";
+import { namedTracks } from "../data/titleDetails.ts";
+import { words } from "../words.ts";
+import type { PlayerTrack, Tracks } from "./engine.ts";
+import type { SessionSubtitles } from "./playbackSession.ts";
+import { keepSubtitles } from "./picks.ts";
+
+// The Subtitles column of a playback from a server that takes a subtitle pick: every subtitle the title offers, named
+// as the title page names them. Turning one on, changing it or turning it off plays from where the film is in a new
+// Play, as an audio pick does.
+export interface SubtitleChoice {
+  readonly rows: readonly PlayerTrack[];
+  // The subtitle the playing Play carries, sent outside the file or stream at its own link.
+  readonly pickedId?: string;
+  // Plays the choice in a new Play where it needs one: true when it does, so the player's own tracks are left alone.
+  choose(id: string | undefined): boolean;
+}
+
+// What the player's subtitle id stands for: one of the stream's own, or the pick it shows from the server's link.
+function asRow(id: string | undefined, own: readonly PlayerTrack[], pickedId: string | undefined): string | undefined {
+  if (id === undefined || own.some((track) => track.id === id)) return id;
+  return pickedId;
+}
+
+// The title's subtitles in place of the one the player shows from a link, which is always the Play's pick. Any the
+// stream carries itself stay, as they switch without a new Play. A pick whose link didn't load says so under its own
+// row, with Off marked, rather than in the menu's foot.
+export function withTitleSubtitles(tracks: Tracks, choice: SubtitleChoice | undefined): Tracks {
+  if (!choice) return tracks;
+  const own = tracks.subtitles.filter((track) => !track.outside);
+  const failed = tracks.notLoaded;
+  const pickFailed = failed?.kind === "subtitles" && tracks.subtitles.some((track) => track.outside && track.label === failed.choice);
+  const rows = choice.rows.map((row) => (pickFailed && row.id === choice.pickedId ? { ...row, note: words["tracks.subtitlesNotLoaded"]() } : row));
+  return {
+    ...tracks,
+    subtitles: [...rows, ...own],
+    subtitleId: asRow(tracks.subtitleId, own, choice.pickedId),
+    pendingSubtitleId: asRow(tracks.pendingSubtitleId, own, choice.pickedId),
+    notLoaded: pickFailed ? undefined : failed,
+  };
+}
+
+// The server sends a subtitle only as text it can turn into WebVTT: never a track of pictures, nor one from a file kept
+// beside the film. Such a track is listed, but can't be chosen.
+function rowOf(track: Track, label: string): PlayerTrack {
+  if (track.text && !track.beside) return { id: track.id, label };
+  return { id: track.id, label, note: words["tracks.cannotShowSubtitles"](), disabled: true };
+}
+
+// Where the server takes a subtitle pick, the version's subtitles. A choice of one, or Off while one plays, goes in a
+// new Play and, once that plays, stays with the player entry; Off with none playing turns off the stream's own.
+export function subtitleChoice(
+  version: Version | undefined,
+  subtitles: SessionSubtitles,
+  play: (id: string | undefined) => Promise<boolean>,
+): SubtitleChoice | undefined {
+  const rows = namedTracks(version, "subtitle").map((named) => rowOf(named.track, named.name));
+  if (!subtitles.picks || rows.length === 0) return undefined;
+  const pickedId = subtitles.pickedId;
+  const keep = (id: string | undefined) => keepSubtitles(id === undefined ? { subtitlesOff: true } : { subtitleTrackId: id });
+  const choose = (id: string | undefined) => {
+    const needsPlay = rows.some((row) => row.id === id) || (id === undefined && pickedId !== undefined);
+    if (!needsPlay) {
+      // One of the stream's own, or Off with none of the title's playing: the player switches it at once.
+      keepSubtitles(id === undefined ? { subtitlesOff: true } : {});
+      return false;
+    }
+    void play(id).then((played) => {
+      if (played) keep(id);
+    });
+    return true;
+  };
+  return { rows, pickedId, choose };
+}

@@ -182,7 +182,7 @@ export function startStream(
     listener.tracks({
       audio: asTracks(hls.audioTracks),
       audioId: playing("audio"),
-      subtitles: [...asSubtitleTracks(hls.subtitleTracks), ...externals.map((choice) => ({ id: choice.id, label: choice.label }))],
+      subtitles: [...asSubtitleTracks(hls.subtitleTracks), ...externals.map((choice) => ({ id: choice.id, label: choice.label, outside: true }))],
       subtitleId: external?.state === "ready" ? external.id : playing("subtitles"),
       pendingSubtitleId: pendingExternal ?? (pending.subtitles === undefined ? undefined : String(pending.subtitles.id)),
       notLoaded,

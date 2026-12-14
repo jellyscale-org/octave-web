@@ -97,7 +97,7 @@ async function openTracks(page: Page) {
 }
 
 // The only subtitle the converted stream carries, marked as its default.
-const streamedSubtitle = "English";
+const streamedSubtitle = "Italian";
 
 // The converted stream's subtitle rendition, so a stream the player starts offers a subtitle it would turn on.
 const streamedSubtitles = [
@@ -128,7 +128,7 @@ test("a sound chosen in the title page's Audio pill goes with the Play it starts
 test("a subtitle chosen in the title page's Subtitles pill goes with the Play it starts", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
-  await pick(page, "Subtitles Off", "English, for the deaf or hard of hearing");
+  await pick(page, "Subtitles Off", "English, for deaf and hard of hearing");
 
   const body = await playFromTitle(page);
   expect(body.subtitleTrackId).toBe("rooms-sdh");
@@ -181,7 +181,7 @@ test("an Off chosen in the title page's Subtitles pill starts the film with subt
   await filmOpened(page);
   await showTheBand(page);
   await page.getByRole("button", { name: words["action.subtitlesAndAudio"](), exact: true }).click();
-  await expect(subtitleRow(page, "English")).toHaveAttribute("aria-checked", "true");
+  await expect(subtitleRow(page, streamedSubtitle)).toHaveAttribute("aria-checked", "true");
   expect(bodies[0]?.subtitleTrackId).toBeUndefined();
 
   await page.goto(titleRooms);
@@ -192,7 +192,7 @@ test("an Off chosen in the title page's Subtitles pill starts the film with subt
   await showTheBand(page);
   await page.getByRole("button", { name: words["action.subtitlesAndAudio"](), exact: true }).click();
   await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
-  await expect(subtitleRow(page, "English")).toHaveAttribute("aria-checked", "false");
+  await expect(subtitleRow(page, streamedSubtitle)).toHaveAttribute("aria-checked", "false");
 });
 
 test("a version chosen after a pick starts the Play with no pick, since the new version's tracks are its own", async ({ page }) => {
@@ -214,7 +214,7 @@ test("a refused subtitle pick from a pill says so in the subtitles and audio men
   const bodies = playBodies(page);
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
-  await pick(page, "Subtitles Off", "English, for the deaf or hard of hearing");
+  await pick(page, "Subtitles Off", "English, for deaf and hard of hearing");
   await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
   await filmOpened(page);
   await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(0.5);
@@ -290,7 +290,7 @@ test("a picked subtitle on a converted stream is answered with its WebVTT link a
   await cookies(page, [{ name: "fake-film", value: "converted" }]);
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
-  await pick(page, "Subtitles Off", "English, for the deaf or hard of hearing");
+  await pick(page, "Subtitles Off", "English, for deaf and hard of hearing");
   const answered = page.waitForResponse((response) => isPlay(response.request()) && response.status() === 201);
   await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
   const answer = (await (await answered).json()) as PlayAnswer;
@@ -313,14 +313,14 @@ test("a picked subtitle on a converted stream is answered with its WebVTT link a
   await expect.poll(() => shownCue(page)).toBe("Chosen subtitle three");
   // The row carries the picked track's own name from the title, not a name the answer had to invent.
   await openTracks(page);
-  await expect(subtitleRow(page, "English, for the deaf or hard of hearing")).toHaveAttribute("aria-checked", "true");
+  await expect(subtitleRow(page, "English, for deaf and hard of hearing")).toHaveAttribute("aria-checked", "true");
 });
 
 test("a picked subtitle is shown at the film's place after a reload resumes where the viewer was", async ({ page }) => {
   await cookies(page, [{ name: "fake-film", value: "converted" }]);
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
-  await pick(page, "Subtitles Off", "English, for the deaf or hard of hearing");
+  await pick(page, "Subtitles Off", "English, for deaf and hard of hearing");
   await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
   await filmOpened(page);
   await video(page).evaluate((element: HTMLVideoElement) => element.pause());
@@ -338,14 +338,14 @@ test("a picked subtitle is shown at the film's place after a reload resumes wher
 });
 
 for (const outcome of ["expired", "failed"] as const) {
-  test(`a picked subtitle whose WebVTT link has ${outcome === "expired" ? "expired" : "failed to load"} leaves the film playing with subtitles off, and the menu says so`, async ({ page }) => {
+  test(`a picked subtitle whose WebVTT link has ${outcome === "expired" ? "expired" : "failed to load"} leaves the film playing with subtitles off, and its row says so`, async ({ page }) => {
     await cookies(page, [
       { name: "fake-film", value: "converted" },
       { name: "fake-vtt", value: outcome },
     ]);
     await seedSignIn(page, page.request);
     await page.goto(titleRooms);
-    await pick(page, "Subtitles Off", "English, for the deaf or hard of hearing");
+    await pick(page, "Subtitles Off", "English, for deaf and hard of hearing");
     await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
     await filmOpened(page);
     // No other track is substituted, and the film is not stopped for a subtitle that cannot be had.
@@ -353,18 +353,28 @@ for (const outcome of ["expired", "failed"] as const) {
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect.poll(() => shownCue(page)).toBe("");
     await openTracks(page);
-    await expect(page.locator(".player-tracks__note")).toHaveText(
-      words["tracks.notLoadedOff"]({ choice: "English, for the deaf or hard of hearing" }),
-    );
-    await expect(subtitleRow(page, "English, for the deaf or hard of hearing")).toHaveAttribute("aria-checked", "false");
+    // The check moves to Off, as nothing shows, and the picked row says why.
+    const picked = subtitleRow(page, "English, for deaf and hard of hearing");
+    await expect(picked).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"]());
+    await expect(picked.getByText(words["tracks.subtitlesNotLoaded"]())).toBeVisible();
+    await expect(picked).toHaveAttribute("aria-checked", "false");
     await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
+    await expect(page.locator(".player-tracks__note")).toHaveText("");
+
+    // Choosing it again asks for it again, in a new Play.
+    await page.context().clearCookies({ name: "fake-vtt" });
+    const again = page.waitForRequest(isPlay);
+    await picked.click();
+    expect(((await again).postDataJSON() as PlayBody).subtitleTrackId).toBe("rooms-sdh");
+    await expect(picked).toHaveAttribute("aria-checked", "true");
+    await expect(picked).toHaveAccessibleDescription("");
   });
 }
 
 test("a picked subtitle on a file play is answered with its WebVTT link, shown from the start and at the film's place after a seek", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
-  await pick(page, "Subtitles Off", "English, for the deaf or hard of hearing");
+  await pick(page, "Subtitles Off", "English, for deaf and hard of hearing");
   const answered = page.waitForResponse((response) => isPlay(response.request()) && response.status() === 201);
   await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
   const answer = (await (await answered).json()) as PlayAnswer & { delivery: string };
@@ -382,23 +392,23 @@ test("a picked subtitle on a file play is answered with its WebVTT link, shown f
   await clickTimeline(page, 3, 30);
   await expect.poll(() => shownCue(page)).toBe("Chosen subtitle one");
   await openTracks(page);
-  await expect(subtitleRow(page, "English, for the deaf or hard of hearing")).toHaveAttribute("aria-checked", "true");
+  await expect(subtitleRow(page, "English, for deaf and hard of hearing")).toHaveAttribute("aria-checked", "true");
 });
 
-test("a picked subtitle on a file play whose WebVTT fails leaves the film playing with subtitles off, and the menu says so", async ({ page }) => {
+test("a picked subtitle on a file play whose WebVTT fails leaves the film playing with subtitles off, and its row says so", async ({ page }) => {
   await cookies(page, [{ name: "fake-vtt", value: "failed" }]);
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
-  await pick(page, "Subtitles Off", "English, for the deaf or hard of hearing");
+  await pick(page, "Subtitles Off", "English, for deaf and hard of hearing");
   await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
   await filmOpened(page);
   await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(0.5);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect.poll(() => shownCue(page)).toBe("");
   await openTracks(page);
-  await expect(page.locator(".player-tracks__note")).toHaveText(
-    words["tracks.notLoadedOff"]({ choice: "English, for the deaf or hard of hearing" }),
-  );
+  const picked = subtitleRow(page, "English, for deaf and hard of hearing");
+  await expect(picked).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"]());
+  await expect(picked).toHaveAttribute("aria-checked", "false");
   await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
 });
 

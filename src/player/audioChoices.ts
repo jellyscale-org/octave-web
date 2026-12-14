@@ -22,6 +22,8 @@ export interface AudioRow {
   readonly id: string;
   readonly label: string;
   readonly note?: string;
+  // Listed but never chosen, as a subtitle this device can't show.
+  readonly disabled?: boolean;
 }
 
 export interface AudioChoice {

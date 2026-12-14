@@ -45,6 +45,12 @@ export interface PlayerSource {
 export interface PlayerTrack {
   readonly id: string;
   readonly label: string;
+  // A subtitle the server sent outside the file or stream, at its own link: the one a Play picked.
+  readonly outside?: boolean;
+  // Said under its name, as an audio row's note is.
+  readonly note?: string;
+  // A subtitle this device can't show: listed, never chosen.
+  readonly disabled?: boolean;
 }
 
 export type TrackKind = "audio" | "subtitles";

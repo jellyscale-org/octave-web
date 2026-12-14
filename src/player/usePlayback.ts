@@ -32,6 +32,7 @@ export interface PlaybackHandle {
   state: SessionState;
   retry: () => void;
   chooseAudio: (trackId: string) => void;
+  chooseSubtitles: (trackId: string | undefined) => Promise<boolean>;
   // Takes every media error, so the session decides what the viewer sees.
   takeError: (code: number | undefined) => boolean;
 }
@@ -60,6 +61,7 @@ export function usePlayback(target: PlaybackTarget, video: HTMLVideoElement | nu
     state,
     retry: () => session.retry(false),
     chooseAudio: session.chooseAudio,
+    chooseSubtitles: session.chooseSubtitles,
     takeError: (code) => {
       void session.videoFailed(code);
       return true;

@@ -205,10 +205,11 @@ async function finishWebSignIn(request: IncomingMessage, response: ServerRespons
   });
 }
 
-// `fake-subs`: "default" gives the converted stream an English subtitle marked as its default; "german" gives it a
-// German one, so a test can tell the stream it started from the one a pick started after it.
+// `fake-subs`: "default" gives the converted stream an Italian subtitle marked as its default; "german" gives it a
+// German one, so a test can tell the stream it started from the one a pick started after it. Neither is one of the
+// title's own, so the stream's rows are told apart from the title's.
 function subtitleLanguage(choice: string | undefined): string | undefined {
-  if (choice === "default") return "en";
+  if (choice === "default") return "it";
   if (choice === "german") return "de";
   return undefined;
 }
@@ -483,6 +484,8 @@ titleDetails.set("film-rooms", film("film-rooms", "12 Rooms", 2004, [
     track("rooms-en-sub", "subtitle", "eng"),
     track("rooms-sdh", "subtitle", "eng", { hearingImpaired: true }),
     track("rooms-forced", "subtitle", "fre", { forced: true }),
+    // A subtitle of pictures, which the server sends no browser.
+    track("rooms-pictures", "subtitle", "jpn", { codec: "hdmv_pgs_subtitle", text: false, image: true }),
   ]),
   ready("rooms-1080", 110, 1920, "sdr", [track("rooms-1080-en", "audio", "eng", { default: true })]),
   notReady("rooms-waiting", "waiting"),

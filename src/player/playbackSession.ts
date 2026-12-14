@@ -22,9 +22,11 @@ export interface PlaybackServer {
   picks(): Promise<PlayPicks>;
 }
 
-// The Subtitles column's own state: the server's subtitle track last picked, when the server refused it. The player's
-// subtitle rows are the stream's own, which carry no server id, so the menu says it in its one status instead.
+// The Subtitles column's own state: whether the server takes a pick, the one the playing Play carries, and the one last
+// picked, when the server refused it.
 export interface SessionSubtitles {
+  readonly picks: boolean;
+  readonly pickedId?: string;
   readonly refusedId?: string;
 }
 
@@ -41,7 +43,7 @@ export interface PlaybackTarget {
   versionId?: string;
   // Seconds into the film where this person was when Who's watching? came back: it waits there, paused.
   resumeAt?: number;
-  // The tracks the title page's pills chose, for this visit to the player only and never stored.
+  // The tracks the title page's pills chose, or the subtitle chosen in the player since, kept only with the player entry.
   audioTrackId?: string;
   subtitleTrackId?: string;
   // The title's subtitle tracks under their own names, for the selected one's WebVTT link.
@@ -59,6 +61,8 @@ export interface Session {
   videoFailed(code: number | undefined): Promise<void>;
   // The viewer picked this audio track, for this visit to the player only.
   chooseAudio(trackId: string): void;
+  // The viewer picked this subtitle, or none for off; true once a new Play plays it.
+  chooseSubtitles(trackId: string | undefined): Promise<boolean>;
   // The page hidden or shown again.
   visibilityChanged(hidden: boolean): void;
 }
@@ -137,7 +141,7 @@ export function createSession(
   // Asked of identity once a visit; the first Play waits for it only when it carries a pick or a stream's own lists.
   let askedPicks: Promise<PlayPicks> | undefined;
   let takes: PlayPicks = { audio: false, subtitles: false, streamLists: false };
-  let shown: { source: PlayerSource; audio: SessionAudio } | undefined;
+  let shown: { source: PlayerSource; audio: SessionAudio; pickedId?: string } | undefined;
 
   const set = (state: SessionState) => {
     playing = state.status === "playing";
@@ -255,10 +259,14 @@ export function createSession(
     });
   }
 
+  function subtitlesNow(): SessionSubtitles {
+    return { picks: takes.subtitles, pickedId: shown?.pickedId, refusedId: refusedSubtitlePick };
+  }
+
   function showPlaying() {
     if (shown && playing) {
       const audio = { ...shown.audio, picks: takes.audio, refusedId: refusedPick };
-      set({ status: "playing", source: shown.source, audio, subtitles: { refusedId: refusedSubtitlePick } });
+      set({ status: "playing", source: shown.source, audio, subtitles: subtitlesNow() });
     }
   }
 
@@ -271,8 +279,8 @@ export function createSession(
     positionMs = playback.startMs;
     const plays = (device.audio ?? []).map((sound) => sound.codec);
     const audio = { versionId: playback.versionId, tracks: playback.audio, how: playback.how, plays, picks: takes.audio };
-    shown = { source: sourceOf(playback, kind, link, start, origin, target.subtitles), audio };
-    set({ status: "playing", source: shown.source, audio: { ...audio, refusedId: refusedPick }, subtitles: { refusedId: refusedSubtitlePick } });
+    shown = { source: sourceOf(playback, kind, link, start, origin, target.subtitles), audio, pickedId: playback.selectedSubtitleTrackId };
+    set({ status: "playing", source: shown.source, audio: { ...audio, refusedId: refusedPick }, subtitles: subtitlesNow() });
     startReports();
   }
 
@@ -318,39 +326,52 @@ export function createSession(
   }
 
   // A pick plays from where the film is, in a playback of its own: the one playing goes on until the server answers,
-  // and plays on if it refuses, the picked row saying so.
-  async function chooseAudio(trackId: string) {
+  // and plays on if it refuses, the picked row saying so. Each pick goes with the other kind's pick in force.
+  async function repick(kind: "audio" | "subtitles", trackId: string | undefined): Promise<boolean> {
     const playback = current;
-    if (!playback) return;
+    if (!playback) return false;
     generation += 1;
     const asked = generation;
     const paused = video?.paused ?? false;
     const [statement, takesPick] = await Promise.all([server.statement(cannotPlay), askPicks()]);
-    if (asked !== generation || !takesPick.audio) return;
+    if (asked !== generation || !takesPick[kind]) return false;
     const device = forServer(statement, takesPick.streamLists);
-    const answer = await ask(device, position(), trackId, takesPick.subtitles ? subtitlePick : undefined);
+    const audioTrackId = kind === "audio" ? trackId : pick;
+    const subtitleTrackId = kind === "subtitles" ? trackId : subtitlePick;
+    const answer = await ask(device, position(), takesPick.audio ? audioTrackId : undefined, takesPick.subtitles ? subtitleTrackId : undefined);
     if (asked !== generation || playback !== current) {
       if (answer.kind === "ok") void server.end(answer.value.id);
-      return;
+      return false;
     }
     if (unavailable(answer)) {
-      refusedPick = trackId;
-      return showPlaying();
+      if (kind === "audio") refusedPick = trackId;
+      else refusedSubtitlePick = trackId;
+      showPlaying();
+      return false;
     }
     // Any other failure ends the film as a failed Play does, keeping the pick for Try again.
-    pick = trackId;
+    pick = audioTrackId;
+    subtitlePick = subtitleTrackId;
     refusedPick = undefined;
     refusedSubtitlePick = undefined;
     stopReports();
     void server.end(playback.id);
-    if (answer.kind === "refused") return set({ status: "refused", reason: answer.reason, action: answer.action });
-    if (answer.kind === "failed") return set({ status: "failed" });
+    if (answer.kind === "refused") {
+      set({ status: "refused", reason: answer.reason, action: answer.action });
+      return false;
+    }
+    if (answer.kind === "failed") {
+      set({ status: "failed" });
+      return false;
+    }
     const read = readAnswer(answer.value, origin);
     if ("status" in read) {
       void server.end(answer.value.id);
-      return set(read);
+      set(read);
+      return false;
     }
     play(answer.value, read.kind, read.link, startOf(answer.value, paused), device);
+    return true;
   }
 
   // After any end, Play again from where the viewer was, saying nothing unless Play is refused.
@@ -455,7 +476,8 @@ export function createSession(
       restart(paused);
     },
     videoFailed,
-    chooseAudio: (trackId) => void chooseAudio(trackId),
+    chooseAudio: (trackId) => void repick("audio", trackId),
+    chooseSubtitles: (trackId) => repick("subtitles", trackId),
     // While the page is hidden, the browser may run its timers only about once a minute (Chrome does so for a page
     // hidden over 5 minutes: https://developer.chrome.com/blog/timer-throttling-in-chrome-88), short of the cadence Play
     // asks for, which a hidden page therefore can't keep. A report goes as the page hides and another as it comes back.
