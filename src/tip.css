@@ -1,0 +1,55 @@
+/*
+ * A control's name in a tooltip, for the pointer and the keyboard, and on touch a long press. A page names the box with
+ * its own class; this is its look, drawn over any ground, and the player keeps its own colors.
+ */
+
+.tip,
+.player-tip {
+  position: absolute;
+  z-index: 3;
+  inset-block-end: calc(100% + var(--sys-space-s));
+  inset-inline-start: 50%;
+  padding: var(--sys-space-xs) var(--sys-space-s);
+  color: var(--sys-color-text-primary);
+  font-family: var(--sys-type-meta-font-family);
+  font-size: var(--sys-type-meta-font-size);
+  font-weight: var(--ref-font-weight-semibold);
+  line-height: var(--sys-type-meta-line-height);
+  inline-size: max-content;
+  max-inline-size: calc(100vw - var(--sys-space-m));
+  background: var(--comp-sheet-fill);
+  border: var(--ref-border-hairline) solid var(--sys-color-line-strong);
+  border-radius: var(--ref-radius-small);
+  /* --shift keeps it inside the window (keepInside.ts). */
+  translate: calc(-50% + var(--shift, 0px)) 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--sys-motion-duration-focus) var(--sys-motion-easing-standard),
+    visibility 0s var(--sys-motion-duration-focus);
+}
+
+.tip:dir(rtl),
+.player-tip:dir(rtl) {
+  translate: calc(50% + var(--shift, 0px)) 0;
+}
+
+/* Shown by the keyboard, and by a long touch press, which the control marks with data-tip. */
+:focus-visible > .tip,
+[data-tip] > .tip,
+:focus-visible > .player-tip,
+[data-tip] > .player-tip {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+@media (hover: hover) {
+  :hover > .tip,
+  :hover > .player-tip {
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+}

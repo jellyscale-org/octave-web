@@ -1,6 +1,8 @@
 import { useLayoutEffect } from "react";
 import { useNavigationType } from "react-router";
 import { ListProblem } from "../components/ListStates.tsx";
+import { TitleBack } from "../components/TitleBack.tsx";
+import type { Tab } from "../components/openedFrom.ts";
 import { useStagePresent } from "../components/Stage.tsx";
 import { Placeholder } from "../components/States.tsx";
 import { TitleCard } from "../components/TitleCard.tsx";
@@ -58,6 +60,8 @@ export type TitleProblemState = Extract<TitleState, { status: "refused" | "faile
 
 interface TitleWaitingProps {
   card: DisplayTitle | undefined;
+  // The screen this title's Back opens when nothing of Octave lies behind.
+  parent: Tab;
   // The details didn't come: the way forward stands where Play would be, and stays, waiting, while Try again asks.
   failure?: { problem: TitleProblemState; retrying: boolean; onRetry: () => void };
 }
@@ -65,7 +69,7 @@ interface TitleWaitingProps {
 // A title's page while its details are on their way, on the neutral ground until its color is known. What its card
 // already told (its name, kind, year and pictures) shows at once, on the stage the page will have; after a moment,
 // still placeholders stand for the rest in their own places. The page takes focus once it is drawn, never here.
-export function TitleWaiting({ card, failure }: TitleWaitingProps) {
+export function TitleWaiting({ card, failure, parent }: TitleWaitingProps) {
   const shown = usePatience() && !failure;
   const navigationType = useNavigationType();
   // A page opened anew starts at its top, as the page itself will.
@@ -73,28 +77,38 @@ export function TitleWaiting({ card, failure }: TitleWaitingProps) {
     if (navigationType === "PUSH") window.scrollTo({ top: 0, behavior: "instant" });
   }, [navigationType]);
   const actions = failure
-    ? <ListProblem problem={failure.problem} failed={words["error.loadTitle"]()} retrying={failure.retrying} onRetry={failure.onRetry} placement="part" />
+    ? <ListProblem problem={failure.problem} failed={words["error.loadTitle"]()} retrying={failure.retrying} onRetry={failure.onRetry} placement="part" backParent={parent} />
     : <PlayWaiting />;
   const status = !failure && <p className="visually-hidden" role="status">{words["state.loading"]()}</p>;
   // The placeholders hold their room from the start, so the words stay put, and are seen once the wait has passed.
   const waited = shown ? "" : undefined;
-  if (!card) return <article className="title-page title-page--card title-page--waiting" data-waited={waited}>{status}<NothingKnown /></article>;
+  if (!card) {
+    return (
+      <>
+        <TitleBack parent={parent} />
+        <article className="title-page title-page--card title-page--waiting" data-waited={waited}>{status}<NothingKnown /></article>
+      </>
+    );
+  }
   return (
-    <article className="title-page title-page--card title-page--waiting" data-waited={waited}>
-      {status}
-      <TitleColor key={card.id} title={card} />
-      <TitleCard
-        name={card.name}
-        headingRef={null}
-        title={card}
-        label={card.label}
-        facts={factLine({ kind: card.kind, year: card.year || null })}
-        actions={actions}
-        choices={failure ? undefined : <ChoicesWaiting />}
-        hold="note"
-      />
-      {card.kind === "show" && !failure && <EpisodesWaiting />}
-    </article>
+    <>
+      <TitleBack parent={parent} />
+      <article className="title-page title-page--card title-page--waiting" data-waited={waited}>
+        {status}
+        <TitleColor key={card.id} title={card} />
+        <TitleCard
+          name={card.name}
+          headingRef={null}
+          title={card}
+          label={card.label}
+          facts={factLine({ kind: card.kind, year: card.year || null })}
+          actions={actions}
+          choices={failure ? undefined : <ChoicesWaiting />}
+          hold="note"
+        />
+        {card.kind === "show" && !failure && <EpisodesWaiting />}
+      </article>
+    </>
   );
 }
 
