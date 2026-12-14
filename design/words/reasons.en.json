@@ -211,10 +211,10 @@
     "device-cannot-play": {
       "when": "This device can’t play the film or its sound as it is, and the server can’t convert it.",
       "shown": "start",
-      "title": "{titleNamed, select, yes {{title} can’t play in this browser} other {{kind, select, episode {This episode can’t play in this browser} other {This film can’t play in this browser}}}}",
-      "body": "The server couldn’t turn it into a format this browser plays. Another browser, or Octave on a TV, may play it.",
+      "title": "{titleNamed, select, yes {{title} can’t play on this device} other {{kind, select, episode {This episode can’t play on this device} other {This film can’t play on this device}}}}",
+      "body": "The server couldn’t turn it into a format this device plays. Another browser, or Octave on a TV, may play it.",
       "actions": [{"key": "action.tryAgain", "role": "secondary", "does": "Asks again."}, {"key": "action.backToTitle", "role": "primary", "does": "Returns to the title’s page."}],
-      "behavior": ["Only this reason names the browser; every other refusal keeps its own heading.", "Without a readable name the heading names the film or episode; design has not drawn that form."]
+      "behavior": ["Only this reason names another browser as the fix; every other refusal keeps its own heading.", "Without a readable name the heading names the film or episode; design has not drawn that form."]
     },
     "film-changed": {
       "when": "The film’s file was replaced or touched while it played.",

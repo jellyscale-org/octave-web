@@ -113,7 +113,7 @@ test("a film whose sound the browser can't play as a file plays converted, repor
   const what = new Intl.ListFormat("en", { type: "conjunction" }).format([words["info.convertedKindOfFile"](), words["info.convertedSound"]()]);
   await expect(facts).toContainText(words["player.convertedFor"]({ what }));
   await expect(facts).toContainText(words["info.asItIs"]({ resolution: "320 × 180" }));
-  await expect(facts).toContainText(words["tracks.convertedFromTo"]({ from: `${words["tracks.formatDts"]()} 5.1`, to: words["tracks.stereo"]() }));
+  await expect(facts).toContainText(words["tracks.convertedToChannelsWithAtmos"]({ format: words["tracks.formatTruehd"](), channels: words["tracks.stereo"]() }));
   await page.keyboard.press("Escape");
 
   // Every playlist and segment is asked for inside the link, with nothing of the account, and never shows.
@@ -388,7 +388,7 @@ test("the stream's playlist, its connection refused every time, is asked for onc
   expect(refusals).toBe(2);
 });
 
-test("a browser without Media Source Extensions lists no hls, and the converted film is refused as one this browser can't play", async ({ page }) => {
+test("a browser without Media Source Extensions lists no hls, and the converted film is refused as one this device can't play", async ({ page }) => {
   await page.addInitScript(() => {
     Reflect.deleteProperty(window, "MediaSource");
     Reflect.deleteProperty(window, "ManagedMediaSource");
@@ -515,7 +515,7 @@ test("a delivery from a newer server that this app never stated says Octave can'
   const alert = page.getByRole("alert");
   await expect(page.getByRole("heading", { level: 1, name: words["reason.octave.unknown-answer.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" }) })).toBeVisible();
   await expect(alert).toContainText(words["reason.octave.unknown-answer.body"]());
-  // No claim about this browser, and Back is the only way on: trying again would get the same answer.
+  // No claim about this device, and Back is the only way on: trying again would get the same answer.
   await expect(alert).not.toContainText(words["reason.server.device-cannot-play.body"]());
   await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
   await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toHaveCount(0);

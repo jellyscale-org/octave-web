@@ -32,7 +32,7 @@ function offerOf(action: string): Problem["offer"] {
   return undefined;
 }
 
-// A refusal's words: only one saying this browser can't play it names the browser, and as it lasts the way back is
+// A refusal's words: only one saying this device can't play it names the device, and as it lasts the way back is
 // the primary, with Try again beside it whatever its action; any other has its reason's words and its action.
 function refusalProblem(refusal: Refusal, kind: string, title: string | undefined): Problem {
   if (refusal.reason === "device-cannot-play") {

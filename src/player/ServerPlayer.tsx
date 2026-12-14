@@ -108,6 +108,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   // The column offers a pick only where the server takes one.
   const tracks = details.versions.find((version) => version.id === state.audio.versionId)?.tracks ?? [];
   const audio = state.audio.picks ? audioChoice(tracks, state.audio, playback.chooseAudio) : undefined;
+  const convertedAtmos = tracks.find((track) => track.id === audio?.playingId)?.atmos === true;
   return (
     <>
       <TitleColor key={art?.poster ?? art?.wide ?? title} title={{ name: title, art }} loadPicture />
@@ -120,6 +121,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
         back={back}
         source={state.source}
         audio={audio}
+        convertedAtmos={convertedAtmos}
         subtitlesOff={picks.subtitlesOff}
         refusedSubtitle={state.subtitles.refusedId !== undefined}
         next={next && { ...next, to: `/watch/${next.id}` }}

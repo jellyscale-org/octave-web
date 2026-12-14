@@ -738,6 +738,8 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     : (list(version.tracks) as Shaped[]).find((track) => track.kind === "audio" && track.id === body.audioTrackId);
   if (body.audioTrackId !== undefined && !picked) return refuse(response, "track-not-found");
   if (picked && cookies(request).get("fake-pick") === "refused") return refuse(response, "track-unavailable");
+  // With no pick the server converts the file's own main sound; a pick converts that track instead.
+  const source = picked ?? (list(version.tracks) as Shaped[]).find((track) => track.kind === "audio" && track.default);
   const pickedSubtitle = body.subtitleTrackId === undefined
     ? undefined
     : (list(version.tracks) as Shaped[]).find((track) => track.kind === "subtitle" && track.id === body.subtitleTrackId);
@@ -789,7 +791,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
       how: {
         as: "converted",
         picture,
-        sound: { sent: "converted", codec: "opus", channels: 2, filmCodec: picked?.codec ?? "dts", filmChannels: picked?.channels ?? 6 },
+        sound: { sent: "converted", codec: "opus", channels: 2, filmCodec: source?.codec ?? "dts", filmChannels: source?.channels ?? 6 },
         container: { sent: "converted" },
         why: ["container-not-played", "sound-not-played", "fewer-channels"],
       },
