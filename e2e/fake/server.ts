@@ -464,7 +464,7 @@ for (const name of ["film", "show", "season", "episode"] as const) {
 }
 titleDetails.set("film-rooms", film("film-rooms", "12 Rooms", 2004, [
   ready("rooms-4k", 112, 3840, "dolby-vision", [
-    track("rooms-en", "audio", "eng", { default: true }),
+    track("rooms-en", "audio", "eng", { default: true, codec: "aac" }),
     track("rooms-fr", "audio", "fre", { codec: "opus" }),
     track("rooms-commentary", "audio", "eng", { channels: 2, commentary: true }),
     track("rooms-en-sub", "subtitle", "eng"),
