@@ -41,6 +41,8 @@ export interface Session {
   attach(video: SessionVideo | null): () => void;
   retry(paused: boolean): void;
   videoFailed(code: number | undefined): Promise<void>;
+  // The page hidden or shown again.
+  visibilityChanged(hidden: boolean): void;
 }
 
 // The Play answer sets the cadence in every state, kept inside the server's silence and short of the 45 s gate.
@@ -186,10 +188,10 @@ export function createSession(
     set({ status: "refused", reason: refusal.reason, action: refusal.action });
   }
 
-  async function send(playback: Playback, paused: boolean): Promise<ReportResult> {
+  async function send(playback: Playback, paused: boolean, keepalive = false): Promise<ReportResult> {
     // The next report is due from the one that actually went out, including one sent early by a seek.
     lastReportAt = Date.now();
-    const sending = server.report(playback.id, reportBody(paused));
+    const sending = server.report(playback.id, reportBody(paused), keepalive);
     inFlight = sending;
     try {
       return await sending;
@@ -203,14 +205,14 @@ export function createSession(
     if (result.kind === "live" && Date.now() - startedAt >= steadyMs) quickRestarts = 0;
   }
 
-  async function reportNow() {
+  async function reportNow(keepalive = false) {
     const playback = current;
     if (!playback || ticker === undefined) return;
     if (inFlight) {
       again = true;
       return;
     }
-    const result = await send(playback, (video?.paused ?? true) || awaitingPicture);
+    const result = await send(playback, (video?.paused ?? true) || awaitingPicture, keepalive);
     if (playback === current) answered(result);
     if (!again) return;
     again = false;
@@ -366,5 +368,8 @@ export function createSession(
       restart(paused);
     },
     videoFailed,
+    // A hidden page's timers may run only once a minute, short of the cadence Play asks for, so a report goes at once
+    // as the page hides and again as it comes back. The one as it hides is sent to outlive the page, which may not.
+    visibilityChanged: (hidden) => void reportNow(hidden),
   };
 }
