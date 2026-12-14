@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { useFocusOnNavigate } from "../components/focus.ts";
-import { useGoBack } from "../components/goBack.ts";
+import { rememberTitle, useGoBack } from "../components/goBack.ts";
 import { refusalWords } from "../components/ListStates.tsx";
 import { FaintWordmark, WholeScreenError } from "../components/States.tsx";
 import { TitleColor } from "../components/useTitleColor.ts";
@@ -31,6 +31,11 @@ export function TitlePage() {
   const viewer = useViewer();
   const [attempt, setAttempt] = useState(0);
   const state = useTitle(titleId, viewer.historyOf, attempt);
+  // A Back that leads back to this title's page is named for the title, so the page says the name it shows.
+  const shownName = state.status === "ok" ? state.details.name : null;
+  useEffect(() => {
+    if (shownName !== null && shownName !== "") rememberTitle(shownName);
+  }, [shownName]);
   // The last problem this title's details had, which stays shown while Try again asks.
   const [failed, setFailed] = useState<{ id: string; problem: TitleProblemState; retried: boolean }>();
   const card = knownCard(titleId);

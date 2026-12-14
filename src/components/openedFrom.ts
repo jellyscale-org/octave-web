@@ -2,9 +2,10 @@
 
 export type Tab = "home" | "films" | "shows";
 
-function routeOf(address: string): string {
+// The route an address is about: its own part after the hash, without the query. The first address of a tab has no
+// route yet: Home.
+export function routeOf(address: string): string {
   const route = new URL(address).hash.slice(1).split("?")[0];
-  // The first address of a tab has no route yet: Home.
   return route || "/";
 }
 

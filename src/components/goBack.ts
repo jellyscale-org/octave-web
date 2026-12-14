@@ -2,7 +2,7 @@ import type { MouseEvent } from "react";
 import { useNavigate } from "react-router";
 import { opensElsewhere } from "../player/sideways.ts";
 import { words } from "../words.ts";
-import { isSameTitlePage, tabOf, type Tab } from "./openedFrom.ts";
+import { isSameTitlePage, routeOf, tabOf, type Tab } from "./openedFrom.ts";
 
 // How many of Octave's entries lie behind this one, in this tab. A shared link or a new tab says nothing; an address
 // typed into the page may carry the entry before's count, which still says Octave lies behind it. The router's own
@@ -37,11 +37,38 @@ export function tabBehind(): Tab | undefined {
   return from === undefined ? undefined : tabOf(from);
 }
 
+// The name each title's page went by, by its route, so a Back that leads back to one says the title's name. Only the
+// pages this viewer has been on are here, and only the last few: the oldest goes first.
+const titleNames = new Map<string, string>();
+const rememberedTitles = 40;
+
+// A title's page says the name it shows, so a later Back to it is named for the title it goes to.
+export function rememberTitle(name: string): void {
+  const route = routeOf(window.location.href);
+  if (!route.startsWith("/title/")) return;
+  titleNames.delete(route);
+  titleNames.set(route, name);
+  if (titleNames.size <= rememberedTitles) return;
+  const oldest = titleNames.keys().next();
+  if (!oldest.done) titleNames.delete(oldest.value);
+}
+
+// The title the entry before this one shows, when it is a title's page the viewer has been on.
+function titlePageBehind(): string | undefined {
+  const from = openedFrom();
+  return from === undefined ? undefined : titleNames.get(routeOf(from));
+}
+
 // What a Back control is named: where it goes, when that is known. Arrived at directly, it opens the parent screen in
-// this entry's place; a tab behind is where it goes; any other page behind is named only as Back.
+// this entry's place; a title's page behind says the title's name; a tab behind says the tab's; and a page behind that
+// is neither is named only as Back.
 export function backWord(parent: Tab): string {
-  const tab = depth() ? tabBehind() : parent;
-  return tab ? words["action.backToTitle"]({ title: words[`nav.${tab}`]() }) : words["action.back"]();
+  if (!depth()) return words["action.backToTitle"]({ title: words[`nav.${parent}`]() });
+  const tab = tabBehind();
+  if (tab !== undefined) return words["action.backToTitle"]({ title: words[`nav.${tab}`]() });
+  const title = titlePageBehind();
+  if (title !== undefined) return words["action.backToTitle"]({ title });
+  return words["action.back"]();
 }
 
 function addressOf(url: string | URL | null | undefined): string {
