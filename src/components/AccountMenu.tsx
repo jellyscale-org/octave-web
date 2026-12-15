@@ -5,6 +5,7 @@ import { breakpoints } from "../breakpoints.generated.ts";
 import type { Profile } from "../data/people.ts";
 import { historyOf, useWho } from "../data/who.ts";
 import { signOut, signOutForAnotherServer, useSession } from "../signIn/session.ts";
+import type { SignOutProblem } from "../signIn/signOutOutcome.ts";
 import { words } from "../words.ts";
 import { SignOutConfirm } from "./SignOutConfirm.tsx";
 import { Sheet } from "./Sheet.tsx";
@@ -86,7 +87,7 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
   const opener = useRef<HTMLElement | null>(null);
   const [menu, setMenu] = useState<AccountMenuState | null>(null);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
-  const [failedSignOut, setFailedSignOut] = useState<"sign-out" | "change-server" | null>(null);
+  const [failedChangeServer, setFailedChangeServer] = useState<SignOutProblem | null>(null);
   const sample = useSession().status === "sample";
   const hidden = historyOf(who) === null;
 
@@ -122,15 +123,15 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
     setMenu({ point: pointBelowRight(element), byPointer: false });
   }
 
-  // Only the server's confirmation signs out. A failure stays signed in, keeps the page key, and says so
-  // where the attempt was made, with Try again. A sample build has no server: its confirmations simply close.
-  async function finishSignOut(anotherServer: boolean) {
+  // Use another server signs out first. Only a 204 or a 401 moves on; a failure stays signed in, keeps
+  // the page key, and opens the same dialog with the approved sentence and Try again.
+  async function changeServer() {
     if (sample) {
       returnFocus();
       return;
     }
-    const confirmed = anotherServer ? await signOutForAnotherServer() : await signOut();
-    if (!confirmed) setFailedSignOut(anotherServer ? "change-server" : "sign-out");
+    const outcome = await signOutForAnotherServer();
+    if (outcome.kind === "failed") setFailedChangeServer(outcome.problem);
   }
 
   const actions: Actions = {
@@ -140,7 +141,7 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
     },
     changeServer: () => {
       setMenu(null);
-      void finishSignOut(true);
+      void changeServer();
     },
     confirmSignOut: () => {
       setMenu(null);
@@ -190,26 +191,21 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
       {confirmingSignOut && (
         <SignOutConfirm
           shared={!who.straight}
-          onCancel={() => {
+          attempt={sample ? () => Promise.resolve({ kind: "signed-out" as const }) : signOut}
+          onClose={() => {
             setConfirmingSignOut(false);
             returnFocus();
-          }}
-          onConfirm={() => {
-            setConfirmingSignOut(false);
-            void finishSignOut(false);
           }}
         />
       )}
-      {failedSignOut && (
-        <SignOutFailed
-          onCancel={() => {
-            setFailedSignOut(null);
+      {failedChangeServer && (
+        <SignOutConfirm
+          shared={!who.straight}
+          attempt={signOutForAnotherServer}
+          initialProblem={failedChangeServer}
+          onClose={() => {
+            setFailedChangeServer(null);
             returnFocus();
-          }}
-          onRetry={() => {
-            const anotherServer = failedSignOut === "change-server";
-            setFailedSignOut(null);
-            void finishSignOut(anotherServer);
           }}
         />
       )}
@@ -217,46 +213,6 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
   );
 
   return { person, hidden, open: menu !== null, sheet: asSheet, button, openFrom, layer };
-}
-
-// The server did not confirm signing out: still signed in, with Try again where the attempt was made.
-export function SignOutFailed({ onCancel, onRetry }: { onCancel: () => void; onRetry: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const retry = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    dialog.current?.showModal();
-    retry.current?.focus();
-  }, []);
-
-  function finish(then: () => void) {
-    dialog.current?.close();
-    then();
-  }
-
-  return (
-    <dialog
-      ref={dialog}
-      className="sheet confirm"
-      aria-labelledby="sign-out-failed-title"
-      onCancel={(event) => {
-        event.preventDefault();
-        finish(onCancel);
-      }}
-    >
-      <h2 className="sheet__title" id="sign-out-failed-title">
-        <Icon name="alert" /> {words["reason.octave.octave-failed.title"]()}
-      </h2>
-      <div className="sheet__actions">
-        <button className="button button--secondary" type="button" onClick={() => finish(onCancel)}>
-          {words["action.cancel"]()}
-        </button>
-        <button className="button button--primary" type="button" ref={retry} onClick={() => finish(onRetry)}>
-          {words["action.tryAgain"]()}
-        </button>
-      </div>
-    </dialog>
-  );
 }
 
 // The account icon, never an initial and never a name: the button is only ever Account. While history is hidden,

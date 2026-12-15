@@ -250,18 +250,18 @@ test("Back from the sign-in page finds Sign in ready, and another tab offers to 
 test("a stolen page key alone signs nobody in, and is dropped", async ({ page, request }) => {
   await seedSignIn(page, request, { cookie: false });
   await page.goto(fakeServerAddress);
-  await expect(page.getByRole("heading", { name: "You’ve been signed out." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "This sign-in had already ended." })).toBeVisible();
   await expect(signInButton(page)).toBeFocused();
   expect(await storedSignIn(page)).toBeNull();
 });
 
 // The approved words never say why a sign-in ended, however old it was.
 for (const age of [{ signedInDaysAgo: 31 }, { usedDaysAgo: 15 }, {}]) {
-  test(`an ended sign-in shows the signed-out words and never guesses why: ${JSON.stringify(age)}`, async ({ page, request }) => {
+  test(`an ended sign-in shows the already-ended words and never guesses why: ${JSON.stringify(age)}`, async ({ page, request }) => {
     const seed = await seedSignIn(page, request, age);
     await endAtServer(request, seed);
     await page.goto(fakeServerAddress);
-    await expect(page.getByRole("heading", { name: "You’ve been signed out." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "This sign-in had already ended." })).toBeVisible();
     await expect(page.getByText("Sign in again to keep watching. Your place in every film and show is kept.", { exact: true })).toBeVisible();
     await expect(page.getByText(/most likely|days/)).toHaveCount(0);
     expect(await storedSignIn(page)).toBeNull();
@@ -351,7 +351,7 @@ test("a page brought back from the back-forward cache asks the server before sho
   await endAtServer(request, seed);
   await page.goBack();
   await expect(signInButton(page)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "You’ve been signed out." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "This sign-in had already ended." })).toBeVisible();
   expect(await storedSignIn(page)).toBeNull();
 });
 

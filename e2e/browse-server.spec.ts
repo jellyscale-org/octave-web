@@ -748,7 +748,7 @@ test("a sign-in the server ends while the trip is under way leaves the viewer si
   await page.keyboard.press("Enter");
   // Signed out: the sign-in screen says the sign-in ended, and nothing of the sign-in is kept.
   await expect(page.getByRole("heading", { level: 1, name: "Sign in", exact: true })).toBeVisible();
-  await expect(page.getByText("You’ve been signed out.", { exact: true })).toBeVisible();
+  await expect(page.getByText("This sign-in had already ended.", { exact: true })).toBeVisible();
   await expect(page.getByText("Sign-in didn’t finish")).toHaveCount(0);
   expect(await storedSignIn(page)).toBeNull();
 });

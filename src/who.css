@@ -338,6 +338,22 @@
   gap: var(--sys-space-s);
 }
 
+/* The failed attempt's one sentence, beside the alert icon, as an error line reads it. */
+.confirm__problem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sys-space-s);
+  font-family: var(--sys-type-note-font-family);
+  font-size: var(--sys-type-note-font-size);
+  line-height: var(--sys-type-note-line-height);
+}
+
+.confirm__problem .icon {
+  --sys-size-icon: 1.5rem;
+  margin-block-start: calc((1lh - var(--sys-size-icon)) / 2);
+  color: var(--sys-color-text-primary);
+}
+
 .confirm__points {
   display: grid;
   gap: var(--sys-space-xs);

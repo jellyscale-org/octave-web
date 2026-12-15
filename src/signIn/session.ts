@@ -7,6 +7,7 @@ import { forgetGoingStraight, loadPreferences, savePreferences } from "../data/p
 import { approvalRoute, arrival } from "./arrival.ts";
 import { callServer, leaveForSignIn, onSignInEnded, type Answer } from "./client.ts";
 import { stillHoldsSignIn } from "./heldSignIn.ts";
+import { signOutOutcome, type SignOutOutcome } from "./signOutOutcome.ts";
 import { deviceName } from "./deviceName.ts";
 import { returnAddress } from "./returnAddress.ts";
 import {
@@ -63,8 +64,6 @@ export interface SessionState {
   readonly askDevice: boolean;
   // Signed out to use another server: the sign-in screen asks for an address instead.
   readonly addressStep: boolean;
-  // The last sign-out was not confirmed by the server; the sign-in, and its key, stay.
-  readonly signOutFailed: boolean;
 }
 
 function noticeOf(notice: Notice | null): SessionNotice | null {
@@ -79,7 +78,7 @@ function problemOf(answer: Answer): SessionNotice {
 }
 
 function startingState(): SessionState {
-  const quiet = { otherTab: false, askDevice: false, addressStep: false, signOutFailed: false };
+  const quiet = { otherTab: false, askDevice: false, addressStep: false };
   if (useSample) return { status: "sample", notice: null, ...quiet };
   const notice = noticeOf(takeNotice());
   const otherTab = otherTabSigningIn();
@@ -362,25 +361,26 @@ export async function signInAfresh(tvCode: string): Promise<void> {
   end("signed-out");
 }
 
-// Signs out at the server. Only the contract's 204 confirms it: on any other answer the session cookie
-// may still live at the server, so the key stays and the viewer is still signed in.
-// True when the server confirmed and this browser has signed out.
-async function confirmedSignOut(addressStep: boolean): Promise<boolean> {
-  const answer = await callServer("signOut");
-  if (answer.kind !== "ok" || answer.status !== 204) return false;
-  end("signed-out", addressStep);
-  return true;
+// Signs out at the server. Only a 204 ends the sign-in here; a 401 means the server had already ended it, so
+// Octave goes on as it does after a 204. Any other answer keeps the sign-in and its key and says why.
+async function attemptSignOut(addressStep: boolean, options: { keepalive?: boolean; signal?: AbortSignal }): Promise<SignOutOutcome> {
+  const answer = await callServer("signOut", { keepalive: options.keepalive, signal: options.signal, ownEnd: true });
+  if (options.signal?.aborted) return { kind: "failed", problem: "failed" };
+  const outcome = signOutOutcome(answer, navigator.onLine);
+  if (outcome.kind === "signed-out") end("signed-out", addressStep);
+  if (outcome.kind === "ended") end("ended", addressStep);
+  return outcome;
 }
 
-export async function signOut(): Promise<boolean> {
-  if (state.status !== "signed-in") return false;
-  return confirmedSignOut(false);
+export async function signOut(signal?: AbortSignal): Promise<SignOutOutcome> {
+  if (state.status !== "signed-in") return { kind: "failed", problem: "failed" };
+  return attemptSignOut(false, { signal });
 }
 
 // Use another server: the same confirmed sign-out, then the address step instead of this server's sign-in.
-export async function signOutForAnotherServer(): Promise<boolean> {
-  if (state.status !== "signed-in") return false;
-  return confirmedSignOut(true);
+export async function signOutForAnotherServer(signal?: AbortSignal): Promise<SignOutOutcome> {
+  if (state.status !== "signed-in") return { kind: "failed", problem: "failed" };
+  return attemptSignOut(true, { signal });
 }
 
 export function answerDeviceQuestion(): void {
@@ -394,17 +394,10 @@ export function tryAgain(): void {
 }
 
 // Signing out while the server can't be reached: there is no local-only sign-out, because script cannot
-// clear the HttpOnly cookie. Unconfirmed, the sign-in and its key stay and the screen says so, with Try again.
-export async function signOutUnreachable(): Promise<boolean> {
-  if (state.status !== "unreachable") return false;
-  set({ ...state, signOutFailed: false });
-  const answer = await callServer("signOut", { keepalive: true });
-  if (answer.kind !== "ok" || answer.status !== 204) {
-    set({ signOutFailed: true });
-    return false;
-  }
-  end("signed-out");
-  return true;
+// clear the HttpOnly cookie. Unconfirmed, the sign-in and its key stay and the dialog says why, with Try again.
+export async function signOutUnreachable(signal?: AbortSignal): Promise<SignOutOutcome> {
+  if (state.status !== "unreachable") return { kind: "failed", problem: "failed" };
+  return attemptSignOut(false, { keepalive: true, signal });
 }
 
 // Before the browser keeps the page in its back-forward cache: nothing of the person stays drawn.

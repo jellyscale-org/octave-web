@@ -313,14 +313,14 @@ test("confirming Sign out while offline does not sign out locally, and Try again
   await dialog.getByRole("button", { name: words["action.signOut"](), exact: true }).click();
 
   // No local-only sign-out: the HttpOnly cookie is still the server's to clear, so the key and sign-in stay.
-  const alert = page.getByRole("alert").filter({ hasText: "Something went wrong in Octave." });
-  await expect(alert).toContainText("Something went wrong in Octave. Try again.");
-  await expect(alert.getByRole("button", { name: words["action.tryAgain"](), exact: true })).toBeFocused();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("alert")).toHaveText("The server didn’t answer, so this device is still signed in.");
+  await expect(dialog.getByRole("button", { name: words["action.tryAgain"](), exact: true })).toBeFocused();
   expect(await storedSignIn(page)).not.toBeNull();
   await expect(heading(page)).toBeVisible();
 
   failing = false;
-  await alert.getByRole("button", { name: words["action.tryAgain"](), exact: true }).click();
+  await dialog.getByRole("button", { name: words["action.tryAgain"](), exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: words["signIn.headingUnnamed"]() })).toBeVisible();
   expect(await storedSignIn(page)).toBeNull();
 });
@@ -348,13 +348,14 @@ test("Sign out asks first, stays signed in while the server is silent, and the k
 
   await signOut(page).click();
   await dialog.getByRole("button", { name: words["action.signOut"](), exact: true }).click();
-  const alert = page.getByRole("alert").filter({ hasText: "Something went wrong in Octave." });
-  await expect(alert).toContainText("Something went wrong in Octave. Try again.");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("alert")).toHaveText("The server didn’t answer, so this device is still signed in.");
+  await expect(dialog.getByRole("button", { name: words["action.tryAgain"](), exact: true })).toBeFocused();
   expect(await storedSignIn(page)).not.toBeNull();
   await expect(heading(page)).toBeVisible();
 
   failing = false;
-  await alert.getByRole("button", { name: words["action.tryAgain"](), exact: true }).click();
+  await dialog.getByRole("button", { name: words["action.tryAgain"](), exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: words["signIn.headingUnnamed"]() })).toBeVisible();
   await expect(page.getByText(words["signIn.signedOutTitle"]())).toBeVisible();
   expect(await storedSignIn(page)).toBeNull();

@@ -7,7 +7,6 @@ import { choose, goStraight, useWho } from "../data/who.ts";
 import { signOut, useSession } from "../signIn/session.ts";
 import { words } from "../words.ts";
 import { GoStraightConfirm } from "./GoStraightConfirm.tsx";
-import { SignOutFailed } from "./AccountMenu.tsx";
 import { SignOutConfirm } from "./SignOutConfirm.tsx";
 import { Icon } from "./Icons.tsx";
 import type { MenuPoint } from "./menuPlacement.ts";
@@ -122,7 +121,6 @@ export function WhosWatching() {
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const [confirming, setConfirming] = useState<{ person: Profile; opener: HTMLElement | null } | null>(null);
   const [signingOut, setSigningOut] = useState<{ person: Profile; opener: HTMLElement | null } | null>(null);
-  const [signOutFailed, setSignOutFailed] = useState<{ person: Profile; opener: HTMLElement | null } | null>(null);
   const canSignOut = useSession().status === "signed-in";
   const onlyOne = who.people.length === 1;
 
@@ -229,32 +227,10 @@ export function WhosWatching() {
       {signingOut && (
         <SignOutConfirm
           shared
-          onCancel={() => {
+          attempt={signOut}
+          onClose={() => {
             signingOut.opener?.focus({ preventScroll: true });
             setSigningOut(null);
-          }}
-          onConfirm={() => {
-            const attempt = signingOut;
-            setSigningOut(null);
-            void signOut().then((confirmed) => {
-              if (!confirmed) setSignOutFailed(attempt);
-            });
-          }}
-        />
-      )}
-      {signOutFailed && (
-        <SignOutFailed
-          onCancel={() => {
-            const attempt = signOutFailed;
-            setSignOutFailed(null);
-            setSigningOut(attempt);
-          }}
-          onRetry={() => {
-            const attempt = signOutFailed;
-            void signOut().then((confirmed) => {
-              if (confirmed) setSignOutFailed(null);
-              else setSignOutFailed({ ...attempt });
-            });
           }}
         />
       )}
