@@ -235,7 +235,6 @@
   line-height: var(--sys-type-label-line-height);
   min-inline-size: 0;
   overflow-wrap: break-word;
-  hyphens: auto;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
@@ -424,12 +423,3 @@
   }
 }
 
-/* Text large for its card (larger text, or a zoomed window): captions wrap to more lines and nothing is cut. */
-@container (max-width: 12em) {
-  .poster-card__title,
-  .wide-card__title-words {
-    display: block;
-    overflow: visible;
-    -webkit-line-clamp: unset;
-  }
-}
