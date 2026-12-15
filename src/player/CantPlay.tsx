@@ -5,6 +5,7 @@ import { useBackToTitle } from "../components/goBack.ts";
 import { WholeScreenError } from "../components/States.tsx";
 import { startSignIn } from "../signIn/session.ts";
 import { words } from "../words.ts";
+import { serverAddress } from "./tooSlow.ts";
 import type { Stop } from "./watchdog.ts";
 
 export interface Refusal {
@@ -18,7 +19,7 @@ interface Problem {
   // The line above the heading, where the problem's own words put one.
   context?: string;
   // The way forward offered beside the way back, if any.
-  offer?: "try-again" | "sign-in";
+  offer?: "try-again" | "sign-in" | "choose-version";
   // Whether the way back, not the offer, is the likely fix: the primary, with focus.
   backFirst?: boolean;
 }
@@ -35,9 +36,19 @@ function offerOf(action: string): Problem["offer"] {
   return undefined;
 }
 
+// The server can't convert it fast enough: the server is the cause, never the device, and the limit doesn't pass with
+// time, so there is no Try again. Another version not tried in this play is the likely fix; with none, the way back.
+function tooSlowProblem(kind: string, title: string | undefined, another: boolean): Problem {
+  return {
+    heading: words["reason.server.machines-too-slow.title"](named(kind, title)),
+    body: words["reason.server.machines-too-slow.body"]({ ...serverAddress(window.location.host), another: another ? "yes" : "other" }),
+    offer: another ? "choose-version" : undefined,
+  };
+}
+
 // A refusal's words: only one saying this device can't play it names the device, and as it lasts the way back is
 // the primary, with Try again beside it whatever its action; any other has its reason's words and its action.
-function refusalProblem(refusal: Refusal, kind: string, title: string | undefined): Problem {
+function refusalProblem(refusal: Refusal, kind: string, title: string | undefined, another: boolean): Problem {
   if (refusal.reason === "device-cannot-play") {
     return {
       heading: words["reason.server.device-cannot-play.title"](named(kind, title)),
@@ -46,6 +57,7 @@ function refusalProblem(refusal: Refusal, kind: string, title: string | undefine
       backFirst: true,
     };
   }
+  if (refusal.reason === "machines-too-slow") return tooSlowProblem(kind, title, another);
   if (refusal.reason === "title-not-found") {
     return { heading: words["reason.server.title-not-found.title"]({ kind }), body: words["reason.server.title-not-found.body"]() };
   }
@@ -74,12 +86,12 @@ function stopProblem(stop: Stop, kind: string, title: string | undefined, contex
   return { heading: heading(named(kind, title)), body: causeLine(stop), offer: "try-again" };
 }
 
-function problemOf({ kind, title, context, onRetry, refusal, unknownAnswer, stop }: CantPlayProps): Problem {
+function problemOf({ kind, title, context, onRetry, refusal, unknownAnswer, stop, onChooseVersion }: CantPlayProps): Problem {
   // Trying again gets the same answer, and the cause is this version, never the device.
   if (unknownAnswer) {
     return { heading: words["reason.octave.unknown-answer.title"](named(kind, title)), body: words["reason.octave.unknown-answer.body"]() };
   }
-  if (refusal) return refusalProblem(refusal, kind, title);
+  if (refusal) return refusalProblem(refusal, kind, title, onChooseVersion !== undefined);
   if (stop) return stopProblem(stop, kind, title, context);
   if (!onRetry) {
     return { heading: words["reason.server.nothing-to-play.title"]({ kind }), body: words["reason.server.nothing-to-play.body"]({ kind }) };
@@ -101,6 +113,8 @@ interface CantPlayProps {
   unknownAnswer?: boolean;
   // The bound the player gave up at, and what it knew of why.
   stop?: Stop;
+  // Opens the title's page to choose a version this play hasn't tried; given only where there is one.
+  onChooseVersion?: () => void;
 }
 
 function buttonClass(primary: boolean): string {
@@ -110,7 +124,7 @@ function buttonClass(primary: boolean): string {
 // The whole-screen error on black: what went wrong and why, then the way forward where there is one and the way back
 // to the title. The likely fix is the primary and takes focus; the screen never goes blank.
 export function CantPlay(props: CantPlayProps) {
-  const { back, onRetry, context } = props;
+  const { back, onRetry, onChooseVersion, context } = props;
   const problem = problemOf(props);
   const offer = problem.offer === "try-again" && !onRetry ? undefined : problem.offer;
   const offerFirst = offer !== undefined && !problem.backFirst;
@@ -125,6 +139,9 @@ export function CantPlay(props: CantPlayProps) {
         <WholeScreenError title={problem.heading} context={problem.context ?? context} body={problem.body}>
           {offer === "try-again" && (
             <button ref={forward} className={buttonClass(offerFirst)} type="button" onClick={onRetry}>{words["action.tryAgain"]()}</button>
+          )}
+          {offer === "choose-version" && (
+            <button ref={forward} className={buttonClass(offerFirst)} type="button" onClick={onChooseVersion}>{words["action.chooseAnotherVersion"]()}</button>
           )}
           {offer === "sign-in" && (
             <button ref={forward} className={buttonClass(offerFirst)} type="button" onClick={() => void startSignIn()}>{words["action.signIn"]()}</button>

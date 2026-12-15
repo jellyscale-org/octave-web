@@ -14,6 +14,7 @@ import { CardChoice, TitleCard } from "../components/TitleCard.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import { useMinuteClock } from "../components/useClock.ts";
 import type { Picks } from "../player/picks.ts";
+import { takeVersionChoice, untriedVersion } from "../player/tooSlow.ts";
 
 interface FilmPageProps {
   details: FilmDetails;
@@ -24,7 +25,12 @@ interface FilmPageProps {
 }
 
 export function FilmPage({ details, sample, waited = false }: FilmPageProps) {
-  const heading = useFocusOnNavigate(waited);
+  // Opened by Choose another version: the versions this play has tried, which go on with its next Play.
+  const [tried] = useState(() => takeVersionChoice(details.id));
+  const ready = readyVersions(details.versions);
+  // There, Version opens on the first version not tried, and has focus; More shows only with another to choose.
+  const openAt = tried && ready.length > 1 ? untriedVersion(ready, tried) : undefined;
+  const heading = useFocusOnNavigate(waited, openAt !== undefined);
   const navigate = useNavigate();
   const now = useMinuteClock();
   const showsHdr = useDisplayShowsHdr();
@@ -32,7 +38,6 @@ export function FilmPage({ details, sample, waited = false }: FilmPageProps) {
   const [chosenAudio, setChosenAudio] = useState<string>();
   const [chosenSubtitles, setChosenSubtitles] = useState<string>();
 
-  const ready = readyVersions(details.versions);
   const names = versionNames(ready, showsHdr);
   const version = ready.find((item) => item.id === chosenVersion) ?? ready[0];
   const minutes = lengthMinutes(version);
@@ -54,6 +59,7 @@ export function FilmPage({ details, sample, waited = false }: FilmPageProps) {
     ...(chosenAudio === undefined ? {} : { audioTrackId: chosenAudio }),
     ...(chosenSubtitles === undefined || chosenSubtitles === subtitlesOff ? {} : { subtitleTrackId: chosenSubtitles }),
     ...(chosenSubtitles === subtitlesOff ? { subtitlesOff: true } : {}),
+    ...(tried === undefined ? {} : { tried }),
   };
   const play = (
     <PlayButton
@@ -85,6 +91,7 @@ export function FilmPage({ details, sample, waited = false }: FilmPageProps) {
       name={details.name}
       versions={ready.map((item, index) => ({ id: item.id, label: names[index] ?? "", selected: item === version }))}
       onPick={chooseVersion}
+      openAt={openAt}
     />
   );
 

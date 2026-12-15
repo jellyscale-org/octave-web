@@ -36,17 +36,26 @@ interface TitleMoreProps {
   name: string;
   versions: readonly Choice[];
   onPick: (id: string) => void;
+  // Opened to choose another version: More starts open at its versions, with focus on this one.
+  openAt?: string;
 }
 
 // A title's More: Version alone, and only where there is a version to choose. Choosing one applies at once.
-export function TitleMore({ name, versions, onPick }: TitleMoreProps) {
+export function TitleMore({ name, versions, onPick, openAt }: TitleMoreProps) {
   const asSheet = useMoreSheet();
   const button = useRef<HTMLButtonElement>(null);
   const [point, setPoint] = useState<MenuPoint>();
+  // The version focus starts on, for the first opening alone.
+  const [focusId, setFocusId] = useState(openAt);
   const open = point !== undefined;
+
+  useLayoutEffect(() => {
+    if (openAt !== undefined) setPoint(pointUnder(button.current));
+  }, [openAt]);
 
   function close() {
     setPoint(undefined);
+    setFocusId(undefined);
     button.current?.focus({ preventScroll: true });
   }
 
@@ -92,6 +101,7 @@ export function TitleMore({ name, versions, onPick }: TitleMoreProps) {
           {(closeSheet) => (
             <MoreSteps
               versions={versions}
+              focusId={focusId}
               onPick={(id) => {
                 onPick(id);
                 closeSheet();
@@ -100,28 +110,32 @@ export function TitleMore({ name, versions, onPick }: TitleMoreProps) {
           )}
         </Sheet>
       )}
-      {open && !asSheet && point && <MoreMenu name={name} versions={versions} point={point} onPick={pick} onClose={close} />}
+      {open && !asSheet && point && <MoreMenu name={name} versions={versions} focusId={focusId} point={point} onPick={pick} onClose={close} />}
     </div>
   );
 }
 
 interface StepsProps {
   versions: readonly Choice[];
+  // Opens at the versions, with focus on this one.
+  focusId?: string;
   onPick: (id: string) => void;
 }
 
 // The Version row, then the versions it opens, in the same panel. Escape goes back to the row before it closes.
-function MoreMenu({ name, versions, point, onPick, onClose }: StepsProps & { name: string; point: MenuPoint; onClose: () => void }) {
+function MoreMenu({ name, versions, focusId, point, onPick, onClose }: StepsProps & { name: string; point: MenuPoint; onClose: () => void }) {
   const menu = useRef<HTMLDivElement>(null);
-  const [listing, setListing] = useState(false);
+  const [listing, setListing] = useState(focusId !== undefined);
   const inUse = versionInUse(versions);
+  const focusAt = versions.findIndex((choice) => choice.id === focusId);
 
   useLayoutEffect(() => {
     if (!menu.current) return;
     placeMenu(menu.current, point);
-    const chosen = listing ? (menu.current.querySelector<HTMLElement>("[aria-checked='true']") ?? menu.current.querySelector<HTMLElement>("[role='menuitemradio']")) : menu.current.querySelector<HTMLElement>("[role='menuitem']");
+    const asked = menu.current.querySelectorAll<HTMLElement>("[role='menuitemradio']")[focusAt];
+    const chosen = listing ? (asked ?? menu.current.querySelector<HTMLElement>("[aria-checked='true']") ?? menu.current.querySelector<HTMLElement>("[role='menuitemradio']")) : menu.current.querySelector<HTMLElement>("[role='menuitem']");
     chosen?.focus({ preventScroll: true });
-  }, [point, listing]);
+  }, [point, listing, focusAt]);
 
   // A press outside only closes the menu: nothing beneath is pressed, followed or opened, and More takes focus back.
   useEffect(() => {
@@ -192,14 +206,14 @@ function MoreMenu({ name, versions, point, onPick, onClose }: StepsProps & { nam
   );
 }
 
-function MoreSteps({ versions, onPick }: StepsProps) {
+function MoreSteps({ versions, focusId, onPick }: StepsProps) {
   const steps = useRef<HTMLDivElement>(null);
-  const [listing, setListing] = useState(false);
+  const [listing, setListing] = useState(focusId !== undefined);
   const inUse = versionInUse(versions);
 
   useLayoutEffect(() => {
     if (!listing) return;
-    const chosen = steps.current?.querySelector<HTMLElement>("[aria-pressed='true']") ?? steps.current?.querySelector<HTMLElement>("button");
+    const chosen = steps.current?.querySelector<HTMLElement>("[data-autofocus]") ?? steps.current?.querySelector<HTMLElement>("[aria-pressed='true']") ?? steps.current?.querySelector<HTMLElement>("button");
     chosen?.focus({ preventScroll: true });
   }, [listing]);
 
@@ -209,7 +223,13 @@ function MoreSteps({ versions, onPick }: StepsProps) {
         <ul className="more-sheet">
           {versions.map((choice) => (
             <li key={choice.id}>
-              <button className="sheet-row" type="button" aria-pressed={choice.selected ?? false} onClick={() => onPick(choice.id)}>
+              <button
+                className="sheet-row"
+                type="button"
+                aria-pressed={choice.selected ?? false}
+                data-autofocus={choice.id === focusId ? "" : undefined}
+                onClick={() => onPick(choice.id)}
+              >
                 {choice.label}
                 {choice.selected && <Icon name="check" />}
               </button>

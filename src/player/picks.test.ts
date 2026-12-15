@@ -11,3 +11,9 @@ test("an entry with no picks, or one it cannot read, is no pick at all", () => {
   const nothing = [undefined, null, "french", 7, [], {}, { audioTrackId: 3, subtitleTrackId: null, subtitlesOff: "yes" }];
   for (const state of nothing) assert.deepEqual(picksOf(state), {});
 });
+
+test("a player entry carries the versions this play tried, and drops a list it cannot read", () => {
+  assert.deepEqual(picksOf({ tried: ["full"] }), { tried: ["full"] });
+  assert.deepEqual(picksOf({ tried: ["full", 3] }), {});
+  assert.deepEqual(picksOf({ tried: "full" }), {});
+});
