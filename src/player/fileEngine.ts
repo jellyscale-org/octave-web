@@ -41,7 +41,7 @@ async function loadSubtitle(
   subtitle: SubtitleLink,
   signal: AbortSignal,
 ): Promise<LoadedSubtitle | undefined> {
-  const text = await fetchMediaText(scope, subtitle.link, signal);
+  const text = subtitle.fetched ? subtitle.fetched.text : await fetchMediaText(scope, subtitle.link, signal);
   if (text === undefined) return undefined;
   return { language: subtitle.language, text, ...(subtitle.label ? { label: subtitle.label } : {}), ...(subtitle.selected ? { selected: true } : {}) };
 }

@@ -11,6 +11,8 @@ export interface SubtitleLink {
   readonly offset?: number;
   // The subtitle the viewer picked: it shows from the start, where one merely offered waits to be chosen.
   readonly selected?: boolean;
+  // Its WebVTT, loaded already while the film before it played on: no text where it didn't load.
+  readonly fetched?: { readonly text: string | undefined };
 }
 
 // A subtitle track as the title names it, so a link the Play answer carries can be shown under its own name.

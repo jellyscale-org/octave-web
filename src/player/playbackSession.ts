@@ -20,15 +20,22 @@ export interface PlaybackServer {
   linkAnswers(link: string, kind: PlayerSource["kind"]): Promise<boolean>;
   // Which exact tracks the server takes on Play.
   picks(): Promise<PlayPicks>;
+  // A subtitle's WebVTT at a link inside the media link, asked without any credential; none if it doesn't load.
+  subtitleText(mediaLink: string, link: string): Promise<string | undefined>;
 }
 
-// The Subtitles column's own state: whether the server takes a pick, the one the playing Play carries, and the one last
-// picked, when the server refused it.
+// The Subtitles column's own state: whether the server takes a pick, the one the playing Play carries, the one on its
+// way in a new Play, and the one last picked, when the server didn't play it.
 export interface SessionSubtitles {
   readonly picks: boolean;
   readonly pickedId?: string;
+  readonly pendingId?: string;
   readonly refusedId?: string;
 }
+
+// How a subtitle pick ended: playing in a new Play; not played, so the film plays on as it was with subtitles off; or
+// overtaken by another choice.
+export type SubtitleOutcome = "playing" | "off" | "overtaken";
 
 export type SessionState =
   | { status: "starting" }
@@ -61,8 +68,11 @@ export interface Session {
   videoFailed(code: number | undefined): Promise<void>;
   // The viewer picked this audio track, for this visit to the player only.
   chooseAudio(trackId: string): void;
-  // The viewer picked this subtitle, or none for off; true once a new Play plays it.
-  chooseSubtitles(trackId: string | undefined): Promise<boolean>;
+  // The viewer picked one of the title's subtitles, which plays in a new Play.
+  chooseSubtitles(trackId: string): Promise<SubtitleOutcome>;
+  // The viewer turned subtitles off, or chose one the stream carries: the player switches at once, with no Play, and
+  // no later Play carries a subtitle pick.
+  clearSubtitlePick(): void;
   // The page hidden or shown again.
   visibilityChanged(hidden: boolean): void;
 }
@@ -84,6 +94,11 @@ type Refused = Extract<ReportResult, { kind: "refused" }>;
 // The one refusal of a pick that keeps the film playing: the server can't send that track now.
 function unavailable(answer: CatalogResult<Playback>): boolean {
   return answer.kind === "refused" && answer.reason === "track-unavailable";
+}
+
+// Whether the answer is a Play this player can play.
+function playable(answer: CatalogResult<Playback>, origin: string): boolean {
+  return answer.kind === "ok" && !("status" in readAnswer(answer.value, origin));
 }
 
 // Whether a report's answer stops the film. A report the server couldn't read changes nothing the viewer sees,
@@ -138,6 +153,8 @@ export function createSession(
   let subtitlePick: string | undefined = target.subtitleTrackId;
   let refusedPick: string | undefined;
   let refusedSubtitlePick: string | undefined;
+  // The subtitle pick a new Play is on its way with, while that Play is still the latest thing asked.
+  let pendingSubtitle: { id: string; asked: number } | undefined;
   // Asked of identity once a visit; the first Play waits for it only when it carries a pick or a stream's own lists.
   let askedPicks: Promise<PlayPicks> | undefined;
   let takes: PlayPicks = { audio: false, subtitles: false, streamLists: false };
@@ -260,7 +277,8 @@ export function createSession(
   }
 
   function subtitlesNow(): SessionSubtitles {
-    return { picks: takes.subtitles, pickedId: shown?.pickedId, refusedId: refusedSubtitlePick };
+    const pendingId = pendingSubtitle?.asked === generation ? pendingSubtitle.id : undefined;
+    return { picks: takes.subtitles, pickedId: shown?.pickedId, pendingId, refusedId: refusedSubtitlePick };
   }
 
   function showPlaying() {
@@ -270,16 +288,16 @@ export function createSession(
     }
   }
 
-  function play(playback: Playback, kind: PlayerSource["kind"], link: string, start: PlayerStart, device: DeviceStatement) {
+  function play(playback: Playback, source: PlayerSource, device: DeviceStatement) {
     current = playback;
     startedAt = Date.now();
-    currentLink = link;
-    currentKind = kind;
+    currentLink = source.link;
+    currentKind = source.kind;
     versionId = playback.versionId;
     positionMs = playback.startMs;
-    const plays = (device.audio ?? []).map((sound) => sound.codec);
+    const plays = device.audio ?? [];
     const audio = { versionId: playback.versionId, tracks: playback.audio, how: playback.how, plays, picks: takes.audio };
-    shown = { source: sourceOf(playback, kind, link, start, origin, target.subtitles), audio, pickedId: playback.selectedSubtitleTrackId };
+    shown = { source, audio, pickedId: playback.selectedSubtitleTrackId };
     set({ status: "playing", source: shown.source, audio: { ...audio, refusedId: refusedPick }, subtitles: subtitlesNow() });
     startReports();
   }
@@ -322,56 +340,109 @@ export function createSession(
     }
     const resuming = fromMs === undefined && target.resumeAt !== undefined;
     const start = resuming ? { at: target.resumeAt ?? 0, paused: true } : startOf(playback, paused);
-    play(playback, read.kind, read.link, start, device);
+    play(playback, sourceOf(playback, read.kind, read.link, start, origin, target.subtitles), device);
   }
 
-  // A pick plays from where the film is, in a playback of its own: the one playing goes on until the server answers,
-  // and plays on if it refuses, the picked row saying so. Each pick goes with the other kind's pick in force.
-  async function repick(kind: "audio" | "subtitles", trackId: string | undefined): Promise<boolean> {
+  // A subtitle pick the server doesn't play, for any reason: the film plays on as it was, with subtitles off, and the
+  // picked row says so. Choosing it again asks again.
+  function subtitleNotPlayed(trackId: string): SubtitleOutcome {
+    pendingSubtitle = undefined;
+    subtitlePick = undefined;
+    refusedSubtitlePick = trackId;
+    showPlaying();
+    return "off";
+  }
+
+  // The picked subtitle's WebVTT, loaded while the film before it plays on, so its picture and subtitle stay until the
+  // new one's cues are in. One that doesn't load goes as not loaded, and its row says so.
+  async function withPickedText(source: PlayerSource): Promise<PlayerSource> {
+    const subtitles = await Promise.all(source.subtitles.map(async (subtitle) => {
+      if (!subtitle.selected) return subtitle;
+      return { ...subtitle, fetched: { text: await server.subtitleText(source.link, subtitle.link) } };
+    }));
+    return { ...source, subtitles };
+  }
+
+  // Where the film is now, for a Play the server answered a while ago: the new one takes over at the same place.
+  function startNow(playback: Playback): PlayerStart {
+    const paused = video?.paused ?? false;
+    const at = position();
+    return startOf(at === undefined ? playback : { ...playback, startMs: at }, paused);
+  }
+
+  // A pick plays from where the film is, in a playback of its own: the one playing goes on until the server answers
+  // and the new one's subtitle is in, and plays on if the server refuses, the picked row saying so. Each pick goes with
+  // the other kind's pick in force.
+  async function repick(kind: "audio" | "subtitles", trackId: string): Promise<SubtitleOutcome> {
     const playback = current;
-    if (!playback) return false;
+    if (!playback) return "overtaken";
     generation += 1;
     const asked = generation;
-    const paused = video?.paused ?? false;
+    const overtaken = () => asked !== generation || playback !== current;
+    if (kind === "subtitles") {
+      pendingSubtitle = { id: trackId, asked };
+      refusedSubtitlePick = undefined;
+      showPlaying();
+    }
     const [statement, takesPick] = await Promise.all([server.statement(cannotPlay), askPicks()]);
-    if (asked !== generation || !takesPick[kind]) return false;
+    if (asked !== generation) return "overtaken";
+    if (!takesPick[kind]) {
+      pendingSubtitle = undefined;
+      showPlaying();
+      return "overtaken";
+    }
     const device = forServer(statement, takesPick.streamLists);
     const audioTrackId = kind === "audio" ? trackId : pick;
     const subtitleTrackId = kind === "subtitles" ? trackId : subtitlePick;
     const answer = await ask(device, position(), takesPick.audio ? audioTrackId : undefined, takesPick.subtitles ? subtitleTrackId : undefined);
-    if (asked !== generation || playback !== current) {
+    if (overtaken()) {
       if (answer.kind === "ok") void server.end(answer.value.id);
-      return false;
+      return "overtaken";
+    }
+    if (kind === "subtitles" && !playable(answer, origin)) {
+      if (answer.kind === "ok") void server.end(answer.value.id);
+      return subtitleNotPlayed(trackId);
     }
     if (unavailable(answer)) {
-      if (kind === "audio") refusedPick = trackId;
-      else refusedSubtitlePick = trackId;
+      refusedPick = trackId;
       showPlaying();
-      return false;
+      return "overtaken";
     }
-    // Any other failure ends the film as a failed Play does, keeping the pick for Try again.
+    // Any other failure of an audio pick ends the film as a failed Play does, keeping the pick for Try again.
+    if (answer.kind !== "ok") {
+      pick = audioTrackId;
+      return endFor(playback, answer.kind === "refused" ? answer : { status: "failed" });
+    }
+    const read = readAnswer(answer.value, origin);
+    if ("status" in read) {
+      void server.end(answer.value.id);
+      pick = audioTrackId;
+      return endFor(playback, read);
+    }
+    const source = await withPickedText(sourceOf(answer.value, read.kind, read.link, startOf(answer.value, false), origin, target.subtitles));
+    if (overtaken()) {
+      void server.end(answer.value.id);
+      return "overtaken";
+    }
+    const start = startNow(answer.value);
+    pendingSubtitle = undefined;
     pick = audioTrackId;
     subtitlePick = subtitleTrackId;
     refusedPick = undefined;
     refusedSubtitlePick = undefined;
     stopReports();
     void server.end(playback.id);
-    if (answer.kind === "refused") {
-      set({ status: "refused", reason: answer.reason, action: answer.action });
-      return false;
-    }
-    if (answer.kind === "failed") {
-      set({ status: "failed" });
-      return false;
-    }
-    const read = readAnswer(answer.value, origin);
-    if ("status" in read) {
-      void server.end(answer.value.id);
-      set(read);
-      return false;
-    }
-    play(answer.value, read.kind, read.link, startOf(answer.value, paused), device);
-    return true;
+    play(answer.value, { ...source, start }, device);
+    return "playing";
+  }
+
+  // The film the pick was asked from ends, and the player says why.
+  function endFor(playback: Playback, state: Refused | { status: "failed" | "unknown-answer" }): SubtitleOutcome {
+    stopReports();
+    void server.end(playback.id);
+    refusedPick = undefined;
+    set("kind" in state ? { status: "refused", reason: state.reason, action: state.action } : state);
+    return "overtaken";
   }
 
   // After any end, Play again from where the viewer was, saying nothing unless Play is refused.
@@ -478,6 +549,13 @@ export function createSession(
     videoFailed,
     chooseAudio: (trackId) => void repick("audio", trackId),
     chooseSubtitles: (trackId) => repick("subtitles", trackId),
+    clearSubtitlePick: () => {
+      // A subtitle pick still on its way is dropped, and its playback ended if the server answers it.
+      if (pendingSubtitle?.asked === generation) generation += 1;
+      subtitlePick = undefined;
+      refusedSubtitlePick = undefined;
+      showPlaying();
+    },
     // While the page is hidden, the browser may run its timers only about once a minute (Chrome does so for a page
     // hidden over 5 minutes: https://developer.chrome.com/blog/timer-throttling-in-chrome-88), short of the cadence Play
     // asks for, which a hidden page therefore can't keep. A report goes as the page hides and another as it comes back.

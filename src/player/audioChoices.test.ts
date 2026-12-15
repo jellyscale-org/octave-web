@@ -36,6 +36,17 @@ test("the converted note names what the device lacks and what the viewer hears",
   assert.equal(convertedNote(asItIs, false), undefined);
 });
 
+test("a sound the device plays with fewer channels names the channels, never the format", () => {
+  const fewer = converted({ sent: "converted", codec: "aac", channels: 2, filmCodec: "aac", filmChannels: 6 }, ["fewer-channels"]);
+  assert.equal(convertedNote(fewer, false), "This device doesn’t support 5.1 sound, so the server converts it to stereo.");
+  // Before it is chosen, from what the browser says it plays: AAC, in stereo at most.
+  const aac = audioChoice([track("aac", "aac", 6, { default: true })], sessionAudio([], asItIs), () => undefined);
+  assert.equal(aac.rows[0]?.note, "This device doesn’t support 5.1 sound, so the server converts it to stereo.");
+  // A format it doesn't play at all says only that, never the channels as well.
+  const dts = audioChoice([track("dts", "dts", 8, { default: true })], sessionAudio([], asItIs), () => undefined);
+  assert.equal(dts.rows[0]?.note, words["tracks.deviceDoesNotSupport"]({ format: "DTS" }));
+});
+
 test("how it plays uses the same words, including Atmos loss from the playing track", () => {
   assert.equal(convertedSound(converted({ sent: "converted", codec: "aac", channels: 2, filmCodec: "ac3", filmChannels: 6 }), false), "This device doesn’t support Dolby Digital, so the server converts it to stereo.");
   assert.equal(convertedSound(converted({ sent: "converted", codec: "aac", channels: 2, filmCodec: "truehd", filmChannels: 8 }), true), "This device doesn’t support Dolby TrueHD or Atmos, so the server converts it to stereo.");
@@ -43,7 +54,7 @@ test("how it plays uses the same words, including Atmos loss from the playing tr
 });
 
 function sessionAudio(tracks: TrackDelivery[], how: How, refusedId?: string): SessionAudio {
-  return { versionId: "version", tracks, how, plays: ["aac", "opus"], picks: true, refusedId };
+  return { versionId: "version", tracks, how, plays: [{ codec: "aac", maxChannels: 2 }, { codec: "opus", maxChannels: 8 }], picks: true, refusedId };
 }
 
 const english = track("en", "eac3", 6, { default: true });

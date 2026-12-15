@@ -1,4 +1,4 @@
-import type { How, Track, TrackDelivery } from "../contract/models.ts";
+import type { AudioCapability, How, Track, TrackDelivery } from "../contract/models.ts";
 import { channelWords, trackName, trackNames } from "../data/titleDetails.ts";
 import { words } from "../words.ts";
 
@@ -10,8 +10,8 @@ export interface SessionAudio {
   readonly versionId: string;
   readonly tracks: readonly TrackDelivery[];
   readonly how: How;
-  // The sound formats this browser plays from a file, as its statement says.
-  readonly plays: readonly string[];
+  // The sound formats this browser plays from a file, and their most channels, as its statement says.
+  readonly plays: readonly AudioCapability[];
   // Whether the viewer may pick a track: the server takes one.
   readonly picks: boolean;
   // The track last picked, when the server refused it.
@@ -86,9 +86,17 @@ export function playingTrack(tracks: readonly TrackDelivery[]): string | undefin
   return sent.length === 1 ? sent[0]?.trackId : undefined;
 }
 
+// Only the channels change: the note names those, never the format, which the device does play.
+function channelsNote(filmChannels: number, channels: number): string {
+  return words["tracks.convertedChannelsOnly"]({ filmChannels: channelWords(filmChannels), channels: channelWords(channels) });
+}
+
 // The note names what the device can't support and what the viewer will hear, never the result's format.
 export function convertedNote(how: How, atmos: boolean): string | undefined {
   if (how.sound.sent === "as-it-is") return undefined;
+  const { codec, filmCodec, channels: sent, filmChannels: had } = how.sound;
+  const sameFormat = codec !== undefined && codec === filmCodec;
+  if (!atmos && sameFormat && sent !== undefined && had !== undefined && had > sent) return channelsNote(had, sent);
   const format = formatName(how.sound.filmCodec);
   if (!format) return words["tracks.convertedUnknownFormat"]();
   const channels = how.sound.channels;
@@ -117,7 +125,10 @@ function noteFor(track: Track, audio: SessionAudio, playingId: string | undefine
   if (track.id === audio.refusedId) return words["tracks.unavailable"]();
   if (track.id === playingId) return convertedNote(audio.how, hasAtmos(track));
   const format = trackFormat(track);
-  if (format && !audio.plays.includes(track.codec)) return words["tracks.deviceDoesNotSupport"]({ format });
+  const capability = audio.plays.find((sound) => sound.codec === track.codec);
+  if (format && !capability) return words["tracks.deviceDoesNotSupport"]({ format });
+  // A format this browser plays, but with fewer channels than the track has.
+  if (capability && track.channels !== null && track.channels > capability.maxChannels) return channelsNote(track.channels, capability.maxChannels);
   if (!track.default) return words["tracks.mainTrackOnly"]();
   return undefined;
 }

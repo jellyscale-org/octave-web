@@ -122,8 +122,8 @@ test("a pick from the keyboard plays converted from where the film is, marked fr
 
   await expect(row(page, "French 5.1")).toHaveAttribute("aria-checked", "true");
   await expect(row(page, "English 5.1, AAC, original")).toHaveAttribute("aria-checked", "false");
-  // Opus is no format the design names, so the note says what the answer does.
-  await expect(row(page, "French 5.1")).toHaveAccessibleDescription(words["tracks.convertedUnknownFormat"]());
+  // The server keeps the format and sends fewer channels, so the note names the channels alone.
+  await expect(row(page, "French 5.1")).toHaveAccessibleDescription(words["tracks.convertedChannelsOnly"]({ filmChannels: "5.1", channels: words["tracks.stereo"]() }));
   await expect(row(page, "French 5.1")).toBeFocused();
   await expect.poll(() => streams.length).toBeGreaterThan(0);
   // The stream's position 0 is 2 s into the film: the pick waits, paused, where the film was.
@@ -192,7 +192,7 @@ test("a film the server converts with no pick marks the stream's track, with how
   await openAudio(page);
 
   await expect(row(page, "English 5.1, AAC, original")).toHaveAttribute("aria-checked", "true");
-  const converted = words["tracks.convertedToChannels"]({ format: words["tracks.formatAac"](), channels: words["tracks.stereo"]() });
+  const converted = words["tracks.convertedChannelsOnly"]({ filmChannels: "5.1", channels: words["tracks.stereo"]() });
   await expect(row(page, "English 5.1, AAC, original")).toHaveAccessibleDescription(converted);
   await expect(row(page, "English 5.1, AAC, original").getByText(converted)).toBeVisible();
 });

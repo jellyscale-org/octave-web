@@ -3,8 +3,11 @@ import type { CannotPlay } from "../contract/models.ts";
 import { endPlayback, playTakesPicks, reportPlayback, startPlayback } from "../data/playbacks.ts";
 import { deviceStatement } from "./deviceStatement.ts";
 import { mediaScope } from "./linkGuard.ts";
-import { linkAnswers } from "./mediaFetch.ts";
-import { createSession, type PlaybackServer, type PlaybackTarget, type SessionState } from "./playbackSession.ts";
+import { fetchMediaText, linkAnswers } from "./mediaFetch.ts";
+import { createSession, type PlaybackServer, type PlaybackTarget, type SessionState, type SubtitleOutcome } from "./playbackSession.ts";
+
+// How long a picked subtitle's WebVTT may take to load before the new Play goes on without it, as the players' own are.
+const subtitleTimeoutMs = 10_000;
 
 // shortcut: kept for the open app only, so a reload asks the server for a failed version once more; keep it per
 // device once a stored list is approved.
@@ -20,6 +23,11 @@ const server: PlaybackServer = {
     const scope = mediaScope(link);
     return scope ? linkAnswers(scope, kind === "stream" ? "GET" : "HEAD") : false;
   },
+  subtitleText: async (mediaLink, link) => {
+    const scope = mediaScope(mediaLink);
+    if (!scope) return undefined;
+    return fetchMediaText(scope, link, AbortSignal.timeout(subtitleTimeoutMs)).catch(() => undefined);
+  },
 };
 
 // Set before anything else hears the page go (a capturing listener on window runs first), so a player taken away as
@@ -32,7 +40,8 @@ export interface PlaybackHandle {
   state: SessionState;
   retry: () => void;
   chooseAudio: (trackId: string) => void;
-  chooseSubtitles: (trackId: string | undefined) => Promise<boolean>;
+  chooseSubtitles: (trackId: string) => Promise<SubtitleOutcome>;
+  clearSubtitlePick: () => void;
   // Takes every media error, so the session decides what the viewer sees.
   takeError: (code: number | undefined) => boolean;
 }
@@ -62,6 +71,7 @@ export function usePlayback(target: PlaybackTarget, video: HTMLVideoElement | nu
     retry: () => session.retry(false),
     chooseAudio: session.chooseAudio,
     chooseSubtitles: session.chooseSubtitles,
+    clearSubtitlePick: session.clearSubtitlePick,
     takeError: (code) => {
       void session.videoFailed(code);
       return true;
