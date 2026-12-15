@@ -1,5 +1,5 @@
 import type { Reporter, TestCase, TestResult } from "@playwright/test/reporter";
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { settings } from "./settings.ts";
@@ -38,6 +38,10 @@ export default class EvidenceRows implements Reporter {
   private rows: Row[] = [];
 
   onTestEnd(test: TestCase, result: TestResult) {
+    // A failed assertion writes what the page showed, a filled password or a TV code among it: it never stays on disk.
+    for (const { name, path } of result.attachments) {
+      if (name === "error-context" && path) rmSync(path, { force: true });
+    }
     const annotations = [...test.annotations, ...result.annotations];
     const notes = Object.fromEntries(annotations.filter(({ type }) => !ownTypes.has(type)).map(({ type, description }) => [type, description ?? ""]));
     const skipped = annotations.find(({ type }) => type === "skip")?.description;

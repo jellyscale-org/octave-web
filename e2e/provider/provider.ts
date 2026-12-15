@@ -10,15 +10,17 @@ export interface Trip {
   passwordAsked: boolean;
 }
 
-const onProvider = (page: Page) => page.url().startsWith(settings.providerUrl);
+// The provider's own address, or any other origin it sends the page through, such as a separate login app.
+const onProvider = (page: Page) => page.url().startsWith(settings.providerUrl) || new URL(page.url()).origin !== new URL(settings.baseUrl).origin;
 
 function visible(page: Page, selector: string): Promise<boolean> {
   if (!selector) return Promise.resolve(false);
   return page.locator(selector).first().isVisible();
 }
 
-// Fills or presses whatever the provider's page shows, and says whether it asked for the password.
-async function actOnPage(page: Page): Promise<boolean> {
+// Fills or presses whatever the provider's page shows, and says whether it asked for the password. A second ask in one
+// trip means the password was refused, and it is never sent again, so a wrong one can't lock the account.
+async function actOnPage(page: Page, passwordAsked: boolean): Promise<boolean> {
   const { selectors } = settings;
   const shown = { username: false, password: false, consent: false, reauth: false };
   await expect.poll(async () => {
@@ -29,6 +31,7 @@ async function actOnPage(page: Page): Promise<boolean> {
   if (shown.username && await page.locator(selectors.username).first().isEditable()) {
     await page.locator(selectors.username).first().fill(settings.username);
   }
+  if (shown.password && passwordAsked) throw new Error("The provider asked for the password again: check OIDC_USERNAME and OIDC_PASSWORD.");
   if (shown.password) await page.locator(selectors.password).first().fill(settings.password);
   if (shown.username || shown.password) {
     await page.locator(selectors.submit).first().click();
@@ -53,7 +56,7 @@ export async function throughProvider(page: Page, evidence: Evidence, step: stri
     await page.waitForLoadState();
     await evidence.shot(page, `${step}-provider-${trip.pages}`);
     const before = page.url();
-    trip.passwordAsked = await actOnPage(page) || trip.passwordAsked;
+    trip.passwordAsked = await actOnPage(page, trip.passwordAsked) || trip.passwordAsked;
     await expect.poll(async () => page.url() !== before || await next.isVisible(), {
       message: `${step}: the provider's page didn't move on; check the account, password and selectors`,
       timeout: 15_000,

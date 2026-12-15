@@ -79,7 +79,8 @@ export function startEvidence(testInfo: TestInfo, requirement: string) {
     async expectNothingLeaked(context: BrowserContext) {
       const steering = new Set(settings.cookies.map((cookie) => cookie.name));
       for (const cookie of await context.cookies()) {
-        if (!steering.has(cookie.name)) this.secret(cookie.value);
+        // Shorter values, such as a flag's true, are words the log uses anyway and hide nothing.
+        if (!steering.has(cookie.name) && cookie.value.length >= 16) this.secret(cookie.value);
       }
       const written = readFileSync(logFile, "utf8");
       for (const secret of secrets) expect(written.includes(secret), "a secret reached the log").toBe(false);

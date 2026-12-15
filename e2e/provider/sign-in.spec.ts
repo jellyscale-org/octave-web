@@ -38,7 +38,8 @@ test("signing in goes to the provider with a fresh login and comes back signed i
   // The finish: once, with this page's key, answered 201.
   expect(asked(evidence.seen, "POST", "sign-in/web").map((each) => each.status)).toEqual([201]);
   expect(key).toMatch(/^[A-Za-z0-9_-]{43}$/);
-  expect(JSON.parse(finishes(sent)[0]?.body ?? "{}").pageKey).toBe(key);
+  // Compared as true or false, so that a failure never prints the key.
+  expect(JSON.parse(finishes(sent)[0]?.body ?? "{}").pageKey === key, "the finish sent this page's key").toBe(true);
 
   // A reload goes straight back, after the server says this browser is still signed in.
   await page.reload();
@@ -50,7 +51,7 @@ test("signing in goes to the provider with a fresh login and comes back signed i
   for (const request of sent) {
     expect(request.url.includes(key), "the page key in an address").toBe(false);
     if (request.pageKey === undefined) continue;
-    expect(request.pageKey).toBe(key);
+    expect(request.pageKey === key, "only this page's key is sent").toBe(true);
     expect(new URL(request.url).origin).toBe(base.origin);
     expect(new URL(request.url).pathname).toContain("/api/");
   }
@@ -104,7 +105,8 @@ test("signing out ends the sign-in at the server, and signing in again asks the 
 
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
-  await page.getByRole("dialog", { name: "Sign out?" }).getByRole("button", { name: "Sign out", exact: true }).click();
+  // The question names the server when the server gives a name.
+  await page.getByRole("dialog", { name: /^Sign out/ }).getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByRole("heading", { name: "You’re signed out" })).toBeVisible();
   await expect(signInButton(page)).toBeFocused();
   await evidence.shot(page, "signed-out");

@@ -23,6 +23,8 @@ test("a browser signed in here approves a TV's code after a fresh login, and the
   const trip = await throughProvider(page, evidence, "approve", question);
   evidence.note("provider-pages", trip.pages);
   evidence.note("password-asked", trip.passwordAsked);
+  // A provider with a password field asked for it again, though the browser was signed in.
+  if (settings.selectors.password) expect(trip.passwordAsked).toBe(true);
   await expect(question).toBeVisible();
   await evidence.shot(page, "approve-question");
 
