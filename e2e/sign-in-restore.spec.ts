@@ -24,7 +24,7 @@ test("a page restored from the back-forward cache kept no picture of the person'
   const restoredWith = await page.evaluate(() => sessionStorage.getItem("restored-with"));
   expect(restoredWith).not.toBeNull();
   expect(restoredWith).not.toContain("Films");
-  await expect(page.getByRole("heading", { name: "You’ve been signed out." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "This sign-in had already ended." })).toBeVisible();
   expect(await storedSignIn(page)).toBeNull();
 });
 

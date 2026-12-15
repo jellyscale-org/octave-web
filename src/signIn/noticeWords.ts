@@ -44,7 +44,7 @@ export function noticeWords(notice: SessionNotice): NoticeWords {
       return { title: words["signIn.signedOutTitle"](), body: words["signIn.signedOutBody"]() };
     // Never says why it ended.
     case "ended":
-      return { title: words["reason.server.not-signed-in.title"](unnamed), body: words["reason.server.not-signed-in.body"]() };
+      return { title: words["signIn.alreadyEnded"](), body: words["reason.server.not-signed-in.body"]() };
     case "refused":
       return refusedWords(notice.reason);
     case "no-answer":
