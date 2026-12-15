@@ -13,6 +13,8 @@ fi
 tag="${1:?usage: build.sh TAG OUT_DIR}"
 out_dir="${2:?usage: build.sh TAG OUT_DIR}"
 repo="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+# Resolve pnpm from the mise pin, never from PATH: Node 25 and later ship no Corepack.
+pnpm_bin="$(mise -C "$repo" which pnpm)"
 commit="$(git -C "$repo" rev-parse --verify "$tag^{commit}")"
 commit_time="$(git -C "$repo" log -1 --format=%ct "$commit")"
 work="$(mktemp -d)"
@@ -34,10 +36,9 @@ fi
   export SOURCE_DATE_EPOCH="$commit_time"
   # The version About reports: the release build's own, from the commit it was built from.
   export OCTAVE_VERSION="0.0.0-$commit"
-  # pnpm comes from the mise pin: Node 25 and later ship no Corepack.
-  pnpm install --frozen-lockfile
+  "$pnpm_bin" install --frozen-lockfile
   # A plain build: VITE_SAMPLE_DATA unset leaves out the sample data and test films.
-  env -u VITE_SAMPLE_DATA pnpm build
+  env -u VITE_SAMPLE_DATA "$pnpm_bin" build
 )
 
 site="$app/dist"
