@@ -67,9 +67,8 @@ for (const motion of ["no-preference", "reduce"] as const) {
   });
 }
 
-// Each wait is its own: together they run past the bound the player gives one wait, yet each shows only the O, said as
-// "Loading", with no bar, no message and no alert, and the film plays on after each. Both come before the next
-// episode's offer, which brings the bar at 10 s into this short film.
+// Each wait shows only the O, said as "Loading", with no bar, no message and no alert, and the film plays on after
+// each. Both come before the next episode's offer, which brings the bar at 10 s into this short film.
 test("waiting again and again shows only the O each time, and never a message", async ({ page }) => {
   test.setTimeout(60_000);
   const releaseFirst = await holdSegment(page, "**/films/hls/video/seg2.m4s");
