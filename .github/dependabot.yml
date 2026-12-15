@@ -25,7 +25,7 @@ updates:
       npm:
         patterns: ["*"]
     ignore:
-      # Web targets Node 24; keep @types/node on 24.x until Node moves.
+      # Web targets Node 26; keep @types/node on 26.x until Node moves.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
       # typescript-eslint 8.74.0 requires typescript <6.1.0.
