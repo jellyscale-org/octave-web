@@ -149,6 +149,8 @@ type Lists = Awaited<ReturnType<typeof capabilities>>;
 // What a converted stream plays through Media Source Extensions, asked as fragmented MP4 carries each picture and sound.
 // Vorbis, which it doesn't carry, and MP3, which Chrome's Media Source Extensions don't decode in it, are left out of
 // the question. A stream needs a picture and a sound, so a browser that decodes neither over them takes no stream.
+// shortcut: a browser whose streams decode all its files do sends no lists of their own, so a stream keeping a film's
+// MP3 fails once and names its version; send the stream's lists whenever the server takes them once MP3 is asked about.
 async function streamLists(report: BrowserReport): Promise<Lists | undefined> {
   if (!report.mediaSource) return undefined;
   const overMediaSource: Decodes = (configuration) => report.decodes({ ...configuration, type: "media-source" });

@@ -877,13 +877,15 @@ test("a browser whose streams decode less than its files sends their own lists t
     [false, ["file"], undefined],
   ] as const) {
     const { server, started } = fakeServer({ statement: narrowerStreams, picks: { audio: true, subtitles: true, streamLists } });
-    const session = createSession({ titleId: "film" }, server, () => undefined, [], origin);
+    const failed: CannotPlay = { versionId: "failed", trackId: null };
+    const session = createSession({ titleId: "film" }, server, () => undefined, [failed], origin);
     session.attach(new FakeVideo());
     session.open();
     await settle();
 
     assert.deepEqual(started[0]?.device.delivery, delivery);
     assert.deepEqual(started[0]?.device.hls, hls);
+    assert.deepEqual(started[0]?.device.cannotPlay, [failed]);
     session.close();
   }
 }));
