@@ -1,0 +1,232 @@
+/* Registered, so the player reads it in pixels to tell whether the menu kept it (Popover.tsx). */
+@property --caption-room {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* A short screen, under 500 px tall (a phone held sideways): two thin bands and nothing over the middle of the
+   picture. At the top, Back, the title over the episode and when it ends; at the foot, the times either side of the
+   timeline on one line, then the same row of icon buttons. Controls.tsx switches the bands on. */
+.player {
+  --short-top-inset: max(var(--sys-space-s), env(safe-area-inset-top));
+  /* A caption of two lines (each about 6% of the picture's height) and a gap either side, kept clear between the
+     top band's scrim, which fades out over --sys-space-l below the band, and an open Subtitles and audio menu. */
+  --caption-room: calc(12dvh + var(--sys-space-s) * 2 + var(--sys-space-l));
+}
+
+.player-top--short,
+.player-panel--short {
+  --short-scrim: color-mix(in srgb, var(--player-ground) 96%, transparent);
+}
+
+/* ---------- The top band ---------- */
+
+.player-top--short {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sys-space-xs) calc(var(--sys-space-s) + var(--sys-space-xs));
+  margin: 0;
+  padding-block-start: var(--short-top-inset);
+  padding-inline: var(--panel-pad-start) var(--panel-pad-end);
+}
+
+/* Solid behind Back and the words, then fading to clear a little below them. */
+.player-top--short::before {
+  position: absolute;
+  z-index: -1;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: calc(100% + var(--sys-space-l));
+  background: linear-gradient(to bottom, var(--short-scrim) 0%, var(--short-scrim) calc(100% - var(--sys-space-l)), transparent 100%);
+  content: "";
+  pointer-events: none;
+}
+
+.player-top--short .player-icon--back {
+  background: rgb(0 0 0 / 50%);
+}
+
+.player-top--short .player-icon--back:hover {
+  background: rgb(0 0 0 / 70%);
+}
+
+/* The title over the episode, each cut at one line; they give way to when it ends. */
+.player-top--short .player-panel__names {
+  display: grid;
+  flex: 1 1 10rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.player-top--short .player-panel__title {
+  font-size: 1.0625rem;
+  line-height: 1.2;
+}
+
+.player-top--short .player-panel__episode {
+  font-size: var(--sys-type-meta-font-size);
+  font-weight: var(--ref-font-weight-regular);
+  line-height: 1.2;
+}
+
+.player-top--short .timeline__ends {
+  margin-inline-start: auto;
+  color: var(--sys-color-player-text-primary);
+  font-size: var(--sys-type-meta-font-size);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- The foot band ---------- */
+
+.player-panel--short {
+  padding-block-end: max(6px, env(safe-area-max-inset-bottom, env(safe-area-inset-bottom)));
+}
+
+.player-panel--short::before {
+  block-size: calc(100% + var(--sys-space-m));
+  background: linear-gradient(to top, var(--short-scrim) 0%, var(--short-scrim) calc(100% - var(--sys-space-m)), transparent 100%);
+}
+
+/* The time played, the timeline and the time left on one line; the timeline's drag area stays a whole target tall. */
+.player-panel--short .timeline {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: calc(var(--sys-space-s) + var(--sys-space-xs));
+  margin-block-start: 0;
+  font-size: var(--sys-type-meta-font-size);
+}
+
+.player-panel--short :is(.timeline__times, .timeline__right) {
+  display: contents;
+}
+
+.player-panel--short .timeline__time {
+  grid-area: 1 / 1;
+}
+
+.player-panel--short .timeline__bar {
+  grid-area: 1 / 2;
+}
+
+.player-panel--short .timeline__remaining {
+  grid-area: 1 / 3;
+}
+
+.player-panel--short .timeline__track {
+  inset-block: calc(50% - 2px) auto;
+}
+
+.player-panel--short .timeline__track::after {
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+/* Close-set, as drawn, so the row stays on one line in a window as wide as a phone held sideways. */
+.player-panel--short .player-row {
+  margin-block-start: 0;
+}
+
+.player-panel--short :is(.player-row, .player-row__group) {
+  gap: var(--sys-space-xs);
+}
+
+/* ---------- Upright on a phone or tablet ---------- */
+
+/* Where the browser refused the landscape lock: the short screen's top band and one-line timeline on plain black,
+   with no scrim, 16 from the sides; "Ends at" under the timeline at the trailing edge; the row spread across the
+   width. The picture runs full width, centered, and never moves as the controls show or hide; where a band would
+   reach it, that band takes the short screen's scrim while it shows (Player.tsx notes which). */
+.player-top--upright,
+.player-panel--upright {
+  padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+}
+
+.player-top--upright::before,
+.player-panel--upright::before {
+  content: none;
+}
+
+.player[data-top-over-picture] .player-top--upright::before,
+.player[data-foot-over-picture] .player-panel--upright::before {
+  content: "";
+}
+
+.player-panel--upright .timeline__ends {
+  grid-area: 2 / 1 / 3 / 4;
+  justify-self: end;
+  color: var(--sys-color-player-text-primary);
+}
+
+/* The row reaches past the 16 at the sides by what its targets add round the icons, so its seven fit across a phone
+   390 wide, less the 5 px a focus ring takes (3 px wide, 2 px out), so the ring at either end is drawn whole. */
+.player-panel--upright .player-row {
+  justify-content: space-between;
+  gap: var(--sys-space-xs) var(--sys-space-m);
+  margin-inline: calc((var(--target) - 24px) / -2 + 5px);
+}
+
+/* A row button's name shows beside it, so it never covers "Ends at" just above the row: the leading group's toward
+   the end, the trailing group's toward the start. */
+.player-panel--upright .player-row .player-tip {
+  inset-block: 50% auto;
+  inset-inline: calc(100% + var(--sys-space-xs)) auto;
+  translate: var(--shift, 0px) -50%;
+}
+
+.player-panel--upright .player-row__group:last-child .player-tip {
+  inset-inline: auto calc(100% + var(--sys-space-xs));
+}
+
+/* Each group spreads its own buttons; a window too narrow for one row puts the second group under the first. */
+.player-panel--upright .player-row__group {
+  flex: 1 1 auto;
+  justify-content: space-between;
+}
+
+.player-panel--upright .player-row__spacer {
+  display: none;
+}
+
+/* Too narrow for the row at the 16 px sides: 12 px sides and the 48 px targets side by side, the icons 24 apart, so
+   seven fit on one line from 360 wide; narrower, Controls.tsx leaves out Next episode, so six fit from 312. */
+@media (max-width: 369.98px) {
+  .player-top--upright,
+  .player-panel--upright {
+    padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  }
+
+  .player-panel--upright :is(.player-row, .player-row__group) {
+    gap: 0;
+    margin-inline: 0;
+  }
+}
+
+/* A window under 320 px tall, such as a phone held sideways at 200% zoom, where the row wraps: smaller targets, Back
+   among them, keep the foot band clear of the top band. */
+@media (height < 320px) {
+  .player {
+    --target: 36px;
+  }
+
+  .player-icon--back {
+    inline-size: var(--target);
+    block-size: var(--target);
+  }
+}
+
+@media (prefers-contrast: more) {
+  .player-top--short,
+  .player-panel--short {
+    --short-scrim: color-mix(in srgb, var(--player-ground) 94%, transparent);
+  }
+
+  .player-top--short .player-icon--back {
+    background: color-mix(in srgb, var(--player-ground) 94%, transparent);
+  }
+}

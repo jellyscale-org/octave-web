@@ -1,0 +1,112 @@
+/* Cards, the place line and the drawn sample art, as the pages not yet moved to Shelves use them. Home's own are in home.css. */
+
+.place__time {
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-meta-font-family);
+  font-size: var(--sys-type-meta-font-size);
+  line-height: var(--sys-type-meta-line-height);
+}
+
+.place {
+  display: flex;
+  align-items: center;
+  gap: var(--sys-space-s);
+  margin-block-start: var(--sys-space-xs);
+}
+
+.place__bar {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  block-size: var(--sys-size-progress);
+  padding: 0;
+  border: 0;
+  appearance: none;
+  background: var(--sys-color-place-track);
+}
+
+.place__bar::-webkit-progress-bar {
+  background: var(--sys-color-place-track);
+}
+
+/* A gap in the color behind the line separates the rose fill from the track, which it doesn't reach 3:1 against. */
+.place__bar::-webkit-progress-value {
+  box-sizing: content-box;
+  border-inline-end: var(--ref-border-heavy) solid var(--place-gap, var(--sys-color-ground));
+  background: var(--sys-color-place-fill);
+}
+
+.place__bar::-moz-progress-bar {
+  box-sizing: content-box;
+  border-inline-end: var(--ref-border-heavy) solid var(--place-gap, var(--sys-color-ground));
+  background: var(--sys-color-place-fill);
+}
+
+.place__bar[value="0"]::-webkit-progress-value {
+  border-inline-end-width: 0;
+}
+
+.place__bar[value="0"]::-moz-progress-bar {
+  border-inline-end-width: 0;
+}
+
+.place__time {
+  white-space: nowrap;
+}
+
+.art {
+  inline-size: 100%;
+  block-size: auto;
+}
+
+.art__ground {
+  fill: var(--art-ground);
+}
+
+.art--0 {
+  --art-ground: var(--ref-color-neutral-900);
+  --art-sun: var(--ref-color-warm-700);
+  --art-band: var(--ref-color-warm-500);
+  --art-bar: var(--ref-color-warm-100);
+  --art-line: var(--ref-color-warm-50);
+}
+
+.art--1 {
+  --art-ground: var(--ref-color-neutral-800);
+  --art-sun: var(--ref-color-amber-300);
+  --art-band: var(--ref-color-warm-700);
+  --art-bar: var(--ref-color-warm-50);
+  --art-line: var(--ref-color-warm-100);
+}
+
+.art--2 {
+  --art-ground: var(--ref-color-neutral-900);
+  --art-sun: var(--ref-color-green-300);
+  --art-band: var(--ref-color-type-card-tint);
+  --art-bar: var(--ref-color-warm-50);
+  --art-line: var(--ref-color-warm-100);
+}
+
+.art--3 {
+  --art-ground: var(--ref-color-neutral-850);
+  --art-sun: var(--ref-color-warm-50);
+  --art-band: var(--ref-color-warm-550);
+  --art-bar: var(--ref-color-warm-300);
+  --art-line: var(--ref-color-amber-300);
+}
+
+.art--4 {
+  --art-ground: var(--ref-color-neutral-900);
+  --art-sun: var(--ref-color-rose-tint);
+  --art-band: var(--ref-color-warm-800);
+  --art-bar: var(--ref-color-warm-50);
+  --art-line: var(--ref-color-warm-100);
+}
+
+.art--5 {
+  --art-ground: var(--ref-color-warm-800);
+  --art-sun: var(--ref-color-amber-300);
+  --art-band: var(--ref-color-neutral-900);
+  --art-bar: var(--ref-color-warm-100);
+  --art-line: var(--ref-color-warm-700);
+}
+

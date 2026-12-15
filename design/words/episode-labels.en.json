@@ -1,0 +1,35 @@
+{
+  "$description": "Expected episode labels in the tight and roomy forms. Every client formats these from the format.* and action.* keys.",
+  "cases": [
+    {
+      "season": 2,
+      "episode": 4,
+      "title": "Night Shift",
+      "short": "S2 E4",
+      "long": "Season 2, episode 4: Night Shift",
+      "untitled": "Episode 4",
+      "resume": "Resume S2 E4",
+      "play": "Play S2 E4"
+    },
+    {
+      "season": 1,
+      "episode": 1,
+      "title": "Pilot",
+      "short": "S1 E1",
+      "long": "Season 1, episode 1: Pilot",
+      "untitled": "Episode 1",
+      "resume": "Resume S1 E1",
+      "play": "Play S1 E1"
+    },
+    {
+      "season": 0,
+      "episode": 12,
+      "title": "Winter Special",
+      "short": "S0 E12",
+      "long": "Season 0, episode 12: Winter Special",
+      "untitled": "Episode 12",
+      "resume": "Resume S0 E12",
+      "play": "Play S0 E12"
+    }
+  ]
+}

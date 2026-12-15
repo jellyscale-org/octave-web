@@ -1,0 +1,64 @@
+{
+  "source": {
+    "repository": "https://github.com/google/fonts",
+    "upstream": "https://github.com/vercel/geist-font",
+    "commits": {
+      "geist": {
+        "distribution": "121c8e30e20960139d24d1e93f350745205dd680",
+        "upstream": "a6d260e6cbc07eafdfad438f33601fe3c38b1e6f"
+      },
+      "geistserif": {
+        "distribution": "5e0102e8ac5ead51ebb11e0964f1d1fea2f0b185",
+        "upstream": "a2026e99b3f1b36ffb6c0473fdf383e97d3f9d5a"
+      }
+    },
+    "license": "OFL-1.1",
+    "tools": {
+      "fonttools": "4.62.0",
+      "brotli": "1.2.0"
+    }
+  },
+  "ranges": {
+    "latin": "U+0000-017F,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+  },
+  "faces": [
+    {
+      "id": "geist",
+      "family": "geist",
+      "name": "Geist",
+      "weight": "400 700",
+      "fallback": {
+        "sizeAdjust": 85.94,
+        "ascentOverride": 116.95,
+        "descentOverride": 34.33,
+        "lineGapOverride": 0.0
+      },
+      "files": {
+        "latin": {
+          "path": "public/fonts/geist/latin.woff2",
+          "sha256": "8d84cc7d7aa6d87510f422f661ac545a84eb043edbd97a2dce29211938427939",
+          "bytes": 27292
+        }
+      }
+    },
+    {
+      "id": "geist-serif",
+      "family": "geistserif",
+      "name": "Geist Serif",
+      "weight": 400,
+      "fallback": {
+        "sizeAdjust": 85.94,
+        "ascentOverride": 116.95,
+        "descentOverride": 34.33,
+        "lineGapOverride": 0.0
+      },
+      "files": {
+        "latin": {
+          "path": "public/fonts/geist-serif/latin.woff2",
+          "sha256": "351485f6e452fa56a9af4bb68cf8ccd24a548be79ab58a66c43592510d879dc3",
+          "bytes": 37064
+        }
+      }
+    }
+  ]
+}

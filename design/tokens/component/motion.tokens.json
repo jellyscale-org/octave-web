@@ -1,0 +1,46 @@
+{
+  "sys": {
+    "motion": {
+      "$description": "What each kind of change takes. Focus never animates its position; only fills and plates change.",
+      "duration": {
+        "$type": "duration",
+        "focus": {
+          "$value": "{ref.duration.quick}"
+        },
+        "enter": {
+          "$value": "{ref.duration.standard}"
+        },
+        "exit": {
+          "$value": "{ref.duration.quick}"
+        },
+        "crossfade": {
+          "$value": "{ref.duration.slow}"
+        },
+        "dwell": {
+          "$value": "{ref.duration.dwell}",
+          "$description": "How long focus rests before a large picture follows it."
+        },
+        "patience": {
+          "$value": "{ref.duration.patience}",
+          "$description": "How long to wait before saying something is still loading."
+        },
+        "linger": {
+          "$value": "{ref.duration.linger}",
+          "$description": "How long a brief confirmation stays."
+        }
+      },
+      "easing": {
+        "$type": "cubicBezier",
+        "standard": {
+          "$value": "{ref.easing.standard}"
+        },
+        "enter": {
+          "$value": "{ref.easing.enter}"
+        },
+        "exit": {
+          "$value": "{ref.easing.exit}"
+        }
+      }
+    }
+  }
+}

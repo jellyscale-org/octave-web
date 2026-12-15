@@ -1,0 +1,246 @@
+name: web-release
+
+# A tag such as web-v0.1.0 builds Octave Web from that tag, attaches the archive and its digest to the tag's
+# release, and publishes ghcr.io/jellyscale-org/octave-web:0.1.0 built from that archive.
+# A pull request that changes the release rebuilds a published tag, and publishes nothing.
+on:
+  push:
+    tags: ["web-v*"]
+  pull_request:
+    paths: ["release/**", ".github/workflows/web-release.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  web-release-build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    env:
+      RELEASE_REF: ${{ github.event_name == 'pull_request' && 'HEAD' || github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+      # mise.toml pins Node exactly, so a rebuild of the tag gives the same digest.
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: 2026.12.8
+          # The mise release's SHASUMS256.txt holds this checksum for its linux-x64 binary.
+          sha256: c2857f0ac537563ddd883127d8f7f8278d9cce7bf3705559eb4bf19ff7116b1d
+          cache: false
+      - run: release/build.sh "$RELEASE_REF" out
+      - name: Test the tar normalizer
+        if: github.event_name == 'pull_request'
+        run: node --test release/*.test.mjs
+      - name: Check a published tag rebuilds to its published digest
+        if: github.event_name == 'pull_request'
+        run: |
+          # That release's own script decides what its archive holds.
+          mkdir -p web/release
+          git show web-v0.4.1:web/release/build.sh > web/release/build-published.sh
+          chmod +x web/release/build-published.sh
+          # It ran on Node 24.22.3 and calls Corepack, which Node 25 and later no longer ship.
+          mise exec node@24.22.3 -- web/release/build-published.sh web-v0.4.1 out-v041
+          grep -Fxq "4cc2f273dae2a3d0a16fee759c2920aabcf2e230c47d90665692b9d0e01cb26c  octave-web-web-v0.4.1.tar.gz" out-v041/octave-web-web-v0.4.1.tar.gz.sha256
+      - name: Build the image without publishing it
+        if: github.event_name == 'pull_request'
+        run: |
+          cp "out/octave-web-$RELEASE_REF.tar.gz" release/
+          docker build --build-arg "ARCHIVE=octave-web-$RELEASE_REF.tar.gz" -t octave-web-check release
+      - name: Check the image serves Octave Web read-only, as a non-root user, with no setting
+        if: github.event_name == 'pull_request'
+        run: |
+          docker run -d --name octave-web --read-only --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges \
+            -p 127.0.0.1:8080:8080 octave-web-check
+          curl -sS --retry 10 --retry-all-errors --retry-delay 1 -D headers.txt -o index.html http://127.0.0.1:8080/tv
+          grep -qi '^Content-Security-Policy:' headers.txt
+          grep -q '<title>Octave</title>' index.html
+          # /api answers 404 with none of Octave Web's headers.
+          test "$(curl -s -D api-headers.txt -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/me)" = 404
+          if grep -qi '^Content-Security-Policy:' api-headers.txt; then exit 1; fi
+          # A code file of an earlier release is missing, never the app's page, and still carries the policy.
+          test "$(curl -s -D missing-headers.txt -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/assets/streamEngine-earlier.js)" = 404
+          grep -qi '^Content-Security-Policy:' missing-headers.txt
+          # This release's own code file loads, as JavaScript.
+          asset="$(grep -o 'assets/index-[^"]*\.js' index.html)"
+          curl -s -o /dev/null -w '%{http_code} %{content_type}' "http://127.0.0.1:8080/$asset" | grep -Eqx '200 text/javascript(; charset=utf-8)?'
+          # Code goes out compressed, with zstd where the browser takes it and gzip otherwise.
+          curl -s -o /dev/null -D zstd-headers.txt -H 'Accept-Encoding: gzip, br, zstd' "http://127.0.0.1:8080/$asset"
+          grep -qix 'Content-Encoding: zstd.' zstd-headers.txt
+          curl -s -o /dev/null -D gzip-headers.txt -H 'Accept-Encoding: gzip' "http://127.0.0.1:8080/$asset"
+          grep -qix 'Content-Encoding: gzip.' gzip-headers.txt
+          test "$(curl -s -o /dev/null -w '%{content_type}' http://127.0.0.1:8080/manifest.webmanifest)" = application/manifest+json
+          # A range past the end answers 416 with each of Octave Web's headers once, none dropped.
+          test "$(curl -s -D range-headers.txt -o /dev/null -w '%{http_code}' -H 'Range: bytes=99999999-' "http://127.0.0.1:8080/$asset")" = 416
+          test "$(grep -ci '^Content-Security-Policy:' range-headers.txt)" = 1
+          test "$(grep -ci '^Cache-Control: no-cache' range-headers.txt)" = 1
+          # Starting under a read-only root and answering all of that logs no error.
+          test -z "$(docker logs octave-web 2>&1 | grep '"level":"error"')"
+      - name: Check proxy mode passes /api on unchanged and logs no request
+        if: github.event_name == 'pull_request'
+        run: |
+          # An upstream that answers with the request that reached it.
+          node -e '
+            require("node:http").createServer((request, response) => {
+              response.end(JSON.stringify({ url: request.url, headers: request.headers }));
+            }).listen(8420);
+          ' &
+          docker run -d --name octave-web-proxy --read-only --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges \
+            --add-host jellyscale:host-gateway -e JELLYSCALE_ADDRESS=http://jellyscale:8420 -p 127.0.0.1:8081:8080 octave-web-check
+          curl -sS --retry 10 --retry-all-errors --retry-delay 1 -o /dev/null http://127.0.0.1:8081/
+          # Path, query, cookie and range go on unchanged, with no forwarding header or Via of the proxy's own.
+          curl -sS -H 'Cookie: a=b' -H 'Range: bytes=0-9' 'http://127.0.0.1:8081/api/v1/items?x=1&y=%2F' > plain.json
+          jq -e '.url == "/api/v1/items?x=1&y=%2F" and .headers.cookie == "a=b" and .headers.range == "bytes=0-9"' plain.json
+          jq -e '(.headers | keys) - ["host", "user-agent", "accept", "cookie", "range"] == []' plain.json
+          # The client's own forwarding headers go on as they came.
+          curl -sS -D reply-headers.txt -H 'X-Forwarded-For: 203.0.113.7' -H 'X-Forwarded-Proto: https' \
+            -H 'X-Forwarded-Host: octave.example' -H 'Via: 1.1 ingress' http://127.0.0.1:8081/api/v1/me > forwarded.json
+          jq -e '.headers["x-forwarded-for"] == "203.0.113.7" and .headers["x-forwarded-proto"] == "https"
+            and .headers["x-forwarded-host"] == "octave.example" and .headers.via == "1.1 ingress"' forwarded.json
+          if grep -qi '^Via:' reply-headers.txt; then exit 1; fi
+          test -z "$(docker logs octave-web-proxy 2>&1 | grep '"level":"error"')"
+      - name: Check a bad JELLYSCALE_ADDRESS answers /api with 502 and logs why, without the request, and an empty one 404
+        if: github.event_name == 'pull_request'
+        run: |
+          docker run -d --name octave-web-bad --read-only --user 10001:10001 \
+            -e JELLYSCALE_ADDRESS=jellyscale:8420 -p 127.0.0.1:8082:8080 octave-web-check
+          curl -sS --retry 10 --retry-all-errors --retry-delay 1 -o /dev/null http://127.0.0.1:8082/
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Jellyscale-Page-Key: page-key-value' \
+            'http://127.0.0.1:8082/api/v1/me?token=query-value')" = 502
+          docker logs octave-web-bad 2>&1 | grep '"level":"error"' | grep -q 'JELLYSCALE_ADDRESS must be'
+          if docker logs octave-web-bad 2>&1 | grep -E 'query-value|page-key-value'; then exit 1; fi
+          # An empty address is no address: /api answers 404.
+          docker run -d --name octave-web-empty --read-only --user 10001:10001 \
+            -e JELLYSCALE_ADDRESS= -p 127.0.0.1:8083:8080 octave-web-check
+          curl -sS --retry 10 --retry-all-errors --retry-delay 1 -o /dev/null http://127.0.0.1:8083/
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8083/api/v1/me)" = 404
+      - name: Check proxy mode sends nothing to an https upstream whose certificate is self-signed or for another name
+        if: github.event_name == 'pull_request'
+        run: |
+          # A self-signed certificate for jellyscale, and a test CA's certificates for another name and for jellyscale.
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=jellyscale -addext subjectAltName=DNS:jellyscale \
+            -keyout self-signed.key -out self-signed.pem
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=octave-test-ca \
+            -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign -keyout test-ca.key -out test-ca.pem
+          for name in other.example jellyscale; do
+            openssl req -new -newkey rsa:2048 -nodes -subj "/CN=$name" -keyout "$name.key" -out "$name.csr"
+            printf 'subjectAltName=DNS:%s\n' "$name" > "$name.ext"
+            openssl x509 -req -in "$name.csr" -CA test-ca.pem -CAkey test-ca.key -CAcreateserial -days 1 \
+              -extfile "$name.ext" -out "$name.pem"
+          done
+          # Each upstream writes down every request that reaches it.
+          upstream='
+            const [certificate, key, port, log] = process.argv.slice(1);
+            const { appendFileSync, readFileSync } = require("node:fs");
+            const options = { cert: readFileSync(certificate), key: readFileSync(key) };
+            require("node:https").createServer(options, (request, response) => {
+              appendFileSync(log, `${request.url}\n`);
+              response.end("reached");
+            }).listen(Number(port));
+          '
+          touch self-signed.log other-name.log right-name.log
+          node -e "$upstream" self-signed.pem self-signed.key 9443 self-signed.log &
+          node -e "$upstream" other.example.pem other.example.key 9444 other-name.log &
+          node -e "$upstream" jellyscale.pem jellyscale.key 9445 right-name.log &
+          # The self-signed upstream is checked against the image's own CAs; the others against the test CA alone.
+          docker run -d --name octave-web-self-signed --read-only --user 10001:10001 --add-host jellyscale:host-gateway \
+            -e JELLYSCALE_ADDRESS=https://jellyscale:9443 -p 127.0.0.1:8090:8080 octave-web-check
+          docker run -d --name octave-web-other-name --read-only --user 10001:10001 --add-host jellyscale:host-gateway \
+            -v "$PWD/test-ca.pem:/test-ca.pem:ro" -e SSL_CERT_FILE=/test-ca.pem \
+            -e JELLYSCALE_ADDRESS=https://jellyscale:9444 -p 127.0.0.1:8091:8080 octave-web-check
+          docker run -d --name octave-web-right-name --read-only --user 10001:10001 --add-host jellyscale:host-gateway \
+            -v "$PWD/test-ca.pem:/test-ca.pem:ro" -e SSL_CERT_FILE=/test-ca.pem \
+            -e JELLYSCALE_ADDRESS=https://jellyscale:9445 -p 127.0.0.1:8092:8080 octave-web-check
+          for port in 8090 8091 8092; do
+            curl -sS --retry 10 --retry-all-errors --retry-delay 1 -o /dev/null "http://127.0.0.1:$port/"
+          done
+          # Neither bad certificate gets a request: Caddy answers 502 and says why.
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8090/api/v1/me?probe=1')" = 502
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8091/api/v1/me?probe=1')" = 502
+          test ! -s self-signed.log
+          test ! -s other-name.log
+          docker logs octave-web-self-signed 2>&1 | grep -q 'certificate signed by unknown authority'
+          docker logs octave-web-other-name 2>&1 | grep -q 'certificate is valid for other.example, not jellyscale'
+          # The test CA's certificate for jellyscale is accepted, so the refusal above is for the name alone.
+          test "$(curl -s 'http://127.0.0.1:8092/api/v1/me?probe=1')" = reached
+          test "$(cat right-name.log)" = '/api/v1/me?probe=1'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push'
+        with:
+          name: octave-web
+          path: out/
+          if-no-files-found: error
+
+  # Only this job can write releases, and it runs nothing from the repository.
+  web-release-publish:
+    if: github.event_name == 'push'
+    needs: web-release-build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: octave-web
+          path: out
+      - name: Attach to the tag's release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "Octave Web $GITHUB_REF_NAME" --notes "Built from $GITHUB_REF_NAME by release/build.sh. Serve it as README.md describes."
+
+  # Only this job can write packages; from the repository it uses only release and the tag's commit time.
+  web-release-image:
+    if: github.event_name == 'push'
+    needs: web-release-build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Take the version from the tag
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#web-v}"
+          # An image tag allows only these characters, at most 128 of them.
+          if ! [[ "$version" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]]; then
+            echo "::error::$GITHUB_REF_NAME does not give a valid image tag"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: octave-web
+          path: release
+      # Every timestamp in the image comes from the tag's commit, so a rebuild of the tag gives the same digest.
+      - name: Take the time from the tag's commit
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct)" >> "$GITHUB_ENV"
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: release
+          platforms: linux/amd64,linux/arm64
+          build-args: ARCHIVE=octave-web-${{ github.ref_name }}.tar.gz
+          # Only the version: no moving tag such as latest, so a deployment names exactly what it runs.
+          tags: ghcr.io/jellyscale-org/octave-web:${{ steps.version.outputs.version }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          annotations: index,manifest:org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          # Provenance records when the build ran, which would change the digest on every rebuild.
+          provenance: false
+          outputs: type=image,push=true,rewrite-timestamp=true

@@ -1,0 +1,13 @@
+diff --git a/lib/coreBundle.js b/lib/coreBundle.js
+index c09d4f45f03b4cb41bbec4c42c30ed092272b6a9..53c63db7175e8b8c82164dec1b9b3a10baa71095 100644
+--- a/lib/coreBundle.js
++++ b/lib/coreBundle.js
+@@ -21401,7 +21401,7 @@ var init_dom = __esm({
+         (() => {
+         ${globalsSnapshot}
+         const module = {};
+-        ${source5}
++        ${source5.replace('const refs = element.ariaLabelledByElements || getIdRefs(element, element.getAttribute("aria-labelledby"));', 'const attribute = element.getAttribute("aria-labelledby");\n  const refs = attribute ? getIdRefs(element, attribute) : element.ariaLabelledByElements;')}
+         return new (module.exports.InjectedScript())(globalThis, ${JSON.stringify(options)});
+         })();
+       `;

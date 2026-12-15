@@ -1,0 +1,154 @@
+import { useEffect, useRef } from "react";
+import { Link } from "react-router";
+import { refusalWords } from "../components/ListStates.tsx";
+import { useBackToTitle } from "../components/goBack.ts";
+import { WholeScreenError } from "../components/States.tsx";
+import { startSignIn } from "../signIn/session.ts";
+import { words } from "../words.ts";
+import { serverAddress } from "./tooSlow.ts";
+import type { Stop } from "./watchdog.ts";
+
+export interface Refusal {
+  reason: string;
+  action: string;
+}
+
+interface Problem {
+  heading: string;
+  body: string;
+  // The line above the heading, where the problem's own words put one.
+  context?: string;
+  // The way forward offered beside the way back, if any.
+  offer?: "try-again" | "sign-in" | "choose-version";
+  // Whether the way back, not the offer, is the likely fix: the primary, with focus.
+  backFirst?: boolean;
+}
+
+// The title by its name, or by its kind where the name can't be read.
+function named(kind: string, title: string | undefined) {
+  return { kind, titleNamed: title ? "yes" : "other", title: title ?? "" };
+}
+
+// The way forward a refusal's action gives: Sign in, or Try again where the same request may work again.
+function offerOf(action: string): Problem["offer"] {
+  if (action === "sign-in") return "sign-in";
+  if (action === "retry" || action === "reload" || action === "play-again") return "try-again";
+  return undefined;
+}
+
+// The server can't convert it fast enough: the server is the cause, never the device, and the limit doesn't pass with
+// time, so there is no Try again. Another version not tried in this play is the likely fix; with none, the way back.
+function tooSlowProblem(kind: string, title: string | undefined, another: boolean): Problem {
+  return {
+    heading: words["reason.server.machines-too-slow.title"](named(kind, title)),
+    body: words["reason.server.machines-too-slow.body"]({ ...serverAddress(window.location.host), another: another ? "yes" : "other" }),
+    offer: another ? "choose-version" : undefined,
+  };
+}
+
+// A refusal's words: only one saying this device can't play it names the device, and as it lasts the way back is
+// the primary, with Try again beside it whatever its action; any other has its reason's words and its action.
+function refusalProblem(refusal: Refusal, kind: string, title: string | undefined, another: boolean): Problem {
+  if (refusal.reason === "device-cannot-play") {
+    return {
+      heading: words["reason.server.device-cannot-play.title"](named(kind, title)),
+      body: words["reason.server.device-cannot-play.body"](),
+      offer: "try-again",
+      backFirst: true,
+    };
+  }
+  if (refusal.reason === "machines-too-slow") return tooSlowProblem(kind, title, another);
+  if (refusal.reason === "title-not-found") {
+    return { heading: words["reason.server.title-not-found.title"]({ kind }), body: words["reason.server.title-not-found.body"]() };
+  }
+  const { title: heading, body } = refusalWords(refusal.reason, refusal.action);
+  return { heading, body, offer: offerOf(refusal.action) };
+}
+
+// The cause line says only what the player knew as it gave up.
+function causeLine(stop: Stop): string {
+  if (stop.cause === "not-ready") return words["player.cause.notReady"]();
+  return words["player.cause.unknown"]();
+}
+
+// A film that passed the start or the stall bound: Try again resumes from the same place. With the device offline the
+// heading names the lost connection to the signed-in server, and the title goes above it.
+function stopProblem(stop: Stop, kind: string, title: string | undefined, context: string | undefined): Problem {
+  if (stop.cause === "offline") {
+    return {
+      heading: words["reason.octave.lost-connection.title"]({ address: window.location.host }),
+      body: words["reason.octave.lost-connection.body"](),
+      context: context ?? title,
+      offer: "try-again",
+    };
+  }
+  const heading = stop.bound === "start" ? words["reason.octave.not-starting.title"] : words["reason.octave.keeps-stopping.title"];
+  return { heading: heading(named(kind, title)), body: causeLine(stop), offer: "try-again" };
+}
+
+function problemOf({ kind, title, context, onRetry, refusal, unknownAnswer, stop, onChooseVersion }: CantPlayProps): Problem {
+  // Trying again gets the same answer, and the cause is this version, never the device.
+  if (unknownAnswer) {
+    return { heading: words["reason.octave.unknown-answer.title"](named(kind, title)), body: words["reason.octave.unknown-answer.body"]() };
+  }
+  if (refusal) return refusalProblem(refusal, kind, title, onChooseVersion !== undefined);
+  if (stop) return stopProblem(stop, kind, title, context);
+  if (!onRetry) {
+    return { heading: words["reason.server.nothing-to-play.title"]({ kind }), body: words["reason.server.nothing-to-play.body"]({ kind }) };
+  }
+  return { heading: words["reason.octave.player-failed.title"]({ kind }), body: words["reason.octave.player-failed.body"](), offer: "try-again" };
+}
+
+interface CantPlayProps {
+  kind: string;
+  // The readable name the heading gives: a film's, or an episode's own.
+  title?: string;
+  // Where an episode sits: its show and place, above the heading.
+  context?: string;
+  back: { to: string; word: string; name?: string };
+  // Asks again; offered only where trying again can help.
+  onRetry?: () => void;
+  refusal?: Refusal;
+  // The server's Play answer is one this release does not understand.
+  unknownAnswer?: boolean;
+  // The bound the player gave up at, and what it knew of why.
+  stop?: Stop;
+  // Opens the title's page to choose a version this play hasn't tried; given only where there is one.
+  onChooseVersion?: () => void;
+}
+
+function buttonClass(primary: boolean): string {
+  return primary ? "button button--primary" : "button button--secondary";
+}
+
+// The whole-screen error on black: what went wrong and why, then the way forward where there is one and the way back
+// to the title. The likely fix is the primary and takes focus; the screen never goes blank.
+export function CantPlay(props: CantPlayProps) {
+  const { back, onRetry, onChooseVersion, context } = props;
+  const problem = problemOf(props);
+  const offer = problem.offer === "try-again" && !onRetry ? undefined : problem.offer;
+  const offerFirst = offer !== undefined && !problem.backFirst;
+  const forward = useRef<HTMLButtonElement>(null);
+  const leave = useRef<HTMLAnchorElement>(null);
+  const backToTitle = useBackToTitle(back.to);
+  useEffect(() => (offerFirst ? forward.current : leave.current)?.focus(), [offerFirst]);
+
+  return (
+    <div className="player__cant-play">
+      <div className="sign-in__main sign-in__main--error">
+        <WholeScreenError title={problem.heading} context={problem.context ?? context} body={problem.body}>
+          {offer === "try-again" && (
+            <button ref={forward} className={buttonClass(offerFirst)} type="button" onClick={onRetry}>{words["action.tryAgain"]()}</button>
+          )}
+          {offer === "choose-version" && (
+            <button ref={forward} className={buttonClass(offerFirst)} type="button" onClick={onChooseVersion}>{words["action.chooseAnotherVersion"]()}</button>
+          )}
+          {offer === "sign-in" && (
+            <button ref={forward} className={buttonClass(offerFirst)} type="button" onClick={() => void startSignIn()}>{words["action.signIn"]()}</button>
+          )}
+          <Link ref={leave} className={buttonClass(!offerFirst)} to={back.to} onClick={backToTitle}>{back.name ?? back.word}</Link>
+        </WholeScreenError>
+      </div>
+    </div>
+  );
+}

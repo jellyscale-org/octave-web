@@ -1,0 +1,61 @@
+{
+  "description": "Media link guard cases. Rules: README.md, Media links.",
+  "links": [
+    { "link": "https://media.example.test/media/abc/master.m3u8?token=t", "accepted": true },
+    { "link": "http://127.0.0.1:4173/films/hls/master.m3u8", "accepted": true },
+    { "link": "https://media.example.test", "accepted": false, "why": "the folder is /" },
+    { "link": "https://media.example.test/", "accepted": false, "why": "the folder is /" },
+    { "link": "https://media.example.test/film.mkv", "accepted": false, "why": "the folder is /" },
+    { "link": "/media/abc/master.m3u8", "accepted": false, "why": "not absolute" },
+    { "link": "media/abc/master.m3u8", "accepted": false, "why": "not absolute" },
+    { "link": "ftp://media.example.test/media/abc/film.mkv", "accepted": false, "why": "scheme" },
+    { "link": "file:///media/abc/film.mkv", "accepted": false, "why": "scheme" },
+    { "link": "blob:https://media.example.test/0b1f2c3d", "accepted": false, "why": "scheme" },
+    { "link": "data:video/mp4;base64,AAAA", "accepted": false, "why": "scheme" },
+    { "link": "javascript:alert(1)", "accepted": false, "why": "scheme" },
+    { "link": "https://user:secret@media.example.test/media/abc/film.mkv", "accepted": false, "why": "user info" },
+    { "link": "https://user@media.example.test/media/abc/film.mkv", "accepted": false, "why": "user info" },
+    { "link": "https://media.example.test/media/abc/film.mkv#t=10", "accepted": false, "why": "fragment" },
+    { "link": "", "accepted": false, "why": "empty" }
+  ],
+  "addresses": [
+    { "link": "https://media.example.test/media/abc/master.m3u8?token=t", "cases": [
+      { "address": "https://media.example.test/media/abc/master.m3u8?token=t", "allowed": true, "why": "the link itself" },
+      { "address": "https://media.example.test/media/abc/video/seg1.m4s?part=1", "allowed": true, "why": "inside the folder" },
+      { "address": "video/seg1.m4s", "allowed": true, "why": "relative, resolved against the link" },
+      { "address": "https://media.example.test:443/media/abc/x.m4s", "allowed": true, "why": "the default port is the same origin" },
+      { "address": "https://MEDIA.example.test/media/abc/x.m4s", "allowed": true, "why": "host names ignore case" },
+      { "address": "https://media.example.test/media/abc/x.m4s#frag", "allowed": true, "why": "a fragment is never sent" },
+      { "address": "https://media.example.test/media/abc/%61.m4s", "allowed": true, "why": "other escapes stay in the folder" },
+      { "address": "https://media．example.test/media/abc/x.m4s", "allowed": true, "why": "judged as dialed: a full-width dot is a dot" },
+      { "address": "https://media.example.test/media/abcd/x.m4s", "allowed": false, "why": "a sibling folder sharing a prefix" },
+      { "address": "https://media.example.test/media/x.m4s", "allowed": false, "why": "the parent folder" },
+      { "address": "/media/other/x.m4s", "allowed": false, "why": "relative, outside the folder" },
+      { "address": "https://media.example.test/MEDIA/abc/x.m4s", "allowed": false, "why": "paths are case-sensitive" },
+      { "address": "https://media.example.test/media/abc/../other/x.m4s", "allowed": false, "why": "dot segments resolve outside" },
+      { "address": "https://media.example.test/media/abc/%2e%2e/other/x.m4s", "allowed": false, "why": "escaped dot segments resolve outside" },
+      { "address": "https://media.example.test/media/abc/.%2E/other/x.m4s", "allowed": false, "why": "escaped dot segments resolve outside" },
+      { "address": "https://media.example.test/media/abc\\..\\other\\x.m4s", "allowed": false, "why": "backslashes are slashes in http" },
+      { "address": "https://media.example.test/media/abc/..%2Fother/x.m4s", "allowed": false, "why": "an escaped slash" },
+      { "address": "https://media.example.test/media/abc/a%2fb", "allowed": false, "why": "an escaped slash" },
+      { "address": "https://media.example.test/media/abc/a%5Cb", "allowed": false, "why": "an escaped backslash" },
+      { "address": "http://media.example.test/media/abc/x.m4s", "allowed": false, "why": "another scheme" },
+      { "address": "https://media.example.test:8443/media/abc/x.m4s", "allowed": false, "why": "another port" },
+      { "address": "https://other.example.test/media/abc/x.m4s", "allowed": false, "why": "another host" },
+      { "address": "//other.example.test/media/abc/x.m4s", "allowed": false, "why": "relative to the scheme, another host" },
+      { "address": "https://media.example.test.other.test/media/abc/x.m4s", "allowed": false, "why": "a longer host" },
+      { "address": "https://media.example.test@other.example.test/media/abc/x.m4s", "allowed": false, "why": "user info and another host" },
+      { "address": "https://user@media.example.test/media/abc/x.m4s", "allowed": false, "why": "user info" },
+      { "address": "blob:https://media.example.test/0b1f2c3d", "allowed": false, "why": "scheme" },
+      { "address": "data:text/plain,hello", "allowed": false, "why": "scheme" },
+      { "address": "file:///media/abc/x.m4s", "allowed": false, "why": "scheme" },
+      { "address": "javascript:alert(1)", "allowed": false, "why": "scheme" },
+      { "address": "http://[::1", "allowed": false, "why": "unparsable" }
+    ] },
+    { "link": "http://127.0.0.1:4173/films/file/film.webm", "cases": [
+      { "address": "http://127.0.0.1:4173/films/file/en.vtt", "allowed": true, "why": "a subtitle beside the file" },
+      { "address": "http://localhost:4173/films/file/en.vtt", "allowed": false, "why": "another name for the host is another origin" },
+      { "address": "http://127.0.0.1:4173/films/hls/master.m3u8", "allowed": false, "why": "another folder" }
+    ] }
+  ]
+}

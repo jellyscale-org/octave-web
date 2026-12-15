@@ -1,0 +1,163 @@
+{
+  "comp": {
+    "button": {
+      "$type": "color",
+      "primary": {
+        "$description": "Filled in the primary text color, its words in the dark on-primary color; never rose, which means here and now.",
+        "fill-rest": {
+          "$value": "{sys.color.text.primary}"
+        },
+        "text-rest": {
+          "$value": "{sys.color.text.on-primary}"
+        },
+        "fill-focus": {
+          "$value": "{sys.color.focus.fill}"
+        },
+        "text-focus": {
+          "$value": "{sys.color.text.on-focus}"
+        }
+      },
+      "secondary": {
+        "fill-rest": {
+          "$value": "{sys.color.surface.control}"
+        },
+        "text-rest": {
+          "$value": "{sys.color.text.primary}"
+        },
+        "border-rest": {
+          "$value": "{sys.color.line.strong}"
+        },
+        "fill-focus": {
+          "$value": "{sys.color.focus.fill}"
+        },
+        "text-focus": {
+          "$value": "{sys.color.text.on-focus}"
+        }
+      },
+      "quiet": {
+        "text-rest": {
+          "$value": "{sys.color.text.primary}",
+          "$description": "A quiet button is underlined text in the text color; rose is kept for here and now."
+        },
+        "fill-focus": {
+          "$value": "{sys.color.focus.fill}"
+        },
+        "text-focus": {
+          "$value": "{sys.color.text.on-focus}"
+        }
+      },
+      "disabled": {
+        "fill": {
+          "$value": "{sys.color.surface.control}"
+        },
+        "text": {
+          "$value": "{sys.color.text.disabled}"
+        }
+      }
+    },
+    "row": {
+      "$type": "color",
+      "fill-focus": {
+        "$value": "{sys.color.focus.fill}"
+      },
+      "text-focus": {
+        "$value": "{sys.color.text.on-focus}"
+      },
+      "fill-current": {
+        "$value": "{sys.color.surface.highlight}"
+      }
+    },
+    "card": {
+      "$type": "color",
+      "placeholder": {
+        "$value": "{sys.color.surface.placeholder}"
+      },
+      "waiting": {
+        "$value": "{sys.color.surface.waiting}"
+      },
+      "ring": {
+        "$value": "{sys.color.focus.ring}"
+      },
+      "caption-fill-focus": {
+        "$value": "{sys.color.ground}"
+      },
+      "caption-text-focus": {
+        "$value": "{sys.color.text.primary}"
+      },
+      "$description": "A focused card keeps its words as they are: only the ring around its picture marks focus."
+    },
+    "tab": {
+      "$type": "color",
+      "indicator": {
+        "$value": "{sys.color.accent.mark}"
+      },
+      "text-rest": {
+        "$value": "{sys.color.text.secondary}"
+      },
+      "text-selected": {
+        "$value": "{sys.color.text.primary}"
+      }
+    },
+    "field": {
+      "$type": "color",
+      "fill": {
+        "$value": "{sys.color.surface.control}"
+      },
+      "rule": {
+        "$value": "{sys.color.line.strong}"
+      },
+      "rule-error": {
+        "$value": "{sys.color.state.danger}"
+      },
+      "ring": {
+        "$value": "{sys.color.focus.ring}"
+      },
+      "placeholder": {
+        "$value": "{sys.color.text.secondary}"
+      }
+    },
+    "progress": {
+      "$type": "color",
+      "fill": {
+        "$value": "{sys.color.place.fill}"
+      },
+      "track": {
+        "$value": "{sys.color.place.track}"
+      }
+    },
+    "scrubber": {
+      "$type": "color",
+      "$description": "A hollow track that fills in: the played part is solid rose inside an outline, so shape, not a color difference, shows it.",
+      "outline": {
+        "$value": "{sys.color.player.text.secondary}"
+      },
+      "buffered": {
+        "$value": "{sys.color.player.track}"
+      },
+      "fill": {
+        "$value": "{sys.color.player.fill}"
+      },
+      "thumb": {
+        "$value": "{sys.color.player.text.primary}"
+      }
+    },
+    "sheet": {
+      "$type": "color",
+      "fill": {
+        "$value": "{sys.color.surface.raised}"
+      },
+      "scrim": {
+        "$value": "{sys.color.scrim}"
+      }
+    },
+    "toast": {
+      "$type": "color",
+      "fill": {
+        "$value": "{sys.color.surface.raised}"
+      },
+      "text": {
+        "$value": "{sys.color.text.primary}"
+      }
+    }
+  }
+}

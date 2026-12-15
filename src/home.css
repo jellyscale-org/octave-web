@@ -1,0 +1,35 @@
+/* Home on Shelves: the lead, then rows that scroll sideways. The page spans the window, so rows reach its edges; words keep the page's margin. */
+
+.main > .home {
+  margin-inline: 0;
+}
+
+/* ---------- Nothing to continue ---------- */
+
+.home__empty {
+  display: grid;
+  gap: var(--sys-space-s);
+  max-inline-size: 70ch;
+  margin-inline: var(--page-inset);
+  margin-block-end: var(--sys-space-xl);
+}
+
+.home__empty-title {
+  font-family: var(--sys-type-subheading-font-family);
+  font-size: var(--sys-type-subheading-font-size);
+  font-weight: var(--sys-type-subheading-font-weight);
+  line-height: var(--sys-type-subheading-line-height);
+}
+
+.home__empty-body {
+  color: var(--sys-color-text-secondary);
+}
+
+.home__retry {
+  justify-self: start;
+}
+
+/* A row's error sits where its cards would, at the page's margin. */
+.home__problem {
+  margin-inline: var(--page-inset);
+}

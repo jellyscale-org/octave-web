@@ -1,0 +1,728 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page, type Request } from "@playwright/test";
+import { untrusted } from "../src/data/untrusted.ts";
+import { clock } from "../src/player/time.ts";
+import { words } from "../src/words.ts";
+import { filmOpened, showTheBand } from "./ready.ts";
+import { emptyBrowser, fakeServerAddress } from "./servers.ts";
+import { seedSignIn } from "./signIn.ts";
+import { watchPolicy } from "./violations.ts";
+import { putTabAway, question } from "./who.ts";
+
+// A release build signed in to the local fake of jellyscale, which plays the contract's example film as it is to a
+// browser that says it plays VP9 and Opus in MP4.
+test.use({ storageState: emptyBrowser });
+
+const quietCoast = "5eb97db7-0e14-4f7e-a883-38f7173f875f";
+const quietCoastVersion = "7d2a4f10-5c3e-4b9a-8f61-0e2d3c4b5a69";
+const harbour = "0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4e11";
+const filmBack = words["action.backToTitle"]({ title: untrusted("The Quiet Coast") ?? "" });
+const showBack = words["action.backToTitle"]({ title: untrusted("The Harbour") ?? "" });
+const cannotPlayHere = words["reason.server.device-cannot-play.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" });
+const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+// The likely fix is the primary way forward; the other is secondary.
+const primary = /\bbutton--primary\b/;
+const secondary = /\bbutton--secondary\b/;
+
+// The player gives up on playback that makes no progress for this long, so a test waits no longer than that.
+const appPatienceMs = 15_000;
+
+interface PlayBody {
+  titleId: string;
+  versionId?: string;
+  startMs?: number;
+  device: { delivery: string[]; file: { choosesAudio: boolean; containers: string[] }; cannotPlay?: { versionId: string; trackId: null }[] };
+}
+
+const video = (page: Page) => page.locator("video");
+const currentTime = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.currentTime);
+
+function path(request: Request): string {
+  return new URL(request.url()).pathname;
+}
+
+function isPlay(request: Request): boolean {
+  return request.method() === "POST" && path(request) === "/api/v1/playbacks";
+}
+
+function isReport(request: Request, paused: boolean): boolean {
+  if (request.method() !== "POST" || !/^\/api\/v1\/playbacks\/[^/]+\/reports$/.test(path(request))) return false;
+  return (request.postDataJSON() as { paused?: boolean }).paused === paused;
+}
+
+async function expectReportsEvery(page: Page, paused: boolean, expectedMs: number) {
+  await page.waitForRequest((request) => isReport(request, paused));
+  const askedAt = Date.now();
+  await page.waitForRequest((request) => isReport(request, paused));
+  const gap = Date.now() - askedAt;
+  expect(gap).toBeGreaterThan(expectedMs - 1_000);
+  expect(gap).toBeLessThan(expectedMs + 3_000);
+}
+
+function playBodies(page: Page): PlayBody[] {
+  const bodies: PlayBody[] = [];
+  page.on("request", (request) => {
+    if (isPlay(request)) bodies.push(request.postDataJSON() as PlayBody);
+  });
+  return bodies;
+}
+
+async function cookie(page: Page, name: string, value: string) {
+  await page.context().addCookies([{ name, value, url: fakeServerAddress }]);
+}
+
+async function openSignedIn(page: Page, address: string) {
+  const seed = await seedSignIn(page, page.request);
+  await page.goto(address);
+  return seed;
+}
+
+// Where the browser will not start a film with sound, the player waits on Play.
+async function startPlaying(page: Page) {
+  const play = page.getByRole("button", { name: words["action.play"](), exact: true });
+  await filmOpened(page);
+  await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState), { timeout: appPatienceMs }).toBeGreaterThan(0);
+  if (await video(page).evaluate((element: HTMLVideoElement) => element.paused)) await play.click();
+  await expect.poll(() => currentTime(page), { timeout: appPatienceMs }).toBeGreaterThan(0.5);
+}
+
+test("a server film plays as it is from its page, reports while playing and paused, and ends when the viewer leaves", async ({ page }) => {
+  const violations = await watchPolicy(page);
+  const media: Request[] = [];
+  page.on("request", (request) => {
+    if (path(request).startsWith("/api/stream/")) media.push(request);
+  });
+  // Play asks for 4 s reports in both states; the silence limit is much longer.
+  await cookie(page, "fake-report-every", "4000");
+  await cookie(page, "fake-silence", "60000");
+  await openSignedIn(page, `${fakeServerAddress}#/title/${quietCoast}`);
+
+  const asked = page.waitForRequest(isPlay);
+  await page.getByRole("button", { name: /^The Quiet Coast, Play, Ends at \d/ }).click();
+  const body = (await asked).postDataJSON() as PlayBody;
+  expect(body.titleId).toBe(quietCoast);
+  expect(body.versionId).toBeUndefined();
+  expect(body.startMs).toBeUndefined();
+  // Chromium and Firefox both play converted streams through Media Source Extensions.
+  expect(body.device.delivery).toEqual(["file", "hls"]);
+  expect(body.device.file.choosesAudio).toBe(false);
+  expect(body.device.file.containers).toContain("mp4");
+  // Chromium and Firefox both play WebM.
+  expect(body.device.file.containers).toContain("webm");
+
+  await startPlaying(page);
+  await showTheBand(page);
+  await expect(page.getByRole("heading", { level: 1, name: "The Quiet Coast" })).toBeVisible();
+  await expectReportsEvery(page, false, 4_000);
+
+  const pausedReport = page.waitForRequest((request) => isReport(request, true));
+  await showTheBand(page);
+  await page.getByRole("button", { name: words["action.pause"](), exact: true }).click();
+  await pausedReport;
+  await expectReportsEvery(page, true, 4_000);
+
+  // The link never reaches the address bar, and carries nothing of the account.
+  expect(page.url()).not.toContain("/api/stream/");
+  expect(media.length).toBeGreaterThan(0);
+  for (const request of media) expect(request.headers()["jellyscale-page-key"]).toBeUndefined();
+
+  const ended = page.waitForRequest((request) => request.method() === "DELETE" && path(request).startsWith("/api/v1/playbacks/"));
+  await page.getByRole("link", { name: filmBack }).click();
+  await ended;
+  await expect(page.getByRole("heading", { level: 1, name: "The Quiet Coast" })).toBeVisible();
+  expect(await violations()).toEqual([]);
+});
+
+test("the first playing report goes as the picture moves, once the O has opened onto the held first frame", async ({ page }) => {
+  await cookie(page, "fake-report-every", "4000");
+  await cookie(page, "fake-silence", "60000");
+  // When the film is first played, as the page's own clock says.
+  await page.addInitScript(() => {
+    document.addEventListener("play", () => Object.assign(window, { playedAt: (window as { playedAt?: number }).playedAt ?? Date.now() }), true);
+  });
+  const reports: { at: number; paused: boolean; positionMs: number }[] = [];
+  page.on("request", (request) => {
+    if (!isReport(request, false) && !isReport(request, true)) return;
+    reports.push({ at: Date.now(), ...(request.postDataJSON() as { paused: boolean; positionMs: number }) });
+  });
+  await openSignedIn(page, `${fakeServerAddress}#/title/${quietCoast}`);
+  await page.getByRole("button", { name: /^The Quiet Coast, Play, Ends at \d/ }).click();
+  await startPlaying(page);
+
+  await expect.poll(() => reports.some((report) => !report.paused)).toBe(true);
+  const playedAt = await page.evaluate(() => (window as { playedAt?: number }).playedAt ?? 0);
+  const playing = reports.filter((report) => !report.paused);
+  // Nothing says the film plays before it moves, and the first report that does goes at once, from its start.
+  for (const report of playing) expect(report.at).toBeGreaterThanOrEqual(playedAt);
+  expect((playing[0]?.at ?? 0) - playedAt).toBeLessThan(1_500);
+  expect(playing[0]?.positionMs ?? Infinity).toBeLessThan(1_000);
+});
+
+// The player knows nothing of why, so it says so. Try again is the primary, with focus, and asks again from the place
+// the first Play started at, with only the O showing while it does.
+test("a start whose first frame never comes says it isn't starting, ends its playback, reports no more, and Try again asks from the same place", async ({ page }) => {
+  test.setTimeout(60_000);
+  await cookie(page, "fake-report-every", "1000");
+  await cookie(page, "fake-silence", "60000");
+  await page.route("**/api/stream/**", () => undefined);
+  // The server's calls for this playback in the order the page made them.
+  const calls: string[] = [];
+  page.on("request", (request) => {
+    if (isReport(request, true) || isReport(request, false)) calls.push("report");
+    if (request.method() === "DELETE" && path(request).startsWith("/api/v1/playbacks/")) calls.push("end");
+  });
+  const bodies = playBodies(page);
+  const answered = page.waitForResponse((response) => isPlay(response.request()));
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  const { startMs } = (await (await answered).json()) as { startMs: number };
+  const alert = page.getByRole("alert");
+  await expect(alert.getByRole("heading")).toHaveText(
+    words["reason.octave.not-starting.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" }),
+    { timeout: appPatienceMs + 10_000 },
+  );
+  await expect(alert).toContainText(words["player.cause.unknown"]());
+  const tryAgain = page.getByRole("button", { name: words["action.tryAgain"]() });
+  await expect(tryAgain).toBeFocused();
+  await expect(tryAgain).toHaveClass(primary);
+  await expect(page.getByRole("link", { name: filmBack })).toHaveClass(secondary);
+  const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+  expect(results.violations.filter((violation) => ["serious", "critical"].includes(violation.impact ?? ""))).toEqual([]);
+  await expect.poll(() => calls.includes("end")).toBe(true);
+  await page.waitForTimeout(3_000);
+  expect(calls.slice(calls.indexOf("end") + 1)).toEqual([]);
+
+  await tryAgain.click();
+  await expect.poll(() => bodies.length).toBe(2);
+  expect(bodies[1]?.startMs).toBe(startMs);
+  await expect(page.locator(".loader")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: words["player.loading"]() })).toHaveCount(1);
+  await expect(alert).toHaveCount(0);
+});
+
+test("a version chosen on the page is the one asked for", async ({ page }) => {
+  await openSignedIn(page, `${fakeServerAddress}#/title/film-rooms`);
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Version 4K" }).click();
+  await page.getByRole("menuitemradio", { name: "1080p" }).click();
+  const asked = page.waitForRequest(isPlay);
+  await page.getByRole("button", { name: /^12 Rooms, Play(,|$)/ }).click();
+  expect(((await asked).postDataJSON() as PlayBody).versionId).toBe("rooms-1080");
+  await startPlaying(page);
+});
+
+test("a version chosen in a show's More is the one its episode plays", async ({ page }) => {
+  // Each of the fake's episodes has one ready version: a second, smaller one stands in for a server that has two.
+  const episode = "9a1c2e4f-6b7d-4c88-9d3e-2f4a6b8c0d12";
+  await page.route(`**/api/v1/titles/${episode}`, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const [version] = body.versions;
+    const smaller = { ...version, id: `${version.id}-small`, picture: { ...version.picture, width: 1280, height: 720 } };
+    await route.fulfill({ status: 200, json: { ...body, versions: [version, smaller] } });
+  });
+  await openSignedIn(page, `${fakeServerAddress}#/title/${harbour}`);
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Version 1080p" }).click();
+  await page.getByRole("menuitemradio", { name: "720p" }).click();
+  const asked = page.waitForRequest(isPlay);
+  await page.getByRole("button", { name: /^The Harbour, Play episode 1/ }).click();
+  expect(((await asked).postDataJSON() as PlayBody).versionId).toBe(`${episode}-version-small`);
+  // The server knows no such version, so the player says so: the page settles before it goes.
+  await expect(page.getByRole("heading", { level: 1, name: /couldn’t do that/ })).toBeVisible();
+});
+
+test("after the server ends a playback, the film plays again from where the viewer was without a word", async ({ page }) => {
+  // Reports every second, so the end is found at once.
+  await cookie(page, "fake-report-every", "1000");
+  const bodies = playBodies(page);
+  const seed = await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(2);
+
+  const again = page.waitForRequest(isPlay);
+  await page.request.post(`${fakeServerAddress}fake/end-playbacks?session=${seed.session}`);
+  const body = (await again).postDataJSON() as PlayBody;
+  expect(body.startMs).toBeGreaterThanOrEqual(2000);
+  expect(body.versionId).toBe(quietCoastVersion);
+  expect(bodies).toHaveLength(2);
+
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect.poll(() => currentTime(page)).toBeGreaterThan((body.startMs ?? 0) / 1000);
+});
+
+const isPaused = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.paused);
+
+async function chooseTheOnePerson(page: Page) {
+  await expect(question(page)).toBeVisible();
+  await page.getByRole("list", { name: "Who’s watching?" }).getByRole("button").first().click();
+}
+
+test("putting the tab away pauses a server film; the same person chosen again finds it paused at that place", async ({ page }) => {
+  // A report a second, so the place the player holds itself is one it has said again just before the tab goes away.
+  await cookie(page, "fake-report-every", "1000");
+  await seedSignIn(page, page.request, { goStraight: false });
+  await page.goto(fakeServerAddress);
+  await chooseTheOnePerson(page);
+  await page.goto(`${fakeServerAddress}#/watch/${quietCoast}`);
+  // The place the player reports, not the element's clock: a pause keeps the frame it stopped on, which can be a
+  // frame behind the clock the test reads, so the test waits for the player's own word that it is past a second.
+  const reported = page.waitForRequest((request) => isReport(request, false) && (request.postDataJSON() as { positionMs: number }).positionMs > 1_000);
+  await startPlaying(page);
+  await reported;
+
+  const pausedReport = page.waitForRequest((request) => isReport(request, true));
+  const ended = page.waitForRequest((request) => request.method() === "DELETE" && path(request).startsWith("/api/v1/playbacks/"));
+  const away = await putTabAway(page);
+  expect(away).toMatchObject({ videos: 0, paused: true });
+  // The page is cleared at once, so where it paused is what the pause reported.
+  const pausedAt = ((await pausedReport).postDataJSON() as { positionMs: number }).positionMs / 1000;
+  expect(pausedAt).toBeGreaterThanOrEqual(1);
+  await ended;
+
+  const again = page.waitForRequest(isPlay);
+  await chooseTheOnePerson(page);
+  await again;
+  await expect.poll(async () => Math.abs((await currentTime(page)) - pausedAt)).toBeLessThan(1);
+  expect(await isPaused(page)).toBe(true);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a browser that goes straight keeps playing a server film while the tab is hidden", async ({ page }) => {
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+  const away = await putTabAway(page);
+  expect(away).toMatchObject({ videos: 1, paused: false });
+  const time = away.time ?? 0;
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(time + 0.5);
+  expect(await isPaused(page)).toBe(false);
+});
+
+test("a browser that goes straight keeps reporting at Play's interval while the tab is hidden", async ({ page }) => {
+  const reportTimes: number[] = [];
+  page.on("request", (request) => {
+    if (isReport(request, false)) reportTimes.push(Date.now());
+  });
+  // Play asks for 4 s reports, not the default 10 s; the hidden state must follow the same answer.
+  await cookie(page, "fake-report-every", "4000");
+  await cookie(page, "fake-silence", "60000");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+
+  // Playwright does not throttle timers in hidden tabs, so this checks the code path, not browser throttling.
+  reportTimes.length = 0;
+  const away = await putTabAway(page);
+  expect(away).toMatchObject({ videos: 1, paused: false });
+  await expect.poll(() => reportTimes.length, { timeout: 20_000 }).toBeGreaterThanOrEqual(3);
+  const gaps = reportTimes.slice(1).map((at, index) => at - (reportTimes[index] ?? 0));
+  expect(gaps.every((gap) => gap >= 3_000 && gap <= 7_000)).toBe(true);
+});
+
+// A hidden tab's timers may run only once a minute, so the report does not wait for them.
+test("a browser that goes straight reports a paused server film at once as the tab hides and again as it comes back", async ({ page }) => {
+  await cookie(page, "fake-report-every", "30000");
+  await cookie(page, "fake-silence", "120000");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+  const pausedReport = page.waitForRequest((request) => isReport(request, true));
+  await video(page).evaluate((element: HTMLVideoElement) => element.pause());
+  await pausedReport;
+
+  const hiding = page.waitForRequest((request) => isReport(request, true), { timeout: 2_000 });
+  const away = await putTabAway(page);
+  expect(away).toMatchObject({ videos: 1, paused: true });
+  await hiding;
+
+  const back = page.waitForRequest((request) => isReport(request, true), { timeout: 2_000 });
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await back;
+});
+
+// A hidden page can't keep Play's cadence, so the server may end the playback for the silence; coming back recovers it.
+test("a paused server film whose playback the server ended while the tab was hidden plays again from the same place on return, without a word", async ({ page }) => {
+  await cookie(page, "fake-report-every", "30000");
+  await cookie(page, "fake-silence", "120000");
+  const bodies = playBodies(page);
+  const seed = await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(2);
+  const pausedReport = page.waitForRequest((request) => isReport(request, true));
+  await video(page).evaluate((element: HTMLVideoElement) => element.pause());
+  const pausedAt = ((await pausedReport).postDataJSON() as { positionMs: number }).positionMs;
+
+  await putTabAway(page);
+  await page.request.post(`${fakeServerAddress}fake/end-playbacks?session=${seed.session}`);
+  const again = page.waitForRequest(isPlay);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  const body = (await again).postDataJSON() as PlayBody;
+  expect(Math.abs((body.startMs ?? 0) - pausedAt)).toBeLessThan(1_000);
+  expect(bodies).toHaveLength(2);
+
+  await expect.poll(async () => Math.abs((await currentTime(page)) * 1000 - pausedAt)).toBeLessThan(1_000);
+  expect(await isPaused(page)).toBe(true);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a browser that goes straight keeps a server film's place when the page is left, and the page drawn again waits there", async ({ page }) => {
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(1);
+
+  const ended = page.waitForRequest((request) => request.method() === "DELETE" && path(request).startsWith("/api/v1/playbacks/"));
+  const leftAt = await page.evaluate(() => {
+    const time = document.querySelector("video")?.currentTime ?? 0;
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    return time;
+  });
+  await ended;
+
+  const again = page.waitForRequest(isPlay);
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await again;
+  await expect.poll(async () => Math.abs((await currentTime(page)) - leftAt)).toBeLessThan(1);
+  expect(await isPaused(page)).toBe(true);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+// Red or blue: the late film is red until 12 s on its own clock, then blue.
+const colorShown = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = 8;
+  canvas.height = 8;
+  const context = canvas.getContext("2d");
+  context?.drawImage(element, 0, 0, 8, 8);
+  const [red = 0, , blue = 0] = context?.getImageData(4, 4, 1, 1).data ?? [];
+  if (red > 128 && blue < 128) return "red";
+  if (blue > 128 && red < 128) return "blue";
+  return "other";
+});
+
+const reportedAt = (request: Request) => (request.postDataJSON() as { positionMs: number }).positionMs;
+
+// A click on the timeline at a place in the film, as a viewer makes it.
+async function clickTimeline(page: Page, seconds: number, lengthSeconds: number) {
+  const box = await page.getByRole("slider", { name: words["player.timeline"]() }).boundingBox();
+  if (!box) throw new Error("The timeline has no box");
+  await page.mouse.click(box.x + (box.width * seconds) / lengthSeconds, box.y + box.height / 2);
+}
+
+test("a film whose own clock starts at 2 s runs for Play's length, and its timeline, picture and reports agree", async ({ page }) => {
+  await cookie(page, "fake-film", "late");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+  await video(page).evaluate((element: HTMLVideoElement) => element.pause());
+
+  // The browser says 32 s for this film; Play says 30.
+  const timeline = page.getByRole("slider", { name: words["player.timeline"]() });
+  await expect(timeline).toHaveAttribute("max", "30");
+
+  // 11 s into the film is 13 s on its own clock: blue.
+  const later = page.waitForRequest((request) => isReport(request, true) && reportedAt(request) > 12_000);
+  await clickTimeline(page, 11, 30);
+  const laterAt = reportedAt(await later);
+  expect(Math.abs(laterAt - 13_000)).toBeLessThan(700);
+  const shownAt = Number(await timeline.inputValue());
+  expect(Math.abs(laterAt - 2_000 - shownAt * 1000)).toBeLessThan(50);
+  await expect.poll(() => colorShown(page)).toBe("blue");
+  await expect(page.getByText(words["player.remaining"]({ time: clock(30 - shownAt) }))).toBeVisible();
+
+  // 9 s into the film is 11 s on its own clock: red.
+  const earlier = page.waitForRequest((request) => isReport(request, true) && reportedAt(request) < 12_000);
+  await clickTimeline(page, 9, 30);
+  expect(Math.abs(reportedAt(await earlier) - 11_000)).toBeLessThan(700);
+  await expect.poll(() => colorShown(page)).toBe("red");
+});
+
+test("a film Play gives no length runs for as long as the browser says", async ({ page }) => {
+  await cookie(page, "fake-length", "0");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+  const length = await video(page).evaluate((element: HTMLVideoElement) => element.duration);
+  expect(length).toBeGreaterThan(29);
+  await showTheBand(page);
+  await expect(page.getByRole("slider", { name: words["player.timeline"]() })).toHaveAttribute("max", String(length));
+});
+
+// The browser's media error comes long before any bound. With the device offline it is a lost connection, never the
+// device's fault.
+test("a film whose file can't be fetched with the device offline says the connection was lost, never that this device couldn't play it", async ({ page }) => {
+  await page.route(/\/api\/stream\/.+\/film\.mp4$/, async (route) => {
+    await page.context().setOffline(true);
+    await route.abort("internetdisconnected");
+  });
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  const alert = page.getByRole("alert");
+  await expect(alert.getByRole("heading")).toHaveText(words["reason.octave.lost-connection.title"]({ address: new URL(fakeServerAddress).host }));
+  await expect(alert).toContainText(words["reason.octave.lost-connection.body"]());
+  await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
+  expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
+});
+
+test("a film the browser fails on is named in cannotPlay, and the refusal that follows says this device can't play it", async ({ page }) => {
+  await cookie(page, "fake-film", "broken");
+  const bodies = playBodies(page);
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText(cannotPlayHere);
+  await expect(alert).toContainText(words["reason.server.device-cannot-play.body"]());
+  await expect(page.getByRole("link", { name: filmBack })).toBeFocused();
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeVisible();
+  expect(bodies).toHaveLength(2);
+  expect(bodies[0]?.device.cannotPlay).toEqual([]);
+  expect(bodies[1]?.device.cannotPlay).toEqual([{ versionId: quietCoastVersion, trackId: null }]);
+});
+
+test("only a refusal saying this device can't play the title names the device; any other keeps its reason's words", async ({ page }) => {
+  const general = words["reason.octave.unknown-reason.title"]({ serverNamed: "other", serverName: "" });
+  const tryAgain = page.getByRole("button", { name: words["action.tryAgain"]() });
+  const back = page.getByRole("link", { name: filmBack });
+
+  // Lasting: this device can't play it, so the way back is the primary and has focus, with Try again beside it.
+  await cookie(page, "fake-play", "device-cannot-play");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText(cannotPlayHere);
+  await expect(back).toBeFocused();
+  await expect(back).toHaveClass(primary);
+  await expect(tryAgain).toHaveClass(secondary);
+
+  // A title whose name can't be read is named by its kind.
+  await openSignedIn(page, `${fakeServerAddress}#/watch/film-nameless`);
+  await expect(alert).toContainText(words["reason.server.device-cannot-play.title"]({ kind: "film", titleNamed: "other", title: "" }));
+
+  // A kind of film the server can't play yet is no fault of this device: the general words, then Back alone.
+  await cookie(page, "fake-play", "cannot-play-yet");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await expect(alert).toContainText(general);
+  await expect(alert).toContainText(words["reason.server.nothing-to-play.body"]({ kind: "other" }));
+  await expect(alert).not.toContainText(words["reason.server.device-cannot-play.body"]());
+  await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
+  await expect(tryAgain).toHaveCount(0);
+  await expect(back).toBeFocused();
+  await expect(back).toHaveClass(primary);
+
+  // A film not ready yet says so in the general words; trying again is the likely fix, so it is the primary.
+  await cookie(page, "fake-play", "not-ready");
+  await page.reload();
+  await expect(alert).toContainText(general);
+  await expect(alert).not.toContainText(words["reason.server.device-cannot-play.body"]());
+  await expect(tryAgain).toBeFocused();
+  await expect(tryAgain).toHaveClass(primary);
+  await expect(back).toHaveClass(secondary);
+
+  // Something that failed on the server passes too: Try again is the primary, Back the secondary.
+  await cookie(page, "fake-play", "failed");
+  await page.reload();
+  await expect(alert).toContainText(words["reason.server.failed.title"]({ serverNamed: "other", serverName: "" }));
+  await expect(tryAgain).toBeFocused();
+  await expect(tryAgain).toHaveClass(primary);
+  await expect(back).toHaveClass(secondary);
+});
+
+test("an episode that can't play is named by its own name under its show and place, and leads back to the show", async ({ page }) => {
+  await cookie(page, "fake-play", "device-cannot-play");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/harbour-1-2`);
+  const alert = page.getByRole("alert");
+  const place = words["format.factPair"]({ first: untrusted("The Harbour") ?? "", rest: words["format.seasonEpisode"]({ season: 1, episode: 2 }) });
+  await expect(alert).toContainText(place);
+  await expect(page.getByRole("heading", { level: 1, name: words["reason.server.device-cannot-play.title"]({ kind: "episode", titleNamed: "yes", title: untrusted("Low Tide") ?? "" }) })).toBeVisible();
+  await expect(page.getByRole("link", { name: showBack })).toBeFocused();
+
+  // An episode with no name of its own goes by its number.
+  await openSignedIn(page, `${fakeServerAddress}#/watch/nameless-episode`);
+  await expect(page.getByRole("heading", { level: 1, name: words["reason.server.device-cannot-play.title"]({ kind: "episode", titleNamed: "yes", title: words["format.episodeUntitled"]({ episode: 1 }) }) })).toBeVisible();
+});
+
+test("a Play refused because the sign-in ended says so, with Sign in as the way forward and no Try again", async ({ page }) => {
+  await cookie(page, "fake-play", "sign-in-ended");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText(words["reason.server.sign-in-ended.title"]());
+  await expect(alert).not.toContainText(words["reason.server.failed.body"]({ serverNamed: "other", serverName: "", repeated: "no" }));
+  const signIn = page.getByRole("button", { name: words["action.signIn"]() });
+  await expect(signIn).toBeFocused();
+  await expect(signIn).toHaveClass(primary);
+  await expect(page.getByRole("link", { name: filmBack })).toHaveClass(secondary);
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toHaveCount(0);
+});
+
+test("can't play works with the keyboard alone at 320 wide, with no serious accessibility finding", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await cookie(page, "fake-play", "device-cannot-play");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await expect(page.getByRole("heading", { level: 1, name: cannotPlayHere })).toBeVisible();
+  const tryAgain = page.getByRole("button", { name: words["action.tryAgain"]() });
+  const back = page.getByRole("link", { name: filmBack });
+  await expect(back).toBeFocused();
+  await expect(tryAgain).toBeInViewport();
+  const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+  expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+  // The screen scrolls by itself, never sideways, even with the way back's long name.
+  const screen = page.locator(".player__cant-play");
+  expect(await screen.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+
+  // Shift+Tab reaches Try again, which asks again from the keyboard; the same answer puts focus back on the way back.
+  await page.keyboard.press("Shift+Tab");
+  await expect(tryAgain).toBeFocused();
+  const asked = page.waitForRequest(isPlay);
+  await page.keyboard.press("Enter");
+  await asked;
+  await expect(back).toBeFocused();
+
+  // The way back leaves for the title.
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`#/title/${quietCoast}$`));
+});
+
+test("a refused Play says its reason with its action, and an unknown action becomes retry with the reason's words", async ({ page }) => {
+  await cookie(page, "fake-play", "not-ready");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  const alert = page.getByRole("alert");
+  await expect(alert).toBeVisible();
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
+  await expect(video(page)).toHaveCount(0);
+
+  await cookie(page, "fake-play", "unknown-action");
+  await page.getByRole("button", { name: words["action.tryAgain"]() }).click();
+  // A known reason with an action the app doesn't know becomes retry, with the reason's own words.
+  await expect(alert).toContainText(words["reason.server.failed.title"]({ serverNamed: "other", serverName: "" }));
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
+});
+
+test("the return link after a failed Play names the show, or a destination when the server's name is unreadable", async ({ page }) => {
+  await cookie(page, "fake-play", "not-ready");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/harbour-1-2`);
+  await expect(page.getByRole("link", { name: showBack })).toBeVisible();
+
+  await openSignedIn(page, `${fakeServerAddress}#/watch/film-nameless`);
+  await expect(page.getByRole("link", { name: words["action.backToDetails"]() })).toBeVisible();
+
+  await openSignedIn(page, `${fakeServerAddress}#/watch/nameless-episode`);
+  await expect(page.getByRole("link", { name: words["action.backToShow"]() })).toBeVisible();
+});
+
+test("a refused Play with a reason the app doesn't know and a known action gets the general words", async ({ page }) => {
+  await cookie(page, "fake-play", "unknown-reason");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText(words["reason.octave.unknown-reason.title"]({ serverNamed: "other", serverName: "" }));
+  // The only button is Back, so the body says to choose something else rather than to try again.
+  await expect(alert).toContainText(words["reason.server.nothing-to-play.body"]({ kind: "other" }));
+  await expect(alert).not.toContainText(words["reason.server.failed.body"]({ serverNamed: "other", serverName: "", repeated: "no" }));
+  await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: filmBack })).toBeFocused();
+  await expect(video(page)).toHaveCount(0);
+});
+
+test("a refused Play with a reason and an action the app doesn't know gets the general words as retry", async ({ page }) => {
+  await cookie(page, "fake-play", "unknown-both");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText(words["reason.octave.unknown-reason.title"]({ serverNamed: "other", serverName: "" }));
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
+  await expect(video(page)).toHaveCount(0);
+});
+
+test("a refused Play carrying a field the app doesn't read says its reason as usual", async ({ page }) => {
+  await cookie(page, "fake-play", "extra-field");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText(words["reason.server.failed.title"]({ serverNamed: "other", serverName: "" }));
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
+  await expect(video(page)).toHaveCount(0);
+});
+
+test("a show's Play plays its episode, named on the band under the show", async ({ page }) => {
+  await openSignedIn(page, `${fakeServerAddress}#/title/${harbour}`);
+  const asked = page.waitForRequest(isPlay);
+  await page.locator("[data-focus-key='title/primary']").click();
+  const body = (await asked).postDataJSON() as PlayBody;
+  expect(body.titleId).not.toBe(harbour);
+  await startPlaying(page);
+  await showTheBand(page);
+  await expect(page.getByRole("heading", { level: 1, name: "The Harbour" })).toBeVisible();
+  await expect(page.getByRole("link", { name: showBack })).toBeVisible();
+});
+
+test.describe("choosing an episode in a narrow window", () => {
+  test.use({ viewport: { width: 599, height: 800 } });
+
+  test("a row plays its own episode, from the start the first time and from the viewer's place once part-watched, and Back returns to it", async ({ page }) => {
+    await openSignedIn(page, `${fakeServerAddress}#/title/${harbour}`);
+    const lowTide = page.getByRole("link", { name: /Low Tide/ });
+    const firstPlay = page.waitForResponse((response) => isPlay(response.request()));
+    await lowTide.click();
+    const first = await firstPlay;
+    expect((first.request().postDataJSON() as PlayBody).titleId).toBe("harbour-1-2");
+    // No start is asked, so the server picks: an episode never watched starts at its beginning.
+    expect((first.request().postDataJSON() as PlayBody).startMs).toBeUndefined();
+    expect(((await first.json()) as { startMs: number }).startMs).toBe(0);
+    await startPlaying(page);
+    await showTheBand(page);
+    await expect(page.getByText("Season 1, episode 2: ⁨Low Tide⁩")).toBeVisible();
+    const pausedReport = page.waitForRequest((request) => isReport(request, true));
+    await page.getByRole("button", { name: words["action.pause"](), exact: true }).click();
+    const place = ((await pausedReport).postDataJSON() as { positionMs: number }).positionMs;
+    expect(place).toBeGreaterThan(0);
+    const ended = page.waitForRequest((request) => request.method() === "DELETE" && path(request).startsWith("/api/v1/playbacks/"));
+    await page.goBack();
+    await ended;
+    await expect(lowTide).toBeFocused();
+
+    // Chosen again, it carries on from the viewer's place, never over from the start.
+    const againPlay = page.waitForResponse((response) => isPlay(response.request()));
+    await lowTide.click();
+    const again = await againPlay;
+    expect((again.request().postDataJSON() as PlayBody).startMs).toBeUndefined();
+    expect(((await again.json()) as { startMs: number }).startMs).toBeGreaterThanOrEqual(place);
+  });
+
+  test("an episode not ready is no link, and the keyboard passes over it to play the next", async ({ page }) => {
+    await openSignedIn(page, `${fakeServerAddress}#/title/${harbour}`);
+    await expect(page.locator(".episode-row").filter({ hasText: "Unfinished" }).getByRole("link")).toHaveCount(0);
+    await page.getByRole("link", { name: /^Episode 1, / }).focus();
+    for (const name of [/Low Tide/, /The Long Night/, /Episodes 6 and 7/, /Pilot/]) {
+      await page.keyboard.press("ArrowDown");
+      await expect(page.getByRole("link", { name })).toBeFocused();
+    }
+    const asked = page.waitForRequest(isPlay);
+    await page.keyboard.press("Enter");
+    const body = (await asked).postDataJSON() as PlayBody;
+    expect(body.titleId).toBe("harbour-pilot");
+    expect(body.startMs).toBeUndefined();
+  });
+
+  test("an episode of another season goes back to that season", async ({ page }) => {
+    await openSignedIn(page, `${fakeServerAddress}#/title/${harbour}`);
+    await page.getByRole("tab", { name: "⁨The Last Winter⁩" }).click();
+    await page.getByRole("link", { name: /First Frost/ }).click();
+    await startPlaying(page);
+    await page.getByRole("link", { name: showBack }).click();
+    await expect(page).toHaveURL(new RegExp(`#/title/${harbour}/season/2$`));
+    await expect(page.getByRole("tab", { name: "⁨The Last Winter⁩" })).toHaveAttribute("aria-selected", "true");
+  });
+});
+
+test.describe("choosing an episode in a wide window", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("an episode row plays its own episode, and a middle click opens it as a link", async ({ page, context }) => {
+    await openSignedIn(page, `${fakeServerAddress}#/title/${harbour}`);
+    const longNight = page.getByRole("link", { name: /The Long Night/ });
+    await expect(longNight).toHaveAttribute("href", /#\/watch\/harbour-1-4$/);
+    const opened = context.waitForEvent("page");
+    await longNight.click({ button: "middle" });
+    await (await opened).close();
+    await expect(page).toHaveURL(new RegExp(`#/title/${harbour}$`));
+
+    const asked = page.waitForRequest(isPlay);
+    await longNight.click();
+    const body = (await asked).postDataJSON() as PlayBody;
+    expect(body.titleId).toBe("harbour-1-4");
+    expect(body.startMs).toBeUndefined();
+    await page.goBack();
+    await expect(longNight).toBeFocused();
+  });
+});

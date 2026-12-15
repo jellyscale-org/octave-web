@@ -1,0 +1,30 @@
+{
+  "cards": [
+    { "name": "The Polyquorum", "expected": "P" },
+    { "name": "a Quiet Coast", "expected": "Q" },
+    { "name": "AN  Orchard", "expected": "O" },
+    { "name": "The\tHarbour", "expected": "H", "why": "tab after the article; not confirmed against the server" },
+    { "name": "The Harbour", "expected": "H", "why": "no-break space after the article; not confirmed against the server" },
+    { "name": "the lowly ones", "expected": "l" },
+    { "name": "The Émile Tapes", "expected": "É" },
+    { "name": "The Émile Tapes", "expected": "E", "why": "decomposed accent: no normalization, the first code point is the base letter" },
+    { "name": "The 12 Rooms", "expected": "1" },
+    { "name": "A 東京の夜", "expected": "東" },
+    { "name": "The 𠮷野家", "expected": "𠮷", "why": "astral character: the whole code point, never half a UTF-16 pair" },
+    { "name": "🎬 Reel", "expected": "🎬", "why": "astral character: the whole code point, never half a UTF-16 pair" },
+    { "name": "The \"Night\" Ferry", "expected": "\"" },
+    { "name": "The A Team", "expected": "A" },
+    { "name": "The", "expected": "T" },
+    { "name": "an", "expected": "a" },
+    { "name": "A ", "expected": "A", "why": "only an article with a space after it; not confirmed against the server" },
+    { "name": "", "expected": "" },
+    { "name": "Theodora", "expected": "T" },
+    { "name": "Anchor", "expected": "A" },
+    { "name": "A.I. Rising", "expected": "A" },
+    { "name": "The-End", "expected": "T" },
+    { "name": "Émile", "expected": "É" },
+    { "name": "12 Rooms", "expected": "1" },
+    { "name": "東京の夜", "expected": "東" },
+    { "name": "Under the Ice", "expected": "U" }
+  ]
+}

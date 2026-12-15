@@ -1,0 +1,183 @@
+/* Modal sheets on narrow windows: Filter and sort, and Sort by. */
+
+.sheet-dialog {
+  max-inline-size: 100vw;
+  max-block-size: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--sys-color-text-primary);
+}
+
+/* Over a 50% black scrim, with the page underneath held still. */
+.sheet-dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+:root:has(.sheet-dialog[open]) {
+  overflow: hidden;
+}
+
+.sheet-dialog__body {
+  display: flex;
+  flex-direction: column;
+  max-block-size: 100dvh;
+  /* Its words and buttons stay inside a phone's own insets. */
+  padding: calc(var(--sys-space-l) + env(safe-area-inset-top, 0px)) max(var(--sys-space-inset-x), env(safe-area-inset-right, 0px)) calc(var(--sys-space-l) + env(safe-area-inset-bottom, 0px)) max(var(--sys-space-inset-x), env(safe-area-inset-left, 0px));
+  background: var(--comp-sheet-fill);
+}
+
+/* Filters fills the window; its list scrolls and its buttons stay in view. */
+.sheet-dialog--full {
+  inline-size: 100vw;
+  block-size: 100dvh;
+}
+
+.sheet-dialog--full .sheet-dialog__body {
+  block-size: 100%;
+}
+
+/* Sort by rises from the foot of the window. */
+.sheet-dialog--bottom {
+  inline-size: 100vw;
+  margin-block-start: auto;
+}
+
+/* A window too short for every row scrolls the sheet itself. */
+.sheet-dialog--bottom .sheet-dialog__body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sys-space-s) max(var(--sys-space-m), env(safe-area-inset-right, 0px)) calc(var(--sys-space-xl) + env(safe-area-inset-bottom, 0px)) max(var(--sys-space-m), env(safe-area-inset-left, 0px));
+  border-start-start-radius: var(--ref-radius-sheet);
+  border-start-end-radius: var(--ref-radius-sheet);
+}
+
+.filter-sheet__list {
+  display: grid;
+  flex: 1 1 auto;
+  align-content: start;
+  gap: var(--sys-space-l);
+  min-block-size: 0;
+  overflow-y: auto;
+}
+
+.filter-sheet__ticks {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.filter-sheet__menu {
+  padding-block: var(--sys-space-s);
+}
+
+.filter-sheet__menu .chip {
+  min-block-size: calc(var(--sys-size-target-min) * 2);
+}
+
+.filter-sheet__group {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.filter-sheet__legend {
+  margin-block-end: var(--sys-space-xs);
+  padding: 0;
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-label-font-family);
+  font-size: var(--sys-type-label-font-size);
+  font-weight: var(--sys-type-label-font-weight);
+}
+
+/* A tick: the whole row is the target. */
+.tick {
+  display: flex;
+  min-block-size: calc(var(--sys-size-target-min) * 2);
+  align-items: center;
+  gap: var(--sys-space-m);
+  cursor: pointer;
+}
+
+.tick input {
+  inline-size: max(var(--sys-size-icon), 1.15em);
+  block-size: max(var(--sys-size-icon), 1.15em);
+  flex: none;
+  margin: 0;
+  accent-color: var(--sys-color-accent-mark);
+}
+
+/* A sheet's head: a handle, the heading at 20 SemiBold and a 44 round Close. */
+.sheet-dialog__handle {
+  inline-size: 2.25rem;
+  block-size: 0.3125rem;
+  align-self: center;
+  margin-block-end: var(--sys-space-m);
+  border-radius: var(--ref-radius-full);
+  background: color-mix(in srgb, var(--sys-color-text-primary) 28%, transparent);
+}
+
+.sheet-dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sys-space-m);
+  margin-block-end: var(--sys-space-m);
+}
+
+.sheet-dialog__head .sheet__title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: var(--sys-type-label-font-weight);
+}
+
+.sheet-dialog__close {
+  inline-size: var(--sys-size-control);
+  block-size: var(--sys-size-control);
+  flex: none;
+}
+
+/* Sort by's rows: 48 tall, 17 in the text tone; the one in use in SemiBold with a check at its end. */
+.sort-sheet {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheet-row {
+  display: flex;
+  inline-size: 100%;
+  min-block-size: calc(var(--sys-size-target-min) * 2);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sys-space-m);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ref-radius-small);
+  background: transparent;
+  color: var(--sys-color-text-primary);
+  font-family: var(--sys-type-body-font-family);
+  font-size: var(--sys-type-body-font-size);
+  text-align: start;
+  cursor: pointer;
+}
+
+.sheet-row[aria-pressed="true"] {
+  font-weight: var(--sys-type-label-font-weight);
+}
+
+/* Forced colors: every row carries the chosen row's 2 px border's geometry in the canvas color, so only
+   the row in use shows its Highlight edge. */
+@media (forced-colors: active) {
+  .sheet-row {
+    border: 2px solid Canvas;
+  }
+
+  .sheet-row[aria-pressed="true"] {
+    border-color: Highlight;
+  }
+}

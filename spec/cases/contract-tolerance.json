@@ -1,0 +1,104 @@
+{
+  "$description": "How a client reads answers that carry values or fields it does not know, other capitals, or things it must not trust. Both platforms run these cases against their contract models.",
+  "identities": [
+    {
+      "name": "unknown fields are ignored, even ones that differ only in capitals",
+      "body": {
+        "service": "jellyscale",
+        "release": "2.0.0",
+        "versions": [{ "version": "v1", "operations": ["identity", "contract"], "newField": true, "NewField": false }],
+        "newField": { "anything": 1 },
+        "NEWFIELD": null
+      },
+      "release": "2.0.0",
+      "version": "v1",
+      "operations": ["identity", "contract"]
+    },
+    {
+      "name": "field names match in any capitals, nested too, and values stay as sent",
+      "body": {
+        "Service": "jellyscale",
+        "RELEASE": "2.0.0-Beta",
+        "Versions": [{ "Version": "V1", "oPeRaTiOnS": ["identity"] }]
+      },
+      "release": "2.0.0-Beta",
+      "version": "V1",
+      "operations": ["identity"]
+    }
+  ],
+  "refusals": [
+    {
+      "name": "a reason this release does not know keeps its own action",
+      "body": { "service": "jellyscale", "reason": "later-reason", "action": "ask-operator" },
+      "reason": "later-reason",
+      "action": "ask-operator"
+    },
+    {
+      "name": "field names match in any capitals",
+      "body": { "SERVICE": "jellyscale", "Reason": "failed", "Action": "update-app" },
+      "reason": "failed",
+      "action": "update-app"
+    },
+    {
+      "name": "an action this release does not know becomes retry",
+      "body": { "service": "jellyscale", "reason": "failed", "action": "later-action", "newField": null },
+      "reason": "failed",
+      "action": "retry"
+    },
+    {
+      "name": "a missing action means retry",
+      "body": { "service": "jellyscale", "reason": "failed" },
+      "reason": "failed",
+      "action": "retry"
+    },
+    {
+      "name": "a null action means retry",
+      "body": { "service": "jellyscale", "reason": "failed", "action": null },
+      "reason": "failed",
+      "action": "retry"
+    },
+    {
+      "name": "a numeric action means retry",
+      "body": { "service": "jellyscale", "reason": "failed", "action": 3 },
+      "reason": "failed",
+      "action": "retry"
+    },
+    {
+      "name": "an object action means retry",
+      "body": { "service": "jellyscale", "reason": "failed", "action": { "later": true } },
+      "reason": "failed",
+      "action": "retry"
+    }
+  ],
+  "rejectedIdentities": [
+    { "name": "no service", "body": { "release": "2.0.0", "versions": [] } },
+    { "name": "another service", "body": { "service": "other", "release": "2.0.0", "versions": [] } },
+    { "name": "the service value in other capitals", "body": { "service": "Jellyscale", "release": "2.0.0", "versions": [] } },
+    { "name": "not an object", "body": [] },
+    { "name": "a release that is not a string", "body": { "service": "jellyscale", "release": 2, "versions": [] } },
+    {
+      "name": "one field twice in different capitals",
+      "body": { "service": "jellyscale", "release": "2.0.0", "Release": "2.0.0", "versions": [] }
+    },
+    {
+      "name": "one nested field twice in different capitals",
+      "body": {
+        "service": "jellyscale",
+        "release": "2.0.0",
+        "versions": [{ "version": "v1", "Version": "v2", "operations": [] }]
+      }
+    }
+  ],
+  "rejectedRefusals": [
+    { "name": "no service", "body": { "reason": "failed", "action": "update-app" } },
+    { "name": "another service", "body": { "service": "other", "reason": "failed", "action": "update-app" } },
+    {
+      "name": "two services in different capitals",
+      "body": { "service": "jellyscale", "Service": "other", "reason": "failed", "action": "retry" }
+    },
+    {
+      "name": "two actions in different capitals",
+      "body": { "service": "jellyscale", "reason": "failed", "action": "retry", "Action": "update-app" }
+    }
+  ]
+}

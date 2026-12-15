@@ -1,0 +1,47 @@
+{
+  "$description": "The American English check's scope and exceptions. Every value in design/words/*.en.json is always checked. 'sweptPaths' lists tracked paths whose code and documents a sweep has renamed; each sweep adds its own. Each exception says why it keeps its spelling.",
+  "sweptPaths": [
+    "src",
+    "e2e",
+    "README.md",
+    "design",
+    "spec",
+    "tools",
+    "eslint.boundary.js",
+    "eslint.config.js"
+  ],
+  "exceptions": [
+    {
+      "path": "spec/contract/",
+      "reason": "Quoted text: jellyscale's published contract, as published."
+    },
+    {
+      "path": "tools/spelling",
+      "reason": "The check's own word list and tests must name the British spellings."
+    },
+    {
+      "word": "Harbour",
+      "reason": "Fixture title: the sample film is named The Harbour in test data."
+    },
+    {
+      "word": "harbour",
+      "reason": "Fixture title: identifiers and ids derived from the sample film The Harbour."
+    },
+    {
+      "path": "patches/",
+      "reason": "Patches to vendored code keep that code's spelling."
+    },
+    {
+      "word": "one colour throughout",
+      "reason": "Published name: an ambient hue case's name in spec/cases/ambient-hue.json."
+    },
+    {
+      "word": "octave.web.colours",
+      "reason": "Published name: the browser storage key that holds viewers' kept poster colors; renaming it would orphan what is stored, and signing out would no longer clear it."
+    },
+    {
+      "word": "ariaLabelledByElements",
+      "reason": "Published name: a browser API property."
+    }
+  ]
+}

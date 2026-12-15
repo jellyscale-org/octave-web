@@ -1,0 +1,24 @@
+.env
+.env.*
+!.env.example
+.jellyscale.env
+*.local.*
+*.log
+node_modules/
+/dist/
+/dist-probe/
+/dist-release/
+/dist-preview/
+/coverage/
+/e2e/films/out/
+test-results/
+playwright-report/
+blob-report/
+*.tsbuildinfo
+# Keys and signing
+*.key
+*.pem
+*.p12
+*.pfx
+*.p8
+*.cer

@@ -1,0 +1,22 @@
+{
+  "sys": {
+    "motion": {
+      "$description": "When the device asks for less motion: nothing slides or crossfades; state changes are instant. Countdowns still count, in words.",
+      "duration": {
+        "$type": "duration",
+        "focus": {
+          "$value": "{ref.duration.instant}"
+        },
+        "enter": {
+          "$value": "{ref.duration.instant}"
+        },
+        "exit": {
+          "$value": "{ref.duration.instant}"
+        },
+        "crossfade": {
+          "$value": "{ref.duration.instant}"
+        }
+      }
+    }
+  }
+}

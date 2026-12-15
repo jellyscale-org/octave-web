@@ -1,0 +1,133 @@
+import type { How } from "../contract/models.ts";
+import { startFile } from "./fileEngine.ts";
+import { mediaScope } from "./linkGuard.ts";
+
+export interface SubtitleLink {
+  readonly link: string;
+  readonly language: string;
+  // The track's name at the title, where the server's answer carries none of its own.
+  readonly label?: string;
+  // Seconds to add to the WebVTT cue times to place them on the player's clock.
+  readonly offset?: number;
+  // The subtitle the viewer picked: it shows from the start, where one merely offered waits to be chosen.
+  readonly selected?: boolean;
+  // Its WebVTT, loaded already while the film before it played on: no text where it didn't load.
+  readonly fetched?: { readonly text: string | undefined };
+}
+
+// A subtitle track as the title names it, so a link the Play answer carries can be shown under its own name.
+export interface SubtitleName {
+  readonly trackId: string;
+  readonly language: string;
+  readonly label: string;
+}
+
+// Where the player starts, in seconds from the film's start, and whether it waits there paused.
+export interface PlayerStart {
+  readonly at: number;
+  readonly paused: boolean;
+}
+
+// What to play. Every link is secret: never logged, stored, shown or put in an address.
+export interface PlayerSource {
+  readonly link: string;
+  readonly kind: "file" | "stream";
+  readonly asItIs: boolean;
+  // What the server says it sends as it is and what it converts, for How it plays.
+  readonly how?: How;
+  // A stream's position 0, in seconds into the film.
+  readonly streamStart?: number;
+  readonly subtitles: readonly SubtitleLink[];
+  // From the beginning, playing, unless it says otherwise.
+  readonly start?: PlayerStart;
+  // The film's length as the server knows it; without it, as the browser reports it.
+  readonly lengthMs?: number;
+}
+
+export interface PlayerTrack {
+  readonly id: string;
+  readonly label: string;
+  // The track's ISO language code, for ordering choices by the interface language.
+  readonly language?: string;
+  // A subtitle the server sent outside the file or stream, at its own link: the one a Play picked.
+  readonly outside?: boolean;
+  // Said under its name, as an audio row's note is.
+  readonly note?: string;
+  // A subtitle this device can't show: listed, never chosen.
+  readonly disabled?: boolean;
+}
+
+export type TrackKind = "audio" | "subtitles";
+
+export interface Tracks {
+  readonly audio: readonly PlayerTrack[];
+  // The track playing; a choice counts only once its own data arrives.
+  readonly audioId?: string;
+  readonly subtitles: readonly PlayerTrack[];
+  readonly subtitleId?: string;
+  // A subtitle chosen whose cues have not come yet.
+  readonly pendingSubtitleId?: string;
+  // The last choice that didn't load, so the menu can say so where it was made.
+  readonly notLoaded?: { readonly kind: TrackKind; readonly choice: string };
+}
+
+export interface EngineFacts {
+  readonly frameRate?: number;
+  readonly bitsPerSecond?: number;
+}
+
+export interface EngineListener {
+  tracks(tracks: Tracks): void;
+  // The media element's error code where it gave one; never its message, which can carry the link.
+  failed(code?: number): void;
+}
+
+export interface Engine {
+  chooseAudio(id: string): void;
+  chooseSubtitles(id: string | undefined): void;
+  facts(): EngineFacts;
+  // Whether the engine is still asking for what the film waits for, retries included; it says when it gives up.
+  fetching?(): boolean;
+  // Whether the server's last answer for what the film waits for said it is still being made.
+  notReady?(): boolean;
+  destroy(): void;
+}
+
+export const noTracks: Tracks = { audio: [], subtitles: [] };
+
+const idle: Engine = {
+  chooseAudio: () => undefined,
+  chooseSubtitles: () => undefined,
+  facts: () => ({}),
+  destroy: () => undefined,
+};
+
+export function hasMediaSource(): boolean {
+  return "MediaSource" in window || "ManagedMediaSource" in window;
+}
+
+// hls.js is fetched only for a stream. Without Media Source Extensions the browser's own HLS would ask for
+// every playlist and segment unchecked, so such a browser does not play a stream at all.
+export async function startEngine(
+  video: HTMLVideoElement,
+  source: PlayerSource,
+  startAt: number,
+  listener: EngineListener,
+  signal: AbortSignal,
+): Promise<Engine> {
+  const scope = mediaScope(source.link);
+  if (!scope) {
+    listener.failed();
+    return idle;
+  }
+  if (source.kind === "stream" && !hasMediaSource()) {
+    listener.failed();
+    return idle;
+  }
+  if (source.kind === "stream") {
+    const { startStream } = await import("./streamEngine.ts");
+    if (signal.aborted) return idle;
+    return startStream(video, scope, startAt, listener, source.streamStart ?? 0, source.subtitles);
+  }
+  return startFile(video, source, scope, startAt, listener, signal);
+}

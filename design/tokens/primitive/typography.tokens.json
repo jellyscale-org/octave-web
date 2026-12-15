@@ -1,0 +1,71 @@
+{
+  "ref": {
+    "font": {
+      "family": {
+        "$type": "fontFamily",
+        "$description": "Geist covers English and everyday accented Latin. Geist Serif falls back to Geist and then the system's fonts for other characters.",
+        "display": {
+          "$value": [
+            "Geist Serif",
+            "Geist",
+            "serif"
+          ],
+          "$description": "Geist Serif, for a film or show title set large and only that: never under 28 px (36 px on the TV canvas)."
+        },
+        "sans": {
+          "$value": [
+            "Geist",
+            "sans-serif"
+          ],
+          "$description": "Geist: everything else, never lighter than Regular. The web turns on ss05 (a serifed I) for all of it."
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "$description": "Geist covers Regular through Bold; Geist Serif has Regular only.",
+        "regular": {
+          "$value": 400
+        },
+        "semibold": {
+          "$value": 600,
+          "$description": "Tabs, buttons, quick filters and labels."
+        },
+        "bold": {
+          "$value": 700,
+          "$description": "The display weight: card titles, headings, numerals, codes."
+        }
+      },
+      "scale": {
+        "$type": "number",
+        "ratio": {
+          "$value": 1.25,
+          "$description": "A major third. Three steps nearly double a size (1.25 cubed is 1.95)."
+        }
+      },
+      "line-height": {
+        "$type": "number",
+        "display": {
+          "$value": 1.02
+        },
+        "title": {
+          "$value": 1.06
+        },
+        "heading": {
+          "$value": 1.12
+        },
+        "ui": {
+          "$value": 1.25
+        },
+        "meta": {
+          "$value": 1.35
+        },
+        "body": {
+          "$value": 1.5
+        },
+        "note": {
+          "$value": 1.55
+        }
+      }
+    }
+  }
+}

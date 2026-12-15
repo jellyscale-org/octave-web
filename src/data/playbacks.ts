@@ -1,0 +1,60 @@
+import { decodeIdentity, decodePlayback, nextAction } from "../contract/answers.ts";
+import type { Action, PlayRequest, Playback, PlaybackReport } from "../contract/models.ts";
+import { callServer } from "../signIn/client.ts";
+import { decoded, type CatalogResult } from "./catalog.ts";
+import { playbackEnds, playbackStarts } from "./titles.ts";
+
+// Play, its reports and its end, through the one client. The answer's link is secret: nothing here keeps or logs it.
+
+export type ReportResult =
+  | { kind: "live" }
+  | { kind: "refused"; reason: string; action: Action }
+  // No answer, or one the contract does not describe: the next report tries again.
+  | { kind: "failed" };
+
+// The titles each playback plays, so nothing of them is kept until it ends.
+const playing = new Map<string, readonly string[]>();
+
+export async function startPlayback(request: PlayRequest): Promise<CatalogResult<Playback>> {
+  const played = playbackStarts(request.titleId);
+  const answer = decoded(await callServer("startPlayback", { body: request }), decodePlayback);
+  if (answer.kind === "ok") playing.set(answer.value.id, played);
+  else playbackEnds(played);
+  return answer;
+}
+
+export async function reportPlayback(playbackId: string, report: PlaybackReport, keepalive = false): Promise<ReportResult> {
+  const answer = await callServer("reportPlayback", { playbackId, body: report, keepalive });
+  if (answer.kind === "ok") return { kind: "live" };
+  if (answer.kind === "refused") return { kind: "refused", reason: answer.refusal.reason, action: nextAction(answer.refusal) };
+  return { kind: "failed" };
+}
+
+// The answer changes nothing the app does next, so it is not read.
+export async function endPlayback(playbackId: string, keepalive = false): Promise<void> {
+  playbackEnds(playing.get(playbackId) ?? []);
+  playing.delete(playbackId);
+  await callServer("endPlayback", { playbackId, keepalive });
+}
+
+// The exact tracks Play takes, as identity lists them, and whether it takes a stream's own lists in the device
+// statement; a server that doesn't answer, or names none of them, takes none.
+export interface PlayPicks {
+  readonly audio: boolean;
+  readonly subtitles: boolean;
+  readonly streamLists: boolean;
+}
+
+const takesNone: PlayPicks = { audio: false, subtitles: false, streamLists: false };
+
+export async function playTakesPicks(): Promise<PlayPicks> {
+  const answer = await callServer("identity");
+  if (answer.kind !== "ok") return takesNone;
+  try {
+    const served = decodeIdentity(answer.body).versions.find((version) => version.version === "v1");
+    const fields = served?.optionalFields?.["startPlayback"] ?? [];
+    return { audio: fields.includes("audioTrackId"), subtitles: fields.includes("subtitleTrackId"), streamLists: fields.includes("device.hls") };
+  } catch {
+    return takesNone;
+  }
+}

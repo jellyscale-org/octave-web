@@ -1,0 +1,108 @@
+/* ---------- Under 600 px: the phone's floating tab bar in place of the top bar ---------- */
+
+@media (max-width: @breakpoint(ref.breakpoint.width.tab-bar-max)) {
+  /* What the bar takes from the window's foot: itself, the 16 below it, and the browser's own inset there. The page's
+     foot, its scroll padding and anything else at the foot stand clear of it by this much. */
+  :root {
+    --foot-reach: calc(var(--sys-size-nav-height) + var(--ref-space-16) + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* No bar at the top: what is left of it (the search field heading its page, the line while watching with others)
+     sits in the page's flow and scrolls with it, over the page and its stage. */
+  .header,
+  .header--over-stage,
+  html[data-title-color] .header:not(.header--over-stage) {
+    position: relative;
+    min-block-size: 0;
+    padding: env(safe-area-inset-top, 0px) 0 0;
+    background: none;
+  }
+
+  /* It scrolls away with the page, so focus brings what is in it back into view. */
+  .header,
+  .header * {
+    scroll-margin-block-start: 0;
+  }
+
+  /* The links: a capsule 16 from each of the window's sides and 16 from its foot, holding the three tabs and no Search
+     button, blurred like the phone's, on the raised tone. Menus and sheets open over it. The tone is at 90%, not 80%:
+     over a white picture that keeps the other tabs' names at 4.5:1. */
+  .header__nav {
+    position: fixed;
+    inset-inline: max(var(--ref-space-16), env(safe-area-inset-left, 0px)) max(var(--ref-space-16), env(safe-area-inset-right, 0px));
+    inset-block-end: calc(var(--ref-space-16) + env(safe-area-inset-bottom, 0px));
+    flex-wrap: nowrap;
+    min-block-size: var(--sys-size-nav-height);
+    justify-content: space-around;
+    gap: 0;
+    margin: 0;
+    padding-inline: var(--sys-space-s);
+    border-radius: var(--ref-radius-full);
+    background: color-mix(in srgb, var(--sys-color-surface-raised) 90%, transparent);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
+
+  /* A menu drawn as a bottom sheet covers the bar, as a phone's sheet does, even from inside a title's card. */
+  html:has(.menu:not(.menu--seasons)) .header__nav {
+    visibility: hidden;
+  }
+
+  /* Each tab an icon over its name, 76 by 56, giving way on the smallest phone. */
+  .nav__link {
+    flex: 0 1 76px;
+    flex-direction: column;
+    min-inline-size: 0;
+    min-block-size: 56px;
+    justify-content: center;
+    gap: var(--sys-space-xs);
+    padding-inline: 0;
+    border-radius: var(--ref-radius-full);
+    color: var(--sys-color-text-secondary);
+    font-size: 0.75rem;
+    line-height: 1;
+  }
+
+  .nav__link:hover,
+  .nav__link:active {
+    background: var(--sys-color-surface-raised);
+  }
+
+  /* The current tab: its fill icon in rose and its name in primary text, on a disc of the text tone at 12%. */
+  .nav__link--current,
+  .nav__link--current:hover {
+    background: color-mix(in srgb, var(--sys-color-text-primary) 12%, transparent);
+    color: var(--sys-color-text-primary);
+  }
+
+  .nav__link--current::after {
+    content: none;
+  }
+
+  .nav__link--current .icon {
+    color: var(--sys-color-accent-mark);
+  }
+
+  /* With no bar padding to reach past, the line spans the window as it is. */
+  .with-others {
+    margin-inline: 0;
+  }
+
+  .header__end:empty {
+    display: none;
+  }
+
+  /* The account in Home's top corner, 16 from its edge. On a page with no stage it takes a row of its own, so it covers
+     no words. */
+  .header__end {
+    margin: var(--ref-space-16) calc(var(--ref-space-16) + env(safe-area-inset-right, 0px)) 0 auto;
+  }
+
+  /* Over a stage it floats on the picture, 16 below whatever is above it, and scrolls with the page. */
+  .header--over-stage .header__end {
+    position: absolute;
+    inset-block-start: calc(100% + var(--ref-space-16));
+    inset-inline-end: calc(var(--ref-space-16) + env(safe-area-inset-right, 0px));
+    margin: 0;
+  }
+}

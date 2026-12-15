@@ -1,0 +1,307 @@
+import { useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
+import { useLocation, useNavigate, useNavigationType } from "react-router";
+import type { Episode, Season, ShowDetails } from "../contract/models.ts";
+import type { DisplayTitle, EpisodeAt } from "../data/display.ts";
+import { dotted, durationWord, factLine } from "../data/display.ts";
+import { displayed } from "../data/serverLists.ts";
+import { sampleEpisodes } from "../data/sampleDetails.ts";
+import {
+  episodeAction,
+  episodeNotReady,
+  episodeNumbers,
+  lengthMinutes,
+  namedTracks,
+  orderedEpisodes,
+  orderedSeasons,
+  readyVersions,
+  seasonAt,
+  seasonLabel,
+  seasonSlug,
+  versionNames,
+} from "../data/titleDetails.ts";
+import { useEpisodeDetails } from "../data/titles.ts";
+import { useViewer } from "../data/viewer.tsx";
+import { words } from "../words.ts";
+import { allHaveStills, EpisodeCard, EpisodeRow } from "../components/EpisodeCard.tsx";
+import { PlayButton } from "../components/PlayButton.tsx";
+import { ListProblem } from "../components/ListStates.tsx";
+import { chosenSubtitle, subtitlesOff } from "../components/subtitleChoices.ts";
+import { chosenTrack, TrackChoicesWaiting, TrackRows, useDisplayShowsHdr } from "../components/TrackChoices.tsx";
+import { TitleMore } from "../components/TitleMore.tsx";
+import { Seasons, seasonsAsTabs, seasonTabId } from "../components/Seasons.tsx";
+import { CardChoice, TitleCard } from "../components/TitleCard.tsx";
+import { useFocusOnNavigate } from "../components/focus.ts";
+import type { Picks } from "../player/picks.ts";
+
+interface ShowPageProps {
+  details: ShowDetails;
+  // A sample build's own extras: its pictures, description, cast and stills. A server gives none of them yet.
+  sample?: DisplayTitle;
+  seasonId?: string;
+  // Drawn after the page waited for its details: its words stay where they were, and so does the viewer's focus.
+  waited?: boolean;
+}
+
+interface Located {
+  season: Season;
+  episode: Episode;
+}
+
+const panelId = "season-episodes";
+const noSampleEpisodes: ReadonlyMap<string, EpisodeAt> = new Map();
+
+// What Play plays: the first episode listed. The first release keeps no place, so it never resumes one.
+function episodeToPlay(seasons: readonly Season[]): Located | undefined {
+  const season = seasons.find((item) => item.episodes.length > 0);
+  const [episode] = orderedEpisodes(season?.episodes ?? []);
+  return season && episode ? { season, episode } : undefined;
+}
+
+// Where the episode Play plays sits, "Season 1, episode 1", for Play's second line; none for a special or an
+// episode with no number.
+function seasonAndEpisode({ season, episode }: Located): string | undefined {
+  const numbers = episodeNumbers(episode);
+  if (season.specials || numbers === undefined) return undefined;
+  return words["format.seasonEpisode"]({ season: season.number, episode: numbers });
+}
+
+const gridKeys = new Set(["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Home", "End"]);
+
+// The card a key moves to: the next or previous, the one a row below or above as the grid is drawn, or either end,
+// passing over cards that don't play. None where the key leads past the grid's edge.
+function cardAfter(key: string, index: number, reachable: readonly number[], columns: number): number | undefined {
+  if (key === "Home") return reachable[0];
+  if (key === "End") return reachable.at(-1);
+  const steps: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns };
+  const step = steps[key] ?? 0;
+  if (step > 0) return reachable.find((at) => at >= index + step);
+  return reachable.findLast((at) => at <= index + step);
+}
+
+// How many cards the grid draws across, as laid out.
+function columnsOf(list: HTMLElement | null): number {
+  const template = list ? getComputedStyle(list).gridTemplateColumns : "none";
+  // A list of rows is one across.
+  if (template === "none") return 1;
+  return template.split(" ").filter(Boolean).length;
+}
+
+export function ShowPage({ details, sample, seasonId, waited = false }: ShowPageProps) {
+  const heading = useFocusOnNavigate(waited);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const viewer = useViewer();
+  const grid = useRef<HTMLOListElement>(null);
+  const [activeEpisode, setActiveEpisode] = useState(0);
+  const [chosenAudio, setChosenAudio] = useState<string>();
+  const [chosenSubtitles, setChosenSubtitles] = useState<string>();
+  const [chosenVersion, setChosenVersion] = useState<string>();
+  const showsHdr = useDisplayShowsHdr();
+
+  const seasons = orderedSeasons(details.seasons);
+  const facts = factLine({ kind: "show", genre: sample?.genre, year: details.year, extent: words["format.seasonCount"]({ count: seasons.length }) });
+  const own = sample ? sampleEpisodes(sample) : noSampleEpisodes;
+  const toPlay = episodeToPlay(seasons);
+  const season = seasonAt(seasons, seasonId ?? (toPlay ? seasonSlug(toPlay.season) : undefined));
+  const episodes = orderedEpisodes(season?.episodes ?? []);
+  // A sample's own episode always plays from its card; a server's only once ready.
+  const reachable = episodes.flatMap((episode, index) => (episode.ready || (sample && own.has(episode.id)) ? [index] : []));
+  const selected = reachable.includes(activeEpisode) ? activeEpisode : reachable[0];
+  const tabs = seasonsAsTabs(seasons);
+  // A season whose every episode has a still shows them as cards; a server sends no stills, so its seasons are lists.
+  const cards = allHaveStills(episodes, own);
+
+  const { known, answered, problems, again, askAgain } = useEpisodeDetails([...(toPlay ? [toPlay.episode.id] : []), ...episodes.map((episode) => episode.id)], viewer.historyOf);
+  const versionsOf = (id: string) => readyVersions(known.get(id)?.versions ?? []);
+  const firstMinutesOf = (id: string) => lengthMinutes(versionsOf(id)[0]);
+  const playVersions = toPlay ? versionsOf(toPlay.episode.id) : [];
+  // The version chosen in More plays, else the one the server chooses for this device.
+  const playVersion = playVersions.find((item) => item.id === chosenVersion) ?? playVersions[0];
+  const playNames = versionNames(playVersions, showsHdr);
+  const minutesOf = (id: string) => (id === toPlay?.episode.id ? lengthMinutes(playVersion) : firstMinutesOf(id));
+  const audio = namedTracks(playVersion, "audio");
+  const subtitles = namedTracks(playVersion, "subtitle");
+  // Audio and subtitles come with the episode's own answer, after the show's; until then their room is kept.
+  const tracksPending = Boolean(toPlay?.episode.ready) && !answered.has(toPlay?.episode.id ?? "");
+  // An episode's running time, too: until then its card keeps room for it.
+  const timePending = (episode: Episode) => episode.ready && !answered.has(episode.id);
+  const playAt = toPlay ? own.get(toPlay.episode.id) : undefined;
+
+  // Focus moves to the chosen season once its episodes are drawn, never before: the address changes first, and a
+  // key pressed in between would land in the season being replaced. The first change of address mounts the page afresh.
+  // Only right after choosing: a reload, Back or Forward to the same entry leaves focus where loading puts it.
+  const focusSeason = navigationType === "REPLACE" ? (location.state as { focusSeason?: string } | null)?.focusSeason : undefined;
+  useLayoutEffect(() => {
+    if (!focusSeason) return;
+    document.querySelector<HTMLElement>(`[data-season-key="${CSS.escape(focusSeason)}"]`)?.focus();
+  }, [focusSeason, location.key]);
+
+  function chooseSeason(chosen: Season) {
+    // A season replaces the page's entry, so one Back leaves the show.
+    const slug = seasonSlug(chosen);
+    navigate(`/title/${details.id}/season/${slug}`, { replace: true, state: { sameView: true, focusSeason: slug } });
+    setActiveEpisode(0);
+  }
+
+  // A season's episodes are one Tab stop, moved within by the arrows, Home and End.
+  function onEpisodeKeyDown(event: KeyboardEvent<HTMLElement>, index: number) {
+    if (!gridKeys.has(event.key)) return;
+    event.preventDefault();
+    const chosen = cardAfter(event.key, index, reachable, columnsOf(grid.current));
+    if (chosen === undefined) return;
+    document.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(`${details.id}/episode/${chosen}`)}"]`)?.focus();
+  }
+
+  // The episode focused, however it got there (the arrows, a click, or focus put back after Back), holds the one Tab
+  // stop. By keyboard its whole card comes into view, still and ring too, not only its name.
+  function onEpisodeFocus(event: FocusEvent<HTMLElement>, index: number) {
+    setActiveEpisode(index);
+    if (event.currentTarget.matches(":focus-visible")) event.currentTarget.closest("li")?.scrollIntoView({ block: "nearest" });
+  }
+
+  // A pick belongs to the tracks of the version that listed it, so another version starts with none of them.
+  function chooseVersion(id: string) {
+    setChosenVersion(id);
+    setChosenAudio(undefined);
+    setChosenSubtitles(undefined);
+  }
+
+  // A sample plays its own episode; a server plays the episode itself, by its id, with the version chosen here and the
+  // tracks the viewer chose in the pills beside Play.
+  function playFirst() {
+    if (!toPlay) return;
+    if (!sample) {
+      const search = chosenVersion ? `?${new URLSearchParams({ version: chosenVersion })}` : "";
+      const picks: Picks = {
+        ...(chosenAudio === undefined ? {} : { audioTrackId: chosenAudio }),
+        ...(chosenSubtitles === undefined || chosenSubtitles === subtitlesOff ? {} : { subtitleTrackId: chosenSubtitles }),
+        ...(chosenSubtitles === subtitlesOff ? { subtitlesOff: true } : {}),
+      };
+      return navigate(`/watch/${toPlay.episode.id}${search}`, { state: picks });
+    }
+    if (!playAt) return;
+    const search = new URLSearchParams({ season: String(playAt.season.number ?? "specials"), episode: String(playAt.episode.number) });
+    navigate({ pathname: `/watch/${sample.id}`, search: `?${search}` });
+  }
+
+  function action() {
+    if (!toPlay) return undefined;
+    if (!toPlay.episode.ready) return <p className="title-page__not-ready" role="status">{episodeNotReady(toPlay.episode)}</p>;
+    if (sample && !playAt) return undefined;
+    const where = seasonAndEpisode(toPlay);
+    const minutes = minutesOf(toPlay.episode.id);
+    const line = dotted([where, minutes === undefined ? undefined : durationWord(minutes)]);
+    // With another season open, Play names its season, unless its second line already does.
+    const otherSeason = season === toPlay.season || where ? undefined : toPlay.season;
+    return (
+      <PlayButton
+        action={episodeAction(toPlay.episode, false, otherSeason)}
+        title={details.name}
+        titleFirst
+        detail={line ? { shown: line, heard: line } : undefined}
+        focusKey="title/primary"
+        onClick={playFirst}
+      />
+    );
+  }
+
+  const primary = action();
+  // Version is chosen in More, and only where the episode that plays has another to choose.
+  const more = playVersions.length > 1 && (
+    <TitleMore
+      name={details.name}
+      versions={playVersions.map((item, index) => ({ id: item.id, label: playNames[index] ?? "", selected: item === playVersion }))}
+      onPick={chooseVersion}
+    />
+  );
+  const tracks = primary && audio.length > 0 && toPlay?.episode.ready && (
+    <div className="card-choices">
+      <TrackRows
+        audio={audio}
+        subtitles={subtitles}
+        chosenAudio={chosenTrack(audio, chosenAudio)?.track.id}
+        chosenSubtitles={chosenSubtitle(subtitles, chosenSubtitles)}
+        onAudio={setChosenAudio}
+        onSubtitles={setChosenSubtitles}
+        Row={CardChoice}
+      />
+    </div>
+  );
+  // Audio and Subtitles that didn't come leave their line and the way forward in their place, unless tracks already
+  // shown stay through the problem; a running time that didn't come is only left out.
+  const playId = toPlay?.episode.id ?? "";
+  const playProblem = primary && toPlay?.episode.ready && audio.length === 0 ? problems.get(playId) : undefined;
+  const tracksProblem = playProblem && (
+    <ListProblem
+      problem={playProblem}
+      failed={words["error.loadTracks"]()}
+      retrying={again.has(playId)}
+      placement="end"
+      onRetry={() => {
+        tracksAskedAgain.current = true;
+        askAgain();
+      }}
+    />
+  );
+  // Try again that brings the tracks takes its own button away: the keyboard goes back to Play beside it.
+  const tracksAskedAgain = useRef(false);
+  const tracksMissing = Boolean(playProblem);
+  useLayoutEffect(() => {
+    if (tracksMissing || !tracksAskedAgain.current) return;
+    tracksAskedAgain.current = false;
+    if (document.activeElement !== document.body) return;
+    document.querySelector<HTMLElement>('[data-focus-key="title/primary"]')?.focus();
+  }, [tracksMissing]);
+  const choices = tracksPending ? <TrackChoicesWaiting /> : tracksProblem || tracks || undefined;
+
+  return (
+    <article className="title-page title-page--card">
+      <TitleCard
+        name={details.name}
+        headingRef={heading}
+        title={sample ?? displayed(details, "show")}
+        facts={facts}
+        description={sample?.note}
+        people={sample?.people}
+        actions={<>{primary}{more}</>}
+        choices={choices}
+        hold={waited ? "keep" : undefined}
+      />
+      <section className="title-section" aria-labelledby="episodes-heading">
+        <h2 className="visually-hidden" id="episodes-heading">
+          {season ? `${words["heading.episodes"]()}, ${seasonLabel(season)}` : words["heading.episodes"]()}
+        </h2>
+        {season && <Seasons seasons={seasons} selected={season} panelId={panelId} onChoose={chooseSeason} />}
+        <div id={panelId} role={tabs && season ? "tabpanel" : undefined} aria-labelledby={tabs && season ? seasonTabId(seasons, season) : undefined}>
+          {episodes.length === 0 ? (
+            <div className="episodes__empty" role="status">
+              <p className="episodes__empty-title">{words["empty.seasonTitle"]()}</p>
+              <p>{words["empty.seasonBody"]()}</p>
+            </div>
+          ) : (
+            <ol className={cards ? "episode-cards" : "episode-list"} ref={grid}>
+              {episodes.map((episode, index) => {
+                const at = own.get(episode.id);
+                const Episode = cards ? EpisodeCard : EpisodeRow;
+                return (
+                  <Episode
+                    key={episode.id}
+                    episode={episode}
+                    minutes={minutesOf(episode.id)}
+                    timePending={timePending(episode)}
+                    sample={sample && at ? { title: sample, at } : undefined}
+                    focusKey={`${details.id}/episode/${index}`}
+                    active={selected === index}
+                    onKeyDown={(event) => onEpisodeKeyDown(event, index)}
+                    onFocus={(event) => onEpisodeFocus(event, index)}
+                  />
+                );
+              })}
+            </ol>
+          )}
+        </div>
+      </section>
+    </article>
+  );
+}

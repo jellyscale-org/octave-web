@@ -1,0 +1,435 @@
+/* Shelves: Home's rows that scroll sideways, and their cards. */
+
+/* ---------- Rows ---------- */
+
+.home__rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sys-space-xl);
+}
+
+.shelf {
+  min-inline-size: 0;
+}
+
+/* The heading and its caret arrows sit on one line, the arrows at the trailing edge. */
+.shelf__head {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: var(--sys-space-xs) var(--sys-space-m);
+  margin-inline: var(--page-inset);
+}
+
+.shelf__heading {
+  min-inline-size: 0;
+  font-family: var(--sys-type-heading-font-family);
+  font-size: var(--sys-type-lead-font-size);
+  font-weight: var(--sys-type-heading-font-weight);
+  line-height: var(--sys-type-label-line-height);
+}
+
+.shelf__note,
+.shelf__count {
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-meta-font-family);
+  font-size: var(--sys-type-meta-font-size);
+  line-height: var(--sys-type-meta-line-height);
+  white-space: nowrap;
+}
+
+.shelf__tools {
+  display: flex;
+  align-self: center;
+  align-items: center;
+  gap: var(--sys-space-s);
+  margin-inline-start: auto;
+}
+
+.shelf__count {
+  margin-inline-end: var(--sys-space-xs);
+}
+
+.shelf__see-all {
+  display: inline-flex;
+  min-block-size: var(--sys-size-control);
+  align-items: center;
+  padding-inline: var(--sys-space-s);
+  border-radius: var(--ref-radius-small);
+  font-family: var(--sys-type-label-font-family);
+  font-size: var(--sys-type-label-font-size);
+  font-weight: var(--sys-type-label-font-weight);
+  text-decoration: underline;
+  text-decoration-color: var(--sys-color-line-strong);
+  text-decoration-thickness: var(--ref-border-rule);
+  text-underline-offset: var(--sys-space-xs);
+  white-space: nowrap;
+}
+
+.shelf__see-all:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Round and outlined; only where the device can hover, dimmed at the ends. */
+.shelf__arrow {
+  display: inline-grid;
+  inline-size: var(--sys-size-control);
+  block-size: var(--sys-size-control);
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: var(--ref-border-rule) solid var(--sys-color-line-strong);
+  border-radius: var(--ref-radius-full);
+  background: transparent;
+  color: var(--sys-color-text-primary);
+  cursor: pointer;
+}
+
+.shelf__arrow:hover:not([aria-disabled="true"]) {
+  border-color: var(--sys-color-text-primary);
+  background: var(--sys-color-surface-highlight);
+}
+
+.shelf__arrow[aria-disabled="true"] {
+  border-color: var(--sys-color-line-subtle);
+  color: var(--sys-color-text-disabled);
+  cursor: default;
+}
+
+@media (hover: none) {
+  .shelf__arrow {
+    display: none;
+  }
+}
+
+/* The track reaches the window's edges, with no scrollbar; its cards start at the page's margin and come to rest there.
+   Its room above is the row heading's gap to the cards, and keeps a focused card's ring inside the track. */
+.shelf__track {
+  display: flex;
+  gap: var(--sys-space-gutter);
+  min-inline-size: 0;
+  margin: 0;
+  padding-block: var(--sys-space-m) var(--sys-space-xs);
+  padding-inline: var(--page-inset);
+  scroll-padding-inline: var(--page-inset);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  list-style: none;
+}
+
+.shelf__track::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shelf__track {
+    scroll-behavior: smooth;
+  }
+}
+
+.shelf--poster .shelf__track {
+  --card-token: var(--sys-size-row-poster-width);
+  /* Even the narrowest phone shows two posters whole, not one filling the screen. */
+  --cards-min: 2;
+}
+
+.shelf--wide .shelf__track {
+  --card-token: var(--sys-size-wide-card-width);
+}
+
+/* Wide cards share their lines: picture, place line, title and meta each take one row the whole shelf shares, so a
+   place line only some cards have, or a time that wraps under its line on some, keeps its room on every card. */
+.shelf--wide .shelf__track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--card-width, calc(var(--card-token) * var(--card-scale, 1)));
+  grid-template-rows: repeat(4, auto);
+  row-gap: var(--sys-space-xs);
+}
+
+/* A container can't be a subgrid, so in a wide card the picture and the title's room answer the card's width instead. */
+.shelf--wide .shelf__item,
+.shelf--wide .wide-card {
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+  container-type: normal;
+}
+
+/* A short or zoomed window: pictures give way before words, so a focused card fits whole. */
+@media (max-height: @breakpoint(ref.breakpoint.height.short)) {
+  .shelf__track {
+    --card-scale: 0.75;
+  }
+}
+
+/* A card is cut whole by the window's edge, caption and picture together; nothing about it changes as the row moves. */
+.shelf__item {
+  flex: 0 0 var(--card-width, calc(var(--card-token) * var(--card-scale, 1)));
+  min-inline-size: 0;
+  scroll-snap-align: start;
+  container-type: inline-size;
+}
+
+
+/* A row waiting for its titles: its head and captions hold their room unseen, and its pictures wait for patience. */
+.shelf--waiting .shelf__head,
+.shelf--waiting .poster-card__title,
+.shelf--waiting .poster-card__meta,
+.shelf--waiting:not([data-placeholders]) .picture {
+  visibility: hidden;
+}
+
+@media (max-width: @breakpoint(ref.breakpoint.width.content-narrow-max)) {
+  .shelf__heading {
+    flex-basis: 100%;
+  }
+
+  .shelf__tools {
+    margin-inline-start: auto;
+  }
+}
+
+/* ---------- Cards ---------- */
+
+.poster-card,
+.wide-card__picture,
+.wide-card__title {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* One column, never wider than the card: a caption's words wrap inside it rather than widen it. */
+.poster-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sys-space-xs);
+}
+
+.poster-card > .picture {
+  margin-block-end: var(--sys-space-s);
+}
+
+/* The ring goes round the picture alone; the caption never changes. */
+.poster-card:focus-visible,
+.wide-card__picture:focus-visible {
+  outline: none;
+}
+
+.poster-card:focus-visible > .picture,
+.wide-card__picture:focus-visible > .picture {
+  outline: var(--sys-focus-ring-width) solid var(--comp-card-ring);
+  outline-offset: var(--sys-focus-ring-offset);
+}
+
+.poster-card__title,
+.wide-card__title-words {
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: var(--sys-type-card-title-font-family);
+  font-size: var(--sys-type-card-title-font-size);
+  font-weight: var(--sys-type-card-title-font-weight);
+  line-height: var(--sys-type-label-line-height);
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.poster-card__meta,
+.wide-card__meta {
+  overflow-wrap: break-word;
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-meta-font-family);
+  font-size: var(--sys-type-meta-font-size);
+  line-height: var(--sys-type-meta-line-height);
+}
+
+/* A film's label ends the meta line after a middle dot. The facts always show; only the label is cut, at its own end,
+   and never split across lines. */
+.card-meta--labeled {
+  display: flex;
+  min-inline-size: 0;
+}
+
+.card-meta__facts {
+  flex: none;
+  white-space: nowrap;
+}
+
+.card-meta__label,
+.card-label-line {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* Keeps the space before the dot, which starts the box. */
+  white-space: pre;
+}
+
+/* Under Finish by, the label's own line beneath the time. */
+.card-label-line {
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-meta-font-family);
+  font-size: var(--sys-type-meta-font-size);
+  line-height: var(--sys-type-meta-line-height);
+}
+
+/* A pointer over a card: the picture a little brighter and the title underlined. */
+.picture {
+  transition: filter var(--sys-motion-duration-focus) var(--sys-motion-easing-standard);
+}
+
+.poster-card:hover > .picture,
+.wide-card__picture:hover > .picture {
+  filter: brightness(1.12);
+}
+
+.poster-card:hover .poster-card__title,
+.wide-card__title:hover {
+  text-decoration: underline;
+  text-decoration-thickness: var(--ref-border-rule);
+  text-underline-offset: var(--sys-space-xs);
+}
+
+.wide-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sys-space-xs);
+  align-content: start;
+}
+
+.wide-card__picture {
+  position: relative;
+  display: block;
+  grid-row: 1;
+  container-type: inline-size;
+}
+
+.wide-card .place {
+  grid-row: 2;
+  align-self: start;
+}
+
+.wide-card__title-room {
+  display: grid;
+  grid-row: 3;
+  container-type: inline-size;
+}
+
+.wide-card__meta {
+  grid-row: 4;
+}
+
+/* The one mark drawn on a picture: Continue watching's card plays when chosen. */
+.wide-card__play {
+  position: absolute;
+  inset-inline-start: var(--sys-space-m);
+  inset-block-end: var(--sys-space-m);
+  display: grid;
+  inline-size: var(--sys-size-control);
+  block-size: var(--sys-size-control);
+  place-items: center;
+  border-radius: var(--ref-radius-full);
+  background: var(--sys-color-play-mark-disc);
+  color: var(--sys-color-play-mark-symbol);
+  opacity: 0;
+  transition: opacity var(--sys-motion-duration-focus) var(--sys-motion-easing-standard);
+}
+
+.wide-card__picture:hover > .wide-card__play,
+.wide-card__picture:focus-visible > .wide-card__play {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .wide-card__play {
+    opacity: 1;
+  }
+}
+
+/* The time sits beside the line while both fit, and under it when they don't. The line's basis is
+   set here because a progress element's own width would otherwise set the card's narrowest size. */
+.wide-card .place {
+  flex-wrap: wrap;
+  gap: var(--sys-space-xs) var(--sys-space-m);
+  margin-block: var(--sys-space-s) var(--sys-space-xs);
+}
+
+.wide-card .place__bar {
+  flex: 1 1 calc(var(--sys-size-target-min) * 4);
+}
+
+.wide-card .place__time {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A visible link, at least 24 px tall, its words centered in the target; the link keeps to the top of the title's row. */
+.wide-card__title {
+  display: flex;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  justify-self: start;
+  align-self: start;
+  align-items: center;
+  min-block-size: var(--sys-size-target-min);
+  border-radius: var(--ref-radius-small);
+}
+
+/* The play mark sits at the picture's bottom leading corner, so a type card's words go to the top,
+   two lines at most; a card too small for them shows only the initial. */
+.wide-card__picture .type-card {
+  align-items: flex-start;
+}
+
+.wide-card__picture .type-card__title {
+  -webkit-line-clamp: 2;
+}
+
+@container (max-width: 359px) {
+  .wide-card__picture .type-card__title {
+    display: none;
+  }
+
+  .wide-card__picture .type-card__initial {
+    display: block;
+  }
+}
+
+/* Without hover the words stay close to the details, and the link's target reaches 48 px around them. */
+@media (hover: none) {
+  .wide-card__title {
+    position: relative;
+  }
+
+  .wide-card__title::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset-inline: 0;
+    inset-block: min(0px, calc((100% - var(--sys-size-target-min) * 2) / 2));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .picture,
+  .wide-card__play {
+    transition: none;
+  }
+}
+
+/* Text large for its card (larger text, or a zoomed window): captions wrap to more lines and nothing is cut. */
+@container (max-width: 12em) {
+  .poster-card__title,
+  .wide-card__title-words {
+    display: block;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+  }
+}

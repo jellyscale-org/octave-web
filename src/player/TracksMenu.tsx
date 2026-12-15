@@ -1,0 +1,165 @@
+import { useId, useLayoutEffect, useState, type KeyboardEvent } from "react";
+import { words } from "../words.ts";
+import type { AudioChoice, AudioRow } from "./audioChoices.ts";
+import type { Tracks } from "./engine.ts";
+import { fullHeightQuery, Popover } from "./Popover.tsx";
+
+const off = "off";
+
+function Choices({ name, heading, options, chosen, onChoose }: {
+  name: string;
+  heading: string;
+  options: readonly AudioRow[];
+  chosen: string;
+  onChoose: (id: string) => void;
+}) {
+  const ids = useId();
+  return (
+    <div className="player-choices" role="group" aria-labelledby={`player-${name}`} data-list={name}>
+      <p className="player-choices__heading" id={`player-${name}`}>{heading}</p>
+      {options.map((option, index) => (
+        <button
+          key={option.id}
+          className="player-choice"
+          type="button"
+          role="menuitemradio"
+          aria-checked={option.id === chosen}
+          aria-disabled={option.disabled || undefined}
+          // A note describes its row, so the row's name stays the track's.
+          aria-labelledby={option.note ? `${ids}-${index}-name` : undefined}
+          aria-describedby={option.note ? `${ids}-${index}-note` : undefined}
+          tabIndex={-1}
+          onClick={() => {
+            if (!option.disabled) onChoose(option.id);
+          }}
+        >
+          {option.note ? (
+            <span className="player-choice__words">
+              <span id={`${ids}-${index}-name`}>{option.label}</span>
+              <small className="player-choice__note" id={`${ids}-${index}-note`}>{option.note}</small>
+            </span>
+          ) : option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// Down and Up move in a list; Right reaches Audio and Left returns to Subtitles, on the track in use.
+function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
+  const item = event.target instanceof HTMLElement ? event.target.closest("[role=menuitemradio]") : null;
+  const list = item?.closest("[data-list]");
+  if (!item || !list) return;
+  const items = [...list.querySelectorAll<HTMLElement>("[role=menuitemradio]")];
+  const index = items.indexOf(item as HTMLElement);
+  const lists = [...event.currentTarget.querySelectorAll<HTMLElement>("[data-list]")];
+  const other = lists[event.key === "ArrowRight" ? 1 : 0];
+  const targets: Record<string, HTMLElement | null | undefined> = {
+    ArrowDown: items[Math.min(items.length - 1, index + 1)],
+    ArrowUp: items[Math.max(0, index - 1)],
+    Home: items[0],
+    End: items[items.length - 1],
+    ArrowRight: other?.querySelector<HTMLElement>("[aria-checked=true]") ?? other?.querySelector<HTMLElement>("[role=menuitemradio]"),
+    ArrowLeft: other?.querySelector<HTMLElement>("[aria-checked=true]") ?? other?.querySelector<HTMLElement>("[role=menuitemradio]"),
+  };
+  const target = targets[event.key];
+  if (!target) return;
+  event.preventDefault();
+  target.focus();
+  clearOfNote(target);
+}
+
+// The note stays in view at the menu's foot as the lists scroll, and the lists' headings at its top (tracks.css); a
+// focused row either would cover scrolls clear of it, focus ring and all.
+function clearOfNote(row: Element | null) {
+  const menu = row?.closest(".player-menu");
+  const note = menu?.querySelector(".player-tracks__note");
+  if (!row?.matches("[role=menuitemradio]") || !menu || !note?.textContent) return;
+  const style = getComputedStyle(row);
+  const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+  const place = row.getBoundingClientRect();
+  const below = place.bottom + ring - note.getBoundingClientRect().top;
+  if (below > 0) return menu.scrollBy({ top: below });
+  const heading = row.closest("[data-list]")?.querySelector(".player-choices__heading");
+  const above = (heading?.getBoundingClientRect().bottom ?? place.top) - (place.top - ring);
+  if (above > 0) menu.scrollBy({ top: -above });
+}
+
+// Subtitles and audio: opens on its first row, with the tracks in use marked. A choice applies at once and the
+// menu stays open, so both can be set in one visit; a server's track plays from where the film is in a new Play.
+// Where a choice didn't load, what plays instead.
+function notLoadedNote(tracks: Tracks): string | undefined {
+  const failed = tracks.notLoaded;
+  if (!failed) return undefined;
+  const options = failed.kind === "audio" ? tracks.audio : tracks.subtitles;
+  const playingId = failed.kind === "audio" ? tracks.audioId : tracks.subtitleId;
+  const current = options.find((option) => option.id === playingId)?.label;
+  if (current === undefined) return words["tracks.notLoadedOff"]({ choice: failed.choice });
+  return words["tracks.notLoadedKeep"]({ choice: failed.choice, current });
+}
+
+export function TracksMenu({ tracks, audio, refusedSubtitle, onSubtitles, onAudio, onClose }: {
+  tracks: Tracks;
+  // The server's tracks, where it takes a pick, in place of the stream's own.
+  audio: AudioChoice | undefined;
+  // The server refused the subtitle last picked, on the title page or in the menu: the menu's one status says so.
+  refusedSubtitle?: boolean;
+  onSubtitles: (id: string | undefined) => void;
+  onAudio: (id: string) => void;
+  onClose: () => void;
+}) {
+  const subtitles = [{ id: off, label: words["tracks.off"]() }, ...tracks.subtitles];
+  const sounds = audio?.rows ?? tracks.audio;
+  const playingSound = audio ? audio.playingId : tracks.audioId;
+  const refused = audio?.rows.find((row) => row.id === audio.refusedId);
+  // A picked subtitle that didn't load says so under its row, as a refused sound does.
+  const failedSubtitle = tracks.subtitles.find((row) => row.note !== undefined && !row.disabled);
+  // The full-height sheet opens on the subtitle in use (the first track marked, as Subtitles comes first); the menu
+  // and the narrow sheet open on the first row. Read once: a resize or a track arriving while open leaves focus
+  // where it is.
+  const [initialFocus] = useState(() => {
+    // A row is marked unless Audio is the only list and no sound is marked yet.
+    const marked = tracks.subtitles.length > 0 || playingSound !== undefined;
+    const fullHeight = window.matchMedia(fullHeightQuery).matches;
+    return fullHeight && marked ? "[role=menuitemradio][aria-checked=true]" : "[role=menuitemradio]";
+  });
+  const note = notLoadedNote(tracks) ?? (refusedSubtitle ? words["tracks.unavailable"]() : undefined);
+  // Said after a choice, which has the focus: it stays in view.
+  useLayoutEffect(() => clearOfNote(document.activeElement), [note]);
+  return (
+    <Popover name="tracks" label={words["heading.subtitlesAndAudio"]()} onClose={onClose} initialFocus={initialFocus}>
+      <div
+        className="player-tracks"
+        role="menu"
+        aria-label={words["heading.subtitlesAndAudio"]()}
+        onKeyDown={moveFocus}
+      >
+        {/* No subtitle to turn on leaves Off alone, which is no choice. */}
+        {tracks.subtitles.length > 0 && (
+          <Choices
+            name="subtitles"
+            heading={words["heading.subtitles"]()}
+            options={subtitles}
+            chosen={tracks.subtitleId ?? off}
+            onChoose={(id) => onSubtitles(id === off ? undefined : id)}
+          />
+        )}
+        {/* One sound is no choice. */}
+        {sounds.length > 1 && (
+          <Choices
+            name="audio"
+            heading={words["heading.audio"]()}
+            options={sounds}
+            chosen={playingSound ?? ""}
+            onChoose={audio?.choose ?? onAudio}
+          />
+        )}
+      </div>
+      {/* Always there, so a choice that didn't load is read out when it is said. */}
+      <p className="player-tracks__note" role="status">{note}</p>
+      {/* A pick the server refused is said as well as shown under its row, where focus already is; inside the menu, as
+          a modal sheet hides the rest of the page, and no status of its own, as the menu's one status is the note. */}
+      <span className="visually-hidden" aria-live="polite">{refused?.note ?? failedSubtitle?.note}</span>
+    </Popover>
+  );
+}

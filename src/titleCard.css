@@ -1,0 +1,437 @@
+/*
+ * A film's or show's page in a wide window: a stage edge to edge under the header, the picture behind the title,
+ * facts, description, actions and credits, over a scrim; then the cast or the season. The narrow layout is in title.css.
+ */
+
+/* The wide stage's probe draws only in a window wider than its breakpoint and at least as wide as tall; the page draws
+   its stage while it is. The form follows the window's size in CSS pixels, so a stage stays a stage at 200% text. */
+.title-layout-probe {
+  display: none;
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  pointer-events: none;
+}
+
+@media (min-width: calc(@breakpoint(ref.breakpoint.width.title-stacked-max) + 1px)) and (min-aspect-ratio: 1/1) {
+  .title-layout-probe {
+    display: block;
+  }
+}
+
+/* The compact stage's probe draws only in a window at least 600 px wide, at most the wide stage's breakpoint, and at
+   least as wide as tall. */
+.title-layout-probe--compact {
+  display: none;
+}
+
+@media (min-width: calc(@breakpoint(ref.breakpoint.width.lead-stacked-max) + 1px)) and (max-width: @breakpoint(ref.breakpoint.width.title-stacked-max)) and (min-aspect-ratio: 1/1) {
+  .title-layout-probe--compact {
+    display: block;
+  }
+}
+
+.main > .title-page--card {
+  /* The words keep the page's leading edge. */
+  --stage-inset: var(--page-edge);
+  display: block;
+  margin-block-start: calc(-1 * var(--sys-space-inset-y));
+  margin-inline: 0;
+}
+
+/* ---------- The stage ---------- */
+
+.title-card {
+  /* Tall enough that the section beneath peeks above the fold, never under 540 px; it grows to hold its words. */
+  --stage-height: max(540px, calc(100svh - var(--sys-size-nav-height) - var(--sys-size-stage-peek)));
+  --stage-words: var(--sys-size-stage-words);
+  --stage-words-min: var(--sys-size-stage-words-min);
+  /* The words keep the page's leading edge, wherever a stage is drawn without its page saying otherwise. */
+  --stage-inset: var(--page-edge);
+  --scrim: var(--sys-color-ground);
+  --scrim-towards: to right;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  /* A page keeping its words where its waiting page drew them grows by what came below them (TitleCard.tsx). */
+  min-block-size: calc(var(--stage-height) + var(--stage-hold, 0px));
+  /* Its foot is the whole gap to the section beneath, which adds none. */
+  padding: var(--sys-space-xl) var(--stage-inset);
+}
+
+/* Compact: the stage fills the window under the top bar, its words at most the tablet form factor's 36 rem, never
+   shorter than them; the token sheet takes that size and its 22 rem least in the same window. The header's measured
+   height, since it wraps taller than its least in a window this narrow. */
+.title-card--compact {
+  --stage-height: calc(100svh - var(--header-block-size));
+}
+
+.title-card:dir(rtl) {
+  --scrim-towards: to left;
+}
+
+/*
+ * The picture runs edge to edge, laid out once at the stage's first height and never moved or rescaled as it grows.
+ * It runs full bleed to the stage's foot, easing into the page's ground only over the last few pixels, so the stage
+ * reads as one picture and the section beneath continues it with no edge.
+ */
+.title-card__art {
+  position: absolute;
+  z-index: -2;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: var(--stage-height);
+  overflow: hidden;
+  mask-image: linear-gradient(to top, transparent, rgb(0 0 0 / 55%) 2.5%, #000 7%);
+}
+
+/* No picture: the title's type card, its initial only, fills the picture's place. */
+.title-card__art .type-card {
+  block-size: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+
+.title-card__picture {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  /* Kept to its upper third, favoring its trailing side where the stage is narrower than the picture. */
+  object-position: 66% 35%;
+}
+
+.title-card__picture:dir(rtl) {
+  object-position: 34% 35%;
+}
+
+/*
+ * Under every word, ring and edge: a soft corner of the title's ground from the bottom leading corner, at full
+ * strength to 1.5 rem past the words across and up, then easing to clear over the larger of 20 rem and 45% of its
+ * reach across, and of 15 rem and half its height upward. Two eased ramps multiplied, so the corner rounds itself and
+ * no edge shows. Script sizes it to the words (until then it covers the leading half) and sets its strength, as its
+ * opacity, to the least the picture under the words allows: 94% until it knows.
+ */
+.title-card__scrim {
+  --across: calc(var(--words-across, 50%) + 1.5rem);
+  --tall: calc(var(--words-tall, 100%) + 1.5rem);
+  --fade-across: max(20rem, var(--across) * 0.45);
+  --fade-up: max(15rem, var(--tall) * 0.5);
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: var(--scrim);
+  opacity: 0.94;
+  mask-image:
+    linear-gradient(
+      var(--scrim-towards),
+      #000 var(--across),
+      rgb(0 0 0 / 93%) calc(var(--across) + var(--fade-across) * 0.15),
+      rgb(0 0 0 / 72%) calc(var(--across) + var(--fade-across) * 0.35),
+      rgb(0 0 0 / 45%) calc(var(--across) + var(--fade-across) * 0.55),
+      rgb(0 0 0 / 20%) calc(var(--across) + var(--fade-across) * 0.75),
+      rgb(0 0 0 / 6%) calc(var(--across) + var(--fade-across) * 0.9),
+      transparent calc(var(--across) + var(--fade-across))
+    ),
+    linear-gradient(
+      to top,
+      #000 var(--tall),
+      rgb(0 0 0 / 93%) calc(var(--tall) + var(--fade-up) * 0.15),
+      rgb(0 0 0 / 72%) calc(var(--tall) + var(--fade-up) * 0.35),
+      rgb(0 0 0 / 45%) calc(var(--tall) + var(--fade-up) * 0.55),
+      rgb(0 0 0 / 20%) calc(var(--tall) + var(--fade-up) * 0.75),
+      rgb(0 0 0 / 6%) calc(var(--tall) + var(--fade-up) * 0.9),
+      transparent calc(var(--tall) + var(--fade-up))
+    ),
+    /* It eases out in the stage's padding at its foot, under no word, so the page beneath meets it with no step. */
+    linear-gradient(to top, transparent, #000 var(--sys-space-l));
+  mask-composite: intersect;
+}
+
+/* Lighter only with an ease (at once with reduced motion, when the duration is zero); stronger at once. */
+.title-card__scrim[data-ease] {
+  transition: opacity var(--sys-motion-duration-crossfade) var(--sys-motion-easing-standard);
+}
+
+/*
+ * Compact: one band from the leading edge across the stage's whole height, full strength to just past the words, then
+ * fading to clear over 18% of the width.
+ */
+.title-card--compact .title-card__scrim {
+  --fade: 18%;
+  mask-image: linear-gradient(
+    var(--scrim-towards),
+    #000 var(--across),
+    rgb(0 0 0 / 93%) calc(var(--across) + var(--fade) * 0.15),
+    rgb(0 0 0 / 72%) calc(var(--across) + var(--fade) * 0.35),
+    rgb(0 0 0 / 45%) calc(var(--across) + var(--fade) * 0.55),
+    rgb(0 0 0 / 20%) calc(var(--across) + var(--fade) * 0.75),
+    rgb(0 0 0 / 6%) calc(var(--across) + var(--fade) * 0.9),
+    transparent calc(var(--across) + var(--fade))
+  );
+  mask-composite: add;
+}
+
+/*
+ * Only a poster: no scrim; every word is on the title's color, which runs edge to edge, and the poster stands whole
+ * in a 2:3 place against the trailing edge, as tall as the first screen. Where that would leave the words less than
+ * their least column and a gutter, the place is shorter, never under half; past that the words' column narrows.
+ */
+.title-card--poster {
+  --gutter: var(--sys-space-inset-x);
+  --place-height: clamp(
+    calc(var(--stage-height) / 2),
+    calc((100cqi - var(--stage-inset) - var(--gutter) - var(--stage-words-min)) * 1.5),
+    var(--stage-height)
+  );
+}
+
+.title-card--poster .title-card__scrim {
+  display: none;
+}
+
+.title-card__poster {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  block-size: var(--place-height);
+  aspect-ratio: 2 / 3;
+}
+
+/* A poster of another shape is fitted whole against the trailing edge and the top; the title's color fills the rest. */
+.title-card__poster .picture {
+  block-size: 100%;
+  border-radius: 0;
+  background: transparent;
+}
+
+.title-card__poster .picture__image {
+  object-position: right top;
+}
+
+.title-card__poster .picture__image:dir(rtl) {
+  object-position: left top;
+}
+
+/* ---------- The stacked form: under 600 px wide, or taller than wide ---------- */
+
+/* Edge to edge under the top bar, as a stage is. */
+.stacked {
+  --stacked-overlap: 3.25rem;
+  min-inline-size: 0;
+  margin-block-start: calc(-1 * var(--sys-space-inset-y));
+}
+
+/*
+ * The picture's place: the window's width across, as tall as its shape gives or 60% of the window, whichever is less,
+ * so the title and Resume stay on the first screen. Its shape comes from which pictures the server lists, never from
+ * what loads, so a picture arriving moves nothing.
+ */
+.stacked__place {
+  position: relative;
+  overflow: hidden;
+  inline-size: 100%;
+  aspect-ratio: 4 / 3;
+  max-block-size: 60svh;
+}
+
+/* Under 600 px wide only a poster takes 4:5, filled from its top and cut at the place's foot. */
+.stacked--poster .stacked__place {
+  aspect-ratio: 4 / 5;
+  background: var(--sys-color-ground);
+}
+
+/* The picture fills its place, edge to edge, with no corners; a poster shows the title's color under its foot. */
+.stacked__place > .picture {
+  block-size: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+
+.stacked--poster .stacked__place > .picture {
+  background: transparent;
+}
+
+/* A wide picture fills the place, cropped and kept to its upper third, favoring its trailing side. */
+.stacked__place .picture__image {
+  object-fit: cover;
+  object-position: 66% 35%;
+}
+
+.stacked__place .picture__image:dir(rtl) {
+  object-position: 34% 35%;
+}
+
+/* Under 600 px wide a poster fills the place's width, its top at the place's top. */
+.stacked--poster .picture__image {
+  inline-size: 100%;
+  block-size: auto;
+}
+
+/* No picture: the title's type card, its initial only, fills the place. */
+.stacked__place .type-card {
+  block-size: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+
+/* From 600 px wide the place is 16:9: a wide picture fills it; a poster stands whole and centered. */
+@media (min-width: calc(@breakpoint(ref.breakpoint.width.lead-stacked-max) + 1px)) {
+  .stacked .stacked__place {
+    aspect-ratio: 16 / 9;
+  }
+
+  .stacked--poster .picture__image {
+    block-size: 100%;
+    object-fit: contain;
+    object-position: center;
+  }
+}
+
+/*
+ * The words begin 3.25 rem up into the picture's foot, where it fades into the title's ground: at least 94% from the
+ * foot to past the top of the words over it, then clear by 55% of the place's height. Set in rem with the overlap, so
+ * at any text size no word sits on less.
+ */
+.stacked__fade {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 55%;
+  background: var(--sys-color-ground);
+  opacity: 0.94;
+  mask-image: linear-gradient(to top, #000 calc(var(--stacked-overlap) + 1.5rem), transparent);
+  pointer-events: none;
+}
+
+/* The words keep the page's leading edge, and paint over the picture's faded foot. */
+.stacked__words {
+  position: relative;
+  max-inline-size: var(--sys-size-stage-words);
+  margin-block-start: calc(-1 * var(--stacked-overlap));
+  padding-inline: var(--page-edge);
+}
+
+/* The title, facts, description, actions, note and credits, at the foot on the leading side. */
+.title-card__body {
+  position: relative;
+  inline-size: min(100%, var(--stage-words));
+  min-inline-size: 0;
+}
+
+.title-card--poster .title-card__body {
+  inline-size: min(100%, var(--stage-words), calc(100cqi - var(--stage-inset) - var(--gutter) - var(--place-height) * 2 / 3));
+}
+
+.title-card__intro {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+}
+
+.title-card__name {
+  max-inline-size: 14ch;
+  margin-block-end: var(--sys-space-s);
+  color: var(--sys-color-text-primary);
+  font-family: var(--sys-type-hero-font-family);
+  /* 8% of the window's width, never under 52 px nor over 120 px: 115 px in a 1440 px window. */
+  font-size: clamp(52px, 8vw, 120px);
+  font-weight: var(--sys-type-hero-font-weight);
+  line-height: var(--sys-type-hero-line-height);
+  letter-spacing: var(--sys-type-hero-letter-spacing);
+  overflow-wrap: break-word;
+  hyphens: auto;
+  text-wrap: balance;
+}
+
+.title-card__label {
+  margin-block-end: var(--sys-space-s);
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-label-font-family);
+  font-size: 0.9375rem;
+  font-weight: var(--sys-type-label-font-weight);
+}
+
+.title-card__facts {
+  font-family: var(--sys-type-label-font-family);
+  font-size: 0.9375rem;
+  font-weight: var(--sys-type-label-font-weight);
+}
+
+/* The fact line sits on the action row. */
+.title-card__facts {
+  margin-block-end: var(--sys-space-l);
+}
+
+/* ---------- The action row ---------- */
+
+.title-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sys-space-s);
+}
+
+.title-card__actions .title-page__not-ready {
+  display: flex;
+  min-block-size: var(--sys-size-control);
+  align-items: center;
+  margin: 0 var(--sys-space-m) 0 0;
+}
+
+/* Audio, Subtitles and Version: quiet buttons naming what will play. */
+.card-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sys-space-xs);
+  margin-inline-start: var(--sys-space-s);
+}
+
+.card-choice {
+  display: inline-flex;
+  min-block-size: var(--sys-size-control);
+  align-items: center;
+  gap: var(--sys-space-xs);
+  padding-inline: var(--sys-space-s);
+  border: var(--ref-border-hairline) solid var(--sys-color-line-hairline);
+  border-radius: var(--ref-radius-full);
+  background: color-mix(in srgb, var(--sys-color-surface-control) 90%, transparent);
+  color: var(--sys-color-text-primary);
+  font-family: var(--sys-type-meta-font-family);
+  font-size: var(--sys-type-meta-font-size);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.card-choice:hover {
+  background: color-mix(in srgb, var(--sys-color-surface-control) 85%, var(--sys-color-text-primary));
+}
+
+.card-choice--fixed {
+  cursor: default;
+}
+
+.card-choice--fixed:hover {
+  background: color-mix(in srgb, var(--sys-color-surface-control) 90%, transparent);
+}
+
+.card-choice__label {
+  color: var(--sys-color-text-secondary);
+}
+
+.card-choice .icon {
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+.card-choice[aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}
+
+/* Reduced motion: the choices change tone at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .card-choice {
+    transition: background-color var(--sys-motion-duration-focus) var(--sys-motion-easing-standard);
+  }
+}

@@ -1,0 +1,163 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { How, Track, TrackDelivery } from "../contract/models.ts";
+import { words } from "../words.ts";
+import { audioChoice, convertedNote, convertedSound, type SessionAudio } from "./audioChoices.ts";
+
+function track(id: string, codec: string, channels: number, marks: Partial<Track> = {}): Track {
+  return {
+    id, kind: "audio", codec, channels, language: "eng", title: null, default: false, forced: false, hearingImpaired: false,
+    audioDescription: false, commentary: false, beside: false, image: false, text: false, ...marks,
+  };
+}
+
+const picture = { sent: "as-it-is", codec: "h264", width: 1920, height: 1080, hdr: "sdr", shown: "sdr" };
+
+function converted(sound: How["sound"], why: string[] = ["sound-not-played"]): How {
+  return { as: "converted", picture, sound, container: { sent: "converted" }, why };
+}
+
+const atmosTrack = track("atmos", "truehd", 8, { atmos: true });
+
+const asItIs: How = { as: "as-it-is", picture, sound: { sent: "as-it-is" }, container: { sent: "as-it-is" }, why: [] };
+
+test("the converted note names what the device lacks and what the viewer hears", () => {
+  const trueHd = { filmCodec: "truehd", filmChannels: 8 };
+  assert.equal(convertedNote(converted({ sent: "converted", codec: "eac3", channels: 6, ...trueHd }), undefined), "This device doesn’t support Dolby TrueHD, so the server converts it to 5.1.");
+  assert.equal(convertedNote(converted({ sent: "converted", codec: "aac", channels: 2, ...trueHd }), undefined), "This device doesn’t support Dolby TrueHD, so the server converts it to stereo.");
+  // Only the codec changed: no channel count is claimed.
+  assert.equal(convertedNote(converted({ sent: "converted", codec: "aac", channels: 2, filmCodec: "ac3", filmChannels: 2 }), undefined), "This device doesn’t support Dolby Digital, so the server converts it.");
+  // Atmos joins the format; the result's channels appear only when they change.
+  assert.equal(convertedNote(converted({ sent: "converted", codec: "eac3", channels: 6, ...trueHd }), atmosTrack), "This device doesn’t support Dolby TrueHD or Atmos, so the server converts it to 5.1.");
+  assert.equal(convertedNote(converted({ sent: "converted", codec: "eac3", channels: 8, ...trueHd }), atmosTrack), "This device doesn’t support Dolby TrueHD or Atmos, so the server converts it.");
+  assert.equal(convertedNote(converted({ sent: "converted", codec: "truehd", channels: 8, ...trueHd }), atmosTrack), "This device doesn’t support Atmos, so the server plays it without Atmos.");
+  // No name for the original format takes the general wording.
+  assert.equal(convertedNote(converted({ sent: "converted", codec: "aac", channels: 2, filmChannels: 6 }, ["sound-not-played", "fewer-channels"]), undefined), "This device doesn’t support this track’s format, so the server converts it.");
+  // A value the contract may add later counts as converted.
+  assert.equal(convertedNote(converted({ sent: "made-up", codec: "aac", channels: 2, ...trueHd }), undefined), "This device doesn’t support Dolby TrueHD, so the server converts it to stereo.");
+  assert.equal(convertedNote(asItIs, undefined), undefined);
+});
+
+test("the converted note names the playing track's format as its label does", () => {
+  const dtsX = track("x", "dts", 8, { profile: "DTS-HD MA + DTS:X" });
+  const fromDts = converted({ sent: "converted", codec: "aac", channels: 2, filmCodec: "dts", filmChannels: 8 });
+  assert.equal(convertedNote(fromDts, dtsX), "This device doesn’t support DTS:X, so the server converts it to stereo.");
+  assert.equal(convertedSound(fromDts, dtsX), "This device doesn’t support DTS:X, so the server converts it to stereo.");
+  const ex = track("ex", "ac3", 7, { profile: "Dolby Digital EX" });
+  const fromEx = converted({ sent: "converted", codec: "aac", channels: 7, filmCodec: "ac3", filmChannels: 7 });
+  assert.equal(convertedNote(fromEx, ex), "This device doesn’t support Dolby Digital EX, so the server converts it.");
+  // The playing row in the column carries the same note.
+  const playing: TrackDelivery[] = [{ trackId: "x", delivery: "in-stream", fileOrder: 0, reason: null }];
+  const column = audioChoice([dtsX], sessionAudio(playing, fromDts), () => undefined);
+  assert.equal(column.rows[0]?.note, "This device doesn’t support DTS:X, so the server converts it to stereo.");
+});
+
+test("a sound the device plays with fewer channels names the channels, never the format", () => {
+  const fewer = converted({ sent: "converted", codec: "aac", channels: 2, filmCodec: "aac", filmChannels: 6 }, ["fewer-channels"]);
+  assert.equal(convertedNote(fewer, undefined), "This device doesn’t support 5.1 sound, so the server converts it to stereo.");
+  // Before it is chosen, from what the browser says it plays: AAC, in stereo at most.
+  const aac = audioChoice([track("aac", "aac", 6, { default: true })], sessionAudio([], asItIs), () => undefined);
+  assert.equal(aac.rows[0]?.note, "This device doesn’t support 5.1 sound, so the server converts it to stereo.");
+  const sixOne = converted({ sent: "converted", codec: "aac", channels: 2, filmCodec: "aac", filmChannels: 7 }, ["fewer-channels"]);
+  assert.equal(convertedNote(sixOne, undefined), "This device doesn’t support 6.1 sound, so the server converts it to stereo.");
+  // A layout the note has no word for keeps the format's note.
+  const three = converted({ sent: "converted", codec: "ac3", channels: 2, filmCodec: "ac3", filmChannels: 3 });
+  assert.equal(convertedNote(three, undefined), words["tracks.convertedToChannels"]({ format: "Dolby Digital", channels: "stereo" }));
+  // A format it doesn't play at all says only that, never the channels as well.
+  const dts = audioChoice([track("dts", "dts", 8, { default: true })], sessionAudio([], asItIs), () => undefined);
+  assert.equal(dts.rows[0]?.note, words["tracks.deviceDoesNotSupport"]({ format: "DTS" }));
+});
+
+test("how it plays uses the same words, including Atmos loss from the playing track", () => {
+  assert.equal(convertedSound(converted({ sent: "converted", codec: "aac", channels: 2, filmCodec: "ac3", filmChannels: 6 }), undefined), "This device doesn’t support Dolby Digital, so the server converts it to stereo.");
+  assert.equal(convertedSound(converted({ sent: "converted", codec: "aac", channels: 2, filmCodec: "truehd", filmChannels: 8 }), atmosTrack), "This device doesn’t support Dolby TrueHD or Atmos, so the server converts it to stereo.");
+  assert.equal(convertedSound(asItIs, undefined), undefined);
+});
+
+function sessionAudio(tracks: TrackDelivery[], how: How, refusedId?: string): SessionAudio {
+  return { versionId: "version", tracks, how, plays: [{ codec: "aac", maxChannels: 2 }, { codec: "opus", maxChannels: 8 }], picks: true, refusedId };
+}
+
+const english = track("en", "eac3", 6, { default: true });
+const french = track("fr", "opus", 6, { language: "fre" });
+const commentary = track("dts", "dts", 2, { commentary: true });
+
+test("the column marks only the one track the answer sends, and notes every other track by what the server would do", () => {
+  const sent: TrackDelivery[] = [
+    { trackId: "en", delivery: "in-file", fileOrder: 0, reason: null },
+    { trackId: "fr", delivery: "unavailable", fileOrder: 1, reason: "player-plays-default-audio-only" },
+    { trackId: "dts", delivery: "unavailable", fileOrder: 2, reason: "player-plays-default-audio-only" },
+  ];
+  const choice = audioChoice([english, french, commentary], sessionAudio(sent, asItIs, "fr"), () => undefined);
+  assert.equal(choice.playingId, "en");
+  // Each label names the format where the design names one.
+  assert.deepEqual(choice.rows.map((row) => row.label), ["English 5.1, Dolby Digital Plus, original", "French 5.1, Opus", "English stereo, DTS, commentary"]);
+  const atmos = audioChoice([track("t", "truehd", 8, { profile: "Dolby TrueHD + Dolby Atmos", atmos: true })], sessionAudio([], asItIs), () => undefined);
+  assert.equal(atmos.rows[0]?.label, "English 7.1, Dolby TrueHD Atmos");
+  assert.deepEqual(choice.rows.map((row) => row.note), [
+    undefined,
+    words["tracks.unavailable"](),
+    words["tracks.deviceDoesNotSupport"]({ format: "DTS" }),
+  ]);
+
+  const picks: string[] = [];
+  const picking = audioChoice([english, french, commentary], sessionAudio(sent, asItIs), (id) => picks.push(id));
+  picking.choose("en");
+  picking.choose("fr");
+  assert.deepEqual(picks, ["fr"]);
+
+  const unknown = audioChoice([english, french], sessionAudio([], asItIs), () => undefined);
+  assert.equal(unknown.playingId, undefined);
+  assert.equal(unknown.rows[1]?.note, words["tracks.mainTrackOnly"]());
+});
+
+test("a note says Atmos exactly where the label does", () => {
+  const atmos = track("atmos", "truehd", 8, { profile: "Dolby TrueHD + Dolby Atmos" });
+  const noAtmos = track("plain", "truehd", 8, { profile: "Dolby TrueHD + Dolby Atmos", atmos: false });
+  const choice = audioChoice([track("main", "aac", 2, { default: true }), atmos, noAtmos], sessionAudio([], asItIs), () => undefined);
+  assert.deepEqual(choice.rows.slice(1).map((row) => row.note), [
+    "This device doesn’t support Dolby TrueHD or Atmos, so the server converts it.",
+    "This device doesn’t support Dolby TrueHD, so the server converts it.",
+  ]);
+  // A format the browser plays with fewer channels loses Atmos too, so the note names both.
+  const browser = { ...sessionAudio([], asItIs), plays: [{ codec: "eac3", maxChannels: 6 }] };
+  const plus = audioChoice([track("plus", "eac3", 8, { atmos: true })], browser, () => undefined);
+  assert.equal(plus.rows[0]?.note, "This device doesn’t support Dolby Digital Plus or Atmos, so the server converts it to 5.1.");
+});
+
+function labelOf(track: Track): string | undefined {
+  return audioChoice([track], sessionAudio([], asItIs), () => undefined).rows[0]?.label;
+}
+
+test("a label names the format by its codec and profile, and adds Atmos only where the server or the profile says so", () => {
+  assert.equal(labelOf(track("a", "truehd", 8, { profile: "Dolby TrueHD + Dolby Atmos", atmos: true })), "English 7.1, Dolby TrueHD Atmos");
+  assert.equal(labelOf(track("b", "eac3", 6, { profile: "Dolby Digital Plus + Dolby Atmos", atmos: true })), "English 5.1, Dolby Digital Plus Atmos");
+  assert.equal(labelOf(track("c", "dts", 8, { profile: "DTS-HD MA" })), "English 7.1, DTS-HD MA");
+  assert.equal(labelOf(track("d", "dts", 8, { profile: "DTS-HD MA + DTS:X" })), "English 7.1, DTS:X");
+  assert.equal(labelOf(track("d2", "dts", 8, { profile: "DTS:X" })), "English 7.1, DTS:X");
+  assert.equal(labelOf(track("d3", "dts", 6, { profile: "DTS-HD HRA" })), "English 5.1, DTS-HD HRA");
+  assert.equal(labelOf(track("d4", "dts", 7, { profile: "DTS-ES" })), "English 6.1, DTS");
+  assert.equal(labelOf(track("e", "ac3", 6, { profile: "Dolby Digital" })), "English 5.1, Dolby Digital");
+  // Dolby Digital EX only where the profile names it, never from 6.1 channels alone.
+  assert.equal(labelOf(track("e2", "ac3", 7, { profile: "Dolby Digital EX" })), "English 6.1, Dolby Digital EX");
+  assert.equal(labelOf(track("e3", "ac3", 7)), "English 6.1, Dolby Digital");
+  // Neither the server nor the profile says Atmos, so the label makes no claim.
+  assert.equal(labelOf(track("f", "truehd", 8, { profile: "Dolby TrueHD" })), "English 7.1, Dolby TrueHD");
+  // With atmos left out, a profile that names Atmos says so; with atmos false, it never does.
+  assert.equal(labelOf(track("f2", "eac3", 6, { profile: "Dolby Digital Plus + Dolby Atmos" })), "English 5.1, Dolby Digital Plus Atmos");
+  assert.equal(labelOf(track("f3", "truehd", 8, { profile: "Dolby TrueHD + Dolby Atmos", atmos: false })), "English 7.1, Dolby TrueHD");
+  // Only Dolby TrueHD and Dolby Digital Plus carry Atmos.
+  assert.equal(labelOf(track("f4", "dts", 8, { profile: "DTS-HD MA", atmos: true })), "English 7.1, DTS-HD MA");
+  // Every other format the design names, and none for a codec it doesn't, so no codec id shows raw.
+  const others: [string, string][] = [["flac", "FLAC"], ["opus", "Opus"], ["alac", "ALAC"], ["mp3", "MP3"], ["vorbis", "Vorbis"], ["pcm_s24le", "PCM"]];
+  for (const [codec, format] of others) assert.equal(labelOf(track(codec, codec, 2)), `English stereo, ${format}`);
+  assert.equal(labelOf(track("future", "mpegh_3d_audio", 6, { language: "ger" })), "German 5.1");
+  // A profile the design doesn't name, and a title that says Atmos, add nothing.
+  assert.equal(labelOf(track("g", "dts", 6, { profile: "DTS 96/24", title: "English Atmos" })), "English 5.1, DTS");
+  // The file's own main track is the title's original sound, and says so after its format.
+  assert.equal(labelOf(track("h", "aac", 6, { default: true })), "English 5.1, AAC, original");
+  // A track's purpose follows its format.
+  assert.equal(labelOf(track("i", "ac3", 2, { commentary: true })), "English stereo, Dolby Digital, commentary");
+  assert.equal(labelOf(track("j", "ac3", 2, { audioDescription: true })), "English stereo, Dolby Digital, audio description");
+  assert.equal(labelOf(track("k", "ac3", 2, { hearingImpaired: true })), "English stereo, Dolby Digital, for deaf and hard of hearing");
+});

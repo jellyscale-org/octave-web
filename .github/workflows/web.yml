@@ -1,0 +1,132 @@
+name: web
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+
+concurrency:
+  group: web-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  web-check:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+
+  e2e:
+    name: e2e (${{ matrix.shard }}/${{ strategy.job-total }})
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    container:
+      # Playwright's own image carries Firefox, WebKit, their system packages, Xvfb and the fonts, so no
+      # apt run over the whole dependency set stands on the setup path. Its tag must equal the
+      # @playwright/test version in pnpm-lock.yaml; Playwright refuses to launch on a mismatch and names
+      # the image to move to. Dependabot cannot bump a job container, so that move is by hand.
+      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      # Firefox refuses to run as root when HOME belongs to another user, as the runner's /github/home does.
+      HOME: /root
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The container runs as root while the runner owns the checkout, and git refuses that without this.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+      - run: pnpm install --frozen-lockfile
+      # The image holds Firefox and WebKit only. The suite also drives the Chrome and Edge channels and
+      # makes its films with ffmpeg, so those three are added; their own packages are in the image.
+      - name: Add the Chrome and Edge channels and ffmpeg
+        run: |
+          pnpm exec playwright install chrome msedge
+          apt-get update
+          apt-get install -y --no-install-recommends ffmpeg
+      # pnpm appends these to the last command of the e2e script, `playwright test`.
+      - name: Run the suite
+        run: pnpm e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=blob,list
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: blob-report-${{ matrix.shard }}
+          path: blob-report
+          retention-days: 1
+
+  web-e2e:
+    # Keep this name: it is the one check to require, and it turns green only when every shard passed.
+    name: web-e2e
+    needs: e2e
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: blob-report
+          pattern: blob-report-*
+          merge-multiple: true
+      - name: Merge the shard reports
+        run: pnpm exec playwright merge-reports --reporter=html ./blob-report
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 14
+      - name: Fail when a shard failed
+        if: needs.e2e.result != 'success'
+        run: exit 1
+
+  web-size:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+      - run: pnpm install --frozen-lockfile
+      - run: VITE_SAMPLE_DATA=true pnpm build
+      - run: node budgets/size.ts
+
+  web-vitals:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    # Lab figures inform the work; they never stop a merge.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+      - run: pnpm install --frozen-lockfile
+      - run: VITE_SAMPLE_DATA=true pnpm build
+      - name: Measure and report
+        if: always()
+        run: |
+          # A failed measurement still writes its numbers, if any, to the report.
+          pnpm exec playwright test --config budgets/playwright.config.ts 2>&1 | tee vitals.log || true
+          {
+            echo "### Web Vitals"
+            grep -E '^(mobile|desktop):' vitals.log || echo "No measurements were reported."
+          } >> "$GITHUB_STEP_SUMMARY"

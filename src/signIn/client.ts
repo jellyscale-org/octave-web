@@ -1,0 +1,231 @@
+import { decodeRefusal } from "../contract/answers.ts";
+import type { Refusal } from "../contract/models.ts";
+import { noteAccepted, readKey } from "./pageKey.ts";
+
+// The one client: every request to the server goes through here. Only to this page's own origin, never
+// redirected, with the browser's own cookie and the page key. Errors carry no address, key or body.
+
+export type Answer =
+  | { kind: "ok"; status: number; body: unknown }
+  | { kind: "refused"; status: number; refusal: Refusal }
+  | { kind: "foreign"; status: number }
+  | { kind: "no-answer" };
+
+const operations = {
+  identity: { method: "GET", path: "/api" },
+  me: { method: "GET", path: "/api/v1/me" },
+  finishWebSignIn: { method: "POST", path: "/api/v1/sign-in/web" },
+  signOut: { method: "POST", path: "/api/v1/sign-out" },
+  listFilms: { method: "GET", path: "/api/v1/films" },
+  listShows: { method: "GET", path: "/api/v1/shows" },
+  listFilmLetters: { method: "GET", path: "/api/v1/films/letters" },
+  listShowLetters: { method: "GET", path: "/api/v1/shows/letters" },
+  listContinueWatching: { method: "GET", path: "/api/v1/continue-watching" },
+  getTitle: { method: "GET", path: "/api/v1/titles/{titleId}" },
+  startPlayback: { method: "POST", path: "/api/v1/playbacks" },
+  reportPlayback: { method: "POST", path: "/api/v1/playbacks/{playbackId}/reports" },
+  endPlayback: { method: "DELETE", path: "/api/v1/playbacks/{playbackId}" },
+  findTvApproval: { method: "GET", path: "/api/v1/tv-approvals/{code}" },
+  approveTvSignIn: { method: "POST", path: "/api/v1/tv-approvals/{code}" },
+} as const;
+
+export type Operation = keyof typeof operations;
+
+const pageKeyHeader = "Jellyscale-Page-Key";
+// The contract asks apps to wait at least 15 seconds for an answer. A report waits this long too, so the player's
+// cadence keeps its next report inside the 45 s gate only while this stays under it.
+export const answerWait = 30_000;
+
+export interface CallOptions {
+  body?: object;
+  // A key not yet kept, for the one request that needs it before it is.
+  key?: string;
+  // The query the operation's contract names, each value written exactly as it names it.
+  query?: Record<string, string>;
+  // The id of the title asked for, as it is: it is escaped here.
+  titleId?: string;
+  // The id of the playback reported or ended, as it is: it is escaped here.
+  playbackId?: string;
+  // A TV's code, as it is: it is escaped here.
+  code?: string;
+  // Lets the request finish after the page is left.
+  keepalive?: boolean;
+  // Gives up on the request when the caller no longer wants its answer.
+  signal?: AbortSignal;
+  // The caller acts on the sign-in having ended itself, only when the answer still counts.
+  ownEnd?: boolean;
+}
+
+const endedListeners = new Set<(key: string) => void>();
+
+// Told when the server no longer accepts the key this browser still holds.
+export function onSignInEnded(listener: (key: string) => void): () => void {
+  endedListeners.add(listener);
+  return () => endedListeners.delete(listener);
+}
+
+function ownAddress(path: string): URL | null {
+  const address = new URL(path, window.location.origin);
+  return address.origin === window.location.origin ? address : null;
+}
+
+// An id goes into a path as one escaped segment. A URL reads "." and ".." as "this folder" and "the folder
+// above", however they are escaped, so they are never asked for.
+function pathSegment(id: string | undefined): string | null {
+  if (id === undefined || id === "" || id === "." || id === "..") return null;
+  try {
+    return encodeURIComponent(id);
+  } catch {
+    // Half of a surrogate pair has no escaped form.
+    return null;
+  }
+}
+
+function fill(path: string, name: string, id: string | undefined): string | null {
+  if (!path.includes(`{${name}}`)) return path;
+  const segment = pathSegment(id);
+  return segment === null ? null : path.replace(`{${name}}`, segment);
+}
+
+function operationPath(path: string, options: CallOptions): string | null {
+  const withTitle = fill(path, "titleId", options.titleId);
+  const withPlayback = withTitle === null ? null : fill(withTitle, "playbackId", options.playbackId);
+  return withPlayback === null ? null : fill(withPlayback, "code", options.code);
+}
+
+async function readBody(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    return undefined;
+  }
+}
+
+function refusalOf(body: unknown): Refusal | null {
+  try {
+    return decodeRefusal(body);
+  } catch {
+    return null;
+  }
+}
+
+async function send(operation: Operation, options: CallOptions, key: string | null): Promise<Answer> {
+  const { method, path } = operations[operation];
+  const filled = operationPath(path, options);
+  const address = filled === null ? null : ownAddress(filled);
+  if (!address) return { kind: "no-answer" };
+  for (const [name, value] of Object.entries(options.query ?? {})) address.searchParams.set(name, value);
+  const headers = new Headers({ Accept: "application/json" });
+  if (key) headers.set(pageKeyHeader, key);
+  if (options.body) headers.set("Content-Type", "application/json");
+  let response: Response;
+  try {
+    response = await fetch(address, {
+      method,
+      headers,
+      body: options.body ? JSON.stringify(options.body) : null,
+      mode: "same-origin",
+      credentials: "same-origin",
+      redirect: "error",
+      cache: "no-store",
+      // The server checks where a request came from; this sends only the origin, and only here.
+      referrerPolicy: "strict-origin",
+      signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(answerWait)]) : AbortSignal.timeout(answerWait),
+      keepalive: options.keepalive ?? false,
+    });
+  } catch {
+    return { kind: "no-answer" };
+  }
+  const answer = await answerOf(response);
+  if (answer.kind === "ok" && key) noteAccepted(key);
+  return answer;
+}
+
+async function answerOf(response: Response): Promise<Answer> {
+  // A redirect or an opaque answer is never followed or read.
+  if (response.status === 0 || response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
+    return { kind: "no-answer" };
+  }
+  const body = await readBody(response);
+  if (response.ok) return { kind: "ok", status: response.status, body };
+  const refusal = refusalOf(body);
+  if (!refusal) return { kind: "foreign", status: response.status };
+  return { kind: "refused", status: response.status, refusal };
+}
+
+// A poster's link is a path on this origin, used as given; one that leads anywhere else is no poster.
+export function posterAddress(path: string): string | undefined {
+  try {
+    return ownAddress(path)?.href;
+  } catch {
+    return undefined;
+  }
+}
+
+// Why a poster didn't load. Posters need no sign-in, so nothing of the account goes with the question.
+export async function askPoster(address: string): Promise<Answer> {
+  const own = posterAddress(address);
+  if (own === undefined) return { kind: "no-answer" };
+  try {
+    const response = await fetch(own, {
+      mode: "same-origin",
+      credentials: "omit",
+      redirect: "error",
+      referrerPolicy: "no-referrer",
+      signal: AbortSignal.timeout(answerWait),
+    });
+    return await answerOf(response);
+  } catch {
+    return { kind: "no-answer" };
+  }
+}
+
+// A poster's bytes, for working out its color where no drawn copy already has: asked for with nothing of the
+// account, never redirected, and undefined where the picture could not be had.
+export async function fetchPosterBlob(address: string): Promise<Blob | undefined> {
+  const own = posterAddress(address);
+  if (own === undefined) return undefined;
+  try {
+    const response = await fetch(own, {
+      mode: "same-origin",
+      credentials: "omit",
+      redirect: "error",
+      referrerPolicy: "no-referrer",
+      signal: AbortSignal.timeout(answerWait),
+    });
+    return response.ok ? await response.blob() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function notSignedIn(answer: Answer): boolean {
+  return answer.kind === "refused" && answer.refusal.reason === "not-signed-in";
+}
+
+export async function callServer(operation: Operation, options: CallOptions = {}): Promise<Answer> {
+  const sent = options.key ?? readKey();
+  const answer = await send(operation, options, sent);
+  if (!notSignedIn(answer) || sent === null || options.key) return answer;
+  const current = readKey();
+  // Another tab signed in meanwhile: its key is this browser's now.
+  if (current !== null && current !== sent) return send(operation, options, current);
+  if (current === sent && !options.ownEnd) endedListeners.forEach((listener) => listener(sent));
+  return answer;
+}
+
+// What a trip to the sign-in page is for, besides signing in: `approve`, a TV's code to prove who the person is
+// for instead of signing in; `proveFor`, a TV's code to prove it for while signing in.
+export type TripFor = { approve: string } | { proveFor: string } | null;
+
+// Signing in starts as a navigation of this tab, never a request or a frame. Only what the contract names goes in it.
+export function leaveForSignIn(challenge: string, state: string, returnTo: string, tripFor: TripFor = null): boolean {
+  const address = ownAddress("/api/v1/sign-in/web");
+  if (!address) return false;
+  const query = new URLSearchParams({ challenge, state, return: returnTo });
+  if (tripFor && "approve" in tripFor) query.set("approve", tripFor.approve);
+  if (tripFor && "proveFor" in tripFor) query.set("proveFor", tripFor.proveFor);
+  address.search = query.toString();
+  window.location.assign(address.href);
+  return true;
+}

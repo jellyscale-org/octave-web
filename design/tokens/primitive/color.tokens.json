@@ -1,0 +1,337 @@
+{
+  "ref": {
+    "color": {
+      "$type": "color",
+      "$description": "Dark room: a neutral near-black ground, warm off-white text, rose and three state colors. Every value is OKLCH with an sRGB hex fallback.",
+      "neutral": {
+        "800": {
+          "$description": "The second raised tone: controls and the current row.",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.26,
+              0,
+              0
+            ],
+            "hex": "#242424"
+          }
+        },
+        "850": {
+          "$description": "The first raised tone: menus, sheets, placeholders.",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.218,
+              0,
+              0
+            ],
+            "hex": "#1a1a1a"
+          }
+        },
+        "900": {
+          "$description": "The ground.",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.173,
+              0,
+              0
+            ],
+            "hex": "#101010"
+          }
+        },
+        "$description": "The ground and its two raised tones, with no tint."
+      },
+      "warm": {
+        "50": {
+          "$description": "Primary text.",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.932,
+              0.01,
+              82
+            ],
+            "hex": "#ece8e1"
+          }
+        },
+        "100": {
+          "$description": "Display text: a step dimmer than primary, for titles set large.",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.908,
+              0.01,
+              82
+            ],
+            "hex": "#e4e0d9"
+          }
+        },
+        "300": {
+          "$description": "Secondary text.",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.724,
+              0.013,
+              80
+            ],
+            "hex": "#aaa59d"
+          }
+        },
+        "500": {
+          "$description": "Strong lines and inactive text: 3:1 on the second raised tone.",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.554,
+              0.012,
+              77
+            ],
+            "hex": "#77726b"
+          }
+        },
+        "550": {
+          "$description": "The place line's track: 3:1 on the ground.",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.547,
+              0.01,
+              78
+            ],
+            "hex": "#74706a"
+          }
+        },
+        "700": {
+          "$description": "The player's buffered part, a hint only.",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.411,
+              0.008,
+              75
+            ],
+            "hex": "#4d4a46"
+          }
+        },
+        "800": {
+          "$description": "Subtle lines.",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.318,
+              0.006,
+              78
+            ],
+            "hex": "#34322f"
+          }
+        },
+        "950": {
+          "$description": "Words on a fill in the primary text color: the primary action.",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.22,
+              0.008,
+              75
+            ],
+            "hex": "#1d1a17"
+          }
+        },
+        "$description": "Warm grays for text and lines, from the palest down."
+      },
+      "rose": {
+        "300": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.786,
+              0.114,
+              353
+            ],
+            "hex": "#f29ac0"
+          }
+        },
+        "950": {
+          "$description": "Words on a rose fill.",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.215,
+              0.051,
+              354
+            ],
+            "hex": "#2b0e1b"
+          }
+        },
+        "$description": "Rose means here and now: focus, your place, what is selected, the primary action.",
+        "tint": {
+          "$description": "Rose at 16% over the ground: the primary action's fill and a selected filter's.",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.287,
+              0.023,
+              351
+            ],
+            "hex": "#34262c"
+          }
+        }
+      },
+      "amber": {
+        "300": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.85,
+              0.13,
+              78
+            ],
+            "hex": "#fcc364"
+          }
+        }
+      },
+      "green": {
+        "300": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.831,
+              0.12,
+              155
+            ],
+            "hex": "#84dfa5"
+          }
+        }
+      },
+      "red": {
+        "300": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.761,
+              0.14,
+              27
+            ],
+            "hex": "#fe8c80"
+          }
+        }
+      },
+      "black": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0,
+            0,
+            0
+          ],
+          "hex": "#000000"
+        }
+      },
+      "white": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            1,
+            0,
+            0
+          ],
+          "hex": "#ffffff"
+        }
+      },
+      "type-card": {
+        "$description": "A type card's tints. Each title gives its own hue; the hex here is the hue with the least contrast against primary text, so the generator checks the worst case.",
+        "tint": {
+          "$description": "The card's ground.",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.3,
+              0.045,
+              200
+            ],
+            "hex": "#0a3537"
+          }
+        },
+        "initial": {
+          "$description": "The large initial behind the title: the lightest tint.",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.4,
+              0.05,
+              172
+            ],
+            "hex": "#295145"
+          }
+        }
+      },
+      "veil": {
+        "$description": "See-through colors: the scrim between a sheet and the page, the player's band over video, the play mark's disc over a picture, and the hairline edge of the play button and control-tone buttons.",
+        "scrim": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.173,
+              0,
+              0
+            ],
+            "hex": "#101010",
+            "alpha": 0.72
+          }
+        },
+        "band": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.173,
+              0,
+              0
+            ],
+            "hex": "#101010",
+            "alpha": 0.94
+          }
+        },
+        "play-mark": {
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0,
+              0,
+              0
+            ],
+            "hex": "#000000",
+            "alpha": 0.72
+          }
+        },
+        "waiting": {
+          "$description": "Primary text at 6%: the still blocks that stand for what is loading.",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.932,
+              0.01,
+              82
+            ],
+            "hex": "#ece8e1",
+            "alpha": 0.06
+          }
+        },
+        "hairline": {
+          "$description": "Primary text at 20%: a hairline of light.",
+          "$value": {
+            "colorSpace": "oklch",
+            "components": [
+              0.932,
+              0.01,
+              82
+            ],
+            "hex": "#ece8e1",
+            "alpha": 0.2
+          }
+        }
+      }
+    }
+  }
+}

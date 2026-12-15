@@ -1,0 +1,88 @@
+/* A title's Resume or Play: a capsule of the control tone with a hairline edge, led by a rose disc ringed by the place. */
+
+.play-button {
+  display: inline-flex;
+  min-inline-size: 220px;
+  min-block-size: 60px;
+  align-items: center;
+  gap: var(--sys-space-s);
+  padding-block: var(--sys-space-xs);
+  padding-inline: var(--sys-space-s) var(--sys-space-l);
+  border: var(--ref-border-hairline) solid var(--sys-color-line-hairline);
+  border-radius: var(--ref-radius-full);
+  background: var(--sys-color-surface-control);
+  color: var(--sys-color-text-primary);
+  text-align: start;
+  cursor: pointer;
+}
+
+/* A 3 px ring, a 2 px gap of the control tone, then the 32 px disc. */
+.play-button__ring {
+  display: grid;
+  inline-size: 42px;
+  block-size: 42px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--ref-radius-full);
+}
+
+/* Rose to the place, the place line's track for the rest. */
+.play-button__ring--place {
+  background:
+    radial-gradient(closest-side, var(--sys-color-surface-control) calc(100% - 3px), transparent calc(100% - 3px)),
+    conic-gradient(var(--sys-color-place-fill) 0 var(--played), var(--sys-color-place-track) var(--played) 100%);
+}
+
+.play-button__disc {
+  display: grid;
+  inline-size: 32px;
+  block-size: 32px;
+  place-items: center;
+  border-radius: var(--ref-radius-full);
+  background: var(--sys-color-accent-fill);
+  color: var(--sys-color-text-on-accent);
+}
+
+.play-button__disc > .icon {
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+.play-button__words {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.play-button__action {
+  font-family: var(--sys-type-label-font-family);
+  font-size: var(--sys-type-label-font-size);
+  font-weight: var(--sys-type-label-font-weight);
+  line-height: var(--sys-type-label-line-height);
+}
+
+/* Heard, never seen: the pause between the two lines. */
+.play-button__pause {
+  font-size: 0;
+}
+
+.play-button__detail {
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-meta-font-family);
+  font-size: var(--sys-type-meta-font-size);
+  line-height: var(--sys-type-meta-line-height);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Forced colors: the disc is Highlight with its glyph in HighlightText, and the place ring keeps its arc in
+   Highlight on GrayText; a gradient is taken away there, so the ring alone opts out of the adjustment. */
+@media (forced-colors: active) {
+  .play-button__disc {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+
+  .play-button__ring--place {
+    background: conic-gradient(Highlight 0 var(--played, 0%), GrayText var(--played, 0%) 100%);
+    forced-color-adjust: none;
+  }
+}

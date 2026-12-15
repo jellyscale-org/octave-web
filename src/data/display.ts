@@ -1,0 +1,206 @@
+import { words } from "../words.ts";
+
+// Keys whose word needs no values: headings and one-line copy.
+export type PlainWordKey = {
+  [Key in keyof typeof words]: Parameters<(typeof words)[Key]> extends [] ? Key : never;
+}[keyof typeof words];
+
+export interface Place {
+  durationMinutes: number;
+  leftMinutes: number;
+  season?: number;
+  episode?: number;
+}
+
+export interface Person {
+  name: string;
+  role: string;
+  hasPhoto?: boolean;
+  seed: number;
+  // How a title page's credits name them: among those starring, or as its director.
+  credit?: "star" | "director";
+}
+
+export interface Episode {
+  number: number;
+  name?: string;
+  note?: string;
+  minutes: number;
+  seed: number;
+  // A 16:9 still's address; without one the row keeps the placeholder tone.
+  still?: string;
+  place?: Place;
+  watched?: boolean;
+  isNew?: boolean;
+}
+
+export interface EpisodeAt {
+  season: Season;
+  episode: Episode;
+}
+
+export interface Season {
+  number?: number;
+  episodes: readonly Episode[];
+}
+
+// Picture addresses: a 16:9 picture and a 2:3 poster, each optional.
+export interface TitleArt {
+  wide?: string;
+  poster?: string;
+}
+
+export interface DisplayTitle {
+  id: string;
+  art?: TitleArt;
+  name: string;
+  kind: "film" | "show";
+  year: number;
+  minutes: number;
+  seed: number;
+  // A film's cut or part, as the server words it, cleaned; shows have none.
+  label?: string;
+  note?: string;
+  genre?: string;
+  // A 4K HDR version besides the 1080p one.
+  uhd?: boolean;
+  place?: Place;
+  originalTitle?: string;
+  audio?: string;
+  subtitles?: string;
+  audioTracks?: readonly string[];
+  subtitleTracks?: readonly string[];
+  people?: readonly Person[];
+  watched?: boolean;
+  seasons?: readonly Season[];
+  added?: number;
+  // Known only from the server's list: no running time, seasons or history; its page asks the server for the rest.
+  listOnly?: boolean;
+  // A server's Continue watching entry: what Play starts (the film, or the show's episode), whether it was
+  // started, and how that episode is named.
+  resume?: { playId: string; started: boolean; episode?: { short: string; long: string } };
+}
+
+export interface HomeRow {
+  id: string;
+  heading: PlainWordKey;
+  layout: "wide" | "poster";
+  titles: readonly DisplayTitle[];
+}
+
+// Name order leaves out a leading article, as the server's does; a name that is only an article keeps it.
+export function withoutArticle(name: string): string {
+  // ASCII letters spelled out, so no locale or case folding can match another character.
+  return name.replace(/^(?:[Tt][Hh][Ee]|[Aa][Nn]?)\p{White_Space}+/u, "") || name;
+}
+
+// The letter a card without a picture shows: the first code point after a leading article, as written.
+export function cardLetter(name: string): string {
+  return Array.from(withoutArticle(name))[0] ?? "";
+}
+
+export function timeLeft(place: Place): string {
+  if (place.leftMinutes < 60) return words["format.minutesLeft"]({ minutes: String(place.leftMinutes) });
+  const hours = String(Math.floor(place.leftMinutes / 60));
+  const minutes = String(place.leftMinutes % 60);
+  return words["format.hoursMinutesLeft"]({ hours, minutes });
+}
+
+export function durationWord(minutes: number): string {
+  return words["format.duration"]({ hours: Math.floor(minutes / 60), minutes: String(minutes % 60) });
+}
+
+// Facts joined by middle dots, each only where known.
+export function dotted(facts: readonly (string | undefined)[]): string {
+  const known = facts.filter((fact): fact is string => Boolean(fact));
+  return known.slice(1).reduce((line, fact) => words["format.factPair"]({ first: line, rest: fact }), known[0] ?? "");
+}
+
+interface Facts {
+  kind: "film" | "show";
+  genre?: string;
+  year: number | null;
+  // A film's running time, or a show's seasons.
+  extent?: string;
+}
+
+// The fact line, each fact only where reported: "Film · Drama · 2022 · 1 h 43 min"; "Show · Drama · 2018 · 3 seasons".
+export function factLine({ kind, genre, year, extent }: Facts): string {
+  const kindWord = kind === "film" ? words["title.kindFilm"]() : words["title.kindShow"]();
+  return dotted([kindWord, genre, year === null ? undefined : String(year), extent]);
+}
+
+// Where Play goes: a server's Continue watching entry plays its own film or episode from the server's place.
+export function watchPath(title: DisplayTitle): string {
+  return `/watch/${title.resume?.playId ?? title.id}`;
+}
+
+// Play carries on, rather than starts, a title with a place.
+export function resumes(title: DisplayTitle, hasPlace: boolean): boolean {
+  return hasPlace || Boolean(title.resume?.started);
+}
+
+export function titleMeta(title: DisplayTitle, hasPlace = true): string {
+  if (title.resume?.episode) return title.resume.episode.short;
+  if (title.listOnly) return posterMeta(title);
+  const place = hasPlace ? title.place : undefined;
+  if (place?.season !== undefined && place.episode !== undefined) {
+    return words["format.episodeShort"]({ season: place.season, episode: place.episode });
+  }
+  if (title.kind === "film") return durationWord(title.minutes);
+  return words["format.seasonCount"]({ count: title.seasons?.length ?? 1 });
+}
+
+// The name, the meta, a film's label and the time left, in the order the card shows them.
+export function cardName(title: DisplayTitle, hasPlace = true): string {
+  const meta = titleMeta(title, hasPlace);
+  const named = meta ? `${title.name} ${meta}` : title.name;
+  const left = title.place && hasPlace ? timeLeft(title.place) : undefined;
+  return [named, title.label, left].filter(Boolean).join(", ");
+}
+
+export function episodeName(episode: Episode): string {
+  return episode.name ?? words["format.episodeUntitled"]({ episode: episode.number });
+}
+
+export function episodeKey(title: DisplayTitle, season: Season, episode: Episode): string {
+  return `${title.id}@${season.number ?? "specials"}.${episode.number}`;
+}
+
+export function nextEpisode(title: DisplayTitle): { season: Season; episode: Episode } | undefined {
+  for (const season of title.seasons ?? []) {
+    const current = season.episodes.find((episode) => episode.place);
+    if (current) return { season, episode: current };
+  }
+  const [first] = title.seasons ?? [];
+  const [firstEpisode] = first?.episodes ?? [];
+  if (!first || !firstEpisode) return undefined;
+  return { season: first, episode: firstEpisode };
+}
+
+export function placeEpisode(title: DisplayTitle): { season: Season; episode: Episode } | undefined {
+  const place = title.place;
+  if (place?.season === undefined || place.episode === undefined) return undefined;
+  const season = title.seasons?.find((item) => item.number === place.season);
+  const episode = season?.episodes.find((item) => item.number === place.episode);
+  return season && episode ? { season, episode } : undefined;
+}
+
+// A poster in Films or Shows says the year of a film and the seasons of a show.
+// A fact the server didn't report is left out.
+export function posterMeta(title: DisplayTitle): string {
+  if (title.listOnly) return title.year ? String(title.year) : "";
+  if (title.kind === "film") return title.year ? String(title.year) : "";
+  return words["format.seasonCount"]({ count: title.seasons?.length ?? 1 });
+}
+
+// What a title's own card stands for: a show with a place stands for that episode.
+export function placeKey(title: DisplayTitle): string {
+  const current = placeEpisode(title);
+  return current ? episodeKey(title, current.season, current.episode) : title.id;
+}
+
+export function placeWatched(title: DisplayTitle): boolean | undefined {
+  const current = placeEpisode(title);
+  return current ? current.episode.watched : title.watched;
+}

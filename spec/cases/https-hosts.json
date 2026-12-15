@@ -1,0 +1,65 @@
+{
+  "description": "https server addresses. The rules are in README.md.",
+  "refused": [
+    {
+      "address": "https://bücher.example",
+      "note": "u with diaeresis"
+    },
+    {
+      "address": "https://BÜCHER.example",
+      "note": "capital U with diaeresis"
+    },
+    {
+      "address": "https://ｍedia.example",
+      "note": "fullwidth m maps to ASCII"
+    },
+    {
+      "address": "https://media。example",
+      "note": "U+3002 maps to a dot"
+    },
+    {
+      "address": "https://naſ.example",
+      "note": "long s folds to s"
+    },
+    {
+      "address": "https://Kodi.example",
+      "note": "Kelvin sign folds to k"
+    },
+    {
+      "address": "https://bücher.example:8443/base",
+      "note": "with a port and a base path"
+    },
+    {
+      "address": "https://b%C3%BCcher.example",
+      "note": "a percent-encoded host"
+    }
+  ],
+  "accepted": [
+    {
+      "address": "https://xn--bcher-kva.example",
+      "serverUrl": "https://xn--bcher-kva.example"
+    },
+    {
+      "address": "https://XN--BCHER-KVA.example",
+      "serverUrl": "https://xn--bcher-kva.example"
+    },
+    {
+      "address": "https://media.xn--bcher-kva.example:8443/base",
+      "serverUrl": "https://media.xn--bcher-kva.example:8443/base"
+    }
+  ],
+  "invalidPunycode": [
+    {
+      "address": "https://xn--.example",
+      "serverUrl": "https://xn--.example"
+    },
+    {
+      "address": "https://xn--a.example",
+      "serverUrl": "https://xn--a.example"
+    },
+    {
+      "address": "https://xn--zz-.example",
+      "serverUrl": "https://xn--zz-.example"
+    }
+  ]
+}

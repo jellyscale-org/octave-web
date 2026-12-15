@@ -1,0 +1,42 @@
+import { isInScope, type MediaScope } from "./linkGuard.ts";
+
+// The player's one way to ask for media: inside the link, never redirected, never cached, and without the
+// account's cookie (media links carry their own permission, as on Android). A 3xx rejects like a lost connection.
+export function mediaRequest(scope: MediaScope, address: string, init: RequestInit = {}): Request | undefined {
+  if (!isInScope(scope, address)) return undefined;
+  return new Request(new URL(address, scope.link), {
+    ...init,
+    redirect: "error",
+    cache: "no-store",
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+  });
+}
+
+// Whether the link itself answers, with nothing of the account sent: a file to a HEAD; a stream's playlist, which
+// is served only to a GET, to that.
+export async function linkAnswers(scope: MediaScope, method: "HEAD" | "GET" = "HEAD"): Promise<boolean> {
+  const request = mediaRequest(scope, scope.link, { method });
+  if (!request) return false;
+  try {
+    const response = await fetch(request);
+    void response.body?.cancel().catch(() => undefined);
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+// The body as text, or undefined when the server answers without it. Rejects on a refused address,
+// a redirect, an abort or a lost connection; the error never carries the address.
+export async function fetchMediaText(scope: MediaScope, address: string, signal?: AbortSignal): Promise<string | undefined> {
+  const request = mediaRequest(scope, address, signal ? { signal } : {});
+  if (!request) throw new Error("refused");
+  const response = await fetch(request).catch(() => {
+    throw new Error("failed");
+  });
+  if (!response.ok) return undefined;
+  return response.text().catch(() => {
+    throw new Error("failed");
+  });
+}

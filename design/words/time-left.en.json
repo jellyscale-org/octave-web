@@ -1,0 +1,9 @@
+{
+  "$description": "Expected words for the time left on a progress line and for a title's running time. Every client formats these from format.minutesLeft, format.hoursMinutesLeft and format.duration.",
+  "cases": [
+    { "hours": 0, "minutes": 38, "timeLeft": "38 min left", "duration": "38 min" },
+    { "hours": 0, "minutes": 0, "timeLeft": "0 min left", "duration": "0 min" },
+    { "hours": 1, "minutes": 12, "timeLeft": "1 h 12 min left", "duration": "1 h 12 min" },
+    { "hours": 2, "minutes": 14, "timeLeft": "2 h 14 min left", "duration": "2 h 14 min" }
+  ]
+}
