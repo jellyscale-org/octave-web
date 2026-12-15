@@ -5,6 +5,7 @@ import { useBackToTitle } from "../components/goBack.ts";
 import { WholeScreenError } from "../components/States.tsx";
 import { startSignIn } from "../signIn/session.ts";
 import { words } from "../words.ts";
+import type { Stop } from "./watchdog.ts";
 
 export interface Refusal {
   reason: string;
@@ -14,6 +15,8 @@ export interface Refusal {
 interface Problem {
   heading: string;
   body: string;
+  // The line above the heading, where the problem's own words put one.
+  context?: string;
   // The way forward offered beside the way back, if any.
   offer?: "try-again" | "sign-in";
   // Whether the way back, not the offer, is the likely fix: the primary, with focus.
@@ -50,12 +53,34 @@ function refusalProblem(refusal: Refusal, kind: string, title: string | undefine
   return { heading, body, offer: offerOf(refusal.action) };
 }
 
-function problemOf({ kind, title, onRetry, refusal, unknownAnswer }: CantPlayProps): Problem {
+// The cause line says only what the player knew as it gave up.
+function causeLine(stop: Stop): string {
+  if (stop.cause === "not-ready") return words["player.cause.notReady"]();
+  return words["player.cause.unknown"]();
+}
+
+// A film that passed the start or the stall bound: Try again resumes from the same place. With the device offline the
+// heading names the lost connection to the signed-in server, and the title goes above it.
+function stopProblem(stop: Stop, kind: string, title: string | undefined, context: string | undefined): Problem {
+  if (stop.cause === "offline") {
+    return {
+      heading: words["reason.octave.lost-connection.title"]({ address: window.location.host }),
+      body: words["reason.octave.lost-connection.body"](),
+      context: context ?? title,
+      offer: "try-again",
+    };
+  }
+  const heading = stop.bound === "start" ? words["reason.octave.not-starting.title"] : words["reason.octave.keeps-stopping.title"];
+  return { heading: heading(named(kind, title)), body: causeLine(stop), offer: "try-again" };
+}
+
+function problemOf({ kind, title, context, onRetry, refusal, unknownAnswer, stop }: CantPlayProps): Problem {
   // Trying again gets the same answer, and the cause is this version, never the device.
   if (unknownAnswer) {
     return { heading: words["reason.octave.unknown-answer.title"](named(kind, title)), body: words["reason.octave.unknown-answer.body"]() };
   }
   if (refusal) return refusalProblem(refusal, kind, title);
+  if (stop) return stopProblem(stop, kind, title, context);
   if (!onRetry) {
     return { heading: words["reason.server.nothing-to-play.title"]({ kind }), body: words["reason.server.nothing-to-play.body"]({ kind }) };
   }
@@ -74,6 +99,8 @@ interface CantPlayProps {
   refusal?: Refusal;
   // The server's Play answer is one this release does not understand.
   unknownAnswer?: boolean;
+  // The bound the player gave up at, and what it knew of why.
+  stop?: Stop;
 }
 
 function buttonClass(primary: boolean): string {
@@ -95,7 +122,7 @@ export function CantPlay(props: CantPlayProps) {
   return (
     <div className="player__cant-play">
       <div className="sign-in__main sign-in__main--error">
-        <WholeScreenError title={problem.heading} context={context} body={problem.body}>
+        <WholeScreenError title={problem.heading} context={problem.context ?? context} body={problem.body}>
           {offer === "try-again" && (
             <button ref={forward} className={buttonClass(offerFirst)} type="button" onClick={onRetry}>{words["action.tryAgain"]()}</button>
           )}

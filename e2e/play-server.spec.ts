@@ -158,7 +158,9 @@ test("the first playing report goes as the picture moves, once the O has opened 
   expect(playing[0]?.positionMs ?? Infinity).toBeLessThan(1_000);
 });
 
-test("a start whose first frame never comes ends its playback with the player's words, and reports no more", async ({ page }) => {
+// The player knows nothing of why, so it says so. Try again is the primary, with focus, and asks again from the place
+// the first Play started at, with only the O showing while it does.
+test("a start whose first frame never comes says it isn't starting, ends its playback, reports no more, and Try again asks from the same place", async ({ page }) => {
   test.setTimeout(60_000);
   await cookie(page, "fake-report-every", "1000");
   await cookie(page, "fake-silence", "60000");
@@ -169,11 +171,32 @@ test("a start whose first frame never comes ends its playback with the player's 
     if (isReport(request, true) || isReport(request, false)) calls.push("report");
     if (request.method() === "DELETE" && path(request).startsWith("/api/v1/playbacks/")) calls.push("end");
   });
+  const bodies = playBodies(page);
+  const answered = page.waitForResponse((response) => isPlay(response.request()));
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
-  await expect(page.getByRole("alert")).toBeVisible({ timeout: appPatienceMs + 10_000 });
+  const { startMs } = (await (await answered).json()) as { startMs: number };
+  const alert = page.getByRole("alert");
+  await expect(alert.getByRole("heading")).toHaveText(
+    words["reason.octave.not-starting.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" }),
+    { timeout: appPatienceMs + 10_000 },
+  );
+  await expect(alert).toContainText(words["player.cause.unknown"]());
+  const tryAgain = page.getByRole("button", { name: words["action.tryAgain"]() });
+  await expect(tryAgain).toBeFocused();
+  await expect(tryAgain).toHaveClass(primary);
+  await expect(page.getByRole("link", { name: filmBack })).toHaveClass(secondary);
+  const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+  expect(results.violations.filter((violation) => ["serious", "critical"].includes(violation.impact ?? ""))).toEqual([]);
   await expect.poll(() => calls.includes("end")).toBe(true);
   await page.waitForTimeout(3_000);
   expect(calls.slice(calls.indexOf("end") + 1)).toEqual([]);
+
+  await tryAgain.click();
+  await expect.poll(() => bodies.length).toBe(2);
+  expect(bodies[1]?.startMs).toBe(startMs);
+  await expect(page.locator(".loader")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: words["player.loading"]() })).toHaveCount(1);
+  await expect(alert).toHaveCount(0);
 });
 
 test("a version chosen on the page is the one asked for", async ({ page }) => {

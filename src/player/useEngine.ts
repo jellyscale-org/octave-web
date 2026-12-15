@@ -2,14 +2,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { noTracks, startEngine, type Engine, type EngineFacts, type PlayerSource, type PlayerStart, type Tracks } from "./engine.ts";
 import { filmTime } from "./filmClock.ts";
 import { guardNavigation, mediaScope } from "./linkGuard.ts";
+import { stopCause, type Bound, type Stop } from "./watchdog.ts";
 
 export interface EngineHandle {
   readonly tracks: Tracks;
   readonly failed: boolean;
+  // Which bound the player gave up at, and what it knew of why; none for any other failure.
+  readonly stop: Stop | undefined;
   // Where this source started, once the engine has it and until it fails; the film waits there until the opening
   // plays it.
   readonly started: PlayerStart | undefined;
-  fail(): void;
+  // Playback that passed a bound stops where it is.
+  stall(bound: Bound): void;
   retry(): void;
   chooseAudio(id: string): void;
   chooseSubtitles(id: string | undefined): void;
@@ -17,8 +21,9 @@ export interface EngineHandle {
   fetching(): boolean;
 }
 
-// Told of a media element's error first; true when it handles the error itself, so the player shows no failure.
-export type ErrorTaker = (code: number | undefined) => boolean;
+// Told of a media element's error first, or of a bound the player gave up at; true when it handles the failure itself,
+// so the player shows none.
+export type ErrorTaker = (code: number | undefined, stop?: Stop) => boolean;
 
 const fromTheStart: PlayerStart = { at: 0, paused: false };
 
@@ -28,7 +33,7 @@ const fromTheStart: PlayerStart = { at: 0, paused: false };
 export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, takeError?: ErrorTaker): EngineHandle {
   const [reported, setReported] = useState<{ source: PlayerSource; attempt: number; tracks: Tracks }>();
   const [attempt, setAttempt] = useState(0);
-  const [failure, setFailure] = useState<{ source: PlayerSource; attempt: number }>();
+  const [failure, setFailure] = useState<{ source: PlayerSource; attempt: number; stop?: Stop }>();
   const [ready, setReady] = useState<{ source: PlayerSource; attempt: number; start: PlayerStart }>();
   // Stopped by any failure, the caller's own included: nothing may play this attempt again.
   const [stopped, setStopped] = useState<{ source: PlayerSource; attempt: number }>();
@@ -86,13 +91,15 @@ export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, 
     };
   }, [video, source, attempt]);
 
-  // Playback that stopped moving fails as a media error does, so a caller that reports on it ends that too.
-  const fail = useCallback(() => {
+  // Playback that stopped moving fails as a media error does, so a caller that reports on it ends that too. What the
+  // player knows of why is read now, as it gives up.
+  const stall = useCallback((bound: Bound) => {
+    const stop = { bound, cause: stopCause(navigator.onLine, engine.current?.notReady?.() ?? false) };
     startup.current?.abort();
     video?.pause();
     setStopped({ source, attempt });
-    if (errorTaker.current?.(undefined)) return;
-    setFailure({ source, attempt });
+    if (errorTaker.current?.(undefined, stop)) return;
+    setFailure({ source, attempt, stop });
   }, [video, source, attempt]);
 
   const retry = useCallback(() => {
@@ -104,8 +111,9 @@ export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, 
   return {
     tracks,
     failed,
+    stop: failed ? failure?.stop : undefined,
     started,
-    fail,
+    stall,
     retry,
     chooseAudio: (id) => engine.current?.chooseAudio(id),
     chooseSubtitles: (id) => engine.current?.chooseSubtitles(id),

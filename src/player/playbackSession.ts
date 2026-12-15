@@ -6,6 +6,7 @@ import { forServer } from "./deviceStatement.ts";
 import type { PlayerSource, PlayerStart, SubtitleName } from "./engine.ts";
 import { filmTime, knowsFilmStart } from "./filmClock.ts";
 import { readAnswer, reportEvery, sourceOf, startOf } from "./playbackAnswer.ts";
+import type { Stop } from "./watchdog.ts";
 
 // One title played from the server: Play, reports while it plays and while paused, Play again after any end,
 // and its end when the viewer leaves. One report is in flight at a time, and each says where the player is as it goes.
@@ -41,7 +42,8 @@ export type SessionState =
   | { status: "starting" }
   | { status: "playing"; source: PlayerSource; audio: SessionAudio; subtitles: SessionSubtitles }
   | { status: "refused"; reason: string; action: Action }
-  | { status: "failed" }
+  // A Play that failed, or a film that couldn't go on; stop says which bound the player gave up at, where it did.
+  | { status: "failed"; stop?: Stop }
   // An answer whose delivery this release does not know: the general message, never a claim about the device.
   | { status: "unknown-answer" };
 
@@ -65,7 +67,7 @@ export interface Session {
   close(pageLeaving?: boolean): void;
   attach(video: SessionVideo | null): () => void;
   retry(paused: boolean): void;
-  videoFailed(code: number | undefined): Promise<void>;
+  videoFailed(code: number | undefined, stop?: Stop): Promise<void>;
   // The viewer picked this audio track, for this visit to the player only.
   chooseAudio(trackId: string): void;
   // The viewer picked one of the title's subtitles, which plays in a new Play.
@@ -458,7 +460,7 @@ export function createSession(
     void begin(from, paused);
   }
 
-  async function videoFailed(code: number | undefined) {
+  async function videoFailed(code: number | undefined, stop?: Stop) {
     const playback = current;
     if (!playback) return;
     stopTicker();
@@ -479,7 +481,7 @@ export function createSession(
     if (playback !== current) return;
     stopReports();
     void server.end(playback.id);
-    set({ status: "failed" });
+    set({ status: "failed", stop });
   }
 
   // A pause, play or seek reports at once: the contract asks for reports at least this often, so an extra one is allowed.

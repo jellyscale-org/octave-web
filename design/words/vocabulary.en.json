@@ -559,6 +559,11 @@
 
     "player.resumedAt": "Resumed at {time}",
     "player.loading": "Loading",
+    "player.cause.notReady": "The server is still getting it ready. Try again in a moment.",
+    "player.cause.slowConnection": "The connection to {address} is slower than the film needs. Try again, or choose another version.",
+    "player.cause.slowConnectionToStart": "The connection to {address} is too slow to start it. Try again, or choose another version.",
+    "player.cause.device": "This device can’t keep up with this version. Another version may play smoothly.",
+    "player.cause.unknown": "Octave couldn’t tell why. Try again, or choose something else.",
     "player.playingAsItIs": "Playing as it is",
     "player.convertedFor": "Converted to play on this device: {what}",
     "player.remaining": "−{time}",

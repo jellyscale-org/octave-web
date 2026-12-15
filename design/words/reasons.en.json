@@ -5,7 +5,7 @@
   "arguments": {
     "serverNamed": "‘yes’ when the server’s name is usable; ‘address’ before the name is known, during a first sign-in; anything else selects the general words",
     "serverName": "The server’s cleaned name in its sentence form, wrapped in a direction isolate by the platform",
-    "address": "The address the viewer typed, shown only before the server’s name is known",
+    "address": "The address the viewer typed, shown only before the server’s name is known; in the player’s lost connection, the signed-in server’s address",
     "kind": "‘film’, ‘show’, ‘episode’ or anything else",
     "hasWait": "‘yes’ when the refusal carries a retry time",
     "wait": "That time in words (format.waitSeconds, format.waitMinutes or format.waitHours)",
@@ -338,6 +338,28 @@
       "body": "Try again, or choose something else.",
       "actions": [{"key": "action.tryAgain", "role": "primary", "does": "Starts the playback again."}, {"key": "action.backToTitle", "role": "secondary", "does": "Returns to the title’s page."}],
       "behavior": ["The player’s own error goes to the diagnostics."]
+    },
+    "not-starting": {
+      "when": "No first frame arrives within the player’s start bound.",
+      "shown": "start",
+      "title": "{titleNamed, select, yes {{title} isn’t starting} other {{kind, select, episode {This episode isn’t starting} other {This film isn’t starting}}}}",
+      "actions": [{"key": "action.tryAgain", "role": "primary", "does": "Starts the playback again from the same place."}, {"key": "action.backToTitle", "role": "secondary", "does": "Returns to the title’s page."}],
+      "behavior": ["The line under the heading is the cause line (player.cause), saying only what Octave knows.", "An episode names its show and place on the line above the heading.", "Without a readable name the heading names the film or episode; design has not drawn that form."]
+    },
+    "keeps-stopping": {
+      "when": "Mid-film, playback makes no progress past the player’s stall bound.",
+      "shown": "screen",
+      "title": "{titleNamed, select, yes {{title} keeps stopping} other {{kind, select, episode {This episode keeps stopping} other {This film keeps stopping}}}}",
+      "actions": [{"key": "action.tryAgain", "role": "primary", "does": "Starts the playback again from the place it stopped."}, {"key": "action.backToTitle", "role": "secondary", "does": "Returns to the title’s page."}],
+      "behavior": ["Playback stops at that place.", "The line under the heading is the cause line (player.cause), saying only what Octave knows.", "Waits before the bound show only the O, with no message.", "Without a readable name the heading names the film or episode; design has not drawn that form."]
+    },
+    "lost-connection": {
+      "when": "The player gives up waiting while the device has no network.",
+      "shown": "screen",
+      "title": "Lost the connection to {address}",
+      "body": "The network may be down, or the server may be off. Try again once it’s back.",
+      "actions": [{"key": "action.tryAgain", "role": "primary", "does": "Starts the playback again from the same place."}, {"key": "action.backToTitle", "role": "secondary", "does": "Returns to the title’s page."}],
+      "behavior": ["The line above the heading names the title, or an episode’s show and place.", "The address is the signed-in server’s.", "Never blames the device, and promises nothing about resuming or retrying by itself."]
     },
     "octave-failed": {
       "when": "Anything else that went wrong inside Octave.",

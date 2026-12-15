@@ -16,12 +16,12 @@ const said = (page: Page) => page.getByRole("status").filter({ hasText: loading 
 const turning = (page: Page) =>
   page.locator(".loader__turn").evaluate((lights) => lights.getAnimations().some((animation) => animation.playState === "running"));
 
-async function holdSegment(page: Page): Promise<() => void> {
+async function holdSegment(page: Page, segment = heldSegment): Promise<() => void> {
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route(heldSegment, async (route) => {
+  await page.route(segment, async (route) => {
     await held;
     await route.continue();
   });
@@ -66,6 +66,31 @@ for (const motion of ["no-preference", "reduce"] as const) {
     await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(7);
   });
 }
+
+// Each wait is its own: together they run past the bound the player gives one wait, yet each shows only the O, said as
+// "Loading", with no bar, no message and no alert, and the film plays on after each. Both come before the next
+// episode's offer, which brings the bar at 10 s into this short film.
+test("waiting again and again shows only the O each time, and never a message", async ({ page }) => {
+  test.setTimeout(60_000);
+  const releaseFirst = await holdSegment(page, "**/films/hls/video/seg2.m4s");
+  const releaseSecond = await holdSegment(page, "**/films/hls/video/seg4.m4s");
+  await page.goto(stream);
+  await startPlaying(page);
+  for (const [release, after] of [[releaseFirst, 6.5], [releaseSecond, 10.5]] as const) {
+    await expect(loader(page)).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(9_000);
+    await expect(loader(page)).toBeVisible();
+    await expect(said(page)).toHaveCount(1);
+    await expect(page.locator(".player__controls")).toBeHidden();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+
+    release();
+    await expect(loader(page)).toHaveCount(0, { timeout: 15_000 });
+    await expect(said(page)).toHaveCount(0);
+    await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(after);
+  }
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
 
 test("a control the keyboard is on keeps focus and the bar while the stream waits, and works after", async ({ page }) => {
   test.setTimeout(45_000);

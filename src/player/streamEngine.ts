@@ -58,6 +58,18 @@ function errorKind(details: string, fragmentType: string | undefined): TrackKind
   return undefined;
 }
 
+// A segment the film itself waits for: picture or sound, never a subtitle.
+function filmSegment(type: string | undefined): boolean {
+  return type === "main" || type === "audio";
+}
+
+// The server answers a segment still being made unavailable (503) with Retry-After: a wait that will pass. A 503 with
+// no Retry-After may come from anything on the way, so it says nothing about the server.
+function saysNotReady(details: string, code: number | undefined, response: unknown): boolean {
+  if (details !== Hls.ErrorDetails.FRAG_LOAD_ERROR || code !== 503) return false;
+  return response instanceof Response && response.headers.has("Retry-After");
+}
+
 // A subtitle sent outside the stream at its own link: loading until its cues are in, or left off if they never come.
 interface ExternalChoice {
   readonly id: string;
@@ -94,6 +106,8 @@ export function startStream(
 ): Engine {
   let refused = false;
   let destroyed = false;
+  // The server's last answer for a picture or sound segment said it is still being made.
+  let notReady = false;
   // A refused or reset connection (status 0) while the browser says it is online is no reason for hls.js to ask again.
   // It asks for a segment or the rendition's playlist again all the same, having no other rendition to turn to, but
   // not for the stream's own playlist: that is asked for again here, as hls.js would after a server error, unless the
@@ -269,6 +283,7 @@ export function startStream(
   // after it played goes off. Only a sound that was playing is needed to play on.
   hls.on(Hls.Events.ERROR, (_event, data) => {
     if (refused) return fail();
+    if (filmSegment(data.frag?.type)) notReady = saysNotReady(data.details, data.response?.code, data.networkDetails);
     const kind = errorKind(data.details, data.frag?.type);
     const retrying = !data.fatal && data.errorAction?.action === retryRequest;
     const choiceAlone = kind !== undefined && (pending[kind] !== undefined || (kind === "subtitles" && data.fatal));
@@ -299,6 +314,9 @@ export function startStream(
     if (data.type !== "subtitles" || !data.subtitleTrack) return;
     const index = hls.subtitleTracks.indexOf(data.subtitleTrack);
     cues.add(String(index >= 0 ? index : hls.subtitleTrack), data.subtitleTrack.name, data.subtitleTrack.lang ?? "", data.cues);
+  });
+  hls.on(Hls.Events.FRAG_LOADED, (_event, data) => {
+    if (filmSegment(data.frag.type)) notReady = false;
   });
   // A choice counts once its own data is in: a sound's segment in the buffer, or a subtitle segment read.
   hls.on(Hls.Events.FRAG_BUFFERED, (_event, data) => {
@@ -332,6 +350,7 @@ export function startStream(
       const { main, audio } = hls.inFlightFragments;
       return fetchingStates.has(main.state) || (audio !== undefined && fetchingStates.has(audio.state));
     },
+    notReady: () => notReady,
     destroy: () => {
       video.removeEventListener("error", onError);
       video.removeEventListener("loadeddata", onData);

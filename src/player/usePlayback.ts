@@ -5,6 +5,7 @@ import { deviceStatement } from "./deviceStatement.ts";
 import { mediaScope } from "./linkGuard.ts";
 import { fetchMediaText, linkAnswers } from "./mediaFetch.ts";
 import { createSession, type PlaybackServer, type PlaybackTarget, type SessionState, type SubtitleOutcome } from "./playbackSession.ts";
+import type { Stop } from "./watchdog.ts";
 
 // How long a picked subtitle's WebVTT may take to load before the new Play goes on without it, as the players' own are.
 const subtitleTimeoutMs = 10_000;
@@ -43,7 +44,7 @@ export interface PlaybackHandle {
   chooseSubtitles: (trackId: string) => Promise<SubtitleOutcome>;
   clearSubtitlePick: () => void;
   // Takes every media error, so the session decides what the viewer sees.
-  takeError: (code: number | undefined) => boolean;
+  takeError: (code: number | undefined, stop?: Stop) => boolean;
 }
 
 // Plays one title from the server for as long as the component is there, and ends its playback when it goes.
@@ -72,8 +73,8 @@ export function usePlayback(target: PlaybackTarget, video: HTMLVideoElement | nu
     chooseAudio: session.chooseAudio,
     chooseSubtitles: session.chooseSubtitles,
     clearSubtitlePick: session.clearSubtitlePick,
-    takeError: (code) => {
-      void session.videoFailed(code);
+    takeError: (code, stop) => {
+      void session.videoFailed(code, stop);
       return true;
     },
   };
