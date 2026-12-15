@@ -1,8 +1,9 @@
 import { useState } from "react";
+import { useBackToTitle } from "../components/goBack.ts";
 import { TitleColor } from "../components/useTitleColor.ts";
 import { posterArt, wideArt } from "../data/posters.ts";
 import type { EpisodeDetails, FilmDetails } from "../contract/models.ts";
-import { episodeNumbers, episodeTitle, namedTracks, seasonSlug } from "../data/titleDetails.ts";
+import { episodeNumbers, episodeTitle, namedTracks, readyVersions, seasonSlug } from "../data/titleDetails.ts";
 import { useTitle } from "../data/titles.ts";
 import { untrusted } from "../data/untrusted.ts";
 import { useViewer } from "../data/viewer.tsx";
@@ -13,6 +14,7 @@ import { Loader } from "./Loader.tsx";
 import type { Picks } from "./picks.ts";
 import { Player } from "./Player.tsx";
 import { subtitleChoice } from "./subtitleChoices.ts";
+import { keepVersionChoice, triedVersions, untriedVersion } from "./tooSlow.ts";
 import { useNextUp, useShowArt } from "./useNextUp.ts";
 import { usePlayback } from "./usePlayback.ts";
 
@@ -56,6 +58,20 @@ function backFrom(details: Playable): { to: string; word: string; name?: string 
   return { to: `/title/${details.id}`, word };
 }
 
+// Choose another version, for a film the server can't convert fast enough, where a ready version is left that this play
+// hasn't tried. Only a film's page chooses the version that plays, so an episode has none to offer.
+function useChooseVersion(details: Playable, versionId: string | undefined, before: readonly string[], back: string): (() => void) | undefined {
+  const backToTitle = useBackToTitle(back);
+  if (details.kind !== "film") return undefined;
+  const ready = readyVersions(details.versions);
+  const tried = triedVersions(ready, versionId, before);
+  if (untriedVersion(ready, tried) === undefined) return undefined;
+  return () => {
+    keepVersionChoice(details.id, tried);
+    backToTitle();
+  };
+}
+
 // While Play is asked, and again after Try again, the start shows only the O on black, never a blank page; screen
 // readers hear "Loading" and nothing more.
 function Starting() {
@@ -78,12 +94,13 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const kind = details.kind;
   const next = useNextUp(details.kind === "episode" ? details.showId : undefined, details.id);
   const showArt = useShowArt(details.kind === "episode" ? details.showId : undefined);
+  const chooseVersion = useChooseVersion(details, versionId, picks.tried ?? [], back.to);
 
   if (state.status === "starting") return <Starting />;
   if (state.status === "refused") {
     return (
       <div className="player">
-        <CantPlay kind={kind} {...cantPlayNames(details)} back={back} refusal={state} onRetry={playback.retry} />
+        <CantPlay kind={kind} {...cantPlayNames(details)} back={back} refusal={state} onRetry={playback.retry} onChooseVersion={chooseVersion} />
       </div>
     );
   }

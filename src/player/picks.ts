@@ -7,17 +7,20 @@ export interface Picks {
   readonly subtitleTrackId?: string;
   // The viewer chose Off in the Subtitles pill or the player: no pick, and the film starts with subtitles off.
   readonly subtitlesOff?: boolean;
+  // The versions this play has tried that the server couldn't convert fast enough, carried from Choose another version.
+  readonly tried?: readonly string[];
 }
 
 // The picks this player entry holds; a reload keeps them, a link opened elsewhere has none, and anything malformed is
 // no pick at all.
 export function picksOf(state: unknown): Picks {
   if (typeof state !== "object" || state === null) return {};
-  const { audioTrackId, subtitleTrackId, subtitlesOff } = state as Record<string, unknown>;
+  const { audioTrackId, subtitleTrackId, subtitlesOff, tried } = state as Record<string, unknown>;
   return {
     ...(typeof audioTrackId === "string" ? { audioTrackId } : {}),
     ...(typeof subtitleTrackId === "string" ? { subtitleTrackId } : {}),
     ...(subtitlesOff === true ? { subtitlesOff } : {}),
+    ...(Array.isArray(tried) && tried.every((id) => typeof id === "string") ? { tried: tried as string[] } : {}),
   };
 }
 
@@ -26,7 +29,7 @@ export function picksOf(state: unknown): Picks {
 export function keepSubtitles(subtitles: Pick<Picks, "subtitleTrackId" | "subtitlesOff">): void {
   const state: unknown = window.history.state;
   const entry = typeof state === "object" && state !== null ? (state as Record<string, unknown>) : {};
-  const { audioTrackId } = picksOf(entry.usr);
-  const usr = { ...(audioTrackId === undefined ? {} : { audioTrackId }), ...subtitles };
+  const { audioTrackId, tried } = picksOf(entry.usr);
+  const usr = { ...(audioTrackId === undefined ? {} : { audioTrackId }), ...(tried === undefined ? {} : { tried }), ...subtitles };
   window.history.replaceState({ ...entry, usr }, "");
 }

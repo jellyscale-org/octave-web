@@ -164,7 +164,8 @@ function keepPlace(view: SavedView, heading: HTMLElement | null) {
 // A new page opens at its top on its heading; Back, Forward and reload put the viewer where they were.
 // A first load has nothing saved, so focus stays nowhere and the first Tab reaches the skip links.
 // `keepClaimedFocus`: the page was waiting, and focus the viewer has put somewhere meanwhile stays there.
-export function useFocusOnNavigate(keepClaimedFocus = false) {
+// `placesFocus`: the page opens with focus somewhere of its own, so arriving leaves focus and place alone.
+export function useFocusOnNavigate(keepClaimedFocus = false, placesFocus = false) {
   const heading = useRef<HTMLHeadingElement>(null);
   const navigationType = useNavigationType();
   const { key, state } = useLocation();
@@ -175,7 +176,7 @@ export function useFocusOnNavigate(keepClaimedFocus = false) {
     const tab = tabHere();
     const place = tab === undefined ? undefined : tabPlace(profileHere(), tab);
     const kept = place === undefined ? undefined : viewOf(place);
-    if (navigationType === "PUSH" && !sameView && !claimed) {
+    if (navigationType === "PUSH" && !sameView && !claimed && !placesFocus) {
       // Arriving at a tab the viewer left opens it where they left it; any other page opens at its top on its heading.
       if (kept === undefined) {
         window.scrollTo({ top: 0, behavior: "instant" });
@@ -188,7 +189,7 @@ export function useFocusOnNavigate(keepClaimedFocus = false) {
     }
     const saved = entryState()?.view;
     // After this commit: a long list reaches its full height in its own layout effect.
-    if (navigationType === "POP" && saved) {
+    if (navigationType === "POP" && saved && !placesFocus) {
       restoring = tab;
       queueMicrotask(() => keepPlace(saved, heading.current));
     }
@@ -199,7 +200,7 @@ export function useFocusOnNavigate(keepClaimedFocus = false) {
     return () => {
       for (const name of saveEvents) window.removeEventListener(name, save, true);
     };
-  }, [key, navigationType, sameView, keepClaimedFocus]);
+  }, [key, navigationType, sameView, keepClaimedFocus, placesFocus]);
 
   return heading;
 }

@@ -5,7 +5,9 @@
   "arguments": {
     "serverNamed": "‘yes’ when the server’s name is usable; ‘address’ before the name is known, during a first sign-in; anything else selects the general words",
     "serverName": "The server’s cleaned name in its sentence form, wrapped in a direction isolate by the platform",
-    "address": "The address the viewer typed, shown only before the server’s name is known; in the player’s lost connection, the signed-in server’s address",
+    "address": "The address the viewer typed, shown only before the server’s name is known; in the player’s lost connection and too slow to convert, the signed-in server’s address",
+    "addressKnown": "‘yes’ when the signed-in server’s address is known; anything else says “The server”",
+    "another": "‘yes’ when the title has a version not yet tried in this play",
     "kind": "‘film’, ‘show’, ‘episode’ or anything else",
     "hasWait": "‘yes’ when the refusal carries a retry time",
     "wait": "That time in words (format.waitSeconds, format.waitMinutes or format.waitHours)",
@@ -195,8 +197,11 @@
     },
     "machines-too-slow": {
       "when": "No machine, or pair of machines, is fast enough to convert this film as it plays.",
-      "use": "octave.unknown-reason",
-      "designReview": true
+      "shown": "start",
+      "title": "{titleNamed, select, yes {{title} can’t play} other {{kind, select, episode {This episode can’t play} other {This film can’t play}}}}",
+      "body": "{addressKnown, select, yes {{address}} other {The server}} can’t convert it fast enough to play on this device. {another, select, yes {Another version may play.} other {Whoever runs your server can add a faster machine, or a second one.}}",
+      "actions": [{"key": "action.chooseAnotherVersion", "role": "primary", "does": "Opens the title’s page with Version open and focus on the first version not tried in this play; shown only when there is one."}, {"key": "action.backToTitle", "role": "secondary", "does": "Returns to the title’s page; the primary, alone, when there is no other version."}],
+      "behavior": ["Never names the device as the cause: the heading has no “on this device”.", "No Try again and no “right now”: this limit doesn’t pass with time.", "The address is the signed-in server’s; when it isn’t known, “The server” takes its place.", "An episode names its show and place on the line above the heading.", "Without a readable name the heading names the film or episode; design has not drawn that form."]
     },
     "cannot-play-yet": {
       "when": "A kind of film the server can’t play yet, such as a disc image or folder.",
