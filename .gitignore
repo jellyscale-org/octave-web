@@ -11,6 +11,7 @@ node_modules/
 /dist-preview/
 /coverage/
 /e2e/films/out/
+/e2e-evidence/
 test-results/
 playwright-report/
 blob-report/

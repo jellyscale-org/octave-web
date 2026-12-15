@@ -20,6 +20,21 @@ You need mise 2026.12.7 or newer and installed Google Chrome and Playwright's Fi
 
 `pnpm e2e` and `pnpm budgets` serve on ports 4173–4177 of this machine; 4177 is `e2e/fake/server.ts`, a local fake of the contract's web sign-in that serves the release build. Set `OCTAVE_E2E_PORT_BASE` (default 4173) to shift all five ports together, so two checkouts can run at once. Most specs run as a browser that goes straight to its one sample person; the Who's watching? specs start from an empty, shared browser.
 
+### Provider mode
+
+`e2e/provider/` runs web sign-in, restore, sign-out with a fresh login, the plain-http refusal and one TV approval against a running jellyscale and its real identity provider. It starts no server, and `pnpm e2e` never collects it. Everything comes from the environment; never commit an account or password:
+
+| Variable | What it is |
+| --- | --- |
+| `OCTAVE_E2E_BASE_URL` | the server's address, which serves Octave Web |
+| `OIDC_PROVIDER` | a name for the rows; `keycloak`, `zitadel` and `fake` choose starting selectors |
+| `OIDC_PROVIDER_URL` | the provider's address: any page under it is the provider's |
+| `OIDC_USERNAME`, `OIDC_PASSWORD` | the test account at the provider |
+| `OIDC_USERNAME_SELECTOR`, `OIDC_PASSWORD_SELECTOR`, `OIDC_SUBMIT_SELECTOR`, `OIDC_CONSENT_SELECTOR`, `OIDC_REAUTH_SELECTOR` | replace a preset's selector; the reauth selector is a control to press on an account picker or a fresh-login page |
+| `OCTAVE_E2E_RESULTS_DIR` | where evidence goes; by default `e2e-evidence/<provider>-<time>/` |
+
+Run `pnpm exec playwright test --config e2e/provider/playwright.config.ts --workers=1` with them set. Each requirement gets numbered screenshots in its own folder, with any TV code covered; `log.jsonl` has every answer with each parameter's value redacted; `results.json`, and the `EVIDENCE_ROW` lines printed, give one row per requirement: provider, scheme, passed, failed or not-run, notes and screenshots. A test fails if anything secret it learned reached the log. The TV's side is a test-only stand-in (`e2e/provider/tv.ts`) that calls the server's TV sign-in operations.
+
 ## Layout
 
 - `src/`: the app. `e2e/` and `budgets/`: its browser tests and speed checks. `release/`: the release build and image.

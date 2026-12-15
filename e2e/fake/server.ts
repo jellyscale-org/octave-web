@@ -169,7 +169,7 @@ function startWebSignIn(request: IncomingMessage, response: ServerResponse, quer
   };
   pendings.set(id, pending);
   const cookie = `${pendingCookie}=${id}; HttpOnly; SameSite=Lax; Path=/; Max-Age=600`;
-  if (outcome === "provider") return redirect(response, `/fake/provider?pending=${id}`, { "Set-Cookie": cookie });
+  if (outcome === "provider") return redirect(response, `/fake/provider?pending=${id}&prompt=login&max_age=0`, { "Set-Cookie": cookie });
   redirect(response, issueCode(pending), { "Set-Cookie": cookie });
 }
 
@@ -1007,6 +1007,8 @@ interface WaitingTv {
   name: string | null;
   expiresAt: number;
   approvedBy: string | null;
+  // Set only for a TV that started itself through startTvSignIn, which collects its sign-in with the verifier.
+  challenge?: string;
 }
 
 const tvs = new Map<string, WaitingTv>();
@@ -1085,6 +1087,29 @@ async function approveTvSignIn(request: IncomingMessage, response: ServerRespons
   response.end();
 }
 
+// A TV's own side of the sign-in, as the contract gives it: start shows a code, finish collects it once approved.
+async function startTvSignIn(request: IncomingMessage, response: ServerResponse) {
+  const body = await readBody(request) as { app?: unknown; challenge?: unknown; name?: unknown } | null;
+  if (!body || body.app !== "android-tv" || typeof body.challenge !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(body.challenge)) {
+    return refuse(response, "invalid-request");
+  }
+  const name = typeof body.name === "string" ? body.name : null;
+  const tv: WaitingTv = { code: newTvCode(), app: body.app, name, expiresAt: Date.now() + tvLife, approvedBy: null, challenge: body.challenge };
+  tvs.set(tv.code, tv);
+  json(response, 201, { approveAt: `${origin}/tv`, code: tv.code, expiresAt: new Date(tv.expiresAt).toISOString(), pollAfter: 1 });
+}
+
+async function finishTvSignIn(request: IncomingMessage, response: ServerResponse) {
+  const body = await readBody(request) as { code?: unknown; verifier?: unknown } | null;
+  if (!body || typeof body.code !== "string" || typeof body.verifier !== "string") return refuse(response, "invalid-request");
+  const tv = tvs.get(body.code);
+  if (!tv || tv.challenge !== challengeOf(body.verifier) || Date.now() > tv.expiresAt) return refuse(response, "sign-in-ended");
+  if (tv.approvedBy === null) return json(response, 202, { expiresAt: new Date(tv.expiresAt).toISOString(), pollAfter: 1 });
+  tvs.delete(tv.code);
+  const now = new Date().toISOString();
+  json(response, 201, { credential: random(), device: { app: tv.app, current: true, id: randomUUID(), lastUsedAt: now, name: tv.name, signedInAt: now } });
+}
+
 async function tvRoutes(request: IncomingMessage, response: ServerResponse, address: URL): Promise<boolean> {
   const approval = /^\/api\/v1\/tv-approvals\/([^/]+)$/.exec(address.pathname);
   if (approval?.[1] && request.method === "GET") {
@@ -1093,6 +1118,14 @@ async function tvRoutes(request: IncomingMessage, response: ServerResponse, addr
   }
   if (approval?.[1] && request.method === "POST") {
     await approveTvSignIn(request, response, decodeURIComponent(approval[1]));
+    return true;
+  }
+  if (`${request.method} ${address.pathname}` === "POST /api/v1/tv-sign-ins") {
+    await startTvSignIn(request, response);
+    return true;
+  }
+  if (`${request.method} ${address.pathname}` === "POST /api/v1/tv-sign-ins/finish") {
+    await finishTvSignIn(request, response);
     return true;
   }
   if (`${request.method} ${address.pathname}` === "POST /fake/tv") {

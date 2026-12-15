@@ -13,6 +13,8 @@ const servers = [
 
 export default defineConfig({
   testDir: "e2e",
+  // Provider mode runs against a real server and identity provider, by its own config.
+  testIgnore: "provider/**",
   forbidOnly: Boolean(process.env.CI),
   // The app is going dark only, so its screens are checked as a viewer in a dark room sees them.
   use: { colorScheme: "dark", storageState: goesStraightToRobin },
