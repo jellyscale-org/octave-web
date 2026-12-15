@@ -164,8 +164,8 @@ export function Shell({ children, mainRef }: ShellProps) {
           {words["nav.skipToLetters"]()}
         </a>
       )}
-      {/* Under 600 px the links float as the tab bar, Search among them; each part keeps its place in the bar, so what
-          has focus keeps it as the window crosses that width. */}
+      {/* Under 600 px the links float as the tab bar; each part keeps its place in the bar, so what has focus keeps it as
+          the window crosses that width. */}
       <header className={overStage ? "header header--over-stage" : "header"} ref={measureHeader}>
         {/* The wordmark's mask would clip the link's own ring; the wrapper carries it whole. */}
         {!tabBar && (
