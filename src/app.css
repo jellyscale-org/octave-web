@@ -577,8 +577,11 @@ a {
   --icon-source: url("../public/icons/down.svg");
 }
 
+/* Drawn in the page by Icon, so it shows with no connection: no mask to fetch. */
 .icon--alert {
-  --icon-source: url("../public/icons/alert.svg");
+  background: none;
+  -webkit-mask: none;
+  mask: none;
 }
 
 .icon--subtitles-and-audio {

@@ -5,7 +5,7 @@ import { deviceStatement } from "./deviceStatement.ts";
 import { mediaScope } from "./linkGuard.ts";
 import { fetchMediaText, linkAnswers } from "./mediaFetch.ts";
 import { createSession, type PlaybackServer, type PlaybackTarget, type SessionState, type SubtitleOutcome } from "./playbackSession.ts";
-import type { Stop } from "./watchdog.ts";
+import { offlineStop, type Stop } from "./watchdog.ts";
 
 // How long a picked subtitle's WebVTT may take to load before the new Play goes on without it, as the players' own are.
 const subtitleTimeoutMs = 10_000;
@@ -47,12 +47,18 @@ export interface PlaybackHandle {
   takeError: (code: number | undefined, stop?: Stop) => boolean;
 }
 
+// A Play or a film that failed with the device offline, read as it fails: the connection was lost, whatever else failed.
+function withOffline(next: SessionState): SessionState {
+  if (next.status !== "failed" || next.stop) return next;
+  return { status: "failed", stop: offlineStop(navigator.onLine) };
+}
+
 // Plays one title from the server for as long as the component is there, and ends its playback when it goes.
 // Leaving the page takes the player away (the sign-in and Who's watching? gates hide the page), so that ends it too;
 // coming back from the browser's history draws the player afresh, waiting paused where it was.
 export function usePlayback(target: PlaybackTarget, video: HTMLVideoElement | null): PlaybackHandle {
   const [state, setState] = useState<SessionState>({ status: "starting" });
-  const [session] = useState(() => createSession(target, server, setState, failedHere, window.location.origin));
+  const [session] = useState(() => createSession(target, server, (next) => setState(withOffline(next)), failedHere, window.location.origin));
 
   useEffect(() => {
     session.open();

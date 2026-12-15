@@ -442,6 +442,22 @@ test("a film Play gives no length runs for as long as the browser says", async (
   await expect(page.getByRole("slider", { name: words["player.timeline"]() })).toHaveAttribute("max", String(length));
 });
 
+// The browser's media error comes long before any bound. With the device offline it is a lost connection, never the
+// device's fault.
+test("a film whose file can't be fetched with the device offline says the connection was lost, never that this device couldn't play it", async ({ page }) => {
+  await page.route(/\/api\/stream\/.+\/film\.mp4$/, async (route) => {
+    await page.context().setOffline(true);
+    await route.abort("internetdisconnected");
+  });
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  const alert = page.getByRole("alert");
+  await expect(alert.getByRole("heading")).toHaveText(words["reason.octave.lost-connection.title"]({ address: new URL(fakeServerAddress).host }));
+  await expect(alert).toContainText(words["reason.octave.lost-connection.body"]());
+  await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
+  expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
+});
+
 test("a film the browser fails on is named in cannotPlay, and the refusal that follows says this device can't play it", async ({ page }) => {
   await cookie(page, "fake-film", "broken");
   const bodies = playBodies(page);

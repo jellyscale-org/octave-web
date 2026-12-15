@@ -363,6 +363,44 @@ test("a film the player gave up on says which bound passed and why, ends its pla
   session.close();
 }));
 
+// The server stopped converting the film it stalled on: its answer says to play again, but the player already gave up.
+test("a film the player gave up on whose last report the server answers play-again says it keeps stopping, and plays nothing again", withTimers(async () => {
+  const conversionStopped: ReportResult = { kind: "refused", reason: "conversion-stopped", action: "play-again" };
+  const { server, started } = fakeServer({ reportAnswer: () => conversionStopped });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  await session.videoFailed(undefined, { bound: "stall", cause: "unknown" });
+  await settle();
+  assert.deepEqual(states.at(-1), { status: "failed", stop: { bound: "stall", cause: "unknown" } });
+  assert.equal(started.length, 1);
+  session.close();
+}));
+
+// A report sent before the player gave up answers while the give-up waits for it: only the give-up decides what follows.
+test("a report in flight as the player gives up, answered play-again, plays nothing again and says it keeps stopping", withTimers(async () => {
+  let answer = () => undefined as void;
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  const { server, started } = fakeServer({ reportAnswer: () => playAgain, holdReport: (count) => (count === 0 ? held : undefined) });
+  const states: SessionState[] = [];
+  const video = new FakeVideo();
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+  video.dispatchEvent(new Event("pause"));
+  await settle();
+  const failing = session.videoFailed(undefined, { bound: "stall", cause: "unknown" });
+  answer();
+  await failing;
+  await settle();
+  assert.deepEqual(states.at(-1), { status: "failed", stop: { bound: "stall", cause: "unknown" } });
+  assert.equal(started.length, 1);
+  session.close();
+}));
+
 test("leaving while Play is asked ends the playback its answer brings, and plays nothing", withTimers(async () => {
   let answer = () => undefined as void;
   const { server, ended } = fakeServer({ holdPlay: new Promise((resolve) => (answer = resolve)) });

@@ -161,6 +161,8 @@ export function createSession(
   let askedPicks: Promise<PlayPicks> | undefined;
   let takes: PlayPicks = { audio: false, subtitles: false, streamLists: false };
   let shown: { source: PlayerSource; audio: SessionAudio; pickedId?: string } | undefined;
+  // The playback whose film failed: from then on only the failure's own report decides what follows.
+  let failing: Playback | undefined;
 
   const set = (state: SessionState) => {
     playing = state.status === "playing";
@@ -213,6 +215,7 @@ export function createSession(
   }
 
   function answered(result: ReportResult) {
+    if (failing === current) return;
     if (interrupts(result)) return refused(result);
     if (result.kind === "live" && Date.now() - startedAt >= steadyMs) quickRestarts = 0;
   }
@@ -463,12 +466,15 @@ export function createSession(
   async function videoFailed(code: number | undefined, stop?: Stop) {
     const playback = current;
     if (!playback) return;
+    failing = playback;
     stopTicker();
     await inFlight;
     if (playback !== current) return;
     const result = await send(playback, true);
     if (playback !== current) return;
-    if (interrupts(result)) return refused(result);
+    // A film the player gave up on stays stopped where it is, even where the server asks to play it again.
+    const gaveUp = stop !== undefined && result.kind === "refused" && result.action === "play-again";
+    if (interrupts(result) && !gaveUp) return refused(result);
     const decoder = code === decodeError || code === sourceNotSupported;
     // A version already named failed again, so the server sent it anyway: asking again could only repeat it.
     const named = cannotPlay.some((entry) => entry.versionId === playback.versionId && entry.trackId === null);

@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { appAddress, emptyBrowser } from "./servers.ts";
@@ -154,6 +155,8 @@ test("a start whose first frame never comes says it isn't starting, and a late f
   await expect(alert).toContainText(words["player.cause.unknown"]());
   await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
   await expect(page.getByRole("link", { name: words["action.backToTitle"]({ title: "Saltmarsh Radio" }) })).toBeVisible();
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
   await expect(loader(page)).toHaveCount(0);
   await expect(said(page)).toHaveCount(0);
   expect((await watched(page)).playedAt).toEqual([]);
