@@ -15,6 +15,27 @@ async function box(locator: Locator) {
   return found;
 }
 
+// The bar spans the window 16 from each side, with its tabs spread evenly across that span and no empty slot at the right.
+async function expectFullWidthBar(tabs: Locator, width: number) {
+  const bar = await box(tabs);
+  expect(Math.round(bar.x)).toBe(16);
+  expect(Math.round(width - (bar.x + bar.width))).toBe(16);
+  const tabBoxes = await tabs.getByRole("link").evaluateAll((links) => links.map((link) => {
+    const rect = link.getBoundingClientRect();
+    return { left: rect.left, right: rect.right, middle: rect.left + rect.width / 2 };
+  }));
+  const [first, middle, last] = tabBoxes;
+  if (!first || !middle || !last) throw new Error("the bar does not hold three tabs");
+  expect(first.left).toBeGreaterThanOrEqual(bar.x);
+  expect(last.right).toBeLessThanOrEqual(bar.x + bar.width);
+  expect(middle.middle - first.middle).toBeCloseTo(last.middle - middle.middle, 0);
+  expect(middle.middle).toBeCloseTo(bar.x + bar.width / 2, 0);
+  const leftGap = first.left - bar.x;
+  const rightGap = bar.x + bar.width - last.right;
+  expect(rightGap).toBeCloseTo(leftGap, 0);
+  return bar;
+}
+
 // Wholly in the window and the topmost thing at its middle, so nothing floating covers it.
 function inViewUncovered(locator: Locator) {
   return locator.evaluate((element) => {
@@ -33,11 +54,10 @@ test("under 600 px the tab bar takes the top bar's place, and at 600 px the top 
   const wordmark = page.getByRole("link", { name: "Octave" });
   await expect(wordmark).toHaveCount(0);
   await expect(tabs.getByRole("link")).toHaveText(["Home", "Films", "Shows"]);
-  // It floats at the window's foot, 96 from the window's right where the phone puts Search's button.
-  const bar = await box(tabs);
+  // It floats at the window's foot, 16 from each side, with no gap where Search's button used to sit.
+  const bar = await expectFullWidthBar(tabs, 599);
   expect(bar.y + bar.height).toBeGreaterThan(844 - 40);
   expect(bar.y + bar.height).toBeLessThan(844);
-  expect(Math.round(599 - (bar.x + bar.width))).toBe(96);
 
   // A tab that has focus keeps it as the window widens.
   await tabs.getByRole("link", { name: "Films" }).focus();
@@ -94,10 +114,16 @@ test("under 600 px the foot bar holds three tabs and no Search control", async (
   const tabs = mainNavigation(page);
   await expect(tabs.getByRole("link")).toHaveCount(3);
   await expect(tabs.getByRole("link")).toHaveText(["Home", "Films", "Shows"]);
+  await expectFullWidthBar(tabs, phone.width);
   for (const name of ["Search", "Search films and shows"]) {
     await expect(page.getByRole("link", { name, exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
     await expect(page.getByRole("combobox", { name })).toHaveCount(0);
+  }
+  await expect(page.getByRole("search")).toHaveCount(0);
+  await expect(page.getByRole("searchbox")).toHaveCount(0);
+  for (const link of await tabs.getByRole("link").all()) {
+    expect(await link.getAttribute("href")).not.toMatch(/search/i);
   }
 
   // Each tab is one press away, and the last of them opens its page.
@@ -114,9 +140,15 @@ test("on a phone the foot bar stays on a title page, and its tabs still lead awa
   await screenReady(page, "Glasshouse");
   const tabs = mainNavigation(page);
   await expect(tabs.getByRole("link")).toHaveText(["Home", "Films", "Shows"]);
-  const bar = await box(tabs);
+  const bar = await expectFullWidthBar(tabs, phone.width);
   expect(bar.y + bar.height).toBeGreaterThan(844 - 40);
   expect(await inViewUncovered(tabs.getByRole("link", { name: "Home" }))).toBe(true);
+  // The title's way out stays at the top left, clear of the foot bar.
+  const back = page.getByRole("link", { name: "Back to Films", exact: true });
+  await expect(back).toBeVisible();
+  const backBox = await box(back);
+  expect(Math.round(backBox.x)).toBe(16);
+  expect(Math.round(backBox.y)).toBe(16);
 
   await tabs.getByRole("link", { name: "Films" }).click();
   await screenReady(page, "Films");
