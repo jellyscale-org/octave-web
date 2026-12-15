@@ -360,6 +360,21 @@ for (const film of ["file", "converted"] as const) {
   });
 }
 
+test("a subtitle chosen in the player whose WebVTT doesn't load leaves the film playing with subtitles off, and its row says so", async ({ page }) => {
+  await seedSignIn(page, page.request);
+  await page.goto(watchRooms);
+  await startPlaying(page);
+  await cookie(page, "fake-vtt", "failed");
+
+  expect((await choose(page, deaf)).subtitleTrackId).toBe("rooms-sdh");
+  await expect(row(page, deaf)).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"]());
+  await expect(row(page, deaf)).toHaveAttribute("aria-checked", "false");
+  await expect(row(page, off())).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  const before = await currentTime(page);
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(before + 0.5);
+});
+
 test("a stream's own subtitle chosen after the title's leaves no pick for a later restart", async ({ page }) => {
   await cookie(page, "fake-film", "converted");
   await cookie(page, "fake-subs", "default");

@@ -86,17 +86,23 @@ export function playingTrack(tracks: readonly TrackDelivery[]): string | undefin
   return sent.length === 1 ? sent[0]?.trackId : undefined;
 }
 
-// Only the channels change: the note names those, never the format, which the device does play.
-function channelsNote(filmChannels: number, channels: number): string {
+// The channel layouts the note may name: mono, stereo, 5.1 and 7.1.
+const namedLayouts = new Set([1, 2, 6, 8]);
+
+// Only the channels drop: the note names those, never the format, which the device does play. None for a layout the
+// note has no word for.
+function channelsNote(filmChannels: number | null | undefined, channels: number | undefined): string | undefined {
+  if (filmChannels === null || filmChannels === undefined || channels === undefined || filmChannels <= channels) return undefined;
+  if (!namedLayouts.has(filmChannels) || !namedLayouts.has(channels)) return undefined;
   return words["tracks.convertedChannelsOnly"]({ filmChannels: channelWords(filmChannels), channels: channelWords(channels) });
 }
 
 // The note names what the device can't support and what the viewer will hear, never the result's format.
 export function convertedNote(how: How, atmos: boolean): string | undefined {
   if (how.sound.sent === "as-it-is") return undefined;
-  const { codec, filmCodec, channels: sent, filmChannels: had } = how.sound;
-  const sameFormat = codec !== undefined && codec === filmCodec;
-  if (!atmos && sameFormat && sent !== undefined && had !== undefined && had > sent) return channelsNote(had, sent);
+  const sameFormat = how.sound.codec !== undefined && how.sound.codec === how.sound.filmCodec;
+  const fewerChannels = channelsNote(how.sound.filmChannels, how.sound.channels);
+  if (!atmos && sameFormat && fewerChannels) return fewerChannels;
   const format = formatName(how.sound.filmCodec);
   if (!format) return words["tracks.convertedUnknownFormat"]();
   const channels = how.sound.channels;
@@ -128,7 +134,8 @@ function noteFor(track: Track, audio: SessionAudio, playingId: string | undefine
   const capability = audio.plays.find((sound) => sound.codec === track.codec);
   if (format && !capability) return words["tracks.deviceDoesNotSupport"]({ format });
   // A format this browser plays, but with fewer channels than the track has.
-  if (capability && track.channels !== null && track.channels > capability.maxChannels) return channelsNote(track.channels, capability.maxChannels);
+  const fewerChannels = capability && channelsNote(track.channels, capability.maxChannels);
+  if (fewerChannels) return fewerChannels;
   if (!track.default) return words["tracks.mainTrackOnly"]();
   return undefined;
 }
