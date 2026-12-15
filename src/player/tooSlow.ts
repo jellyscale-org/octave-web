@@ -12,8 +12,8 @@ export function keepVersionChoice(titleId: string, tried: readonly string[]): vo
   kept = { titleId, tried };
 }
 
-// Taken once, by the title's page it was kept for; any other page's arrival drops it, so any other way there starts a
-// fresh play.
+// Taken once, as a title's page arrives, and only by the one it was kept for; any title's page arriving drops it, so any
+// other way there starts a fresh play.
 export function takeVersionChoice(titleId: string): readonly string[] | undefined {
   const choice = kept;
   kept = undefined;

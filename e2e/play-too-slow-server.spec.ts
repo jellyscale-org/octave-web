@@ -111,6 +111,41 @@ test("on a narrow screen Choose another version opens Version as a sheet, at the
   await expect(other).toHaveAttribute("aria-pressed", "false");
 });
 
+test("at 320 wide both ways forward fit, and the keyboard alone reaches both", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await refuseAsTooSlow(page);
+  await page.goto(`${fakeServerAddress}#/watch/film-rooms`);
+  const back = page.getByRole("link", { name: roomsBack });
+  await expect(chooseAnother(page)).toBeFocused();
+  const screen = page.locator(".player__cant-play");
+  expect(await screen.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await page.keyboard.press("Tab");
+  await expect(back).toBeFocused();
+  await expect(back).toBeInViewport();
+  await page.keyboard.press("Shift+Tab");
+  await expect(chooseAnother(page)).toBeFocused();
+  await expect(chooseAnother(page)).toBeInViewport();
+  await expectNoSeriousFinding(page);
+});
+
+test("a title's page that couldn't be drawn after Choose another version drops what this play tried", async ({ page }) => {
+  await refuseAsTooSlow(page);
+  await page.goto(`${fakeServerAddress}#/watch/film-rooms`);
+  await expect(chooseAnother(page)).toBeFocused();
+  await page.route("**/api/v1/titles/film-rooms", (route) => route.fulfill({ status: 500, json: { service: "jellyscale", reason: "failed", action: "retry" } }));
+  await chooseAnother(page).click();
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeVisible();
+  await page.unroute("**/api/v1/titles/film-rooms");
+
+  // Any other way back to the title starts a fresh play: Version stays closed, and its next Play tries from the start.
+  await page.goto(`${fakeServerAddress}#/films`);
+  await page.goto(`${fakeServerAddress}#/title/film-rooms`);
+  await expect(page.getByRole("button", { name: /^12 Rooms, Play, Ends at / })).toBeVisible();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+  await expect(chooseAnother(page)).toBeFocused();
+});
+
 test("a film with no other version says whoever runs the server can add a faster machine, with only the way back", async ({ page }) => {
   await refuseAsTooSlow(page);
   await page.goto(`${fakeServerAddress}#/watch/${quietCoast}`);
@@ -138,6 +173,7 @@ test("an episode is named under its show and place, with Back to the show alone,
   await expect(back).toHaveClass(primary);
   await expect(chooseAnother(page)).toHaveCount(0);
   await expect(tryAgain(page)).toHaveCount(0);
+  await expectNoSeriousFinding(page);
 
   // An episode with no name of its own goes by its number.
   await page.goto(`${fakeServerAddress}#/watch/nameless-episode`);

@@ -14,7 +14,7 @@ import { CardChoice, TitleCard } from "../components/TitleCard.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import { useMinuteClock } from "../components/useClock.ts";
 import type { Picks } from "../player/picks.ts";
-import { takeVersionChoice, untriedVersion } from "../player/tooSlow.ts";
+import { untriedVersion } from "../player/tooSlow.ts";
 
 interface FilmPageProps {
   details: FilmDetails;
@@ -22,11 +22,11 @@ interface FilmPageProps {
   sample?: DisplayTitle;
   // Drawn after the page waited for its details: its words stay where they were, and so does the viewer's focus.
   waited?: boolean;
+  // Opened by Choose another version: the versions this play has tried, which go on with its next Play.
+  tried?: readonly string[];
 }
 
-export function FilmPage({ details, sample, waited = false }: FilmPageProps) {
-  // Opened by Choose another version: the versions this play has tried, which go on with its next Play.
-  const [tried] = useState(() => takeVersionChoice(details.id));
+export function FilmPage({ details, sample, waited = false, tried }: FilmPageProps) {
   const ready = readyVersions(details.versions);
   // There, Version opens on the first version not tried, and has focus; More shows only with another to choose.
   const openAt = tried && ready.length > 1 ? untriedVersion(ready, tried) : undefined;
