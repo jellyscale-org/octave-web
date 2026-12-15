@@ -2,6 +2,7 @@ import type { Action, CannotPlay, DeviceStatement, PlayRequest, Playback, Playba
 import type { SessionAudio } from "./audioChoices.ts";
 import type { CatalogResult } from "../data/catalog.ts";
 import type { ReportResult, PlayPicks } from "../data/playbacks.ts";
+import { forServer } from "./deviceStatement.ts";
 import type { PlayerSource, PlayerStart, SubtitleName } from "./engine.ts";
 import { filmTime, knowsFilmStart } from "./filmClock.ts";
 import { readAnswer, reportEvery, sourceOf, startOf } from "./playbackAnswer.ts";
@@ -133,9 +134,9 @@ export function createSession(
   let subtitlePick: string | undefined = target.subtitleTrackId;
   let refusedPick: string | undefined;
   let refusedSubtitlePick: string | undefined;
-  // Asked of identity once a visit; the first Play waits for it only when it carries a pick.
+  // Asked of identity once a visit; the first Play waits for it only when it carries a pick or a stream's own lists.
   let askedPicks: Promise<PlayPicks> | undefined;
-  let takes: PlayPicks = { audio: false, subtitles: false };
+  let takes: PlayPicks = { audio: false, subtitles: false, streamLists: false };
   let shown: { source: PlayerSource; audio: SessionAudio } | undefined;
 
   const set = (state: SessionState) => {
@@ -279,11 +280,14 @@ export function createSession(
     generation += 1;
     const asked = generation;
     const mayPick = askPicks();
-    const device = await server.statement(cannotPlay);
+    const statement = await server.statement(cannotPlay);
     if (asked !== generation) return;
-    // A pick is kept only where the server takes one, so a Play that carries one waits for identity's answer.
-    const takesPicks = pick !== undefined || subtitlePick !== undefined ? await mayPick : undefined;
+    // A pick is kept only where the server takes one, and so are a stream's own lists, so a Play that carries either
+    // waits for identity's answer.
+    const waits = pick !== undefined || subtitlePick !== undefined || statement.hls !== undefined;
+    const takesPicks = waits ? await mayPick : undefined;
     if (asked !== generation) return;
+    const device = forServer(statement, takesPicks?.streamLists === true);
     const audioTrackId = takesPicks?.audio ? pick : undefined;
     const subtitleTrackId = takesPicks?.subtitles ? subtitlePick : undefined;
     const answer = await ask(device, fromMs, audioTrackId, subtitleTrackId);
@@ -321,8 +325,9 @@ export function createSession(
     generation += 1;
     const asked = generation;
     const paused = video?.paused ?? false;
-    const [device, takesPick] = await Promise.all([server.statement(cannotPlay), askPicks()]);
+    const [statement, takesPick] = await Promise.all([server.statement(cannotPlay), askPicks()]);
     if (asked !== generation || !takesPick.audio) return;
+    const device = forServer(statement, takesPick.streamLists);
     const answer = await ask(device, position(), trackId, takesPick.subtitles ? subtitlePick : undefined);
     if (asked !== generation || playback !== current) {
       if (answer.kind === "ok") void server.end(answer.value.id);

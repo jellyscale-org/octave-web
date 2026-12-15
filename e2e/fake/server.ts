@@ -213,15 +213,18 @@ function subtitleLanguage(choice: string | undefined): string | undefined {
   return undefined;
 }
 
-// `fake-identity`: "old" offers no web sign-in and takes no exact track on Play; "no-prove-for" offers it without proving
-// who approves a TV in it; "no-audio-pick" takes no exact track on Play either.
+// `fake-identity`: "old" offers no web sign-in and takes nothing optional on Play; "no-prove-for" offers it without proving
+// who approves a TV in it; "no-audio-pick" takes no exact track on Play either; "no-stream-lists" takes no stream lists of
+// a device's own on Play.
 function identity(request: IncomingMessage, response: ServerResponse) {
   const offered = cookies(request).get("fake-identity");
   const old = offered === "old";
   const operations = old ? operationIds.filter((name) => name !== "webSignIn" && name !== "finishWebSignIn") : operationIds;
+  const picks = offered === "no-audio-pick" || old ? [] : ["audioTrackId", "subtitleTrackId"];
+  const streamLists = offered === "no-stream-lists" || old ? [] : ["device.hls"];
   const optionalFields = {
     ...(offered === "no-prove-for" || old ? {} : { webSignIn: ["proveFor"] }),
-    ...(offered === "no-audio-pick" || old ? {} : { startPlayback: ["audioTrackId", "subtitleTrackId"] }),
+    ...(old ? {} : { startPlayback: [...picks, ...streamLists] }),
   };
   json(response, 200, { service: "jellyscale", release: "1.0.0", versions: [{ version: "v1", operations, optionalFields }] });
 }

@@ -17,7 +17,7 @@ const filmBack = words["action.backToTitle"]({ title: untrusted("The Quiet Coast
 const streamStartMs = 2_000;
 
 interface PlayBody {
-  device: { delivery: string[]; cannotPlay?: { versionId: string; trackId: null }[] };
+  device: { delivery: string[]; hls?: { audio?: { codec: string }[] }; cannotPlay?: { versionId: string; trackId: null }[] };
 }
 
 const video = (page: Page) => page.locator("video");
@@ -386,6 +386,44 @@ test("the stream's playlist, its connection refused every time, is asked for onc
   // Nothing more is asked by itself.
   await page.waitForTimeout(3_000);
   expect(refusals).toBe(2);
+});
+
+// A browser that plays FLAC from a file but whose Media Source Extensions don't decode it, as Safari's may decode less.
+async function streamsDecodeNoFlac(page: Page) {
+  await page.addInitScript(() => {
+    const capabilities = navigator.mediaCapabilities;
+    const decodingInfo = capabilities.decodingInfo.bind(capabilities);
+    capabilities.decodingInfo = (configuration) => {
+      if (!configuration.audio?.contentType.includes("flac")) return decodingInfo(configuration);
+      const supported = configuration.type === "file";
+      return Promise.resolve({ supported, smooth: supported, powerEfficient: supported, keySystemAccess: null });
+    };
+  });
+}
+
+test("a browser whose streams decode less than its files plays a converted film, sending the stream's own lists", async ({ page }) => {
+  await streamsDecodeNoFlac(page);
+  await cookie(page, "fake-film", "converted");
+  const asked = page.waitForRequest(isPlay);
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  const device = ((await asked).postDataJSON() as PlayBody).device;
+  expect(device.delivery).toEqual(["file", "hls"]);
+  expect(device.hls?.audio?.map((sound) => sound.codec)).toContain("aac");
+  expect(device.hls?.audio?.map((sound) => sound.codec)).not.toContain("flac");
+
+  await startPlaying(page);
+});
+
+test("a browser whose streams decode less than its files states whole files alone to a server that doesn't take the stream's own lists", async ({ page }) => {
+  await streamsDecodeNoFlac(page);
+  await cookie(page, "fake-film", "converted");
+  await cookie(page, "fake-identity", "no-stream-lists");
+  const asked = page.waitForRequest(isPlay);
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  const device = ((await asked).postDataJSON() as PlayBody).device;
+  expect(device.delivery).toEqual(["file"]);
+  expect(device.hls).toBeUndefined();
+  await expect(page.getByRole("alert")).toContainText(words["reason.server.device-cannot-play.body"]());
 });
 
 test("a browser without Media Source Extensions lists no hls, and the converted film is refused as one this device can't play", async ({ page }) => {
