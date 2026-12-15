@@ -1,7 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { untrusted } from "../src/data/untrusted.ts";
-import { words } from "../src/words.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 
@@ -15,12 +14,14 @@ const host = new URL(fakeServerAddress).host;
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const primary = /\bbutton--primary\b/;
 const secondary = /\bbutton--secondary\b/;
-const roomsBack = words["action.backToTitle"]({ title: untrusted("12 Rooms") ?? "" });
-const anotherLine = words["reason.server.machines-too-slow.body"]({ address: host, addressKnown: "yes", another: "yes" });
-const noneLine = words["reason.server.machines-too-slow.body"]({ address: host, addressKnown: "yes", another: "other" });
+// The approved copy, written out so a change to the app's wording fails here unless the expectation changes too.
+const roomsTitle = untrusted("12 Rooms") ?? "";
+const roomsBack = `Back to ${roomsTitle}`;
+const anotherLine = `${host} can’t convert it fast enough to play on this device. Another version may play.`;
+const noneLine = `${host} can’t convert it fast enough to play on this device. Whoever runs your server can add a faster machine, or a second one.`;
 
-function heading(title: string, kind = "film"): string {
-  return words["reason.server.machines-too-slow.title"]({ kind, titleNamed: "yes", title });
+function heading(title: string): string {
+  return `${title} can’t play`;
 }
 
 function isPlay(request: Request): boolean {
@@ -45,8 +46,8 @@ async function expectNoSeriousFinding(page: Page) {
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 }
 
-const chooseAnother = (page: Page) => page.getByRole("button", { name: words["action.chooseAnotherVersion"](), exact: true });
-const tryAgain = (page: Page) => page.getByRole("button", { name: words["action.tryAgain"]() });
+const chooseAnother = (page: Page) => page.getByRole("button", { name: "Choose another version", exact: true });
+const tryAgain = (page: Page) => page.getByRole("button", { name: "Try again", exact: true });
 
 test("a film the server can't convert fast enough offers another version, then says who can help once none is left", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -57,9 +58,9 @@ test("a film the server can't convert fast enough offers another version, then s
 
   // Never the device: the heading names no device, and the line names the server by its address.
   const alert = page.getByRole("alert");
-  await expect(page.getByRole("heading", { level: 1, name: heading(untrusted("12 Rooms") ?? ""), exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: heading(roomsTitle), exact: true })).toBeVisible();
   await expect(alert).toContainText(anotherLine);
-  await expect(alert).not.toContainText(words["reason.server.device-cannot-play.title"]({ kind: "film", titleNamed: "yes", title: untrusted("12 Rooms") ?? "" }));
+  await expect(alert).not.toContainText(`${roomsTitle} can’t play on this device`);
   await expect(chooseAnother(page)).toBeFocused();
   await expect(chooseAnother(page)).toHaveClass(primary);
   await expect(page.getByRole("link", { name: roomsBack })).toHaveClass(secondary);
@@ -173,7 +174,7 @@ test("a title's page that couldn't be drawn after Choose another version drops w
   await expect(chooseAnother(page)).toBeFocused();
   await page.route("**/api/v1/titles/film-rooms", (route) => route.fulfill({ status: 500, json: { service: "jellyscale", reason: "failed", action: "retry" } }));
   await chooseAnother(page).click();
-  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeVisible();
+  await expect(tryAgain(page)).toBeVisible();
   await page.unroute("**/api/v1/titles/film-rooms");
 
   // Any other way back to the title starts a fresh play: Version stays closed, and its next Play tries from the start.
@@ -191,7 +192,7 @@ test("a film with no other version says whoever runs the server can add a faster
   const alert = page.getByRole("alert");
   await expect(page.getByRole("heading", { level: 1, name: heading(untrusted("The Quiet Coast") ?? ""), exact: true })).toBeVisible();
   await expect(alert).toContainText(noneLine);
-  const back = page.getByRole("link", { name: words["action.backToTitle"]({ title: untrusted("The Quiet Coast") ?? "" }) });
+  const back = page.getByRole("link", { name: `Back to ${untrusted("The Quiet Coast") ?? ""}` });
   await expect(back).toBeFocused();
   await expect(back).toHaveClass(primary);
   await expect(chooseAnother(page)).toHaveCount(0);
@@ -203,11 +204,11 @@ test("an episode is named under its show and place, with Back to the show alone,
   await refuseAsTooSlow(page);
   await page.goto(`${fakeServerAddress}#/watch/harbour-1-2`);
   const alert = page.getByRole("alert");
-  const place = words["format.factPair"]({ first: untrusted("The Harbour") ?? "", rest: words["format.seasonEpisode"]({ season: 1, episode: 2 }) });
+  const place = `${untrusted("The Harbour") ?? ""} · Season 1, episode 2`;
   await expect(alert).toContainText(place);
-  await expect(page.getByRole("heading", { level: 1, name: heading(untrusted("Low Tide") ?? "", "episode"), exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: heading(untrusted("Low Tide") ?? ""), exact: true })).toBeVisible();
   await expect(alert).toContainText(noneLine);
-  const back = page.getByRole("link", { name: words["action.backToTitle"]({ title: untrusted("The Harbour") ?? "" }) });
+  const back = page.getByRole("link", { name: `Back to ${untrusted("The Harbour") ?? ""}` });
   await expect(back).toBeFocused();
   await expect(back).toHaveClass(primary);
   await expect(chooseAnother(page)).toHaveCount(0);
@@ -216,5 +217,5 @@ test("an episode is named under its show and place, with Back to the show alone,
 
   // An episode with no name of its own goes by its number.
   await page.goto(`${fakeServerAddress}#/watch/nameless-episode`);
-  await expect(page.getByRole("heading", { level: 1, name: heading(words["format.episodeUntitled"]({ episode: 1 }), "episode"), exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: heading("Episode 1"), exact: true })).toBeVisible();
 });
