@@ -10,9 +10,16 @@ export type Bound = "start" | "stall";
 // for is still being made. Anything else is unknown.
 export type StopCause = "offline" | "not-ready" | "unknown";
 
+// Why the film stopped: the bound that passed, if one did, and what the player knew. Any failure with the device offline
+// is a lost connection, so it carries no bound.
 export interface Stop {
-  bound: Bound;
+  bound?: Bound;
   cause: StopCause;
+}
+
+// Whatever failed, with the device offline the connection is what was lost: never the device's fault.
+export function offlineStop(online: boolean): Stop | undefined {
+  return online ? undefined : { cause: "offline" };
 }
 
 // The media element and the engine as one check of the watchdog sees them.

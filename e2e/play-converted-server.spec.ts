@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { untrusted } from "../src/data/untrusted.ts";
 import { words } from "../src/words.ts";
@@ -16,6 +17,8 @@ const quietCoastVersion = "7d2a4f10-5c3e-4b9a-8f61-0e2d3c4b5a69";
 const filmName = untrusted("The Quiet Coast") ?? "";
 const filmBack = words["action.backToTitle"]({ title: filmName });
 const streamStartMs = 2_000;
+const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const lostConnection = words["reason.octave.lost-connection.title"]({ address: new URL(fakeServerAddress).host });
 
 interface PlayBody {
   startMs?: number;
@@ -76,6 +79,11 @@ async function startPlaying(page: Page) {
   await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(1);
   if (await video(page).evaluate((element: HTMLVideoElement) => element.paused)) await play.click();
   await expect.poll(() => currentTime(page)).toBeGreaterThan(0.5);
+}
+
+async function expectNoSeriousFinding(page: Page) {
+  const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+  expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 }
 
 // A click on the timeline at a place in the film, as a viewer makes it.
@@ -197,6 +205,7 @@ async function expectGivesUpAfterAMinute(page: Page, heading: string, line: stri
   await expect(alert).toContainText(line);
   await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
   await expect(page.getByRole("link", { name: filmBack })).toBeVisible();
+  await expectNoSeriousFinding(page);
 }
 
 // Segment 1 is 2 s to 4 s into the stream, so the film stopped between 4 s and 6 s into the film: Try again asks
@@ -231,11 +240,7 @@ test("the connection lost mid-film keeps the film waiting a minute at most, then
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   await startPlaying(page);
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
-  await expectGivesUpAfterAMinute(
-    page,
-    words["reason.octave.lost-connection.title"]({ address: new URL(fakeServerAddress).host }),
-    words["reason.octave.lost-connection.body"](),
-  );
+  await expectGivesUpAfterAMinute(page, lostConnection, words["reason.octave.lost-connection.body"]());
   await expect(page.getByRole("alert")).toContainText(filmName);
 });
 
@@ -261,6 +266,31 @@ test("a start the server keeps answering not ready says it isn't starting becaus
   );
   await expect(alert).toContainText(words["player.cause.notReady"]());
   await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
+  await expectNoSeriousFinding(page);
+});
+
+// hls.js gives up on a playlist it can't fetch long before any bound. With the device offline that is a lost connection,
+// never the device's fault, and Try again while still offline says the same.
+test("a stream's playlist that can't be fetched with the device offline says the connection was lost, and so does Try again while still offline", async ({ page }) => {
+  await cookie(page, "fake-film", "converted");
+  await page.route(/\/api\/stream\/.+\/main\.m3u8$/, async (route) => {
+    await page.context().setOffline(true);
+    await route.abort("internetdisconnected");
+  });
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  const alert = page.getByRole("alert");
+  await expect(alert.getByRole("heading")).toHaveText(lostConnection);
+  await expect(alert).toContainText(words["reason.octave.lost-connection.body"]());
+  await expect(alert).toContainText(filmName);
+  await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
+  expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+
+  const asked = page.waitForRequest(isPlay);
+  await page.getByRole("button", { name: words["action.tryAgain"]() }).click();
+  await asked;
+  await expect(alert.getByRole("heading")).toHaveText(lostConnection);
+  await expect(alert).toContainText(words["reason.octave.lost-connection.body"]());
+  await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
 });
 
 test("a page opened before a new release still plays a converted film: it asks for the playlist", async ({ page }) => {

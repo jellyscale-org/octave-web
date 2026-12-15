@@ -2,12 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { noTracks, startEngine, type Engine, type EngineFacts, type PlayerSource, type PlayerStart, type Tracks } from "./engine.ts";
 import { filmTime } from "./filmClock.ts";
 import { guardNavigation, mediaScope } from "./linkGuard.ts";
-import { stopCause, type Bound, type Stop } from "./watchdog.ts";
+import { offlineStop, stopCause, type Bound, type Stop } from "./watchdog.ts";
 
 export interface EngineHandle {
   readonly tracks: Tracks;
   readonly failed: boolean;
-  // Which bound the player gave up at, and what it knew of why; none for any other failure.
+  // Which bound the player gave up at, and what it knew of why, or a failure with the device offline; none for any other.
   readonly stop: Stop | undefined;
   // Where this source started, once the engine has it and until it fails; the film waits there until the opening
   // plays it.
@@ -21,8 +21,8 @@ export interface EngineHandle {
   fetching(): boolean;
 }
 
-// Told of a media element's error first, or of a bound the player gave up at; true when it handles the failure itself,
-// so the player shows none.
+// Told of a media element's error first, or of a bound the player gave up at, with the stop if there is one; true when
+// it handles the failure itself, so the player shows none.
 export type ErrorTaker = (code: number | undefined, stop?: Stop) => boolean;
 
 const fromTheStart: PlayerStart = { at: 0, paused: false };
@@ -63,11 +63,12 @@ export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, 
       },
       failed: (code?: number) => {
         if (canceled) return;
+        const stop = offlineStop(navigator.onLine);
         controller.abort();
         video.pause();
         setStopped({ source, attempt });
-        if (errorTaker.current?.(code)) return;
-        setFailure({ source, attempt });
+        if (errorTaker.current?.(code, stop)) return;
+        setFailure({ source, attempt, stop });
       },
     };
     startEngine(video, source, start.at, listener, controller.signal).then(
