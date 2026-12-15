@@ -12,6 +12,7 @@ import { findTitle } from "../data/home.ts";
 import { displayed, knownCard } from "../data/serverLists.ts";
 import { seasonSlug } from "../data/titleDetails.ts";
 import { useTitle, type TitleState } from "../data/titles.ts";
+import { takeVersionChoice } from "../player/tooSlow.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 import { FilmPage } from "./FilmPage.tsx";
@@ -40,6 +41,9 @@ export function TitlePage() {
   const viewer = useViewer();
   const [attempt, setAttempt] = useState(0);
   const state = useTitle(titleId, viewer.historyOf, attempt);
+  // Arrived at by Choose another version: the versions this play has tried. Taken as the page arrives, so a page that
+  // never draws the film drops them.
+  const [choice] = useState(() => ({ titleId, tried: takeVersionChoice(titleId) }));
   // A Back that leads back to this title's page is named for the title, so the page says the name it shows.
   const shownName = state.status === "ok" ? state.details.name : null;
   useEffect(() => {
@@ -89,7 +93,7 @@ export function TitlePage() {
       <TitleColor key={details.id} title={sample ?? displayed(details, details.kind)} />
       <TitleBack parent={parent} />
       {details.kind === "film"
-        ? <FilmPage key={details.id} details={details} sample={sample} waited={waited} />
+        ? <FilmPage key={details.id} details={details} sample={sample} waited={waited} tried={choice.titleId === details.id ? choice.tried : undefined} />
         : <ShowPage key={details.id} details={details} sample={sample} waited={waited} seasonId={seasonId ?? search.get("season") ?? undefined} />}
     </>
   );
