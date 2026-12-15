@@ -74,7 +74,7 @@ export function lengthMinutes(version: Version | undefined): number | undefined 
   return Math.max(1, Math.round(version.lengthMs / 60_000));
 }
 
-const channelLayouts: Record<number, string> = { 6: "5.1", 8: "7.1" };
+const channelLayouts: Record<number, string> = { 6: "5.1", 7: "6.1", 8: "7.1" };
 
 export function channelWords(channels: number): string {
   if (channels === 1) return words["tracks.mono"]();
