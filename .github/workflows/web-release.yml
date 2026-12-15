@@ -65,6 +65,13 @@ jobs:
           chmod +x web/release/build-published.sh
           # It ran on Node 24.22.3 and calls Corepack, which Node 25 and later no longer ship.
           mise exec node@24.22.3 -- web/release/build-published.sh web-v0.4.1 out-v041
+          # That release's script predates the header normalizer, so normalize its tar stream and recompress it
+          # the same way release/build.sh does; GNU tar 1.35 leaves device fields empty where 1.34 wrote zeros.
+          archive=out-v041/octave-web-web-v0.4.1.tar.gz
+          name=octave-web-web-v0.4.1.tar.gz
+          gzip -cd "$archive" | node release/normalize-tar.mjs | gzip -9 -n > "$archive.normalized"
+          mv "$archive.normalized" "$archive"
+          (cd out-v041 && sha256sum "$name" > "$name.sha256")
           grep -Fxq "4cc2f273dae2a3d0a16fee759c2920aabcf2e230c47d90665692b9d0e01cb26c  octave-web-web-v0.4.1.tar.gz" out-v041/octave-web-web-v0.4.1.tar.gz.sha256
       - name: Build the image without publishing it
         if: github.event_name == 'pull_request'
