@@ -138,6 +138,35 @@ test("subtitles sort by the name shown, while audio keeps the server's order", (
   ]);
 });
 
+test("an English interface puts English subtitles first by language code, never by file title", () => {
+  const withEarlier = {
+    ...version(1920),
+    tracks: [
+      track({ id: "albanian", kind: "subtitle", channels: null, language: "sqi", title: "English" }),
+      track({ id: "arabic", kind: "subtitle", channels: null, language: "ara" }),
+      track({ id: "english", kind: "subtitle", channels: null, language: "eng" }),
+      track({ id: "deaf", kind: "subtitle", channels: null, language: "eng", hearingImpaired: true }),
+      track({ id: "french", kind: "subtitle", channels: null, language: "fra" }),
+    ],
+  };
+  const names = (interfaceCode: string) => namedTracks(withEarlier, "subtitle", interfaceCode).map((named) => [named.track.id, named.name]);
+  assert.deepEqual(names("en-US"), [
+    ["english", "English"],
+    ["deaf", "English, for deaf and hard of hearing"],
+    ["albanian", "Albanian"],
+    ["arabic", "Arabic"],
+    ["french", "French"],
+  ]);
+  assert.deepEqual(names("und"), [
+    ["albanian", "Albanian"],
+    ["arabic", "Arabic"],
+    ["english", "English"],
+    ["deaf", "English, for deaf and hard of hearing"],
+    ["french", "French"],
+  ]);
+  assert.deepEqual(names("jpn"), names("und"));
+});
+
 test("episodes say their numbers, their own name, or that they have none, and the action names what plays", () => {
   assert.equal(episodeTitle(episode({ number: 4, lastNumber: 5 })), "Episodes 4 and 5");
   assert.equal(episodeTitle(episode({ number: 4, lastNumber: 6 })), "Episodes 4 to 6");

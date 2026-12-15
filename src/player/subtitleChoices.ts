@@ -2,6 +2,7 @@ import type { Track, Version } from "../contract/models.ts";
 import { namedTracks } from "../data/titleDetails.ts";
 import { words } from "../words.ts";
 import type { PlayerTrack, Tracks } from "./engine.ts";
+import { interfaceLanguage, interfaceLanguageFirst } from "./labels.ts";
 import type { SessionSubtitles, SubtitleOutcome } from "./playbackSession.ts";
 import { keepSubtitles } from "./picks.ts";
 
@@ -36,7 +37,7 @@ export function withTitleSubtitles(tracks: Tracks, choice: SubtitleChoice | unde
   const rows = choice.rows.map((row) => (pickFailed && row.id === choice.pickedId ? { ...row, note: words["tracks.subtitlesNotLoaded"]() } : row));
   return {
     ...tracks,
-    subtitles: [...rows, ...own],
+    subtitles: interfaceLanguageFirst([...rows, ...own], (track) => track.language),
     subtitleId: asRow(tracks.subtitleId, own, choice.pickedId),
     pendingSubtitleId: choice.pendingId ?? asRow(tracks.pendingSubtitleId, own, choice.pickedId),
     notLoaded: pickFailed ? undefined : failed,
@@ -46,9 +47,10 @@ export function withTitleSubtitles(tracks: Tracks, choice: SubtitleChoice | unde
 // The server sends a subtitle only as text it can turn into WebVTT: never a track of pictures, nor yet one from a file
 // kept beside the film. Such a track is listed, but can't be chosen.
 function rowOf(track: Track, label: string): PlayerTrack {
-  if (!track.text) return { id: track.id, label, note: words["tracks.cannotShowSubtitles"](), disabled: true };
-  if (track.beside) return { id: track.id, label, note: words["tracks.subtitlesNotAvailableYet"](), disabled: true };
-  return { id: track.id, label };
+  const row = { id: track.id, label, language: track.language ?? undefined };
+  if (!track.text) return { ...row, note: words["tracks.cannotShowSubtitles"](), disabled: true };
+  if (track.beside) return { ...row, note: words["tracks.subtitlesNotAvailableYet"](), disabled: true };
+  return row;
 }
 
 // Where the server takes a subtitle pick, the version's subtitles. A choice of one goes in a new Play and, once that
@@ -59,8 +61,9 @@ export function subtitleChoice(
   subtitles: SessionSubtitles,
   play: (id: string) => Promise<SubtitleOutcome>,
   clearPick: () => void,
+  interfaceCode = interfaceLanguage(),
 ): SubtitleChoice | undefined {
-  const rows = namedTracks(version, "subtitle").map((named) => rowOf(named.track, named.name));
+  const rows = namedTracks(version, "subtitle", interfaceCode).map((named) => rowOf(named.track, named.name));
   if (!subtitles.picks || rows.length === 0) return undefined;
   const { pickedId, pendingId } = subtitles;
   const choose = (id: string | undefined, turnOff: () => void) => {

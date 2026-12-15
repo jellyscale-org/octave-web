@@ -2,18 +2,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { NamedTrack } from "../data/titleDetails.ts";
 import { words } from "../words.ts";
 import type { Choice } from "./ChoiceMenu.tsx";
-
-export const subtitlesOff = "off";
+import { chosenSubtitle, subtitleChoices } from "./subtitleChoices.ts";
 
 // The track that will play: the one chosen, else the file's default, else the first.
 export function chosenTrack(tracks: readonly NamedTrack[], chosen: string | undefined): NamedTrack | undefined {
   return tracks.find((named) => named.track.id === chosen) ?? tracks.find((named) => named.track.default) ?? tracks[0];
-}
-
-// Subtitles are off unless chosen, or the file turns one on.
-export function chosenSubtitle(tracks: readonly NamedTrack[], chosen: string | undefined): string {
-  if (chosen === subtitlesOff) return subtitlesOff;
-  return (tracks.find((named) => named.track.id === chosen) ?? tracks.find((named) => named.track.default))?.track.id ?? subtitlesOff;
 }
 
 // Whether the display shows HDR: only then is a version named by it.
@@ -67,10 +60,7 @@ export function TrackRows({ audio, subtitles, chosenAudio, chosenSubtitles, onAu
         <Row
           label={words["heading.subtitles"]()}
           value={subtitles.length === 0 ? words["details.noSubtitlesInFile"]() : subtitleName}
-          choices={subtitles.length === 0 ? [] : [
-            { id: subtitlesOff, label: off, selected: subtitle === subtitlesOff },
-            ...subtitles.map((named) => ({ id: named.track.id, label: named.name, selected: named.track.id === subtitle })),
-          ]}
+          choices={subtitleChoices(subtitles, subtitle, off)}
           onPick={onSubtitles}
         />
       )}

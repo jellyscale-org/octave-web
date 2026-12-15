@@ -491,6 +491,16 @@ titleDetails.set("film-rooms", film("film-rooms", "12 Rooms", 2004, [
   notReady("rooms-waiting", "waiting"),
   notReady("rooms-folder", "unsupported"),
 ], "Director’s cut"));
+titleDetails.set("film-languages", film("film-languages", "Tongues", 2020, [
+  ready("languages-version", 90, 1920, "sdr", [
+    track("languages-audio", "audio", "eng", { default: true }),
+    track("languages-albanian", "subtitle", "sqi", { title: "English" }),
+    track("languages-arabic", "subtitle", "ara"),
+    track("languages-english", "subtitle", "eng"),
+    track("languages-sdh", "subtitle", "eng", { hearingImpaired: true }),
+    track("languages-french", "subtitle", "fra"),
+  ]),
+]));
 titleDetails.set("film-emile", film("film-emile", "Émile", null, [notReady("emile-limit", "failed", "limit")]));
 for (const listed of catalog.films) {
   if (!titleDetails.has(listed.id)) titleDetails.set(listed.id, film(listed.id, listed.name, listed.year, [ready(`${listed.id}-version`, 95, 1920, "sdr", plainTracks)]));

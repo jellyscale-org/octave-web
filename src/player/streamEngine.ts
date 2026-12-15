@@ -26,7 +26,8 @@ function asTracks(playlists: readonly MediaPlaylist[]) {
 
 // Sorting changes only the order shown: the id stays the playlist hls.js must play.
 function asSubtitleTracks(playlists: readonly MediaPlaylist[]) {
-  return sortedChoices(playlists.map((playlist, index) => ({ id: String(index), marks: marksFor(playlist) })));
+  const choices = sortedChoices(playlists.map((playlist, index) => ({ id: String(index), marks: marksFor(playlist) })));
+  return choices.map((choice) => ({ ...choice, language: playlists[Number(choice.id)]?.lang || undefined }));
 }
 
 // The media element's code for a picture or sound it can't decode.
@@ -74,6 +75,7 @@ function saysNotReady(details: string, code: number | undefined, response: unkno
 interface ExternalChoice {
   readonly id: string;
   readonly label: string;
+  readonly language?: string;
   state: "loading" | "ready" | "failed";
   shown: boolean;
 }
@@ -146,6 +148,7 @@ export function startStream(
   const externals: ExternalChoice[] = subtitles.map((subtitle, index) => ({
     id: `external-${index}`,
     label: subtitle.label ?? languageName(subtitle.language || undefined),
+    language: subtitle.language || undefined,
     state: "loading",
     shown: true,
   }));
@@ -197,7 +200,10 @@ export function startStream(
     listener.tracks({
       audio: asTracks(hls.audioTracks),
       audioId: playing("audio"),
-      subtitles: [...asSubtitleTracks(hls.subtitleTracks), ...externals.map((choice) => ({ id: choice.id, label: choice.label, outside: true }))],
+      subtitles: [
+        ...asSubtitleTracks(hls.subtitleTracks),
+        ...externals.map((choice) => ({ id: choice.id, label: choice.label, outside: true, language: choice.language })),
+      ],
       subtitleId: external?.state === "ready" ? external.id : playing("subtitles"),
       pendingSubtitleId: pendingExternal ?? (pending.subtitles === undefined ? undefined : String(pending.subtitles.id)),
       notLoaded,

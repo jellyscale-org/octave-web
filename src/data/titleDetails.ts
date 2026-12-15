@@ -1,5 +1,5 @@
 import type { Episode, Picture, Season, Track, Version } from "../contract/models.ts";
-import { languageName, languageNames, numberLabels, sortByLabel } from "../player/labels.ts";
+import { interfaceLanguage, interfaceLanguageFirst, languageName, languageNames, numberLabels, sortByLabel } from "../player/labels.ts";
 import { words } from "../words.ts";
 import { cleanName, isolate, untrusted } from "./untrusted.ts";
 
@@ -118,11 +118,12 @@ export interface NamedTrack {
   name: string;
 }
 
-export function namedTracks(version: Version | undefined, kind: "audio" | "subtitle"): NamedTrack[] {
+export function namedTracks(version: Version | undefined, kind: "audio" | "subtitle", interfaceCode = interfaceLanguage()): NamedTrack[] {
   const tracks = (version?.tracks ?? []).filter((track) => track.kind === kind);
   const names = baseTrackNames(tracks);
   const entries = tracks.map((track, index) => ({ track, name: names[index] ?? trackName(track) }));
-  const ordered = kind === "subtitle" ? sortByLabel(entries, (entry) => entry.name) : entries;
+  const sorted = kind === "subtitle" ? sortByLabel(entries, (entry) => entry.name) : entries;
+  const ordered = kind === "subtitle" ? interfaceLanguageFirst(sorted, (entry) => entry.track.language, interfaceCode) : sorted;
   const labels = numberLabels(ordered.map((entry) => entry.name));
   return ordered.map((entry, index) => ({ track: entry.track, name: labels[index] ?? entry.name }));
 }

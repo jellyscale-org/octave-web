@@ -20,6 +20,27 @@ const version: Version = {
   ],
 };
 
+test("the player's subtitle rows put English first by language code, never by file title", () => {
+  const earlier: Version = {
+    ...version,
+    tracks: [
+      subtitle("albanian", "sqi", { title: "English" }),
+      subtitle("arabic", "ara"),
+      subtitle("english", "eng"),
+      subtitle("french", "fre"),
+    ],
+  };
+  const choice = subtitleChoice(earlier, { picks: true }, async () => "playing", () => undefined, "en-US");
+  assert.deepEqual(choice?.rows.map((track) => [track.id, track.label]), [
+    ["english", "English"],
+    ["albanian", "Albanian"],
+    ["arabic", "Arabic"],
+    ["french", "French"],
+  ]);
+  const fallback = subtitleChoice(earlier, { picks: true }, async () => "playing", () => undefined, "und");
+  assert.deepEqual(fallback?.rows.map((track) => track.id), ["albanian", "arabic", "english", "french"]);
+});
+
 test("a subtitle of pictures can't be shown here, and one from a file beside the film isn't available yet; neither can be chosen", () => {
   const sidecar: Version = { ...version, tracks: (version.tracks ?? []).map((track) => (track.id === "beside" ? { ...track, beside: true } : track)) };
   const choice = subtitleChoice(sidecar, { picks: true }, async () => "playing", () => undefined);

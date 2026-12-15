@@ -47,6 +47,8 @@ export interface PlayerSource {
 export interface PlayerTrack {
   readonly id: string;
   readonly label: string;
+  // The track's ISO language code, for ordering choices by the interface language.
+  readonly language?: string;
   // A subtitle the server sent outside the file or stream, at its own link: the one a Play picked.
   readonly outside?: boolean;
   // Said under its name, as an audio row's note is.
