@@ -99,8 +99,8 @@ export function playingTrack(tracks: readonly TrackDelivery[]): string | undefin
   return sent.length === 1 ? sent[0]?.trackId : undefined;
 }
 
-// The channel layouts the note may name: mono, stereo, 5.1 and 7.1.
-const namedLayouts = new Set([1, 2, 6, 8]);
+// The channel layouts the note may name: mono, stereo, 5.1, 6.1 and 7.1.
+const namedLayouts = new Set([1, 2, 6, 7, 8]);
 
 // Only the channels drop: the note names those, never the format, which the device does play. None for a layout the
 // note has no word for.
@@ -119,13 +119,15 @@ function formatNote(format: string, atmos: boolean, channels: string | undefined
   return words["tracks.deviceDoesNotSupport"]({ format });
 }
 
-// The note names what the device can't support and what the viewer will hear, never the result's format.
-export function convertedNote(how: How, atmos: boolean): string | undefined {
+// The note names what the device can't support and what the viewer will hear, never the result's format. The playing
+// track's profile names the format as its label does: DTS:X, not DTS.
+export function convertedNote(how: How, track: Track | undefined): string | undefined {
   if (how.sound.sent === "as-it-is") return undefined;
+  const atmos = track !== undefined && hasAtmos(track);
   const sameFormat = how.sound.codec !== undefined && how.sound.codec === how.sound.filmCodec;
   const fewerChannels = channelsNote(how.sound.filmChannels, how.sound.channels);
   if (!atmos && sameFormat && fewerChannels) return fewerChannels;
-  const format = formatName(how.sound.filmCodec);
+  const format = formatName(how.sound.filmCodec, track?.profile);
   if (!format) return words["tracks.convertedUnknownFormat"]();
   const channels = how.sound.channels;
   const filmChannels = how.sound.filmChannels;
@@ -137,15 +139,15 @@ export function convertedNote(how: How, atmos: boolean): string | undefined {
   return formatNote(format, atmos, resultChannels);
 }
 
-export function convertedSound(how: How | undefined, atmos: boolean): string | undefined {
-  return how ? convertedNote(how, atmos) : undefined;
+export function convertedSound(how: How | undefined, track: Track | undefined): string | undefined {
+  return how ? convertedNote(how, track) : undefined;
 }
 
 // A browser plays only a file's main sound: any other track, or one in a format the browser doesn't play, the server
 // converts once picked.
 function noteFor(track: Track, audio: SessionAudio, playingId: string | undefined): string | undefined {
   if (track.id === audio.refusedId) return words["tracks.unavailable"]();
-  if (track.id === playingId) return convertedNote(audio.how, hasAtmos(track));
+  if (track.id === playingId) return convertedNote(audio.how, track);
   const format = trackFormat(track);
   const atmos = hasAtmos(track);
   const capability = audio.plays.find((sound) => sound.codec === track.codec);

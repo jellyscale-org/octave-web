@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
+import type { Track } from "../contract/models.ts";
 import { useGoBack } from "../components/goBack.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { beforeAsk, forgetPlayerStart, notePlayerTime } from "../data/who.ts";
@@ -41,8 +42,8 @@ export interface PlayerProps {
   source: PlayerSource;
   // The server's audio tracks, in place of the stream's own.
   audio?: AudioChoice;
-  // Whether the playing track carries Atmos, so a conversion can say what was lost.
-  convertedAtmos?: boolean;
+  // The track playing, so a conversion names its format and says when Atmos was lost.
+  playingSound?: Track;
   // The title's subtitles, where the server takes a pick of one.
   subtitles?: SubtitleChoice;
   // The viewer chose Off in the title page's Subtitles pill: the film starts with subtitles off, whatever the stream
@@ -140,7 +141,7 @@ function stepOf(opening: OpeningPhase): "waiting" | Opening["name"] | undefined 
   return opening.name;
 }
 
-export function Player({ title, episode, artwork, kind, back, source, audio, convertedAtmos, subtitles, subtitlesOff, refusedSubtitle, next, id, onVideo, takeError, onRetry }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, subtitles, subtitlesOff, refusedSubtitle, next, id, onVideo, takeError, onRetry }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -397,7 +398,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, con
             controls={controls}
             tracks={tracks}
             audio={audio}
-            convertedAtmos={convertedAtmos}
+            playingSound={playingSound}
             refusedSubtitle={refusedSubtitle}
             facts={engine.facts}
             asItIs={source.asItIs}
