@@ -2,12 +2,33 @@ name: web-release
 
 # A tag such as web-v0.1.0 builds Octave Web from that tag, attaches the archive and its digest to the tag's
 # release, and publishes ghcr.io/jellyscale-org/octave-web:0.1.0 built from that archive.
-# A pull request that changes the release rebuilds a published tag, and publishes nothing.
+# A pull request that changes a release build input rebuilds a published tag, and publishes nothing.
+# The inputs are the release scripts and image, the toolchain pins, the package manager's inputs and
+# every file the release build reads: the app, its build configuration and the browser floor tools.
 on:
   push:
     tags: ["web-v*"]
   pull_request:
-    paths: ["release/**", ".github/workflows/web-release.yml"]
+    paths:
+      - ".github/workflows/web-release.yml"
+      - "release/**"
+      - "mise.toml"
+      - "mise.lock"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "patches/**"
+      - "vite.config.ts"
+      - "breakpoints.ts"
+      - "security-policy.ts"
+      - "tsconfig.json"
+      - "eslint.config.js"
+      - "eslint.boundary.js"
+      - "tools/browser-floor.mjs"
+      - "tools/emit-browser-floor.mjs"
+      - "index.html"
+      - "public/**"
+      - "src/**"
 
 permissions:
   contents: read
