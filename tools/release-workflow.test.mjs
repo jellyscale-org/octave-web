@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { matchesGlob } from "node:path";
 import test from "node:test";
 
 const workflow = readFileSync(new URL("../.github/workflows/web-release.yml", import.meta.url), "utf8");
@@ -29,8 +28,86 @@ function pullRequestPaths(text) {
   return paths;
 }
 
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Compiles the documented GitHub path filter patterns against a whole repository path.
+// Source: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#filter-pattern-cheat-sheet
+function pathPatternRegExp(pattern) {
+  const atoms = [];
+  let index = 0;
+  while (index < pattern.length) {
+    const character = pattern[index];
+    if (character === "\\") {
+      index += 1;
+      assert.ok(index < pattern.length, `path pattern ${pattern} ends with an escape`);
+      atoms.push(escapeRegExp(pattern[index]));
+      index += 1;
+      continue;
+    }
+    if (character === "*") {
+      if (pattern[index + 1] === "*") {
+        const startsSegment = index === 0 || pattern[index - 1] === "/";
+        index += 2;
+        while (pattern[index] === "*") index += 1;
+        if (startsSegment && pattern[index] === "/") {
+          index += 1;
+          atoms.push("(?:.*/)?");
+          continue;
+        }
+        atoms.push(".*");
+        continue;
+      }
+      index += 1;
+      atoms.push("[^/]*");
+      continue;
+    }
+    if (character === "?") {
+      index += 1;
+      assert.ok(atoms.length > 0, `path pattern ${pattern} starts with ?`);
+      atoms.push(`(?:${atoms.pop()})?`);
+      continue;
+    }
+    if (character === "+") {
+      index += 1;
+      assert.ok(atoms.length > 0, `path pattern ${pattern} starts with +`);
+      atoms.push(`(?:${atoms.pop()})+`);
+      continue;
+    }
+    if (character === "[") {
+      const end = pattern.indexOf("]", index + 1);
+      assert.notEqual(end, -1, `path pattern ${pattern} has an unclosed character class`);
+      const contents = pattern.slice(index + 1, end);
+      assert.ok(/^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/.test(contents), `path pattern ${pattern} has an unsupported character class`);
+      atoms.push(`[${contents}]`);
+      index = end + 1;
+      continue;
+    }
+    atoms.push(escapeRegExp(character));
+    index += 1;
+  }
+  return new RegExp(`^${atoms.join("")}$`);
+}
+
+function githubPathMatches(path, pattern) {
+  return pathPatternRegExp(pattern).test(path);
+}
+
 const patterns = pullRequestPaths(workflow);
-const triggers = (path) => patterns.some((pattern) => matchesGlob(path, pattern));
+const compiledPatterns = patterns.map((pattern) => {
+  const negated = pattern.startsWith("!");
+  return { pattern, negated, match: pathPatternRegExp(negated ? pattern.slice(1) : pattern) };
+});
+assert.ok(compiledPatterns.some((entry) => !entry.negated), "the pull-request paths filter has a positive path");
+assert.ok(!compiledPatterns[0].negated, "the pull-request paths filter starts with a positive path");
+const triggers = (path) => {
+  let included = false;
+  for (const entry of compiledPatterns) {
+    if (entry.match.test(path)) included = !entry.negated;
+  }
+  return included;
+};
 const tracked = new Set(execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\n"));
 
 // Every file release/build.sh, release/Dockerfile or the workflow reads, or that pins the toolchain.
@@ -57,6 +134,7 @@ const releaseInputs = [
   "tools/emit-browser-floor.mjs",
   "index.html",
   "public/favicon.svg",
+  "src/app.css",
   "src/app.tsx",
 ];
 
@@ -103,10 +181,33 @@ test("the release workflow runs for a nested release build input", () => {
   }
 });
 
+test("the path matcher follows the documented GitHub path patterns", () => {
+  const examples = [
+    { pattern: "*", path: "README.md", matches: true },
+    { pattern: "*", path: "src/README.md", matches: false },
+    { pattern: "*.jsx?", path: "page.js", matches: true },
+    { pattern: "*.jsx?", path: "page.jsx", matches: true },
+    { pattern: "*.jsx?", path: "page.jsxx", matches: false },
+    { pattern: "**.js", path: "src/js/app.js", matches: true },
+    { pattern: "docs/*", path: "docs/README.md", matches: true },
+    { pattern: "docs/*", path: "docs/mona/octocat.txt", matches: false },
+    { pattern: "docs/**", path: "docs/mona/octocat.txt", matches: true },
+    { pattern: "docs/**/*.md", path: "docs/README.md", matches: true },
+    { pattern: "docs/**/*.md", path: "docs/a/markdown/file.md", matches: true },
+    { pattern: "**/README.md", path: "README.md", matches: true },
+    { pattern: "**/README.md", path: "js/README.md", matches: true },
+    { pattern: "**/migrate-*.sql", path: "db/sept/migrate-v1.sql", matches: true },
+    { pattern: "src/**/*.tsx", path: "src/app.css", matches: false },
+  ];
+  for (const example of examples) {
+    assert.equal(githubPathMatches(example.path, example.pattern), example.matches, `${example.pattern} against ${example.path}`);
+  }
+});
+
 test("every pull-request path in the release workflow is checked", () => {
-  for (const pattern of patterns) {
-    const covered = releaseInputProbes.some((path) => matchesGlob(path, pattern));
-    assert.ok(covered, `the release workflow path ${pattern} has no test input`);
+  for (const entry of compiledPatterns) {
+    const covered = releaseInputProbes.some((path) => entry.match.test(path));
+    assert.ok(covered, `the release workflow path ${entry.pattern} has no test input`);
   }
 });
 
