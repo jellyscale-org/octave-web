@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
-import type { CannotPlay, PlayRequest, Playback, PlaybackReport } from "../contract/models.ts";
+import type { CannotPlay, DeviceStatement, PlayRequest, Playback, PlaybackReport } from "../contract/models.ts";
 import type { ReportResult, PlayPicks } from "../data/playbacks.ts";
 import { answerWait } from "../signIn/client.ts";
 import { forgetFilmStart, noteFilmStart, noteStreamStart } from "./filmClock.ts";
@@ -45,6 +45,8 @@ interface FakeOptions {
   refusePick?: () => boolean;
   // Which exact tracks the server takes, as identity lists them.
   picks?: PlayPicks;
+  // What the browser says it plays, before cannotPlay.
+  statement?: DeviceStatement;
 }
 
 function fakeServer(options: FakeOptions = {}) {
@@ -80,8 +82,8 @@ function fakeServer(options: FakeOptions = {}) {
       ended.push({ id, keepalive });
       calls.push("end");
     },
-    statement: async (cannotPlay) => ({ delivery: ["file"], cannotPlay: [...cannotPlay] }),
-    picks: async () => options.picks ?? { audio: true, subtitles: true },
+    statement: async (cannotPlay) => ({ ...(options.statement ?? { delivery: ["file"] }), cannotPlay: [...cannotPlay] }),
+    picks: async () => options.picks ?? { audio: true, subtitles: true, streamLists: true },
     linkAnswers: async (_link, kind) => {
       asked.push(kind);
       return options.linkAnswers ?? true;
@@ -848,7 +850,7 @@ test("a restart in the same visit keeps the audio pick; one the server then refu
 }));
 
 test("a server that doesn't take an audio pick is never sent one", withTimers(async () => {
-  const { server, started } = fakeServer({ picks: { audio: false, subtitles: false } });
+  const { server, started } = fakeServer({ picks: { audio: false, subtitles: false, streamLists: false } });
   const states: SessionState[] = [];
   const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
   session.attach(new FakeVideo());
@@ -860,6 +862,30 @@ test("a server that doesn't take an audio pick is never sent one", withTimers(as
   assert.equal(started.length, 1);
   assert.equal(playingAudio(states)?.picks, false);
   session.close();
+}));
+
+// A browser whose Media Source Extensions decode no FLAC, which it plays from a file.
+const narrowerStreams: DeviceStatement = {
+  delivery: ["file", "hls"],
+  audio: [{ codec: "aac", maxChannels: 8 }, { codec: "flac", maxChannels: 8 }],
+  hls: { audio: [{ codec: "aac", maxChannels: 8 }] },
+};
+
+test("a browser whose streams decode less than its files sends their own lists to a server that takes them", withTimers(async () => {
+  for (const [streamLists, delivery, hls] of [
+    [true, ["file", "hls"], narrowerStreams.hls],
+    [false, ["file"], undefined],
+  ] as const) {
+    const { server, started } = fakeServer({ statement: narrowerStreams, picks: { audio: true, subtitles: true, streamLists } });
+    const session = createSession({ titleId: "film" }, server, () => undefined, [], origin);
+    session.attach(new FakeVideo());
+    session.open();
+    await settle();
+
+    assert.deepEqual(started[0]?.device.delivery, delivery);
+    assert.deepEqual(started[0]?.device.hls, hls);
+    session.close();
+  }
 }));
 
 test("the first Play never waits for the server to say whether it takes an audio pick", withTimers(async () => {
@@ -879,9 +905,9 @@ test("the first Play never waits for the server to say whether it takes an audio
 
 test("a title page's picks go with that Play and its restarts, and nowhere the server doesn't list them", withTimers(async () => {
   for (const [picks, asks] of [
-    [{ audio: true, subtitles: true }, { audioTrackId: "french", subtitleTrackId: "sdh" }],
-    [{ audio: true, subtitles: false }, { audioTrackId: "french", subtitleTrackId: undefined }],
-    [{ audio: false, subtitles: false }, { audioTrackId: undefined, subtitleTrackId: undefined }],
+    [{ audio: true, subtitles: true, streamLists: false }, { audioTrackId: "french", subtitleTrackId: "sdh" }],
+    [{ audio: true, subtitles: false, streamLists: false }, { audioTrackId: "french", subtitleTrackId: undefined }],
+    [{ audio: false, subtitles: false, streamLists: false }, { audioTrackId: undefined, subtitleTrackId: undefined }],
   ] as const) {
     const { server, started } = fakeServer({ picks });
     const session = createSession({ titleId: "film", audioTrackId: "french", subtitleTrackId: "sdh" }, server, () => undefined, [], origin);

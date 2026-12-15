@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decodePlayback } from "../contract/answers.ts";
 import type { DeviceStatement } from "../contract/models.ts";
-import { browserDecodes, deviceStatement, readStatement } from "./deviceStatement.ts";
+import { browserDecodes, deviceStatement, forServer, readStatement } from "./deviceStatement.ts";
+import { hasMediaSource } from "./engine.ts";
 
 // A browser that answers canPlayType from the given table, and "" for any type not in it.
 function containersFor(answers: Record<string, string>) {
@@ -18,7 +19,12 @@ function containersFor(answers: Record<string, string>) {
 // A browser that decodes the given types in a file, and through Media Source Extensions only what `overMediaSource` allows.
 const h264AndAac = ['video/mp4; codecs="avc1.640034"', 'audio/mp4; codecs="mp4a.40.2"'];
 
-function deliveriesFor(mediaSource: boolean, overMediaSource: (configuration: MediaDecodingConfiguration) => boolean, types = h264AndAac) {
+function deliveriesFor(
+  mediaSource: boolean,
+  overMediaSource: (configuration: MediaDecodingConfiguration) => boolean,
+  types = h264AndAac,
+  takesStreamLists = false,
+) {
   const report = {
     canPlayType: () => "maybe",
     decodes: (configuration: MediaDecodingConfiguration) => {
@@ -31,7 +37,7 @@ function deliveriesFor(mediaSource: boolean, overMediaSource: (configuration: Me
     displayShowsHdr: false,
     mediaSource,
   };
-  return readStatement(report).then((statement) => statement.delivery);
+  return readStatement(report).then((statement) => forServer(statement, takesStreamLists).delivery);
 }
 
 // Media Source Extensions that decode H.264 and AAC, as Chrome's decode no MP3 in MP4 and none decode Vorbis in it.
@@ -47,9 +53,81 @@ test("a browser without Media Source Extensions takes only whole files", async (
   assert.deepEqual(await deliveriesFor(false, fromMediaSource), ["file"]);
 });
 
-test("a browser whose Media Source Extensions decode less than a file takes only whole files", async () => {
-  const stereoOnly = (configuration: MediaDecodingConfiguration) => fromMediaSource(configuration) && (configuration.audio === undefined || configuration.audio.channels === "2");
+const stereoOnly = (configuration: MediaDecodingConfiguration) => fromMediaSource(configuration) && (configuration.audio === undefined || configuration.audio.channels === "2");
+
+test("a browser whose Media Source Extensions decode less than a file takes only whole files from a server that reads one list for both", async () => {
   assert.deepEqual(await deliveriesFor(true, stereoOnly), ["file"]);
+});
+
+test("a browser whose Media Source Extensions decode less than a file takes converted streams from a server that takes their own lists", async () => {
+  assert.deepEqual(await deliveriesFor(true, stereoOnly, h264AndAac, true), ["file", "hls"]);
+});
+
+test("a browser whose Media Source Extensions decode no picture takes only whole files, whatever the server takes", async () => {
+  const soundOnly = (configuration: MediaDecodingConfiguration) => configuration.video === undefined && fromMediaSource(configuration);
+  assert.deepEqual(await deliveriesFor(true, soundOnly, h264AndAac, true), ["file"]);
+});
+
+test("a browser with Managed Media Source alone, as Safari on iPhone has, counts as having Media Source Extensions", () => {
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { ManagedMediaSource: class {} } });
+  try {
+    assert.equal(hasMediaSource(), true);
+  } finally {
+    Reflect.deleteProperty(globalThis, "window");
+  }
+});
+
+// Safari, modeled from WebKit's source and Apple's and MDN's pages rather than read from a device: it answers "" for
+// Matroska, answers "file" questions from its file player and "media-source" ones from its Media Source Extensions,
+// which may decode less. Which sound a real Safari leaves out is unproven, so FLAC stands for any.
+const safariFiles = ['video/mp4; codecs="avc1.640034"', 'video/mp4; codecs="hvc1.1.6.L153.B0"', 'audio/mp4; codecs="mp4a.40.2"', 'audio/mp4; codecs="flac"', 'audio/mp4; codecs="ec-3"'];
+
+function safari(overMediaSource: readonly string[]) {
+  return readStatement({
+    canPlayType: (type) => (type === "video/x-matroska" ? "" : "maybe"),
+    decodes: (configuration) => {
+      const type = configuration.video?.contentType ?? configuration.audio?.contentType ?? "";
+      return Promise.resolve((configuration.type === "file" ? safariFiles : overMediaSource).includes(type));
+    },
+    displayShowsHdr: false,
+    mediaSource: true,
+  });
+}
+
+const codecs = (list: readonly { codec: string }[] | undefined) => (list ?? []).map((entry) => entry.codec);
+
+test("Safari on iPhone, whose streams decode less than its files, states streams with their own lists and no Matroska", async () => {
+  const statement = await safari(safariFiles.filter((type) => !type.includes("flac")));
+
+  assert.deepEqual(statement.file?.containers, ["mp4", "mov", "webm"]);
+  assert.deepEqual(statement.delivery, ["file", "hls"]);
+  // A 1080p H.264 High film with AAC sound can be sent as a stream; its FLAC can't be kept in one.
+  assert.deepEqual(codecs(statement.hls?.video), ["h264", "hevc"]);
+  assert.deepEqual(codecs(statement.hls?.audio), ["aac", "eac3"]);
+  assert.deepEqual(codecs(statement.audio), ["aac", "flac", "eac3"]);
+  assert.deepEqual(forServer(statement, true), statement);
+});
+
+test("Safari on iPhone states whole files alone to a server that doesn't take a stream's own lists", async () => {
+  const statement = forServer(await safari(safariFiles.filter((type) => !type.includes("flac"))), false);
+
+  assert.deepEqual(statement.delivery, ["file"]);
+  assert.equal(statement.hls, undefined);
+});
+
+test("Safari on macOS, whose streams decode all its files do, states streams with no lists of their own", async () => {
+  const statement = await safari(safariFiles);
+
+  assert.deepEqual(statement.file?.containers, ["mp4", "mov", "webm"]);
+  assert.deepEqual(statement.delivery, ["file", "hls"]);
+  assert.equal(statement.hls, undefined);
+});
+
+test("a picture Safari decodes neither from a file nor in a stream is stated by neither", async () => {
+  const statement = await safari(safariFiles);
+
+  assert.equal(codecs(statement.video).includes("av1"), false);
+  assert.equal(codecs(statement.hls?.video ?? statement.video).includes("av1"), false);
 });
 
 test("MP3 and Vorbis, which a browser plays as a file, don't keep it from taking converted streams", async () => {
