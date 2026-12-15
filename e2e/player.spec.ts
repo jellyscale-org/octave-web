@@ -9,6 +9,9 @@ import { watchPolicy } from "./violations.ts";
 const film = `${appAddress}#/watch/glasshouse`;
 const stream = `${appAddress}#/watch/saltmarsh-radio`;
 const failedWords = words["reason.octave.player-failed.title"]({ kind: "show" });
+// The episode the sample show plays, by the words the player's own bounds give it.
+const stoppingWords = words["reason.octave.keeps-stopping.title"]({ kind: "episode", titleNamed: "yes", title: "Storm Signal" });
+const notStartingWords = words["reason.octave.not-starting.title"]({ kind: "episode", titleNamed: "yes", title: "Storm Signal" });
 const backName = words["action.backToTitle"]({ title: "Glasshouse" });
 
 const video = (page: Page) => page.locator("video");
@@ -1343,16 +1346,17 @@ test("the media link never reaches the address bar or a window", async ({ page }
   await expect.poll(() => currentTime(page)).toBeGreaterThan(1);
 });
 
-// Mid-film, a segment hls.js is still asking for gets a minute before the player says it can't play.
+// Mid-film, a segment hls.js is still asking for gets a minute before the player says the film keeps stopping.
 const streamGivesUpMs = 60_000;
 
-test("a stalled stream stops with the player's words and can be tried again", async ({ page }) => {
+test("a stalled stream says it keeps stopping and can be tried again", async ({ page }) => {
   test.setTimeout(streamGivesUpMs + 60_000);
   await page.route("**/films/hls/video/seg3.m4s", () => undefined);
   await page.goto(stream);
   await startPlaying(page);
 
-  await expect(page.getByRole("alert")).toContainText(failedWords, { timeout: streamGivesUpMs + 15_000 });
+  await expect(page.getByRole("alert")).toContainText(stoppingWords, { timeout: streamGivesUpMs + 15_000 });
+  await expect(page.getByRole("alert")).toContainText(words["player.cause.unknown"]());
   await page.unroute("**/films/hls/video/seg3.m4s");
   await page.getByRole("button", { name: words["action.tryAgain"]() }).click();
   await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(7);
@@ -1367,7 +1371,7 @@ test("a menu open when the stream stalls does not come back by itself after Try 
   const menu = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
   await expect(menu).toBeVisible();
 
-  await expect(page.getByRole("alert")).toContainText(failedWords, { timeout: streamGivesUpMs + 15_000 });
+  await expect(page.getByRole("alert")).toContainText(stoppingWords, { timeout: streamGivesUpMs + 15_000 });
   await page.unroute("**/films/hls/video/seg3.m4s");
   await page.getByRole("button", { name: words["action.tryAgain"]() }).click();
   await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(7);
@@ -1458,12 +1462,12 @@ test("a failed stream engine load reports playback failure with no uncaught erro
   expect(uncaught).toEqual([]);
 });
 
-test("a stream that never gets a video source stalls with the player's words", async ({ page }) => {
+test("a stream that never gets a video source says it isn't starting", async ({ page }) => {
   test.setTimeout(35_000);
   await page.route("**/assets/streamEngine-*.js", () => undefined);
   await page.goto(stream);
 
-  await expect(page.getByRole("alert")).toContainText(failedWords, { timeout: 25_000 });
+  await expect(page.getByRole("alert")).toContainText(notStartingWords, { timeout: 25_000 });
   await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
 });
 
