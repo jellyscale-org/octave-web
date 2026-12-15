@@ -1,4 +1,4 @@
-// One tar writer leaves devmajor and devminor zeroed; another writes them as ASCII zero digits.
+// GNU tar 1.35 leaves devmajor and devminor empty for regular files; GNU tar 1.34 wrote ASCII zero digits.
 // Normalize both fields and their header checksums, so a rebuild from the same tag gives the same bytes.
 import { Buffer } from "node:buffer";
 import { readFileSync, writeFileSync } from "node:fs";

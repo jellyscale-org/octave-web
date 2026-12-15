@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath, URL } from "node:url";
 import test from "node:test";
+import { gunzipSync } from "node:zlib";
 
 const repo = fileURLToPath(new URL("..", import.meta.url));
 
@@ -40,6 +41,8 @@ function runBuild(form) {
     });
     assert.equal(result.status, 0, `${form} build failed:\n${result.stdout}\n${result.stderr}`);
     assert.equal(existsSync(marker), false, `${form} build ran the decoy pnpm`);
+    const archive = gunzipSync(readFileSync(join(outDir, "octave-web-HEAD.tar.gz")));
+    assert.equal(archive.subarray(329, 337).toString("latin1"), "0000000\0", `${form} build left the tar device field unnormalized`);
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }
