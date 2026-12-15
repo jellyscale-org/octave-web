@@ -121,7 +121,7 @@ test("a sound chosen in the title page's Audio pill goes with the Play it starts
   await filmOpened(page);
   await showTheBand(page);
   await page.getByRole("button", { name: words["action.subtitlesAndAudio"](), exact: true }).click();
-  await expect(audioRow(page, "French 5.1")).toHaveAttribute("aria-checked", "true");
+  await expect(audioRow(page, "French 5.1, Opus")).toHaveAttribute("aria-checked", "true");
   await expect(audioRow(page, "English 5.1, AAC, original")).toHaveAttribute("aria-checked", "false");
 });
 
@@ -148,7 +148,7 @@ test("a title page's pick the server refuses keeps the film playing, its row say
 
   await showTheBand(page);
   await page.getByRole("button", { name: words["action.subtitlesAndAudio"](), exact: true }).click();
-  await expect(audioRow(page, "French 5.1")).toHaveAccessibleDescription(words["tracks.unavailable"]());
+  await expect(audioRow(page, "French 5.1, Opus")).toHaveAccessibleDescription(words["tracks.unavailable"]());
   await expect(audioRow(page, "English 5.1, AAC, original")).toHaveAttribute("aria-checked", "true");
 });
 
@@ -238,7 +238,7 @@ test("an Off chosen on the title page still holds after another sound starts a s
   // Another sound plays a stream of its own, whose subtitle the manifest marks as its default. The stream it replaces
   // leaves its own subtitle rows behind until this one reports, so the German one tells the new stream's rows apart.
   await cookies(page, [{ name: "fake-subs", value: "german" }]);
-  await audioRow(page, "French 5.1").click();
+  await audioRow(page, "French 5.1, Opus").click();
   await expect(subtitleRow(page, "German")).toBeVisible();
   await expect(subtitleRow(page, "German")).toHaveAttribute("aria-checked", "false");
   await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");

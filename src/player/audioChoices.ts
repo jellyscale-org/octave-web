@@ -35,41 +35,54 @@ export interface AudioChoice {
   choose(id: string): void;
 }
 
+// The format each codec names; dts and ac3 are named by their profile, and any pcm_* is PCM.
 const formats: Readonly<Record<string, () => string>> = {
-  ac3: words["tracks.formatAc3"],
   eac3: words["tracks.formatEac3"],
   truehd: words["tracks.formatTruehd"],
-  dts: words["tracks.formatDts"],
   aac: words["tracks.formatAac"],
+  flac: words["tracks.formatFlac"],
+  opus: words["tracks.formatOpus"],
+  alac: words["tracks.formatAlac"],
+  mp3: words["tracks.formatMp3"],
+  vorbis: words["tracks.formatVorbis"],
 };
 
-// The profile ffprobe reports names the format more precisely than the codec, which calls DTS-HD MA plain DTS. Only
-// the profiles the design names are mapped; any other profile takes the codec's name, and so does the Play answer,
-// which gives no profile.
-const profiles: Readonly<Record<string, () => string>> = {
-  "Dolby Digital": words["tracks.formatAc3"],
-  "Dolby Digital Plus": words["tracks.formatEac3"],
-  "Dolby Digital Plus + Dolby Atmos": words["tracks.formatEac3"],
-  "Dolby TrueHD": words["tracks.formatTruehd"],
-  "Dolby TrueHD + Dolby Atmos": words["tracks.formatTruehd"],
-  "DTS": words["tracks.formatDts"],
-  "DTS-HD MA": words["tracks.formatDtsHdMa"],
-  "DTS-HD MA + DTS:X": words["tracks.formatDtsHdMa"],
-};
+// The profile ffprobe reports names DTS more precisely than the codec, which calls DTS:X and DTS-HD MA plain DTS.
+function dtsFormat(profile: string | undefined): string {
+  if (profile?.includes("DTS:X")) return words["tracks.formatDtsX"]();
+  if (profile === "DTS-HD MA") return words["tracks.formatDtsHdMa"]();
+  if (profile === "DTS-HD HRA") return words["tracks.formatDtsHdHra"]();
+  return words["tracks.formatDts"]();
+}
 
-function formatName(codec: string | undefined): string | undefined {
-  if (codec === undefined || !Object.hasOwn(formats, codec)) return undefined;
+// Dolby Digital EX only where the profile names it, never from 6.1 channels.
+function ac3Format(profile: string | undefined): string {
+  const named = profile?.split(/[^A-Za-z]+/).includes("EX") === true;
+  return named ? words["tracks.formatAc3Ex"]() : words["tracks.formatAc3"]();
+}
+
+// The format a codec and its profile name; none for a codec the design doesn't name, so no codec id shows raw.
+function formatName(codec: string | undefined, profile?: string): string | undefined {
+  if (codec === undefined) return undefined;
+  if (codec === "dts") return dtsFormat(profile);
+  if (codec === "ac3") return ac3Format(profile);
+  if (codec.startsWith("pcm_")) return words["tracks.formatPcm"]();
+  if (!Object.hasOwn(formats, codec)) return undefined;
   return formats[codec]?.();
 }
 
 function trackFormat(track: Track): string | undefined {
-  if (track.profile !== undefined && Object.hasOwn(profiles, track.profile)) return profiles[track.profile]?.();
-  return formatName(track.codec);
+  return formatName(track.codec, track.profile);
 }
 
-// Atmos is claimed only where the server says the track has it: absent means unknown, never a missing Atmos.
-function hasAtmos(track: Track): boolean {
-  return track.atmos === true;
+const atmosCodecs = new Set(["truehd", "eac3"]);
+
+// Only Dolby TrueHD and Dolby Digital Plus carry Atmos. The server's atmos field decides, false included; where it
+// says nothing, a profile that names Atmos does. Nothing is read from a track's title.
+export function hasAtmos(track: Track): boolean {
+  if (!atmosCodecs.has(track.codec)) return false;
+  if (typeof track.atmos === "boolean") return track.atmos;
+  return track.profile?.includes("Atmos") === true;
 }
 
 // "Dolby TrueHD Atmos"; none for a format the design doesn't name.
@@ -97,6 +110,15 @@ function channelsNote(filmChannels: number | null | undefined, channels: number 
   return words["tracks.convertedChannelsOnly"]({ filmChannels: channelWords(filmChannels), channels: channelWords(channels) });
 }
 
+// "This device doesn't support Dolby TrueHD or Atmos, so the server converts it to 5.1.": Atmos joins the format
+// when it is lost, and the channels show only when they change.
+function formatNote(format: string, atmos: boolean, channels: string | undefined): string {
+  if (channels && atmos) return words["tracks.convertedToChannelsWithAtmos"]({ format, channels });
+  if (channels) return words["tracks.convertedToChannels"]({ format, channels });
+  if (atmos) return words["tracks.deviceDoesNotSupportWithAtmos"]({ format });
+  return words["tracks.deviceDoesNotSupport"]({ format });
+}
+
 // The note names what the device can't support and what the viewer will hear, never the result's format.
 export function convertedNote(how: How, atmos: boolean): string | undefined {
   if (how.sound.sent === "as-it-is") return undefined;
@@ -111,14 +133,8 @@ export function convertedNote(how: How, atmos: boolean): string | undefined {
   const resultChannels = channels !== undefined && filmChannels !== undefined && channels !== filmChannels
     ? channelWords(channels)
     : undefined;
-  if (atmos && sameChannels && how.sound.filmCodec === how.sound.codec) return words["tracks.convertedOnlyAtmos"]();
-  const named = atmos ? `${format} or Atmos` : format;
-  if (resultChannels) {
-    return atmos
-      ? words["tracks.convertedToChannelsWithAtmos"]({ format, channels: resultChannels })
-      : words["tracks.convertedToChannels"]({ format, channels: resultChannels });
-  }
-  return words["tracks.deviceDoesNotSupport"]({ format: named });
+  if (atmos && sameChannels && sameFormat) return words["tracks.convertedOnlyAtmos"]();
+  return formatNote(format, atmos, resultChannels);
 }
 
 export function convertedSound(how: How | undefined, atmos: boolean): string | undefined {
@@ -131,10 +147,12 @@ function noteFor(track: Track, audio: SessionAudio, playingId: string | undefine
   if (track.id === audio.refusedId) return words["tracks.unavailable"]();
   if (track.id === playingId) return convertedNote(audio.how, hasAtmos(track));
   const format = trackFormat(track);
+  const atmos = hasAtmos(track);
   const capability = audio.plays.find((sound) => sound.codec === track.codec);
-  if (format && !capability) return words["tracks.deviceDoesNotSupport"]({ format });
-  // A format this browser plays, but with fewer channels than the track has.
+  if (format && !capability) return formatNote(format, atmos, undefined);
+  // A format this browser plays, but with fewer channels than the track has; with Atmos, Atmos is lost too.
   const fewerChannels = capability && channelsNote(track.channels, capability.maxChannels);
+  if (format && fewerChannels && atmos) return formatNote(format, atmos, channelWords(capability.maxChannels));
   if (fewerChannels) return fewerChannels;
   if (!track.default) return words["tracks.mainTrackOnly"]();
   return undefined;
