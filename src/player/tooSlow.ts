@@ -20,10 +20,10 @@ export function takeVersionChoice(titleId: string): readonly string[] | undefine
   return choice?.titleId === titleId ? choice.tried : undefined;
 }
 
-// The versions tried in this play: those tried before it, then the one asked for, or else the one the title's page
-// shows first, which stands for the server's own choice.
-export function triedVersions(ready: readonly Listed[], asked: string | undefined, before: readonly string[]): string[] {
-  const now = asked ?? ready[0]?.id;
+// The versions tried in this play: those tried before it, then the one asked for, or else the one the Play answer
+// named, or else the one the title's page shows first, which stands for the server's own choice.
+export function triedVersions(ready: readonly Listed[], asked: string | undefined, named: string | undefined, before: readonly string[]): string[] {
+  const now = asked ?? named ?? ready[0]?.id;
   if (now === undefined || before.includes(now)) return [...before];
   return [...before, now];
 }

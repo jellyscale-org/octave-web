@@ -60,11 +60,11 @@ function backFrom(details: Playable): { to: string; word: string; name?: string 
 
 // Choose another version, for a film the server can't convert fast enough, where a ready version is left that this play
 // hasn't tried. Only a film's page chooses the version that plays, so an episode has none to offer.
-function useChooseVersion(details: Playable, versionId: string | undefined, before: readonly string[], back: string): (() => void) | undefined {
+function useChooseVersion(details: Playable, versionId: string | undefined, named: string | undefined, before: readonly string[], back: string): (() => void) | undefined {
   const backToTitle = useBackToTitle(back);
   if (details.kind !== "film") return undefined;
   const ready = readyVersions(details.versions);
-  const tried = triedVersions(ready, versionId, before);
+  const tried = triedVersions(ready, versionId, named, before);
   if (untriedVersion(ready, tried) === undefined) return undefined;
   return () => {
     keepVersionChoice(details.id, tried);
@@ -94,7 +94,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const kind = details.kind;
   const next = useNextUp(details.kind === "episode" ? details.showId : undefined, details.id);
   const showArt = useShowArt(details.kind === "episode" ? details.showId : undefined);
-  const chooseVersion = useChooseVersion(details, versionId, picks.tried ?? [], back.to);
+  const chooseVersion = useChooseVersion(details, versionId, state.status === "refused" ? state.versionId : undefined, picks.tried ?? [], back.to);
 
   if (state.status === "starting") return <Starting />;
   if (state.status === "refused") {

@@ -41,7 +41,7 @@ export type SubtitleOutcome = "playing" | "off" | "overtaken";
 export type SessionState =
   | { status: "starting" }
   | { status: "playing"; source: PlayerSource; audio: SessionAudio; subtitles: SessionSubtitles }
-  | { status: "refused"; reason: string; action: Action }
+  | { status: "refused"; reason: string; action: Action; versionId?: string }
   // A Play that failed, or a film that couldn't go on; stop says which bound the player gave up at, where it did.
   | { status: "failed"; stop?: Stop }
   // An answer whose delivery this release does not know: the general message, never a claim about the device.
@@ -167,7 +167,11 @@ export function createSession(
   const set = (state: SessionState) => {
     playing = state.status === "playing";
     outOfDate = state.status === "refused" && state.action === "reload";
-    onState(state);
+    // The version this play asked for, or the Play answer named: machines-too-slow needs it to know what it tried.
+    const refused = state.status === "refused" && state.reason === "machines-too-slow" && versionId !== undefined
+      ? { ...state, versionId }
+      : state;
+    onState(refused);
   };
 
   function position(): number | undefined {

@@ -52,6 +52,8 @@ interface FakeOptions {
   subtitleText?: (link: string) => Promise<string | undefined>;
   // Play's answer to a subtitle pick, in place of playing it.
   subtitleAnswer?: () => CatalogResult<Playback> | undefined;
+  // A refusal for a Play, by its count from 0.
+  startRefusal?: (count: number) => CatalogResult<Playback> | undefined;
 }
 
 function fakeServer(options: FakeOptions = {}) {
@@ -68,6 +70,8 @@ function fakeServer(options: FakeOptions = {}) {
     start: async (request) => {
       started.push(request);
       await options.holdPlay;
+      const refused = options.startRefusal?.(started.length - 1);
+      if (refused) return refused;
       if (request.audioTrackId !== undefined && options.refusePick?.()) return { kind: "refused", reason: "track-unavailable", action: "retry" };
       if (request.subtitleTrackId !== undefined && options.refusePick?.()) return { kind: "refused", reason: "track-unavailable", action: "retry" };
       const instead = request.subtitleTrackId === undefined ? undefined : options.subtitleAnswer?.();
@@ -323,6 +327,26 @@ test("a playback the server keeps ending before it is steady plays again twice, 
   session.retry(false);
   await settle();
   assert.equal(started.length, 4);
+  session.close();
+}));
+
+test("a machines-too-slow refusal on a later Play carries the version the Play answer named", withTimers(async () => {
+  const refused: CatalogResult<Playback> = { kind: "refused", reason: "machines-too-slow", action: "choose-another" };
+  const { server, started } = fakeServer({
+    answer: (answer) => ({ ...answer, versionId: "small" }),
+    startRefusal: (count) => (count === 1 ? refused : undefined),
+    reportAnswer: (count) => (count === 0 ? playAgain : { kind: "live" }),
+  });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  await passSeconds(10);
+
+  assert.equal(started[0]?.versionId, undefined);
+  assert.equal(started[1]?.versionId, "small");
+  assert.deepEqual(states.at(-1), { status: "refused", reason: "machines-too-slow", action: "choose-another", versionId: "small" });
   session.close();
 }));
 

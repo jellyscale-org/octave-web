@@ -5,26 +5,32 @@ import { keepVersionChoice, serverAddress, takeVersionChoice, triedVersions, unt
 
 const ready = [{ id: "full" }, { id: "small" }];
 
-test("with no version asked for, this play tried the version the title's page shows first", () => {
-  const tried = triedVersions(ready, undefined, []);
+test("with no version asked for and no answer yet, this play tried the version the title's page shows first", () => {
+  const tried = triedVersions(ready, undefined, undefined, []);
   assert.deepEqual(tried, ["full"]);
   assert.equal(untriedVersion(ready, tried), "small");
 });
 
-test("a version asked for is the one tried, so the first one listed is still another to try", () => {
-  const tried = triedVersions(ready, "small", []);
+test("with no version asked for, this play tried the version the Play answer named", () => {
+  const tried = triedVersions(ready, undefined, "small", []);
+  assert.deepEqual(tried, ["small"]);
+  assert.equal(untriedVersion(ready, tried), "full");
+});
+
+test("a version asked for is the one tried, whatever the Play answer named, so the first one listed is still another to try", () => {
+  const tried = triedVersions(ready, "small", "full", []);
   assert.deepEqual(tried, ["small"]);
   assert.equal(untriedVersion(ready, tried), "full");
 });
 
 test("a second refused version, after the first, leaves none to try", () => {
-  const tried = triedVersions(ready, "small", ["full"]);
+  const tried = triedVersions(ready, "small", undefined, ["full"]);
   assert.deepEqual(tried, ["full", "small"]);
   assert.equal(untriedVersion(ready, tried), undefined);
 });
 
 test("a film with one version has none other to try", () => {
-  assert.equal(untriedVersion([{ id: "only" }], triedVersions([{ id: "only" }], undefined, [])), undefined);
+  assert.equal(untriedVersion([{ id: "only" }], triedVersions([{ id: "only" }], undefined, undefined, [])), undefined);
 });
 
 test("the versions tried reach only the title's page they were kept for, and only once", () => {

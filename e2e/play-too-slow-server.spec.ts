@@ -94,6 +94,45 @@ test("a film the server can't convert fast enough offers another version, then s
   await expect(chooseAnother(page)).toBeFocused();
 });
 
+test("a no-pick Play whose answer names a version tries that version, and the next refusal offers only an untried one", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.context().addCookies([{ name: "fake-report-every", value: "1000", url: fakeServerAddress }]);
+  const seed = await seedSignIn(page, page.request);
+  const versions = playedVersions(page);
+  let plays = 0;
+  await page.route("**/api/v1/playbacks", async (route) => {
+    if (!isPlay(route.request())) return route.continue();
+    plays += 1;
+    if (plays > 1) return route.fulfill({ status: 422, json: { service: "jellyscale", reason: "machines-too-slow", action: "choose-another" } });
+    const response = await route.fetch();
+    const answer = await response.json() as { versionId?: string };
+    await route.fulfill({ response, json: { ...answer, versionId: "rooms-1080" } });
+  });
+
+  await page.goto(`${fakeServerAddress}#/watch/film-rooms`);
+  await expect(page.locator("video")).toBeVisible();
+  await page.request.post(`${fakeServerAddress}fake/end-playbacks?session=${seed.session}`);
+
+  // The server chose 1080p, so only the 4K version is left to try.
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText(anotherLine);
+  await expect(chooseAnother(page)).toBeFocused();
+  await expectNoSeriousFinding(page);
+  await chooseAnother(page).click();
+  await expect(page).toHaveURL(/#\/title\/film-rooms$/);
+  const other = page.getByRole("menuitemradio", { name: "4K" });
+  await expect(other).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  // The 4K version refused too leaves none to try, and the versions asked for are the server's and then 4K.
+  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+  await expect(alert).toContainText(noneLine);
+  await expect(chooseAnother(page)).toHaveCount(0);
+  await expect(tryAgain(page)).toHaveCount(0);
+  await expectNoSeriousFinding(page);
+  expect(versions).toEqual([undefined, "rooms-1080", "rooms-4k"]);
+});
+
 test("on a narrow screen Choose another version opens Version as a sheet, at the version not tried", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await refuseAsTooSlow(page);
