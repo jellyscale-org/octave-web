@@ -111,7 +111,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const tracks = playing?.tracks ?? [];
   const audio = state.audio.picks ? audioChoice(tracks, state.audio, playback.chooseAudio) : undefined;
   const convertedAtmos = tracks.find((track) => track.id === audio?.playingId)?.atmos === true;
-  const subtitleColumn = subtitleChoice(playing, state.subtitles, playback.chooseSubtitles);
+  const subtitleColumn = subtitleChoice(playing, state.subtitles, playback.chooseSubtitles, playback.clearSubtitlePick);
   return (
     <>
       <TitleColor key={art?.poster ?? art?.wide ?? title} title={{ name: title, art }} loadPicture />

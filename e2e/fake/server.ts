@@ -594,7 +594,7 @@ function getTitle(request: IncomingMessage, response: ServerResponse, id: string
 // `fake-film=late` sends a film whose own clock starts at 2 s, `fake-film=converted` is a film whose sound no browser
 // plays, sent converted as an HLS stream to a device that lists hls and refused to any other (`fake-film=converted-broken`:
 // the same, its playlist naming a picture no browser here decodes, and sent again whatever cannotPlay says), `fake-delivery` answers
-// with that delivery, `fake-pick=refused` refuses any audio pick as track-unavailable, `fake-length=0` says a length of 0, `fake-report-every` and `fake-silence` set the answer's times, and
+// with that delivery, `fake-pick=refused` refuses any audio or subtitle pick as track-unavailable and any other value refuses a subtitle pick with that reason, `fake-length=0` says a length of 0, `fake-report-every` and `fake-silence` set the answer's times, and
 // `fake-stalled-segment` names a converted segment whose first half comes and then nothing more.
 type FilmFile = "film" | "broken" | "late" | "converted" | "converted-broken";
 
@@ -750,7 +750,8 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     ? undefined
     : (list(version.tracks) as Shaped[]).find((track) => track.kind === "subtitle" && track.id === body.subtitleTrackId);
   if (body.subtitleTrackId !== undefined && !pickedSubtitle) return refuse(response, "track-not-found");
-  if (pickedSubtitle && cookies(request).get("fake-pick") === "refused") return refuse(response, "track-unavailable");
+  const pickRefusal = cookies(request).get("fake-pick");
+  if (pickedSubtitle && pickRefusal) return refuse(response, pickRefusal === "refused" ? "track-unavailable" : pickRefusal);
   const file = picked && !picked.default ? "converted" : filmFile(request);
   if (!plays(file, body.device)) return refuse(response, picked ? "track-unavailable" : "device-cannot-play");
   const fileStartMs = file === "late" ? lateStartMs : 0;
@@ -797,7 +798,8 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
       how: {
         as: "converted",
         picture,
-        sound: { sent: "converted", codec: "opus", channels: 2, filmCodec: source?.codec ?? "dts", filmChannels: source?.channels ?? 6 },
+        // AAC, which every browser plays, keeps its format and only loses channels, as jellyscale converts it.
+        sound: { sent: "converted", codec: source?.codec === "aac" ? "aac" : "opus", channels: 2, filmCodec: source?.codec ?? "dts", filmChannels: source?.channels ?? 6 },
         container: { sent: "converted" },
         why: ["container-not-played", "sound-not-played", "fewer-channels"],
       },

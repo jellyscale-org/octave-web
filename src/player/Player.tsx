@@ -177,11 +177,15 @@ export function Player({ title, episode, artwork, kind, back, source, audio, con
   // Off, from the title page or the menu, holds for every source this visit plays until the viewer chooses a subtitle:
   // each new source may carry a subtitle its stream marks as the default.
   const holdOff = useRef(subtitlesOff === true);
-  // A subtitle already showing is no new choice; the title's own play in a new Play, the stream's switch at once.
+  const turnSubtitlesOff = () => {
+    holdOff.current = true;
+    engine.chooseSubtitles(undefined);
+  };
+  // A subtitle already showing is no new choice; the title's own play in a new Play, the stream's and Off switch at once.
   const chooseSubtitles = (id: string | undefined) => {
     if (id !== undefined && id === tracks.subtitleId) return;
     holdOff.current = id === undefined;
-    if (subtitles?.choose(id)) return;
+    if (subtitles?.choose(id, turnSubtitlesOff)) return;
     engine.chooseSubtitles(id);
   };
   const offAppliedTo = useRef<string>(undefined);

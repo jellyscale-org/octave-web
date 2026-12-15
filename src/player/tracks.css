@@ -116,10 +116,18 @@
   font-weight: var(--ref-font-weight-regular);
   line-height: 1.25;
   text-align: start;
+  /* A track's name comes from the server and may be one long word: it breaks anywhere rather than run past the edge. */
+  overflow-wrap: anywhere;
   background: transparent;
   border: 0;
   border-radius: 8px;
   cursor: pointer;
+}
+
+/* A track that can't be chosen: its name in the secondary tone, as its note is. */
+.player-choice[aria-disabled="true"] {
+  color: var(--sys-color-player-text-secondary);
+  cursor: default;
 }
 
 @media (hover: hover) {

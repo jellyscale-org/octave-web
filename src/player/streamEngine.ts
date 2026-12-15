@@ -148,7 +148,8 @@ export function startStream(
   subtitles.forEach((subtitle, index) => {
     const choice = externals[index];
     if (!choice) return;
-    fetchMediaText(scope, subtitle.link, subtitleFetch.signal).then(
+    const text = subtitle.fetched ? Promise.resolve(subtitle.fetched.text) : fetchMediaText(scope, subtitle.link, subtitleFetch.signal);
+    text.then(
       (text) => {
         if (destroyed) return;
         if (text === undefined) return leaveExternalOff(choice);
