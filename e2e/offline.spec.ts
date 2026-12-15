@@ -314,7 +314,7 @@ test("confirming Sign out while offline does not sign out locally, and Try again
 
   // No local-only sign-out: the HttpOnly cookie is still the server's to clear, so the key and sign-in stay.
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("alert")).toHaveText("The server didn’t answer, so this device is still signed in.");
+  await expect(dialog.getByRole("alert")).toHaveText("The server didn’t answer, so this browser is still signed in.");
   await expect(dialog.getByRole("button", { name: words["action.tryAgain"](), exact: true })).toBeFocused();
   expect(await storedSignIn(page)).not.toBeNull();
   await expect(heading(page)).toBeVisible();
@@ -349,7 +349,7 @@ test("Sign out asks first, stays signed in while the server is silent, and the k
   await signOut(page).click();
   await dialog.getByRole("button", { name: words["action.signOut"](), exact: true }).click();
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("alert")).toHaveText("The server didn’t answer, so this device is still signed in.");
+  await expect(dialog.getByRole("alert")).toHaveText("The server didn’t answer, so this browser is still signed in.");
   await expect(dialog.getByRole("button", { name: words["action.tryAgain"](), exact: true })).toBeFocused();
   expect(await storedSignIn(page)).not.toBeNull();
   await expect(heading(page)).toBeVisible();
