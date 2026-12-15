@@ -8,7 +8,8 @@ import { lengthMinutes, namedTracks, readyVersions, versionNames } from "../data
 import { untrusted } from "../data/untrusted.ts";
 import { words } from "../words.ts";
 import { playDetail, PlayButton } from "../components/PlayButton.tsx";
-import { chosenSubtitle, chosenTrack, subtitlesOff, TrackRows, useDisplayShowsHdr } from "../components/TrackChoices.tsx";
+import { chosenSubtitle, subtitlesOff } from "../components/subtitleChoices.ts";
+import { chosenTrack, TrackRows, useDisplayShowsHdr } from "../components/TrackChoices.tsx";
 import { TitleMore } from "../components/TitleMore.tsx";
 import { CardChoice, TitleCard } from "../components/TitleCard.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";

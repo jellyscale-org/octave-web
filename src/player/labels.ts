@@ -40,6 +40,40 @@ export function sortByLabel<T>(items: readonly T[], label: (item: T) => string):
   return [...items].sort((first, second) => collator.compare(label(first), label(second)));
 }
 
+// The platform interface's language, as the browser gives it as a BCP 47 tag.
+export function interfaceLanguage(): string | undefined {
+  return typeof navigator === "undefined" ? undefined : navigator.language;
+}
+
+// Browser language tags and the contract's ISO 639-3 track codes share this canonical primary language.
+function primaryLanguage(code: string | null | undefined): string | undefined {
+  if (!code) return undefined;
+  try {
+    const language = new Intl.Locale(code).language;
+    return language === "und" ? undefined : language;
+  } catch {
+    return undefined;
+  }
+}
+
+// Items whose language matches the interface language come first; each group keeps its order.
+export function interfaceLanguageFirst<T>(
+  items: readonly T[],
+  languageOf: (item: T) => string | null | undefined,
+  interfaceCode = interfaceLanguage(),
+): T[] {
+  const wanted = primaryLanguage(interfaceCode);
+  if (!wanted) return [...items];
+  const matching: T[] = [];
+  const rest: T[] = [];
+  for (const item of items) {
+    const group = primaryLanguage(languageOf(item)) === wanted ? matching : rest;
+    group.push(item);
+  }
+  if (matching.length === 0) return [...items];
+  return [...matching, ...rest];
+}
+
 export interface TrackMarks {
   readonly language?: string;
   readonly forced?: boolean;
@@ -82,11 +116,12 @@ export interface MarkedChoice {
   readonly marks: TrackMarks;
 }
 
-// Subtitle choices in label order; the id still names the track the engine must play.
-export function sortedChoices(choices: readonly MarkedChoice[]): { id: string; label: string }[] {
+// Subtitle choices in label order, the interface's language first; the id still names the track the engine must play.
+export function sortedChoices(choices: readonly MarkedChoice[], interfaceCode = interfaceLanguage()): { id: string; label: string }[] {
   const names = composeLabels(choices.map((choice) => choice.marks));
-  const entries = choices.map((choice, index) => ({ id: choice.id, name: names[index] ?? trackLabel(choice.marks) }));
-  const ordered = sortByLabel(entries, (entry) => entry.name);
+  const entries = choices.map((choice, index) => ({ id: choice.id, marks: choice.marks, name: names[index] ?? trackLabel(choice.marks) }));
+  const sorted = sortByLabel(entries, (entry) => entry.name);
+  const ordered = interfaceLanguageFirst(sorted, (entry) => entry.marks.language, interfaceCode);
   const labels = numberLabels(ordered.map((entry) => entry.name));
   return ordered.map((entry, index) => ({ id: entry.id, label: labels[index] ?? entry.name }));
 }

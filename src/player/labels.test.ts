@@ -49,7 +49,7 @@ test("subtitle choices sort by the name shown, with the id still naming the trac
     { id: "eng-2", marks: { language: "eng" } },
     { id: "fre", marks: { language: "fre" } },
     { id: "eng-1", marks: { language: "eng" } },
-  ]), [
+  ], "en-US"), [
     { id: "eng-2", label: "English" },
     { id: "eng-1", label: "English (2)" },
     { id: "fre", label: "French" },
@@ -59,8 +59,52 @@ test("subtitle choices sort by the name shown, with the id still naming the trac
   assert.deepEqual(sortedChoices([
     { id: "portugal", marks: { language: "por-PT" } },
     { id: "brazil", marks: { language: "por-BR" } },
-  ]), [
+  ], "en-US"), [
     { id: "brazil", label: "Brazilian Portuguese" },
     { id: "portugal", label: "European Portuguese" },
   ]);
+});
+
+test("an English interface puts English subtitle choices first and keeps the rest in order", () => {
+  const choices = [
+    { id: "albanian", marks: { language: "sqi" } },
+    { id: "arabic", marks: { language: "ara" } },
+    { id: "english-2", marks: { language: "eng" } },
+    { id: "french", marks: { language: "fre" } },
+    { id: "english-1", marks: { language: "eng" } },
+  ];
+  assert.deepEqual(sortedChoices(choices, "en-US"), [
+    { id: "english-2", label: "English" },
+    { id: "english-1", label: "English (2)" },
+    { id: "albanian", label: "Albanian" },
+    { id: "arabic", label: "Arabic" },
+    { id: "french", label: "French" },
+  ]);
+});
+
+test("matching variants keep their order, and an unknown interface or no match keeps today's order", () => {
+  const variants = [
+    { id: "portugal", marks: { language: "por-PT" } },
+    { id: "brazil", marks: { language: "por-BR" } },
+  ];
+  assert.deepEqual(sortedChoices(variants, "pt-BR"), [
+    { id: "brazil", label: "Brazilian Portuguese" },
+    { id: "portugal", label: "European Portuguese" },
+  ]);
+
+  const choices = [
+    { id: "albanian", marks: { language: "sqi" } },
+    { id: "arabic", marks: { language: "ara" } },
+    { id: "english", marks: { language: "eng" } },
+    { id: "french", marks: { language: "fre" } },
+  ];
+  const today = [
+    { id: "albanian", label: "Albanian" },
+    { id: "arabic", label: "Arabic" },
+    { id: "english", label: "English" },
+    { id: "french", label: "French" },
+  ];
+  assert.deepEqual(sortedChoices(choices, "jpn"), today);
+  assert.deepEqual(sortedChoices(choices, "und"), today);
+  assert.deepEqual(sortedChoices(choices, "??"), today);
 });

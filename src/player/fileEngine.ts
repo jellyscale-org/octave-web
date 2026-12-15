@@ -1,6 +1,6 @@
 import type { Engine, EngineListener, PlayerSource, SubtitleLink } from "./engine.ts";
 import { forgetFilmStart, noteFilmStart, seekFilm } from "./filmClock.ts";
-import { composeLabels, languageName, numberLabels, sortByLabel } from "./labels.ts";
+import { composeLabels, interfaceLanguageFirst, languageName, numberLabels, sortByLabel } from "./labels.ts";
 import type { MediaScope } from "./linkGuard.ts";
 import { fetchMediaText } from "./mediaFetch.ts";
 
@@ -89,7 +89,8 @@ export async function startFile(
   const found = loaded.filter((subtitle) => subtitle !== undefined);
   const names = composeLabels(found.map((subtitle) => ({ language: subtitle.language })));
   const entries = found.map((subtitle, index) => ({ subtitle, name: subtitle.label ?? names[index] ?? languageName(subtitle.language) }));
-  const ordered = sortByLabel(entries, (entry) => entry.name);
+  const sorted = sortByLabel(entries, (entry) => entry.name);
+  const ordered = interfaceLanguageFirst(sorted, (entry) => entry.subtitle.language);
   const labels = numberLabels(ordered.map((entry) => entry.name));
   const elements = ordered.map((entry, index) => subtitleTrack(entry.subtitle, labels[index] ?? entry.name));
   elements.forEach((element) => video.append(element));
@@ -99,8 +100,8 @@ export async function startFile(
   const failedChoice = failedLinks[0] ? (failedLinks[0].label ?? languageName(failedLinks[0].language)) : undefined;
   const failedIds = new Set(failedLinks.map((subtitle) => `failed-${source.subtitles.indexOf(subtitle)}`));
   const subtitles = [
-    ...elements.map((element, index) => ({ id: String(index), label: element.label, outside: true })),
-    ...failedLinks.map((subtitle) => ({ id: `failed-${source.subtitles.indexOf(subtitle)}`, label: subtitle.label ?? languageName(subtitle.language), outside: true })),
+    ...elements.map((element, index) => ({ id: String(index), label: element.label, outside: true, language: ordered[index]?.subtitle.language || undefined })),
+    ...failedLinks.map((subtitle) => ({ id: `failed-${source.subtitles.indexOf(subtitle)}`, label: subtitle.label ?? languageName(subtitle.language), outside: true, language: subtitle.language || undefined })),
   ];
 
   const choose = (id: string | undefined) => {
