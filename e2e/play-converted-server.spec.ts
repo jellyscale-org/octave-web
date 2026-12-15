@@ -13,10 +13,12 @@ test.use({ storageState: emptyBrowser });
 
 const quietCoast = "5eb97db7-0e14-4f7e-a883-38f7173f875f";
 const quietCoastVersion = "7d2a4f10-5c3e-4b9a-8f61-0e2d3c4b5a69";
-const filmBack = words["action.backToTitle"]({ title: untrusted("The Quiet Coast") ?? "" });
+const filmName = untrusted("The Quiet Coast") ?? "";
+const filmBack = words["action.backToTitle"]({ title: filmName });
 const streamStartMs = 2_000;
 
 interface PlayBody {
+  startMs?: number;
   device: { delivery: string[]; hls?: { audio?: { codec: string }[] }; cannotPlay?: { versionId: string; trackId: null }[] };
 }
 
@@ -179,27 +181,47 @@ test("a segment whose first byte takes longer than 15 s keeps the film waiting u
   expect(bodies).toHaveLength(1);
 });
 
-// Mid-film, the player waits a minute at most for what hls.js is still fetching, then says the film can't play.
-async function expectGivesUpAfterAMinute(page: Page) {
+// Mid-film, the player waits a minute at most for what hls.js is still fetching, with only the O showing and no alert,
+// then stops there and says so. Try again is the primary, with focus.
+async function expectGivesUpAfterAMinute(page: Page, heading: string, line: string) {
   await expect.poll(() => currentTime(page)).toBeGreaterThan(1.5);
   const stalledAt = Date.now();
-  await expect(page.getByRole("alert")).toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }), { timeout: 90_000 });
+  await expect(page.locator(".loader")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: words["player.loading"]() })).toHaveCount(1);
+  const alert = page.getByRole("alert");
+  await expect(alert).toHaveCount(0);
+  await expect(alert.getByRole("heading")).toHaveText(heading, { timeout: 90_000 });
   const waited = Date.now() - stalledAt;
   expect(waited).toBeGreaterThan(50_000);
   expect(waited).toBeLessThan(80_000);
-  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeVisible();
+  await expect(alert).toContainText(line);
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
+  await expect(page.getByRole("link", { name: filmBack })).toBeVisible();
 }
 
-test("a segment that stops coming after its first bytes keeps the film waiting a minute at most, then says it can't play", async ({ page }) => {
+// Segment 1 is 2 s to 4 s into the stream, so the film stopped between 4 s and 6 s into the film: Try again asks
+// from there.
+test("a segment that stops coming after its first bytes keeps the film waiting a minute at most, then says it keeps stopping, and Try again resumes there", async ({ page }) => {
   test.setTimeout(150_000);
   await cookie(page, "fake-film", "converted");
   await cookie(page, "fake-stalled-segment", "1.mp4");
+  const bodies = playBodies(page);
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   await startPlaying(page);
-  await expectGivesUpAfterAMinute(page);
+  await expectGivesUpAfterAMinute(
+    page,
+    words["reason.octave.keeps-stopping.title"]({ kind: "film", titleNamed: "yes", title: filmName }),
+    words["player.cause.unknown"](),
+  );
+
+  await page.getByRole("button", { name: words["action.tryAgain"]() }).click();
+  await expect.poll(() => bodies.length).toBe(2);
+  expect(bodies[1]?.startMs).toBeGreaterThanOrEqual(streamStartMs + 1_500);
+  expect(bodies[1]?.startMs).toBeLessThanOrEqual(streamStartMs + 4_000);
 });
 
-test("the connection lost mid-film keeps the film waiting a minute at most, then says it can't play", async ({ page }) => {
+// Lost the connection names the signed-in server, with the film's name above, and never blames the device.
+test("the connection lost mid-film keeps the film waiting a minute at most, then says the connection was lost", async ({ page }) => {
   test.setTimeout(150_000);
   await cookie(page, "fake-film", "converted");
   await page.route(/\/api\/stream\/.+\/p\/1\.mp4$/, async (route) => {
@@ -209,7 +231,36 @@ test("the connection lost mid-film keeps the film waiting a minute at most, then
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   await startPlaying(page);
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
-  await expectGivesUpAfterAMinute(page);
+  await expectGivesUpAfterAMinute(
+    page,
+    words["reason.octave.lost-connection.title"]({ address: new URL(fakeServerAddress).host }),
+    words["reason.octave.lost-connection.body"](),
+  );
+  await expect(page.getByRole("alert")).toContainText(filmName);
+});
+
+// The server answers the first segment unavailable with Retry-After, as it does for one still being made: past the
+// start bound the player says the server is still getting it ready.
+test("a start the server keeps answering not ready says it isn't starting because the server is still getting it ready", async ({ page }) => {
+  test.setTimeout(60_000);
+  await cookie(page, "fake-film", "converted");
+  await page.route(/\/api\/stream\/.+\/p\/0\.mp4$/, (route) =>
+    route.fulfill({
+      status: 503,
+      headers: { "Retry-After": "1" },
+      contentType: "application/json",
+      body: JSON.stringify({ reason: "unavailable", action: "retry", service: "jellyscale" }),
+    }),
+  );
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await expect(page.locator(".loader")).toBeVisible();
+  const alert = page.getByRole("alert");
+  await expect(alert.getByRole("heading")).toHaveText(
+    words["reason.octave.not-starting.title"]({ kind: "film", titleNamed: "yes", title: filmName }),
+    { timeout: 30_000 },
+  );
+  await expect(alert).toContainText(words["player.cause.notReady"]());
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
 });
 
 test("a page opened before a new release still plays a converted film: it asks for the playlist", async ({ page }) => {

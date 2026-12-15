@@ -1,20 +1,18 @@
 import { useEffect, useRef, useState } from "react";
+import { checkProgress, startWatching, type Bound } from "./watchdog.ts";
 
 // duration.patience: the O shows mid-film only after this long.
 const patienceMs = 500;
-// Playback that makes no progress this long, while it should be playing or waiting for a source, has stalled.
-export const stallLimitMs = 15_000;
-// Mid-film, the engine still fetching what the film waits for, retrying or waiting to be back online, gets this long.
-export const fetchingLimitMs = 60_000;
 
 function hasSource(video: HTMLVideoElement): boolean {
   return video.src !== "" || video.currentSrc !== "" || video.srcObject !== null;
 }
 
-// Says when to show the O mid-film, and calls onStall once when playback stops moving or never gets a source. A film
-// held paused for its first frame (starting) is waiting, not paused by the viewer, so it can stall too. Once the film
-// has opened, the engine still fetching what it waits for gets up to a minute, so its own retries can bring it.
-export function useWatchdog(video: HTMLVideoElement | null, onStall: () => void, starting: boolean, fetching: () => boolean): boolean {
+// Says when to show the O mid-film, and calls onStall once, with the bound that passed, when playback stops moving or
+// never gets a source. A film held paused for its first frame (starting) is waiting, not paused by the viewer, so it
+// can pass the start bound. Once the film has opened, the engine still fetching what it waits for gets up to a minute,
+// so its own retries can bring it (checkProgress).
+export function useWatchdog(video: HTMLVideoElement | null, onStall: (bound: Bound) => void, starting: boolean, fetching: () => boolean): boolean {
   const [buffering, setBuffering] = useState(false);
   const stalled = useRef(onStall);
   stalled.current = onStall;
@@ -26,8 +24,7 @@ export function useWatchdog(video: HTMLVideoElement | null, onStall: () => void,
   useEffect(() => {
     if (!video) return;
     let patience = 0;
-    let lastTime = video.currentTime;
-    let lastProgress = performance.now();
+    let watched = startWatching(video.currentTime, performance.now());
 
     const onWaiting = () => {
       window.clearTimeout(patience);
@@ -38,16 +35,19 @@ export function useWatchdog(video: HTMLVideoElement | null, onStall: () => void,
       setBuffering(false);
     };
     const check = () => {
-      const moved = video.currentTime !== lastTime;
-      lastTime = video.currentTime;
-      if (hasSource(video) && (moved || (video.paused && !waiting.current) || video.ended)) {
-        lastProgress = performance.now();
-        return;
-      }
-      const limit = !waiting.current && stillFetching.current() ? fetchingLimitMs : stallLimitMs;
-      if (performance.now() - lastProgress < limit) return;
+      const checked = checkProgress(watched, {
+        now: performance.now(),
+        time: video.currentTime,
+        hasSource: hasSource(video),
+        paused: video.paused,
+        ended: video.ended,
+        starting: waiting.current,
+        fetching: stillFetching.current(),
+      });
+      watched = checked.watched;
+      if (!checked.passed) return;
       window.clearInterval(watch);
-      stalled.current();
+      stalled.current(checked.passed);
     };
 
     const watch = window.setInterval(check, 1000);

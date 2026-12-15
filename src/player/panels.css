@@ -211,20 +211,6 @@
   gap: var(--sys-space-m);
 }
 
-/* ---------- Starting: the loading words on the dark ground, minimal until the pattern is designed ---------- */
-
-.player__starting {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: var(--sys-space-xl) var(--side-start);
-  color: var(--sys-color-player-text-secondary);
-  font-size: var(--sys-type-body-font-size);
-  line-height: var(--sys-type-body-line-height);
-  background: var(--sys-color-ground);
-}
-
 /* ---------- Can't play: the whole-screen error on black ---------- */
 
 /* Over everything the player holds, with the words at the page's own edge; it scrolls where they run long. */

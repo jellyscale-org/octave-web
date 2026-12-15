@@ -61,6 +61,8 @@ export interface PlayerProps {
   takeError?: ErrorTaker;
   // Try again, when the caller starts the source again itself.
   onRetry?: () => void;
+  // What the player's own failure names: an episode by its own name, with its show and place above it.
+  failureNames?: { title?: string; context?: string };
 }
 
 // C turns subtitles off, a subtitle on its way included, or turns on the one that last played.
@@ -141,7 +143,7 @@ function stepOf(opening: OpeningPhase): "waiting" | Opening["name"] | undefined 
   return opening.name;
 }
 
-export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, subtitles, subtitlesOff, refusedSubtitle, next, id, onVideo, takeError, onRetry }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, subtitles, subtitlesOff, refusedSubtitle, next, id, onVideo, takeError, onRetry, failureNames }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -208,7 +210,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   // A start that waits paused, where Who's watching? left it, keeps its Play and waits as long as the viewer does; only
   // a start waiting to play gives up on a first frame that never comes.
   const pausedStart = source.start?.paused === true;
-  const buffering = useWatchdog(engine.failed ? null : video, engine.fail, opening === "waiting" && !pausedStart, engine.fetching);
+  const buffering = useWatchdog(engine.failed ? null : video, engine.stall, opening === "waiting" && !pausedStart, engine.fetching);
   // A failure takes the controls away, and an open menu with them: Try again starts with none open.
   if (engine.failed && menu !== undefined) setMenu(undefined);
   // jellyscale marks no credits for the web yet, so the end stands in for them.
@@ -381,7 +383,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
       </span>
       {step && <Loader step={step} />}
       {!starting && buffering && !engine.failed && <Loader step="mid" />}
-      {engine.failed && <CantPlay kind={kind} back={back} onRetry={onRetry ?? engine.retry} />}
+      {engine.failed && <CantPlay kind={kind} {...failureNames} back={back} stop={engine.stop} onRetry={onRetry ?? engine.retry} />}
       {!engine.failed && (
         <div
           className="player__controls"

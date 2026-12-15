@@ -9,6 +9,7 @@ import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 import { audioChoice } from "./audioChoices.ts";
 import { CantPlay } from "./CantPlay.tsx";
+import { Loader } from "./Loader.tsx";
 import type { Picks } from "./picks.ts";
 import { Player } from "./Player.tsx";
 import { subtitleChoice } from "./subtitleChoices.ts";
@@ -55,12 +56,13 @@ function backFrom(details: Playable): { to: string; word: string; name?: string 
   return { to: `/title/${details.id}`, word };
 }
 
-// What the player says while Play is asked: the words on the dark ground, never a blank page. The loading
-// pattern is not designed yet, so this stays minimal.
+// While Play is asked, and again after Try again, the start shows only the O on black, never a blank page; screen
+// readers hear "Loading" and nothing more.
 function Starting() {
   return (
-    <div className="player">
-      <p className="player__starting" role="status">{words["state.loading"]()}</p>
+    <div className="player" data-opening="waiting">
+      <span className="visually-hidden" role="status">{words["player.loading"]()}</span>
+      <Loader step="waiting" />
     </div>
   );
 }
@@ -88,7 +90,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   if (state.status === "failed") {
     return (
       <div className="player">
-        <CantPlay kind={kind} back={back} onRetry={playback.retry} />
+        <CantPlay kind={kind} {...cantPlayNames(details)} back={back} stop={state.stop} onRetry={playback.retry} />
       </div>
     );
   }

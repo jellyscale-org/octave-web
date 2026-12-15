@@ -130,16 +130,32 @@ test("a slow start still holds the first frame until the O opens, and plays no e
 });
 
 // The film is held, never played, while it waits to open, so the player's own rule ends the start, not a stalled play.
-// A first frame that comes after that changes nothing: the film stays stopped behind the error.
-test("a start whose first frame never comes stops with the player's words, and a late frame never plays", async ({ page }) => {
+// Until then only the O shows, and screen readers hear only "Loading". The episode is named under its show and place,
+// and the player says it couldn't tell why. A first frame that comes after that changes nothing: the film stays
+// stopped behind the error.
+test("a start whose first frame never comes says it isn't starting, and a late frame never plays", async ({ page }) => {
   test.setTimeout(45_000);
   const release = await holdFirstSegment(page);
   await page.goto(stream);
   await expect(loader(page)).toBeVisible();
   await watchOpening(page);
+  await page.waitForTimeout(10_000);
+  await expect(loader(page)).toBeVisible();
+  await expect(said(page)).toHaveCount(1);
+  await expect(controls(page)).toBeHidden();
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText(words["reason.octave.player-failed.title"]({ kind: "show" }), { timeout: 25_000 });
+  await expect(alert).toHaveCount(0);
+
+  await expect(alert.getByRole("heading")).toHaveText(
+    words["reason.octave.not-starting.title"]({ kind: "episode", titleNamed: "yes", title: "Storm Signal" }),
+    { timeout: 15_000 },
+  );
+  await expect(alert).toContainText(words["format.factPair"]({ first: "Saltmarsh Radio", rest: words["format.seasonEpisode"]({ season: 2, episode: 4 }) }));
+  await expect(alert).toContainText(words["player.cause.unknown"]());
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
+  await expect(page.getByRole("link", { name: words["action.backToTitle"]({ title: "Saltmarsh Radio" }) })).toBeVisible();
   await expect(loader(page)).toHaveCount(0);
+  await expect(said(page)).toHaveCount(0);
   expect((await watched(page)).playedAt).toEqual([]);
 
   release();

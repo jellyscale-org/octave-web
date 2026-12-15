@@ -86,6 +86,8 @@ export interface Engine {
   facts(): EngineFacts;
   // Whether the engine is still asking for what the film waits for, retries included; it says when it gives up.
   fetching?(): boolean;
+  // Whether the server's last answer for what the film waits for said it is still being made.
+  notReady?(): boolean;
   destroy(): void;
 }
 

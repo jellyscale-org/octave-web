@@ -43,6 +43,15 @@ function episodeLine(title: DisplayTitle, chosen: ChosenEpisode | undefined): st
   return words["format.episodeLong"]({ season: season.number, episode: episode.number, title: episode.name });
 }
 
+// What a failure names: an episode by its own name, under its show and its place there; a film by its name.
+function failureNames(title: DisplayTitle, chosen: ChosenEpisode | undefined): { title: string; context?: string } {
+  if (title.kind !== "show" || !chosen) return { title: title.name };
+  const { season, episode } = chosen;
+  if (season.number === undefined) return { title: episodeName(episode), context: title.name };
+  const place = words["format.seasonEpisode"]({ season: season.number, episode: episode.number });
+  return { title: episodeName(episode), context: words["format.factPair"]({ first: title.name, rest: place }) };
+}
+
 // The address holds only the title and the version chosen: never the media link.
 export default function PlayerPage() {
   const { titleId = "" } = useParams();
@@ -100,6 +109,7 @@ function SamplePlayer({ titleId, search, startAt }: { titleId: string; search: U
         back={back}
         source={source}
         next={next && { ...next, to: `/watch/${next.id}` }}
+        failureNames={failureNames(title, chosen)}
       />
     </>
   );

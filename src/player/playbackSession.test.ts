@@ -343,6 +343,26 @@ test("Try again after a refusal saying the app is out of date lets the server ch
   session.close();
 }));
 
+test("a film the player gave up on says which bound passed and why, ends its playback, and Try again resumes from that place", withTimers(async () => {
+  const { server, started, ended } = fakeServer();
+  const states: SessionState[] = [];
+  const video = new FakeVideo();
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+  video.currentTime = 42;
+  await session.videoFailed(undefined, { bound: "stall", cause: "not-ready" });
+  assert.deepEqual(states.at(-1), { status: "failed", stop: { bound: "stall", cause: "not-ready" } });
+  assert.deepEqual(ended.map((end) => end.id), ["p1"]);
+
+  session.retry(false);
+  await settle();
+  assert.equal(started[1]?.startMs, 42_000);
+  assert.equal(states.at(-1)?.status, "playing");
+  session.close();
+}));
+
 test("leaving while Play is asked ends the playback its answer brings, and plays nothing", withTimers(async () => {
   let answer = () => undefined as void;
   const { server, ended } = fakeServer({ holdPlay: new Promise((resolve) => (answer = resolve)) });
