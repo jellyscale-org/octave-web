@@ -146,7 +146,7 @@ test("a 202 answer is not a confirmed sign-out, and the dialog says why with Try
   await menu.getByRole("menuitem", { name: "Sign out" }).click();
   await signOutDialog(page).getByRole("button", { name: "Sign out", exact: true }).click();
 
-  const dialog = await failed(page, "Couldn’t sign out, so this device is still signed in.");
+  const dialog = await failed(page, "Couldn’t sign out, so this browser is still signed in.");
   await expect(dialog.getByRole("button", { name: "Try again", exact: true })).toBeFocused();
   await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
   expect(await dialog.getByRole("button").allTextContents()).toEqual(["Try again", "Cancel"]);
@@ -167,7 +167,7 @@ test("a sign-out that times out keeps the dialog and says the server didn’t an
   await menu.getByRole("menuitem", { name: "Sign out" }).click();
   await signOutDialog(page).getByRole("button", { name: "Sign out", exact: true }).click();
 
-  const dialog = await failed(page, "The server didn’t answer, so this device is still signed in.");
+  const dialog = await failed(page, "The server didn’t answer, so this browser is still signed in.");
   await cancel(page).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1, name: "Films" })).toBeVisible();
@@ -180,7 +180,7 @@ test("a sign-out with no connection says this device is offline, and Try again c
   await menu.getByRole("menuitem", { name: "Sign out" }).click();
   await signOutDialog(page).getByRole("button", { name: "Sign out", exact: true }).click();
 
-  await failed(page, "This device is offline, so it is still signed in.");
+  await failed(page, "This device is offline, so this browser is still signed in.");
   await page.context().setOffline(false);
   await tryAgain(page).click();
   await expect(signInButton(page)).toBeVisible();
@@ -212,7 +212,7 @@ test("Who’s watching Sign out unconfirmed shows the busy sentence, and Cancel 
   await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
   await dialog.getByRole("button", { name: "Sign out", exact: true }).click();
 
-  await failed(page, `${host} is busy right now, so this device is still signed in.`);
+  await failed(page, `${host} is busy right now, so this browser is still signed in.`);
   await cancel(page).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Who’s watching?" })).toBeVisible();
@@ -238,7 +238,7 @@ for (const action of ["Sign out", "Use another server"] as const) {
       await signOutDialog(page).getByRole("button", { name: "Sign out", exact: true }).click();
     }
 
-    await failed(page, `${host} is busy right now, so this device is still signed in.`);
+    await failed(page, `${host} is busy right now, so this browser is still signed in.`);
     failing = false;
     await tryAgain(page).click();
     if (action === "Sign out") {
@@ -260,7 +260,7 @@ test("at 390 wide a failed sign-out keeps its sentence and both actions in view,
   await page.getByRole("dialog", { name: "Account", exact: true }).getByRole("button", { name: "Sign out" }).click();
   await signOutDialog(page).getByRole("button", { name: "Sign out", exact: true }).click();
 
-  const dialog = await failed(page, `${host} is busy right now, so this device is still signed in.`);
+  const dialog = await failed(page, `${host} is busy right now, so this browser is still signed in.`);
   const retry = tryAgain(page);
   const cancelButton = dialog.getByRole("button", { name: "Cancel", exact: true });
   await expect(retry).toBeFocused();
