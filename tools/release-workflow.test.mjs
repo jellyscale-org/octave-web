@@ -60,6 +60,16 @@ const releaseInputs = [
   "src/app.tsx",
 ];
 
+// Nested files for each recursive path; narrowing one to `*` must fail these.
+const nestedReleaseInputs = [
+  "release/nested/build.sh",
+  "patches/nested/example.patch",
+  "public/icons/account.svg",
+  "src/components/AccountMenu.tsx",
+];
+
+const releaseInputProbes = [...releaseInputs, ...nestedReleaseInputs];
+
 const unrelated = [
   "README.md",
   "AGENTS.md",
@@ -84,6 +94,19 @@ test("the release workflow runs for each release build input", () => {
   for (const path of releaseInputs) {
     assert.ok(tracked.has(path), `${path} is a file in the repository`);
     assert.ok(triggers(path), `the pull-request paths filter omits ${path}`);
+  }
+});
+
+test("the release workflow runs for a nested release build input", () => {
+  for (const path of nestedReleaseInputs) {
+    assert.ok(triggers(path), `the pull-request paths filter omits ${path}`);
+  }
+});
+
+test("every pull-request path in the release workflow is checked", () => {
+  for (const pattern of patterns) {
+    const covered = releaseInputProbes.some((path) => matchesGlob(path, pattern));
+    assert.ok(covered, `the release workflow path ${pattern} has no test input`);
   }
 });
 
