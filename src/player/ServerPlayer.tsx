@@ -7,7 +7,7 @@ import { useTitle } from "../data/titles.ts";
 import { untrusted } from "../data/untrusted.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
-import { audioChoice, hasAtmos } from "./audioChoices.ts";
+import { audioChoice } from "./audioChoices.ts";
 import { CantPlay } from "./CantPlay.tsx";
 import type { Picks } from "./picks.ts";
 import { Player } from "./Player.tsx";
@@ -111,7 +111,6 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const tracks = playing?.tracks ?? [];
   const audio = state.audio.picks ? audioChoice(tracks, state.audio, playback.chooseAudio) : undefined;
   const playingSound = tracks.find((track) => track.id === audio?.playingId);
-  const convertedAtmos = playingSound !== undefined && hasAtmos(playingSound);
   const subtitleColumn = subtitleChoice(playing, state.subtitles, playback.chooseSubtitles, playback.clearSubtitlePick);
   return (
     <>
@@ -125,7 +124,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
         back={back}
         source={state.source}
         audio={audio}
-        convertedAtmos={convertedAtmos}
+        playingSound={playingSound}
         subtitles={subtitleColumn}
         subtitlesOff={picks.subtitlesOff}
         refusedSubtitle={state.subtitles.refusedId !== undefined}

@@ -1,6 +1,6 @@
 import { useSyncExternalStore, type CSSProperties, type Ref } from "react";
 import { breakpoints } from "../breakpoints.generated.ts";
-import type { How } from "../contract/models.ts";
+import type { How, Track } from "../contract/models.ts";
 import { tabBehind } from "../components/goBack.ts";
 import { endsAt, useMinuteClock } from "../components/useClock.ts";
 import { words } from "../words.ts";
@@ -24,8 +24,8 @@ export interface ControlsProps {
   controls: Controls;
   tracks: Tracks;
   audio: AudioChoice | undefined;
-  // Whether the playing track carries Atmos, so a conversion can say what was lost.
-  convertedAtmos?: boolean;
+  // The track playing, so a conversion names its format and says when Atmos was lost.
+  playingSound?: Track;
   // The server refused the subtitle last picked, on the title page or in the menu, and the film plays on.
   refusedSubtitle?: boolean;
   facts: () => EngineFacts;
@@ -225,7 +225,7 @@ export function PlayerControls(props: ControlsProps) {
                   tracks={props.tracks}
                   asItIs={props.asItIs}
                   how={props.how}
-                  convertedAtmos={props.convertedAtmos}
+                  playingSound={props.playingSound}
                   onClose={close}
                 />
               )}
