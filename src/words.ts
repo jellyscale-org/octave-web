@@ -606,6 +606,7 @@ export const words = {
   "tracks.formatPcm": () => `PCM`,
   "tracks.formatAac": () => `AAC`,
   "tracks.forDeaf": ({ language }: { language: string | number }) => `${language}, for deaf and hard of hearing`,
+  "tracks.forHardOfHearing": ({ language }: { language: string | number }) => `${language}, for hard of hearing`,
   "tracks.forced": ({ language }: { language: string | number }) => `${language} (signs and foreign words only)`,
   "tracks.audioDescription": ({ language }: { language: string | number }) => `${language}, audio description`,
   "tracks.channels": ({ channels, language }: { channels: string | number; language: string | number }) => `${language}, ${channels}`,

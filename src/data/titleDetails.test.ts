@@ -83,6 +83,36 @@ test("tracks named alike take the file's own title, and are numbered only when s
   assert.deepEqual(trackNames([track({ kind: "subtitle", channels: null, forced: true })]), ["English (signs and foreign words only)"]);
 });
 
+test("subtitle marks compose in order and one mark or none keeps its label", () => {
+  assert.deepEqual(trackNames([
+    track({ kind: "subtitle", channels: null }),
+    track({ kind: "subtitle", channels: null, forced: true }),
+    track({ kind: "subtitle", channels: null, hearingImpaired: true }),
+    track({ kind: "subtitle", channels: null, forced: true, hearingImpaired: true }),
+  ]), [
+    "English",
+    "English (signs and foreign words only)",
+    "English, for deaf and hard of hearing",
+    "English (signs and foreign words only), for deaf and hard of hearing",
+  ]);
+});
+
+test("audio purposes compose in order, and sound says for hard of hearing", () => {
+  assert.deepEqual(trackNames([
+    track({ audioDescription: true }),
+    track({ hearingImpaired: true }),
+    track({ commentary: true }),
+    track({ audioDescription: true, hearingImpaired: true }),
+    track({ audioDescription: true, hearingImpaired: true, commentary: true }),
+  ]), [
+    "English stereo, audio description",
+    "English stereo, for hard of hearing",
+    "English stereo, commentary",
+    "English stereo, audio description, for hard of hearing",
+    "English stereo, audio description, for hard of hearing, commentary",
+  ]);
+});
+
 test("a lone region reads plainly, a differing variant tells tracks apart, and alike tracks fall back", () => {
   assert.deepEqual(trackNames([track({ language: "por-BR", channels: null })]), ["Portuguese"]);
   assert.deepEqual(trackNames([

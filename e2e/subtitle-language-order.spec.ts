@@ -6,7 +6,8 @@ import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 
 // A release build signed in to the local fake of jellyscale. Tongues lists subtitles in Albanian, Arabic, English,
-// English for deaf and hard of hearing, and French; an English interface puts the two English tracks first.
+// English for deaf and hard of hearing, English that is forced and for deaf and hard of hearing, and French; an English
+// interface puts the three English tracks first.
 test.use({ storageState: emptyBrowser, locale: "en-US" });
 
 const languages = "film-languages";
@@ -14,6 +15,7 @@ const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const ordered = [
   "Off",
   "English",
+  "English (signs and foreign words only), for deaf and hard of hearing",
   "English, for deaf and hard of hearing",
   "Albanian",
   "Arabic",

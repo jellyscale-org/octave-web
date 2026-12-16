@@ -1,5 +1,5 @@
 import type { Episode, Picture, Season, Track, Version } from "../contract/models.ts";
-import { interfaceLanguage, interfaceLanguageFirst, languageName, languageNames, numberLabels, sortByLabel } from "../player/labels.ts";
+import { interfaceLanguage, interfaceLanguageFirst, languageName, languageNames, numberLabels, sortByLabel, withPurposes } from "../player/labels.ts";
 import { words } from "../words.ts";
 import { cleanName, isolate, untrusted } from "./untrusted.ts";
 
@@ -82,16 +82,19 @@ export function channelWords(channels: number): string {
   return channelLayouts[channels] ?? words["tracks.channelCount"]({ count: channels });
 }
 
-// The language, the channels of an audio track, then one mark.
+// The language, the channels of an audio track, then every applicable mark.
 function composeTrackName(track: Track, language: string): string {
   const base = track.kind === "audio" && track.channels !== null && track.channels > 0
     ? words["tracks.withChannels"]({ language, channels: channelWords(track.channels) })
     : language;
-  if (track.forced) return words["tracks.forced"]({ language: base });
-  if (track.hearingImpaired) return words["tracks.forDeaf"]({ language: base });
-  if (track.audioDescription) return words["tracks.audioDescription"]({ language: base });
-  if (track.commentary) return words["tracks.commentary"]({ language: base });
-  return base;
+  const audio = track.kind === "audio";
+  return withPurposes(base, {
+    forced: track.forced,
+    audioDescription: track.audioDescription,
+    forDeaf: !audio && track.hearingImpaired,
+    forHardOfHearing: audio && track.hearingImpaired,
+    commentary: track.commentary,
+  });
 }
 
 export function trackName(track: Track): string {

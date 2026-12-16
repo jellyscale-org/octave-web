@@ -159,5 +159,11 @@ test("a label names the format by its codec and profile, and adds Atmos only whe
   // A track's purpose follows its format.
   assert.equal(labelOf(track("i", "ac3", 2, { commentary: true })), "English stereo, Dolby Digital, commentary");
   assert.equal(labelOf(track("j", "ac3", 2, { audioDescription: true })), "English stereo, Dolby Digital, audio description");
-  assert.equal(labelOf(track("k", "ac3", 2, { hearingImpaired: true })), "English stereo, Dolby Digital, for deaf and hard of hearing");
+  assert.equal(labelOf(track("k", "ac3", 2, { hearingImpaired: true })), "English stereo, Dolby Digital, for hard of hearing");
+});
+
+test("every audio purpose shows in order after the format", () => {
+  assert.equal(labelOf(track("l", "ac3", 2, { audioDescription: true, hearingImpaired: true })), "English stereo, Dolby Digital, audio description, for hard of hearing");
+  assert.equal(labelOf(track("m", "ac3", 2, { default: true, audioDescription: true, hearingImpaired: true, commentary: true })), "English stereo, Dolby Digital, original, audio description, for hard of hearing, commentary");
+  assert.equal(labelOf(track("n", "ac3", 2, { commentary: true, hearingImpaired: true })), "English stereo, Dolby Digital, for hard of hearing, commentary");
 });
