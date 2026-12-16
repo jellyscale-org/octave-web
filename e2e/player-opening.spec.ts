@@ -105,13 +105,15 @@ interface Moment {
   atMs: number;
   filled: number;
   grown: number;
-  filmShown: boolean;
+  covered: number;
+  film: number;
   glowing: boolean;
   lightsShown: boolean;
 }
 
 // Freezes the rose opening as it begins and reads what it shows at each moment, the lights left turning: how far the
-// rose has filled the O, how far the O has grown, and whether the film, the glow and the lights show.
+// rose has filled the O, how far the O has grown, how far the black around its counter and the film have come in, and
+// whether the glow and the lights show.
 function openingMoments(page: Page, times: number[]) {
   return page.evaluate(
     (atTimes) =>
@@ -121,10 +123,11 @@ function openingMoments(page: Page, times: number[]) {
         const observer = new MutationObserver(() => {
           const mark = player.querySelector<SVGSVGElement>(".loader__o");
           const solid = player.querySelector(".loader__solid");
+          const cover = player.querySelector(".loader__cover");
           const lights = player.querySelector(".loader__lights");
           const turn = player.querySelector(".loader__turn");
           const film = player.querySelector("video");
-          if (player.dataset["opening"] !== "rose" || !mark || !solid || !lights || !turn || !film) return;
+          if (player.dataset["opening"] !== "rose" || !mark || !solid || !cover || !lights || !turn || !film) return;
           observer.disconnect();
           const opening = player
             .getAnimations({ subtree: true })
@@ -139,7 +142,8 @@ function openingMoments(page: Page, times: number[]) {
               atMs,
               filled: Number(look(solid).opacity),
               grown: new DOMMatrix(look(mark).transform).a,
-              filmShown: look(film).opacity === "1",
+              covered: Number(look(cover).opacity),
+              film: Number(look(film).opacity),
               glowing: look(mark).filter.includes("drop-shadow"),
               lightsShown: look(lights).opacity === "1",
             };
@@ -156,12 +160,12 @@ function openingMoments(page: Page, times: number[]) {
 // How far an even ease, cubic-bezier(.55, 0, .35, 1), has gone a quarter, half and three quarters of the way in.
 const evenEase = { quarter: 0.101, half: 0.591, threeQuarters: 0.934 };
 
-test("the O fills rose over the turning lights, holds, then grows past the edges on an even ease as its glow fades", async ({ page }) => {
+test("the O fills rose over the turning lights, holds, then grows past the edges on an even ease as the film fades in and its glow fades", async ({ page }) => {
   test.setTimeout(45_000);
   const release = await holdFirstSegment(page);
   await page.goto(stream);
   await expect(loader(page)).toBeVisible();
-  const sampling = openingMoments(page, [0, 300, 600, 899, 1125, 1350, 1450, 1575, 1800]);
+  const sampling = openingMoments(page, [0, 300, 600, 840, 850, 875, 899, 925, 955, 1125, 1350, 1450, 1575, 1800]);
   release();
   const { turning, reach, moments } = await sampling;
   const at = (atMs: number) => {
@@ -177,19 +181,27 @@ test("the O fills rose over the turning lights, holds, then grows past the edges
   expect(at(300).filled).toBeGreaterThan(0.1);
   expect(at(300).filled).toBeLessThan(0.9);
   expect(at(600).filled).toBe(1);
-  // It holds until 900 ms: not grown, the film still behind it.
-  for (const atMs of [0, 300, 600, 899]) {
+  // It holds until 900 ms, not grown, the film still behind it until 850 ms.
+  for (const atMs of [0, 300, 600, 840, 850, 875, 899]) {
     expect(at(atMs).grown).toBe(1);
-    expect(at(atMs).filmShown).toBe(false);
     expect(at(atMs).glowing).toBe(true);
     expect(at(atMs).lightsShown).toBe(true);
   }
+  for (const atMs of [0, 300, 600, 840]) expect(at(atMs).film).toBe(0);
+  // From 850 ms to 950 ms, as the growth begins, the film fades in evenly inside the counter, the black already
+  // around it, so none of the film shows outside the O.
+  expect(at(850).covered).toBe(1);
+  expect(at(850).film).toBeCloseTo(0, 1);
+  expect(at(875).film).toBeCloseTo(0.25, 1);
+  expect(at(899).film).toBeCloseTo(0.49, 1);
+  expect(at(925).film).toBeCloseTo(0.75, 1);
+  expect(at(955).film).toBe(1);
   // Then it grows over 900 ms on the even ease, the film in its counter, the glow gone 500 ms in.
   expect(reach).toBeGreaterThan(10);
   expect(grownBy(1125)).toBeCloseTo(evenEase.quarter, 1);
   expect(grownBy(1350)).toBeCloseTo(evenEase.half, 1);
   expect(grownBy(1575)).toBeCloseTo(evenEase.threeQuarters, 1);
-  expect(at(1350).filmShown).toBe(true);
+  expect(at(1350).film).toBe(1);
   expect(at(1450).glowing).toBe(false);
   // By 1.8 s its counter has cleared every corner of the player.
   expect(at(1800).grown).toBeCloseTo(reach, 1);

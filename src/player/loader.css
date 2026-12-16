@@ -55,15 +55,16 @@
   fill: var(--loader-rose);
 }
 
-/* Forced colors: the lights are one Highlight light on a CanvasText track. */
+/* Forced colors: rose and magenta become Highlight, so the lights are one Highlight light on a CanvasText track, and
+   the O fills Highlight as the film opens. */
 @media (forced-colors: active) {
-  .loader__track {
-    fill: CanvasText;
+  .loader {
+    --loader-rose: Highlight;
+    --loader-magenta: Highlight;
   }
 
-  .loader__rose,
-  .loader__magenta {
-    fill: Highlight;
+  .loader__track {
+    fill: CanvasText;
   }
 }
 
@@ -94,6 +95,13 @@
   fill: var(--ref-color-black);
 }
 
+/* Forced colors take the player's black ground to Canvas, so the cover around the counter takes it too. */
+@media (forced-colors: active) {
+  .loader__cover {
+    fill: Canvas;
+  }
+}
+
 /* The O turns rose only here, as the film opens: the loader's exception to the brand's "not a rose O". */
 .loader__solid {
   fill: var(--loader-rose);
@@ -116,7 +124,8 @@
 
 /* From the start, 1.8 s: as the first frame is ready the O fills solid rose (600 ms) while the lights keep turning
    beneath it, so it never looks frozen; it holds (300 ms); then it grows from its center past the window's edges
-   (900 ms, an even ease), its counter the window onto the film, and the glow fades as it grows. */
+   (900 ms, an even ease), its counter the window onto the film, and the glow fades as it grows. The film fades into
+   the counter over 100 ms as the growth begins, from 850 ms to 950 ms. */
 .player[data-opening="rose"] .loader__o {
   animation-name: loader-rose-glow, loader-rose-grow;
 }
@@ -125,8 +134,12 @@
   animation-name: loader-rose-fill;
 }
 
-.player[data-opening="rose"] :is(.loader__cover, .player__picture) {
-  animation-name: loader-rose-window;
+.player[data-opening="rose"] .loader__cover {
+  animation-name: loader-rose-cover;
+}
+
+.player[data-opening="rose"] .player__picture {
+  animation-name: loader-rose-film;
 }
 
 @keyframes loader-rose-fill {
@@ -166,13 +179,26 @@
   }
 }
 
-@keyframes loader-rose-window {
+/* The black around the counter comes just before the film, so none of the film shows outside the O. */
+@keyframes loader-rose-cover {
   0%,
-  49.9% {
+  47.2% {
     opacity: 0;
   }
 
-  50%,
+  47.21%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes loader-rose-film {
+  0%,
+  47.22% {
+    opacity: 0;
+  }
+
+  52.78%,
   100% {
     opacity: 1;
   }
