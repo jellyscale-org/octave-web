@@ -4,8 +4,9 @@ const windowMargin = 8;
 export const menuGap = 8;
 // The tallest a menu grows: about eight rows; more scroll inside it.
 export const menuCap = 360;
-// Room for about five rows below the button is enough to open there, even when the menu is taller.
-const leastBelow = 200;
+// Room for five rows below the button, with the menu's padding and Off's hairline, is enough to open there, even when
+// the menu is taller.
+const leastBelow = 240;
 
 export interface MenuPoint {
   // Where the menu starts: a pointer, or under its button, past the gap.
