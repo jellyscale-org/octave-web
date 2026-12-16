@@ -27,6 +27,11 @@ function wholeNumber(value: unknown, name: string): number {
   return value;
 }
 
+function numberValue(value: unknown, name: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(`${name} is not a number`);
+  return value;
+}
+
 // The contract matches body field names in any capitals. Two matches are ambiguous, so neither is trusted.
 function field(entry: Record<string, unknown>, name: string): unknown {
   const matches = Object.entries(entry).filter(([key]) => key.toLowerCase() === name.toLowerCase());
@@ -329,6 +334,24 @@ export function decodeContinueWatching(body: unknown): ContinueWatching {
   };
 }
 
+// Enrichment facts are optional and may be null: kept only when the answer carries them, as it sent them.
+function enrichedFacts(entry: Record<string, unknown>, prefix: string) {
+  const description = field(entry, "description");
+  const genres = field(entry, "genres");
+  const director = field(entry, "director");
+  const cast = field(entry, "cast");
+  const rating = field(entry, "rating");
+  const studio = field(entry, "studio");
+  return {
+    ...(description === undefined ? {} : { description: description === null ? null : text(description, `${prefix}.description`) }),
+    ...(genres === undefined ? {} : { genres: genres === null ? null : texts(genres, `${prefix}.genres`) }),
+    ...(director === undefined ? {} : { director: director === null ? null : text(director, `${prefix}.director`) }),
+    ...(cast === undefined ? {} : { cast: cast === null ? null : texts(cast, `${prefix}.cast`) }),
+    ...(rating === undefined ? {} : { rating: rating === null ? null : numberValue(rating, `${prefix}.rating`) }),
+    ...(studio === undefined ? {} : { studio: studio === null ? null : text(studio, `${prefix}.studio`) }),
+  };
+}
+
 export function decodeFilmDetails(body: unknown): FilmDetails {
   const answer = object(body, "the film details");
   const label = field(answer, "label");
@@ -344,6 +367,7 @@ export function decodeFilmDetails(body: unknown): FilmDetails {
     widePicture: widePicture(field(answer, "widePicture")),
     ready: bool(field(answer, "ready"), "film.ready"),
     versions: array(field(answer, "versions"), "film.versions").map(version),
+    ...enrichedFacts(answer, "film"),
   };
 }
 
@@ -383,6 +407,7 @@ export function decodeEpisodeDetails(body: unknown): EpisodeDetails {
   const name = field(answer, "name");
   const number = field(answer, "number");
   const seasonName = field(answer, "seasonName");
+  const still = field(answer, "still");
   return {
     id: text(field(answer, "id"), "episode.id"),
     kind: text(field(answer, "kind"), "episode.kind"),
@@ -397,6 +422,8 @@ export function decodeEpisodeDetails(body: unknown): EpisodeDetails {
     showId: text(field(answer, "showId"), "episode.showId"),
     seasonId: text(field(answer, "seasonId"), "episode.seasonId"),
     versions: array(field(answer, "versions"), "episode.versions").map(version),
+    ...(still === undefined ? {} : { still: still === null ? null : text(still, "episode.still") }),
+    ...enrichedFacts(answer, "episode"),
   };
 }
 

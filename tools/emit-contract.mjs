@@ -21,17 +21,18 @@ const supportedKeywords = {
   string: ["type", "const", "enum", "example", "pattern", "format", "description"],
   boolean: ["type", "example", "description"],
   integer: ["type", "example", "minimum", "format", "description"],
-  number: ["type", "example", "description"],
+  number: ["type", "example", "minimum", "maximum", "description"],
 };
 
 // A string's enum stays a plain string: the contract's sets of values are open.
-// The contract marks a field that may be null as ["string", "null"], ["integer", "null"] or
-// ["array", "null"]; no other union is modeled.
+// The contract marks a field that may be null as ["string", "null"], ["integer", "null"],
+// ["number", "null"] or ["array", "null"]; no other union is modeled.
 function schemaType(schema, name) {
   if (!Array.isArray(schema.type)) return schema.type;
   const union = [...schema.type].sort().join();
   if (union === "null,string") return "string";
   if (union === "integer,null") return "integer";
+  if (union === "null,number") return "number";
   if (union === "array,null") return "array";
   throw new Error(`${name}: unsupported schema type in ${quote(schema)}`);
 }
@@ -159,7 +160,7 @@ function typeScriptType(schema, name, lines, document) {
     emitTypeScriptObject(name, schema, lines, document);
     return name;
   }
-  if (type === "number") return "number";
+  if (type === "number") return isNullable(schema) ? "number | null" : "number";
   if (type === "integer") return isNullable(schema) ? "number | null" : "number";
   return isNullable(schema) ? "string | null" : "string";
 }
