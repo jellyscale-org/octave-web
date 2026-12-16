@@ -63,7 +63,7 @@ function ac3Format(profile: string | undefined): string {
 }
 
 // The format a codec and its profile name; none for a codec the design doesn't name, so no codec id shows raw.
-function formatName(codec: string | undefined, profile?: string): string | undefined {
+export function formatName(codec: string | undefined, profile?: string): string | undefined {
   if (codec === undefined) return undefined;
   if (codec === "dts") return dtsFormat(profile);
   if (codec === "ac3") return ac3Format(profile);
@@ -87,7 +87,7 @@ export function hasAtmos(track: Track): boolean {
 }
 
 // "Dolby TrueHD Atmos"; none for a format the design doesn't name.
-function formatOf(track: Track): string | undefined {
+export function formatOf(track: Track): string | undefined {
   const format = trackFormat(track);
   if (!format || !hasAtmos(track)) return format;
   return words["tracks.formatAtmos"]({ format });
@@ -138,10 +138,6 @@ export function convertedNote(how: How, track: Track | undefined): string | unde
     : undefined;
   if (atmos && sameChannels && sameFormat) return words["tracks.convertedOnlyAtmos"]();
   return formatNote(format, atmos, resultChannels);
-}
-
-export function convertedSound(how: How | undefined, track: Track | undefined): string | undefined {
-  return how ? convertedNote(how, track) : undefined;
 }
 
 // A browser plays only a file's main sound: any other track, or one in a format the browser doesn't play, the server

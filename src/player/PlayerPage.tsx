@@ -19,6 +19,7 @@ import "./loader.css";
 import "./timeline.css";
 import "./panels.css";
 import "./tracks.css";
+import "./howItPlays.css";
 import "./short.css";
 
 type ChosenEpisode = { season: Season; episode: Episode };

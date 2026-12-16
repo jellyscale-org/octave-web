@@ -1,4 +1,4 @@
-import type { How } from "../contract/models.ts";
+import type { Chosen, How } from "../contract/models.ts";
 import { startFile } from "./fileEngine.ts";
 import { mediaScope } from "./linkGuard.ts";
 
@@ -32,9 +32,10 @@ export interface PlayerStart {
 export interface PlayerSource {
   readonly link: string;
   readonly kind: "file" | "stream";
-  readonly asItIs: boolean;
   // What the server says it sends as it is and what it converts, for How it plays.
   readonly how?: How;
+  // The version the server plays in place of the one asked for, and why, for How it plays.
+  readonly chosen?: Chosen;
   // A stream's position 0, in seconds into the film.
   readonly streamStart?: number;
   readonly subtitles: readonly SubtitleLink[];
@@ -71,11 +72,6 @@ export interface Tracks {
   readonly notLoaded?: { readonly kind: TrackKind; readonly choice: string };
 }
 
-export interface EngineFacts {
-  readonly frameRate?: number;
-  readonly bitsPerSecond?: number;
-}
-
 export interface EngineListener {
   tracks(tracks: Tracks): void;
   // The media element's error code where it gave one; never its message, which can carry the link.
@@ -85,7 +81,6 @@ export interface EngineListener {
 export interface Engine {
   chooseAudio(id: string): void;
   chooseSubtitles(id: string | undefined): void;
-  facts(): EngineFacts;
   // Whether the engine is still asking for what the film waits for, retries included; it says when it gives up.
   fetching?(): boolean;
   // Whether the server's last answer for what the film waits for said it is still being made.
@@ -98,7 +93,6 @@ export const noTracks: Tracks = { audio: [], subtitles: [] };
 const idle: Engine = {
   chooseAudio: () => undefined,
   chooseSubtitles: () => undefined,
-  facts: () => ({}),
   destroy: () => undefined,
 };
 

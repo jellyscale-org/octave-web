@@ -103,7 +103,8 @@ export function sourceOf(
   origin: string,
   names: readonly SubtitleName[] = [],
 ): PlayerSource {
-  const source = { link, kind, asItIs: playback.how.as === "as-it-is", how: playback.how, subtitles: webvttSubtitles(playback, kind, origin, names), start, lengthMs: playback.lengthMs };
+  const chosen = playback.chosen ? { chosen: playback.chosen } : {};
+  const source = { link, kind, how: playback.how, ...chosen, subtitles: webvttSubtitles(playback, kind, origin, names), start, lengthMs: playback.lengthMs };
   if (kind === "file") return source;
   return { ...source, streamStart: streamStartOf(playback) };
 }

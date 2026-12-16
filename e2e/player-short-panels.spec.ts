@@ -256,10 +256,10 @@ for (const size of [sideways, { width: 600, height: 320 }]) {
   }
 }
 
-// The phone's sideways height, the height where a short window's panel used to fill the whole height, and an upright
-// window as short.
-for (const size of [sideways, { width: 844, height: 480 }, { width: 390, height: 390 }]) {
-  test(`at ${size.width}×${size.height} How it plays leaves Back, the words and "Ends at" uncovered, and Close in reach`, async ({ page }) => {
+// The phone's sideways height and the height where a short window's panel used to fill the whole height, where How it
+// plays is the menu above its button; and an upright window as short, where it is the sheet with Close.
+for (const { size, sheet: asSheet } of [{ size: sideways, sheet: false }, { size: { width: 844, height: 480 }, sheet: false }, { size: { width: 390, height: 390 }, sheet: true }]) {
+  test(`at ${size.width}×${size.height} How it plays leaves Back, the words and "Ends at" uncovered, and closes`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.goto(episode);
     await startPlaying(page);
@@ -272,8 +272,13 @@ for (const size of [sideways, { width: 844, height: 480 }, { width: 390, height:
     expect(room.y).toBeGreaterThanOrEqual(band.y + band.height);
     for (const shown of bandThings(page)) expect(apart(await box(shown), room)).toBe(true);
     const close = sheet.getByRole("button", { name: words["action.close"]() });
-    expect(await uncovered(close)).toBe(true);
-    await close.click();
+    if (asSheet) {
+      expect(await uncovered(close)).toBe(true);
+      await close.click();
+    } else {
+      await expect(close).toBeHidden();
+      await page.keyboard.press("Escape");
+    }
     await expect(sheet).toBeHidden();
   });
 }

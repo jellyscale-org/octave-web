@@ -603,9 +603,10 @@ test("an original file plays with WebVTT subtitles and the keyboard", async ({ p
 
   await page.getByRole("button", { name: words["action.howItPlays"]() }).click();
   const facts = page.getByRole("dialog", { name: words["heading.howItPlays"]() });
-  await expect(facts).toContainText(words["info.asItIs"]({ resolution: "320 × 180" }));
-  // A file in Chrome or Firefox reports no audio track, frame rate or connection.
-  await expect(facts.getByText(words["info.unknown"](), { exact: true })).toHaveCount(3);
+  // With no answer from a server, only the subtitles showing are known: nothing else is shown, and nothing is judged.
+  await expect(facts.getByRole("row")).toHaveCount(2);
+  await expect(facts.getByRole("row", { name: new RegExp(`^${words["heading.subtitles"]()}`) })).toContainText("English");
+  await expect(facts).not.toContainText(words["info.asItIs"]());
   expect(await violations()).toEqual([]);
 });
 
@@ -691,7 +692,32 @@ for (const menu of ["subtitlesAndAudio", "howItPlays"] as const) {
   });
 }
 
-test("the keyboard reaches How it plays’ Close button, comes back, and closes the panel with it", async ({ page }) => {
+test("beside its button How it plays holds the keyboard itself, its facts take none, and Tab or Escape closes it", async ({ page }) => {
+  await page.goto(stream);
+  await startPlaying(page);
+  const opener = page.getByRole("button", { name: words["action.howItPlays"]() });
+  const menu = page.getByRole("dialog", { name: words["heading.howItPlays"]() });
+
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeFocused();
+  // No heading or Close beside the button, and nothing in the menu takes focus.
+  await expect(menu.getByRole("button", { name: words["action.close"]() })).toBeHidden();
+  const focusable = await menu.evaluate((element) => [...element.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, [tabindex]")]
+    .filter((item) => item.tabIndex >= 0 && item.getClientRects().length > 0).length);
+  expect(focusable).toBe(0);
+  await page.keyboard.press("Tab");
+  await expect(menu).toBeHidden();
+  await expect(opener).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(opener).toBeFocused();
+});
+
+test("in a narrow window the keyboard reaches How it plays’ Close button, comes back, and closes the sheet with it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(stream);
   await startPlaying(page);
   const opener = page.getByRole("button", { name: words["action.howItPlays"]() });
@@ -701,6 +727,7 @@ test("the keyboard reaches How it plays’ Close button, comes back, and closes 
   await opener.focus();
   await page.keyboard.press("Enter");
   await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("heading", { name: words["heading.howItPlays"]() })).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(close).toBeFocused();
   await page.keyboard.press("Shift+Tab");

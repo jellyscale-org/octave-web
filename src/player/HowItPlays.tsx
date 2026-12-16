@@ -1,75 +1,76 @@
 import type { How, Track } from "../contract/models.ts";
 import { words } from "../words.ts";
-import { convertedSound } from "./audioChoices.ts";
-import type { EngineFacts, Tracks } from "./engine.ts";
-import { Popover } from "./Popover.tsx";
-import type { VideoState } from "./useVideoState.ts";
+import { howItPlays, type HowRow } from "./howItPlays.ts";
+import { Popover, useSheet } from "./Popover.tsx";
 
-const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
-const megabits = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
-const parts = new Intl.ListFormat("en", { type: "conjunction" });
-
-// A part the server names any way but as-it-is is shown as converted, as the contract asks of a value it doesn't know.
-const sentAsItIs = (sent: string) => sent === "as-it-is";
-
-function picture(state: VideoState, asItIs: boolean): string | undefined {
-  if (!state.width || !state.height) return undefined;
-  const resolution = `${state.width} × ${state.height}`;
-  return asItIs ? words["info.asItIs"]({ resolution }) : resolution;
+// A value that differs from the film's is SemiBold, its reason beneath; one that matches is regular weight.
+function Here({ row }: { row: HowRow }) {
+  return (
+    <>
+      {row.here && <span className={row.differs ? "player-how__value player-how__value--differs" : "player-how__value"}>{row.here}</span>}
+      {row.why && <span className="player-how__why">{row.why}</span>}
+    </>
+  );
 }
 
-function chosenLabel(options: Tracks["audio"], id: string | undefined): string | undefined {
-  return options.find((option) => option.id === id)?.label;
+// Beside the button: the part, the film, then this device, as a table.
+function Table({ rows }: { rows: readonly HowRow[] }) {
+  return (
+    <table className="player-how__table">
+      <thead>
+        <tr>
+          <td />
+          <th scope="col">{words["info.theFilm"]()}</th>
+          <th scope="col">{words["info.onThisDevice"]()}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.part}>
+            <th scope="row">{row.part}</th>
+            <td>{row.film}</td>
+            <td><Here row={row} /></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }
 
-// What the server converted, in words; Unknown where it says the film is converted but names no part.
-function convertedParts(how: How | undefined): string {
-  if (!how) return words["info.unknown"]();
-  const converted = [
-    { sent: how.container.sent, word: words["info.convertedKindOfFile"]() },
-    { sent: how.picture.sent, word: words["info.convertedPicture"]() },
-    { sent: how.sound.sent, word: words["info.convertedSound"]() },
-  ].filter((part) => !sentAsItIs(part.sent));
-  if (converted.length === 0) return words["info.unknown"]();
-  return parts.format(converted.map((part) => part.word));
+// In the sheet each row stacks, and reads in the order it shows: the part, the value here, the reason, then the film.
+function Stacked({ rows }: { rows: readonly HowRow[] }) {
+  return (
+    <dl className="player-how__list">
+      {rows.map((row) => (
+        <div key={row.part} className="player-how__row">
+          <dt>{row.part}</dt>
+          <dd>
+            <Here row={row} />
+            {row.film && <span className="player-how__film">{words["info.filmValue"]({ value: row.film })}</span>}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
-// Any fact neither the player nor the server reported says Unknown. HDR is left out: no display report is read yet.
-// The title shows whole here, where the band stops it at one line.
-export function HowItPlays({ title, episode, state, facts, tracks, asItIs, how, playingSound, onClose }: {
-  title: string;
-  episode: string | undefined;
-  state: VideoState;
-  facts: EngineFacts;
-  tracks: Tracks;
-  asItIs: boolean;
+// The film beside this device. Its facts are read only and take no focus; the panel itself holds the keyboard.
+export function HowItPlays({ how, sound, subtitles, version, onClose }: {
   how: How | undefined;
-  playingSound?: Track;
+  sound: Track | undefined;
+  subtitles: string | undefined;
+  version: string | undefined;
   onClose: () => void;
 }) {
-  const unknown = words["info.unknown"]();
-  const subtitles = tracks.subtitleId === undefined ? words["tracks.off"]() : chosenLabel(tracks.subtitles, tracks.subtitleId);
-  const pictureAsItIs = how ? sentAsItIs(how.picture.sent) : asItIs;
-  const rows: [string, string | undefined][] = [
-    [words["info.picture"](), picture(state, pictureAsItIs)],
-    [words["heading.audio"](), chosenLabel(tracks.audio, tracks.audioId) ?? convertedSound(how, playingSound)],
-    [words["heading.subtitles"](), subtitles],
-    [words["info.frameRate"](), facts.frameRate ? words["info.frameRateValue"]({ rate: number.format(facts.frameRate) }) : undefined],
-    [words["info.connection"](), facts.bitsPerSecond ? words["info.connectionValue"]({ rate: megabits.format(facts.bitsPerSecond / 1e6) }) : undefined],
-  ];
+  const sheet = useSheet();
+  const view = howItPlays({ how, sound, subtitles, version });
   return (
     <Popover name="info" label={words["heading.howItPlays"]()} onClose={onClose}>
-      <p className="player-sheet__title">{title}</p>
-      {episode && <p className="player-sheet__note">{episode}</p>}
-      <p className="player-sheet__how">{asItIs ? words["player.playingAsItIs"]() : words["player.convertedFor"]({ what: convertedParts(how) })}</p>
-      <dl className="player-facts">
-        {rows.map(([name, value]) => (
-          <div key={name} className="player-facts__row">
-            <dt>{name}</dt>
-            <dd>{value ?? unknown}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="player-how">
+        {view.summary && <p className="player-how__summary">{view.summary}</p>}
+        {view.notes.map((note) => <p key={note} className="player-how__note">{note}</p>)}
+        {sheet ? <Stacked rows={view.rows} /> : <Table rows={view.rows} />}
+      </div>
     </Popover>
   );
 }

@@ -120,10 +120,11 @@ test("a film whose sound the browser can't play as a file plays converted, repor
 
   await page.getByRole("button", { name: words["action.howItPlays"]() }).click();
   const facts = page.getByRole("dialog", { name: words["heading.howItPlays"]() });
-  const what = new Intl.ListFormat("en", { type: "conjunction" }).format([words["info.convertedKindOfFile"](), words["info.convertedSound"]()]);
-  await expect(facts).toContainText(words["player.convertedFor"]({ what }));
-  await expect(facts).toContainText(words["info.asItIs"]({ resolution: "320 × 180" }));
-  await expect(facts).toContainText(words["tracks.convertedToChannelsWithAtmos"]({ format: words["tracks.formatTruehd"](), channels: words["tracks.stereo"]() }));
+  await expect(facts).toContainText(words["info.convertsSound"]());
+  await expect(facts).toContainText(words["info.containerNotPlayed"]());
+  const sound = facts.getByRole("row", { name: new RegExp(`^${words["info.sound"]()}`) });
+  await expect(sound).toContainText("English stereo");
+  await expect(sound).toContainText(words["info.soundNotPlayed"]({ format: words["tracks.formatTruehd"]() }));
   await page.keyboard.press("Escape");
 
   // Every playlist and segment is asked for inside the link, with nothing of the account, and never shows.

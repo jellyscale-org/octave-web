@@ -42,8 +42,10 @@ export interface PlayerProps {
   source: PlayerSource;
   // The server's audio tracks, in place of the stream's own.
   audio?: AudioChoice;
-  // The track playing, so a conversion names its format and says when Atmos was lost.
+  // The film's track playing, for How it plays's Sound row.
   playingSound?: Track;
+  // Which version plays, when the server chose another, for How it plays.
+  version?: string;
   // The title's subtitles, where the server takes a pick of one.
   subtitles?: SubtitleChoice;
   // The viewer chose Off in the title page's Subtitles pill: the film starts with subtitles off, whatever the stream
@@ -143,7 +145,7 @@ function stepOf(opening: OpeningPhase): "waiting" | Opening["name"] | undefined 
   return opening.name;
 }
 
-export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, subtitles, subtitlesOff, refusedSubtitle, next, id, onVideo, takeError, onRetry, failureNames }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, version, subtitles, subtitlesOff, refusedSubtitle, next, id, onVideo, takeError, onRetry, failureNames }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -402,9 +404,8 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
             audio={audio}
             playingSound={playingSound}
             refusedSubtitle={refusedSubtitle}
-            facts={engine.facts}
-            asItIs={source.asItIs}
             how={source.how}
+            version={version}
             menu={menu}
             onMenu={setMenu}
             onSubtitles={chooseSubtitles}

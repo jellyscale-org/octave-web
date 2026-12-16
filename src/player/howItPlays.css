@@ -1,0 +1,151 @@
+/* How it plays: a 620 wide menu above its button, the film beside this device in a table; under 600 px wide the
+   bottom sheet, each row stacked. Its facts are read only: nothing in it takes focus or answers a pointer. */
+
+.player-menu--info {
+  inline-size: 620px;
+}
+
+.player-how__summary {
+  padding: var(--ref-space-12) var(--ref-space-12) var(--ref-space-4);
+  color: var(--sys-color-player-text-secondary);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+/* Reasons about the file, and which version plays, under the summary in the reasons' style. */
+.player-how__note {
+  padding: var(--ref-space-2) var(--ref-space-12) var(--ref-space-4);
+  color: var(--sys-color-player-text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.player-how__table {
+  inline-size: 100%;
+  margin-block-start: var(--ref-space-4);
+  border-collapse: collapse;
+  /* Words from the server may be one long word: they break anywhere rather than run past the edge. */
+  overflow-wrap: anywhere;
+}
+
+.player-how__table thead :is(th, td) {
+  padding: var(--ref-space-8) var(--ref-space-12) var(--ref-space-6);
+  color: var(--sys-color-player-text-secondary);
+  font-family: var(--sys-type-label-font-family);
+  font-size: 0.8125rem;
+  font-weight: var(--ref-font-weight-semibold);
+  line-height: 1;
+  text-align: start;
+}
+
+.player-how__table tbody :is(th, td) {
+  padding: 10px var(--ref-space-12);
+  font-size: 0.9375rem;
+  font-weight: var(--ref-font-weight-regular);
+  line-height: 1.35;
+  text-align: start;
+  vertical-align: top;
+  /* The design's own rule between rows, which carries no meaning of its own. */
+  border-block-start: var(--ref-border-hairline) solid #2e2e2e;
+}
+
+.player-how__table tbody th {
+  inline-size: 88px;
+  color: var(--sys-color-player-text-secondary);
+  font-family: var(--sys-type-label-font-family);
+  font-size: 0.8125rem;
+  font-weight: var(--ref-font-weight-semibold);
+  line-height: 1.6;
+}
+
+.player-how__table tbody td:first-of-type {
+  inline-size: 200px;
+}
+
+.player-how__value {
+  display: block;
+}
+
+/* A value that differs from the film's: SemiBold, with its reason beneath, never a color or an icon alone. */
+.player-how__value--differs {
+  font-weight: var(--ref-font-weight-semibold);
+}
+
+.player-how__why {
+  display: block;
+  margin-block-start: 3px;
+  color: var(--sys-color-player-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: var(--ref-font-weight-regular);
+  line-height: 1.35;
+}
+
+/* ---------- Under 600 px wide or 320 px tall: the bottom sheet, each row stacked ---------- */
+
+@media (max-width: @breakpoint(ref.breakpoint.width.menu-sheet-max)), (height < 320px) {
+  .player-menu--info {
+    inline-size: auto;
+  }
+
+  .player-how__summary {
+    padding: var(--ref-space-8) 0 var(--ref-space-4);
+    font-size: 1.0625rem;
+  }
+
+  .player-how__note {
+    padding: var(--ref-space-2) 0 var(--ref-space-4);
+    font-size: 0.9375rem;
+  }
+
+  .player-how__list {
+    margin-block-start: var(--ref-space-4);
+    overflow-wrap: anywhere;
+  }
+
+  .player-how__row {
+    display: grid;
+    gap: var(--ref-space-2);
+    padding-block: var(--ref-space-12);
+    border-block-start: var(--ref-border-hairline) solid #2e2e2e;
+  }
+
+  .player-how__row dt {
+    color: var(--sys-color-player-text-secondary);
+    font-family: var(--sys-type-label-font-family);
+    font-size: 0.9375rem;
+    font-weight: var(--ref-font-weight-semibold);
+    line-height: 1.4;
+  }
+
+  .player-how__row dd {
+    display: grid;
+    gap: var(--ref-space-2);
+    margin: 0;
+    font-size: 1.0625rem;
+    line-height: 1.35;
+  }
+
+  .player-how__why {
+    margin: 0;
+    font-size: 0.9375rem;
+  }
+
+  .player-how__film {
+    color: var(--sys-color-player-text-secondary);
+    font-size: 0.9375rem;
+  }
+}
+
+/* ---------- More contrast: secondary words become primary ---------- */
+
+@media (prefers-contrast: more) {
+  .player-how__summary,
+  .player-how__note,
+  .player-how__table thead :is(th, td),
+  .player-how__table tbody th,
+  .player-how__why,
+  .player-how__row dt,
+  .player-how__film {
+    color: var(--sys-color-player-text-primary);
+  }
+}
