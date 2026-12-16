@@ -59,6 +59,13 @@ for (const size of [
 
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Every shortcut" })).toBeFocused();
+
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: /^Sign out .*SHIELD Android TV/ })).toBeFocused();
+    await expectFocusedInView(page);
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: /^Sign out .*Living room TV/ })).toBeFocused();
+    await expectFocusedInView(page);
     await page.keyboard.press("Tab");
     const licenses = page.getByText("Licenses", { exact: true });
     await expect(licenses).toBeFocused();
