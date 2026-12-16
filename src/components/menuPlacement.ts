@@ -131,23 +131,21 @@ export function placeMenu(menu: HTMLElement, point: MenuPoint): void {
   markEdges(menu);
 }
 
-// Keeps an open menu by its button as the window resizes or the page scrolls, once a frame, with the focused row still
-// in view; a scroll inside the menu is its own list's. Returns what stops it.
+// Keeps an open menu by its button, checked once a frame: a resize, a scroll, or the page laying itself out again
+// afterward, as a title's stage does across 600 px some frames after the resize, can each move it. Placed again only
+// on its first frame and when the button, the window or the header moved, with the focused row still in view.
+// Returns what stops it.
 export function followAnchor(menu: HTMLElement, point: () => MenuPoint): () => void {
-  let frame = 0;
-  function place(event: Event) {
-    if (event.target instanceof Node && menu.contains(event.target)) return;
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => {
-      placeMenu(menu, point());
+  let placed = "";
+  let frame = requestAnimationFrame(function check() {
+    const at = point();
+    const now = [at.x, at.y, at.flipY, document.documentElement.clientWidth, document.documentElement.clientHeight, headerBottom()].join();
+    if (now !== placed) {
+      placeMenu(menu, at);
       showRow(menu, document.activeElement);
-    });
-  }
-  window.addEventListener("resize", place);
-  document.addEventListener("scroll", place, { capture: true, passive: true });
-  return () => {
-    cancelAnimationFrame(frame);
-    window.removeEventListener("resize", place);
-    document.removeEventListener("scroll", place, { capture: true });
-  };
+    }
+    placed = now;
+    frame = requestAnimationFrame(check);
+  });
+  return () => cancelAnimationFrame(frame);
 }
