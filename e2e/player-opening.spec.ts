@@ -37,15 +37,17 @@ interface Step {
 interface Watched {
   steps: Step[];
   playedAt: number[];
+  bandShown: boolean;
 }
 
-// Notes, in the page, each step of the opening as it begins, with the film's state then, and when the film is played.
+// Notes, in the page, each step of the opening as it begins, with the film's state then, when the film is played, and
+// whether the bar ever shows.
 async function watchOpening(page: Page) {
   await page.evaluate(() => {
     const player = document.querySelector<HTMLElement>(".player");
     const film = document.querySelector("video");
     if (!player || !film) throw new Error("No player to watch");
-    const watched: Watched = { steps: [], playedAt: [] };
+    const watched: Watched = { steps: [], playedAt: [], bandShown: false };
     Object.assign(window, { watched });
     const note = () => {
       const step = player.dataset["opening"];
@@ -53,6 +55,9 @@ async function watchOpening(page: Page) {
       watched.steps.push({ step, at: performance.now(), paused: film.paused, time: film.currentTime });
     };
     new MutationObserver(note).observe(player, { attributes: true, attributeFilter: ["data-opening"] });
+    new MutationObserver(() => {
+      if (player.dataset["band"] === "shown") watched.bandShown = true;
+    }).observe(player, { attributes: true, attributeFilter: ["data-band"] });
     film.addEventListener("play", () => watched.playedAt.push(performance.now()));
     note();
   });
@@ -60,18 +65,19 @@ async function watchOpening(page: Page) {
 
 const watched = (page: Page) => page.evaluate(() => (window as unknown as { watched: Watched }).watched);
 
-// The film opened through the O onto its first frame, held there: it plays only as the O begins to grow, 400 ms in,
-// and the opening ends about 800 ms in.
+// The O turned rose and opened onto the film's first frame, held there: it plays only once the O has opened, 1.8 s
+// in, and the bar never shows between the two.
 async function expectHeldOpening(page: Page) {
   const seen = await watched(page);
-  expect(seen.steps.map((each) => each.step)).toEqual(["waiting", "s3", undefined]);
+  expect(seen.steps.map((each) => each.step)).toEqual(["waiting", "rose", undefined]);
   const [, opening, opened] = seen.steps;
   expect(opening?.paused).toBe(true);
   expect(opening?.time).toBe(0);
   expect(seen.playedAt).toHaveLength(1);
   // Each step is seen once the page has drawn it, a little after its timer started, so the gaps run a little short.
-  expect((seen.playedAt[0] ?? 0) - (opening?.at ?? 0)).toBeGreaterThanOrEqual(300);
-  expect((opened?.at ?? 0) - (opening?.at ?? 0)).toBeGreaterThanOrEqual(700);
+  expect((seen.playedAt[0] ?? 0) - (opening?.at ?? 0)).toBeGreaterThanOrEqual(1700);
+  expect((opened?.at ?? 0) - (opening?.at ?? 0)).toBeGreaterThanOrEqual(1700);
+  expect(seen.bandShown).toBe(false);
 }
 
 test("a film starts under the O on black, said once, and opens onto its held first frame with the bar hidden", async ({ page }) => {
@@ -93,6 +99,101 @@ test("a film starts under the O on black, said once, and opens onto its held fir
   await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0.5);
   await expect(page.locator(".player")).toHaveAttribute("data-band", "hidden");
   await expect(controls(page)).toBeHidden();
+});
+
+interface Moment {
+  atMs: number;
+  filled: number;
+  grown: number;
+  filmShown: boolean;
+  glowing: boolean;
+  lightsShown: boolean;
+}
+
+// Freezes the rose opening as it begins and reads what it shows at each moment, the lights left turning: how far the
+// rose has filled the O, how far the O has grown, and whether the film, the glow and the lights show.
+function openingMoments(page: Page, times: number[]) {
+  return page.evaluate(
+    (atTimes) =>
+      new Promise<{ turning: boolean; reach: number; moments: Moment[] }>((resolve) => {
+        const player = document.querySelector<HTMLElement>(".player");
+        if (!player) throw new Error("No player to watch");
+        const observer = new MutationObserver(() => {
+          const mark = player.querySelector<SVGSVGElement>(".loader__o");
+          const solid = player.querySelector(".loader__solid");
+          const lights = player.querySelector(".loader__lights");
+          const turn = player.querySelector(".loader__turn");
+          const film = player.querySelector("video");
+          if (player.dataset["opening"] !== "rose" || !mark || !solid || !lights || !turn || !film) return;
+          observer.disconnect();
+          const opening = player
+            .getAnimations({ subtree: true })
+            .filter((animation) => animation instanceof CSSAnimation && animation.animationName !== "loader-turn");
+          opening.forEach((animation) => animation.pause());
+          const look = (element: Element) => getComputedStyle(element);
+          const moments = atTimes.map((atMs) => {
+            opening.forEach((animation) => {
+              animation.currentTime = atMs;
+            });
+            return {
+              atMs,
+              filled: Number(look(solid).opacity),
+              grown: new DOMMatrix(look(mark).transform).a,
+              filmShown: look(film).opacity === "1",
+              glowing: look(mark).filter.includes("drop-shadow"),
+              lightsShown: look(lights).opacity === "1",
+            };
+          });
+          const turning = turn.getAnimations().some((animation) => animation.playState === "running");
+          resolve({ turning, reach: Number(mark.style.getPropertyValue("--loader-grow")), moments });
+        });
+        observer.observe(player, { attributes: true, attributeFilter: ["data-opening"] });
+      }),
+    times,
+  );
+}
+
+// How far an even ease, cubic-bezier(.55, 0, .35, 1), has gone a quarter, half and three quarters of the way in.
+const evenEase = { quarter: 0.101, half: 0.591, threeQuarters: 0.934 };
+
+test("the O fills rose over the turning lights, holds, then grows past the edges on an even ease as its glow fades", async ({ page }) => {
+  test.setTimeout(45_000);
+  const release = await holdFirstSegment(page);
+  await page.goto(stream);
+  await expect(loader(page)).toBeVisible();
+  const sampling = openingMoments(page, [0, 300, 600, 899, 1125, 1350, 1450, 1575, 1800]);
+  release();
+  const { turning, reach, moments } = await sampling;
+  const at = (atMs: number) => {
+    const moment = moments.find((each) => each.atMs === atMs);
+    if (!moment) throw new Error(`Nothing read at ${atMs} ms`);
+    return moment;
+  };
+  const grownBy = (atMs: number) => (at(atMs).grown - 1) / (reach - 1);
+
+  // The rose fills the O over 600 ms while the lights keep turning beneath it, glowing, the film not yet shown.
+  expect(turning).toBe(true);
+  expect(at(0).filled).toBe(0);
+  expect(at(300).filled).toBeGreaterThan(0.1);
+  expect(at(300).filled).toBeLessThan(0.9);
+  expect(at(600).filled).toBe(1);
+  // It holds until 900 ms: not grown, the film still behind it.
+  for (const atMs of [0, 300, 600, 899]) {
+    expect(at(atMs).grown).toBe(1);
+    expect(at(atMs).filmShown).toBe(false);
+    expect(at(atMs).glowing).toBe(true);
+    expect(at(atMs).lightsShown).toBe(true);
+  }
+  // Then it grows over 900 ms on the even ease, the film in its counter, the glow gone 500 ms in.
+  expect(reach).toBeGreaterThan(10);
+  expect(grownBy(1125)).toBeCloseTo(evenEase.quarter, 1);
+  expect(grownBy(1350)).toBeCloseTo(evenEase.half, 1);
+  expect(grownBy(1575)).toBeCloseTo(evenEase.threeQuarters, 1);
+  expect(at(1350).filmShown).toBe(true);
+  expect(at(1450).glowing).toBe(false);
+  // By 1.8 s its counter has cleared every corner of the player.
+  expect(at(1800).grown).toBeCloseTo(reach, 1);
+  expect(at(1800).filled).toBe(1);
 });
 
 test("with reduced motion the lights still turn, and the start is a 200 ms crossfade that plays at once", async ({ page }) => {

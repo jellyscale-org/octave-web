@@ -1,49 +1,32 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { filmStartOf, openingFor, openingSteps } from "./opening.ts";
+import { openingFor, openingSteps } from "./opening.ts";
 
-test("a film opens through the O unless the build asks for the light drawing Play", () => {
-  assert.equal(filmStartOf(undefined), "s3");
-  assert.equal(filmStartOf("s3"), "s3");
-  assert.equal(filmStartOf("anything else"), "s3");
-  assert.equal(filmStartOf("s2"), "s2");
+test("from the start the O turns rose and opens onto the film in 1.8 s, holding the first frame throughout", () => {
+  assert.deepEqual(openingFor(false, true), { name: "rose", holdMs: 1800, totalMs: 1800 });
 });
 
-test("through the O, the first frame holds while Play lands, and the film plays as the O grows", () => {
-  assert.deepEqual(openingFor("s3", false, true), { name: "s3", holdMs: 400, totalMs: 800 });
+test("with reduced motion the start is a 200 ms crossfade, and the film plays at once", () => {
+  assert.deepEqual(openingFor(true, true), { name: "crossfade", holdMs: 0, totalMs: 200 });
 });
 
-test("with the light drawing Play, the film plays once Play fills, as the O fades into it", () => {
-  assert.deepEqual(openingFor("s2", false, true), { name: "s2", holdMs: 400, totalMs: 650 });
-});
-
-test("with reduced motion either start is a 200 ms crossfade, and the film plays at once", () => {
-  assert.deepEqual(openingFor("s3", true, true), { name: "crossfade", holdMs: 0, totalMs: 200 });
-  assert.deepEqual(openingFor("s2", true, true), { name: "crossfade", holdMs: 0, totalMs: 200 });
-});
-
-test("mid-film the lights only fade out, with no Play, whatever the start or motion", () => {
-  for (const start of ["s3", "s2"] as const) {
-    for (const reduced of [false, true]) {
-      assert.deepEqual(openingFor(start, reduced, false), { name: "resume", holdMs: 0, totalMs: 150 });
-    }
+test("mid-film the lights only fade out, with no fill, whatever the motion", () => {
+  for (const reduced of [false, true]) {
+    assert.deepEqual(openingFor(reduced, false), { name: "resume", holdMs: 0, totalMs: 150 });
   }
 });
 
-test("the S2 start holds its first frame, plays as Play has filled at 400 ms, and has opened onto the film at 650 ms", () => {
-  assert.deepEqual(openingSteps(openingFor("s2", false, true), false), [
-    { atMs: 400, does: "play" },
-    { atMs: 650, does: "opened" },
-  ]);
+test("the rose start plays the film only as the O has opened, at 1.8 s", () => {
+  assert.deepEqual(openingSteps(openingFor(false, true), false), [{ atMs: 1800, does: "play and open" }]);
 });
 
-test("the S3 start plays as the O begins to grow at 400 ms, and has opened at 800 ms", () => {
-  assert.deepEqual(openingSteps(openingFor("s3", false, true), false), [
-    { atMs: 400, does: "play" },
-    { atMs: 800, does: "opened" },
+test("the crossfade plays the film as it begins, and has faded onto it at 200 ms", () => {
+  assert.deepEqual(openingSteps(openingFor(true, true), false), [
+    { atMs: 0, does: "play" },
+    { atMs: 200, does: "opened" },
   ]);
 });
 
 test("a start that waits paused only fades the lights out, and never plays by itself", () => {
-  assert.deepEqual(openingSteps(openingFor("s2", false, false), true), [{ atMs: 150, does: "opened" }]);
+  assert.deepEqual(openingSteps(openingFor(false, false), true), [{ atMs: 150, does: "opened" }]);
 });

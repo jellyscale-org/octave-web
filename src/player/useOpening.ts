@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PlayerStart } from "./engine.ts";
-import { filmStartOf, openingFor, openingSteps, type Opening } from "./opening.ts";
+import { openingFor, openingSteps, type Opening, type OpeningStep } from "./opening.ts";
 
-const filmStart = filmStartOf(import.meta.env.VITE_FILM_START);
 const haveCurrentData = 2;
 // How long a start waits for its first frame before asking whether the browser is still fetching it.
 const firstFrameWaitMs = 4000;
@@ -26,7 +25,7 @@ export function useOpening(video: HTMLVideoElement | null, start: PlayerStart | 
   useEffect(() => {
     if (!video || !start) return;
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const opening = openingFor(filmStart, reducedMotion, start.at === 0 && !start.paused);
+    const opening = openingFor(reducedMotion, start.at === 0 && !start.paused);
     const timers: number[] = [];
     const later = (milliseconds: number, then: () => void) => timers.push(window.setTimeout(then, milliseconds));
     const finish = () => {
@@ -48,12 +47,23 @@ export function useOpening(video: HTMLVideoElement | null, start: PlayerStart | 
         hold();
         play(video);
       };
-      for (const step of openingSteps(opening, start.paused)) later(step.atMs, step.does === "play" ? playNow : finish);
+      // The film is said to play a moment after it is played, so the O waits for that: the bar, held while the film
+      // is paused, never shows between the two. A browser that refuses the play leaves the film paused at once, and
+      // never says it plays.
+      const playAndOpen = () => {
+        hold();
+        play(video);
+        if (video.paused) return finish();
+        video.addEventListener("play", finish, { once: true });
+      };
+      const doing: Record<OpeningStep["does"], () => void> = { play: playNow, opened: finish, "play and open": playAndOpen };
+      for (const step of openingSteps(opening, start.paused)) later(step.atMs, doing[step.does]);
     };
     function stop() {
       timers.forEach((timer) => window.clearTimeout(timer));
       timers.length = 0;
       hold();
+      video?.removeEventListener("play", finish);
       video?.removeEventListener("loadeddata", open);
       video?.removeEventListener("seeked", open);
     }

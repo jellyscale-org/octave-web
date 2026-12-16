@@ -1,13 +1,12 @@
 import { useId, useLayoutEffect, useRef } from "react";
 import type { Opening } from "./opening.ts";
 
-// The brand's O (octave-o.svg), its counter, and the mark's Play triangle, in the O's own units: 736 tall.
+// The brand's O (octave-o.svg) and its counter, in the O's own units: 736 tall.
 const outline =
   "M332 1080Q254 1080 193.0 1049.0Q132 1018 97.0 955.0Q62 892 62 798Q62 744 77.0 682.5Q92 621 123.0 561.5Q154 502 202.0 452.5Q250 403 316.0 373.5Q382 344 468 344Q539 344 599.5 372.5Q660 401 696.5 462.5Q733 524 733 622Q733 672 718.5 733.0Q704 794 674.0 855.0Q644 916 596.5 967.0Q549 1018 483.5 1049.0Q418 1080 332 1080Z";
 const counter =
   "M336 1070Q392 1070 436.0 1039.0Q480 1008 512.5 956.0Q545 904 566.5 840.5Q588 777 598.5 711.5Q609 646 609 588Q609 496 590.5 445.5Q572 395 539.0 374.5Q506 354 462 354Q406 354 362.0 384.5Q318 415 285.0 466.5Q252 518 230.0 581.5Q208 645 197.0 711.5Q186 778 186 837Q186 927 205.5 978.0Q225 1029 259.0 1049.5Q293 1070 336 1070Z";
 const ring = `${outline}${counter}`;
-const play = "M330.8 597L330.8 827L530.8 712Z";
 const oUnits = 736;
 const centerX = 397.5;
 const centerY = 712;
@@ -72,7 +71,7 @@ export function Loader({ step }: { step: "waiting" | Opening["name"] | "mid" }) 
   useLayoutEffect(() => {
     const mark = drawing.current;
     const frame = mark?.closest(".player");
-    if (step !== "s3" || !mark || !frame) return;
+    if (step !== "rose" || !mark || !frame) return;
     mark.style.setProperty("--loader-grow", growth(mark.getBoundingClientRect(), frame.getBoundingClientRect()).toFixed(2));
   }, [step]);
 
@@ -105,7 +104,6 @@ export function Loader({ step }: { step: "waiting" | Opening["name"] | "mid" }) 
           <>
             <path className="loader__cover" d={cover} fillRule="evenodd" />
             <path className="loader__solid" d={ring} fillRule="evenodd" />
-            <path className="loader__play" d={play} />
           </>
         )}
       </svg>
