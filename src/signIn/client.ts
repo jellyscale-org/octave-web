@@ -22,6 +22,8 @@ const operations = {
   listShowLetters: { method: "GET", path: "/api/v1/shows/letters" },
   listContinueWatching: { method: "GET", path: "/api/v1/continue-watching" },
   getTitle: { method: "GET", path: "/api/v1/titles/{titleId}" },
+  listDevices: { method: "GET", path: "/api/v1/devices" },
+  signOutDevice: { method: "DELETE", path: "/api/v1/devices/{deviceId}" },
   startPlayback: { method: "POST", path: "/api/v1/playbacks" },
   reportPlayback: { method: "POST", path: "/api/v1/playbacks/{playbackId}/reports" },
   endPlayback: { method: "DELETE", path: "/api/v1/playbacks/{playbackId}" },
@@ -40,12 +42,16 @@ export interface CallOptions {
   body?: object;
   // A key not yet kept, for the one request that needs it before it is.
   key?: string;
+  // The key this request is bound to: never retried with a newer key another tab kept.
+  boundKey?: string;
   // The query the operation's contract names, each value written exactly as it names it.
   query?: Record<string, string>;
   // The id of the title asked for, as it is: it is escaped here.
   titleId?: string;
   // The id of the playback reported or ended, as it is: it is escaped here.
   playbackId?: string;
+  // The id of the device signed out, as it is: it is escaped here.
+  deviceId?: string;
   // A TV's code, as it is: it is escaped here.
   code?: string;
   // Lets the request finish after the page is left.
@@ -90,7 +96,8 @@ function fill(path: string, name: string, id: string | undefined): string | null
 function operationPath(path: string, options: CallOptions): string | null {
   const withTitle = fill(path, "titleId", options.titleId);
   const withPlayback = withTitle === null ? null : fill(withTitle, "playbackId", options.playbackId);
-  return withPlayback === null ? null : fill(withPlayback, "code", options.code);
+  const withCode = withPlayback === null ? null : fill(withPlayback, "code", options.code);
+  return withCode === null ? null : fill(withCode, "deviceId", options.deviceId);
 }
 
 async function readBody(response: Response): Promise<unknown> {
@@ -204,10 +211,14 @@ function notSignedIn(answer: Answer): boolean {
 }
 
 export async function callServer(operation: Operation, options: CallOptions = {}): Promise<Answer> {
-  const sent = options.key ?? readKey();
+  const sent = options.boundKey ?? options.key ?? readKey();
   const answer = await send(operation, options, sent);
   if (!notSignedIn(answer) || sent === null || options.key) return answer;
   const current = readKey();
+  if (options.boundKey !== undefined) {
+    if (current === sent && !options.ownEnd) endedListeners.forEach((listener) => listener(sent));
+    return answer;
+  }
   // Another tab signed in meanwhile: its key is this browser's now.
   if (current !== null && current !== sent) return send(operation, options, current);
   if (current === sent && !options.ownEnd) endedListeners.forEach((listener) => listener(sent));

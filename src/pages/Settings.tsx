@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "../components/Icons.tsx";
 import { ShortcutsDialog } from "../components/ShortcutsDialog.tsx";
+import { SignedInDevices } from "../components/SignedInDevices.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import { decodeIdentity } from "../contract/answers.ts";
 import type { SkipStep } from "../data/preferences.ts";
@@ -219,6 +220,7 @@ export function Settings() {
       <SavingError />
       <PlaybackSettings />
       <KeyboardSettings />
+      <SignedInDevices />
       <AboutSettings />
     </div>
   );

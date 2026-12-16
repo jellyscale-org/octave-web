@@ -107,9 +107,29 @@ export function decodeDevice(body: unknown): Device {
   return { credential, device: signedInDevice(device) };
 }
 
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// A list row without a UUID id can't be addressed as one path segment, so it is dropped rather than offered a control.
+function listedDevice(value: unknown): SignedInDevice | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const id = field(value as Record<string, unknown>, "id");
+  if (typeof id !== "string" || !uuidPattern.test(id)) return null;
+  return signedInDevice(value);
+}
+
 export function decodeDeviceList(body: unknown): DeviceList {
   const answer = object(body, "the device list");
-  return { devices: array(field(answer, "devices"), "devices").map(signedInDevice) };
+  const devices: SignedInDevice[] = [];
+  const seen = new Set<string>();
+  for (const value of array(field(answer, "devices"), "devices")) {
+    const device = listedDevice(value);
+    if (device === null) continue;
+    const key = device.id.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    devices.push(device);
+  }
+  return { devices };
 }
 
 export function decodeWebDevice(body: unknown): WebDevice {

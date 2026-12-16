@@ -48,6 +48,38 @@ interface Pending {
 const pendings = new Map<string, Pending>();
 const sessions = new Map<string, string>();
 
+interface FakeDevice {
+  app: string;
+  current: boolean;
+  id: string;
+  lastUsedAt: string;
+  name: string | null;
+  signedInAt: string;
+}
+
+const deviceLists = new Map<string, FakeDevice[]>();
+const fakeDay = 24 * 60 * 60_000;
+const fakedeviceIds = [
+  "5eb97db7-0e14-4f7e-a883-38f7173f875f",
+  "9a1c2e4f-6b7d-4c88-9d3e-2f4a6b8c0d12",
+  "3b0f6a7e-2d44-4a55-8c0a-1a5f0e9b7c21",
+];
+
+// A session's own devices: this browser's current one first, then two other devices to sign out.
+function devicesFor(session: string): FakeDevice[] {
+  const kept = deviceLists.get(session);
+  if (kept) return kept;
+  const now = Date.now();
+  const at = (time: number) => new Date(time).toISOString();
+  const fresh: FakeDevice[] = [
+    { id: randomUUID(), app: "web", name: "Chrome on macOS", signedInAt: at(now - 12 * fakeDay), lastUsedAt: at(now), current: true },
+    { id: fakedeviceIds[1] ?? randomUUID(), app: "android-tv", name: "SHIELD Android TV", signedInAt: at(now - 18 * fakeDay), lastUsedAt: at(now), current: false },
+    { id: fakedeviceIds[2] ?? randomUUID(), app: "android-tv", name: "Living room TV", signedInAt: at(now - 25 * fakeDay), lastUsedAt: at(now - 16 * fakeDay), current: false },
+  ];
+  deviceLists.set(session, fresh);
+  return fresh;
+}
+
 const types: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",
@@ -1136,6 +1168,29 @@ async function tvRoutes(request: IncomingMessage, response: ServerResponse, addr
   return false;
 }
 
+function listDevicesHandler(request: IncomingMessage, response: ServerResponse) {
+  const session = signedIn(request);
+  if (!session) return refuse(response, "not-signed-in");
+  json(response, 200, { devices: devicesFor(session) });
+}
+
+function signOutDeviceHandler(request: IncomingMessage, response: ServerResponse, id: string) {
+  const session = signedIn(request);
+  if (!session) return refuse(response, "not-signed-in");
+  const forced = cookies(request).get("fake-signout-device");
+  if (forced === "no-answer") {
+    response.writeHead(502, { "Content-Type": "text/plain" });
+    return void response.end("Bad gateway");
+  }
+  if (forced) return refuse(response, forced);
+  const devices = devicesFor(session);
+  const index = devices.findIndex((device) => device.id.toLowerCase() === id.toLowerCase());
+  if (index < 0) return refuse(response, "device-not-found");
+  devices.splice(index, 1);
+  response.writeHead(204, noStore);
+  response.end();
+}
+
 // The page a TV names is the app itself, as whatever serves Octave Web must answer it.
 function serveFile(response: ServerResponse, pathname: string) {
   const page = pathname === "/" || pathname === "/tv";
@@ -1193,6 +1248,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     }
     case "POST /fake/end":
       sessions.delete(query.get("session") ?? "");
+      deviceLists.delete(query.get("session") ?? "");
       return json(response, 200, {});
     case "GET /fake/posters-asked":
       return json(response, 200, postersAsked.get(query.get("session") ?? "") ?? []);
@@ -1206,6 +1262,9 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   }
   if (await playbackRoutes(request, response, address)) return;
   if (await tvRoutes(request, response, address)) return;
+  if (request.method === "GET" && address.pathname === "/api/v1/devices") return listDevicesHandler(request, response);
+  const devicePath = /^\/api\/v1\/devices\/([^/]+)$/.exec(address.pathname);
+  if (request.method === "DELETE" && devicePath?.[1]) return signOutDeviceHandler(request, response, decodeURIComponent(devicePath[1]));
   const titlePath = /^\/api\/v1\/titles\/([^/]+)$/.exec(address.pathname);
   if (request.method === "GET" && titlePath?.[1]) return getTitle(request, response, decodeURIComponent(titlePath[1]));
   if (request.method === "GET" && address.pathname.startsWith("/api/stream/v1/pictures/")) return getPoster(request, response, address.pathname);

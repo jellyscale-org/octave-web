@@ -1,4 +1,4 @@
-/* Settings: one column of Playback, Keyboard and About, controls in place. */
+/* Settings: one column of Playback, Keyboard, Signed-in devices and About, controls in place. */
 
 .settings {
   display: grid;
@@ -190,6 +190,84 @@
 
 .switch[aria-checked="true"] .switch__thumb {
   background: #101010;
+}
+
+/* ---------- Signed-in devices ---------- */
+
+.devices__intro {
+  max-inline-size: 60ch;
+  margin-block-end: var(--sys-space-s);
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-note-font-family);
+  font-size: var(--sys-type-note-font-size);
+  line-height: var(--sys-type-note-line-height);
+}
+
+.devices__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.devices__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sys-space-m);
+  padding-block: var(--sys-space-m);
+  border-block-end: var(--ref-border-hairline) solid var(--sys-color-line-subtle);
+}
+
+.devices__row:last-child {
+  border-block-end: 0;
+}
+
+.devices__words {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--sys-space-xs);
+}
+
+.devices__name {
+  font-family: var(--sys-type-label-font-family);
+  font-size: var(--sys-type-label-font-size);
+  font-weight: var(--sys-type-label-font-weight);
+  line-height: var(--sys-type-label-line-height);
+  overflow-wrap: anywhere;
+}
+
+.devices__dates {
+  margin: 0;
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-note-font-family);
+  font-size: var(--sys-type-note-font-size);
+  line-height: var(--sys-type-note-line-height);
+  overflow-wrap: anywhere;
+}
+
+.devices__failure {
+  margin: 0;
+  color: var(--sys-color-text-primary);
+}
+
+.devices__this {
+  flex: none;
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-note-font-family);
+  font-size: var(--sys-type-note-font-size);
+  line-height: var(--sys-type-note-line-height);
+  white-space: nowrap;
+}
+
+.devices__signout {
+  flex: none;
+  min-inline-size: 0;
+  min-block-size: 2.5rem;
+  padding-inline: var(--sys-space-m);
+}
+
+.devices__load-error {
+  margin: 0;
 }
 
 /* ---------- About ---------- */
