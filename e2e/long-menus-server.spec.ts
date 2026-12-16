@@ -56,8 +56,12 @@ async function openOnTitle(page: Page, size: { width: number; height: number }) 
 
 // The menu stands 8 from its button on one side, never over it, at most 360 tall, and 8 clear of the header and the
 // window's edges.
-async function expectClearOfButtonAndHeader(page: Page, size: { width: number; height: number }) {
-  const [opened, button, header] = [await box(menu(page)), await box(pill(page)), await box(page.locator(".header"))];
+async function expectClearOfButtonAndHeader(page: Page, size: { width: number; height: number }, opened = menu(page), opener = pill(page)) {
+  const [shown, button, header] = [await box(opened), await box(opener), await box(page.locator(".header"))];
+  return clearOf(shown, button, header, size);
+}
+
+function clearOf(opened: Awaited<ReturnType<typeof box>>, button: Awaited<ReturnType<typeof box>>, header: Awaited<ReturnType<typeof box>>, size: { width: number; height: number }) {
   const below = opened.top >= button.bottom;
   if (below) expect(opened.top - button.bottom).toBeCloseTo(8, 0);
   else expect(button.top - opened.bottom).toBeCloseTo(8, 0);
@@ -126,6 +130,31 @@ test.describe("on a title page in a wide window", () => {
     await choice(page, "Ukrainian").click();
     await expect(pill(page)).toHaveAccessibleName(`${words["heading.subtitles"]()} Ukrainian`);
   });
+});
+
+test("from 600 px wide a long Subtitles menu is placed and capped, not a sheet", async ({ page }) => {
+  const size = { width: 650, height: 900 };
+  await openOnTitle(page, size);
+  await pill(page).click();
+  await expect(choice(page, off)).toBeFocused();
+  await expectClearOfButtonAndHeader(page, size);
+  expect(await pressable(choice(page, off))).toBe(true);
+});
+
+test("the Seasons menu keeps the same rules: clear of its button and the header, capped, on the open season", async ({ page }) => {
+  const size = { width: 1440, height: 700 };
+  await page.setViewportSize(size);
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}#/title/show-atlas/season/6`);
+  const seasons = page.getByRole("button", { name: /^Season 6, / });
+  await seasons.focus();
+  await page.keyboard.press("ArrowDown");
+  const opened = page.getByRole("menu", { name: words["heading.seasons"]() });
+  await expect(opened.getByRole("menuitemradio", { name: /^Season 6/ })).toBeFocused();
+  expect(await wholeInList(opened.getByRole("menuitemradio", { name: /^Season 6/ }))).toBe(true);
+  await expectClearOfButtonAndHeader(page, size, opened, seasons);
+  await page.keyboard.press("Escape");
+  await expect(seasons).toBeFocused();
 });
 
 test("under 600 px wide a long Subtitles menu is a sheet at the foot, on the chosen track, with Off still in reach", async ({ page }) => {
