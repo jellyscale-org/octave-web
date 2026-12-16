@@ -48,17 +48,19 @@ function channels(color: string): [number, number, number] {
   throw new Error(`No channels in ${color}`);
 }
 
-// Highlight as the browser's own palette gives it, read off a canvas: the emulation's Highlight carries an
+// A system color as the browser's own palette gives it, read off a canvas: the emulation's Highlight carries an
 // alpha, so hue is compared by channel, never by string.
-async function highlight(page: Page): Promise<[number, number, number]> {
-  const named = await page.evaluate(() => {
+async function systemColor(page: Page, name: string): Promise<[number, number, number]> {
+  const named = await page.evaluate((color) => {
     const context = document.createElement("canvas").getContext("2d");
     if (!context) throw new Error("No canvas context");
-    context.fillStyle = "Highlight";
+    context.fillStyle = color;
     return context.fillStyle;
-  });
+  }, name);
   return channels(named);
 }
+
+const highlight = (page: Page) => systemColor(page, "Highlight");
 
 function expectHighlight(actual: string, expected: [number, number, number]) {
   expect(channels(actual)).toEqual(expected);
@@ -185,6 +187,105 @@ test("the player keeps a surface behind its words, a seek bar whose place can be
   // The plate is drawn by the browser inside the video, where a computed read cannot fully see it; the rule
   // that puts the plate on Canvas is the guard here, and the capture shows the plate itself.
   expect(cue.color).not.toBe("rgba(0, 0, 0, 0)");
+});
+
+interface OpeningColors {
+  solid: string;
+  rose: string;
+  magenta: string;
+  track: string;
+  cover: string;
+  ground: string;
+  glows: [number, number, number][];
+}
+
+// Holds the film's first segment until the page is watching, then freezes the rose opening while the O holds,
+// filled, and reads the colors its parts are drawn in.
+async function roseOpeningColors(page: Page): Promise<OpeningColors> {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/films/hls/video/seg0.m4s", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`${appAddress}#/watch/saltmarsh-radio`);
+  await expect(page.locator(".loader")).toBeVisible();
+  const reading = page.evaluate(
+    () =>
+      new Promise<OpeningColors>((resolve) => {
+        const player = document.querySelector<HTMLElement>(".player");
+        if (!player) throw new Error("No player to watch");
+        const observer = new MutationObserver(() => {
+          if (player.dataset["opening"] !== "rose") return;
+          observer.disconnect();
+          player.getAnimations({ subtree: true }).forEach((animation) => {
+            animation.pause();
+            animation.currentTime = 750;
+          });
+          const look = (selector: string) => {
+            const element = player.querySelector(selector);
+            if (!element) throw new Error(`Nothing matches ${selector}`);
+            return getComputedStyle(element);
+          };
+          // A glow's color is mixed with transparent and may be given in any color space: painted at full strength,
+          // its hue reads in plain channels.
+          const painted = (color: string): [number, number, number] => {
+            const canvas = document.createElement("canvas");
+            canvas.width = 1;
+            canvas.height = 1;
+            const context = canvas.getContext("2d");
+            if (!context) throw new Error("No canvas context");
+            context.fillStyle = color.replace(/\s*\/[^)]*\)$/, ")");
+            context.fillRect(0, 0, 1, 1);
+            const [red = 0, green = 0, blue = 0] = context.getImageData(0, 0, 1, 1).data;
+            return [red, green, blue];
+          };
+          const glows = look(".loader__o").filter.match(/(?<=drop-shadow\()[a-z]+\([^)]*\)/g) ?? [];
+          resolve({
+            solid: look(".loader__solid").fill,
+            rose: look(".loader__rose").fill,
+            magenta: look(".loader__magenta").fill,
+            track: look(".loader__track").fill,
+            cover: look(".loader__cover").fill,
+            ground: getComputedStyle(player).backgroundColor,
+            glows: glows.map(painted),
+          });
+        });
+        observer.observe(player, { attributes: true, attributeFilter: ["data-opening"] });
+      }),
+  );
+  release();
+  return reading;
+}
+
+// A light palette, where the player's ground is no longer black.
+test.describe("on a light high-contrast palette", () => {
+  test.use({ colorScheme: "light" });
+
+  test("the loader's lights are one Highlight light on a CanvasText track, and the O fills Highlight as the film opens", async ({ page }) => {
+    test.setTimeout(45_000);
+    const colors = await roseOpeningColors(page);
+    const highlighted = await highlight(page);
+
+    expectHighlight(colors.solid, highlighted);
+    expectHighlight(colors.rose, highlighted);
+    expectHighlight(colors.magenta, highlighted);
+    expect(channels(colors.track)).toEqual(await systemColor(page, "CanvasText"));
+    // The glow round the filled O is Highlight too, with no rose or magenta left in it.
+    expect(colors.glows).toHaveLength(2);
+    for (const glow of colors.glows) {
+      glow.forEach((channel, index) => expect(Math.abs(channel - (highlighted[index] ?? 0))).toBeLessThanOrEqual(1));
+    }
+    // Around the counter, the O opens onto the ground the player stands on, not a black one.
+    expect(channels(colors.cover)).toEqual(channels(colors.ground));
+    expect(channels(colors.ground)).toEqual(await systemColor(page, "Canvas"));
+
+    // The film keeps its own colors, so it opens in the counter as it always does.
+    const picture = await styleOf(page, ".player__picture");
+    expect(picture["forced-color-adjust"]).toBe("none");
+  });
 });
 
 test("the Subtitles and audio menu keeps its edge, its chosen row's border and check, and the focus ring", async ({ page }) => {
