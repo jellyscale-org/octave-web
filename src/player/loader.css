@@ -17,7 +17,9 @@
   pointer-events: none;
 }
 
-.loader__o {
+.loader__o,
+.loader__window {
+  grid-area: 1 / 1;
   block-size: var(--loader-size);
   aspect-ratio: 671 / 736;
   overflow: visible;
@@ -116,7 +118,7 @@
 }
 
 /* Every step runs in the opening's own time (useOpening), so the times live in one place. */
-.player[data-opening] :is(.loader__o, .loader__solid, .loader__cover, .player__picture) {
+.player[data-opening] :is(.loader__o, .loader__window, .loader__solid, .loader__cover, .player__picture) {
   animation-duration: var(--opening-ms);
   animation-timing-function: linear;
   animation-fill-mode: forwards;
@@ -128,6 +130,10 @@
    the counter over 100 ms as the growth begins, from 850 ms to 950 ms. */
 .player[data-opening="rose"] .loader__o {
   animation-name: loader-rose-glow, loader-rose-grow;
+}
+
+.player[data-opening="rose"] .loader__window {
+  animation-name: loader-rose-grow;
 }
 
 .player[data-opening="rose"] .loader__solid {

@@ -149,7 +149,7 @@ function openingMoments(page: Page, times: number[]) {
             };
           });
           const turning = turn.getAnimations().some((animation) => animation.playState === "running");
-          resolve({ turning, reach: Number(mark.style.getPropertyValue("--loader-grow")), moments });
+          resolve({ turning, reach: Number(getComputedStyle(mark).getPropertyValue("--loader-grow")), moments });
         });
         observer.observe(player, { attributes: true, attributeFilter: ["data-opening"] });
       }),
