@@ -87,6 +87,30 @@ test("in a narrow window How it plays is the sheet, each row read in the order i
   await expect(opener(page)).toBeFocused();
 });
 
+test("on a short screen the keyboard scrolls How it plays' facts into view, though none takes focus", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  const menu = await openHowItPlays(page, "picture-and-sound");
+  const subtitles = row(page, words["heading.subtitles"]());
+
+  await expect(menu).toBeFocused();
+  expect(await menu.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+  await expect(subtitles).not.toBeInViewport({ ratio: 1 });
+  // Each press scrolls the menu a step; the row comes whole into view, clipped by nothing.
+  await expect.poll(async () => {
+    await page.keyboard.press("ArrowDown");
+    return subtitles.evaluate((element) => new Promise<number>((resolve) => {
+      const watch = new IntersectionObserver(([entry]) => {
+        watch.disconnect();
+        resolve(entry?.intersectionRatio ?? 0);
+      });
+      watch.observe(element);
+    }));
+  }).toBe(1);
+  await expect(subtitles).toBeInViewport({ ratio: 1 });
+  await expect(menu).toBeFocused();
+  await expectNoSeriousFinding(page);
+});
+
 test("a reason about the file sits under the summary, and the summary names what the server converts", async ({ page }) => {
   const menu = await openHowItPlays(page);
 
