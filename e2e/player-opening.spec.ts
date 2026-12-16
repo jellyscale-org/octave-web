@@ -216,6 +216,45 @@ test("with reduced motion the lights still turn, and the start is a 200 ms cross
   expect((opened?.at ?? 0) - (opening?.at ?? 0)).toBeGreaterThanOrEqual(150);
 });
 
+test("a film the viewer plays while the O opens still finishes opening", async ({ page }) => {
+  test.setTimeout(45_000);
+  const release = await holdFirstSegment(page);
+  await page.goto(stream);
+  await expect(loader(page)).toBeVisible();
+  // Played the moment the O turns rose, as a click on the picture would.
+  await page.evaluate(() => {
+    const player = document.querySelector<HTMLElement>(".player");
+    const film = document.querySelector("video");
+    if (!player || !film) throw new Error("No player to watch");
+    const observer = new MutationObserver(() => {
+      if (player.dataset["opening"] !== "rose") return;
+      observer.disconnect();
+      film.play().catch(() => undefined);
+    });
+    observer.observe(player, { attributes: true, attributeFilter: ["data-opening"] });
+  });
+
+  release();
+  await expect(loader(page)).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.locator(".player")).not.toHaveAttribute("data-opening");
+  await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0.5);
+});
+
+test("a browser that refuses to play the film still opens onto it, paused, with the bar and Play", async ({ page }) => {
+  test.setTimeout(45_000);
+  // As a browser does that won't start a film with sound by itself.
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException("Refused", "NotAllowedError"));
+  });
+  await page.goto(stream);
+  await expect(loader(page)).toBeVisible();
+  await expect(loader(page)).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.locator(".player")).not.toHaveAttribute("data-opening");
+  expect(await video(page).evaluate((element: HTMLVideoElement) => [element.paused, element.currentTime])).toEqual([true, 0]);
+  await expect(controls(page)).toBeVisible();
+  await expect(page.getByRole("button", { name: words["action.play"](), exact: true })).toBeVisible();
+});
+
 // Past the time the player asks whether the browser is still fetching, while it still is.
 test("a slow start still holds the first frame until the O opens, and plays no earlier", async ({ page }) => {
   test.setTimeout(45_000);

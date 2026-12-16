@@ -49,9 +49,10 @@ export function useOpening(video: HTMLVideoElement | null, start: PlayerStart | 
       };
       // The film is said to play a moment after it is played, so the O waits for that: the bar, held while the film
       // is paused, never shows between the two. A browser that refuses the play leaves the film paused at once, and
-      // never says it plays.
+      // never says it plays; nor does a film the viewer already played.
       const playAndOpen = () => {
         hold();
+        if (!video.paused) return finish();
         play(video);
         if (video.paused) return finish();
         video.addEventListener("play", finish, { once: true });
