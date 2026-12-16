@@ -111,10 +111,10 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 
 // A list row without a UUID id can't be addressed as one path segment, so it is dropped rather than offered a control.
 function listedDevice(value: unknown): SignedInDevice | null {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
-  const id = field(value as Record<string, unknown>, "id");
+  const entry = object(value, "a device");
+  const id = field(entry, "id");
   if (typeof id !== "string" || !uuidPattern.test(id)) return null;
-  return signedInDevice(value);
+  return signedInDevice(entry);
 }
 
 export function decodeDeviceList(body: unknown): DeviceList {

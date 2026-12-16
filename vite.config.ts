@@ -45,8 +45,12 @@ export default defineConfig({
   },
   plugins: [react(), breakpointConditions(), testFilms(), withoutSampleArt()],
   build: {
-    // The sample module is invented data: a release build must not carry it.
-    rollupOptions: { treeshake: { moduleSideEffects: (id) => !id.endsWith("/src/data/sample.ts") } },
+    // The sample modules are invented data: a release build must not carry them.
+    rollupOptions: {
+      treeshake: {
+        moduleSideEffects: (id) => !id.endsWith("/src/data/sample.ts") && !id.endsWith("/src/data/sampleDevices.ts"),
+      },
+    },
     // The policy allows no data: addresses.
     assetsInlineLimit: 0,
     // The polyfill calls fetch, and both promised browsers preload modules natively.

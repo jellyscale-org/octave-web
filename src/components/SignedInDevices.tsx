@@ -13,6 +13,9 @@ import { words } from "../words.ts";
 import { DeviceSignOutDialog, type DeviceSignOutOutcome } from "./DeviceSignOutDialog.tsx";
 import { Icon } from "./Icons.tsx";
 
+// Vite replaces this at build time, so a release build drops the sample module entirely.
+const useSample = import.meta.env.DEV || import.meta.env.VITE_SAMPLE_DATA === "true";
+
 interface DevicesSectionProps {
   children: ReactNode;
   headingRef?: Ref<HTMLHeadingElement>;
@@ -216,7 +219,10 @@ function ServerSignedInDevices() {
     : null;
 
   useEffect(() => {
-    if (confirming !== null && activeDialog === null) setConfirming(null);
+    if (confirming === null || activeDialog !== null) return;
+    setConfirming(null);
+    // A cross-tab account change unmounts the dialog; keep focus in the section rather than on the page.
+    setFocusTarget({ kind: "heading" });
   }, [confirming, activeDialog]);
 
   useEffect(() => {
@@ -373,7 +379,7 @@ function ServerSignedInDevices() {
 
 export function SignedInDevices() {
   const session = useSession();
-  if (session.status === "sample") return <SampleSignedInDevices />;
+  if (useSample && session.status === "sample") return <SampleSignedInDevices />;
   if (session.status !== "signed-in") return <DevicesSection><p className="visually-hidden" role="status">{words["state.loading"]()}</p></DevicesSection>;
   return <ServerSignedInDevices />;
 }

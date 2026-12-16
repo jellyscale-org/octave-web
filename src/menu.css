@@ -196,6 +196,7 @@
   font-size: var(--sys-type-heading-font-size);
   line-height: var(--sys-type-heading-line-height);
   margin-block-end: var(--sys-space-m);
+  overflow-wrap: anywhere;
 }
 
 .sheet__body {

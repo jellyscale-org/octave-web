@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { screenReady } from "./ready.ts";
-import { appAddress } from "./servers.ts";
+import { appAddress, goesStraightToRobin } from "./servers.ts";
 import { watchPolicy } from "./violations.ts";
 
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -87,6 +87,19 @@ for (const size of [
     expect(overflow).toBeLessThanOrEqual(0);
   });
 }
+
+test("without hover, every Signed-in devices sign-out control is at least 48 px", async ({ browser, browserName }) => {
+  // Only Chromium emulates a phone's touch screen with no hover.
+  test.skip(browserName !== "chromium", "Firefox has no mobile emulation");
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, storageState: goesStraightToRobin });
+  const page = await context.newPage();
+  await page.goto(`${appAddress}#/settings`);
+  await screenReady(page, "Settings");
+  const heights = await page.locator(".devices__signout").evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().height));
+  expect(heights.length).toBeGreaterThan(0);
+  expect(heights.every((height) => height >= 48)).toBe(true);
+  await context.close();
+});
 
 test("narrow Settings keep controls reachable without sideways scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });

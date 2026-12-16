@@ -9,8 +9,7 @@ import { readKey, subscribeSignIn } from "./pageKey.ts";
 let tokenKey: string | null = null;
 let token: object | null = null;
 
-export function deviceAccount(): object | null {
-  const key = readKey();
+function accountForKey(key: string | null): object | null {
   if (key === null) {
     tokenKey = null;
     token = null;
@@ -21,6 +20,10 @@ export function deviceAccount(): object | null {
     token = {};
   }
   return token;
+}
+
+export function deviceAccount(): object | null {
+  return accountForKey(readKey());
 }
 
 export function subscribeDeviceAccount(listener: () => void): () => void {
@@ -35,7 +38,7 @@ export type DeviceListFetch =
 
 export async function fetchDeviceList(signal?: AbortSignal): Promise<DeviceListFetch> {
   const key = readKey();
-  const account = deviceAccount();
+  const account = accountForKey(key);
   if (key === null || account === null) return { kind: "stale" };
   const answer = await callServer("listDevices", { signal, boundKey: key });
   if (deviceAccount() !== account) return { kind: "stale" };
@@ -52,7 +55,7 @@ export type DeviceSignOutOutcome = "removed" | "refetched" | "failed" | "stale" 
 
 export async function signOutDevice(account: object, deviceId: string, signal?: AbortSignal): Promise<DeviceSignOutOutcome> {
   const key = readKey();
-  if (key === null || deviceAccount() !== account) return "stale";
+  if (key === null || accountForKey(key) !== account) return "stale";
   const answer = await callServer("signOutDevice", { deviceId, signal, boundKey: key });
   if (signal?.aborted) return "canceled";
   if (deviceAccount() !== account) return "stale";

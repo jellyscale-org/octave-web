@@ -13,16 +13,22 @@ function device(overrides: Partial<SignedInDevice> = {}): SignedInDevice {
   };
 }
 
-test("a device list keeps UUID rows and drops rows without a UUID id", () => {
+test("a device list keeps UUID rows and drops device objects without a UUID id", () => {
   const rows = [
     device(),
     { ...device({ id: "not-a-uuid" }) },
     { ...device({ app: "android-tv" }), id: undefined },
-    "not an object",
     device({ id: two, name: null }),
+    device({ id: one.toUpperCase(), name: "Duplicate by case" }),
   ];
   assert.deepEqual(decodeDevices({ devices: rows })?.map((row) => row.id), [one, two]);
   assert.deepEqual(decodeDevices({ devices: [device(), device()] })?.map((row) => row.id), [one]);
+  assert.deepEqual(decodeDevices({ devices: [device(), device({ id: one.toUpperCase() })] })?.map((row) => row.id), [one]);
+});
+
+test("a device list row that is not an object is a load error", () => {
+  assert.equal(decodeDevices({ devices: ["not an object", 123, null] }), null);
+  assert.equal(decodeDevices({ devices: [device(), "not an object"] }), null);
 });
 
 test("a malformed or wrong-shape device list gives no rows", () => {
