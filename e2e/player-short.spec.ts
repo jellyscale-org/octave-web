@@ -31,10 +31,12 @@ async function startPlaying(page: Page) {
   await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0.5);
 }
 
-// Paused, the bands stay showing to be measured.
+// Paused, the bands stay showing to be measured. The film is paused the moment the key is pressed; the controls say
+// so once the pause reaches them, which on a busy page comes after the next keys.
 async function pauseWithBandsShown(page: Page) {
   await page.keyboard.press("k");
   await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
+  await expect(page.getByRole("button", { name: words["action.play"](), exact: true })).toBeVisible();
   await expect(page.locator(".player")).toHaveAttribute("data-band", "shown");
 }
 
