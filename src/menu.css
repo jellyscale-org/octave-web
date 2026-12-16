@@ -14,31 +14,91 @@
   margin-inline: var(--page-inset);
 }
 
+/* A menu is a popover in the top layer, above the header and every stage; these replace the browser's own popover box.
+   placeMenu sets its corner and its height: at most 360, or the room on its side of the button. */
 .menu {
+  --menu-fade: 24px;
   position: fixed;
-  inset-block-start: var(--menu-y, 0);
-  inset-inline-start: var(--menu-x, 0);
-  z-index: 20;
+  inset-block: var(--menu-y, 0) auto;
+  inset-inline: var(--menu-x, 0) auto;
+  inline-size: auto;
+  block-size: auto;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
   min-inline-size: 220px;
   max-inline-size: min(320px, calc(100vw - 16px));
-  max-block-size: calc(100dvh - 16px);
-  overflow-y: auto;
+  max-block-size: var(--menu-max, 360px);
+  overflow: visible;
   padding: var(--sys-space-xs);
   border-radius: var(--ref-radius-row);
+  color: var(--sys-color-text-primary);
   background: var(--comp-sheet-fill);
   border: var(--ref-border-hairline) solid var(--sys-color-line-strong);
   box-shadow: 0 4px 16px var(--sys-color-scrim);
 }
 
+/* The rows scroll inside the menu, never the page, with a quiet scrollbar for a pointer. The list reaches over the
+   menu's padding, so a focused row's ring has the room it had when the menu itself scrolled. */
 .menu__list {
-  margin: 0;
-  padding: 0;
+  min-block-size: 0;
+  margin: calc(var(--sys-space-xs) * -1);
+  padding: var(--sys-space-xs);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sys-color-line-strong) transparent;
   list-style: none;
 }
 
-.menu--seasons .menu__list {
-  max-block-size: 60vh;
-  overflow: auto;
+/* Subtitles' Off stays above the scrolling tracks, set apart by a hairline once they scroll, and over their fade, so
+   its focus ring shows whole. */
+.menu__list--pinned {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+/* Under Off the tracks start at its hairline, never showing over it. */
+.menu__list--pinned + .menu__list {
+  margin-block-start: 0;
+}
+
+.menu[data-scrolls] .menu__list--pinned {
+  border-block-end: var(--ref-border-hairline) solid var(--sys-color-line-subtle);
+}
+
+/* Where rows are hidden past an edge, that edge fades out over 24 px in the menu's own tone. */
+.menu__list:not(.menu__list--pinned)::before,
+.menu__list:not(.menu__list--pinned)::after {
+  content: "";
+  position: sticky;
+  z-index: 1;
+  display: block;
+  block-size: var(--menu-fade);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+/* Over the list's own padding too, which rows scroll through. */
+.menu__list:not(.menu__list--pinned)::before {
+  inset-block-start: calc(var(--sys-space-xs) * -1);
+  margin-block-end: calc(var(--menu-fade) * -1);
+  background: linear-gradient(to bottom, var(--comp-sheet-fill), transparent);
+}
+
+.menu__list:not(.menu__list--pinned)::after {
+  inset-block-end: calc(var(--sys-space-xs) * -1);
+  margin-block-start: calc(var(--menu-fade) * -1);
+  background: linear-gradient(to top, var(--comp-sheet-fill), transparent);
+}
+
+.menu[data-more-above] .menu__list:not(.menu__list--pinned)::before,
+.menu[data-more-below] .menu__list:not(.menu__list--pinned)::after {
+  visibility: visible;
 }
 
 .menu__item {
@@ -95,16 +155,6 @@
   font-family: var(--sys-type-label-font-family);
   font-size: var(--sys-type-label-font-size);
   line-height: var(--sys-type-label-line-height);
-}
-
-.seasons--many {
-  position: relative;
-}
-
-.menu--seasons {
-  position: absolute;
-  inset-block-start: calc(100% + var(--sys-space-xs));
-  inset-inline-start: 0;
 }
 
 .sheet-scrim {
@@ -233,21 +283,13 @@
     inset-block-end: 0;
     inset-block-start: auto;
     max-inline-size: none;
+    max-block-size: calc(100dvh - 16px);
     border-inline: 0;
     border-block-end: 0;
     border-start-start-radius: var(--ref-radius-sheet);
     border-start-end-radius: var(--ref-radius-sheet);
     /* Its rows stay clear of a phone's home indicator and, in landscape, its notch. */
     padding: var(--sys-space-xs) max(var(--sys-space-xs), env(safe-area-inset-right, 0px)) calc(var(--sys-space-xs) + env(safe-area-inset-bottom, 0px)) max(var(--sys-space-xs), env(safe-area-inset-left, 0px));
-  }
-
-  .menu--seasons {
-    position: absolute;
-    inset-block-start: calc(100% + var(--sys-space-xs));
-    inset-block-end: auto;
-    max-block-size: none;
-    padding: var(--sys-space-xs);
-    border: var(--ref-border-hairline) solid var(--sys-color-line-strong);
   }
 }
 

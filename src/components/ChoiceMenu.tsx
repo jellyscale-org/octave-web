@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { placeMenu, type MenuPoint } from "./menuPlacement.ts";
+import { markEdges, placeMenu, pointAround, showRow, type MenuPoint } from "./menuPlacement.ts";
 
 export interface Choice {
   id: string;
@@ -8,6 +8,8 @@ export interface Choice {
   detail?: string;
   selected?: boolean;
   disabled?: boolean;
+  // Stays at the top while the rest scroll under it, as Subtitles' Off does.
+  pinned?: boolean;
 }
 
 // One heading and its choices, as the compact stage's single Subtitles and audio menu holds Audio, Subtitles and Version.
@@ -68,8 +70,7 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
       close();
       return;
     }
-    const box = trigger.current?.getBoundingClientRect();
-    setPoint({ x: box?.left ?? 0, y: box?.bottom ?? 0, flipY: box?.top ?? 0 });
+    setPoint(pointAround(trigger.current));
     setOpen(true);
   }
 
@@ -81,7 +82,9 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
     if (!open) return;
     const enabled = () => Array.from(menu.current?.querySelectorAll<HTMLElement>("[role='menuitemradio']:not([aria-disabled='true'])") ?? []);
     const items = enabled();
-    (items.find((item) => item.getAttribute("aria-checked") === "true") ?? items[0])?.focus();
+    const first = items.find((item) => item.getAttribute("aria-checked") === "true") ?? items[0];
+    first?.focus({ preventScroll: true });
+    if (menu.current) showRow(menu.current, first ?? null, true);
     function guard(event: Event) {
       const target = event.target;
       if (!(target instanceof Node)) return;
@@ -101,7 +104,9 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
     const index = items.indexOf(document.activeElement as HTMLElement);
     const focusAt = (position: number) => {
       event.preventDefault();
-      items[(position + items.length) % items.length]?.focus();
+      const item = items[(position + items.length) % items.length];
+      item?.focus({ preventScroll: true });
+      if (menu.current) showRow(menu.current, item ?? null);
     };
     if (event.key === "ArrowDown") focusAt(index + 1);
     else if (event.key === "ArrowUp") focusAt(index - 1);
@@ -123,6 +128,9 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
     trigger.current?.focus({ preventScroll: true });
   }
 
+  const pinned = (choices ?? []).filter((choice) => choice.pinned);
+  const scrolling = (choices ?? []).filter((choice) => !choice.pinned);
+
   return (
     <div className="choice-menu">
       <button
@@ -142,7 +150,15 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
         {button}
       </button>
       {open && (
-        <div className="menu" role="menu" aria-label={name} ref={menu} onKeyDown={onKeyDown}>
+        <div
+          className="menu"
+          role="menu"
+          aria-label={name}
+          ref={menu}
+          popover="manual"
+          onKeyDown={onKeyDown}
+          onScrollCapture={(event) => markEdges(event.currentTarget)}
+        >
           {groups ? (
             groups.map((group) => (
               <div className="menu__group" role="group" aria-label={group.name} key={group.name}>
@@ -155,11 +171,20 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
               </div>
             ))
           ) : (
-            <ul className="menu__list" role="none">
-              {(choices ?? []).map((choice) => (
-                <MenuChoice key={choice.id} choice={choice} onChoose={(id) => pick(id, onPick)} />
-              ))}
-            </ul>
+            <>
+              {pinned.length > 0 && (
+                <ul className="menu__list menu__list--pinned" role="none">
+                  {pinned.map((choice) => (
+                    <MenuChoice key={choice.id} choice={choice} onChoose={(id) => pick(id, onPick)} />
+                  ))}
+                </ul>
+              )}
+              <ul className="menu__list" role="none">
+                {scrolling.map((choice) => (
+                  <MenuChoice key={choice.id} choice={choice} onChoose={(id) => pick(id, onPick)} />
+                ))}
+              </ul>
+            </>
           )}
         </div>
       )}

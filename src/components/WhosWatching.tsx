@@ -9,8 +9,8 @@ import { words } from "../words.ts";
 import { GoStraightConfirm } from "./GoStraightConfirm.tsx";
 import { SignOutConfirm } from "./SignOutConfirm.tsx";
 import { Icon } from "./Icons.tsx";
-import type { MenuPoint } from "./menuPlacement.ts";
-import { pointBelow, ProfileMenu, type ProfileMenuItem } from "./ProfileMenu.tsx";
+import { pointAround, type MenuPoint } from "./menuPlacement.ts";
+import { ProfileMenu, type ProfileMenuItem } from "./ProfileMenu.tsx";
 
 const holdMilliseconds = 500;
 const moveTolerance = 10;
@@ -75,7 +75,7 @@ function PersonPlate({ person, menuOpen, onChoose, onMenu }: PlateProps) {
   function onNameKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey)) return;
     event.preventDefault();
-    onMenu(pointBelow(nameButton.current), false, nameButton.current);
+    onMenu(pointAround(nameButton.current), false, nameButton.current);
   }
 
   return (
@@ -99,11 +99,11 @@ function PersonPlate({ person, menuOpen, onChoose, onMenu }: PlateProps) {
         aria-label={said.options}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        onClick={() => onMenu(pointBelow(options.current), false, options.current)}
+        onClick={() => onMenu(pointAround(options.current), false, options.current)}
         onKeyDown={(event) => {
           if (event.key !== "ArrowDown") return;
           event.preventDefault();
-          onMenu(pointBelow(options.current), false, options.current);
+          onMenu(pointAround(options.current), false, options.current);
         }}
       >
         <Icon name="more" />

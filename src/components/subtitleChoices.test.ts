@@ -37,3 +37,9 @@ test("the Subtitles choices put Off first, then English tracks, then the rest in
   );
   assert.deepEqual(subtitleChoices([], subtitlesOff, "Off"), []);
 });
+
+test("Off alone stays at the top of the Subtitles choices while the tracks scroll", () => {
+  const tracks = namedTracks(version, "subtitle", "en-US");
+  const pinned = subtitleChoices(tracks, "french", "Off").filter((choice) => choice.pinned).map((choice) => choice.id);
+  assert.deepEqual(pinned, [subtitlesOff]);
+});

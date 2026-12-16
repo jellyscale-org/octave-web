@@ -10,8 +10,8 @@ import { words } from "../words.ts";
 import { SignOutConfirm } from "./SignOutConfirm.tsx";
 import { Sheet } from "./Sheet.tsx";
 import { Icon } from "./Icons.tsx";
-import type { MenuPoint } from "./menuPlacement.ts";
-import { pointBelowRight, ProfileMenu, type ProfileMenuItem } from "./ProfileMenu.tsx";
+import { pointAround, type MenuPoint } from "./menuPlacement.ts";
+import { ProfileMenu, type ProfileMenuItem } from "./ProfileMenu.tsx";
 
 // What a change can hold still: each of the page's sections in view under the top bar, in order, then the page.
 function anchors(): HTMLElement[] {
@@ -120,7 +120,7 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
       return;
     }
     opener.current = element;
-    setMenu({ point: pointBelowRight(element), byPointer: false });
+    setMenu({ point: pointAround(element, true), byPointer: false });
   }
 
   // Use another server signs out first. Only a 204 or a 401 moves on; a failure stays signed in, keeps

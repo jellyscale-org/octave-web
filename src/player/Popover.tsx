@@ -168,11 +168,15 @@ export function Popover({ name, label, onClose, children, initialFocus }: {
     (first ?? panel.current)?.focus();
   }, [shape, initialFocus]);
 
-  // However the window reshapes the panel, the control in focus stays in view.
+  // However the window reshapes the panel, the control in focus stays in view; and the panel says whether it scrolls,
+  // where Subtitles' Off, kept at the top, is set apart from the tracks under it (tracks.css).
   useEffect(() => {
     const box = panel.current;
     if (!box) return;
-    const observer = new ResizeObserver(() => showFocused(box));
+    const observer = new ResizeObserver(() => {
+      box.toggleAttribute("data-scrolls", box.scrollHeight - box.clientHeight > 1);
+      showFocused(box);
+    });
     observer.observe(box);
     return () => observer.disconnect();
   }, []);

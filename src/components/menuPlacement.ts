@@ -1,27 +1,117 @@
+// Kept clear of the window's edges and of the header's foot.
 const windowMargin = 8;
+// A menu stands this far from the button that opened it.
+export const menuGap = 8;
+// The tallest a menu grows: about eight rows; more scroll inside it.
+export const menuCap = 360;
+// Room for about five rows below the button is enough to open there, even when the menu is taller.
+const leastBelow = 200;
 
 export interface MenuPoint {
+  // Where the menu starts: a pointer, or under its button, past the gap.
   x: number;
   y: number;
-  // Where the menu ends when there is no room below: above the pointer, or above the focused item.
+  // Where the menu ends when it opens above: the pointer, or over its button, past the gap.
   flipY: number;
   // x is the menu's right edge, for a menu that ends at its trigger's right edge.
   alignRight?: boolean;
 }
 
-function fit(start: number, flippedEnd: number, size: number, room: number): number {
-  if (start + size <= room - windowMargin) return Math.max(windowMargin, start);
-  const flipped = flippedEnd - size;
-  return Math.max(windowMargin, Math.min(flipped, room - windowMargin - size));
+export interface MenuView {
+  width: number;
+  height: number;
+  // The visible header's foot, 0 where none shows above the trigger.
+  headerBottom: number;
 }
 
+export interface MenuBox {
+  x: number;
+  y: number;
+  maxHeight: number;
+}
+
+// Under the button where the menu fits there, or where five rows do; else on the side with more room, and never over
+// the button. Its height is capped by the room on that side, so its rows scroll inside it and the page never does.
+export function menuBox(point: MenuPoint, size: { width: number; height: number }, view: MenuView): MenuBox {
+  const ceiling = Math.max(0, view.headerBottom) + windowMargin;
+  const below = view.height - windowMargin - point.y;
+  const above = point.flipY - ceiling;
+  const wanted = Math.min(size.height, menuCap);
+  const downward = below >= wanted || below >= leastBelow || below >= above;
+  const maxHeight = Math.max(0, Math.min(menuCap, downward ? below : above));
+  const y = downward ? point.y : point.flipY - Math.min(wanted, maxHeight);
+  const start = point.alignRight ? point.x - size.width : point.x;
+  const x = Math.max(windowMargin, Math.min(start, view.width - windowMargin - size.width));
+  return { x, y, maxHeight };
+}
+
+// Under a button, its left edge level with the button's, or its right edge where it ends at the button's right.
+export function pointAround(element: Element | null, alignRight = false): MenuPoint {
+  const box = element?.getBoundingClientRect();
+  const x = alignRight ? box?.right : box?.left;
+  return { x: x ?? 0, y: (box?.bottom ?? 0) + menuGap, flipY: (box?.top ?? 0) - menuGap, alignRight };
+}
+
+// The header's foot, where it shows above the point; a menu opened from the header itself is not held under it.
+function headerBottom(point: MenuPoint): number {
+  const bottom = document.querySelector(".header")?.getBoundingClientRect().bottom ?? 0;
+  return point.flipY + menuGap >= bottom ? bottom : 0;
+}
+
+export interface ScrollEdges {
+  scrolls: boolean;
+  above: boolean;
+  below: boolean;
+}
+
+// Whether a list scrolls, and whether rows are hidden past its top or its foot; a pixel's rounding is no row.
+export function scrollEdges({ scrollTop, scrollHeight, clientHeight }: { scrollTop: number; scrollHeight: number; clientHeight: number }): ScrollEdges {
+  return { scrolls: scrollHeight - clientHeight > 1, above: scrollTop > 1, below: scrollHeight - clientHeight - scrollTop > 1 };
+}
+
+function menuList(menu: HTMLElement): HTMLElement | null {
+  return menu.querySelector<HTMLElement>(".menu__list:not(.menu__list--pinned)");
+}
+
+// Marks the menu where its list scrolls and where rows are hidden past an edge, which fades there (menu.css).
+export function markEdges(menu: HTMLElement): void {
+  const list = menuList(menu);
+  const edges = list ? scrollEdges(list) : { scrolls: false, above: false, below: false };
+  menu.toggleAttribute("data-scrolls", edges.scrolls);
+  menu.toggleAttribute("data-more-above", edges.above);
+  menu.toggleAttribute("data-more-below", edges.below);
+}
+
+// Scrolls the menu's list, and nothing around it, so the row shows whole and clear of the fades at its edges; or,
+// on opening, so it stands in the middle, which is the top for a row near the top.
+export function showRow(menu: HTMLElement, row: Element | null, centered = false): void {
+  const list = menuList(menu);
+  if (!list || !row || !list.contains(row)) return;
+  const room = list.getBoundingClientRect();
+  const place = row.getBoundingClientRect();
+  if (centered) {
+    list.scrollBy({ top: place.top - room.top - (room.height - place.height) / 2 });
+    return;
+  }
+  const fade = parseFloat(getComputedStyle(menu).getPropertyValue("--menu-fade")) || 0;
+  const style = getComputedStyle(row);
+  const ring = (parseFloat(style.outlineWidth) || 0) + (parseFloat(style.outlineOffset) || 0);
+  const edge = Math.min(fade + ring, Math.max(0, (room.height - place.height) / 2));
+  if (place.top - edge < room.top) list.scrollBy({ top: Math.floor(place.top - edge - room.top) });
+  else if (place.bottom + edge > room.bottom) list.scrollBy({ top: Math.ceil(place.bottom + edge - room.bottom) });
+}
+
+// Lifts the menu into the top layer, above the header and every stage, then places it from its point.
 export function placeMenu(menu: HTMLElement, point: MenuPoint): void {
-  // Measured from the corner: near an edge the browser would squeeze the menu and report that width.
+  if (menu.popover && !menu.matches(":popover-open")) menu.showPopover();
+  // Measured from the corner, at its full height: near an edge the browser would squeeze the menu and report that.
   menu.style.setProperty("--menu-x", "0px");
   menu.style.setProperty("--menu-y", "0px");
-  const { offsetWidth, offsetHeight } = menu;
-  const { clientWidth, clientHeight } = document.documentElement;
-  const startX = point.alignRight ? point.x - offsetWidth : point.x;
-  menu.style.setProperty("--menu-x", `${fit(startX, startX, offsetWidth, clientWidth)}px`);
-  menu.style.setProperty("--menu-y", `${fit(point.y, point.flipY, offsetHeight, clientHeight)}px`);
+  menu.style.removeProperty("--menu-max");
+  const view = { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight, headerBottom: headerBottom(point) };
+  const box = menuBox(point, { width: menu.offsetWidth, height: menu.offsetHeight }, view);
+  menu.style.setProperty("--menu-x", `${box.x}px`);
+  menu.style.setProperty("--menu-y", `${box.y}px`);
+  menu.style.setProperty("--menu-max", `${box.maxHeight}px`);
+  markEdges(menu);
 }

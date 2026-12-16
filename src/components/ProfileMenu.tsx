@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { swallow, swallowRestOfPress } from "./menuDismiss.ts";
-import { placeMenu, type MenuPoint } from "./menuPlacement.ts";
+import { markEdges, placeMenu, type MenuPoint } from "./menuPlacement.ts";
 
 export interface ProfileMenuItem {
   id: string;
@@ -76,7 +76,15 @@ export function ProfileMenu({ name, className, heading, detail, items, point, by
   }
 
   return (
-    <div className={className ? `menu menu--profile ${className}` : "menu menu--profile"} role="menu" aria-label={name} ref={menu} onKeyDown={onKeyDown}>
+    <div
+      className={className ? `menu menu--profile ${className}` : "menu menu--profile"}
+      role="menu"
+      aria-label={name}
+      ref={menu}
+      popover="manual"
+      onKeyDown={onKeyDown}
+      onScrollCapture={(event) => markEdges(event.currentTarget)}
+    >
       {heading && <p className="menu__heading" aria-hidden="true"><bdi>{heading}</bdi></p>}
       {detail && <p className="menu__detail"><bdi>{detail}</bdi></p>}
       <ul className="menu__list" role="none">
@@ -93,13 +101,3 @@ export function ProfileMenu({ name, className, heading, detail, items, point, by
   );
 }
 
-export function pointBelow(element: Element | null): MenuPoint {
-  const box = element?.getBoundingClientRect();
-  return { x: box?.left ?? 0, y: box?.bottom ?? 0, flipY: box?.top ?? 0 };
-}
-
-// Below the element, ending at its right edge.
-export function pointBelowRight(element: Element | null): MenuPoint {
-  const box = element?.getBoundingClientRect();
-  return { x: box?.right ?? 0, y: box?.bottom ?? 0, flipY: box?.top ?? 0, alignRight: true };
-}

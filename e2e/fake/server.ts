@@ -534,7 +534,15 @@ titleDetails.set("film-languages", film("film-languages", "Tongues", 2020, [
     track("languages-french", "subtitle", "fra"),
   ]),
 ]));
-titleDetails.set("film-emile", film("film-emile", "Émile", null, [notReady("emile-limit", "failed", "limit")]));
+// Thirty subtitles, so every Subtitles menu is longer than the window.
+const voices = ["afr", "ara", "bul", "ces", "dan", "deu", "ell", "eng", "est", "fin", "fra", "heb", "hin", "hrv", "hun", "ind", "ita", "jpn", "kor", "lav", "lit", "nld", "nor", "pol", "por", "ron", "spa", "swe", "tur", "ukr"];
+titleDetails.set("film-voices", film("film-voices", "Thirty Voices", 2021, [
+  ready("voices-version", 90, 1920, "sdr", [
+    track("voices-audio", "audio", "eng", { default: true, codec: "aac" }),
+    ...voices.map((language) => track(`voices-${language}`, "subtitle", language)),
+  ]),
+]));
+titleDetails.set("film-emile",film("film-emile", "Émile", null, [notReady("emile-limit", "failed", "limit")]));
 for (const listed of catalog.films) {
   if (!titleDetails.has(listed.id)) titleDetails.set(listed.id, film(listed.id, listed.name, listed.year, [ready(`${listed.id}-version`, 95, 1920, "sdr", plainTracks)]));
 }
