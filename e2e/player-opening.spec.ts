@@ -105,6 +105,7 @@ interface Moment {
   atMs: number;
   filled: number;
   grown: number;
+  coverGrown: number;
   covered: number;
   film: number;
   glowing: boolean;
@@ -117,17 +118,18 @@ interface Moment {
 function openingMoments(page: Page, times: number[]) {
   return page.evaluate(
     (atTimes) =>
-      new Promise<{ turning: boolean; reach: number; moments: Moment[] }>((resolve) => {
+      new Promise<{ turning: boolean; reach: number; coverUnderGlow: boolean; moments: Moment[] }>((resolve) => {
         const player = document.querySelector<HTMLElement>(".player");
         if (!player) throw new Error("No player to watch");
         const observer = new MutationObserver(() => {
           const mark = player.querySelector<SVGSVGElement>(".loader__o");
           const solid = player.querySelector(".loader__solid");
           const cover = player.querySelector(".loader__cover");
+          const coverDrawing = cover?.closest("svg");
           const lights = player.querySelector(".loader__lights");
           const turn = player.querySelector(".loader__turn");
           const film = player.querySelector("video");
-          if (player.dataset["opening"] !== "rose" || !mark || !solid || !cover || !lights || !turn || !film) return;
+          if (player.dataset["opening"] !== "rose" || !mark || !solid || !cover || !coverDrawing || !lights || !turn || !film) return;
           observer.disconnect();
           const opening = player
             .getAnimations({ subtree: true })
@@ -142,6 +144,7 @@ function openingMoments(page: Page, times: number[]) {
               atMs,
               filled: Number(look(solid).opacity),
               grown: new DOMMatrix(look(mark).transform).a,
+              coverGrown: new DOMMatrix(look(coverDrawing).transform).a,
               covered: Number(look(cover).opacity),
               film: Number(look(film).opacity),
               glowing: look(mark).filter.includes("drop-shadow"),
@@ -149,7 +152,9 @@ function openingMoments(page: Page, times: number[]) {
             };
           });
           const turning = turn.getAnimations().some((animation) => animation.playState === "running");
-          resolve({ turning, reach: Number(getComputedStyle(mark).getPropertyValue("--loader-grow")), moments });
+          // The black is drawn apart from the glowing O and before it, so the glow paints over the black.
+          const coverUnderGlow = coverDrawing !== mark && Boolean(coverDrawing.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING);
+          resolve({ turning, reach: Number(getComputedStyle(mark).getPropertyValue("--loader-grow")), coverUnderGlow, moments });
         });
         observer.observe(player, { attributes: true, attributeFilter: ["data-opening"] });
       }),
@@ -167,7 +172,7 @@ test("the O fills rose over the turning lights, holds, then grows past the edges
   await expect(loader(page)).toBeVisible();
   const sampling = openingMoments(page, [0, 300, 600, 840, 850, 875, 899, 925, 955, 1125, 1350, 1450, 1575, 1800]);
   release();
-  const { turning, reach, moments } = await sampling;
+  const { turning, reach, coverUnderGlow, moments } = await sampling;
   const at = (atMs: number) => {
     const moment = moments.find((each) => each.atMs === atMs);
     if (!moment) throw new Error(`Nothing read at ${atMs} ms`);
@@ -203,6 +208,9 @@ test("the O fills rose over the turning lights, holds, then grows past the edges
   expect(grownBy(1575)).toBeCloseTo(evenEase.threeQuarters, 1);
   expect(at(1350).film).toBe(1);
   expect(at(1450).glowing).toBe(false);
+  // The black around the counter grows with the O, beneath its glow, so the glow shows over the black as it fades.
+  expect(coverUnderGlow).toBe(true);
+  for (const moment of moments) expect(moment.coverGrown).toBeCloseTo(moment.grown, 2);
   // By 1.8 s its counter has cleared every corner of the player.
   expect(at(1800).grown).toBeCloseTo(reach, 1);
   expect(at(1800).filled).toBe(1);
@@ -250,6 +258,36 @@ test("a film the viewer plays while the O opens still finishes opening", async (
   await expect(loader(page)).toHaveCount(0, { timeout: 15_000 });
   await expect(page.locator(".player")).not.toHaveAttribute("data-opening");
   await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0.5);
+});
+
+test("a film the viewer plays and pauses while the O opens stays paused once it has opened", async ({ page }) => {
+  test.setTimeout(45_000);
+  const release = await holdFirstSegment(page);
+  await page.goto(stream);
+  await expect(loader(page)).toBeVisible();
+  await watchOpening(page);
+  // Played the moment the O turns rose, then paused a moment later, as two clicks on the picture would.
+  await page.evaluate(() => {
+    const player = document.querySelector<HTMLElement>(".player");
+    const film = document.querySelector("video");
+    if (!player || !film) throw new Error("No player to watch");
+    const observer = new MutationObserver(() => {
+      if (player.dataset["opening"] !== "rose") return;
+      observer.disconnect();
+      film.play().catch(() => undefined);
+      window.setTimeout(() => film.pause(), 200);
+    });
+    observer.observe(player, { attributes: true, attributeFilter: ["data-opening"] });
+  });
+
+  release();
+  await expect(loader(page)).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.locator(".player")).not.toHaveAttribute("data-opening");
+  const pausedAt = await video(page).evaluate((element: HTMLVideoElement) => element.currentTime);
+  await page.waitForTimeout(1_000);
+  expect(await video(page).evaluate((element: HTMLVideoElement) => [element.paused, element.currentTime])).toEqual([true, pausedAt]);
+  // Played once, by the viewer: the opening never plays it again.
+  expect((await watched(page)).playedAt).toHaveLength(1);
 });
 
 test("a browser that refuses to play the film still opens onto it, paused, with the bar and Play", async ({ page }) => {

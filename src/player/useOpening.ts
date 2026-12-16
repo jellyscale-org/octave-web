@@ -36,23 +36,32 @@ export function useOpening(video: HTMLVideoElement | null, start: PlayerStart | 
       stop();
       finish();
     };
-    const hold = () => video.removeEventListener("play", viewerPlayed);
+    // A film the viewer plays while the O opens is theirs: the O still finishes, but never plays it again.
+    let viewerTook = false;
+    const viewerTakes = () => {
+      viewerTook = true;
+    };
+    const hold = () => {
+      video.removeEventListener("play", viewerPlayed);
+      video.removeEventListener("play", viewerTakes);
+    };
     const open = () => {
       if (video.readyState < haveCurrentData || video.seeking) return;
       stop();
       // Played early by a browser that wouldn't fetch otherwise: the first frame still holds until the O opens.
       video.pause();
       setRun({ start, phase: opening });
+      video.addEventListener("play", viewerTakes);
       const playNow = () => {
         hold();
         play(video);
       };
       // The film is said to play a moment after it is played, so the O waits for that: the bar, held while the film
       // is paused, never shows between the two. A browser that refuses the play leaves the film paused at once, and
-      // never says it plays; nor does a film the viewer already played.
+      // never says it plays; nor does a film the viewer already played, playing or paused since.
       const playAndOpen = () => {
         hold();
-        if (!video.paused) return finish();
+        if (viewerTook || !video.paused) return finish();
         play(video);
         if (video.paused) return finish();
         video.addEventListener("play", finish, { once: true });
