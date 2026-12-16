@@ -132,7 +132,7 @@ Octave Web is the web app for jellyscale: a React single-page app. Every agent f
 - Keep text contrast at 4.5:1, and at 3:1 for large text and for focus rings, progress and borders that carry meaning.
 - Name every control; run a screen-reader pass each release; honor reduced-motion and caption settings; flash at most three times a second.
 - Report playback to the server every 10 s (±2) playing and every 30 s (±5) paused; never leave a gap over 45 s with the app in front.
-- Show "Unknown" in the info sheet for any fact the engine did not report; show HDR only when the display reports it.
+- In How it plays, omit facts the app does not have; never show "Unknown" or make a quality verdict from missing facts; show HDR only when the display reports it.
 - Never crash or blank the screen on an unknown reason, action or field from the server; show the general message.
 - Make every screen work at the default text size.
 - Allow no crash during the dogfood week.
