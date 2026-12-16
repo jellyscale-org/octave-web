@@ -322,4 +322,10 @@
   .shortcuts-dialog {
     border-color: ButtonText;
   }
+
+  /* The fades would be dark bands over the system's colors; the scrollbar says there is more. */
+  .menu__list:not(.menu__list--pinned)::before,
+  .menu__list:not(.menu__list--pinned)::after {
+    display: none;
+  }
 }
