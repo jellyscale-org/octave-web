@@ -24,10 +24,17 @@ test("a long menu is capped at 360 tall and scrolls, never the window's height",
 });
 
 test("with five rows' room below, a long menu still opens below, capped by that room", () => {
-  // The button's foot at 754 and the gap leave 1000 - 8 - 762 = 230 below; above has more, but five rows fit.
+  // The button's foot at 744 and the gap leave 1000 - 8 - 752 = 240 below; above has more, but five rows fit.
+  const box = menuBox(button(700), tall, view);
+  assert.equal(box.y, 752);
+  assert.equal(box.maxHeight, 240);
+});
+
+test("with less than five rows' room below, a long menu opens above where there is more room", () => {
+  // 1000 - 8 - 762 = 230 below, short of five rows; above, from 80 to 702, is more, so it opens there at 360.
   const box = menuBox(button(710), tall, view);
-  assert.equal(box.y, 762);
-  assert.equal(box.maxHeight, 230);
+  assert.equal(box.maxHeight, menuCap);
+  assert.equal(box.y + menuCap, 702);
 });
 
 test("with too little room below, it opens above, 8 over the button, and stays clear of the header", () => {

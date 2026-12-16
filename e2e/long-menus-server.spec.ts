@@ -89,7 +89,9 @@ test.describe("on a title page in a wide window", () => {
     await expect(choice(page, "Polish")).toBeFocused();
     expect(await wholeInList(choice(page, "Polish"))).toBe(true);
     expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
-    await expectClearOfButtonAndHeader(page, size);
+    // The pill sits low on the stage, with less than five rows' room below it, so the menu opens above, at full height.
+    expect(await expectClearOfButtonAndHeader(page, size)).toBe(false);
+    expect((await box(menu(page))).height).toBeCloseTo(360, 0);
     // Off is above the scrolled tracks, in reach of a pointer, and nothing covers it.
     expect(await pressable(choice(page, off))).toBe(true);
 
