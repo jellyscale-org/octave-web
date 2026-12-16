@@ -430,9 +430,66 @@ test("a subtitle Play answer that arrives after the player closes ends its playb
   closed = true;
   release();
   await expect.poll(() => ends.some((ending) => ending.endsWith(`/${play.id}`))).toBe(true);
-  await page.waitForTimeout(300);
+  // Another screen's load is a controlled point after the late answer, with no wall-clock wait.
+  await page.goto(`${fakeServerAddress}#/`);
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   expect(reports).toEqual([]);
   expect(films).toEqual([]);
+});
+
+test("closing the player while a picked subtitle's WebVTT is held ends its applying Play at once and starts no later Play", async ({ page }) => {
+  let vttRequests = 0;
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let finished: () => void = () => undefined;
+  const routeFinished = new Promise<void>((resolve) => (finished = resolve));
+  await page.route("**/selected.vtt", async (route) => {
+    vttRequests += 1;
+    const second = vttRequests === 2;
+    if (second) await held;
+    // A close aborts the fetch, so continuing a released request afterwards can fail harmlessly.
+    await route.continue().catch(() => undefined);
+    if (second) finished();
+  });
+  await seedSignIn(page, page.request);
+  await page.goto(watchRooms);
+  await startPlaying(page);
+  await pausePlayer(page);
+  // Freeze page time so only the close can settle the held WebVTT, not its own timeout fallback.
+  await page.clock.install();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  expect((await choose(page, deaf)).subtitleTrackId).toBe("rooms-sdh");
+  await expect(row(page, deaf)).toHaveAttribute("aria-checked", "true");
+
+  await openTracks(page);
+  const answered = page.waitForResponse(
+    (response) => isPlay(response.request()) && (response.request().postDataJSON() as PlayBody).subtitleTrackId === "rooms-en-sub",
+  );
+  await row(page, english).click();
+  const applyingId = ((await (await answered).json()) as { id: string }).id;
+  await expect.poll(() => vttRequests).toBe(2);
+
+  let closed = false;
+  const ends: string[] = [];
+  const plays: string[] = [];
+  page.on("request", (request) => {
+    if (!closed) return;
+    if (isEnd(request)) ends.push(path(request));
+    if (isPlay(request)) plays.push(path(request));
+  });
+  closed = true;
+  await page.goto(titleRooms);
+  await expect(page.getByRole("button", { name: /^12 Rooms, Play, Ends at / })).toBeVisible();
+  // The applying Play ends on close while its WebVTT is still held.
+  expect(ends).toContain(`/api/v1/playbacks/${applyingId}`);
+  expect(plays).toEqual([]);
+
+  release();
+  await routeFinished;
+  // Another screen's load is a controlled point after the released WebVTT, with no wall-clock wait.
+  await page.goto(`${fakeServerAddress}#/`);
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  expect(plays).toEqual([]);
 });
 
 test("a subtitle chosen in the player whose WebVTT doesn't load leaves the film playing with subtitles off, and its row says so", async ({ page }) => {
