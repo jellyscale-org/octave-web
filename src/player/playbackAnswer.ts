@@ -1,4 +1,6 @@
 import type { Playback } from "../contract/models.ts";
+import type { CatalogResult } from "../data/catalog.ts";
+import type { ReportResult } from "../data/playbacks.ts";
 import type { PlayerSource, PlayerStart, SubtitleLink, SubtitleName } from "./engine.ts";
 
 // What the player takes from a Play answer: how often to report, the link it may play, and where it starts.
@@ -6,6 +8,24 @@ import type { PlayerSource, PlayerStart, SubtitleLink, SubtitleName } from "./en
 // The Play answer sets the cadence in every state, kept inside the server's silence and short of the 45 s gate.
 const shortestEveryMs = 1_000;
 const longestEveryMs = 40_000;
+
+export type Refused = Extract<ReportResult, { kind: "refused" }>;
+
+// The one refusal of a pick that keeps the film playing: the server can't send that track now.
+export function unavailable(answer: CatalogResult<Playback>): boolean {
+  return answer.kind === "refused" && answer.reason === "track-unavailable";
+}
+
+// Whether the answer is a Play this player can play.
+export function playable(answer: CatalogResult<Playback>, origin: string): boolean {
+  return answer.kind === "ok" && !("status" in readAnswer(answer.value, origin));
+}
+
+// Whether a report's answer stops the film. A report the server couldn't read changes nothing the viewer sees,
+// and one it may take later is sent again when due.
+export function interrupts(result: ReportResult): result is Refused {
+  return result.kind === "refused" && result.action !== "retry" && result.reason !== "invalid-request";
+}
 
 export function reportEvery(playback: Pick<Playback, "reportEveryMs" | "endsAfterSilenceMs">): number {
   const wanted = Math.min(playback.reportEveryMs, longestEveryMs, Math.floor(playback.endsAfterSilenceMs / 3));
