@@ -14,7 +14,7 @@ import { goSideways } from "../player/sideways.ts";
 import { words } from "../words.ts";
 import { swallow, swallowRestOfPress } from "./menuDismiss.ts";
 import { menuItems, type MenuItem, type MenuTarget } from "./menuItems.ts";
-import { placeMenu, type MenuPoint } from "./menuPlacement.ts";
+import { markEdges, placeMenu, pointAround, type MenuPoint } from "./menuPlacement.ts";
 
 const holdMilliseconds = 500;
 const moveTolerance = 10;
@@ -58,13 +58,8 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
     const active = document.activeElement;
     const inside = active instanceof HTMLElement && anchor.current?.contains(active);
     opener.current = inside ? active : anchor.current?.querySelector<HTMLElement>("a, button") ?? null;
-    // The wrapper has no box of its own: measure the control that opened the menu.
-    const box = opener.current?.getBoundingClientRect();
-    setPoint({
-      x: location?.x ?? box?.left ?? 0,
-      y: location?.y ?? box?.bottom ?? 0,
-      flipY: location?.y ?? box?.top ?? 0,
-    });
+    // At the pointer that opened it; else under the control that did, as the wrapper has no box of its own.
+    setPoint(location ? { x: location.x, y: location.y, flipY: location.y } : pointAround(opener.current));
     setOpen(true);
   }
 
@@ -268,7 +263,9 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
           role="menu"
           aria-label={`${words["action.more"]()}: ${target.title.name}`}
           ref={menu}
+          popover="manual"
           onKeyDown={onMenuKeyDown}
+          onScrollCapture={(event) => markEdges(event.currentTarget)}
         >
           <ul className="menu__list" role="none">
             {items.map((item) => (

@@ -82,6 +82,32 @@
   background: var(--sys-color-surface-raised);
 }
 
+/* Subtitles' Off stays at the top as the lists scroll, so subtitles can always be turned off in one press; under the
+   lists' headings where they stay too. A hairline sets it apart from the tracks once the menu scrolls. */
+.player-choices[data-list="subtitles"] > .player-choice:first-of-type {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: calc(var(--sys-space-s) * -1);
+  background: var(--sys-color-surface-raised);
+}
+
+.player-menu:has(.player-tracks__note:not(:empty)) .player-choices[data-list="subtitles"] > .player-choice:first-of-type {
+  inset-block-start: calc(var(--ref-space-12) + var(--ref-space-6) + 0.8125rem - var(--sys-space-s));
+}
+
+.player-menu[data-scrolls] .player-choices[data-list="subtitles"] > .player-choice:first-of-type {
+  box-shadow: 0 var(--ref-border-hairline) 0 var(--sys-color-line-subtle);
+}
+
+/* A row taking focus scrolls clear of Off, focus ring and all, never under it. */
+.player-menu:has([data-list="subtitles"]) {
+  scroll-padding-block-start: calc(var(--choice-size) + var(--ref-border-hairline) + var(--sys-focus-ring-width) + var(--sys-focus-ring-offset));
+}
+
+.player-menu:has([data-list="subtitles"]):has(.player-tracks__note:not(:empty)) {
+  scroll-padding-block-start: calc(var(--ref-space-12) + var(--ref-space-6) + 0.8125rem + var(--choice-size) + var(--ref-border-hairline) + var(--sys-focus-ring-width) + var(--sys-focus-ring-offset));
+}
+
 /* A choice that didn't load, said under the lists in the secondary tone, and kept in view at the foot while the
    lists scroll, across its width and down over its own padding there, so no row shows beside or under it; empty, it
    takes no room. */
@@ -181,6 +207,8 @@
     max-block-size: 78dvh;
     padding: var(--ref-space-8) max(var(--ref-space-16), env(safe-area-inset-right)) var(--menu-foot) max(var(--ref-space-16), env(safe-area-inset-left));
     --menu-foot: max(var(--ref-space-24), env(safe-area-inset-bottom));
+    /* The sheet's rows, which Off's room at the top is measured by. */
+    --choice-size: calc(var(--sys-size-target-min) * 2);
     border-radius: var(--ref-radius-sheet) var(--ref-radius-sheet) 0 0;
   }
 

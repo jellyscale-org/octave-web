@@ -4,12 +4,10 @@ import { words } from "../words.ts";
 import type { Choice } from "./ChoiceMenu.tsx";
 import { Icon } from "./Icons.tsx";
 import { swallow, swallowRestOfPress } from "./menuDismiss.ts";
-import { placeMenu, type MenuPoint } from "./menuPlacement.ts";
+import { markEdges, placeMenu, pointAround, showRow, type MenuPoint } from "./menuPlacement.ts";
 import { Sheet } from "./Sheet.tsx";
 
 const sheetQuery = `(max-width: ${breakpoints["ref.breakpoint.width.menu-sheet-max"]})`;
-// The design's menu hangs this far under its button.
-const menuGap = 8;
 
 function subscribeSheet(change: () => void): () => void {
   const query = window.matchMedia(sheetQuery);
@@ -24,11 +22,6 @@ function useMoreSheet(): boolean {
 
 function versionInUse(versions: readonly Choice[]): Choice | undefined {
   return versions.find((choice) => choice.selected) ?? versions[0];
-}
-
-function pointUnder(element: Element | null): MenuPoint {
-  const box = element?.getBoundingClientRect();
-  return { x: box?.left ?? 0, y: (box?.bottom ?? 0) + menuGap, flipY: box?.top ?? 0 };
 }
 
 interface TitleMoreProps {
@@ -50,7 +43,7 @@ export function TitleMore({ name, versions, onPick, openAt }: TitleMoreProps) {
   const open = point !== undefined;
 
   useLayoutEffect(() => {
-    if (openAt !== undefined) setPoint(pointUnder(button.current));
+    if (openAt !== undefined) setPoint(pointAround(button.current));
   }, [openAt]);
 
   function close() {
@@ -61,7 +54,7 @@ export function TitleMore({ name, versions, onPick, openAt }: TitleMoreProps) {
 
   function openMenu() {
     if (open) return;
-    setPoint(pointUnder(button.current));
+    setPoint(pointAround(button.current));
   }
 
   function toggle() {
@@ -135,6 +128,7 @@ function MoreMenu({ name, versions, focusId, point, onPick, onClose }: StepsProp
     const asked = menu.current.querySelectorAll<HTMLElement>("[role='menuitemradio']")[focusAt];
     const chosen = listing ? (asked ?? menu.current.querySelector<HTMLElement>("[aria-checked='true']") ?? menu.current.querySelector<HTMLElement>("[role='menuitemradio']")) : menu.current.querySelector<HTMLElement>("[role='menuitem']");
     chosen?.focus({ preventScroll: true });
+    showRow(menu.current, chosen, true);
   }, [point, listing, focusAt]);
 
   // A press outside only closes the menu: nothing beneath is pressed, followed or opened, and More takes focus back.
@@ -159,7 +153,9 @@ function MoreMenu({ name, versions, focusId, point, onPick, onClose }: StepsProp
     const index = items.indexOf(document.activeElement as HTMLElement);
     const focusAt = (position: number) => {
       event.preventDefault();
-      items[(position + items.length) % items.length]?.focus();
+      const item = items[(position + items.length) % items.length];
+      item?.focus({ preventScroll: true });
+      if (menu.current) showRow(menu.current, item ?? null);
     };
     if (event.key === "ArrowDown") focusAt(index + 1);
     else if (event.key === "ArrowUp") focusAt(index - 1);
@@ -176,7 +172,15 @@ function MoreMenu({ name, versions, focusId, point, onPick, onClose }: StepsProp
   }
 
   return (
-    <div className="menu menu--more" role="menu" aria-label={name} ref={menu} onKeyDown={onKeyDown}>
+    <div
+      className="menu menu--more"
+      role="menu"
+      aria-label={name}
+      ref={menu}
+      popover="manual"
+      onKeyDown={onKeyDown}
+      onScrollCapture={(event) => markEdges(event.currentTarget)}
+    >
       <ul className="menu__list" role="none">
         {listing ? (
           versions.map((choice) => (

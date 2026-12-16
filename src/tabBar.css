@@ -44,7 +44,7 @@
   }
 
   /* A menu drawn as a bottom sheet covers the bar, as a phone's sheet does, even from inside a title's card. */
-  html:has(.menu:not(.menu--seasons)) .header__nav {
+  html:has(.menu) .header__nav {
     visibility: hidden;
   }
 
