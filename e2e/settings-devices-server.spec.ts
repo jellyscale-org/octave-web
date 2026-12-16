@@ -7,7 +7,7 @@ import { recordRequests, seedSignIn, signInButton, signInKey, storedSignIn } fro
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const isolated = (name: string) => `\u2068${name}\u2069`;
 const settings = `${fakeServerAddress}#/settings`;
-const deviceIds = [
+const deviceIds: readonly [string, string, string] = [
   "5eb97db7-0e14-4f7e-a883-38f7173f875f",
   "9a1c2e4f-6b7d-4c88-9d3e-2f4a6b8c0d12",
   "3b0f6a7e-2d44-4a55-8c0a-1a5f0e9b7c21",
@@ -30,6 +30,22 @@ async function changeStoredKey(page: Page, key: string, announce = true) {
     localStorage.setItem(name, value);
     if (dispatch) window.dispatchEvent(new StorageEvent("storage", { key: name, newValue: value }));
   }, [signInKey, key, announce] as const);
+}
+
+function accountDevice(id: string, name: string, current: boolean) {
+  const now = new Date().toISOString();
+  return { id, app: "android-tv", name, current, signedInAt: now, lastUsedAt: now };
+}
+
+async function mockAccountDevices(page: Page, seedKey: string, oldDevices: readonly object[], newDevices: readonly object[]) {
+  await page.route("**/api/v1/devices", (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const key = route.request().headers()["jellyscale-page-key"] ?? "";
+    return route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({ devices: key === seedKey ? oldDevices : newDevices }),
+    });
+  });
 }
 
 test("Signed-in devices lists this account's devices with local dates, untrusted names and the approved dialog", async ({ page }) => {
@@ -101,6 +117,23 @@ test("Signed-in devices lists this account's devices with local dates, untrusted
   expect(overflow).toBeLessThanOrEqual(0);
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(seed.key).not.toBe("");
+});
+
+test("a long unbroken device name wraps inside the sign-out dialog", async ({ page }) => {
+  const seed = await seedSignIn(page, page.request);
+  const longName = "W".repeat(80);
+  const devices = [accountDevice(deviceIds[0], "Chrome on macOS", true), accountDevice(deviceIds[1], longName, false)];
+  await mockAccountDevices(page, seed.key, devices, []);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(settings);
+  await page.getByRole("button", { name: `Sign out ${isolated(longName)}`, exact: true }).click();
+  const dialog = await signOutDialog(page, longName);
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return element.scrollWidth <= element.clientWidth && box.left >= 0 && box.right <= window.innerWidth;
+  })).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 
 test("a 204 removes the row, refetches the list and moves focus to the next device", async ({ page }) => {
@@ -375,6 +408,45 @@ test("a changed account drops the fetched list before controls and refetches und
   await expect(page.getByText("New account device")).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(deletes).toBe(0);
+});
+
+test("a key changed without a storage event while the sign-out dialog is open sends no sign-out and loads the new account", async ({ page }) => {
+  const seed = await seedSignIn(page, page.request);
+  const key2 = "1".repeat(43);
+  const sent = recordRequests(page);
+  const oldDevices = [accountDevice(deviceIds[0], "Chrome on macOS", true), accountDevice(deviceIds[1], "SHIELD Android TV", false)];
+  const newDevices = [accountDevice(deviceIds[2], "New account device", false)];
+  await mockAccountDevices(page, seed.key, oldDevices, newDevices);
+  await page.goto(settings);
+  await page.getByRole("button", { name: /^Sign out .*SHIELD Android TV/ }).click();
+  const dialog = await signOutDialog(page, "SHIELD Android TV");
+  await expect(dialog).toBeVisible();
+  await changeStoredKey(page, key2, false);
+  await dialog.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page.getByText("New account device")).toBeVisible();
+  await expect(page.getByText("SHIELD Android TV")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 2, name: "Signed-in devices" })).toBeFocused();
+  expect(sent.filter((entry) => entry.method === "DELETE")).toHaveLength(0);
+  expect(sent.some((entry) => entry.method === "GET" && entry.pageKey === key2)).toBe(true);
+});
+
+test("a cross-tab key change unmounts the open sign-out dialog and moves focus to the heading", async ({ page }) => {
+  const seed = await seedSignIn(page, page.request);
+  const key2 = "2".repeat(43);
+  const sent = recordRequests(page);
+  const oldDevices = [accountDevice(deviceIds[0], "Chrome on macOS", true), accountDevice(deviceIds[1], "SHIELD Android TV", false)];
+  const newDevices = [accountDevice(deviceIds[2], "New account device", false)];
+  await mockAccountDevices(page, seed.key, oldDevices, newDevices);
+  await page.goto(settings);
+  await page.getByRole("button", { name: /^Sign out .*SHIELD Android TV/ }).click();
+  const dialog = await signOutDialog(page, "SHIELD Android TV");
+  await expect(dialog).toBeVisible();
+  await changeStoredKey(page, key2);
+  await expect(page.getByText("New account device")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 2, name: "Signed-in devices" })).toBeFocused();
+  expect(sent.filter((entry) => entry.method === "DELETE")).toHaveLength(0);
 });
 
 test("a device list answer that arrives for the old credential is discarded", async ({ page }) => {

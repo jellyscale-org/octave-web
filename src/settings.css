@@ -403,7 +403,8 @@
 @media (hover: none) {
   .switch,
   .skip-pill,
-  .about__more summary {
+  .about__more summary,
+  .devices__signout {
     min-block-size: calc(var(--sys-size-target-min) * 2);
   }
 }

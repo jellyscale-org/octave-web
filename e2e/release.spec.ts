@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { screenReady } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
@@ -53,6 +56,21 @@ test("a release build shows no invented titles", async ({ page }) => {
   await page.goto(`${fakeServerAddress}#/title/browse-ice-bound`);
   await screenReady(page, "This isn’t available any more.");
   await expect(page.getByRole("heading", { name: "Ice Bound" })).toHaveCount(0);
+});
+
+test("a release build carries no invented sample devices", () => {
+  const built = fileURLToPath(new URL("../dist-release/", import.meta.url));
+  const files = readdirSync(built, { recursive: true, encoding: "utf8" }).filter((file) => /\.(?:js|css|html)$/.test(file));
+  const release = files.map((file) => readFileSync(join(built, file), "utf8")).join("\n");
+  for (const invented of [
+    "SHIELD Android TV",
+    "Chrome on macOS",
+    "5eb97db7-0e14-4f7e-a883-38f7173f875f",
+    "9a1c2e4f-6b7d-4c88-9d3e-2f4a6b8c0d12",
+    "3b0f6a7e-2d44-4a55-8c0a-1a5f0e9b7c21",
+  ]) {
+    expect(release).not.toContain(invented);
+  }
 });
 
 test("a release build invents nobody: only the one sign-in, unnamed, with an account menu", async ({ page }) => {
