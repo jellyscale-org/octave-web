@@ -30,6 +30,27 @@ test("a mark stays after the language, including where a script tells tracks apa
   ]);
 });
 
+test("every applicable mark shows, while one mark or none keeps its label", () => {
+  assert.deepEqual(trackLabels([
+    { language: "eng" },
+    { language: "eng", forced: true },
+    { language: "eng", forDeaf: true },
+    { language: "eng", forced: true, forDeaf: true },
+  ]), [
+    "English",
+    "English (signs and foreign words only)",
+    "English, for deaf and hard of hearing",
+    "English (signs and foreign words only), for deaf and hard of hearing",
+  ]);
+  assert.deepEqual(trackLabels([
+    { language: "eng", audioDescription: true },
+    { language: "eng", audioDescription: true, forDeaf: true },
+  ]), [
+    "English, audio description",
+    "English, audio description, for deaf and hard of hearing",
+  ]);
+});
+
 test("alike tracks in the player keep one name each", () => {
   assert.deepEqual(trackLabels([{ language: "eng" }, { language: "eng" }]), ["English", "English (2)"]);
 });

@@ -1,6 +1,7 @@
 import type { AudioCapability, How, Track, TrackDelivery } from "../contract/models.ts";
 import { channelWords, trackName, trackNames } from "../data/titleDetails.ts";
 import { words } from "../words.ts";
+import { withPurposes } from "./labels.ts";
 
 // The Audio column of a playback from the server: every audio track of the version playing, the one known to play
 // marked, and under each track that won't go out as it is, a note saying what the server does with it.
@@ -160,27 +161,23 @@ function noteFor(track: Track, audio: SessionAudio, playingId: string | undefine
   return undefined;
 }
 
-// The purpose comes after the format: "English stereo, Dolby Digital, commentary".
-function purposeOf(name: string, track: Track): string {
-  if (track.forced) return words["tracks.forced"]({ language: name });
-  if (track.hearingImpaired) return words["tracks.forDeaf"]({ language: name });
-  if (track.audioDescription) return words["tracks.audioDescription"]({ language: name });
-  if (track.commentary) return words["tracks.commentary"]({ language: name });
-  return name;
-}
-
 // The names from the title page put the purpose before the format; the Audio column puts it after.
 function withoutPurpose(track: Track): Track {
   return { ...track, forced: false, hearingImpaired: false, audioDescription: false, commentary: false };
 }
 
-// The title page's name for the track, its format, then its purpose. The file's own main track is the title's original
-// sound: "English 5.1, AAC, original".
+// The title page's name for the track, its format, then every purpose in the design's order. The file's own main
+// track is the title's original sound: "English 5.1, AAC, original".
 function labelOf(name: string, track: Track): string {
   const format = formatOf(track);
   const named = format ? words["tracks.withFormat"]({ name, format }) : name;
-  const marked = purposeOf(named, track);
-  return track.default ? words["tracks.original"]({ name: marked }) : marked;
+  return withPurposes(named, {
+    forced: track.forced,
+    original: track.default,
+    audioDescription: track.audioDescription,
+    forHardOfHearing: track.hearingImpaired,
+    commentary: track.commentary,
+  });
 }
 
 export function audioChoice(tracks: readonly Track[], audio: SessionAudio, choose: (id: string) => void): AudioChoice {

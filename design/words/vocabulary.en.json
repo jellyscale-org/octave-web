@@ -649,6 +649,7 @@
     "tracks.formatPcm": "PCM",
     "tracks.formatAac": "AAC",
     "tracks.forDeaf": "{language}, for deaf and hard of hearing",
+    "tracks.forHardOfHearing": "{language}, for hard of hearing",
     "tracks.forced": "{language} (signs and foreign words only)",
     "tracks.audioDescription": "{language}, audio description",
     "tracks.channels": "{language}, {channels}",

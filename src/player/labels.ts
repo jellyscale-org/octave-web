@@ -81,14 +81,33 @@ export interface TrackMarks {
   readonly audioDescription?: boolean;
 }
 
+export interface TrackPurposes {
+  readonly forced?: boolean;
+  readonly original?: boolean;
+  readonly audioDescription?: boolean;
+  readonly forDeaf?: boolean;
+  readonly forHardOfHearing?: boolean;
+  readonly commentary?: boolean;
+}
+
+// Every applicable mark adds to the language in the design's order: a forced subtitle's parenthesis stays right after
+// the language, a sound track's original and audio description come before its audience, and commentary comes last.
+export function withPurposes(language: string, purposes: TrackPurposes): string {
+  let label = language;
+  if (purposes.forced) label = words["tracks.forced"]({ language: label });
+  if (purposes.original) label = words["tracks.original"]({ name: label });
+  if (purposes.audioDescription) label = words["tracks.audioDescription"]({ language: label });
+  if (purposes.forDeaf) label = words["tracks.forDeaf"]({ language: label });
+  if (purposes.forHardOfHearing) label = words["tracks.forHardOfHearing"]({ language: label });
+  if (purposes.commentary) label = words["tracks.commentary"]({ language: label });
+  return label;
+}
+
 export function composeLabels(marks: readonly TrackMarks[]): string[] {
   const languages = languageNames(marks.map((mark) => mark.language));
   return marks.map((mark, index) => {
     const language = languages[index] ?? words["tracks.undetermined"]();
-    if (mark.forced) return words["tracks.forced"]({ language });
-    if (mark.forDeaf) return words["tracks.forDeaf"]({ language });
-    if (mark.audioDescription) return words["tracks.audioDescription"]({ language });
-    return language;
+    return withPurposes(language, { forced: mark.forced, audioDescription: mark.audioDescription, forDeaf: mark.forDeaf });
   });
 }
 

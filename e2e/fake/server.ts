@@ -498,6 +498,7 @@ titleDetails.set("film-languages", film("film-languages", "Tongues", 2020, [
     track("languages-arabic", "subtitle", "ara"),
     track("languages-english", "subtitle", "eng"),
     track("languages-sdh", "subtitle", "eng", { hearingImpaired: true }),
+    track("languages-forced-sdh", "subtitle", "eng", { forced: true, hearingImpaired: true }),
     track("languages-french", "subtitle", "fra"),
   ]),
 ]));
