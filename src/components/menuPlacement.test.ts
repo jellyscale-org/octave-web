@@ -75,6 +75,16 @@ test("a menu never leaves the window sideways, keeping 8 clear of each edge", ()
   assert.equal(menuBox(button(300, 2), short, view).x, 8);
 });
 
+test("a menu opened from a button inside the header still keeps 8 clear of the header's foot", () => {
+  // The account button ends at 54 inside a header ending at 64: 8 under the button is 62, so the header wins at 72.
+  const header = { ...view, headerBottom: 64 };
+  const box = menuBox({ x: 1382, y: 62, flipY: 2, alignRight: true }, short, header);
+  assert.equal(box.y, 72);
+  assert.equal(box.x, 1382 - short.width);
+  // The room below is measured from there.
+  assert.equal(menuBox({ x: 1382, y: 62, flipY: 2, alignRight: true }, tall, { ...header, height: 300 }).maxHeight, 300 - 8 - 72);
+});
+
 test("a menu ending at its button's right edge lines up with it", () => {
   const box = menuBox({ x: 1400, y: 60, flipY: 4, alignRight: true }, short, { ...view, headerBottom: 0 });
   assert.equal(box.x, 1400 - short.width);

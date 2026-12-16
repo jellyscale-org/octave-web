@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { markEdges, placeMenu, pointAround, showRow, type MenuPoint } from "./menuPlacement.ts";
+import { followAnchor, markEdges, placeMenu, pointAround, showRow, type MenuPoint } from "./menuPlacement.ts";
 
 export interface Choice {
   id: string;
@@ -77,6 +77,10 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
   useLayoutEffect(() => {
     if (open && menu.current) placeMenu(menu.current, point);
   }, [open, point]);
+
+  useEffect(() => {
+    if (open && menu.current) return followAnchor(menu.current, () => pointAround(trigger.current));
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;

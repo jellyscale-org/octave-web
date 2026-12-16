@@ -4,7 +4,7 @@ import { words } from "../words.ts";
 import type { Choice } from "./ChoiceMenu.tsx";
 import { Icon } from "./Icons.tsx";
 import { swallow, swallowRestOfPress } from "./menuDismiss.ts";
-import { markEdges, placeMenu, pointAround, showRow, type MenuPoint } from "./menuPlacement.ts";
+import { followAnchor, markEdges, placeMenu, pointAround, showRow, type MenuPoint } from "./menuPlacement.ts";
 import { Sheet } from "./Sheet.tsx";
 
 const sheetQuery = `(max-width: ${breakpoints["ref.breakpoint.width.menu-sheet-max"]})`;
@@ -103,7 +103,7 @@ export function TitleMore({ name, versions, onPick, openAt }: TitleMoreProps) {
           )}
         </Sheet>
       )}
-      {open && !asSheet && point && <MoreMenu name={name} versions={versions} focusId={focusId} point={point} onPick={pick} onClose={close} />}
+      {open && !asSheet && point && <MoreMenu name={name} versions={versions} focusId={focusId} point={point} anchor={() => pointAround(button.current)} onPick={pick} onClose={close} />}
     </div>
   );
 }
@@ -116,7 +116,7 @@ interface StepsProps {
 }
 
 // The Version row, then the versions it opens, in the same panel. Escape goes back to the row before it closes.
-function MoreMenu({ name, versions, focusId, point, onPick, onClose }: StepsProps & { name: string; point: MenuPoint; onClose: () => void }) {
+function MoreMenu({ name, versions, focusId, point, anchor, onPick, onClose }: StepsProps & { name: string; point: MenuPoint; anchor: () => MenuPoint; onClose: () => void }) {
   const menu = useRef<HTMLDivElement>(null);
   const [listing, setListing] = useState(focusId !== undefined);
   const inUse = versionInUse(versions);
@@ -124,12 +124,17 @@ function MoreMenu({ name, versions, focusId, point, onPick, onClose }: StepsProp
 
   useLayoutEffect(() => {
     if (!menu.current) return;
-    placeMenu(menu.current, point);
+    placeMenu(menu.current, anchor());
     const asked = menu.current.querySelectorAll<HTMLElement>("[role='menuitemradio']")[focusAt];
     const chosen = listing ? (asked ?? menu.current.querySelector<HTMLElement>("[aria-checked='true']") ?? menu.current.querySelector<HTMLElement>("[role='menuitemradio']")) : menu.current.querySelector<HTMLElement>("[role='menuitem']");
     chosen?.focus({ preventScroll: true });
     showRow(menu.current, chosen, true);
   }, [point, listing, focusAt]);
+
+  // The first anchor reads the button afresh each time, so it serves for as long as the menu is open.
+  useEffect(() => {
+    if (menu.current) return followAnchor(menu.current, anchor);
+  }, []);
 
   // A press outside only closes the menu: nothing beneath is pressed, followed or opened, and More takes focus back.
   useEffect(() => {

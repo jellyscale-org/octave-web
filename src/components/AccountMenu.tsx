@@ -185,6 +185,7 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
           items={items}
           point={menu.point}
           byPointer={menu.byPointer}
+          opener={opener.current}
           onClose={close}
         />
       )}

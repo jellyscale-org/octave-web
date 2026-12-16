@@ -14,7 +14,7 @@ import { goSideways } from "../player/sideways.ts";
 import { words } from "../words.ts";
 import { swallow, swallowRestOfPress } from "./menuDismiss.ts";
 import { menuItems, type MenuItem, type MenuTarget } from "./menuItems.ts";
-import { markEdges, placeMenu, pointAround, type MenuPoint } from "./menuPlacement.ts";
+import { followAnchor, markEdges, placeMenu, pointAround, type MenuPoint } from "./menuPlacement.ts";
 
 const holdMilliseconds = 500;
 const moveTolerance = 10;
@@ -73,6 +73,14 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
   useLayoutEffect(() => {
     if (menu.current) placeMenu(menu.current, point);
   }, [point, open]);
+
+  // Opened from a control, it follows that control as the page scrolls or the window resizes; opened at the pointer,
+  // it stays at that point, kept inside the window.
+  useEffect(() => {
+    if (!open || !menu.current) return;
+    const atPointer = point.y === point.flipY;
+    return followAnchor(menu.current, () => (atPointer ? point : pointAround(opener.current)));
+  }, [open, point]);
 
   useEffect(() => {
     for (const button of anchor.current?.querySelectorAll("[data-menu-open]") ?? []) {
