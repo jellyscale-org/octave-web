@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { menuBox, menuCap, menuGap, scrollEdges, type MenuPoint } from "./menuPlacement.ts";
+import { menuBox, menuCap, menuGap, rowScroll, scrollEdges, type MenuPoint } from "./menuPlacement.ts";
 
 const view = { width: 1440, height: 1000, headerBottom: 72 };
 
@@ -71,6 +71,32 @@ test("a menu never leaves the window sideways, keeping 8 clear of each edge", ()
 test("a menu ending at its button's right edge lines up with it", () => {
   const box = menuBox({ x: 1400, y: 60, flipY: 4, alignRight: true }, short, { ...view, headerBottom: 0 });
   assert.equal(box.x, 1400 - short.width);
+});
+
+// A list from 100 to 400 on the screen, and a row 44 tall at the given place.
+const list = { top: 100, bottom: 400 };
+const row = (top: number) => ({ top, bottom: top + 44 });
+
+test("on opening, the chosen row is scrolled to the list's middle", () => {
+  // The row's middle at 922 comes to the list's middle at 250.
+  assert.equal(rowScroll(list, row(900), 29, true), 672);
+  // A row near the top asks to go up; the browser holds the list at its top.
+  assert.ok(rowScroll(list, row(120), 29, true) < 0);
+});
+
+test("moving focus scrolls only as far as shows the row whole, clear of the fade below or above", () => {
+  // Below the foot: its foot 29 above the list's.
+  assert.equal(rowScroll(list, row(380), 29, false), 53);
+  // Above the top: its top 29 below the list's.
+  assert.equal(rowScroll(list, row(90), 29, false), -39);
+  // Already clear of both edges: no scroll.
+  assert.equal(rowScroll(list, row(200), 29, false), 0);
+});
+
+test("in a list barely taller than a row, the row is shown whole even where the fades can't be cleared", () => {
+  const tight = { top: 100, bottom: 160 };
+  // 16 to spare: the row keeps 8 from each edge, not 29.
+  assert.equal(rowScroll(tight, row(150), 29, false), 42);
 });
 
 test("a list scrolls, with rows hidden past an edge only where it has scrolled from that edge", () => {

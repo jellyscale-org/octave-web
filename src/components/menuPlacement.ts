@@ -82,23 +82,32 @@ export function markEdges(menu: HTMLElement): void {
   menu.toggleAttribute("data-more-below", edges.below);
 }
 
-// Scrolls the menu's list, and nothing around it, so the row shows whole and clear of the fades at its edges; or,
-// on opening, so it stands in the middle, which is the top for a row near the top.
+export interface Span {
+  top: number;
+  bottom: number;
+}
+
+// How far a list scrolls to show a row whole, kept this far from its edges where it has the room; or, on opening, to
+// stand it in the middle, which the browser holds at the top for a row near the top.
+export function rowScroll(room: Span, place: Span, edge: number, centered: boolean): number {
+  const slack = (room.bottom - room.top) - (place.bottom - place.top);
+  if (centered) return place.top - room.top - slack / 2;
+  const clear = Math.min(edge, Math.max(0, slack / 2));
+  if (place.top - clear < room.top) return Math.floor(place.top - clear - room.top);
+  if (place.bottom + clear > room.bottom) return Math.ceil(place.bottom + clear - room.bottom);
+  return 0;
+}
+
+// Scrolls the menu's list, and nothing around it, so the row shows whole, ring and all, clear of the fades at its
+// edges; or, on opening, so it stands in the middle.
 export function showRow(menu: HTMLElement, row: Element | null, centered = false): void {
   const list = menuList(menu);
   if (!list || !row || !list.contains(row)) return;
-  const room = list.getBoundingClientRect();
-  const place = row.getBoundingClientRect();
-  if (centered) {
-    list.scrollBy({ top: place.top - room.top - (room.height - place.height) / 2 });
-    return;
-  }
   const fade = parseFloat(getComputedStyle(menu).getPropertyValue("--menu-fade")) || 0;
   const style = getComputedStyle(row);
   const ring = (parseFloat(style.outlineWidth) || 0) + (parseFloat(style.outlineOffset) || 0);
-  const edge = Math.min(fade + ring, Math.max(0, (room.height - place.height) / 2));
-  if (place.top - edge < room.top) list.scrollBy({ top: Math.floor(place.top - edge - room.top) });
-  else if (place.bottom + edge > room.bottom) list.scrollBy({ top: Math.ceil(place.bottom + edge - room.bottom) });
+  const by = rowScroll(list.getBoundingClientRect(), row.getBoundingClientRect(), fade + ring, centered);
+  if (by !== 0) list.scrollBy({ top: by });
 }
 
 // Lifts the menu into the top layer, above the header and every stage, then places it from its point.

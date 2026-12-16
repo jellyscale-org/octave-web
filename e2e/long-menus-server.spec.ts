@@ -146,8 +146,14 @@ test("under 600 px wide a long Subtitles menu is a sheet at the foot, on the cho
   await expect(pill(page)).toHaveAccessibleName(`${words["heading.subtitles"]()} ${off}`);
 });
 
-test("in the player, an overflowing Subtitles column keeps Off at its top as the tracks scroll", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
+for (const [shape, size] of [["menu", { width: 1440, height: 1000 }], ["sheet", { width: 390, height: 844 }]] as const) {
+  test(`in the player's ${shape}, an overflowing Subtitles list keeps Off at its top as the tracks scroll`, async ({ page }) => {
+    await playerSubtitles(page, size);
+  });
+}
+
+async function playerSubtitles(page: Page, size: { width: number; height: number }) {
+  await page.setViewportSize(size);
   await seedSignIn(page, page.request);
   await page.goto(watchVoices);
   await filmOpened(page);
@@ -173,4 +179,4 @@ test("in the player, an overflowing Subtitles column keeps Off at its top as the
   expect(await pressable(focused)).toBe(true);
   await page.keyboard.press("Home");
   await expect(row(off)).toBeFocused();
-});
+}

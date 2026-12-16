@@ -95,6 +95,12 @@
   inset-block-start: calc(var(--ref-space-12) + var(--ref-space-6) + 0.8125rem - var(--sys-space-s));
 }
 
+@media (hover: hover) {
+  .player-choices[data-list="subtitles"] > .player-choice:first-of-type:hover {
+    background: var(--sys-color-surface-highlight);
+  }
+}
+
 .player-menu[data-scrolls] .player-choices[data-list="subtitles"] > .player-choice:first-of-type {
   box-shadow: 0 var(--ref-border-hairline) 0 var(--sys-color-line-subtle);
 }
@@ -268,9 +274,17 @@
     padding: 0 0 var(--ref-space-6);
   }
 
-  /* Stacked, the headings scroll with their lists. */
+  /* Stacked, the headings scroll with their lists, so Off stays at the sheet's top and keeps only its own room there. */
   .player-menu:has(.player-tracks__note:not(:empty)) .player-choices__heading {
     position: static;
+  }
+
+  .player-menu:has(.player-tracks__note:not(:empty)) .player-choices[data-list="subtitles"] > .player-choice:first-of-type {
+    inset-block-start: calc(var(--sys-space-s) * -1);
+  }
+
+  .player-menu:has([data-list="subtitles"]):has(.player-tracks__note:not(:empty)) {
+    scroll-padding-block-start: calc(var(--choice-size) + var(--ref-border-hairline) + var(--sys-focus-ring-width) + var(--sys-focus-ring-offset));
   }
 
   .player-tracks__note {
