@@ -65,6 +65,7 @@ function growth(mark: DOMRect, frame: DOMRect): number {
 // starts, over the picture mid-film. The opening's steps run from the player's data-opening (loader.css).
 export function Loader({ step }: { step: "waiting" | Opening["name"] | "mid" }) {
   const shape = useId();
+  const box = useRef<HTMLDivElement>(null);
   const drawing = useRef<SVGSVGElement>(null);
   const onBlack = step !== "mid";
 
@@ -72,11 +73,17 @@ export function Loader({ step }: { step: "waiting" | Opening["name"] | "mid" }) 
     const mark = drawing.current;
     const frame = mark?.closest(".player");
     if (step !== "rose" || !mark || !frame) return;
-    mark.style.setProperty("--loader-grow", growth(mark.getBoundingClientRect(), frame.getBoundingClientRect()).toFixed(2));
+    box.current?.style.setProperty("--loader-grow", growth(mark.getBoundingClientRect(), frame.getBoundingClientRect()).toFixed(2));
   }, [step]);
 
   return (
-    <div className="loader" data-ground={onBlack ? "black" : "film"} aria-hidden="true">
+    <div ref={box} className="loader" data-ground={onBlack ? "black" : "film"} aria-hidden="true">
+      {/* The black around the counter grows with the O beneath it, outside its glow, so the glow shows over it. */}
+      {onBlack && (
+        <svg className="loader__window" viewBox="62 344 671 736">
+          <path className="loader__cover" d={cover} fillRule="evenodd" />
+        </svg>
+      )}
       <svg ref={drawing} className="loader__o" viewBox="62 344 671 736">
         <defs>
           <mask id={shape} maskUnits="userSpaceOnUse" x="0" y="280" width="800" height="864">
@@ -100,12 +107,7 @@ export function Loader({ step }: { step: "waiting" | Opening["name"] | "mid" }) 
             </g>
           </g>
         </g>
-        {onBlack && (
-          <>
-            <path className="loader__cover" d={cover} fillRule="evenodd" />
-            <path className="loader__solid" d={ring} fillRule="evenodd" />
-          </>
-        )}
+        {onBlack && <path className="loader__solid" d={ring} fillRule="evenodd" />}
       </svg>
     </div>
   );
