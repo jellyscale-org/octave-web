@@ -5,6 +5,7 @@
   inline-size: 620px;
 }
 
+/* The summary, then the reasons about the file and which version plays, directly under it in the same style. */
 .player-how__summary {
   padding: var(--ref-space-12) var(--ref-space-12) var(--ref-space-4);
   color: var(--sys-color-player-text-secondary);
@@ -12,12 +13,11 @@
   line-height: 1.4;
 }
 
-/* Reasons about the file, and which version plays, under the summary in the reasons' style. */
 .player-how__note {
-  padding: var(--ref-space-2) var(--ref-space-12) var(--ref-space-4);
+  padding: 0 var(--ref-space-12) var(--ref-space-4);
   color: var(--sys-color-player-text-secondary);
-  font-size: 0.8125rem;
-  line-height: 1.35;
+  font-size: 0.9375rem;
+  line-height: 1.4;
 }
 
 .player-how__table {
@@ -93,8 +93,8 @@
   }
 
   .player-how__note {
-    padding: var(--ref-space-2) 0 var(--ref-space-4);
-    font-size: 0.9375rem;
+    padding: 0 0 var(--ref-space-4);
+    font-size: 1.0625rem;
   }
 
   .player-how__list {

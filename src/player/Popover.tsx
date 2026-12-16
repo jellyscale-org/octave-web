@@ -196,7 +196,8 @@ export function Popover({ name, label, onClose, children, initialFocus }: {
         aria-modal={sheet ? true : undefined}
         data-raised={raise === undefined ? undefined : ""}
         style={raise === undefined ? undefined : { "--names-block-size": `${raise}px` } as CSSProperties}
-        tabIndex={-1}
+        // A panel with no row to focus is a stop of its own, so the keyboard can scroll facts that take no focus.
+        tabIndex={initialFocus ? -1 : 0}
         data-own-arrows=""
         onKeyDown={(event) => {
           if (event.key !== "Escape" && event.key !== "Tab") return;
