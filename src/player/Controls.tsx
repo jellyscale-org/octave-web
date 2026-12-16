@@ -5,7 +5,7 @@ import { tabBehind } from "../components/goBack.ts";
 import { endsAt, useMinuteClock } from "../components/useClock.ts";
 import { words } from "../words.ts";
 import type { AudioChoice } from "./audioChoices.ts";
-import type { EngineFacts, Tracks } from "./engine.ts";
+import type { Tracks } from "./engine.ts";
 import { HowItPlays } from "./HowItPlays.tsx";
 import { IconButton, IconLink } from "./IconButton.tsx";
 import { touchScreen } from "./sideways.ts";
@@ -16,6 +16,12 @@ import type { VideoState } from "./useVideoState.ts";
 
 export type PlayerMenu = "tracks" | "info" | undefined;
 
+// The subtitles showing, or Off; none where the one showing has no name in the list.
+function subtitlesShowing(tracks: Tracks): string | undefined {
+  if (tracks.subtitleId === undefined) return words["tracks.off"]();
+  return tracks.subtitles.find((track) => track.id === tracks.subtitleId)?.label;
+}
+
 export interface ControlsProps {
   title: string;
   episode: string | undefined;
@@ -24,13 +30,13 @@ export interface ControlsProps {
   controls: Controls;
   tracks: Tracks;
   audio: AudioChoice | undefined;
-  // The track playing, so a conversion names its format and says when Atmos was lost.
+  // The film's track playing, for How it plays's Sound row.
   playingSound?: Track;
   // The server refused the subtitle last picked, on the title page or in the menu, and the film plays on.
   refusedSubtitle?: boolean;
-  facts: () => EngineFacts;
-  asItIs: boolean;
   how: How | undefined;
+  // Which version plays, when the server chose another.
+  version?: string;
   menu: PlayerMenu;
   onMenu: (menu: PlayerMenu) => void;
   onSubtitles: (id: string | undefined) => void;
@@ -218,14 +224,10 @@ export function PlayerControls(props: ControlsProps) {
               {menuButton("info", "info", words["action.howItPlays"]())}
               {menu === "info" && (
                 <HowItPlays
-                  title={props.title}
-                  episode={props.episode}
-                  state={state}
-                  facts={props.facts()}
-                  tracks={props.tracks}
-                  asItIs={props.asItIs}
                   how={props.how}
-                  playingSound={props.playingSound}
+                  sound={props.playingSound}
+                  subtitles={subtitlesShowing(props.tracks)}
+                  version={props.version}
                   onClose={close}
                 />
               )}

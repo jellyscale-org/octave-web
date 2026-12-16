@@ -638,7 +638,8 @@ function getTitle(request: IncomingMessage, response: ServerResponse, id: string
 // plays, sent converted as an HLS stream to a device that lists hls and refused to any other (`fake-film=converted-broken`:
 // the same, its playlist naming a picture no browser here decodes, and sent again whatever cannotPlay says), `fake-delivery` answers
 // with that delivery, `fake-pick=refused` refuses any audio or subtitle pick as track-unavailable and any other value refuses a subtitle pick with that reason, `fake-length=0` says a length of 0, `fake-report-every` and `fake-silence` set the answer's times, and
-// `fake-stalled-segment` names a converted segment whose first half comes and then nothing more.
+// `fake-stalled-segment` names a converted segment whose first half comes and then nothing more. `fake-how` changes only
+// what a converted answer says it did, for How it plays (see convertedHow).
 type FilmFile = "film" | "broken" | "late" | "converted" | "converted-broken";
 
 interface FakePlayback {
@@ -838,14 +839,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
       delivery: cookies(request).get("fake-delivery") ?? "hls",
       mimeType: "application/vnd.apple.mpegurl",
       streamStartMs,
-      how: {
-        as: "converted",
-        picture,
-        // AAC, which every browser plays, keeps its format and only loses channels, as jellyscale converts it.
-        sound: { sent: "converted", codec: source?.codec === "aac" ? "aac" : "opus", channels: 2, filmCodec: source?.codec ?? "dts", filmChannels: source?.channels ?? 6 },
-        container: { sent: "converted" },
-        why: ["container-not-played", "sound-not-played", "fewer-channels"],
-      },
+      how: convertedHow(request, picture, source),
       audio: streamDeliveries(version, "audio", picked),
       subtitles: streamDeliveries(version, "subtitle", pickedSubtitle, `/api/stream/v1/playbacks/${secret}/subtitles/selected.vtt`),
     });
@@ -858,6 +852,41 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     audio: trackDeliveries(version, "audio"),
     subtitles: trackDeliveries(version, "subtitle", pickedSubtitle, `/api/stream/v1/playbacks/${secret}/subtitles/selected.vtt`),
   });
+}
+
+// What a converted answer says the server did. By default it keeps the picture and converts the sound; AAC, which every
+// browser plays, keeps its format and only loses channels, as jellyscale converts it. `fake-how=picture-and-sound` says
+// instead that it converts the film's 4K HDR10 picture to standard range and its sound to 5.1, as the How it plays
+// design draws it; `fake-how=future` answers with values and a reason no release knows yet. Either way the same small
+// stream plays: only the words change.
+function convertedHow(request: IncomingMessage, picture: Shaped, source: Shaped | undefined): Shaped {
+  const filmSound = { filmCodec: source?.codec ?? "dts", filmChannels: source?.channels ?? 6 };
+  const told = cookies(request).get("fake-how");
+  if (told === "picture-and-sound") {
+    return {
+      as: "converted",
+      picture: { sent: "re-encoded", codec: "h264", width: 3840, height: 2160, filmCodec: "hevc", filmWidth: 3840, filmHeight: 2160, hdr: "hdr10", shown: "sdr" },
+      sound: { sent: "converted", codec: "eac3", channels: 6, ...filmSound },
+      container: { sent: "converted" },
+      why: ["picture-not-played", "range-not-played", "standard-range", "sound-not-played", "fewer-channels"],
+    };
+  }
+  if (told === "future") {
+    return {
+      as: "rebuilt",
+      picture: { ...picture, sent: "rebuilt", shown: "hdr-to-come" },
+      sound: { sent: "rebuilt" },
+      container: { sent: "rebuilt" },
+      why: ["reason-to-come", "container-not-played"],
+    };
+  }
+  return {
+    as: "converted",
+    picture,
+    sound: { sent: "converted", codec: source?.codec === "aac" ? "aac" : "opus", channels: 2, ...filmSound },
+    container: { sent: "converted" },
+    why: ["container-not-played", "sound-not-played", "fewer-channels"],
+  };
 }
 
 function ownPlayback(request: IncomingMessage, id: string): FakePlayback | undefined {

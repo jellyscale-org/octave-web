@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { How, Track, TrackDelivery } from "../contract/models.ts";
 import { words } from "../words.ts";
-import { audioChoice, convertedNote, convertedSound, type SessionAudio } from "./audioChoices.ts";
+import { audioChoice, convertedNote, type SessionAudio } from "./audioChoices.ts";
 
 function track(id: string, codec: string, channels: number, marks: Partial<Track> = {}): Track {
   return {
@@ -42,7 +42,6 @@ test("the converted note names the playing track's format as its label does", ()
   const dtsX = track("x", "dts", 8, { profile: "DTS-HD MA + DTS:X" });
   const fromDts = converted({ sent: "converted", codec: "aac", channels: 2, filmCodec: "dts", filmChannels: 8 });
   assert.equal(convertedNote(fromDts, dtsX), "This device doesn’t support DTS:X, so the server converts it to stereo.");
-  assert.equal(convertedSound(fromDts, dtsX), "This device doesn’t support DTS:X, so the server converts it to stereo.");
   const ex = track("ex", "ac3", 7, { profile: "Dolby Digital EX" });
   const fromEx = converted({ sent: "converted", codec: "aac", channels: 7, filmCodec: "ac3", filmChannels: 7 });
   assert.equal(convertedNote(fromEx, ex), "This device doesn’t support Dolby Digital EX, so the server converts it.");
@@ -66,12 +65,6 @@ test("a sound the device plays with fewer channels names the channels, never the
   // A format it doesn't play at all says only that, never the channels as well.
   const dts = audioChoice([track("dts", "dts", 8, { default: true })], sessionAudio([], asItIs), () => undefined);
   assert.equal(dts.rows[0]?.note, words["tracks.deviceDoesNotSupport"]({ format: "DTS" }));
-});
-
-test("how it plays uses the same words, including Atmos loss from the playing track", () => {
-  assert.equal(convertedSound(converted({ sent: "converted", codec: "aac", channels: 2, filmCodec: "ac3", filmChannels: 6 }), undefined), "This device doesn’t support Dolby Digital, so the server converts it to stereo.");
-  assert.equal(convertedSound(converted({ sent: "converted", codec: "aac", channels: 2, filmCodec: "truehd", filmChannels: 8 }), atmosTrack), "This device doesn’t support Dolby TrueHD or Atmos, so the server converts it to stereo.");
-  assert.equal(convertedSound(asItIs, undefined), undefined);
 });
 
 function sessionAudio(tracks: TrackDelivery[], how: How, refusedId?: string): SessionAudio {

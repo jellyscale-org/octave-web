@@ -5,7 +5,7 @@ import type { MediaScope } from "./linkGuard.ts";
 import { fetchMediaText, withTimeout } from "./mediaFetch.ts";
 
 const subtitleTimeoutMs = 10_000;
-const idle: Engine = { chooseAudio: () => undefined, chooseSubtitles: () => undefined, facts: () => ({}), destroy: () => undefined };
+const idle: Engine = { chooseAudio: () => undefined, chooseSubtitles: () => undefined, destroy: () => undefined };
 
 interface LoadedSubtitle {
   readonly language: string;
@@ -110,7 +110,6 @@ export async function startFile(
   return {
     chooseAudio: () => undefined,
     chooseSubtitles: choose,
-    facts: () => ({}),
     destroy: () => {
       video.removeEventListener("error", onError);
       video.removeEventListener("loadeddata", onData);

@@ -9,7 +9,6 @@ import { words } from "../../src/words.ts";
 const rootSource = {
   link: new URL("film.webm", document.baseURI).href,
   kind: "file" as const,
-  asItIs: true,
   subtitles: [],
 };
 

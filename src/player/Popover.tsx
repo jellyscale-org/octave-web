@@ -7,19 +7,15 @@ import { IconButton } from "./IconButton.tsx";
 interface TabPlace {
   panel: HTMLElement | null;
   done: HTMLElement | null;
-  backwards: boolean;
   initialFocus: string | undefined;
-  // A sheet keeps focus inside: Tab goes round between the choices and Close instead of leaving.
-  trapped: boolean;
 }
 
-// Tab moves from the choices to Close and Shift+Tab back; where Close is not drawn, or past either end of a panel
-// that keeps no focus, Tab closes it.
-function tabTarget({ panel, done, backwards, initialFocus, trapped }: TabPlace): HTMLElement | null {
+// A sheet keeps focus inside: Tab goes round between the choices and Close instead of leaving. Where Close is not
+// drawn, beside the button, Tab closes the menu.
+function tabTarget({ panel, done, initialFocus }: TabPlace): HTMLElement | null {
   const choice = (initialFocus ? panel?.querySelector<HTMLElement>(initialFocus) : null) ?? panel;
-  if (document.activeElement === done) return backwards || trapped ? choice : null;
+  if (document.activeElement === done) return choice;
   if (!done || done.getClientRects().length === 0) return null;
-  if (backwards && !trapped) return null;
   return done;
 }
 
@@ -30,6 +26,11 @@ export const fullHeightQuery = "(height < 320px)";
 // Under 600 px wide, or under 320 px tall, a menu is a bottom sheet over a scrim, and modal: the rest of the player
 // waits until it closes.
 const sheetQuery = `(max-width: ${breakpoints["ref.breakpoint.width.menu-sheet-max"]}), ${fullHeightQuery}`;
+
+// Whether a menu shows as the bottom sheet.
+export function useSheet(): boolean {
+  return useMedia(sheetQuery);
+}
 
 function useMedia(media: string): boolean {
   const subscribe = useCallback((change: () => void) => {
@@ -133,11 +134,10 @@ function SheetHead({ id, label, done, onClose }: { id: string; label: string; do
   );
 }
 
-// A panel beside its button, or a sheet from the foot in a narrow or short window. It takes focus when it opens;
-// Close, Escape, Tab past its end or a click anywhere outside closes it, and focus returns to the button. The click outside
-// lands on a catcher over the picture, so it never also plays or pauses. Arrow keys inside it are its own.
-// Subtitles and audio is a menu: above its button with no heading or Close, and a bottom sheet under 600 px wide or
-// 320 px tall.
+// A menu above its button, with no heading or Close, or a bottom sheet from the foot under 600 px wide or 320 px tall.
+// It takes focus when it opens; Close, Escape, Tab past its end or a click anywhere outside closes it, and focus returns
+// to the button. The click outside lands on a catcher over the picture, so it never also plays or pauses. Arrow keys
+// inside it are its own.
 export function Popover({ name, label, onClose, children, initialFocus }: {
   name: "tracks" | "info";
   label: string;
@@ -148,11 +148,10 @@ export function Popover({ name, label, onClose, children, initialFocus }: {
   const panel = useRef<HTMLDivElement>(null);
   const done = useRef<HTMLButtonElement>(null);
   const heading = useId();
-  const menu = name === "tracks";
-  const sheet = useMedia(sheetQuery);
+  const sheet = useSheet();
   const fullHeight = useMedia(fullHeightQuery);
-  const raise = useClearOfTitle(panel, menu && !sheet);
-  useCaptionsAbove(panel, menu && !fullHeight, raise);
+  const raise = useClearOfTitle(panel, !sheet);
+  useCaptionsAbove(panel, !fullHeight, raise);
 
   // Crossing 600 px wide or 320 px tall reshapes the menu, and Close is the sheet's alone: focus that was lost with
   // it goes to the first row, so the keyboard never ends up outside the open menu.
@@ -188,13 +187,13 @@ export function Popover({ name, label, onClose, children, initialFocus }: {
 
   return (
     <>
-      <div className={menu ? "player-scrim player-scrim--menu" : "player-scrim"} aria-hidden="true" onClick={onClose} />
+      <div className="player-scrim player-scrim--menu" aria-hidden="true" onClick={onClose} />
       <div
         ref={panel}
-        className={menu ? "player-menu" : `player-sheet player-sheet--${name}`}
+        className={`player-menu player-menu--${name}`}
         role="dialog"
         aria-labelledby={heading}
-        aria-modal={menu && sheet ? true : undefined}
+        aria-modal={sheet ? true : undefined}
         data-raised={raise === undefined ? undefined : ""}
         style={raise === undefined ? undefined : { "--names-block-size": `${raise}px` } as CSSProperties}
         tabIndex={-1}
@@ -203,22 +202,13 @@ export function Popover({ name, label, onClose, children, initialFocus }: {
           if (event.key !== "Escape" && event.key !== "Tab") return;
           event.preventDefault();
           event.stopPropagation();
-          const place = { panel: panel.current, done: done.current, backwards: event.shiftKey, initialFocus, trapped: menu };
+          const place = { panel: panel.current, done: done.current, initialFocus };
           const next = event.key === "Tab" ? tabTarget(place) : null;
           if (next) next.focus();
           else onClose();
         }}
       >
-        {menu
-          ? <SheetHead id={heading} label={label} done={done} onClose={onClose} />
-          : (
-            <div className="player-sheet__bar">
-              <h2 className="player-sheet__heading" id={heading}>{label}</h2>
-              <button ref={done} className="button button--quiet player-sheet__done" type="button" onClick={onClose}>
-                {words["action.close"]()}
-              </button>
-            </div>
-          )}
+        <SheetHead id={heading} label={label} done={done} onClose={onClose} />
         {children}
       </div>
     </>

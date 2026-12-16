@@ -8,7 +8,8 @@ import { useTitle } from "../data/titles.ts";
 import { untrusted } from "../data/untrusted.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
-import { audioChoice } from "./audioChoices.ts";
+import { audioChoice, playingTrack } from "./audioChoices.ts";
+import { versionPlaying } from "./howItPlays.ts";
 import { CantPlay } from "./CantPlay.tsx";
 import { Loader } from "./Loader.tsx";
 import type { Picks } from "./picks.ts";
@@ -129,7 +130,11 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const playing = details.versions.find((version) => version.id === state.audio.versionId);
   const tracks = playing?.tracks ?? [];
   const audio = state.audio.picks ? audioChoice(tracks, state.audio, playback.chooseAudio) : undefined;
-  const playingSound = tracks.find((track) => track.id === audio?.playingId);
+  // The track the answer says plays, whether or not the viewer may pick one.
+  const soundId = playingTrack(state.audio.tracks);
+  const playingSound = tracks.find((track) => track.id === soundId);
+  const asked = details.versions.find((version) => version.id === state.source.chosen?.asked);
+  const version = versionPlaying(state.source.chosen, asked?.picture, playing?.picture);
   const subtitleColumn = subtitleChoice(playing, state.subtitles, playback.chooseSubtitles, playback.clearSubtitlePick);
   return (
     <>
@@ -144,6 +149,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
         source={state.source}
         audio={audio}
         playingSound={playingSound}
+        version={version}
         subtitles={subtitleColumn}
         subtitlesOff={picks.subtitlesOff}
         refusedSubtitle={state.subtitles.refusedId !== undefined}

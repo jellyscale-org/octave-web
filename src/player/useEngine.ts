@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { noTracks, startEngine, type Engine, type EngineFacts, type PlayerSource, type PlayerStart, type Tracks } from "./engine.ts";
+import { noTracks, startEngine, type Engine, type PlayerSource, type PlayerStart, type Tracks } from "./engine.ts";
 import { filmTime } from "./filmClock.ts";
 import { guardNavigation, mediaScope } from "./linkGuard.ts";
 import { offlineStop, stopCause, type Bound, type Stop } from "./watchdog.ts";
@@ -17,7 +17,6 @@ export interface EngineHandle {
   retry(): void;
   chooseAudio(id: string): void;
   chooseSubtitles(id: string | undefined): void;
-  facts(): EngineFacts;
   fetching(): boolean;
 }
 
@@ -118,7 +117,6 @@ export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, 
     retry,
     chooseAudio: (id) => engine.current?.chooseAudio(id),
     chooseSubtitles: (id) => engine.current?.chooseSubtitles(id),
-    facts: () => engine.current?.facts() ?? {},
     fetching: () => engine.current?.fetching?.() ?? false,
   };
 }

@@ -33,7 +33,11 @@ export function versionProblem(version: Version): string {
 }
 
 function pictureSize(picture: Picture | null): string {
-  const width = picture?.width ?? 0;
+  return sizeName(picture?.width ?? 0);
+}
+
+// A picture's size by its width, as a version is named: "4K", "1080p", "720p" or "SD".
+export function sizeName(width: number): string {
   if (width >= 3840) return words["picture.size4k"]();
   if (width >= 1920) return words["picture.size1080"]();
   if (width >= 1280) return words["picture.size720"]();

@@ -13,9 +13,8 @@ export function sampleSource(kind: DisplayTitle["kind"]): PlayerSource | undefin
     return {
       link: new URL("file/film.webm", films).href,
       kind: "file",
-      asItIs: true,
       subtitles: ["en", "fr"].map((language) => ({ language, link: new URL(`file/${language}.vtt`, films).href })),
     };
   }
-  return { link: new URL("hls/master.m3u8", films).href, kind: "stream", asItIs: false, subtitles: [] };
+  return { link: new URL("hls/master.m3u8", films).href, kind: "stream", subtitles: [] };
 }

@@ -346,10 +346,6 @@ export function startStream(
       if (choice) return chooseExternal(choice);
       choose("subtitles", id === undefined ? -1 : Number(id));
     },
-    facts: () => ({
-      frameRate: hls.levels[hls.currentLevel]?.frameRate || undefined,
-      bitsPerSecond: Number.isFinite(hls.bandwidthEstimate) ? hls.bandwidthEstimate : undefined,
-    }),
     // A picture or sound segment still coming: hls.js's own timeouts and retries end in a fatal error if it never does.
     fetching: () => {
       if (destroyed) return false;
