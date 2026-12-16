@@ -8,6 +8,8 @@
   --loader-rose: var(--ref-color-rose-300);
   /* The loader's second light, used nowhere else (brand.md). */
   --loader-magenta: #e05aa0;
+  --loader-glow: drop-shadow(0 0 7px color-mix(in srgb, var(--loader-rose) 40%, transparent))
+    drop-shadow(0 0 7px color-mix(in srgb, var(--loader-magenta) 30%, transparent));
   position: absolute;
   inset: 0;
   display: grid;
@@ -23,8 +25,7 @@
 
 /* On black, as a film starts: a soft rose and magenta glow. */
 .loader[data-ground="black"] .loader__o {
-  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--loader-rose) 40%, transparent))
-    drop-shadow(0 0 7px color-mix(in srgb, var(--loader-magenta) 30%, transparent));
+  filter: var(--loader-glow);
 }
 
 /* Over the film: nothing behind the O, only a hairline shadow hugging its lights, which keeps their edge over
@@ -85,8 +86,7 @@
 
 /* Only the opening shows these. */
 .loader__cover,
-.loader__solid,
-.loader__play {
+.loader__solid {
   opacity: 0;
 }
 
@@ -94,17 +94,12 @@
   fill: var(--ref-color-black);
 }
 
+/* The O turns rose only here, as the film opens: the loader's exception to the brand's "not a rose O". */
 .loader__solid {
-  fill: var(--sys-color-player-text-primary);
-  stroke: var(--sys-color-player-text-primary);
+  fill: var(--loader-rose);
+  stroke: var(--loader-rose);
   stroke-width: var(--loader-hairline);
   stroke-linejoin: round;
-}
-
-.loader__play {
-  fill: var(--loader-rose);
-  transform-box: fill-box;
-  transform-origin: 33% 50%;
 }
 
 /* The picture stays black until the O opens onto its first frame. */
@@ -113,90 +108,44 @@
 }
 
 /* Every step runs in the opening's own time (useOpening), so the times live in one place. */
-.player[data-opening] :is(.loader__o, .loader__lights, .loader__solid, .loader__play, .loader__cover, .player__picture) {
+.player[data-opening] :is(.loader__o, .loader__solid, .loader__cover, .player__picture) {
   animation-duration: var(--opening-ms);
   animation-timing-function: linear;
   animation-fill-mode: forwards;
 }
 
-/* S3, 800 ms: as the first frame is ready the lights and glow fade out while the O fills in the text tone (150 ms);
-   Play lands in the counter (250 ms); then the O grows from its center past the window's edges (400 ms, ease-in),
-   its counter the window onto the film, and Play fades out in the first 100 ms of the growth. */
-.player[data-opening="s3"] .loader__o {
-  animation-name: loader-s3-glow, loader-s3-grow;
+/* From the start, 1.8 s: as the first frame is ready the O fills solid rose (600 ms) while the lights keep turning
+   beneath it, so it never looks frozen; it holds (300 ms); then it grows from its center past the window's edges
+   (900 ms, an even ease), its counter the window onto the film, and the glow fades as it grows. */
+.player[data-opening="rose"] .loader__o {
+  animation-name: loader-rose-glow, loader-rose-grow;
 }
 
-.player[data-opening="s3"] .loader__lights {
-  animation-name: loader-s3-lights;
+.player[data-opening="rose"] .loader__solid {
+  animation-name: loader-rose-fill;
 }
 
-.player[data-opening="s3"] .loader__solid {
-  animation-name: loader-s3-solid;
+.player[data-opening="rose"] :is(.loader__cover, .player__picture) {
+  animation-name: loader-rose-window;
 }
 
-.player[data-opening="s3"] .loader__play {
-  animation-name: loader-s3-play;
-}
-
-.player[data-opening="s3"] :is(.loader__cover, .player__picture) {
-  animation-name: loader-s3-window;
-}
-
-@keyframes loader-s3-glow {
-  18.75%,
-  100% {
-    filter: none;
-  }
-}
-
-@keyframes loader-s3-lights {
-  18.75%,
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes loader-s3-solid {
+@keyframes loader-rose-fill {
   0% {
     opacity: 0;
+    animation-timing-function: ease-in-out;
   }
 
-  18.75%,
+  33.33%,
   100% {
     opacity: 1;
   }
 }
 
-@keyframes loader-s3-play {
-  0%,
-  18.75% {
-    opacity: 0;
-    transform: scale(0.4);
-    animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1);
-  }
-
-  40% {
-    opacity: 1;
-    transform: scale(1.08);
-  }
-
-  50% {
-    opacity: 1;
-    transform: scale(1);
-  }
-
-  62.5%,
-  100% {
-    opacity: 0;
-    transform: scale(1);
-  }
-}
-
-@keyframes loader-s3-grow {
+@keyframes loader-rose-grow {
   0%,
   50% {
     transform: none;
-    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.35, 1);
   }
 
   100% {
@@ -204,7 +153,20 @@
   }
 }
 
-@keyframes loader-s3-window {
+/* The glow fades over the growth's first 500 ms. */
+@keyframes loader-rose-glow {
+  0%,
+  50% {
+    filter: var(--loader-glow);
+  }
+
+  77.78%,
+  100% {
+    filter: none;
+  }
+}
+
+@keyframes loader-rose-window {
   0%,
   49.9% {
     opacity: 0;
@@ -216,106 +178,8 @@
   }
 }
 
-/* S2, 650 ms: the lights and glow fade as the O fills (150 ms) while the rose light traces Play's outline (300 ms),
-   Play fills (100 ms), then the O and Play fade into the film (250 ms). */
-.player[data-opening="s2"] .loader__o {
-  animation-name: loader-s2-glow, loader-s2-out;
-}
-
-.player[data-opening="s2"] .loader__lights {
-  animation-name: loader-s2-lights;
-}
-
-.player[data-opening="s2"] .loader__solid {
-  animation-name: loader-s2-solid;
-}
-
-.player[data-opening="s2"] .loader__play {
-  stroke: var(--loader-rose);
-  stroke-width: 14;
-  stroke-linejoin: round;
-  stroke-dasharray: 691;
-  animation-name: loader-s2-play;
-}
-
-.player[data-opening="s2"] .player__picture {
-  animation-name: loader-s2-picture;
-}
-
-@keyframes loader-s2-glow {
-  23%,
-  100% {
-    filter: none;
-  }
-}
-
-@keyframes loader-s2-lights {
-  23%,
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes loader-s2-solid {
-  0% {
-    opacity: 0;
-  }
-
-  23%,
-  100% {
-    opacity: 1;
-  }
-}
-
-@keyframes loader-s2-play {
-  0% {
-    opacity: 0;
-    fill-opacity: 0;
-    stroke-dashoffset: 691;
-  }
-
-  3% {
-    opacity: 1;
-  }
-
-  46% {
-    opacity: 1;
-    fill-opacity: 0;
-    stroke-dashoffset: 0;
-  }
-
-  61.5%,
-  100% {
-    opacity: 1;
-    fill-opacity: 1;
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes loader-s2-out {
-  0%,
-  61.5% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes loader-s2-picture {
-  0%,
-  61.5% {
-    opacity: 0;
-  }
-
-  100% {
-    opacity: 1;
-  }
-}
-
 /* With reduced motion the start is a 200 ms crossfade from the O to the film; mid-film the lights only fade out
-   (150 ms), with no Play. */
+   (150 ms), with no fill. */
 .player:is([data-opening="crossfade"], [data-opening="resume"]) .loader__o {
   animation-name: loader-fade-out;
 }
