@@ -29,7 +29,8 @@
   min-inline-size: 220px;
   max-inline-size: min(320px, calc(100vw - 16px));
   max-block-size: var(--menu-max, 360px);
-  overflow: visible;
+  /* Clips a focused row's ring to the rounded corners, as when the menu itself scrolled. */
+  overflow: hidden;
   padding: var(--sys-space-xs);
   border-radius: var(--ref-radius-row);
   color: var(--sys-color-text-primary);
@@ -277,7 +278,8 @@
   box-shadow: 0 4px 16px var(--sys-color-scrim);
 }
 
-@media (max-width: @breakpoint(ref.breakpoint.width.content-narrow-max)) {
+/* Under 600 px a menu is a sheet at the window's foot. */
+@media (max-width: @breakpoint(ref.breakpoint.width.menu-sheet-max)) {
   .menu {
     inset-inline: 0;
     inset-block-end: 0;
@@ -293,19 +295,9 @@
   }
 }
 
-/* The account popup hangs under its button from 600 px up, ending at the button's right edge, with no shadow:
-   the narrow foot placement above is for sheets, and the account sheet is under 600 px only. */
-@media (min-width: calc(@breakpoint(ref.breakpoint.width.menu-sheet-max) + 1px)) {
-  .menu--account {
-    inset-inline-start: var(--menu-x, 0);
-    inset-block-start: var(--menu-y, 0);
-    inset-block-end: auto;
-    max-inline-size: min(320px, calc(100vw - 16px));
-    padding: var(--sys-space-xs);
-    border: var(--ref-border-hairline) solid var(--sys-color-line-strong);
-    border-radius: var(--ref-radius-row);
-    box-shadow: none;
-  }
+/* The account popup hangs under its button with no shadow; under 600 px it is a sheet of its own. */
+.menu--account {
+  box-shadow: none;
 }
 
 /* Without hover, every menu item is a 48 px target. */
