@@ -159,6 +159,52 @@ test("the Seasons menu keeps the same rules: clear of its button and the header,
   await expect(seasons).toBeFocused();
 });
 
+test("an open menu follows its button when the window resizes, staying clear of it and the header", async ({ page }) => {
+  await openOnTitle(page, { width: 1440, height: 1000 });
+  await pill(page).click();
+  await expect(choice(page, off)).toBeFocused();
+  const smaller = { width: 1440, height: 600 };
+  await page.setViewportSize(smaller);
+  // The pill moved up as the stage shrank; the menu went with it, still on the screen.
+  await expect.poll(async () => (await box(menu(page))).bottom).toBeLessThanOrEqual(smaller.height - 8 + slack);
+  await expectClearOfButtonAndHeader(page, smaller);
+  expect(await pressable(choice(page, off))).toBe(true);
+  await expect(choice(page, off)).toBeFocused();
+});
+
+test("an open menu follows its button as the page scrolls", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}#/films`);
+  const sort = page.getByRole("button", { name: /^Sort by / });
+  await sort.click();
+  const opened = page.getByRole("menu", { name: words["action.sortBy"]() });
+  await expect(opened).toBeVisible();
+  const gap = async () => {
+    const [shown, button] = [await box(opened), await box(sort)];
+    return shown.top >= button.bottom ? shown.top - button.bottom : button.top - shown.bottom;
+  };
+  expect(await gap()).toBeCloseTo(8, 0);
+  const before = (await box(sort)).top;
+  await page.evaluate(() => window.scrollBy(0, 120));
+  await expect.poll(async () => (await box(sort)).top).toBeLessThan(before);
+  await expect.poll(gap).toBeCloseTo(8, 0);
+});
+
+test("the account menu hangs under its button, 8 clear of the header's foot", async ({ page }) => {
+  await openOnTitle(page, { width: 1440, height: 1000 });
+  const account = page.getByRole("button", { name: words["nav.account"](), exact: true });
+  await account.click();
+  const opened = page.getByRole("menu", { name: words["nav.account"]() });
+  await expect(opened).toBeVisible();
+  const [shown, button, header] = [await box(opened), await box(account), await box(page.locator(".header"))];
+  expect(shown.top).toBeGreaterThanOrEqual(header.bottom + 8 - slack);
+  expect(shown.top).toBeGreaterThanOrEqual(button.bottom + 8 - slack);
+  expect(shown.right).toBeCloseTo(button.right, 0);
+  const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+  expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+});
+
 test("under 600 px wide a long Subtitles menu is a sheet at the foot, on the chosen track, with Off still in reach", async ({ page }) => {
   await openOnTitle(page, { width: 390, height: 844 });
   await pill(page).click();

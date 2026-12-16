@@ -214,6 +214,7 @@ export function WhosWatching() {
           items={itemsFor(menu)}
           point={menu.point}
           byPointer={menu.byPointer}
+          opener={menu.opener}
           onClose={closeMenu}
         />
       )}

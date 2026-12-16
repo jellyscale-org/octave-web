@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { swallow, swallowRestOfPress } from "./menuDismiss.ts";
-import { markEdges, placeMenu, type MenuPoint } from "./menuPlacement.ts";
+import { followAnchor, markEdges, placeMenu, pointAround, type MenuPoint } from "./menuPlacement.ts";
 
 export interface ProfileMenuItem {
   id: string;
@@ -20,6 +20,8 @@ interface ProfileMenuProps {
   point: MenuPoint;
   // Opened by a mouse button or a held finger: the rest of that press belongs to the opening.
   byPointer: boolean;
+  // The button it opened from, which it follows as the page scrolls or the window resizes.
+  opener?: HTMLElement | null;
   onClose: () => void;
 }
 
@@ -27,7 +29,7 @@ const pressEnds = ["mouseup", "click", "auxclick", "contextmenu"];
 const presses = ["pointerdown", "mousedown", ...pressEnds];
 
 // A name's menu and the account menu. It opens on its first item, and nothing that opened it chooses anything.
-export function ProfileMenu({ name, className, heading, detail, items, point, byPointer, onClose }: ProfileMenuProps) {
+export function ProfileMenu({ name, className, heading, detail, items, point, byPointer, opener, onClose }: ProfileMenuProps) {
   const menu = useRef<HTMLDivElement>(null);
   const opening = useRef(byPointer);
 
@@ -35,6 +37,12 @@ export function ProfileMenu({ name, className, heading, detail, items, point, by
     if (menu.current) placeMenu(menu.current, point);
     menu.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus({ preventScroll: true });
   }, [point]);
+
+  // Opened at the pointer, it stays at that point, kept inside the window.
+  useEffect(() => {
+    if (!menu.current) return;
+    return followAnchor(menu.current, () => (byPointer || !opener ? point : pointAround(opener, point.alignRight)));
+  }, [point, byPointer, opener]);
 
   useEffect(() => {
     function guard(event: Event) {

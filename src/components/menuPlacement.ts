@@ -32,15 +32,17 @@ export interface MenuBox {
 }
 
 // Under the button where the menu fits there, or where five rows do; else on the side with more room, and never over
-// the button. Its height is capped by the room on that side, so its rows scroll inside it and the page never does.
+// the button. Its height is capped by the room on that side, so its rows scroll inside it and the page never does. It
+// stays 8 clear of the visible header even when opened from inside it, as the account menu is.
 export function menuBox(point: MenuPoint, size: { width: number; height: number }, view: MenuView): MenuBox {
   const ceiling = Math.max(0, view.headerBottom) + windowMargin;
-  const below = view.height - windowMargin - point.y;
+  const top = Math.max(point.y, ceiling);
+  const below = view.height - windowMargin - top;
   const above = point.flipY - ceiling;
   const wanted = Math.min(size.height, menuCap);
   const downward = below >= wanted || below >= leastBelow || below >= above;
   const maxHeight = Math.max(0, Math.min(menuCap, downward ? below : above));
-  const y = downward ? point.y : point.flipY - Math.min(wanted, maxHeight);
+  const y = downward ? top : point.flipY - Math.min(wanted, maxHeight);
   const start = point.alignRight ? point.x - size.width : point.x;
   const x = Math.max(windowMargin, Math.min(start, view.width - windowMargin - size.width));
   return { x, y, maxHeight };
@@ -53,10 +55,9 @@ export function pointAround(element: Element | null, alignRight = false): MenuPo
   return { x: x ?? 0, y: (box?.bottom ?? 0) + menuGap, flipY: (box?.top ?? 0) - menuGap, alignRight };
 }
 
-// The header's foot, where it shows above the point; a menu opened from the header itself is not held under it.
-function headerBottom(point: MenuPoint): number {
-  const bottom = document.querySelector(".header")?.getBoundingClientRect().bottom ?? 0;
-  return point.flipY + menuGap >= bottom ? bottom : 0;
+// The header's foot, which is above the window where the header has scrolled away.
+function headerBottom(): number {
+  return document.querySelector(".header")?.getBoundingClientRect().bottom ?? 0;
 }
 
 export interface ScrollEdges {
@@ -114,14 +115,39 @@ export function showRow(menu: HTMLElement, row: Element | null, centered = false
 // Lifts the menu into the top layer, above the header and every stage, then places it from its point.
 export function placeMenu(menu: HTMLElement, point: MenuPoint): void {
   if (menu.popover && !menu.matches(":popover-open")) menu.showPopover();
+  // Placed again, the list keeps where it was scrolled to, which measuring it at full height would move.
+  const list = menuList(menu);
+  const scrolled = list?.scrollTop ?? 0;
   // Measured from the corner, at its full height: near an edge the browser would squeeze the menu and report that.
   menu.style.setProperty("--menu-x", "0px");
   menu.style.setProperty("--menu-y", "0px");
   menu.style.removeProperty("--menu-max");
-  const view = { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight, headerBottom: headerBottom(point) };
+  const view = { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight, headerBottom: headerBottom() };
   const box = menuBox(point, { width: menu.offsetWidth, height: menu.offsetHeight }, view);
   menu.style.setProperty("--menu-x", `${box.x}px`);
   menu.style.setProperty("--menu-y", `${box.y}px`);
   menu.style.setProperty("--menu-max", `${box.maxHeight}px`);
+  if (list) list.scrollTop = scrolled;
   markEdges(menu);
+}
+
+// Keeps an open menu by its button as the window resizes or the page scrolls, once a frame, with the focused row still
+// in view; a scroll inside the menu is its own list's. Returns what stops it.
+export function followAnchor(menu: HTMLElement, point: () => MenuPoint): () => void {
+  let frame = 0;
+  function place(event: Event) {
+    if (event.target instanceof Node && menu.contains(event.target)) return;
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      placeMenu(menu, point());
+      showRow(menu, document.activeElement);
+    });
+  }
+  window.addEventListener("resize", place);
+  document.addEventListener("scroll", place, { capture: true, passive: true });
+  return () => {
+    cancelAnimationFrame(frame);
+    window.removeEventListener("resize", place);
+    document.removeEventListener("scroll", place, { capture: true });
+  };
 }
