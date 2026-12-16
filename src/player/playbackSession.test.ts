@@ -48,8 +48,8 @@ interface FakeOptions {
   picks?: PlayPicks;
   // What the browser says it plays, before cannotPlay.
   statement?: DeviceStatement;
-  // A picked subtitle's WebVTT, by its link; by default it loads at once.
-  subtitleText?: (link: string) => Promise<string | undefined>;
+  // A picked subtitle's WebVTT, by its link and close signal; by default it loads at once.
+  subtitleText?: (link: string, signal: AbortSignal) => Promise<string | undefined>;
   // Play's answer to a subtitle pick, in place of playing it.
   subtitleAnswer?: () => CatalogResult<Playback> | undefined;
   // A refusal for a Play, by its count from 0.
@@ -102,7 +102,7 @@ function fakeServer(options: FakeOptions = {}) {
       asked.push(kind);
       return options.linkAnswers ?? true;
     },
-    subtitleText: (_mediaLink, link) => options.subtitleText?.(link) ?? Promise.resolve("WEBVTT"),
+    subtitleText: (_mediaLink, link, signal) => options.subtitleText?.(link, signal) ?? Promise.resolve("WEBVTT"),
   };
   return { server, started, reports, ended, calls, most, asked };
 }
@@ -1116,6 +1116,74 @@ test("a picked subtitle's playback takes over only once its WebVTT is in, at the
   assert.deepEqual(after?.subtitles.map((subtitle) => subtitle.fetched?.text), ["WEBVTT\n\n00:00.000 --> 00:01.000\nHello"]);
   assert.equal(playingSubtitles(states)?.pendingId, undefined);
   session.close();
+}));
+
+test("closing the player while a picked subtitle's WebVTT is applying cancels the fetch, ends its Play, and changes no state", withTimers(async () => {
+  let aborted = false;
+  const { server, started, ended } = fakeServer({
+    subtitleText: (_link, signal) => new Promise((resolve) => {
+      signal.addEventListener("abort", () => {
+        aborted = true;
+        resolve(undefined);
+      }, { once: true });
+    }),
+  });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+
+  const outcome = session.chooseSubtitles("sdh");
+  await settle();
+  assert.equal(started.length, 2);
+  assert.equal(ended.length, 0);
+  assert.equal(playingSubtitles(states)?.pendingId, "sdh");
+  const statesBeforeClose = states.length;
+
+  session.close();
+  assert.equal(aborted, true);
+  assert.equal(await outcome, "overtaken");
+  await settle();
+  assert.deepEqual(ended.map((end) => end.id), ["p2", "p1"]);
+  assert.equal(states.length, statesBeforeClose);
+}));
+
+test("a subtitle Play answer that arrives after close ends its playback and plays nothing", withTimers(async () => {
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let asked = 0;
+  let sawSecond: () => void = () => undefined;
+  const secondAsked = new Promise<void>((resolve) => (sawSecond = resolve));
+  const { server, started, ended } = fakeServer();
+  const delayed: PlaybackServer = {
+    ...server,
+    start: async (request) => {
+      asked += 1;
+      if (asked === 2) {
+        sawSecond();
+        await held;
+      }
+      return server.start(request);
+    },
+  };
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, delayed, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+
+  const outcome = session.chooseSubtitles("sdh");
+  await secondAsked;
+  const statesBeforeClose = states.length;
+  session.close();
+  release();
+  assert.equal(await outcome, "overtaken");
+  await settle();
+
+  assert.equal(started.length, 2);
+  assert.deepEqual(ended.map((end) => end.id).sort(), ["p1", "p2"]);
+  assert.equal(states.length, statesBeforeClose);
 }));
 
 test("off while a subtitle pick is on its way drops the pick and ends its playback, with no Play of its own", withTimers(async () => {

@@ -2,7 +2,7 @@ import type { Engine, EngineListener, PlayerSource, SubtitleLink } from "./engin
 import { forgetFilmStart, noteFilmStart, seekFilm } from "./filmClock.ts";
 import { composeLabels, interfaceLanguageFirst, languageName, numberLabels, sortByLabel } from "./labels.ts";
 import type { MediaScope } from "./linkGuard.ts";
-import { fetchMediaText } from "./mediaFetch.ts";
+import { fetchMediaText, withTimeout } from "./mediaFetch.ts";
 
 const subtitleTimeoutMs = 10_000;
 const idle: Engine = { chooseAudio: () => undefined, chooseSubtitles: () => undefined, facts: () => ({}), destroy: () => undefined };
@@ -12,26 +12,6 @@ interface LoadedSubtitle {
   readonly text: string;
   readonly label?: string;
   readonly selected?: boolean;
-}
-
-// Cancels subtitle fetches if the player closes or the server stops answering.
-function withTimeout(parent: AbortSignal, limitMs: number): { signal: AbortSignal; stop: () => void } {
-  const controller = new AbortController();
-  const cancel = () => controller.abort();
-  if (parent.aborted) {
-    controller.abort();
-    return { signal: controller.signal, stop: () => undefined };
-  }
-  parent.addEventListener("abort", cancel, { once: true });
-  const timer = window.setTimeout(cancel, limitMs);
-  return {
-    signal: controller.signal,
-    stop: () => {
-      window.clearTimeout(timer);
-      parent.removeEventListener("abort", cancel);
-      controller.abort();
-    },
-  };
 }
 
 // A subtitle is fetched through the media client so its link never sits in the page and a redirect is refused.

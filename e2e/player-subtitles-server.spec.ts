@@ -360,6 +360,81 @@ for (const film of ["file", "converted"] as const) {
   });
 }
 
+test("closing the player while a picked subtitle's WebVTT is held cancels the fetch within a short timeout", async ({ page }) => {
+  let vttRequests = 0;
+  let aborted = false;
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  page.on("requestfailed", (request) => {
+    if (new URL(request.url()).pathname.endsWith("/subtitles/selected.vtt")) aborted = true;
+  });
+  await page.route("**/selected.vtt", async (route) => {
+    vttRequests += 1;
+    if (vttRequests === 2) await held;
+    await route.continue().catch(() => undefined);
+  });
+  await seedSignIn(page, page.request);
+  await page.goto(watchRooms);
+  await startPlaying(page);
+  await pausePlayer(page);
+  expect((await choose(page, deaf)).subtitleTrackId).toBe("rooms-sdh");
+  await expect(row(page, deaf)).toHaveAttribute("aria-checked", "true");
+
+  expect((await choose(page, english)).subtitleTrackId).toBe("rooms-en-sub");
+  await expect.poll(() => vttRequests).toBe(2);
+  await page.goto(titleRooms);
+  await expect.poll(() => aborted, { timeout: 2_000 }).toBe(true);
+  release();
+});
+
+test("a subtitle Play answer that arrives after the player closes ends its playback and plays nothing", async ({ page }) => {
+  let plays = 0;
+  let answered: { id: string; link: string } | undefined;
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let sawSecond: () => void = () => undefined;
+  const secondAsked = new Promise<void>((resolve) => (sawSecond = resolve));
+  await page.route("**/api/v1/playbacks", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    plays += 1;
+    if (plays !== 2) return route.continue();
+    const response = await route.fetch();
+    const body = await response.text();
+    answered = JSON.parse(body) as { id: string; link: string };
+    sawSecond();
+    await held;
+    await route.fulfill({ status: response.status(), headers: response.headers(), body }).catch(() => undefined);
+  });
+  await seedSignIn(page, page.request);
+  await page.goto(watchRooms);
+  await startPlaying(page);
+
+  await openTracks(page);
+  await row(page, deaf).click();
+  await secondAsked;
+  const play = answered;
+  if (play === undefined) throw new Error("The second Play had no answer");
+  const filmPath = new URL(play.link, fakeServerAddress).pathname;
+
+  let closed = false;
+  const ends: string[] = [];
+  const reports: string[] = [];
+  const films: string[] = [];
+  page.on("request", (request) => {
+    if (!closed) return;
+    if (isEnd(request)) ends.push(path(request));
+    if (request.method() === "POST" && path(request) === `/api/v1/playbacks/${play.id}/reports`) reports.push(path(request));
+    if (path(request) === filmPath) films.push(path(request));
+  });
+  await page.goto(titleRooms);
+  closed = true;
+  release();
+  await expect.poll(() => ends.some((ending) => ending.endsWith(`/${play.id}`))).toBe(true);
+  await page.waitForTimeout(300);
+  expect(reports).toEqual([]);
+  expect(films).toEqual([]);
+});
+
 test("a subtitle chosen in the player whose WebVTT doesn't load leaves the film playing with subtitles off, and its row says so", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(watchRooms);
