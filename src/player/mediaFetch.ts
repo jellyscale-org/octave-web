@@ -13,6 +13,26 @@ export function mediaRequest(scope: MediaScope, address: string, init: RequestIn
   });
 }
 
+// Cancels work when its owner closes or the time runs out.
+export function withTimeout(parent: AbortSignal, limitMs: number): { signal: AbortSignal; stop: () => void } {
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  if (parent.aborted) {
+    controller.abort();
+    return { signal: controller.signal, stop: () => undefined };
+  }
+  parent.addEventListener("abort", cancel, { once: true });
+  const timer = window.setTimeout(cancel, limitMs);
+  return {
+    signal: controller.signal,
+    stop: () => {
+      window.clearTimeout(timer);
+      parent.removeEventListener("abort", cancel);
+      controller.abort();
+    },
+  };
+}
+
 // Whether the link itself answers, with nothing of the account sent: a file to a HEAD; a stream's playlist, which
 // is served only to a GET, to that.
 export async function linkAnswers(scope: MediaScope, method: "HEAD" | "GET" = "HEAD"): Promise<boolean> {

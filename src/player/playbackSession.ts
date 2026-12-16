@@ -22,7 +22,7 @@ export interface PlaybackServer {
   // Which exact tracks the server takes on Play.
   picks(): Promise<PlayPicks>;
   // A subtitle's WebVTT at a link inside the media link, asked without any credential; none if it doesn't load.
-  subtitleText(mediaLink: string, link: string): Promise<string | undefined>;
+  subtitleText(mediaLink: string, link: string, signal: AbortSignal): Promise<string | undefined>;
 }
 
 // The Subtitles column's own state: whether the server takes a pick, the one the playing Play carries, the one on its
@@ -130,6 +130,10 @@ export function createSession(
   origin: string,
 ): Session {
   let generation = 0;
+  let closed = false;
+  const leaving = new AbortController();
+  // A play a pick asked for and answered, still loading its WebVTT as the player closes.
+  const applyingPlays = new Set<string>();
   let current: Playback | undefined;
   let currentLink = "";
   let currentKind: PlayerSource["kind"] = "file";
@@ -267,8 +271,10 @@ export function createSession(
 
   function askPicks(): Promise<PlayPicks> {
     askedPicks ??= server.picks().then((answer) => {
-      takes = answer;
-      showPlaying();
+      if (!closed) {
+        takes = answer;
+        showPlaying();
+      }
       return answer;
     });
     return askedPicks;
@@ -291,6 +297,7 @@ export function createSession(
   }
 
   function showPlaying() {
+    if (closed) return;
     if (shown && playing) {
       const audio = { ...shown.audio, picks: takes.audio, refusedId: refusedPick };
       set({ status: "playing", source: shown.source, audio, subtitles: subtitlesNow() });
@@ -364,10 +371,10 @@ export function createSession(
 
   // The picked subtitle's WebVTT, loaded while the film before it plays on, so its picture and subtitle stay until the
   // new one's cues are in. One that doesn't load goes as not loaded, and its row says so.
-  async function withPickedText(source: PlayerSource): Promise<PlayerSource> {
+  async function withPickedText(source: PlayerSource, signal: AbortSignal): Promise<PlayerSource> {
     const subtitles = await Promise.all(source.subtitles.map(async (subtitle) => {
       if (!subtitle.selected) return subtitle;
-      return { ...subtitle, fetched: { text: await server.subtitleText(source.link, subtitle.link) } };
+      return { ...subtitle, fetched: { text: await server.subtitleText(source.link, subtitle.link, signal) } };
     }));
     return { ...source, subtitles };
   }
@@ -394,6 +401,7 @@ export function createSession(
       showPlaying();
     }
     const [statement, takesPick] = await Promise.all([server.statement(cannotPlay), askPicks()]);
+    if (closed) return "overtaken";
     if (asked !== generation) return "overtaken";
     if (!takesPick[kind]) {
       pendingSubtitle = undefined;
@@ -428,9 +436,13 @@ export function createSession(
       pick = audioTrackId;
       return endFor(playback, read);
     }
-    const source = await withPickedText(sourceOf(answer.value, read.kind, read.link, startOf(answer.value, false), origin, target.subtitles));
+    const applying = answer.value.id;
+    applyingPlays.add(applying);
+    const source = await withPickedText(sourceOf(answer.value, read.kind, read.link, startOf(answer.value, false), origin, target.subtitles), leaving.signal);
+    applyingPlays.delete(applying);
+    if (closed) return "overtaken";
     if (overtaken()) {
-      void server.end(answer.value.id);
+      void server.end(applying);
       return "overtaken";
     }
     const start = startNow(answer.value);
@@ -511,7 +523,12 @@ export function createSession(
     open: () => void begin(undefined, false),
     // Where the viewer was is read now, while the player is still there.
     close: (pageLeaving = false) => {
+      if (closed) return;
+      closed = true;
+      leaving.abort();
       generation += 1;
+      for (const id of applyingPlays) void server.end(id, pageLeaving);
+      applyingPlays.clear();
       const playback = current;
       const last = reportBody(true);
       const pending = inFlight;

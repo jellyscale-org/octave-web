@@ -3,7 +3,7 @@ import type { CannotPlay } from "../contract/models.ts";
 import { endPlayback, playTakesPicks, reportPlayback, startPlayback } from "../data/playbacks.ts";
 import { deviceStatement } from "./deviceStatement.ts";
 import { mediaScope } from "./linkGuard.ts";
-import { fetchMediaText, linkAnswers } from "./mediaFetch.ts";
+import { fetchMediaText, linkAnswers, withTimeout } from "./mediaFetch.ts";
 import { createSession, type PlaybackServer, type PlaybackTarget, type SessionState, type SubtitleOutcome } from "./playbackSession.ts";
 import { offlineStop, type Stop } from "./watchdog.ts";
 
@@ -24,10 +24,15 @@ const server: PlaybackServer = {
     const scope = mediaScope(link);
     return scope ? linkAnswers(scope, kind === "stream" ? "GET" : "HEAD") : false;
   },
-  subtitleText: async (mediaLink, link) => {
+  subtitleText: async (mediaLink, link, signal) => {
     const scope = mediaScope(mediaLink);
     if (!scope) return undefined;
-    return fetchMediaText(scope, link, AbortSignal.timeout(subtitleTimeoutMs)).catch(() => undefined);
+    const pending = withTimeout(signal, subtitleTimeoutMs);
+    try {
+      return await fetchMediaText(scope, link, pending.signal).catch(() => undefined);
+    } finally {
+      pending.stop();
+    }
   },
 };
 
