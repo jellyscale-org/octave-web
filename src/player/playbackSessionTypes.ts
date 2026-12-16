@@ -1,0 +1,77 @@
+import type { Action, CannotPlay, DeviceStatement, PlayRequest, Playback, PlaybackReport } from "../contract/models.ts";
+import type { SessionAudio } from "./audioChoices.ts";
+import type { CatalogResult } from "../data/catalog.ts";
+import type { ReportResult, PlayPicks } from "../data/playbacks.ts";
+import type { PlayerSource, SubtitleName } from "./engine.ts";
+import type { Stop } from "./watchdog.ts";
+
+// One title played from the server: Play, reports while it plays and while paused, Play again after any end,
+// and its end when the viewer leaves. One report is in flight at a time, and each says where the player is as it goes.
+// The media link is secret: it goes only into the source the player plays.
+
+export interface PlaybackServer {
+  start(request: PlayRequest): Promise<CatalogResult<Playback>>;
+  report(playbackId: string, report: PlaybackReport, keepalive?: boolean): Promise<ReportResult>;
+  end(playbackId: string, keepalive?: boolean): Promise<void>;
+  statement(cannotPlay: readonly CannotPlay[]): Promise<DeviceStatement>;
+  // Whether the link still answers with its file or playlist, asked without any credential.
+  linkAnswers(link: string, kind: PlayerSource["kind"]): Promise<boolean>;
+  // Which exact tracks the server takes on Play.
+  picks(): Promise<PlayPicks>;
+  // A subtitle's WebVTT at a link inside the media link, asked without any credential; none if it doesn't load.
+  subtitleText(mediaLink: string, link: string, signal: AbortSignal): Promise<string | undefined>;
+}
+
+// The Subtitles column's own state: whether the server takes a pick, the one the playing Play carries, the one on its
+// way in a new Play, and the one last picked, when the server didn't play it.
+export interface SessionSubtitles {
+  readonly picks: boolean;
+  readonly pickedId?: string;
+  readonly pendingId?: string;
+  readonly refusedId?: string;
+}
+
+// How a subtitle pick ended: playing in a new Play; not played, so the film plays on as it was with subtitles off; or
+// overtaken by another choice.
+export type SubtitleOutcome = "playing" | "off" | "overtaken";
+
+export type SessionState =
+  | { status: "starting" }
+  | { status: "playing"; source: PlayerSource; audio: SessionAudio; subtitles: SessionSubtitles }
+  | { status: "refused"; reason: string; action: Action; versionId?: string }
+  // A Play that failed, or a film that couldn't go on; stop says which bound the player gave up at, where it did.
+  | { status: "failed"; stop?: Stop }
+  // An answer whose delivery this release does not know: the general message, never a claim about the device.
+  | { status: "unknown-answer" };
+
+export interface PlaybackTarget {
+  titleId: string;
+  versionId?: string;
+  // Seconds into the film where this person was when Who's watching? came back: it waits there, paused.
+  resumeAt?: number;
+  // The tracks the title page's pills chose, or the subtitle chosen in the player since, kept only with the player entry.
+  audioTrackId?: string;
+  subtitleTrackId?: string;
+  // The title's subtitle tracks under their own names, for the selected one's WebVTT link.
+  subtitles?: readonly SubtitleName[];
+}
+
+export type SessionVideo = Pick<HTMLVideoElement, "currentTime" | "paused" | "readyState" | "addEventListener" | "removeEventListener">;
+
+export interface Session {
+  open(): void;
+  // pageLeaving: the page itself is going, so nothing after this call may run.
+  close(pageLeaving?: boolean): void;
+  attach(video: SessionVideo | null): () => void;
+  retry(paused: boolean): void;
+  videoFailed(code: number | undefined, stop?: Stop): Promise<void>;
+  // The viewer picked this audio track, for this visit to the player only.
+  chooseAudio(trackId: string): void;
+  // The viewer picked one of the title's subtitles, which plays in a new Play.
+  chooseSubtitles(trackId: string): Promise<SubtitleOutcome>;
+  // The viewer turned subtitles off, or chose one the stream carries: the player switches at once, with no Play, and
+  // no later Play carries a subtitle pick.
+  clearSubtitlePick(): void;
+  // The page hidden or shown again.
+  visibilityChanged(hidden: boolean): void;
+}
