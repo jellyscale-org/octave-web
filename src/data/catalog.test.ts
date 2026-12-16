@@ -240,6 +240,40 @@ test("each kind of title reads as the server published it", async () => {
   }
 });
 
+test("enriched facts and an episode still read as the server sent them", async () => {
+  const filmFacts = {
+    description: "A keeper returns to a coast lashed by storms.",
+    genres: ["Drama", "Mystery"],
+    director: "Director A",
+    cast: ["Performer A", "Performer B"],
+    rating: 7.8,
+    studio: "Studio One",
+  };
+  const filmRecord = publishedTitle("200", "film") as Record<string, unknown>;
+  const filmExample = { ...filmRecord, ...filmFacts };
+  answer(filmExample);
+  const film = await getTitle(filmRecord.id as string);
+  assert.equal(film.kind, "ok");
+  if (film.kind !== "ok") return;
+  assert.deepEqual(film.value, filmExample);
+
+  const episodeFacts = {
+    ...filmFacts,
+    director: "Director B",
+    cast: ["Performer A", "Performer C"],
+    rating: 8.1,
+    studio: "Studio Two",
+    still: "/api/stream/v1/pictures/9a1c2e4f-6b7d-4c88-9d3e-2f4a6b8c0d12/still/AtVrTl4sY_NAkBYy3mjM9dP9bzbVPE5mKYoKaSVyOro",
+  };
+  const episodeRecord = publishedTitle("200", "episode") as Record<string, unknown>;
+  const episodeExample = { ...episodeRecord, ...episodeFacts };
+  answer(episodeExample);
+  const episode = await getTitle(episodeRecord.id as string);
+  assert.equal(episode.kind, "ok");
+  if (episode.kind !== "ok") return;
+  assert.deepEqual(episode.value, episodeExample);
+});
+
 test("a title that answers under another id gives the answered one", async () => {
   asked.length = 0;
   answer(publishedTitle("200", "film"));

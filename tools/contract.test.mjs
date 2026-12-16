@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 
 import { decodeContinueWatching, decodeDevice, decodeDeviceList, decodeEpisodeDetails, decodeFilmDetails, decodeFilmList, decodeIdentity, decodeLetterList, decodeMe, decodePlayback, decodeRefusal, decodeSeasonDetails, decodeShowDetails, decodeShowList, decodeTvApproval, decodeTvSignIn, decodeTvSignInWaiting, decodeWebDevice, nextAction } from "../src/contract/answers.ts";
 import { renderContractModels } from "./emit-contract.mjs";
-import { readJson } from "./token-source.mjs";
+import { readJson, root } from "./token-source.mjs";
 
 const contract = readJson("spec/contract/contract.json");
 const cases = readJson("spec/cases/contract-tolerance.json");
@@ -94,6 +96,9 @@ test("every published example answer decodes", () => {
       assert.equal(details.versions[1].reason, example.versions[1].reason);
       assert.equal(details.versions[1].picture, null);
       assert.equal(details.versions[1].tracks, null);
+      for (const name of ["description", "genres", "director", "cast", "rating", "studio"]) {
+        assert.deepEqual(details[name], example[name], name);
+      }
     } else if (schema === "#/components/schemas/ShowDetails") {
       const details = decodeShowDetails(example);
       assert.equal(details.poster, example.poster);
@@ -118,6 +123,9 @@ test("every published example answer decodes", () => {
       assert.equal(details.versions.length, example.versions.length);
       assert.equal(details.versions[0].picture?.codec, example.versions[0].picture.codec);
       assert.equal(details.versions[0].tracks?.[0].codec, example.versions[0].tracks[0].codec);
+      for (const name of ["description", "genres", "director", "cast", "rating", "studio", "still"]) {
+        assert.deepEqual(details[name], example[name], name);
+      }
     } else if (schema === "#/components/schemas/ContinueWatching") {
       assert.deepEqual(decodeContinueWatching(example), example);
     } else if (schema === "#/components/schemas/Playback") {
@@ -312,6 +320,93 @@ test("integers and nullable integers keep their wire types", () => {
   const typescript = outputs.find((output) => output.path.endsWith("models.ts")).content;
   assert.match(typescript, /count: number;/);
   assert.match(typescript, /year: number \| null;/);
+});
+
+test("nullable bounded numbers keep their wire types", () => {
+  const document = {
+    components: {
+      schemas: {
+        Rated: {
+          type: "object",
+          required: ["rating"],
+          properties: {
+            rating: { type: ["number", "null"], minimum: 0, maximum: 10 },
+            score: { type: "number", minimum: 0, maximum: 10 },
+          },
+        },
+      },
+    },
+    "x-actions": {},
+  };
+  const outputs = renderContractModels(document);
+  const typescript = outputs.find((output) => output.path.endsWith("models.ts")).content;
+  assert.match(typescript, /rating: number \| null;/);
+  assert.match(typescript, /score\?: number;/);
+});
+
+test("enriched title facts keep their wire types", () => {
+  const facts = {
+    description: { type: ["string", "null"] },
+    genres: { type: ["array", "null"], items: { type: "string" } },
+    director: { type: ["string", "null"] },
+    cast: { type: ["array", "null"], items: { type: "string" } },
+    rating: { type: ["number", "null"], minimum: 0, maximum: 10 },
+    studio: { type: ["string", "null"] },
+  };
+  const document = {
+    components: {
+      schemas: {
+        FilmDetails: { type: "object", properties: facts },
+        EpisodeDetails: { type: "object", properties: { ...facts, still: { type: ["string", "null"] } } },
+      },
+    },
+    "x-actions": {},
+  };
+  const outputs = renderContractModels(document);
+  const typescript = outputs.find((output) => output.path.endsWith("models.ts")).content;
+  assert.match(typescript, /description\?: string \| null;/);
+  assert.match(typescript, /genres\?: readonly string\[\] \| null;/);
+  assert.match(typescript, /director\?: string \| null;/);
+  assert.match(typescript, /cast\?: readonly string\[\] \| null;/);
+  assert.match(typescript, /rating\?: number \| null;/);
+  assert.match(typescript, /studio\?: string \| null;/);
+  assert.match(typescript, /still\?: string \| null;/);
+});
+
+test("the pinned contract still generates the checked-in models", () => {
+  const generated = renderContractModels().find((output) => output.path.endsWith("models.ts")).content;
+  assert.equal(generated, readFileSync(join(root, "src/contract/models.ts"), "utf8"));
+});
+
+test("optional enriched facts on a film or episode answer are kept as sent, or stay absent", () => {
+  const titles = contract.paths["/api/{version}/titles/{titleId}"].get.responses["200"].content["application/json"].examples;
+  const filmFacts = {
+    description: "A keeper returns to a coast lashed by storms.",
+    genres: ["Drama", "Mystery"],
+    director: "Director A",
+    cast: ["Performer A", "Performer B"],
+    rating: 7.8,
+    studio: "Studio One",
+  };
+  const film = decodeFilmDetails({ ...titles.film.value, ...filmFacts });
+  for (const [name, value] of Object.entries(filmFacts)) assert.deepEqual(film[name], value, name);
+  assert.equal(decodeFilmDetails(titles.film.value).rating, undefined);
+  assert.equal(decodeFilmDetails({ ...titles.film.value, rating: null }).rating, null);
+  assert.equal(decodeFilmDetails({ ...titles.film.value, RATING: 7.8 }).rating, 7.8);
+  assert.throws(() => decodeFilmDetails({ ...titles.film.value, rating: "7.8" }), /not a number/);
+
+  const episodeFacts = {
+    ...filmFacts,
+    director: "Director B",
+    cast: ["Performer A", "Performer C"],
+    rating: 8.1,
+    studio: "Studio Two",
+    still: "/api/stream/v1/pictures/9a1c2e4f-6b7d-4c88-9d3e-2f4a6b8c0d12/still/AtVrTl4sY_NAkBYy3mjM9dP9bzbVPE5mKYoKaSVyOro",
+  };
+  const episode = decodeEpisodeDetails({ ...titles.episode.value, ...episodeFacts });
+  for (const [name, value] of Object.entries(episodeFacts)) assert.deepEqual(episode[name], value, name);
+  assert.equal(decodeEpisodeDetails(titles.episode.value).still, undefined);
+  assert.throws(() => decodeEpisodeDetails({ ...titles.episode.value, genres: "Drama" }), /not an array/);
 });
 
 test("a nullable list and a nullable reference keep their wire types", () => {
