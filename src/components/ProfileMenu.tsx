@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { swallow, swallowRestOfPress } from "./menuDismiss.ts";
 import { followAnchor, markEdges, placeMenu, pointAround, type MenuPoint } from "./menuPlacement.ts";
 
@@ -33,16 +33,22 @@ export function ProfileMenu({ name, className, heading, detail, items, point, by
   const menu = useRef<HTMLDivElement>(null);
   const opening = useRef(byPointer);
 
-  useLayoutEffect(() => {
-    if (menu.current) placeMenu(menu.current, point);
-    menu.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus({ preventScroll: true });
-  }, [point]);
+  // Opened at the pointer, it stays at that point, kept inside the window. Opened from a button, it reads the button
+  // afresh, even on its first frame: the account menu can mount long after it was opened, when the window widens
+  // past its sheet.
+  const anchor = useCallback(
+    () => (byPointer || !opener ? point : pointAround(opener, point.alignRight)),
+    [point, byPointer, opener],
+  );
 
-  // Opened at the pointer, it stays at that point, kept inside the window.
+  useLayoutEffect(() => {
+    if (menu.current) placeMenu(menu.current, anchor());
+    menu.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus({ preventScroll: true });
+  }, [anchor]);
+
   useEffect(() => {
-    if (!menu.current) return;
-    return followAnchor(menu.current, () => (byPointer || !opener ? point : pointAround(opener, point.alignRight)));
-  }, [point, byPointer, opener]);
+    if (menu.current) return followAnchor(menu.current, anchor);
+  }, [anchor]);
 
   useEffect(() => {
     function guard(event: Event) {
