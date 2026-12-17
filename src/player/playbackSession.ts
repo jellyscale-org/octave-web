@@ -64,11 +64,23 @@ export function createSession(
   let beginAsked = 0;
 
   function endPlayback(id: string, keepalive = false): Promise<void> {
+    const landing = ending.get(id);
+    if (landing) return landing;
     if (endedIds.has(id)) return Promise.resolve();
     endedIds.add(id);
     const done = server.end(id, keepalive).finally(() => ending.delete(id));
     ending.set(id, done);
     return done;
+  }
+
+  // Plays are asked one at a time, in the order they were chosen: a Play never runs while an earlier Play or
+  // the end of its answer is still unresolved, so the account limit can only refuse for playbacks of ours that
+  // have landed and been ended in full. A pick or begin asked from inside one continues inline instead.
+  let playQueue: Promise<void> = Promise.resolve();
+  function enqueuePlay<T>(operation: () => Promise<T>): Promise<T> {
+    const run = playQueue.then(operation);
+    playQueue = run.then(() => undefined, () => undefined);
+    return run;
   }
 
   // Ends landing before the next Play is asked, the applying pick's playback included: it holds its place until
@@ -155,10 +167,15 @@ export function createSession(
     set({ status: "playing", source: shown.source, audio: { ...audio, refusedId: refusedPick }, subtitles: subtitlesNow() });
   }
 
-  async function begin(fromMs: number | undefined, paused: boolean) {
+  function begin(fromMs: number | undefined, paused: boolean) {
     generation += 1;
     const asked = generation;
     beginAsked = asked;
+    return enqueuePlay(() => beginBody(asked, fromMs, paused));
+  }
+
+  async function beginBody(asked: number, fromMs: number | undefined, paused: boolean) {
+    if (asked !== generation) return;
     const mayPick = askPicks();
     const statement = await server.statement(cannotPlay);
     if (asked !== generation) return;
@@ -190,7 +207,9 @@ export function createSession(
       if (subtitleTrackId !== undefined) refusedSubtitlePick = subtitleTrackId;
       pick = undefined;
       subtitlePick = undefined;
-      return begin(fromMs, paused);
+      generation += 1;
+      beginAsked = generation;
+      return beginBody(generation, fromMs, paused);
     }
     if (answer.kind === "refused") return set({ status: "refused", reason: answer.reason, action: answer.action });
     if (answer.kind === "failed") return set({ status: "failed" });
@@ -232,15 +251,13 @@ export function createSession(
     return startOf(at === undefined ? playback : { ...playback, startMs: at }, paused);
   }
 
-  // A pick canceled after the account limit ended the playback it replaces: nobody else took charge (the
-  // current playback is still the ended one, or a restart already stopped it and its Play was refused for the
-  // place the canceled pick's answer held), so play again from where the film is rather than leave nothing
-  // playing or the ended playback shown as playing. A newer pick, or a begin that came after this pick, owns
-  // settling instead and is never overtaken here.
+  // Every pick exit settles here: after the account limit ended the playback it replaces, a pick that neither
+  // played nor was refused leaves the ended playback shown as playing with nothing reporting, unless a newer
+  // pick or a later begin owns what follows. Then play again from where the film is.
   function settleEnded(playback: Playback, asked: number) {
-    if (closed || !endedCurrent) return;
-    if (pickAsked === generation && pickAsked !== asked) return;
-    if (beginAsked === generation) return;
+    if (closed || !endedCurrent || !playing) return;
+    if (pickAsked !== asked) return;
+    if (beginAsked > asked) return;
     if (reports.current !== undefined && reports.current !== playback) return;
     restart(video?.paused ?? false);
   }
@@ -254,12 +271,21 @@ export function createSession(
     generation += 1;
     const asked = generation;
     pickAsked = asked;
-    const overtaken = () => asked !== generation || playback !== reports.current;
     if (kind === "subtitles") {
       pendingSubtitle = { id: trackId, asked };
       refusedSubtitlePick = undefined;
       showPlaying();
     }
+    try {
+      return await enqueuePlay(() => repickBody(playback, asked, kind, trackId));
+    } finally {
+      settleEnded(playback, asked);
+    }
+  }
+
+  async function repickBody(playback: Playback, asked: number, kind: "audio" | "subtitles", trackId: string): Promise<SubtitleOutcome> {
+    const overtaken = () => asked !== generation || playback !== reports.current;
+    if (asked !== generation) return "overtaken";
     const [statement, takesPick] = await Promise.all([server.statement(cannotPlay), askPicks()]);
     if (closed) return "overtaken";
     if (asked !== generation) return "overtaken";
@@ -287,14 +313,10 @@ export function createSession(
       await endPlayback(playback.id);
       // A newer pick's applying playback may be the one holding the place now: ending it frees the place too.
       for (const id of [...applyingPlays]) await endPlayback(id);
-      if (closed || asked !== generation) {
-        settleEnded(playback, asked);
-        return "overtaken";
-      }
+      if (closed || asked !== generation) return "overtaken";
       answer = await ask(device, reports.position(), askedAudio, askedSubtitles);
       if (overtaken()) {
         if (answer.kind === "ok") await endPlayback(answer.value.id);
-        settleEnded(playback, asked);
         return "overtaken";
       }
     }
@@ -339,7 +361,6 @@ export function createSession(
     if (closed) return "overtaken";
     if (overtaken()) {
       await endPlayback(applying);
-      settleEnded(playback, asked);
       return "overtaken";
     }
     const start = startNow(answer.value);
