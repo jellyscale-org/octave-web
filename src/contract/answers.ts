@@ -142,6 +142,67 @@ export function decodeWebDevice(body: unknown): WebDevice {
   return { device: signedInDevice(field(answer, "device")) };
 }
 
+function profile(value: unknown) {
+  const entry = object(value, "a profile");
+  return {
+    id: text(field(entry, "id"), "profile.id"),
+    name: text(field(entry, "name"), "profile.name"),
+    current: bool(field(entry, "current"), "profile.current"),
+  };
+}
+
+// Contract-only until the pin carries these schemas: nothing in the app calls these yet.
+export function decodeProfileList(body: unknown) {
+  const answer = object(body, "the profile list");
+  return { profiles: array(field(answer, "profiles"), "profiles").map(profile) };
+}
+
+function playableHere(value: unknown) {
+  const entry = object(value, "a playability answer");
+  const playable = bool(field(entry, "playable"), "playableHere.playable");
+  const reason = field(entry, "reason");
+  const action = field(entry, "action");
+  if (playable) {
+    if (reason !== undefined || action !== undefined) throw new Error("playableHere.playable is true but a reason or action is present");
+    return { playable };
+  }
+  return {
+    playable,
+    reason: text(reason, "playableHere.reason"),
+    action: text(action, "playableHere.action"),
+  };
+}
+
+function playableVersion(value: unknown) {
+  const entry = object(value, "a playable version");
+  return {
+    id: text(field(entry, "id"), "playableVersion.id"),
+    playableHere: playableHere(field(entry, "playableHere")),
+  };
+}
+
+// Contract-only until the pin carries these schemas: nothing in the app calls these yet.
+export function decodePlayabilityAnswer(body: unknown) {
+  const answer = object(body, "the playability answer");
+  return { versions: array(field(answer, "versions"), "versions").map(playableVersion) };
+}
+
+export function decodeLanguagePreferences(body: unknown) {
+  const answer = object(body, "the language preferences");
+  const preferredAudioLanguage = field(answer, "preferredAudioLanguage");
+  const preferredSubtitleLanguage = field(answer, "preferredSubtitleLanguage");
+  return {
+    audioMode: text(field(answer, "audioMode"), "audioMode"),
+    subtitleMode: text(field(answer, "subtitleMode"), "subtitleMode"),
+    ...(preferredAudioLanguage === undefined
+      ? {}
+      : { preferredAudioLanguage: preferredAudioLanguage === null ? null : text(preferredAudioLanguage, "preferredAudioLanguage") }),
+    ...(preferredSubtitleLanguage === undefined
+      ? {}
+      : { preferredSubtitleLanguage: preferredSubtitleLanguage === null ? null : text(preferredSubtitleLanguage, "preferredSubtitleLanguage") }),
+  };
+}
+
 function widePicture(value: unknown): WidePicture | null {
   if (value === null) return null;
   const picture = object(value, "a wide picture");
