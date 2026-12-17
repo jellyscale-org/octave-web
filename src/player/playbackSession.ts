@@ -10,24 +10,33 @@ import type { Stop } from "./watchdog.ts";
 
 export type { PlaybackServer, PlaybackTarget, Session, SessionState, SessionSubtitles, SessionVideo, SubtitleOutcome } from "./playbackSessionTypes.ts";
 
-// Ends and leaves sessions on one server started and have not yet seen land, shared by every session on
-// that server: a Play in a new session waits for them, so it is never judged while the playback it
-// replaces still holds its place.
+// Ends, leaves and unanswered Plays sessions on one server started and have not yet seen land, shared by
+// every session on that server: a Play in a new session that the account limit refuses for one of them
+// waits for it to land, so it is never shown refused for a playback of ours still holding its place.
 const pendingEndsByServer = new WeakMap<PlaybackServer, Set<Promise<void>>>();
+const pendingPlaysByServer = new WeakMap<PlaybackServer, Set<Promise<unknown>>>();
 
-function trackPendingEnd(server: PlaybackServer, done: Promise<void>) {
-  let pending = pendingEndsByServer.get(server);
+function trackPending<T>(registry: WeakMap<PlaybackServer, Set<Promise<T>>>, server: PlaybackServer, done: Promise<T>) {
+  let pending = registry.get(server);
   if (!pending) {
     pending = new Set();
-    pendingEndsByServer.set(server, pending);
+    registry.set(server, pending);
   }
   pending.add(done);
   const forget = () => pending.delete(done);
   void done.then(forget, forget);
 }
 
+function trackPendingEnd(server: PlaybackServer, done: Promise<void>) {
+  trackPending(pendingEndsByServer, server, done);
+}
+
 function pendingEndsOf(server: PlaybackServer) {
   return pendingEndsByServer.get(server);
+}
+
+function pendingPlaysOf(server: PlaybackServer) {
+  return pendingPlaysByServer.get(server);
 }
 
 // Play again silently at most this many times before a playback is steady, then say why it ended.
@@ -104,12 +113,13 @@ export function createSession(
     return run;
   }
 
-  // Ends landing before the next Play is asked, the applying pick's playback included: it holds its place until
-  // its end lands, however long its subtitle is still loading.
+  // Ends and unanswered Plays landing before a refused replacement Play is asked again, the applying pick's
+  // playback included: each holds its place until it lands or its answer ends it, however long its subtitle
+  // is still loading. Ends added while waiting are waited for too.
   async function awaitEnds() {
     for (const id of applyingPlays) void endPlayback(id);
-    while (ending.size > 0 || (pendingEndsOf(server)?.size ?? 0) > 0) {
-      await Promise.allSettled([...ending.values(), ...(pendingEndsOf(server) ?? [])]);
+    while (ending.size > 0 || (pendingEndsOf(server)?.size ?? 0) > 0 || (pendingPlaysOf(server)?.size ?? 0) > 0) {
+      await Promise.allSettled([...ending.values(), ...(pendingEndsOf(server) ?? []), ...(pendingPlaysOf(server) ?? [])]);
     }
   }
 
@@ -155,7 +165,7 @@ export function createSession(
   }
 
   function ask(device: DeviceStatement, fromMs: number | undefined, audioTrackId: string | undefined, subtitleTrackId: string | undefined) {
-    return server.start({
+    const answer = server.start({
       titleId: target.titleId,
       device,
       ...(versionId === undefined ? {} : { versionId }),
@@ -163,6 +173,10 @@ export function createSession(
       ...(audioTrackId === undefined ? {} : { audioTrackId }),
       ...(subtitleTrackId === undefined ? {} : { subtitleTrackId }),
     });
+    // Tracked until it answers, across sessions on this server: an answer arriving after this session closed
+    // ends its playback, and a replacement the limit refuses meanwhile waits for that end below.
+    trackPending(pendingPlaysByServer, server, answer);
+    return answer;
   }
 
   function subtitlesNow(): SessionSubtitles {
@@ -210,14 +224,17 @@ export function createSession(
     const device = forServer(statement, takesPicks?.streamLists === true);
     const audioTrackId = takesPicks?.audio ? pick : undefined;
     const subtitleTrackId = takesPicks?.subtitles ? subtitlePick : undefined;
-    await awaitEnds();
-    if (asked !== generation) return;
+    // The applying pick's playback is superseded by this Play: end it now, but ask at once without waiting for
+    // ends or leaves to land. With no account limit the film starts; at the limit the refusal below waits for
+    // every such settlement and asks once more, so slow leave reporting never holds a start it need not hold.
+    for (const id of applyingPlays) void endPlayback(id);
     let answer = await ask(device, fromMs, audioTrackId, subtitleTrackId);
-    // Refused at the account limit by a playback of ours whose end is still landing: wait for every such end,
-    // then ask once more rather than leave the film refused for our own place. With no end of ours in flight
-    // (a reload or crash left the old playback live past this page's memory) asking again at once could only
-    // meet the same refusal, so the refusal stands for the viewer's own Try again once it has ended or gone silent.
-    if (atAccountLimit(answer) && asked === generation && (ending.size > 0 || (pendingEndsOf(server)?.size ?? 0) > 0)) {
+    // Refused at the account limit by a playback of ours whose end is still landing, or whose Play is still
+    // unanswered and ends it when the answer arrives: wait for every such settlement, then ask once more rather
+    // than leave the film refused for our own place. With nothing of ours in flight (a reload or crash left the
+    // old playback live past this page's memory) asking again at once could only meet the same refusal, so the
+    // refusal stands for the viewer's own Try again once it has ended or gone silent.
+    if (atAccountLimit(answer) && asked === generation && (ending.size > 0 || (pendingEndsOf(server)?.size ?? 0) > 0 || (pendingPlaysOf(server)?.size ?? 0) > 0)) {
       await awaitEnds();
       if (asked === generation) answer = await ask(device, fromMs, audioTrackId, subtitleTrackId);
     }
@@ -471,8 +488,9 @@ export function createSession(
       reports.stop();
       // Already ended for the account limit: no last report and no second end for it.
       if (!playback || endedCurrent) return;
-      // The leave (last report, then end) joins the shared pending ends: a player opened next waits for it
-      // before its Play, so the replacement is never judged while this playback still holds its place.
+      // The leave (last report, then end) joins the shared pending ends: a player opened next asks its Play at
+      // once and, only if the account limit refuses it for this playback still holding its place, waits for the
+      // leave to land before asking again.
       if (!pageLeaving) return trackPendingEnd(server, reports.leave(playback, last, pending));
       // Nothing can wait for an answer as the page goes: the last report and then the end are sent at once, both to
       // outlive it. A report in flight doesn't hold the last place back, as the server still counts a late report.
