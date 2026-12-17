@@ -65,6 +65,53 @@ function isFieldChoice(schema) {
   return schema.type === "object" && schema.oneOf.every((option) => Object.keys(option).join() === "required");
 }
 
+function isConstantValue(value) {
+  return typeof value === "string" || typeof value === "boolean";
+}
+
+function isConstantSchema(valueSchema) {
+  return Object.keys(valueSchema).join() === "const" && isConstantValue(valueSchema.const);
+}
+
+function isForbiddenField(entry, schema, option) {
+  if (Object.keys(entry).join() !== "required") return false;
+  if (!Array.isArray(entry.required) || entry.required.length !== 1) return false;
+  const [fieldName] = entry.required;
+  return Object.hasOwn(schema.properties, fieldName) && !option.required.includes(fieldName);
+}
+
+function isConditionalOption(option, schema) {
+  if (!option || typeof option !== "object" || Array.isArray(option)) return false;
+  const keywords = Object.keys(option);
+  if (keywords.length === 0 || keywords.some((keyword) => !["required", "properties", "not"].includes(keyword))) return false;
+  if (!keywords.includes("required") || !keywords.includes("properties")) return false;
+  if (!Array.isArray(option.required) || option.required.length === 0) return false;
+  if (option.required.some((fieldName) => typeof fieldName !== "string" || !Object.hasOwn(schema.properties, fieldName))) return false;
+  if (!option.properties || typeof option.properties !== "object" || Object.keys(option.properties).length === 0) return false;
+  for (const [fieldName, valueSchema] of Object.entries(option.properties)) {
+    if (!Object.hasOwn(schema.properties, fieldName) || !isConstantSchema(valueSchema)) return false;
+    const declared = schema.properties[fieldName].const;
+    if (declared !== undefined && declared !== valueSchema.const) return false;
+  }
+  if (!Object.hasOwn(option, "not")) return true;
+  if (Object.keys(option.not).join() !== "anyOf" || !Array.isArray(option.not.anyOf) || option.not.anyOf.length === 0) return false;
+  return option.not.anyOf.every((entry) => isForbiddenField(entry, schema, option));
+}
+
+// PlayableHere pins one field to a different constant in each branch and forbids the
+// companion fields in the branch that lacks them; the model keeps the fields plain.
+function isConditionalChoice(schema) {
+  if (schema.type !== "object" || !schema.properties || !Array.isArray(schema.oneOf) || schema.oneOf.length !== 2) return false;
+  if (Object.keys(schema).some((keyword) => !supportedKeywords.object.includes(keyword))) return false;
+  if (!schema.oneOf.every((option) => isConditionalOption(option, schema))) return false;
+  const [first, second] = schema.oneOf;
+  const discriminators = Object.keys(first.properties).filter(
+    (fieldName) => Object.hasOwn(second.properties, fieldName) && first.properties[fieldName].const !== second.properties[fieldName].const,
+  );
+  if (discriminators.length === 0) return false;
+  return schema.oneOf.every((option) => discriminators.every((fieldName) => option.required.includes(fieldName)));
+}
+
 // Guessing a type would ship a model that silently misreads the server, so stop instead.
 function assertSupported(schema, name, document) {
   if (Object.hasOwn(schema, "$ref")) {
@@ -73,6 +120,7 @@ function assertSupported(schema, name, document) {
     return;
   }
   if (Object.hasOwn(schema, "oneOf") && !isFieldChoice(schema)) {
+    if (isConditionalChoice(schema)) return;
     const reference = nullableReference(schema);
     if (!reference) throw new Error(`${name}: unsupported schema in ${quote(schema)}`);
     referenceName(reference, document);

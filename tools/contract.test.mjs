@@ -344,6 +344,87 @@ test("nullable bounded numbers keep their wire types", () => {
   assert.match(typescript, /score\?: number;/);
 });
 
+test("a conditional playability answer keeps its wire types", () => {
+  const schema = {
+    type: "object",
+    required: ["playable"],
+    properties: {
+      playable: { type: "boolean" },
+      reason: { type: "string", const: "device-cannot-play" },
+      action: { type: "string", const: "choose-another" },
+    },
+    oneOf: [
+      {
+        required: ["playable"],
+        properties: { playable: { const: true } },
+        not: { anyOf: [{ required: ["reason"] }, { required: ["action"] }] },
+      },
+      {
+        required: ["playable", "reason", "action"],
+        properties: {
+          playable: { const: false },
+          reason: { const: "device-cannot-play" },
+          action: { const: "choose-another" },
+        },
+      },
+    ],
+    example: { playable: false, reason: "device-cannot-play", action: "choose-another" },
+  };
+  const document = {
+    components: {
+      schemas: {
+        PlayableHere: schema,
+        PlayableVersion: {
+          type: "object",
+          required: ["id", "playableHere"],
+          properties: {
+            id: { type: "string" },
+            playableHere: { $ref: "#/components/schemas/PlayableHere" },
+          },
+        },
+        PlayabilityAnswer: {
+          type: "object",
+          required: ["versions"],
+          properties: {
+            versions: { type: "array", items: { $ref: "#/components/schemas/PlayableVersion" } },
+          },
+          example: {
+            versions: [
+              { id: "7d2a4f10-5c3e-4b9a-8f61-0e2d3c4b5a69", playableHere: { playable: true } },
+              { id: "8e3b5021-6d4f-4c0b-9a72-1f3e4d5c6b7a", playableHere: { playable: false, reason: "device-cannot-play", action: "choose-another" } },
+            ],
+          },
+        },
+      },
+    },
+    "x-actions": {},
+  };
+  const outputs = renderContractModels(document);
+  const typescript = outputs.find((output) => output.path.endsWith("models.ts")).content;
+  assert.match(typescript, /export interface PlayableHere \{\n  playable: boolean;\n  reason\?: string;\n  action\?: string;\n\}/);
+  assert.match(typescript, /playableHere: PlayableHere;/);
+  assert.match(typescript, /versions: readonly PlayableVersion\[\];/);
+
+  const [playable, cannotPlay] = document.components.schemas.PlayabilityAnswer.example.versions;
+  assert.deepEqual(playable.playableHere, { playable: true });
+  assert.deepEqual(cannotPlay.playableHere, schema.example);
+  assert.deepEqual(Object.keys(playable.playableHere), ["playable"]);
+  assert.deepEqual(Object.keys(cannotPlay.playableHere), ["playable", "reason", "action"]);
+
+  const mutations = [
+    (draft) => { draft.oneOf[0].not.anyOf[0].required = ["reason", "action"]; },
+    (draft) => { draft.oneOf[0].properties.playable = { type: "boolean", const: true }; },
+    (draft) => { draft.oneOf[1].properties.reason.const = "failed"; },
+    (draft) => { draft.oneOf[0].not = { required: ["reason"] }; },
+    (draft) => { draft.oneOf[1].properties.playable.const = true; },
+  ];
+  for (const mutate of mutations) {
+    const draft = structuredClone(schema);
+    mutate(draft);
+    assert.throws(() => renderContractModels({ components: { schemas: { PlayableHere: draft } }, "x-actions": {} }), /unsupported/);
+  }
+});
+
 test("enriched title facts keep their wire types", () => {
   const facts = {
     description: { type: ["string", "null"] },
