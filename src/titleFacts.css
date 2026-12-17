@@ -39,8 +39,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Quiet by its size, not its tone: secondary text on the pill's fill would need a far stronger scrim over a bright
+   picture than the words beside it do. */
 .title-rating__source {
-  color: var(--sys-color-text-secondary);
+  color: var(--sys-color-text-primary);
   font-size: 0.75rem;
   font-weight: var(--sys-type-label-font-weight);
   letter-spacing: 0.04em;
