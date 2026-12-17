@@ -314,8 +314,12 @@ const harbourPoster = "/api/stream/v1/pictures/0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4
 const birchPoster = `/api/stream/v1/pictures/film-1/${createHash("sha256").update("birch").digest("base64url")}`;
 // Cinder 1's poster came after the list was read: only its details give it.
 const cinderPoster = `/api/stream/v1/pictures/film-2/${createHash("sha256").update("cinder").digest("base64url")}`;
+// Tidewater's stills, on its episodes' own details: one served, one this fake refuses as gone.
+const tidewaterStill = `/api/stream/v1/pictures/tide-1-1/still/${createHash("sha256").update("slack water").digest("base64url")}`;
+const tidewaterGoneStill = `/api/stream/v1/pictures/tide-1-3/still/${createHash("sha256").update("spring tide").digest("base64url")}`;
 const posterFiles = new Map([
   [quietCoastPoster, "p-harbour-lights.webp"],
+  [tidewaterStill, "e-saltmarsh-4.webp"],
   [harbourPoster, "p-cartographer.webp"],
   [birchPoster, "p-ironwood.webp"],
   [cinderPoster, "p-ironwood.webp"],
@@ -469,6 +473,9 @@ interface EpisodeDraft {
   lastNumber?: number;
   name?: string;
   ready?: boolean;
+  // Given by the episode's own details only: the season's list carries neither.
+  still?: string;
+  description?: string;
 }
 
 interface SeasonDraft {
@@ -482,6 +489,7 @@ interface SeasonDraft {
 const titleDetails = new Map<string, Shaped>();
 
 function addShow(id: string, name: string, year: number | null, seasons: SeasonDraft[]) {
+  const drafts = new Map(seasons.flatMap((season) => season.episodes).map((episode) => [episode.id, episode]));
   const listed = seasons.map((season) => ({
     id: season.id, number: season.number, name: season.name ?? null, specials: season.specials ?? false,
     episodes: season.episodes.map((episode) => ({
@@ -496,7 +504,9 @@ function addShow(id: string, name: string, year: number | null, seasons: SeasonD
     for (const episode of season.episodes) {
       const length = 40 + (episode.number ?? 9);
       const versions = episode.ready ? [ready(`${episode.id}-version`, length, 1920, "sdr", plainTracks)] : [notReady(`${episode.id}-version`, "waiting")];
-      titleDetails.set(episode.id, { kind: "episode", ...episode, seasonId: season.id, showId: id, versions });
+      const { still, description } = drafts.get(episode.id) ?? {};
+      const enriched = { ...(still ? { still } : {}), ...(description ? { description } : {}) };
+      titleDetails.set(episode.id, { kind: "episode", ...episode, seasonId: season.id, showId: id, versions, ...enriched });
     }
   }
 }
@@ -568,6 +578,15 @@ addShow("show-atlas", "Atlas", 2019, Array.from({ length: 6 }, (_, index) => ({
 })));
 addShow("show-ferry", "Night Ferry", 2021, [{ id: "ferry-1", number: 1, episodes: [{ id: "ferry-1-1", number: 1, ready: false }, { id: "ferry-1-2", number: 2 }] }]);
 addShow("show-ice", "Under the Ice", null, []);
+// A season whose episodes' details carry a still, none, and one that won't load; and a season with no stills at all.
+addShow("show-tidewater", "Tidewater", 2022, [
+  { id: "tide-1", number: 1, episodes: [
+    { id: "tide-1-1", number: 1, name: "Slack Water", still: tidewaterStill, description: "The ferry stops running, and the island counts what it has left before the long winter sets in." },
+    { id: "tide-1-2", number: 2, name: "Neap" },
+    { id: "tide-1-3", number: 3, name: "Spring Tide", still: tidewaterGoneStill },
+  ] },
+  { id: "tide-2", number: 2, episodes: [{ id: "tide-2-1", number: 1, name: "Ebb" }] },
+]);
 // Names that try to reorder the page: a right-to-left name, direction overrides and a control character; and two
 // seasons with the same number.
 addShow("show-mirror", "Mirror", 2020, [

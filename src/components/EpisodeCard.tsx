@@ -1,4 +1,4 @@
-import type { FocusEvent, KeyboardEvent } from "react";
+import { useState, type FocusEvent, type KeyboardEvent } from "react";
 import { Link, type To } from "react-router";
 import type { Episode as ServerEpisode } from "../contract/models.ts";
 import type { DisplayTitle, EpisodeAt } from "../data/display.ts";
@@ -9,13 +9,20 @@ import { goSideways } from "../player/sideways.ts";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
 
+// "Episode 1", or "Episodes 4 and 5" for one file of both; none for an episode with no number.
+function numberLabel(episode: ServerEpisode): string | undefined {
+  const numbers = episodeNumbers(episode);
+  if (numbers === undefined) return undefined;
+  return spansNumbers(episode) ? words["episode.untitledNumbers"]({ numbers }) : words["format.episodeUntitled"]({ episode: numbers });
+}
+
 // An episode with a number and a name of its own: shown "1 · The Crossing", heard "Episode 1, The Crossing". Any other
 // is its title alone, "Episode 1" or "Pilot", so nothing is said twice.
 function captions(episode: ServerEpisode): { shown: string; heard: string } {
   const numbers = episodeNumbers(episode);
+  const label = numberLabel(episode);
   const name = episodeTitle(episode);
-  if (numbers === undefined || !untrusted(episode.name)) return { shown: name, heard: name };
-  const label = spansNumbers(episode) ? words["episode.untitledNumbers"]({ numbers }) : words["format.episodeUntitled"]({ episode: numbers });
+  if (numbers === undefined || label === undefined || !untrusted(episode.name)) return { shown: name, heard: name };
   return { shown: words["format.factPair"]({ first: numbers, rest: name }), heard: `${label}, ${name}` };
 }
 
@@ -40,8 +47,11 @@ interface EpisodeProps {
   minutes: number | undefined;
   // Its details are still on their way, so the place its running time will take stays.
   timePending: boolean;
-  // A sample build's own episode: its still and description, and that it plays.
+  // A sample build's own episode: that it plays, and whether it is new.
   sample?: { title: DisplayTitle; at: EpisodeAt };
+  // Its 16:9 still's address and its description, from its own details or the sample's.
+  still?: string;
+  about?: string;
   focusKey: string;
   // The list's one Tab stop.
   active: boolean;
@@ -60,22 +70,31 @@ function episodeWords({ episode, minutes, sample }: EpisodeProps) {
   return { plays, shown, meta: dotted([length, fresh]), heard: [heard, length, fresh].filter(Boolean).join(", ") };
 }
 
-// Every episode of the season has a still: then they show as cards, otherwise as a list of words.
-export function allHaveStills(episodes: readonly ServerEpisode[], own: ReadonlyMap<string, EpisodeAt>): boolean {
-  return episodes.length > 0 && episodes.every((episode) => Boolean(own.get(episode.id)?.episode.still));
+// The still, or, with none or one that doesn't load, a quiet tinted tile naming the episode's number.
+function EpisodeStill({ episode, still }: { episode: ServerEpisode; still: string | undefined }) {
+  const [failed, setFailed] = useState<string>();
+  if (still !== undefined && still !== failed) {
+    return (
+      <span className="episode-card__still" aria-hidden="true">
+        <img src={still} alt="" width={1280} height={720} loading="lazy" decoding="async" onError={() => setFailed(still)} />
+      </span>
+    );
+  }
+  return (
+    <span className="episode-card__still episode-card__still--none" aria-hidden="true">
+      <span className="episode-card__number">{numberLabel(episode)}</span>
+    </span>
+  );
 }
 
-// One of a season's episodes with a still: the still, its number and name, its running time and its description.
+// One of a season's episodes as a card: the still, its number and name, its running time and its description.
 export function EpisodeCard(props: EpisodeProps) {
-  const { episode, timePending, sample, focusKey, active, onKeyDown, onFocus } = props;
+  const { episode, timePending, sample, focusKey, active, onKeyDown, onFocus, still, about } = props;
   const { plays, shown, meta, heard } = episodeWords(props);
-  const note = sample?.at.episode.note;
   return (
     <li className="episode-card">
       <div className="episode-card__picture">
-        <span className="episode-card__still" aria-hidden="true">
-          {sample?.at.episode.still && <img src={sample.at.episode.still} alt="" width={1280} height={720} loading="lazy" decoding="async" />}
-        </span>
+        <EpisodeStill episode={episode} still={still} />
       </div>
       <h3 className="episode-card__name">
         {plays ? (
@@ -91,7 +110,7 @@ export function EpisodeCard(props: EpisodeProps) {
         )}
       </h3>
       {(meta || timePending) && <p className="episode-card__meta" aria-hidden="true">{meta || " "}</p>}
-      {note && <p className="episode-card__about">{note}</p>}
+      {about && <p className="episode-card__about">{about}</p>}
     </li>
   );
 }

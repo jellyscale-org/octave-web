@@ -575,12 +575,45 @@ test.describe("in a wide window", () => {
       "Episode 1", "2 · ⁨Low Tide⁩", "4 and 5 · ⁨The Long Night⁩", "Episodes 6 and 7", "8 · ⁨Unfinished⁩", "⁨Pilot⁩", "Unnumbered episode",
     ]);
     await expect(page.locator(".episode-row__time").first()).toHaveText("41 min");
-    // A server's episodes have no stills, so they are a list of rows, never cards with empty pictures.
+    // The Harbour's episodes have no stills, so they are a list of rows, never cards with empty pictures.
     await expect(page.locator(".episode-card")).toHaveCount(0);
     await expect(page.locator(".episode-row").getByRole("link")).toHaveCount(6);
     await page.getByRole("tab", { name: "Specials" }).click();
     await expect(page).toHaveURL(new RegExp(`#/title/${harbour}/season/specials$`));
     await expect(page.getByRole("tab", { name: "Specials" })).toBeFocused();
+  });
+
+  test("a season with a still on any episode's details is all cards, a numbered tile standing in for a still missing or not loading", async ({ page }) => {
+    await openSignedIn(page, titleAddress("show-tidewater"));
+    const cards = page.locator(".episode-card");
+    await expect(cards).toHaveCount(3);
+    await expect(page.locator(".episode-row")).toHaveCount(0);
+    await cards.nth(2).scrollIntoViewIfNeeded();
+    const still = cards.nth(0).locator("img");
+    await expect(still).toHaveAttribute("alt", "");
+    await expect.poll(() => still.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+    await expect(cards.nth(0).getByText(/^\u2068The ferry stops running/)).toBeVisible();
+    // No still, and a still the server no longer has: the same quiet tile, never a broken picture.
+    await expect(cards.nth(1).locator("img")).toHaveCount(0);
+    await expect(cards.nth(1).locator(".episode-card__number")).toHaveText("Episode 2");
+    await expect(cards.nth(2).locator("img")).toHaveCount(0);
+    await expect(cards.nth(2).locator(".episode-card__number")).toHaveText("Episode 3");
+    await expect(page.getByText(`Facts and pictures come from ${new URL(fakeServerAddress).host}, which may take them from TMDB.`, { exact: true })).toBeVisible();
+    const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+    expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+
+    // The cards are one Tab stop, a card with a tile as much as one with a still.
+    await page.getByRole("tab", { name: "Season 1" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Episode 1, \u2068Slack Water\u2069, 41 min", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("link", { name: "Episode 2, \u2068Neap\u2069, 42 min", exact: true })).toBeFocused();
+
+    // A season with no stills stays a list of words, and with nothing from the enrichment, no footnote.
+    await page.getByRole("tab", { name: "Season 2" }).click();
+    await expect(page.locator(".episode-row")).toHaveCount(1);
+    await expect(page.locator(".episode-card")).toHaveCount(0);
+    await expect(page.getByText(/^Facts and pictures come from /)).toHaveCount(0);
   });
 
   test("an episode row plays its episode; one not ready is no link and says so", async ({ page }) => {

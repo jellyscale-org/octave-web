@@ -21,9 +21,11 @@ import {
   versionNames,
 } from "../data/titleDetails.ts";
 import { useEpisodeDetails } from "../data/titles.ts";
+import { untrusted } from "../data/untrusted.ts";
+import { posterAddress } from "../signIn/client.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
-import { allHaveStills, EpisodeCard, EpisodeRow } from "../components/EpisodeCard.tsx";
+import { EpisodeCard, EpisodeRow } from "../components/EpisodeCard.tsx";
 import { PlayButton } from "../components/PlayButton.tsx";
 import { ListProblem } from "../components/ListStates.tsx";
 import { chosenSubtitle, subtitlesOff } from "../components/subtitleChoices.ts";
@@ -65,6 +67,12 @@ function seasonAndEpisode({ season, episode }: Located): string | undefined {
   const numbers = episodeNumbers(episode);
   if (season.specials || numbers === undefined) return undefined;
   return words["format.seasonEpisode"]({ season: season.number, episode: numbers });
+}
+
+// A server's still, on its own address only; none for none.
+function serverStill(still: string | null | undefined): string | undefined {
+  if (!still) return undefined;
+  return posterAddress(still);
 }
 
 const gridKeys = new Set(["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Home", "End"]);
@@ -112,10 +120,14 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
   const reachable = episodes.flatMap((episode, index) => (episode.ready || (sample && own.has(episode.id)) ? [index] : []));
   const selected = reachable.includes(activeEpisode) ? activeEpisode : reachable[0];
   const tabs = seasonsAsTabs(seasons);
-  // A season whose every episode has a still shows them as cards; a server sends no stills, so its seasons are lists.
-  const cards = allHaveStills(episodes, own);
 
   const { known, answered, problems, again, askAgain } = useEpisodeDetails([...(toPlay ? [toPlay.episode.id] : []), ...episodes.map((episode) => episode.id)], viewer.historyOf);
+  // An episode's still and description: a sample's own, else what the episode's own details say, the still on this
+  // server's own address only.
+  const stillOf = (id: string) => own.get(id)?.episode.still ?? serverStill(known.get(id)?.still);
+  const aboutOf = (id: string) => own.get(id)?.episode.note ?? untrusted(known.get(id)?.description);
+  // One episode with a still makes the whole season cards, so it keeps one shape; with none it is a list of words.
+  const cards = episodes.some((episode) => stillOf(episode.id) !== undefined);
   const versionsOf = (id: string) => readyVersions(known.get(id)?.versions ?? []);
   const firstMinutesOf = (id: string) => lengthMinutes(versionsOf(id)[0]);
   const playVersions = toPlay ? versionsOf(toPlay.episode.id) : [];
@@ -293,6 +305,8 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
                     minutes={minutesOf(episode.id)}
                     timePending={timePending(episode)}
                     sample={sample && at ? { title: sample, at } : undefined}
+                    still={stillOf(episode.id)}
+                    about={aboutOf(episode.id)}
                     focusKey={`${details.id}/episode/${index}`}
                     active={selected === index}
                     onKeyDown={(event) => onEpisodeKeyDown(event, index)}
@@ -304,7 +318,8 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
           )}
         </div>
       </section>
-      <TitleCredits facts={enriched} sourced={showsFacts(enriched)} />
+      {/* Stills and episode descriptions show only on cards, so cards mean something came from the enrichment. */}
+      <TitleCredits facts={enriched} sourced={showsFacts(enriched) || cards} />
     </article>
   );
 }
