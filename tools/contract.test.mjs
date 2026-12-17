@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-import { decodeContinueWatching, decodeDevice, decodeDeviceList, decodeEpisodeDetails, decodeFilmDetails, decodeFilmList, decodeIdentity, decodeLetterList, decodeMe, decodePlayback, decodeRefusal, decodeSeasonDetails, decodeShowDetails, decodeShowList, decodeTvApproval, decodeTvSignIn, decodeTvSignInWaiting, decodeWebDevice, nextAction } from "../src/contract/answers.ts";
+import { decodeContinueWatching, decodeDevice, decodeDeviceList, decodeEpisodeDetails, decodeFilmDetails, decodeFilmList, decodeIdentity, decodeLanguagePreferences, decodeLetterList, decodeMe, decodePlayback, decodePlayabilityAnswer, decodeProfileList, decodeRefusal, decodeSeasonDetails, decodeShowDetails, decodeShowList, decodeTvApproval, decodeTvSignIn, decodeTvSignInWaiting, decodeWebDevice, nextAction } from "../src/contract/answers.ts";
 import { renderContractModels } from "./emit-contract.mjs";
 import { readJson, root } from "./token-source.mjs";
 
@@ -136,6 +136,12 @@ test("every published example answer decodes", () => {
       assert.deepEqual(decodeTvSignInWaiting(example), example);
     } else if (schema === "#/components/schemas/TvApproval") {
       assert.deepEqual(decodeTvApproval(example), example);
+    } else if (schema === "#/components/schemas/ProfileList") {
+      assert.deepEqual(decodeProfileList(example), example);
+    } else if (schema === "#/components/schemas/LanguagePreferences") {
+      assert.deepEqual(decodeLanguagePreferences(example), example);
+    } else if (schema === "#/components/schemas/PlayabilityAnswer") {
+      assert.deepEqual(decodePlayabilityAnswer(example), example);
     } else {
       assert.equal(example.openapi, "3.1.0");
     }
@@ -510,6 +516,44 @@ test("optional enriched facts on a film or episode answer are kept as sent, or s
   for (const [name, value] of Object.entries(episodeFacts)) assert.deepEqual(episode[name], value, name);
   assert.equal(decodeEpisodeDetails(titles.episode.value).still, undefined);
   assert.throws(() => decodeEpisodeDetails({ ...titles.episode.value, genres: "Drama" }), /not an array/);
+});
+
+test("profile and language preference answers decode strictly, and their languages may stay absent", () => {
+  const profiles = {
+    profiles: [
+      { id: "1f8f7c2a-4a63-4b8e-9fd4-6b7f9b4e2a10", name: "Ada", current: true },
+      { ID: "8c2d5e31-7b9a-4c6d-8e2f-1a3b5c7d9e02", NAME: "Guest", Current: false },
+    ],
+  };
+  assert.deepEqual(decodeProfileList(profiles), {
+    profiles: [
+      { id: "1f8f7c2a-4a63-4b8e-9fd4-6b7f9b4e2a10", name: "Ada", current: true },
+      { id: "8c2d5e31-7b9a-4c6d-8e2f-1a3b5c7d9e02", name: "Guest", current: false },
+    ],
+  });
+  assert.deepEqual(decodeProfileList({ profiles: [] }), { profiles: [] });
+  assert.throws(() => decodeProfileList({}), /not an array/);
+  assert.throws(() => decodeProfileList({ profiles: [{ id: "one", name: "Ada", current: "yes" }] }), /not a boolean/);
+
+  const preferences = { audioMode: "preferred", preferredAudioLanguage: "eng", subtitleMode: "when-needed", preferredSubtitleLanguage: "eng" };
+  assert.deepEqual(decodeLanguagePreferences(preferences), preferences);
+  assert.deepEqual(decodeLanguagePreferences({ AUDIOMODE: "original", SUBTITLEMODE: "off" }), { audioMode: "original", subtitleMode: "off" });
+  assert.deepEqual(
+    decodeLanguagePreferences({ audioMode: "original", preferredAudioLanguage: null, subtitleMode: "off", preferredSubtitleLanguage: null }),
+    { audioMode: "original", subtitleMode: "off", preferredAudioLanguage: null, preferredSubtitleLanguage: null },
+  );
+  assert.throws(() => decodeLanguagePreferences({ subtitleMode: "off" }), /not a string/);
+  assert.throws(() => decodeLanguagePreferences({ audioMode: "original", subtitleMode: "off", preferredAudioLanguage: 3 }), /not a string/);
+
+  const playability = {
+    versions: [
+      { id: "7d2a4f10-5c3e-4b9a-8f61-0e2d3c4b5a69", playableHere: { playable: true } },
+      { id: "8e3b5021-6d4f-4c0b-9a72-1f3e4d5c6b7a", playableHere: { playable: false, reason: "device-cannot-play", action: "choose-another" } },
+    ],
+  };
+  assert.deepEqual(decodePlayabilityAnswer(playability), playability);
+  assert.throws(() => decodePlayabilityAnswer({ versions: [{ id: "one", playableHere: { playable: true, reason: "device-cannot-play" } }] }), /present/);
+  assert.throws(() => decodePlayabilityAnswer({ versions: [{ id: "one", playableHere: { playable: false } }] }), /not a string/);
 });
 
 test("a nullable list and a nullable reference keep their wire types", () => {
