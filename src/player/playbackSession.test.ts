@@ -114,7 +114,9 @@ function fakeServer(options: FakeOptions = {}) {
     },
     subtitleText: (_mediaLink, link, signal) => options.subtitleText?.(link, signal) ?? Promise.resolve("WEBVTT"),
   };
-  return { server, started, reports, ended, calls, most, asked };
+  // The server stops counting a playback live for its silence, as it does after the silence window.
+  const silence = (id: string) => live.delete(id);
+  return { server, started, reports, ended, calls, most, asked, silence };
 }
 
 const playAgain: ReportResult = { kind: "refused", reason: "playback-ended", action: "play-again" };
@@ -1982,4 +1984,147 @@ test("Try again while a canceled pick's delayed retry answer is live plays again
   assertEndedOnceEach(fake.ended, "p1", "p3");
   assertNoReportOn(fake.reports, "p1");
   session.close();
+}));
+
+// At the account limit a restart asks no Play until the end of the playback it replaces has landed, however
+// late that end answers, so the replacement is never refused for our own place.
+test("at the account playback limit a restart waits for the replaced playback's end to land before its Play", withTimers(async () => {
+  let releaseEnd = () => undefined as void;
+  const endHeld = new Promise<void>((resolve) => (releaseEnd = resolve));
+  const { server, started, ended } = fakeServer({ accountLimit: 1, holdEnd: () => endHeld });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+
+  session.retry(false);
+  await settle();
+  assertEndedOnceEach(ended, "p1");
+  assert.equal(started.length, 1);
+
+  releaseEnd();
+  await settle();
+  assert.equal(started.length, 2);
+  assert.ok(states.every((state) => state.status === "playing"));
+  session.close();
+  await settle();
+}));
+
+// Leaving for another title: the last report goes first, then the end, and the next player's Play waits for
+// that end even though the leaving session is already gone.
+test("at the account playback limit the next title's Play waits for the leaving player's report and end", withTimers(async () => {
+  let releaseEnd = () => undefined as void;
+  const endHeld = new Promise<void>((resolve) => (releaseEnd = resolve));
+  let endsHeld = 0;
+  const { server, started, ended, calls } = fakeServer({
+    accountLimit: 1,
+    holdEnd: () => {
+      endsHeld += 1;
+      return endsHeld === 1 ? endHeld : undefined;
+    },
+  });
+  const firstStates: SessionState[] = [];
+  const first = createSession({ titleId: "film" }, server, (state) => firstStates.push(state), [], origin);
+  first.attach(new FakeVideo());
+  first.open();
+  await settle();
+  assert.equal(firstStates.at(-1)?.status, "playing");
+
+  first.close();
+  const nextStates: SessionState[] = [];
+  const next = createSession({ titleId: "other" }, server, (state) => nextStates.push(state), [], origin);
+  next.attach(new FakeVideo());
+  next.open();
+  await settle();
+
+  assert.deepEqual(calls, ["report", "end"]);
+  assert.deepEqual(ended, [{ id: "p1", keepalive: true }]);
+  assert.equal(started.length, 1);
+
+  releaseEnd();
+  await settle();
+  assert.equal(started.length, 2);
+  assert.equal(nextStates.at(-1)?.status, "playing");
+  assert.ok(nextStates.every((state) => state.status === "playing"));
+  assertEndedOnceEach(ended, "p1");
+  next.close();
+  await settle();
+}));
+
+// As the page goes at the limit, the last report and the end are sent at once to outlive it, both keepalive,
+// and a player opened straight after still waits for that end before its Play.
+test("at the account playback limit as the page goes the keepalive report and end go at once and the next Play waits for the end", withTimers(async () => {
+  let releaseEnd = () => undefined as void;
+  const endHeld = new Promise<void>((resolve) => (releaseEnd = resolve));
+  let endsHeld = 0;
+  const { server, started, reports, ended, calls } = fakeServer({
+    accountLimit: 1,
+    holdEnd: () => {
+      endsHeld += 1;
+      return endsHeld === 1 ? endHeld : undefined;
+    },
+  });
+  const video = new FakeVideo();
+  const session = createSession({ titleId: "film" }, server, () => undefined, [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+  video.currentTime = 7;
+
+  session.close(true);
+  assert.deepEqual(calls, ["report", "end"]);
+  assert.deepEqual(reports.map((sent) => [sent.report, sent.keepalive]), [[{ positionMs: 7_000, paused: true }, true]]);
+  assert.deepEqual(ended, [{ id: "p1", keepalive: true }]);
+
+  const nextStates: SessionState[] = [];
+  const next = createSession({ titleId: "other" }, server, (state) => nextStates.push(state), [], origin);
+  next.attach(new FakeVideo());
+  next.open();
+  await settle();
+  assert.equal(started.length, 1);
+
+  releaseEnd();
+  await settle();
+  assert.equal(started.length, 2);
+  assert.equal(nextStates.at(-1)?.status, "playing");
+  assertEndedOnceEach(ended, "p1");
+  next.close();
+  await settle();
+}));
+
+// A reload or crash left the old playback live past this page's memory: the refusal stands with no automatic
+// second Play, and the viewer's own Try again plays once the old playback has gone silent.
+test("at the account playback limit after a reload left the old playback live, Play is refused once with no automatic retry and Try again plays once it goes silent", withTimers(async () => {
+  const { server, started, ended, silence } = fakeServer({ accountLimit: 1 });
+  const crashedStates: SessionState[] = [];
+  const crashed = createSession({ titleId: "film" }, server, (state) => crashedStates.push(state), [], origin);
+  crashed.attach(new FakeVideo());
+  crashed.open();
+  await settle();
+  assert.equal(crashedStates.at(-1)?.status, "playing");
+  // The page goes without its end reaching the server: nothing here ends that playback or waits for it.
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+
+  assert.equal(started.length, 2);
+  assert.deepEqual(states.at(-1), { status: "refused", reason: "account-stream-limit", action: "retry" });
+
+  session.retry(false);
+  await settle();
+  assert.equal(started.length, 3);
+  assert.deepEqual(states.at(-1), { status: "refused", reason: "account-stream-limit", action: "retry" });
+
+  silence("p1");
+  session.retry(false);
+  await settle();
+  assert.equal(started.length, 4);
+  assert.equal(states.at(-1)?.status, "playing");
+  assert.deepEqual(ended, []);
+  session.close();
+  crashed.close();
+  await settle();
 }));
