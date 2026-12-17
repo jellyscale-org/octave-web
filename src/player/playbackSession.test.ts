@@ -54,6 +54,8 @@ interface FakeOptions {
   subtitleAnswer?: () => CatalogResult<Playback> | undefined;
   // A refusal for a Play, by its count from 0.
   startRefusal?: (count: number) => CatalogResult<Playback> | undefined;
+  // Live playbacks past this many on the account refuse a Play as the server does at its limit.
+  accountLimit?: number;
 }
 
 function fakeServer(options: FakeOptions = {}) {
@@ -66,6 +68,7 @@ function fakeServer(options: FakeOptions = {}) {
   // The kind of link each check of whether it still answers asked about.
   const asked: string[] = [];
   let inFlight = 0;
+  const live = new Set<string>();
   const server: PlaybackServer = {
     start: async (request) => {
       started.push(request);
@@ -76,7 +79,10 @@ function fakeServer(options: FakeOptions = {}) {
       if (request.subtitleTrackId !== undefined && options.refusePick?.()) return { kind: "refused", reason: "track-unavailable", action: "retry" };
       const instead = request.subtitleTrackId === undefined ? undefined : options.subtitleAnswer?.();
       if (instead) return instead;
+      // The account limit is judged on a Play that would otherwise play, as the server judges it.
+      if (options.accountLimit !== undefined && live.size >= options.accountLimit) return { kind: "refused", reason: "account-stream-limit", action: "retry" };
       const id = `p${started.length}`;
+      live.add(id);
       const plain = playback(id, request.startMs ?? 0, options.fileStartMs);
       const picked = { trackId: request.subtitleTrackId ?? "", delivery: "webvtt", fileOrder: null, reason: null, link: `/api/stream/v1/playbacks/${id.padEnd(43, "x")}/subtitles/selected.vtt` };
       const answer = request.subtitleTrackId === undefined ? plain : { ...plain, selectedSubtitleTrackId: request.subtitleTrackId, subtitles: [picked] };
@@ -95,6 +101,7 @@ function fakeServer(options: FakeOptions = {}) {
     end: async (id, keepalive = false) => {
       ended.push({ id, keepalive });
       calls.push("end");
+      live.delete(id);
     },
     statement: async (cannotPlay) => ({ ...(options.statement ?? { delivery: ["file"] }), cannotPlay: [...cannotPlay] }),
     picks: async () => options.picks ?? { audio: true, subtitles: true, streamLists: true },
@@ -1277,4 +1284,96 @@ test("a pick that fails for any reason but an unavailable track ends as a failed
   assert.equal(started.at(-1)?.audioTrackId, "french");
   assert.equal(states.at(-1)?.status, "playing");
   session.close();
+}));
+
+// At the account limit the live playback being replaced is the one holding the place, so its replacement is
+// refused until it ends; the pick then plays, from playing and paused alike.
+test("at the account playback limit an audio pick ends the playback it replaces and plays the chosen track, playing and paused", withTimers(async () => {
+  for (const paused of [false, true]) {
+    const { server, started, ended } = fakeServer({ accountLimit: 1 });
+    const states: SessionState[] = [];
+    const video = new FakeVideo();
+    const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+    session.attach(video);
+    session.open();
+    await settle();
+    video.currentTime = 12;
+    video.paused = paused;
+    session.chooseAudio("french");
+    await settle();
+
+    // The first replacement Play is refused at the limit, the second plays after the old playback ends.
+    assert.equal(started.length, 3);
+    assert.equal(started[1]?.audioTrackId, "french");
+    assert.equal(started[2]?.audioTrackId, "french");
+    assert.equal(started[2]?.startMs, 12_000);
+    assert.deepEqual(ended.map((end) => end.id), ["p1"]);
+    assert.ok(states.every((state) => state.status === "playing"));
+    assert.equal(playingAudio(states)?.refusedId, undefined);
+    assert.equal(playingSource(states)?.start?.paused, paused);
+    session.close();
+  }
+}));
+
+test("at the account playback limit a subtitle pick ends the playback it replaces and plays the chosen track, playing and paused", withTimers(async () => {
+  for (const paused of [false, true]) {
+    const { server, started, ended } = fakeServer({ accountLimit: 1 });
+    const states: SessionState[] = [];
+    const video = new FakeVideo();
+    const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+    session.attach(video);
+    session.open();
+    await settle();
+    video.currentTime = 12;
+    video.paused = paused;
+    assert.equal(await session.chooseSubtitles("sdh"), "playing");
+    await settle();
+
+    assert.equal(started.length, 3);
+    assert.equal(started[1]?.subtitleTrackId, "sdh");
+    assert.equal(started[2]?.subtitleTrackId, "sdh");
+    assert.equal(started[2]?.startMs, 12_000);
+    assert.deepEqual(ended.map((end) => end.id), ["p1"]);
+    assert.ok(states.every((state) => state.status === "playing"));
+    assert.equal(playingSubtitles(states)?.pickedId, "sdh");
+    assert.equal(playingSubtitles(states)?.refusedId, undefined);
+    assert.equal(playingSubtitles(states)?.pendingId, undefined);
+    session.close();
+  }
+}));
+
+// A track the server can't send is refused as unavailable before the limit is judged, so the current playback
+// is never ended for it, at the limit as away from it.
+test("a track-unavailable pick at the account playback limit keeps the current playback and names the refused track", withTimers(async () => {
+  const audioFake = fakeServer({ accountLimit: 1, refusePick: () => true });
+  const audioStates: SessionState[] = [];
+  const audioSession = createSession({ titleId: "film" }, audioFake.server, (state) => audioStates.push(state), [], origin);
+  audioSession.attach(new FakeVideo());
+  audioSession.open();
+  await settle();
+  const audioBefore = playingSource(audioStates);
+  audioSession.chooseAudio("french");
+  await settle();
+  assert.equal(audioFake.started.length, 2);
+  assert.deepEqual(audioFake.ended, []);
+  assert.equal(audioStates.at(-1)?.status, "playing");
+  assert.equal(playingSource(audioStates), audioBefore);
+  assert.equal(playingAudio(audioStates)?.refusedId, "french");
+  audioSession.close();
+
+  const subtitleFake = fakeServer({ accountLimit: 1, refusePick: () => true });
+  const subtitleStates: SessionState[] = [];
+  const subtitleSession = createSession({ titleId: "film" }, subtitleFake.server, (state) => subtitleStates.push(state), [], origin);
+  subtitleSession.attach(new FakeVideo());
+  subtitleSession.open();
+  await settle();
+  const subtitleBefore = playingSource(subtitleStates);
+  assert.equal(await subtitleSession.chooseSubtitles("sdh"), "off");
+  await settle();
+  assert.equal(subtitleFake.started.length, 2);
+  assert.deepEqual(subtitleFake.ended, []);
+  assert.equal(subtitleStates.at(-1)?.status, "playing");
+  assert.equal(playingSource(subtitleStates), subtitleBefore);
+  assert.equal(playingSubtitles(subtitleStates)?.refusedId, "sdh");
+  subtitleSession.close();
 }));

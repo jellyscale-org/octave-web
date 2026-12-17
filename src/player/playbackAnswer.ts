@@ -16,6 +16,11 @@ export function unavailable(answer: CatalogResult<Playback>): boolean {
   return answer.kind === "refused" && answer.reason === "track-unavailable";
 }
 
+// Whether Play refused because the account already holds its limit of live playbacks, this one included.
+export function atAccountLimit(answer: CatalogResult<Playback>): boolean {
+  return answer.kind === "refused" && answer.reason === "account-stream-limit";
+}
+
 // Whether the answer is a Play this player can play.
 export function playable(answer: CatalogResult<Playback>, origin: string): boolean {
   return answer.kind === "ok" && !("status" in readAnswer(answer.value, origin));
