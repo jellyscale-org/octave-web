@@ -45,7 +45,7 @@
    picture than the words beside it do. */
 .title-rating__source {
   color: var(--sys-color-text-primary);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: var(--sys-type-label-font-weight);
   letter-spacing: 0.04em;
 }
@@ -121,7 +121,7 @@
   border-radius: var(--ref-radius-full);
   background: color-mix(in srgb, var(--sys-color-text-primary) 12%, transparent);
   color: var(--sys-color-text-secondary);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: var(--sys-type-label-font-weight);
 }
 
@@ -165,7 +165,7 @@
   margin-block-end: var(--sys-space-xs);
   color: var(--sys-color-text-secondary);
   font-family: var(--sys-type-meta-font-family);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: var(--sys-type-label-font-weight);
   letter-spacing: 0.08em;
   text-transform: uppercase;

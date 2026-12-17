@@ -5,6 +5,7 @@
     "$description": "Words in use that no approved design has drawn yet; design approves or replaces each. The server gives the web no account name, so the 'ThisAccount' words speak of the one sign-in as 'this account'.",
     "keys": [
       "who.thisAccount",
+      "details.genres",
       "who.optionsThisAccount",
       "who.accountWithOthersThisAccount",
       "who.withOthersHelpThisAccount",
