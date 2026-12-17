@@ -534,6 +534,43 @@ test("an episode that can't play is named by its own name under its show and pla
   await expect(page.getByRole("heading", { level: 1, name: words["reason.server.device-cannot-play.title"]({ kind: "episode", titleNamed: "yes", title: words["format.episodeUntitled"]({ episode: 1 }) }) })).toBeVisible();
 });
 
+test("a Play refused at the account's stream limit says so with the server's address, and Try again asks again from the same place", async ({ page }) => {
+  const host = new URL(fakeServerAddress).host;
+  // The approved copy, written out so a change to the app's wording fails here unless the expectation changes too.
+  const cause = `Your account is already playing on as many screens as ${host} allows. Paused ones count too, until they’re stopped or left for a while.`;
+  await cookie(page, "fake-play", "account-stream-limit");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  const alert = page.getByRole("alert");
+  await expect(page.getByRole("heading", { level: 1, name: words["reason.server.account-stream-limit.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" }) })).toBeVisible();
+  await expect(alert).toContainText(cause);
+  await expect(alert).not.toContainText(words["reason.octave.unknown-reason.title"]({ serverNamed: "other", serverName: "" }));
+  await expect(alert).not.toContainText("on this device");
+  const tryAgain = page.getByRole("button", { name: words["action.tryAgain"]() });
+  const back = page.getByRole("link", { name: filmBack });
+  await expect(tryAgain).toBeFocused();
+  await expect(tryAgain).toHaveClass(primary);
+  await expect(back).toHaveClass(secondary);
+
+  // Try again asks again; the same refusal puts focus back on Try again.
+  const asked = page.waitForRequest(isPlay);
+  await page.keyboard.press("Enter");
+  await asked;
+  await expect(page.getByRole("heading", { level: 1, name: words["reason.server.account-stream-limit.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" }) })).toBeVisible();
+  await expect(tryAgain).toBeFocused();
+
+  // Back returns to the title.
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`#/title/${quietCoast}$`));
+
+  // An episode is named under its show and place, and leads back to the show.
+  await openSignedIn(page, `${fakeServerAddress}#/watch/harbour-1-2`);
+  const place = words["format.factPair"]({ first: untrusted("The Harbour") ?? "", rest: words["format.seasonEpisode"]({ season: 1, episode: 2 }) });
+  await expect(alert).toContainText(place);
+  await expect(page.getByRole("heading", { level: 1, name: words["reason.server.account-stream-limit.title"]({ kind: "episode", titleNamed: "yes", title: untrusted("Low Tide") ?? "" }) })).toBeVisible();
+  await expect(alert).toContainText(cause);
+  await expect(page.getByRole("link", { name: showBack })).toBeVisible();
+});
+
 test("a Play refused because the sign-in ended says so, with Sign in as the way forward and no Try again", async ({ page }) => {
   await cookie(page, "fake-play", "sign-in-ended");
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);

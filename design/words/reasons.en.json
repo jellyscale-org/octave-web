@@ -5,7 +5,7 @@
   "arguments": {
     "serverNamed": "‘yes’ when the server’s name is usable; ‘address’ before the name is known, during a first sign-in; anything else selects the general words",
     "serverName": "The server’s cleaned name in its sentence form, wrapped in a direction isolate by the platform",
-    "address": "The address the viewer typed, shown only before the server’s name is known; in the player’s lost connection and too slow to convert, the signed-in server’s address",
+    "address": "The address the viewer typed, shown only before the server’s name is known; in the player’s lost connection, too slow to convert and account-stream-limit refusal, the signed-in server’s address",
     "addressKnown": "‘yes’ when the signed-in server’s address is known; anything else says “The server”",
     "another": "‘yes’ when the title has a version not yet tried in this play",
     "kind": "‘film’, ‘show’, ‘episode’ or anything else",
@@ -95,8 +95,12 @@
       "behavior": ["Shown where the failure happened: as a screen, inline, or as a start screen before playback.", "Playback keeps its place; a setting goes back to its saved value."]
     },
     "account-stream-limit": {
-      "when": "This account already has as many live playbacks as the operator allows.",
-      "use": "octave.unknown-reason"
+      "when": "This account already has as many live playbacks as the operator allows, paused ones included.",
+      "shown": "start",
+      "title": "{titleNamed, select, yes {{title} can’t play right now} other {{kind, select, episode {This episode can’t play right now} other {This film can’t play right now}}}}",
+      "body": "Your account is already playing on as many screens as {address} allows. Paused ones count too, until they’re stopped or left for a while.",
+      "actions": [{"key": "action.tryAgain", "role": "primary", "does": "Asks again from the same place."}, {"key": "action.backToTitle", "role": "secondary", "does": "Returns to the title’s page."}],
+      "behavior": ["Never names a device or an account, and offers no way to stop another screen.", "No automatic retry or countdown.", "The address is the signed-in server’s.", "An episode names its show and place on the line above the heading.", "Without a readable name the heading names the film or episode; design has not drawn that form."]
     },
     "account-off": {
       "when": "The person proved who they are, but their account is turned off.",
