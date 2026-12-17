@@ -21,15 +21,22 @@ test("a labeled cut keeps its label on its own page", async ({ page }) => {
   await expect(page.getByText(/Director's Cut/)).toBeVisible();
 });
 
-test("a film's stage says its facts, description and cast, and nothing the first release hides", async ({ page }) => {
+test("a film's stage says its facts, score, genres and description, its credits below, and nothing the first release hides", async ({ page }) => {
   await openCard(page, film);
-  await expect(page.getByText("Film · Drama · 2022 · 1 h 43 min", { exact: true })).toBeVisible();
-  await expect(page.getByText("With Ines Halvorsen, Tomas Adeyemi, Ruth Calloway", { exact: true })).toBeVisible();
+  // The meta line keeps the title's own facts; the genre is a chip beneath the title, never repeated in the line.
+  await expect(page.getByText("Film · 2022 · 1 h 43 min", { exact: true })).toBeVisible();
+  await expect(page.getByText("TMDB rating 7.6 out of 10", { exact: true })).toBeAttached();
+  await expect(page.getByRole("list", { name: "Genres" }).getByRole("listitem")).toHaveText(["\u2068Drama\u2069"]);
+  await expect(page.getByText(/^\u2068A botanist inherits a greenhouse/)).toBeVisible();
+  const credits = page.getByRole("region", { name: "Cast & Crew" });
+  await expect(credits.getByRole("listitem")).toHaveText([
+    /Mara Lindqvist\u2069 Director$/, /Ines Halvorsen/, /Tomas Adeyemi/, /Ruth Calloway/, /Jonah Okafor/, /Signe Vahl/,
+  ]);
+  await expect(page.getByRole("definition")).toHaveText(["\u2068Mara Lindqvist\u2069", "\u2068Fernhouse Pictures\u2069"]);
+  await expect(page.getByText(`Facts and pictures come from ${new URL(appAddress).host}, which may take them from TMDB.`, { exact: true })).toBeVisible();
   // The sample keeps a place in this film; the first release shows none and plays from the start.
   await expect(page.getByRole("button", { name: /^Glasshouse, Play, Ends at \d/ })).toBeVisible();
   await expect(page.getByText(/min left/)).toHaveCount(0);
-  await expect(page.getByText(/^Director/)).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Cast and crew" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Mark as watched", exact: true })).toHaveCount(0);
   // Two versions: More holds the choice. No Quality anywhere on the page.
   await expect(page.getByRole("button", { name: "More", exact: true })).toBeVisible();
@@ -104,12 +111,14 @@ test("a film's stage works from the keyboard alone, in screen order", async ({ p
   await expect(page.getByRole("button", { name: "Audio English stereo" })).toBeFocused();
 });
 
-test("a title with no picture keeps the same stage, and no cast means no cast line", async ({ page }) => {
+test("a title with no picture keeps the same stage, and with no facts no credits, details or footnote", async ({ page }) => {
   await openCard(page, `${appAddress}#/title/northbound`);
   await expect(page.getByRole("heading", { level: 1, name: "Northbound" })).toBeVisible();
   await expect(page.locator(".title-card img")).toHaveCount(0);
   await expect(page.getByText("Film · 2026 · 1 h 38 min", { exact: true })).toBeVisible();
-  await expect(page.getByText(/^With /)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /^Cast/ })).toHaveCount(0);
+  await expect(page.getByText(/TMDB/)).toHaveCount(0);
+  await expect(page.locator(".genre-chips, .title-facts")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Northbound, Play/ })).toBeVisible();
 });
 
