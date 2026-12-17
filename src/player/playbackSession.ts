@@ -85,7 +85,8 @@ export function createSession(
   // longer live, so nothing may present it as playing, report on it, or end it again until a new Play takes over.
   let endedCurrent = false;
   // Ends this session started and has not yet seen land, and every playback it has already ended: an end is
-  // asked once only, and a Play that follows one waits for it, so it never meets our own place still held.
+  // asked once only. A replacement Play the account limit refuses waits for these and the shared pending
+  // ends before asking again, so it is not shown refused for our own place still held.
   const ending = new Map<string, Promise<void>>();
   const endedIds = new Set<string>();
   // The generation the latest pick and the latest begin each asked at: whichever bumped last owns what follows.
@@ -103,9 +104,11 @@ export function createSession(
     return done;
   }
 
-  // Plays are asked one at a time, in the order they were chosen: a Play never runs while an earlier Play or
-  // the end of its answer is still unresolved, so the account limit can only refuse for playbacks of ours that
-  // have landed and been ended in full. A pick or begin asked from inside one continues inline instead.
+  // Plays of this session are asked one at a time, in the order they were chosen, and the answer of a
+  // superseded Play is ended before this session asks its next Play. Ends are not waited for before asking,
+  // so a Play may run while an end is still landing; only an account-limit refusal waits, for this session's
+  // and the shared pending settlements, before asking again. A pick or begin asked from inside one
+  // continues inline instead.
   let playQueue: Promise<void> = Promise.resolve();
   function enqueuePlay<T>(operation: () => Promise<T>): Promise<T> {
     const run = playQueue.then(operation);
@@ -115,7 +118,8 @@ export function createSession(
 
   // Ends and unanswered Plays landing before a refused replacement Play is asked again, the applying pick's
   // playback included: each holds its place until it lands or its answer ends it, however long its subtitle
-  // is still loading. Ends added while waiting are waited for too.
+  // is still loading. Ends added while waiting are waited for too. In the app each settlement is bounded by
+  // the one client's answer wait, so this wait ends even when no answer comes.
   async function awaitEnds() {
     for (const id of applyingPlays) void endPlayback(id);
     while (ending.size > 0 || (pendingEndsOf(server)?.size ?? 0) > 0 || (pendingPlaysOf(server)?.size ?? 0) > 0) {

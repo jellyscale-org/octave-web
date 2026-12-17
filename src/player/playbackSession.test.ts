@@ -2266,15 +2266,19 @@ test("at the account playback limit a replacement waiting on an unanswered prior
   await settle();
 }));
 
-// An end that never lands must not hang the replacement: waiting settles, the refusal stands once the retry
-// meets the same live playback, and one Try again plays once that playback has gone silent.
-test("at the account playback limit a pending end that never lands settles the wait and Try again plays once the old playback goes silent", withTimers(async () => {
-  let releaseReport = () => undefined as void;
-  const reportHeld = new Promise<void>((resolve) => (releaseReport = resolve));
+// An end whose answer never comes stays unresolved until the one client's answer wait bounds it, as a real
+// end request is bounded: the replacement sits in silence until then and no longer, the wait settles, the
+// refusal stands once the retry meets the same live playback, and one Try again plays once it goes silent.
+test("at the account playback limit a pending end that never lands settles the wait at the client answer wait and Try again plays once the old playback goes silent", withTimers(async () => {
+  let endsHeld = 0;
   const { server, started, ended, silence } = fakeServer({
     accountLimit: 1,
     rejectEnd: (count) => count === 0,
-    holdReport: (count) => (count === 0 ? reportHeld : undefined),
+    holdEnd: () => {
+      endsHeld += 1;
+      // Unresolved until the client gives up waiting for its answer, then settled without landing.
+      return endsHeld === 1 ? new Promise<void>((resolve) => { setTimeout(resolve, answerWait); }) : undefined;
+    },
   });
   const first = createSession({ titleId: "film" }, server, () => undefined, [], origin);
   first.attach(new FakeVideo());
@@ -2288,15 +2292,21 @@ test("at the account playback limit a pending end that never lands settles the w
   session.open();
   await settle();
 
-  // Refused at the limit and waiting on the leave whose end has not been sent yet.
+  // Refused at the limit and waiting in silence on the leave's unresolved end, sent behind its last report.
+  const refusalShown = () => states.some((state) => state.status === "refused");
+  assertEndedOnceEach(ended, "p1");
   assert.equal(started.length, 2);
-  assert.ok(states.every((state) => state.status !== "refused"));
+  assert.equal(refusalShown(), false);
 
-  releaseReport();
+  await passSeconds(answerWait / 1_000 - 1);
+  assert.equal(started.length, 2);
+  assert.equal(refusalShown(), false);
+
+  await passSeconds(1);
   await settle();
 
-  // The end never landed: the wait settled anyway, the retry met the same live playback, and the refusal stands.
-  assertEndedOnceEach(ended, "p1");
+  // The client answer wait elapsed and the end never landed: the wait settled, the retry met the same live
+  // playback, and the refusal stands.
   assert.equal(started.length, 3);
   assert.deepEqual(states.at(-1), { status: "refused", reason: "account-stream-limit", action: "retry" });
 
@@ -2310,35 +2320,78 @@ test("at the account playback limit a pending end that never lands settles the w
   assertEndedOnceEach(ended, "p1", "p4");
 }));
 
-// A reload is a new page with no memory of the old one's pending ends or unanswered Plays: judged afresh
-// here by importing the session module again, as a new document would load it.
-test("after a reload the new page waits for no pending end of the old page and Try again plays once the old playback goes silent", withTimers(async () => {
-  const { server, started, ended, silence } = fakeServer({ accountLimit: 1 });
-  const crashed = createSession({ titleId: "film" }, server, () => undefined, [], origin);
-  crashed.attach(new FakeVideo());
-  crashed.open();
+// As the page goes, the keepalive report and end are sent at once and a player opened in the same page
+// waits in silence for that end at the limit. A reload is a new page with no memory of the old one's
+// pending ends: judged afresh here by importing the session module again, as a new document would load
+// it, its Play is refused at once for the old playback still holding its place, and one Try again plays
+// once the keepalive end has landed.
+test("as the page goes at the account playback limit the next player in the same page waits for the keepalive end, and a reloaded page waits for no pending end of the old page", withTimers(async () => {
+  let releaseFirstEnd = () => undefined as void;
+  const firstEndHeld = new Promise<void>((resolve) => (releaseFirstEnd = resolve));
+  let releaseSecondEnd = () => undefined as void;
+  const secondEndHeld = new Promise<void>((resolve) => (releaseSecondEnd = resolve));
+  let endsHeld = 0;
+  const { server, started, ended, calls } = fakeServer({
+    accountLimit: 1,
+    holdEnd: () => {
+      endsHeld += 1;
+      if (endsHeld === 1) return firstEndHeld;
+      if (endsHeld === 2) return secondEndHeld;
+      return undefined;
+    },
+  });
+  const first = createSession({ titleId: "film" }, server, () => undefined, [], origin);
+  first.attach(new FakeVideo());
+  first.open();
   await settle();
+
+  first.close(true);
+  assert.deepEqual(calls, ["report", "end"]);
+
+  const nextStates: SessionState[] = [];
+  const next = createSession({ titleId: "other" }, server, (state) => nextStates.push(state), [], origin);
+  next.attach(new FakeVideo());
+  next.open();
+  await settle();
+  assert.equal(started.length, 2);
+  assert.ok(nextStates.every((state) => state.status !== "refused"));
+
+  releaseFirstEnd();
+  await settle();
+  assert.equal(started.length, 3);
+  assert.equal(nextStates.at(-1)?.status, "playing");
+
+  // The page goes again, its keepalive end still landing, and this time the app reloads: the new page
+  // loads the session module afresh and knows nothing of that pending end.
+  next.close(true);
+  assert.deepEqual(calls, ["report", "end", "report", "end"]);
+  assertEndedOnceEach(ended, "p1", "p3");
 
   // A query in the address loads the module afresh, as a reloaded page loads it.
   // @ts-expect-error -- the query address has no types of its own; the cast names them
   const fresh = (await import("./playbackSession.ts?reloaded-page")) as typeof import("./playbackSession.ts");
   const states: SessionState[] = [];
-  const session = fresh.createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  const session = fresh.createSession({ titleId: "other" }, server, (state) => states.push(state), [], origin);
   session.attach(new FakeVideo());
   session.open();
   await settle();
 
-  assert.equal(started.length, 2);
+  // Refused at once for the old playback still holding its place: the pending end is the old page's to
+  // land, and this page waits for no settlement it never started.
+  assert.equal(started.length, 4);
   assert.deepEqual(states.at(-1), { status: "refused", reason: "account-stream-limit", action: "retry" });
 
-  silence("p1");
+  releaseSecondEnd();
+  await settle();
+  assert.equal(started.length, 4);
+  assert.deepEqual(states.at(-1), { status: "refused", reason: "account-stream-limit", action: "retry" });
+
   session.retry(false);
   await settle();
-  assert.equal(started.length, 3);
+  assert.equal(started.length, 5);
   assert.equal(states.at(-1)?.status, "playing");
-  assert.deepEqual(ended, []);
   session.close();
-  crashed.close();
   await settle();
+  assertEndedOnceEach(ended, "p1", "p3", "p5");
 }));
 
