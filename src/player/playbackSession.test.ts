@@ -1618,9 +1618,7 @@ test("a newer audio pick while the account-limit retry is in flight plays truthf
   letRetryPlay();
   assert.equal(await askedOutcome, "overtaken");
   await settle();
-  assert.equal(askedFake.ended.filter((end) => end.id === "p1").length, 1);
-  assert.equal(new Set(askedFake.ended.map((end) => end.id)).size, askedFake.ended.length);
-  assert.equal(askedFake.ended.length, 1);
+  assertEndedOnceEach(askedFake.ended, "p1", "p3");
   assertNoReportOn(askedFake.reports, "p1");
   assert.equal(askedStates.at(-1)?.status, "playing");
   assert.ok(askedFake.started.some((request) => request.audioTrackId === "german"));
@@ -1667,9 +1665,7 @@ test("Try again while the account-limit retry is in flight plays truthfully", wi
   letRetryPlay();
   assert.equal(await askedOutcome, "overtaken");
   await settle();
-  assert.equal(askedFake.ended.filter((end) => end.id === "p1").length, 1);
-  assert.equal(new Set(askedFake.ended.map((end) => end.id)).size, askedFake.ended.length);
-  assert.equal(askedFake.ended.length, 1);
+  assertEndedOnceEach(askedFake.ended, "p1", "p3");
   assertNoReportOn(askedFake.reports, "p1");
   assert.equal(askedStates.at(-1)?.status, "playing");
   askedSession.close();
@@ -1765,17 +1761,20 @@ test("Try again while the account-limit pick's subtitle loads waits for its end 
   assert.equal(started.length, 3);
   session.retry(false);
   await settle();
-  // The applying playback's end is landing: the next Play is not asked yet and nothing was refused.
-  assertEndedOnceEach(ended, "p1", "p3");
+  // Try again's Play waits behind the pick still loading: not asked yet, and nothing was refused.
+  assertEndedOnceEach(ended, "p1");
   assert.equal(started.length, 3);
   assert.ok(states.every((state) => state.status === "playing"));
+  releaseText("WEBVTT");
+  await settle();
+  // The canceled pick's answer playback ends, but its end has not landed: still no next Play.
+  assertEndedOnceEach(ended, "p1", "p3");
+  assert.equal(started.length, 3);
   releaseEnd();
+  assert.equal(await outcome, "overtaken");
   await settle();
   assert.equal(started.length, 4);
   assert.equal(states.at(-1)?.status, "playing");
-  releaseText("WEBVTT");
-  assert.equal(await outcome, "overtaken");
-  await settle();
   assertEndedOnceEach(ended, "p1", "p3");
   assertNoReportOn(reports, "p1");
   assert.ok(states.every((state) => state.status === "playing"));
@@ -1819,11 +1818,11 @@ test("a newer pick in flight is not overtaken by settling the canceled account-l
   const outcome = session.chooseSubtitles("sdh");
   await thirdAsked;
   session.chooseAudio("german");
-  await fourthAsked;
   releaseThird();
   assert.equal(await outcome, "overtaken");
+  await fourthAsked;
   await settle();
-  // Settling asked no Play: the newer pick is still the one coming.
+  // Settling the canceled pick asked no Play of its own: only the newer pick's gated Play comes next.
   assert.equal(fake.started.length, 3);
   releaseFourth();
   await settle();
@@ -1869,5 +1868,118 @@ test("a late report answer for the playback the account limit ended does not can
   assert.equal(states.at(-1)?.status, "playing");
   assertEndedOnceEach(fake.ended, "p1");
   assert.deepEqual(fake.reports.map((report) => report.id), ["p1"]);
+  session.close();
+}));
+
+// Two audio picks at the limit with the first end still landing: the second pick waits for the real end
+// before asking, so it plays in its track instead of staying refused for the first pick's place.
+test("a second audio pick at the limit waits for the first end to land and plays its track", withTimers(async () => {
+  let releaseEnd = () => undefined as void;
+  const endHeld = new Promise<void>((resolve) => (releaseEnd = resolve));
+  let endCount = 0;
+  const { server, started, ended, reports } = fakeServer({
+    accountLimit: 1,
+    holdEnd: () => {
+      endCount += 1;
+      return endCount === 1 ? endHeld : undefined;
+    },
+  });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  session.chooseAudio("french");
+  await settle();
+  // The first pick's end is asked for but has not landed: its retry Play is not asked yet.
+  assertEndedOnceEach(ended, "p1");
+  assert.equal(started.length, 2);
+  session.chooseAudio("german");
+  await settle();
+  assert.equal(started.length, 2);
+  releaseEnd();
+  await settle();
+  assert.equal(started.at(-1)?.audioTrackId, "german");
+  assert.equal(states.at(-1)?.status, "playing");
+  assertEndedOnceEach(ended, "p1");
+  assertNoReportOn(reports, "p1");
+  session.close();
+}));
+
+// The account limit ended the first pick's playback, then subtitles are turned off, canceling the newer
+// subtitle pick before its Play: settling at that pick's exit plays the film again with no subtitle,
+// instead of leaving the ended playback shown as playing.
+test("turning subtitles off canceling a newer pick after the limit ended the old playback plays again", withTimers(async () => {
+  const fake = fakeServer({ accountLimit: 1 });
+  const { gated, retryAsked, letRetryPlay } = gatedRetry(fake.server);
+  const states: SessionState[] = [];
+  const video = new FakeVideo();
+  const session = createSession({ titleId: "film" }, gated, (state) => states.push(state), [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+  video.currentTime = 12;
+  const firstOutcome = session.chooseSubtitles("sdh");
+  await retryAsked;
+  const newerOutcome = session.chooseSubtitles("english");
+  session.clearSubtitlePick();
+  letRetryPlay();
+  assert.equal(await firstOutcome, "overtaken");
+  assert.equal(await newerOutcome, "overtaken");
+  await settle();
+  assert.equal(states.at(-1)?.status, "playing");
+  assert.equal(fake.started.at(-1)?.subtitleTrackId, undefined);
+  assert.equal(fake.started.at(-1)?.startMs, 12_000);
+  assert.equal(playingSubtitles(states)?.pickedId, undefined);
+  assertEndedOnceEach(fake.ended, "p1", "p3");
+  assertNoReportOn(fake.reports, "p1");
+  session.close();
+}));
+
+// Try again while a canceled pick's retry Play answer is still delayed (its playback already live on the
+// server): the restart waits behind that Play and its end, so neither Play is refused for the other's place
+// and no refused state shows.
+test("Try again while a canceled pick's delayed retry answer is live plays again truthfully", withTimers(async () => {
+  const fake = fakeServer({ accountLimit: 1 });
+  let releaseAnswer = () => undefined as void;
+  const answerHeld = new Promise<void>((resolve) => (releaseAnswer = resolve));
+  let sawRetry = () => undefined as void;
+  const retryLive = new Promise<void>((resolve) => (sawRetry = resolve));
+  let askedCount = 0;
+  const gated: PlaybackServer = {
+    ...fake.server,
+    start: async (request) => {
+      askedCount += 1;
+      const count = askedCount;
+      const answer = await fake.server.start(request);
+      if (count === 3) {
+        sawRetry();
+        await answerHeld;
+      }
+      return answer;
+    },
+  };
+  const states: SessionState[] = [];
+  const video = new FakeVideo();
+  const session = createSession({ titleId: "film" }, gated, (state) => states.push(state), [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+  video.currentTime = 12;
+  const outcome = session.chooseSubtitles("sdh");
+  await retryLive;
+  session.retry(false);
+  await settle();
+  // The delayed answer's playback holds the only place: the restart's Play is not asked yet.
+  assert.equal(fake.started.length, 3);
+  assert.ok(states.every((state) => state.status === "playing"));
+  releaseAnswer();
+  assert.equal(await outcome, "overtaken");
+  await settle();
+  assert.equal(fake.started.length, 4);
+  assert.equal(states.at(-1)?.status, "playing");
+  assert.ok(states.every((state) => state.status === "playing"));
+  assertEndedOnceEach(fake.ended, "p1", "p3");
+  assertNoReportOn(fake.reports, "p1");
   session.close();
 }));
