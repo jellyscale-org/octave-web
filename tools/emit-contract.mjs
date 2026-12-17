@@ -93,6 +93,7 @@ function isConditionalOption(option, schema) {
     const declared = schema.properties[fieldName].const;
     if (declared !== undefined && declared !== valueSchema.const) return false;
   }
+  // Whether every companion field is forbidden is checked against the other branch below.
   if (!Object.hasOwn(option, "not")) return true;
   if (Object.keys(option.not).join() !== "anyOf" || !Array.isArray(option.not.anyOf) || option.not.anyOf.length === 0) return false;
   return option.not.anyOf.every((entry) => isForbiddenField(entry, schema, option));
@@ -109,7 +110,20 @@ function isConditionalChoice(schema) {
     (fieldName) => Object.hasOwn(second.properties, fieldName) && first.properties[fieldName].const !== second.properties[fieldName].const,
   );
   if (discriminators.length === 0) return false;
-  return schema.oneOf.every((option) => discriminators.every((fieldName) => option.required.includes(fieldName)));
+  if (!schema.oneOf.every((option) => discriminators.every((fieldName) => option.required.includes(fieldName)))) return false;
+  // Each branch must forbid exactly the fields the other branch requires and it does not.
+  for (const [index, option] of schema.oneOf.entries()) {
+    const companions = new Set(
+      schema.oneOf
+        .filter((other, otherIndex) => otherIndex !== index)
+        .flatMap((other) => other.required)
+        .filter((fieldName) => !option.required.includes(fieldName)),
+    );
+    const forbidden = option.not ? option.not.anyOf.map((entry) => entry.required[0]) : [];
+    if (forbidden.length !== companions.size) return false;
+    if (forbidden.some((fieldName) => !companions.has(fieldName))) return false;
+  }
+  return true;
 }
 
 // Guessing a type would ship a model that silently misreads the server, so stop instead.
@@ -120,7 +134,11 @@ function assertSupported(schema, name, document) {
     return;
   }
   if (Object.hasOwn(schema, "oneOf") && !isFieldChoice(schema)) {
-    if (isConditionalChoice(schema)) return;
+    if (isConditionalChoice(schema)) {
+      // The model emits only the named fields, so a map schema here would be dropped silently.
+      if (schema.additionalProperties) throw new Error(`${name}: unsupported conditional object with additionalProperties`);
+      return;
+    }
     const reference = nullableReference(schema);
     if (!reference) throw new Error(`${name}: unsupported schema in ${quote(schema)}`);
     referenceName(reference, document);
@@ -148,11 +166,15 @@ function assertSupportedModel(schema, name) {
 
 // A name that means one thing in every model keeps its value as a constant; a name that means
 // something else in another model, such as a title's kind, has no single value and is left out.
+// "reason" and "action" name open sets, so no single value can stand for either field.
+const openSetFields = new Set(["reason", "action"]);
+
 function constants(document) {
   const found = new Map();
   const differing = new Set();
   for (const schema of Object.values(document.components.schemas)) {
     for (const [key, property] of Object.entries(schema.properties ?? {})) {
+      if (openSetFields.has(key)) continue;
       if (property.const === undefined || differing.has(key)) continue;
       if (found.has(key) && found.get(key) !== property.const) {
         found.delete(key);
