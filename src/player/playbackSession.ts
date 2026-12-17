@@ -55,6 +55,29 @@ export function createSession(
   // The current playback was already ended to free its account-limit place for a replacement Play: it is no
   // longer live, so nothing may present it as playing, report on it, or end it again until a new Play takes over.
   let endedCurrent = false;
+  // Ends this session started and has not yet seen land, and every playback it has already ended: an end is
+  // asked once only, and a Play that follows one waits for it, so it never meets our own place still held.
+  const ending = new Map<string, Promise<void>>();
+  const endedIds = new Set<string>();
+  // The generation the latest pick and the latest begin each asked at: whichever bumped last owns what follows.
+  let pickAsked = 0;
+  let beginAsked = 0;
+
+  function endPlayback(id: string, keepalive = false): Promise<void> {
+    if (endedIds.has(id)) return Promise.resolve();
+    endedIds.add(id);
+    const done = server.end(id, keepalive).finally(() => ending.delete(id));
+    ending.set(id, done);
+    return done;
+  }
+
+  // Ends landing before the next Play is asked, the applying pick's playback included: it holds its place until
+  // its end lands, however long its subtitle is still loading.
+  async function awaitEnds() {
+    for (const id of applyingPlays) void endPlayback(id);
+    while (ending.size > 0) await Promise.all([...ending.values()]);
+  }
+
   const reports = createReporting({
     server,
     video: () => video,
@@ -63,6 +86,7 @@ export function createSession(
     steady: () => {
       quickRestarts = 0;
     },
+    ended: () => endedCurrent,
   });
 
   const set = (state: SessionState) => {
@@ -134,6 +158,7 @@ export function createSession(
   async function begin(fromMs: number | undefined, paused: boolean) {
     generation += 1;
     const asked = generation;
+    beginAsked = asked;
     const mayPick = askPicks();
     const statement = await server.statement(cannotPlay);
     if (asked !== generation) return;
@@ -145,9 +170,17 @@ export function createSession(
     const device = forServer(statement, takesPicks?.streamLists === true);
     const audioTrackId = takesPicks?.audio ? pick : undefined;
     const subtitleTrackId = takesPicks?.subtitles ? subtitlePick : undefined;
-    const answer = await ask(device, fromMs, audioTrackId, subtitleTrackId);
+    await awaitEnds();
+    if (asked !== generation) return;
+    let answer = await ask(device, fromMs, audioTrackId, subtitleTrackId);
+    // Refused at the account limit by a playback of ours whose end had not landed when this was asked: wait for
+    // every such end, then ask once more rather than leave the film refused for our own place.
+    if (atAccountLimit(answer) && asked === generation) {
+      await awaitEnds();
+      if (asked === generation) answer = await ask(device, fromMs, audioTrackId, subtitleTrackId);
+    }
     if (asked !== generation) {
-      if (answer.kind === "ok") void server.end(answer.value.id);
+      if (answer.kind === "ok") await endPlayback(answer.value.id);
       return;
     }
     // A pick the server refuses as unavailable on a restart: the film plays again with the server's own choice, and the
@@ -164,7 +197,7 @@ export function createSession(
     const playback = answer.value;
     const read = readAnswer(playback, origin);
     if ("status" in read) {
-      void server.end(playback.id);
+      void endPlayback(playback.id);
       return set(read);
     }
     const resuming = fromMs === undefined && target.resumeAt !== undefined;
@@ -202,9 +235,12 @@ export function createSession(
   // A pick canceled after the account limit ended the playback it replaces: nobody else took charge (the
   // current playback is still the ended one, or a restart already stopped it and its Play was refused for the
   // place the canceled pick's answer held), so play again from where the film is rather than leave nothing
-  // playing or the ended playback shown as playing.
-  function settleEnded(playback: Playback) {
+  // playing or the ended playback shown as playing. A newer pick, or a begin that came after this pick, owns
+  // settling instead and is never overtaken here.
+  function settleEnded(playback: Playback, asked: number) {
     if (closed || !endedCurrent) return;
+    if (pickAsked === generation && pickAsked !== asked) return;
+    if (beginAsked === generation) return;
     if (reports.current !== undefined && reports.current !== playback) return;
     restart(video?.paused ?? false);
   }
@@ -217,6 +253,7 @@ export function createSession(
     if (!playback) return "overtaken";
     generation += 1;
     const asked = generation;
+    pickAsked = asked;
     const overtaken = () => asked !== generation || playback !== reports.current;
     if (kind === "subtitles") {
       pendingSubtitle = { id: trackId, asked };
@@ -238,30 +275,31 @@ export function createSession(
     const askedSubtitles = takesPick.subtitles ? subtitleTrackId : undefined;
     let answer = await ask(device, reports.position(), askedAudio, askedSubtitles);
     if (overtaken()) {
-      if (answer.kind === "ok") void server.end(answer.value.id);
+      if (answer.kind === "ok") await endPlayback(answer.value.id);
       return "overtaken";
     }
     // At the account limit this live playback itself counts, so the replacement Play is refused for our own
     // place. Ending it frees the place: end it, then ask once more, once only. The timer stops so no report
     // follows the end; the film itself plays on until the new Play takes over, as it does for any pick.
     if (atAccountLimit(answer)) {
-      const alreadyEnded = endedCurrent;
       endedCurrent = true;
       reports.stopTimer();
-      if (!alreadyEnded) await server.end(playback.id);
+      await endPlayback(playback.id);
+      // A newer pick's applying playback may be the one holding the place now: ending it frees the place too.
+      for (const id of [...applyingPlays]) await endPlayback(id);
       if (closed || asked !== generation) {
-        settleEnded(playback);
+        settleEnded(playback, asked);
         return "overtaken";
       }
       answer = await ask(device, reports.position(), askedAudio, askedSubtitles);
       if (overtaken()) {
-        if (answer.kind === "ok") void server.end(answer.value.id);
-        settleEnded(playback);
+        if (answer.kind === "ok") await endPlayback(answer.value.id);
+        settleEnded(playback, asked);
         return "overtaken";
       }
     }
     if (kind === "subtitles" && !playable(answer, origin)) {
-      if (answer.kind === "ok") void server.end(answer.value.id);
+      if (answer.kind === "ok") void endPlayback(answer.value.id);
       // The playback it replaces is already ended, so there is no film to play on as it was: say why it ended,
       // keeping the pick for Try again.
       if (endedCurrent) {
@@ -290,7 +328,7 @@ export function createSession(
     }
     const read = readAnswer(answer.value, origin);
     if ("status" in read) {
-      void server.end(answer.value.id);
+      void endPlayback(answer.value.id);
       pick = audioTrackId;
       return endFor(playback, read);
     }
@@ -300,8 +338,8 @@ export function createSession(
     applyingPlays.delete(applying);
     if (closed) return "overtaken";
     if (overtaken()) {
-      void server.end(applying);
-      settleEnded(playback);
+      await endPlayback(applying);
+      settleEnded(playback, asked);
       return "overtaken";
     }
     const start = startNow(answer.value);
@@ -311,7 +349,7 @@ export function createSession(
     refusedPick = undefined;
     refusedSubtitlePick = undefined;
     reports.stop();
-    if (!endedCurrent) void server.end(playback.id);
+    void endPlayback(playback.id);
     play(answer.value, { ...source, start }, device);
     return "playing";
   }
@@ -320,7 +358,7 @@ export function createSession(
   // to free its place for the replacement Play, which then failed too.
   function endFor(playback: Playback, state: Refused | { status: "failed" | "unknown-answer" }): SubtitleOutcome {
     reports.stop();
-    if (!endedCurrent) void server.end(playback.id);
+    if (!endedCurrent) void endPlayback(playback.id);
     refusedPick = undefined;
     set("kind" in state ? { status: "refused", reason: state.reason, action: state.action } : state);
     return "overtaken";
@@ -331,7 +369,7 @@ export function createSession(
     const from = reports.position();
     const old = reports.current;
     reports.stop();
-    if (old && !endedCurrent) void server.end(old.id);
+    if (old && !endedCurrent) void endPlayback(old.id);
     if (!playing) set({ status: "starting" });
     // No track is known to play until the new answer says which.
     if (shown) shown = { ...shown, audio: { ...shown.audio, tracks: [] } };
@@ -362,7 +400,7 @@ export function createSession(
     }
     if (playback !== reports.current || endedCurrent) return;
     reports.stop();
-    void server.end(playback.id);
+    void endPlayback(playback.id);
     set({ status: "failed", stop });
   }
 
@@ -379,7 +417,7 @@ export function createSession(
       closed = true;
       leaving.abort();
       generation += 1;
-      for (const id of applyingPlays) void server.end(id, pageLeaving);
+      for (const id of applyingPlays) void endPlayback(id, pageLeaving);
       applyingPlays.clear();
       const playback = reports.current;
       const last = reports.body(true);
@@ -391,7 +429,7 @@ export function createSession(
       // Nothing can wait for an answer as the page goes: the last report and then the end are sent at once, both to
       // outlive it. A report in flight doesn't hold the last place back, as the server still counts a late report.
       void server.report(playback.id, last, true);
-      void server.end(playback.id, true);
+      void endPlayback(playback.id, true);
     },
     attach: (element) => {
       video = element;
