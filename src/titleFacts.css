@@ -20,12 +20,14 @@
   margin-block-end: 0;
 }
 
+/* Its padding hangs over the line, so the pill makes the meta line no taller and the title below never moves. */
 .title-rating {
   display: inline-flex;
   align-items: baseline;
   gap: calc(var(--sys-space-xs) * 1.5);
-  margin: 0;
+  margin: calc(var(--sys-space-xs) / -2) 0;
   padding: calc(var(--sys-space-xs) / 2) calc(var(--sys-space-s) + var(--sys-space-xs) / 2);
+  line-height: var(--sys-type-meta-line-height);
   border-radius: var(--ref-radius-full);
   background: color-mix(in srgb, var(--sys-color-text-primary) 12%, transparent);
   font-family: var(--sys-type-meta-font-family);
