@@ -432,6 +432,7 @@ test("a conditional playability answer keeps its wire types", () => {
     (draft) => { draft.oneOf[1].properties.playable.const = true; },
     (draft) => { delete draft.oneOf[0].not; },
     (draft) => { draft.oneOf[0].not.anyOf.pop(); },
+    (draft) => { draft.oneOf[0].not.anyOf[1].required = ["reason"]; },
     (draft) => { draft.oneOf[1].required = ["playable", "reason"]; },
     (draft) => { draft.oneOf[1].not = { anyOf: [{ required: ["reason"] }] }; },
     (draft) => { draft.additionalProperties = { type: "string" }; },

@@ -120,6 +120,7 @@ function isConditionalChoice(schema) {
         .filter((fieldName) => !option.required.includes(fieldName)),
     );
     const forbidden = option.not ? option.not.anyOf.map((entry) => entry.required[0]) : [];
+    if (new Set(forbidden).size !== forbidden.length) return false;
     if (forbidden.length !== companions.size) return false;
     if (forbidden.some((fieldName) => !companions.has(fieldName))) return false;
   }
