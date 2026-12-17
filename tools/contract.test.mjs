@@ -404,12 +404,25 @@ test("a conditional playability answer keeps its wire types", () => {
   assert.match(typescript, /export interface PlayableHere \{\n  playable: boolean;\n  reason\?: string;\n  action\?: string;\n\}/);
   assert.match(typescript, /playableHere: PlayableHere;/);
   assert.match(typescript, /versions: readonly PlayableVersion\[\];/);
+  assert.doesNotMatch(typescript, /export const (reason|action) =/);
 
+  // Each published example must satisfy the branch it came from: the discriminator's
+  // pinned value, exactly the branch's required fields, and every pinned companion.
   const [playable, cannotPlay] = document.components.schemas.PlayabilityAnswer.example.versions;
-  assert.deepEqual(playable.playableHere, { playable: true });
+  const [playableBranch, cannotPlayBranch] = schema.oneOf;
+  assert.equal(playable.playableHere.playable, playableBranch.properties.playable.const);
+  assert.equal(cannotPlay.playableHere.playable, cannotPlayBranch.properties.playable.const);
+  assert.deepEqual(Object.keys(playable.playableHere).sort(), [...playableBranch.required].sort());
+  assert.deepEqual(Object.keys(cannotPlay.playableHere).sort(), [...cannotPlayBranch.required].sort());
+  for (const [fieldName, valueSchema] of Object.entries(cannotPlayBranch.properties)) {
+    assert.equal(cannotPlay.playableHere[fieldName], valueSchema.const, fieldName);
+  }
   assert.deepEqual(cannotPlay.playableHere, schema.example);
-  assert.deepEqual(Object.keys(playable.playableHere), ["playable"]);
-  assert.deepEqual(Object.keys(cannotPlay.playableHere), ["playable", "reason", "action"]);
+  for (const fieldName of Object.keys(cannotPlayBranch.properties)) {
+    if (!playableBranch.required.includes(fieldName)) {
+      assert.equal(Object.hasOwn(playable.playableHere, fieldName), false, fieldName);
+    }
+  }
 
   const mutations = [
     (draft) => { draft.oneOf[0].not.anyOf[0].required = ["reason", "action"]; },
@@ -417,12 +430,20 @@ test("a conditional playability answer keeps its wire types", () => {
     (draft) => { draft.oneOf[1].properties.reason.const = "failed"; },
     (draft) => { draft.oneOf[0].not = { required: ["reason"] }; },
     (draft) => { draft.oneOf[1].properties.playable.const = true; },
+    (draft) => { delete draft.oneOf[0].not; },
+    (draft) => { draft.oneOf[0].not.anyOf.pop(); },
+    (draft) => { draft.oneOf[1].required = ["playable", "reason"]; },
+    (draft) => { draft.oneOf[1].not = { anyOf: [{ required: ["reason"] }] }; },
+    (draft) => { draft.additionalProperties = { type: "string" }; },
   ];
   for (const mutate of mutations) {
     const draft = structuredClone(schema);
     mutate(draft);
     assert.throws(() => renderContractModels({ components: { schemas: { PlayableHere: draft } }, "x-actions": {} }), /unsupported/);
   }
+  const closed = structuredClone(schema);
+  closed.additionalProperties = false;
+  assert.doesNotThrow(() => renderContractModels({ components: { schemas: { PlayableHere: closed } }, "x-actions": {} }));
 });
 
 test("enriched title facts keep their wire types", () => {
