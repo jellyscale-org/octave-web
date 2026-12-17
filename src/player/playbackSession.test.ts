@@ -60,7 +60,7 @@ interface FakeOptions {
 
 function fakeServer(options: FakeOptions = {}) {
   const started: PlayRequest[] = [];
-  const reports: { at: number; report: PlaybackReport; keepalive: boolean }[] = [];
+  const reports: { id: string; at: number; report: PlaybackReport; keepalive: boolean }[] = [];
   const ended: { id: string; keepalive: boolean }[] = [];
   // Every call in the order the server took it, and the most reports it ever held at once.
   const calls: string[] = [];
@@ -88,9 +88,9 @@ function fakeServer(options: FakeOptions = {}) {
       const answer = request.subtitleTrackId === undefined ? plain : { ...plain, selectedSubtitleTrackId: request.subtitleTrackId, subtitles: [picked] };
       return { kind: "ok", value: options.answer?.(answer) ?? answer };
     },
-    report: async (_id, report, keepalive = false) => {
+    report: async (id, report, keepalive = false) => {
       const count = reports.length;
-      reports.push({ at: Date.now(), report, keepalive });
+      reports.push({ id, at: Date.now(), report, keepalive });
       calls.push("report");
       inFlight += 1;
       most.inFlight = Math.max(most.inFlight, inFlight);
@@ -1376,4 +1376,320 @@ test("a track-unavailable pick at the account playback limit keeps the current p
   assert.equal(playingSource(subtitleStates), subtitleBefore);
   assert.equal(playingSubtitles(subtitleStates)?.refusedId, "sdh");
   subtitleSession.close();
+}));
+
+// The account-limit retry's Play (the third asked) held until the test lets it go.
+function gatedRetry(server: PlaybackServer) {
+  let releasePlay = () => undefined as void;
+  const held = new Promise<void>((resolve) => (releasePlay = resolve));
+  let sawRetry = () => undefined as void;
+  const retryAsked = new Promise<void>((resolve) => (sawRetry = resolve));
+  let asked = 0;
+  const gated: PlaybackServer = {
+    ...server,
+    start: async (request) => {
+      asked += 1;
+      if (asked === 3) {
+        sawRetry();
+        await held;
+      }
+      return server.start(request);
+    },
+  };
+  return { gated, retryAsked, letRetryPlay: () => releasePlay() };
+}
+
+function assertEndedOnceEach(ended: readonly { id: string }[], ...ids: string[]) {
+  const counts = new Map<string, number>();
+  for (const end of ended) counts.set(end.id, (counts.get(end.id) ?? 0) + 1);
+  for (const id of ids) assert.equal(counts.get(id), 1, `${id} ended ${counts.get(id) ?? 0} times`);
+  assert.equal(new Set(ended.map((end) => end.id)).size, ended.length, "a playback was ended twice");
+}
+
+function assertNoReportOn(reports: readonly { id: string }[], id: string) {
+  assert.ok(reports.every((report) => report.id !== id), `a report went out for ended ${id}`);
+}
+
+// The limit frees the place, then the second Play is refused as track-unavailable: the replaced playback is
+// already ended, so the film says why it ended and Try again keeps the pick.
+test("at the account limit a second Play refused as track-unavailable ends as refused, keeping the pick for Try again", withTimers(async () => {
+  const unavailableSecond: CatalogResult<Playback> = { kind: "refused", reason: "track-unavailable", action: "choose-another" };
+  const refusal = (count: number) => (count === 2 ? unavailableSecond : undefined);
+
+  const audioFake = fakeServer({ accountLimit: 1, startRefusal: refusal });
+  const audioStates: SessionState[] = [];
+  const audioSession = createSession({ titleId: "film" }, audioFake.server, (state) => audioStates.push(state), [], origin);
+  audioSession.attach(new FakeVideo());
+  audioSession.open();
+  await settle();
+  audioSession.chooseAudio("french");
+  await settle();
+  assert.equal(audioFake.started.length, 3);
+  assertEndedOnceEach(audioFake.ended, "p1");
+  assert.deepEqual(audioStates.at(-1), { status: "refused", reason: "track-unavailable", action: "choose-another" });
+  audioSession.retry(false);
+  await settle();
+  assert.equal(audioFake.started.at(-1)?.audioTrackId, "french");
+  assert.equal(audioStates.at(-1)?.status, "playing");
+  audioSession.close();
+
+  const subtitleFake = fakeServer({ accountLimit: 1, startRefusal: refusal });
+  const subtitleStates: SessionState[] = [];
+  const subtitleSession = createSession({ titleId: "film" }, subtitleFake.server, (state) => subtitleStates.push(state), [], origin);
+  subtitleSession.attach(new FakeVideo());
+  subtitleSession.open();
+  await settle();
+  assert.equal(await subtitleSession.chooseSubtitles("sdh"), "overtaken");
+  await settle();
+  assert.equal(subtitleFake.started.length, 3);
+  assertEndedOnceEach(subtitleFake.ended, "p1");
+  assert.deepEqual(subtitleStates.at(-1), { status: "refused", reason: "track-unavailable", action: "choose-another" });
+  subtitleSession.retry(false);
+  await settle();
+  assert.equal(subtitleFake.started.at(-1)?.subtitleTrackId, "sdh");
+  assert.equal(subtitleStates.at(-1)?.status, "playing");
+  assert.equal(playingSubtitles(subtitleStates)?.pickedId, "sdh");
+  subtitleSession.close();
+}));
+
+// Any other second refusal, the limit again included, asks no third Play of this pick: the film ends as refused
+// or failed with the pick kept, and the ended playback is ended once only.
+test("at the account limit a second Play refused for any other reason asks once only and ends once", withTimers(async () => {
+  const cases: { kind: "audio" | "subtitles"; answer: CatalogResult<Playback>; last: SessionState }[] = [
+    { kind: "audio", answer: { kind: "refused", reason: "account-stream-limit", action: "retry" }, last: { status: "refused", reason: "account-stream-limit", action: "retry" } },
+    { kind: "audio", answer: { kind: "failed" }, last: { status: "failed" } },
+    { kind: "subtitles", answer: { kind: "refused", reason: "too-busy", action: "retry" }, last: { status: "refused", reason: "too-busy", action: "retry" } },
+    { kind: "subtitles", answer: { kind: "failed" }, last: { status: "failed" } },
+  ];
+  for (const { kind, answer, last } of cases) {
+    const { server, started, ended, reports } = fakeServer({
+      accountLimit: 1,
+      startRefusal: (count) => (count === 2 ? answer : undefined),
+    });
+    const states: SessionState[] = [];
+    const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+    session.attach(new FakeVideo());
+    session.open();
+    await settle();
+    if (kind === "audio") {
+      session.chooseAudio("french");
+      await settle();
+    } else {
+      assert.equal(await session.chooseSubtitles("sdh"), "overtaken");
+      await settle();
+    }
+    assert.equal(started.length, 3);
+    assertEndedOnceEach(ended, "p1");
+    assertNoReportOn(reports, "p1");
+    assert.deepEqual(states.at(-1), last);
+
+    session.retry(false);
+    await settle();
+    assert.equal(started.at(-1)?.audioTrackId, kind === "audio" ? "french" : undefined);
+    assert.equal(started.at(-1)?.subtitleTrackId, kind === "subtitles" ? "sdh" : undefined);
+    assert.equal(states.at(-1)?.status, "playing");
+    session.close();
+  }
+}));
+
+// Turning subtitles off while the retry Play is still asked: the pick is dropped, its answer's playback ends,
+// and the film plays again from the same place with no subtitle, never showing the ended playback as playing.
+test("turning subtitles off while the account-limit retry Play is asked plays again without the pick", withTimers(async () => {
+  const fake = fakeServer({ accountLimit: 1 });
+  const { gated, retryAsked, letRetryPlay } = gatedRetry(fake.server);
+  const states: SessionState[] = [];
+  const video = new FakeVideo();
+  const session = createSession({ titleId: "film" }, gated, (state) => states.push(state), [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+  video.currentTime = 12;
+  const outcome = session.chooseSubtitles("sdh");
+  await retryAsked;
+  assertEndedOnceEach(fake.ended, "p1");
+  const shownBeforeOff = states.length;
+  session.clearSubtitlePick();
+  assert.equal(states.length, shownBeforeOff);
+  letRetryPlay();
+  assert.equal(await outcome, "overtaken");
+  await settle();
+  assertEndedOnceEach(fake.ended, "p1", "p3");
+  assertNoReportOn(fake.reports, "p1");
+  assert.equal(fake.started.at(-1)?.subtitleTrackId, undefined);
+  assert.equal(fake.started.at(-1)?.startMs, 12_000);
+  assert.equal(states.at(-1)?.status, "playing");
+  assert.equal(playingSubtitles(states)?.pickedId, undefined);
+  assert.equal(playingSubtitles(states)?.pendingId, undefined);
+  session.close();
+}));
+
+test("turning subtitles off while the account-limit pick's subtitle loads plays again without the pick", withTimers(async () => {
+  let releaseText: (text: string) => void = () => undefined;
+  const { server, started, ended, reports } = fakeServer({
+    accountLimit: 1,
+    subtitleText: () => new Promise<string>((resolve) => (releaseText = resolve)),
+  });
+  const states: SessionState[] = [];
+  const video = new FakeVideo();
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+  video.currentTime = 12;
+  const outcome = session.chooseSubtitles("sdh");
+  await settle();
+  assert.equal(started.length, 3);
+  assertEndedOnceEach(ended, "p1");
+  const shownBeforeOff = states.length;
+  session.clearSubtitlePick();
+  assert.equal(states.length, shownBeforeOff);
+  releaseText("WEBVTT");
+  assert.equal(await outcome, "overtaken");
+  await settle();
+  assertEndedOnceEach(ended, "p1", "p3");
+  assertNoReportOn(reports, "p1");
+  assert.equal(started.at(-1)?.subtitleTrackId, undefined);
+  assert.equal(started.at(-1)?.startMs, 12_000);
+  assert.equal(states.at(-1)?.status, "playing");
+  assert.equal(playingSubtitles(states)?.pickedId, undefined);
+  session.close();
+}));
+
+// Leaving while the retry Play is still asked or its subtitle loads ends the answer's playback, sends no
+// report or second end for the playback the limit already ended, and says nothing more.
+test("leaving while the account-limit retry Play is asked or its subtitle loads ends only the new playback", withTimers(async () => {
+  const askedFake = fakeServer({ accountLimit: 1 });
+  const { gated, retryAsked, letRetryPlay } = gatedRetry(askedFake.server);
+  const askedStates: SessionState[] = [];
+  const askedSession = createSession({ titleId: "film" }, gated, (state) => askedStates.push(state), [], origin);
+  askedSession.attach(new FakeVideo());
+  askedSession.open();
+  await settle();
+  const askedOutcome = askedSession.chooseSubtitles("sdh");
+  await retryAsked;
+  const askedShown = askedStates.length;
+  askedSession.close();
+  letRetryPlay();
+  assert.equal(await askedOutcome, "overtaken");
+  await settle();
+  assertEndedOnceEach(askedFake.ended, "p1", "p3");
+  assertNoReportOn(askedFake.reports, "p1");
+  assert.equal(askedStates.length, askedShown);
+
+  let releaseText: (text: string) => void = () => undefined;
+  const loadingFake = fakeServer({
+    accountLimit: 1,
+    subtitleText: () => new Promise<string>((resolve) => (releaseText = resolve)),
+  });
+  const loadingStates: SessionState[] = [];
+  const loadingSession = createSession({ titleId: "film" }, loadingFake.server, (state) => loadingStates.push(state), [], origin);
+  loadingSession.attach(new FakeVideo());
+  loadingSession.open();
+  await settle();
+  const loadingOutcome = loadingSession.chooseSubtitles("sdh");
+  await settle();
+  const loadingShown = loadingStates.length;
+  loadingSession.close();
+  releaseText("WEBVTT");
+  assert.equal(await loadingOutcome, "overtaken");
+  await settle();
+  assertEndedOnceEach(loadingFake.ended, "p1", "p3");
+  assertNoReportOn(loadingFake.reports, "p1");
+  assert.equal(loadingStates.length, loadingShown);
+}));
+
+// A newer pick during the retry Play or its subtitle load takes over truthfully: the ended playback is ended
+// once, reported on never, and the film ends playing, with the canceled pick's answer playback ended.
+test("a newer audio pick while the account-limit retry is in flight plays truthfully", withTimers(async () => {
+  const askedFake = fakeServer({ accountLimit: 1 });
+  const { gated, retryAsked, letRetryPlay } = gatedRetry(askedFake.server);
+  const askedStates: SessionState[] = [];
+  const askedSession = createSession({ titleId: "film" }, gated, (state) => askedStates.push(state), [], origin);
+  askedSession.attach(new FakeVideo());
+  askedSession.open();
+  await settle();
+  const askedOutcome = askedSession.chooseSubtitles("sdh");
+  await retryAsked;
+  askedSession.chooseAudio("german");
+  await settle();
+  letRetryPlay();
+  assert.equal(await askedOutcome, "overtaken");
+  await settle();
+  assert.equal(askedFake.ended.filter((end) => end.id === "p1").length, 1);
+  assert.equal(new Set(askedFake.ended.map((end) => end.id)).size, askedFake.ended.length);
+  assert.equal(askedFake.ended.length, 1);
+  assertNoReportOn(askedFake.reports, "p1");
+  assert.equal(askedStates.at(-1)?.status, "playing");
+  assert.ok(askedFake.started.some((request) => request.audioTrackId === "german"));
+  askedSession.close();
+
+  let releaseText: (text: string) => void = () => undefined;
+  const loadingFake = fakeServer({
+    accountLimit: 1,
+    subtitleText: () => new Promise<string>((resolve) => (releaseText = resolve)),
+  });
+  const loadingStates: SessionState[] = [];
+  const loadingSession = createSession({ titleId: "film" }, loadingFake.server, (state) => loadingStates.push(state), [], origin);
+  loadingSession.attach(new FakeVideo());
+  loadingSession.open();
+  await settle();
+  const loadingOutcome = loadingSession.chooseSubtitles("sdh");
+  await settle();
+  loadingSession.chooseAudio("german");
+  await settle();
+  releaseText("WEBVTT");
+  assert.equal(await loadingOutcome, "overtaken");
+  await settle();
+  assertEndedOnceEach(loadingFake.ended, "p1", "p3");
+  assertNoReportOn(loadingFake.reports, "p1");
+  assert.equal(loadingStates.at(-1)?.status, "playing");
+  assert.equal(loadingFake.started.at(-1)?.audioTrackId, "german");
+  loadingSession.close();
+}));
+
+// Try again during the retry Play or its subtitle load plays again at once: the ended playback stays ended
+// once and unreported, its replacement answer is ended, and the film ends playing the newest Play.
+test("Try again while the account-limit retry is in flight plays truthfully", withTimers(async () => {
+  const askedFake = fakeServer({ accountLimit: 1 });
+  const { gated, retryAsked, letRetryPlay } = gatedRetry(askedFake.server);
+  const askedStates: SessionState[] = [];
+  const askedSession = createSession({ titleId: "film" }, gated, (state) => askedStates.push(state), [], origin);
+  askedSession.attach(new FakeVideo());
+  askedSession.open();
+  await settle();
+  const askedOutcome = askedSession.chooseSubtitles("sdh");
+  await retryAsked;
+  askedSession.retry(false);
+  await settle();
+  letRetryPlay();
+  assert.equal(await askedOutcome, "overtaken");
+  await settle();
+  assert.equal(askedFake.ended.filter((end) => end.id === "p1").length, 1);
+  assert.equal(new Set(askedFake.ended.map((end) => end.id)).size, askedFake.ended.length);
+  assert.equal(askedFake.ended.length, 1);
+  assertNoReportOn(askedFake.reports, "p1");
+  assert.equal(askedStates.at(-1)?.status, "playing");
+  askedSession.close();
+
+  let releaseText: (text: string) => void = () => undefined;
+  const loadingFake = fakeServer({
+    accountLimit: 1,
+    subtitleText: () => new Promise<string>((resolve) => (releaseText = resolve)),
+  });
+  const loadingStates: SessionState[] = [];
+  const loadingSession = createSession({ titleId: "film" }, loadingFake.server, (state) => loadingStates.push(state), [], origin);
+  loadingSession.attach(new FakeVideo());
+  loadingSession.open();
+  await settle();
+  const loadingOutcome = loadingSession.chooseSubtitles("sdh");
+  await settle();
+  loadingSession.retry(false);
+  await settle();
+  releaseText("WEBVTT");
+  assert.equal(await loadingOutcome, "overtaken");
+  await settle();
+  assertEndedOnceEach(loadingFake.ended, "p1", "p3");
+  assertNoReportOn(loadingFake.reports, "p1");
+  assert.equal(loadingStates.at(-1)?.status, "playing");
+  loadingSession.close();
 }));
