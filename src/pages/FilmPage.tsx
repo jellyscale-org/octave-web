@@ -4,6 +4,7 @@ import type { FilmDetails } from "../contract/models.ts";
 import type { DisplayTitle } from "../data/display.ts";
 import { durationWord, factLine } from "../data/display.ts";
 import { displayed } from "../data/serverLists.ts";
+import { showsFacts, titleFacts } from "../data/titleFacts.ts";
 import { lengthMinutes, namedTracks, readyVersions, versionNames } from "../data/titleDetails.ts";
 import { untrusted } from "../data/untrusted.ts";
 import { words } from "../words.ts";
@@ -12,6 +13,7 @@ import { chosenSubtitle, subtitlesOff } from "../components/subtitleChoices.ts";
 import { chosenTrack, TrackRows, useDisplayShowsHdr } from "../components/TrackChoices.tsx";
 import { TitleMore } from "../components/TitleMore.tsx";
 import { CardChoice, TitleCard } from "../components/TitleCard.tsx";
+import { TitleCredits } from "../components/TitleFacts.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import { useMinuteClock } from "../components/useClock.ts";
 import type { Picks } from "../player/picks.ts";
@@ -19,7 +21,7 @@ import { untriedVersion } from "../player/tooSlow.ts";
 
 interface FilmPageProps {
   details: FilmDetails;
-  // A sample build's own extras: its pictures, description and cast. A server gives none of them yet.
+  // A sample build's own extras: its pictures and its place. Its facts come in its details, as a server's do.
   sample?: DisplayTitle;
   // Drawn after the page waited for its details: its words stay where they were, and so does the viewer's focus.
   waited?: boolean;
@@ -44,7 +46,8 @@ export function FilmPage({ details, sample, waited = false, tried }: FilmPagePro
   const minutes = lengthMinutes(version);
   const audio = namedTracks(version, "audio");
   const subtitles = namedTracks(version, "subtitle");
-  const facts = factLine({ kind: "film", genre: sample?.genre, year: details.year, extent: minutes === undefined ? undefined : durationWord(minutes) });
+  const facts = factLine({ kind: "film", year: details.year, extent: minutes === undefined ? undefined : durationWord(minutes) });
+  const enriched = titleFacts(details);
 
   // A pick belongs to the tracks of the version that listed it, so another version starts with none of them.
   function chooseVersion(id: string) {
@@ -104,12 +107,12 @@ export function FilmPage({ details, sample, waited = false, tried }: FilmPagePro
         title={sample ?? displayed(details, "film")}
         label={untrusted(details.label)}
         facts={facts}
-        description={sample?.note}
-        people={sample?.people}
+        enriched={enriched}
         actions={ready.length === 0 ? notReady : <>{play}{more}</>}
         choices={choices || undefined}
         hold={waited ? "keep" : undefined}
       />
+      <TitleCredits facts={enriched} sourced={showsFacts(enriched)} />
     </article>
   );
 }

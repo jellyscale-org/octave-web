@@ -21,6 +21,7 @@ import "./tip.css";
 import "./search.css";
 import "./title.css";
 import "./titleCard.css";
+import "./titleFacts.css";
 import "./color.css";
 import "./menu.css";
 import "./settings.css";

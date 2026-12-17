@@ -2,6 +2,7 @@ import type { EpisodeDetails, Episode as ServerEpisode, FilmDetails, ShowDetails
 import type { DisplayTitle, EpisodeAt, Season } from "./display.ts";
 import { episodeKey } from "./display.ts";
 import { sampleLibrary } from "./home.ts";
+import type { EnrichedFacts } from "./titleFacts.ts";
 
 // A sample build's titles in the shape the server answers, so its pages are drawn the same way. The sample's own
 // extras (pictures, notes, people, places) stay on its DisplayTitle.
@@ -46,10 +47,24 @@ function sampleVersions(title: DisplayTitle): Version[] {
   return [uhd, hd];
 }
 
+// A sample title's own note, genre and people, as the facts a server's enrichment gives: names only, the director apart.
+export function sampleFacts(title: DisplayTitle): EnrichedFacts {
+  const people = title.people ?? [];
+  const directors = people.filter((person) => person.credit === "director").map((person) => person.name);
+  return {
+    description: title.note,
+    genres: title.genre ? [title.genre] : undefined,
+    director: directors.length > 0 ? directors.join(", ") : undefined,
+    cast: people.filter((person) => person.credit !== "director").map((person) => person.name),
+    rating: title.rating,
+    studio: title.studio,
+  };
+}
+
 function sampleFilm(title: DisplayTitle): FilmDetails & { kind: "film" } {
   return {
     kind: "film", id: title.id, name: title.name, label: title.label ?? null, poster: null, widePicture: null, ready: true,
-    year: title.year || null, versions: sampleVersions(title),
+    year: title.year || null, versions: sampleVersions(title), ...sampleFacts(title),
   };
 }
 

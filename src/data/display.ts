@@ -62,6 +62,9 @@ export interface DisplayTitle {
   label?: string;
   note?: string;
   genre?: string;
+  // A sample's own TMDB-like score and studio, as a server's enrichment would give them.
+  rating?: number;
+  studio?: string;
   // A 4K HDR version besides the 1080p one.
   uhd?: boolean;
   place?: Place;
@@ -118,16 +121,15 @@ export function dotted(facts: readonly (string | undefined)[]): string {
 
 interface Facts {
   kind: "film" | "show";
-  genre?: string;
   year: number | null;
   // A film's running time, or a show's seasons.
   extent?: string;
 }
 
-// The fact line, each fact only where reported: "Film · Drama · 2022 · 1 h 43 min"; "Show · Drama · 2018 · 3 seasons".
-export function factLine({ kind, genre, year, extent }: Facts): string {
+// The fact line, each fact only where reported: "Film · 2022 · 1 h 43 min"; "Show · 2018 · 3 seasons". Genres show as chips.
+export function factLine({ kind, year, extent }: Facts): string {
   const kindWord = kind === "film" ? words["title.kindFilm"]() : words["title.kindShow"]();
-  return dotted([kindWord, genre, year === null ? undefined : String(year), extent]);
+  return dotted([kindWord, year === null ? undefined : String(year), extent]);
 }
 
 // Where Play goes: a server's Continue watching entry plays its own film or episode from the server's place.
