@@ -10,6 +10,26 @@ import type { Stop } from "./watchdog.ts";
 
 export type { PlaybackServer, PlaybackTarget, Session, SessionState, SessionSubtitles, SessionVideo, SubtitleOutcome } from "./playbackSessionTypes.ts";
 
+// Ends and leaves sessions on one server started and have not yet seen land, shared by every session on
+// that server: a Play in a new session waits for them, so it is never judged while the playback it
+// replaces still holds its place.
+const pendingEndsByServer = new WeakMap<PlaybackServer, Set<Promise<void>>>();
+
+function trackPendingEnd(server: PlaybackServer, done: Promise<void>) {
+  let pending = pendingEndsByServer.get(server);
+  if (!pending) {
+    pending = new Set();
+    pendingEndsByServer.set(server, pending);
+  }
+  pending.add(done);
+  const forget = () => pending.delete(done);
+  void done.then(forget, forget);
+}
+
+function pendingEndsOf(server: PlaybackServer) {
+  return pendingEndsByServer.get(server);
+}
+
 // Play again silently at most this many times before a playback is steady, then say why it ended.
 const quickRestartLimit = 2;
 const haveCurrentData = 2;
@@ -70,6 +90,7 @@ export function createSession(
     endedIds.add(id);
     const done = server.end(id, keepalive).finally(() => ending.delete(id));
     ending.set(id, done);
+    trackPendingEnd(server, done);
     return done;
   }
 
@@ -87,7 +108,9 @@ export function createSession(
   // its end lands, however long its subtitle is still loading.
   async function awaitEnds() {
     for (const id of applyingPlays) void endPlayback(id);
-    while (ending.size > 0) await Promise.all([...ending.values()]);
+    while (ending.size > 0 || (pendingEndsOf(server)?.size ?? 0) > 0) {
+      await Promise.allSettled([...ending.values(), ...(pendingEndsOf(server) ?? [])]);
+    }
   }
 
   const reports = createReporting({
@@ -190,9 +213,11 @@ export function createSession(
     await awaitEnds();
     if (asked !== generation) return;
     let answer = await ask(device, fromMs, audioTrackId, subtitleTrackId);
-    // Refused at the account limit by a playback of ours whose end had not landed when this was asked: wait for
-    // every such end, then ask once more rather than leave the film refused for our own place.
-    if (atAccountLimit(answer) && asked === generation) {
+    // Refused at the account limit by a playback of ours whose end is still landing: wait for every such end,
+    // then ask once more rather than leave the film refused for our own place. With no end of ours in flight
+    // (a reload or crash left the old playback live past this page's memory) asking again at once could only
+    // meet the same refusal, so the refusal stands for the viewer's own Try again once it has ended or gone silent.
+    if (atAccountLimit(answer) && asked === generation && (ending.size > 0 || (pendingEndsOf(server)?.size ?? 0) > 0)) {
       await awaitEnds();
       if (asked === generation) answer = await ask(device, fromMs, audioTrackId, subtitleTrackId);
     }
@@ -446,7 +471,9 @@ export function createSession(
       reports.stop();
       // Already ended for the account limit: no last report and no second end for it.
       if (!playback || endedCurrent) return;
-      if (!pageLeaving) return void reports.leave(playback, last, pending);
+      // The leave (last report, then end) joins the shared pending ends: a player opened next waits for it
+      // before its Play, so the replacement is never judged while this playback still holds its place.
+      if (!pageLeaving) return trackPendingEnd(server, reports.leave(playback, last, pending));
       // Nothing can wait for an answer as the page goes: the last report and then the end are sent at once, both to
       // outlive it. A report in flight doesn't hold the last place back, as the server still counts a late report.
       void server.report(playback.id, last, true);
