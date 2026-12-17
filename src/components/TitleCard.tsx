@@ -1,13 +1,12 @@
 import { useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
-import type { DisplayTitle, Person } from "../data/display.ts";
-import { words } from "../words.ts";
+import type { DisplayTitle } from "../data/display.ts";
+import type { TitleFacts } from "../data/titleFacts.ts";
+import { isolate } from "../data/untrusted.ts";
 import { ChoiceMenu } from "./ChoiceMenu.tsx";
 import { Icon } from "./Icons.tsx";
 import type { ChoiceRowProps } from "./TrackChoices.tsx";
 import { Stage } from "./Stage.tsx";
-
-const nameList = new Intl.ListFormat("en", { type: "unit", style: "short" });
-const mostStars = 3;
+import { GenreChips, RatingBadge } from "./TitleFacts.tsx";
 
 // A quiet choice on the card: what it chooses in secondary text, the value in use, a chevron. With nothing else to
 // choose it is only words.
@@ -24,13 +23,6 @@ export function CardChoice({ label, value, choices, onPick }: ChoiceRowProps) {
       onPick={onPick}
     />
   );
-}
-
-// "With" and the first three of the cast.
-function Cast({ people }: { people: readonly Person[] }) {
-  const stars = people.filter((person) => person.credit === "star").slice(0, mostStars).map((person) => person.name);
-  if (stars.length === 0) return null;
-  return <p className="title-card__cast">{words["credits.with"]({ names: nameList.format(stars) })}</p>;
 }
 
 // Where a waiting page's words stood on its stage, by title, so the page that follows keeps them there.
@@ -67,8 +59,8 @@ interface TitleCardProps {
   title: DisplayTitle;
   label?: string;
   facts: string;
-  description?: string;
-  people?: readonly Person[];
+  // What the server's enrichment says of the title: its score, genres and description show here, the rest below.
+  enriched?: Pick<TitleFacts, "rating" | "genres" | "description">;
   // Play, or the words that take its place.
   actions: ReactNode;
   // Audio, Subtitles and Version, on their own line beneath.
@@ -77,17 +69,25 @@ interface TitleCardProps {
   hold?: "note" | "keep";
 }
 
-// A film's or show's page on its stage: the facts, the title, its description and cast, then Play and the choices.
-export function TitleCard({ name, headingRef, title, label, facts, description, people, actions, choices, hold }: TitleCardProps) {
+// A film's or show's page on its stage: the facts and score, the title, its genres and description, then Play and the
+// choices.
+export function TitleCard({ name, headingRef, title, label, facts, enriched, actions, choices, hold }: TitleCardProps) {
   const intro = useHeldWords(title.id, hold);
+  const rating = enriched?.rating;
+  const description = enriched?.description;
   return (
     <Stage title={title}>
       <div className="title-card__intro" ref={intro}>
-        {facts && <p className="title-card__facts">{facts}</p>}
+        {(facts || rating) && (
+          <div className="title-card__meta">
+            {facts && <p className="title-card__facts">{facts}</p>}
+            {rating && <RatingBadge rating={rating} />}
+          </div>
+        )}
         <h1 className="title-card__name" tabIndex={-1} ref={headingRef}>{name}</h1>
         {label && <p className="title-card__label">{label}</p>}
-        {description && <p className="title-card__description">{description}</p>}
-        {people && <Cast people={people} />}
+        <GenreChips genres={enriched?.genres ?? []} />
+        {description && <p className="title-card__description">{isolate(description)}</p>}
       </div>
       <div className="title-card__actions">{actions}</div>
       {choices}

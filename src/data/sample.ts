@@ -159,6 +159,8 @@ const glasshouse: DisplayTitle = {
     "A botanist inherits a greenhouse and the secrets its previous owner grew in it, and spends one wet autumn learning what the plants were kept alive for.",
     { durationMinutes: 103, leftMinutes: 51 }), { wide: glasshouseWide }),
   genre: "Drama",
+  rating: 7.6,
+  studio: "Fernhouse Pictures",
   uhd: true,
   audioTracks: ["English 5.1", "English stereo"],
   subtitleTracks: ["English", "French"],

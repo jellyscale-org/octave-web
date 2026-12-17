@@ -1,0 +1,192 @@
+/*
+ * What a server's enrichment adds to a title's page, all quiet read-only text: TMDB's score beside the meta line,
+ * genre chips beneath the title, then below the stage Cast & Crew as pills of names, the details strip, and where the
+ * facts come from. Fills are the text tone, never rose, so nothing reads as a control or as focus.
+ */
+
+/* ---------- On the stage ---------- */
+
+/* The meta line and TMDB's score share a line; the score wraps beneath it in a narrow window. */
+.title-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sys-space-xs) calc(var(--sys-space-s) + var(--sys-space-xs));
+  margin-block-end: calc(var(--sys-space-s) + var(--sys-space-xs));
+}
+
+.title-page .title-card__meta .title-card__facts {
+  margin-block-end: 0;
+}
+
+.title-rating {
+  display: inline-flex;
+  align-items: baseline;
+  gap: calc(var(--sys-space-xs) * 1.5);
+  margin: 0;
+  padding: calc(var(--sys-space-xs) / 2) calc(var(--sys-space-s) + var(--sys-space-xs) / 2);
+  border-radius: var(--ref-radius-full);
+  background: color-mix(in srgb, var(--sys-color-text-primary) 12%, transparent);
+  font-family: var(--sys-type-meta-font-family);
+  white-space: nowrap;
+}
+
+.title-rating__score {
+  color: var(--sys-color-text-primary);
+  font-size: 0.9375rem;
+  font-weight: var(--sys-type-label-font-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.title-rating__source {
+  color: var(--sys-color-text-secondary);
+  font-size: 0.75rem;
+  font-weight: var(--sys-type-label-font-weight);
+  letter-spacing: 0.04em;
+}
+
+.genre-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sys-space-s);
+  margin: var(--sys-space-m) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.genre-chips__chip {
+  padding: var(--sys-space-xs) calc(var(--sys-space-s) + var(--sys-space-xs));
+  border: var(--ref-border-hairline) solid var(--sys-color-line-hairline);
+  border-radius: var(--ref-radius-full);
+  background: color-mix(in srgb, var(--sys-color-text-primary) 9%, transparent);
+  color: var(--sys-color-text-primary);
+  font-family: var(--sys-type-meta-font-family);
+  font-size: var(--sys-type-meta-font-size);
+  line-height: var(--sys-type-meta-line-height);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Below the stage ---------- */
+
+.title-facts {
+  display: grid;
+  gap: var(--sys-space-xl);
+  padding: var(--sys-space-xl) var(--stage-inset) var(--sys-space-2xl);
+}
+
+.title-facts__heading {
+  margin: 0 0 var(--sys-space-m);
+  font-family: var(--sys-type-heading-font-family);
+  font-size: var(--sys-type-lead-font-size);
+  font-weight: var(--sys-type-heading-font-weight);
+  line-height: var(--sys-type-label-line-height);
+}
+
+/* The server names no portraits, so people are pills of names that wrap, never empty circles. */
+.title-people__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sys-space-s);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.person-pill {
+  display: flex;
+  align-items: center;
+  gap: var(--sys-space-s);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: var(--sys-space-xs) var(--sys-space-m) var(--sys-space-xs) var(--sys-space-xs);
+  border: var(--ref-border-hairline) solid var(--sys-color-line-hairline);
+  border-radius: var(--ref-radius-full);
+  background: color-mix(in srgb, var(--sys-color-text-primary) 8%, transparent);
+  font-family: var(--sys-type-meta-font-family);
+  font-size: 0.9375rem;
+  line-height: var(--sys-type-meta-line-height);
+}
+
+.person-pill__disc {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: var(--ref-radius-full);
+  background: color-mix(in srgb, var(--sys-color-text-primary) 12%, transparent);
+  color: var(--sys-color-text-secondary);
+  font-size: 0.75rem;
+  font-weight: var(--sys-type-label-font-weight);
+}
+
+.person-pill__name {
+  min-inline-size: 0;
+  color: var(--sys-color-text-primary);
+  font-weight: var(--sys-type-label-font-weight);
+  overflow-wrap: anywhere;
+}
+
+.person-pill__role {
+  flex: none;
+  color: var(--sys-color-text-secondary);
+  font-size: var(--sys-type-meta-font-size);
+}
+
+/* Side by side, a hairline between columns; stacked when the window is too narrow for them. */
+.title-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sys-space-m) 0;
+  margin: 0;
+  border-block: var(--ref-border-hairline) solid color-mix(in srgb, var(--sys-color-text-primary) 10%, transparent);
+  padding-block: var(--sys-space-m);
+}
+
+.title-details__column {
+  min-inline-size: 0;
+  padding-inline: var(--sys-space-l);
+}
+
+.title-details__column:first-child {
+  padding-inline-start: 0;
+}
+
+.title-details__column + .title-details__column {
+  border-inline-start: var(--ref-border-hairline) solid color-mix(in srgb, var(--sys-color-text-primary) 10%, transparent);
+}
+
+.title-details dt {
+  margin-block-end: var(--sys-space-xs);
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-meta-font-family);
+  font-size: 0.75rem;
+  font-weight: var(--sys-type-label-font-weight);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.title-details dd {
+  margin: 0;
+  color: var(--sys-color-text-primary);
+  font-family: var(--sys-type-body-font-family);
+  font-size: var(--sys-type-body-font-size);
+  overflow-wrap: anywhere;
+}
+
+.title-facts__source {
+  margin: 0;
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-meta-font-family);
+  font-size: var(--sys-type-meta-font-size);
+  line-height: var(--sys-type-meta-line-height);
+}
+
+@media (forced-colors: active) {
+  .title-rating,
+  .genre-chips__chip,
+  .person-pill,
+  .person-pill__disc {
+    border: var(--ref-border-hairline) solid CanvasText;
+  }
+}

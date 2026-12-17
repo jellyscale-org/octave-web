@@ -118,20 +118,12 @@
   margin-block: var(--sys-space-s) 0;
 }
 
-/* The whole description, never cut. */
+/* The whole description, never cut, wrapping at 600 px. */
 .title-card__description {
-  max-inline-size: 35rem;
+  max-inline-size: 37.5rem;
   margin-block-start: var(--sys-space-l);
   color: var(--sys-color-text-primary);
   font-size: 1.125rem;
-  line-height: 1.5;
-}
-
-.title-card__cast {
-  margin-block-start: var(--sys-space-xs);
-  color: var(--sys-color-text-secondary);
-  font-family: var(--sys-type-meta-font-family);
-  font-size: 0.9375rem;
   line-height: 1.5;
 }
 

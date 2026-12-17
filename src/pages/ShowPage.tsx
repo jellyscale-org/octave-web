@@ -4,7 +4,8 @@ import type { Episode, Season, ShowDetails } from "../contract/models.ts";
 import type { DisplayTitle, EpisodeAt } from "../data/display.ts";
 import { dotted, durationWord, factLine } from "../data/display.ts";
 import { displayed } from "../data/serverLists.ts";
-import { sampleEpisodes } from "../data/sampleDetails.ts";
+import { sampleEpisodes, sampleFacts } from "../data/sampleDetails.ts";
+import { showsFacts, titleFacts } from "../data/titleFacts.ts";
 import {
   episodeAction,
   episodeNotReady,
@@ -30,12 +31,13 @@ import { chosenTrack, TrackChoicesWaiting, TrackRows, useDisplayShowsHdr } from 
 import { TitleMore } from "../components/TitleMore.tsx";
 import { Seasons, seasonsAsTabs, seasonTabId } from "../components/Seasons.tsx";
 import { CardChoice, TitleCard } from "../components/TitleCard.tsx";
+import { TitleCredits } from "../components/TitleFacts.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import type { Picks } from "../player/picks.ts";
 
 interface ShowPageProps {
   details: ShowDetails;
-  // A sample build's own extras: its pictures, description, cast and stills. A server gives none of them yet.
+  // A sample build's own extras: its pictures, description, cast and stills. A server gives a show no facts of its own.
   sample?: DisplayTitle;
   seasonId?: string;
   // Drawn after the page waited for its details: its words stay where they were, and so does the viewer's focus.
@@ -100,7 +102,8 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
   const showsHdr = useDisplayShowsHdr();
 
   const seasons = orderedSeasons(details.seasons);
-  const facts = factLine({ kind: "show", genre: sample?.genre, year: details.year, extent: words["format.seasonCount"]({ count: seasons.length }) });
+  const facts = factLine({ kind: "show", year: details.year, extent: words["format.seasonCount"]({ count: seasons.length }) });
+  const enriched = titleFacts(sample ? sampleFacts(sample) : {});
   const own = sample ? sampleEpisodes(sample) : noSampleEpisodes;
   const toPlay = episodeToPlay(seasons);
   const season = seasonAt(seasons, seasonId ?? (toPlay ? seasonSlug(toPlay.season) : undefined));
@@ -262,8 +265,7 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
         headingRef={heading}
         title={sample ?? displayed(details, "show")}
         facts={facts}
-        description={sample?.note}
-        people={sample?.people}
+        enriched={enriched}
         actions={<>{primary}{more}</>}
         choices={choices}
         hold={waited ? "keep" : undefined}
@@ -302,6 +304,7 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
           )}
         </div>
       </section>
+      <TitleCredits facts={enriched} sourced={showsFacts(enriched)} />
     </article>
   );
 }
