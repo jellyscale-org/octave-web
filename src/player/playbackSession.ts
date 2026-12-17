@@ -3,7 +3,7 @@ import type { SessionAudio } from "./audioChoices.ts";
 import type { PlayPicks } from "../data/playbacks.ts";
 import { forServer } from "./deviceStatement.ts";
 import type { PlayerSource, PlayerStart } from "./engine.ts";
-import { interrupts, playable, readAnswer, sourceOf, startOf, unavailable, type Refused } from "./playbackAnswer.ts";
+import { atAccountLimit, interrupts, playable, readAnswer, sourceOf, startOf, unavailable, type Refused } from "./playbackAnswer.ts";
 import { createReporting } from "./playbackReports.ts";
 import type { PlaybackServer, PlaybackTarget, Session, SessionState, SessionSubtitles, SessionVideo, SubtitleOutcome } from "./playbackSessionTypes.ts";
 import type { Stop } from "./watchdog.ts";
@@ -220,16 +220,47 @@ export function createSession(
     const device = forServer(statement, takesPick.streamLists);
     const audioTrackId = kind === "audio" ? trackId : pick;
     const subtitleTrackId = kind === "subtitles" ? trackId : subtitlePick;
-    const answer = await ask(device, reports.position(), takesPick.audio ? audioTrackId : undefined, takesPick.subtitles ? subtitleTrackId : undefined);
+    const askedAudio = takesPick.audio ? audioTrackId : undefined;
+    const askedSubtitles = takesPick.subtitles ? subtitleTrackId : undefined;
+    let answer = await ask(device, reports.position(), askedAudio, askedSubtitles);
     if (overtaken()) {
       if (answer.kind === "ok") void server.end(answer.value.id);
       return "overtaken";
     }
+    // At the account limit this live playback itself counts, so the replacement Play is refused for our own
+    // place. Ending it frees the place: end it, then ask once more. The timer stops so no report follows the end;
+    // the film itself plays on until the new Play takes over, as it does for any pick.
+    let replacedEnded = false;
+    if (atAccountLimit(answer)) {
+      replacedEnded = true;
+      reports.stopTimer();
+      await server.end(playback.id);
+      if (closed || asked !== generation) return "overtaken";
+      answer = await ask(device, reports.position(), askedAudio, askedSubtitles);
+      if (overtaken()) {
+        if (answer.kind === "ok") void server.end(answer.value.id);
+        return "overtaken";
+      }
+    }
     if (kind === "subtitles" && !playable(answer, origin)) {
       if (answer.kind === "ok") void server.end(answer.value.id);
+      // The playback it replaces is already ended, so there is no film to play on as it was: say why it ended,
+      // keeping the pick for Try again.
+      if (replacedEnded) {
+        pick = audioTrackId;
+        subtitlePick = trackId;
+        pendingSubtitle = undefined;
+        if (answer.kind === "refused") return endFor(playback, answer, true);
+        if (answer.kind === "ok") {
+          const read = readAnswer(answer.value, origin);
+          return endFor(playback, "status" in read ? read : { status: "failed" }, true);
+        }
+        return endFor(playback, { status: "failed" }, true);
+      }
       return subtitleNotPlayed(trackId);
     }
-    if (unavailable(answer)) {
+    // A pick the server can't send keeps the film playing, unless the playback it replaces already ended above.
+    if (unavailable(answer) && !replacedEnded) {
       refusedPick = trackId;
       showPlaying();
       return "overtaken";
@@ -237,13 +268,13 @@ export function createSession(
     // Any other failure of an audio pick ends the film as a failed Play does, keeping the pick for Try again.
     if (answer.kind !== "ok") {
       pick = audioTrackId;
-      return endFor(playback, answer.kind === "refused" ? answer : { status: "failed" });
+      return endFor(playback, answer.kind === "refused" ? answer : { status: "failed" }, replacedEnded);
     }
     const read = readAnswer(answer.value, origin);
     if ("status" in read) {
       void server.end(answer.value.id);
       pick = audioTrackId;
-      return endFor(playback, read);
+      return endFor(playback, read, replacedEnded);
     }
     const applying = answer.value.id;
     applyingPlays.add(applying);
@@ -261,15 +292,16 @@ export function createSession(
     refusedPick = undefined;
     refusedSubtitlePick = undefined;
     reports.stop();
-    void server.end(playback.id);
+    if (!replacedEnded) void server.end(playback.id);
     play(answer.value, { ...source, start }, device);
     return "playing";
   }
 
-  // The film the pick was asked from ends, and the player says why.
-  function endFor(playback: Playback, state: Refused | { status: "failed" | "unknown-answer" }): SubtitleOutcome {
+  // The film the pick was asked from ends, and the player says why. Already ended when the account limit freed
+  // its place for the replacement Play, which then failed too.
+  function endFor(playback: Playback, state: Refused | { status: "failed" | "unknown-answer" }, alreadyEnded = false): SubtitleOutcome {
     reports.stop();
-    void server.end(playback.id);
+    if (!alreadyEnded) void server.end(playback.id);
     refusedPick = undefined;
     set("kind" in state ? { status: "refused", reason: state.reason, action: state.action } : state);
     return "overtaken";
