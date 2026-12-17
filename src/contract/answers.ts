@@ -1,4 +1,4 @@
-import { actions, service, type Action, type Chapter, type Chosen, type ContinueWatching, type ContinueWatchingEntry, type Device, type DeviceList, type Episode, type EpisodeDetails, type Film, type FilmDetails, type FilmList, type How, type HowPicture, type HowSound, type Identity, type IdentityVersion, type LetterList, type LetterListLetter, type Me, type Picture, type Playback, type Refusal, type Season, type SeasonDetails, type Show, type ShowDetails, type ShowList, type SignedInDevice, type Track, type TrackDelivery, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WebDevice, type WidePicture } from "./models.ts";
+import { actions, service, type Action, type Chapter, type Chosen, type ContinueWatching, type ContinueWatchingEntry, type Device, type DeviceList, type Episode, type EpisodeDetails, type Film, type FilmDetails, type FilmList, type How, type HowPicture, type HowSound, type Identity, type IdentityVersion, type LanguagePreferences, type LetterList, type LetterListLetter, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type Playback, type Profile, type ProfileList, type Refusal, type Season, type SeasonDetails, type Show, type ShowDetails, type ShowList, type SignedInDevice, type Track, type TrackDelivery, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WebDevice, type WidePicture } from "./models.ts";
 
 function object(value: unknown, name: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -142,7 +142,7 @@ export function decodeWebDevice(body: unknown): WebDevice {
   return { device: signedInDevice(field(answer, "device")) };
 }
 
-function profile(value: unknown) {
+function profile(value: unknown): Profile {
   const entry = object(value, "a profile");
   return {
     id: text(field(entry, "id"), "profile.id"),
@@ -151,13 +151,13 @@ function profile(value: unknown) {
   };
 }
 
-// Contract-only until the pin carries these schemas: nothing in the app calls these yet.
-export function decodeProfileList(body: unknown) {
+// Nothing in the app calls these yet.
+export function decodeProfileList(body: unknown): ProfileList {
   const answer = object(body, "the profile list");
   return { profiles: array(field(answer, "profiles"), "profiles").map(profile) };
 }
 
-function playableHere(value: unknown) {
+function playableHere(value: unknown): PlayableHere {
   const entry = object(value, "a playability answer");
   const playable = bool(field(entry, "playable"), "playableHere.playable");
   const reason = field(entry, "reason");
@@ -173,7 +173,7 @@ function playableHere(value: unknown) {
   };
 }
 
-function playableVersion(value: unknown) {
+function playableVersion(value: unknown): PlayableVersion {
   const entry = object(value, "a playable version");
   return {
     id: text(field(entry, "id"), "playableVersion.id"),
@@ -181,13 +181,12 @@ function playableVersion(value: unknown) {
   };
 }
 
-// Contract-only until the pin carries these schemas: nothing in the app calls these yet.
-export function decodePlayabilityAnswer(body: unknown) {
+export function decodePlayabilityAnswer(body: unknown): PlayabilityAnswer {
   const answer = object(body, "the playability answer");
   return { versions: array(field(answer, "versions"), "versions").map(playableVersion) };
 }
 
-export function decodeLanguagePreferences(body: unknown) {
+export function decodeLanguagePreferences(body: unknown): LanguagePreferences {
   const answer = object(body, "the language preferences");
   const preferredAudioLanguage = field(answer, "preferredAudioLanguage");
   const preferredSubtitleLanguage = field(answer, "preferredSubtitleLanguage");
