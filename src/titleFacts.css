@@ -112,6 +112,11 @@
   line-height: var(--sys-type-meta-line-height);
 }
 
+/* A name with no letters has no initials, and no disc. */
+.person-pill:not(:has(.person-pill__disc)) {
+  padding-inline-start: var(--sys-space-m);
+}
+
 .person-pill__disc {
   display: grid;
   flex: none;

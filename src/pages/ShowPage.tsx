@@ -5,7 +5,7 @@ import type { DisplayTitle, EpisodeAt } from "../data/display.ts";
 import { dotted, durationWord, factLine } from "../data/display.ts";
 import { displayed } from "../data/serverLists.ts";
 import { sampleEpisodes, sampleFacts } from "../data/sampleDetails.ts";
-import { showsFacts, titleFacts } from "../data/titleFacts.ts";
+import { cleanedFact, showsFacts, titleFacts } from "../data/titleFacts.ts";
 import {
   episodeAction,
   episodeNotReady,
@@ -21,7 +21,7 @@ import {
   versionNames,
 } from "../data/titleDetails.ts";
 import { useEpisodeDetails } from "../data/titles.ts";
-import { untrusted } from "../data/untrusted.ts";
+import { isolate } from "../data/untrusted.ts";
 import { posterAddress } from "../signIn/client.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
@@ -125,7 +125,10 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
   // An episode's still and description: a sample's own, else what the episode's own details say, the still on this
   // server's own address only.
   const stillOf = (id: string) => own.get(id)?.episode.still ?? serverStill(known.get(id)?.still);
-  const aboutOf = (id: string) => own.get(id)?.episode.note ?? untrusted(known.get(id)?.description);
+  const aboutOf = (id: string) => {
+    const synopsis = cleanedFact(known.get(id)?.description);
+    return own.get(id)?.episode.note ?? (synopsis && isolate(synopsis));
+  };
   // One episode with a still makes the whole season cards, so it keeps one shape; with none it is a list of words.
   const cards = episodes.some((episode) => stillOf(episode.id) !== undefined);
   // Rows turning into cards, once a still arrives, draw every episode anew: the one that had focus takes it back.

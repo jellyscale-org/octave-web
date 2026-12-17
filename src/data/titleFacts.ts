@@ -21,14 +21,14 @@ const mostCast = 10;
 // Invisible spaces and soft hyphens would break a word where none may break, or stand in for a blank.
 const invisible = /[\u00AD\u200B\u2060\uFEFF]/gu;
 
-// Cleaned text, or none when nothing readable is left.
-function cleaned(text: string | null | undefined): string | undefined {
+// Enriched text cleaned, or none when nothing readable is left.
+export function cleanedFact(text: string | null | undefined): string | undefined {
   const plain = cleanName((text ?? "").replace(invisible, ""));
   return /[\p{L}\p{N}]/u.test(plain) ? plain : undefined;
 }
 
 function cleanedList(texts: readonly string[] | null | undefined): string[] {
-  return (texts ?? []).flatMap((text) => cleaned(text) ?? []);
+  return (texts ?? []).flatMap((text) => cleanedFact(text) ?? []);
 }
 
 function ratingWord(rating: number | null | undefined): string | undefined {
@@ -41,10 +41,10 @@ export function titleFacts(facts: EnrichedFacts): TitleFacts {
   return {
     rating: ratingWord(facts.rating),
     genres: cleanedList(facts.genres),
-    description: cleaned(facts.description),
-    director: cleaned(facts.director),
+    description: cleanedFact(facts.description),
+    director: cleanedFact(facts.director),
     cast: cleanedList(facts.cast).slice(0, mostCast),
-    studio: cleaned(facts.studio),
+    studio: cleanedFact(facts.studio),
   };
 }
 

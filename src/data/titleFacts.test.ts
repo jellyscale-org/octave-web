@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { initials, showsFacts, titleFacts } from "./titleFacts.ts";
+import { cleanedFact, initials, showsFacts, titleFacts } from "./titleFacts.ts";
 
 test("a title's enriched facts show cleaned, as plain text", () => {
   const facts = titleFacts({
@@ -34,6 +34,12 @@ test("absent, empty and malformed facts are left out, never shown as a placehold
 
 test("invisible spaces and soft hyphens are taken out, so nothing breaks a word or stands for a blank", () => {
   assert.deepEqual(titleFacts({ cast: ["Per\u00adformer\u200b A", "\u2060"] }).cast, ["Performer A"]);
+});
+
+test("an episode's synopsis is cleaned as a title's facts are, and none is left when nothing readable remains", () => {
+  assert.equal(cleanedFact("A ferry\u00ad brings a stran\u200bger into town."), "A ferry brings a stranger into town.");
+  assert.equal(cleanedFact("\u200b"), undefined);
+  assert.equal(cleanedFact("\u00ad \u2060"), undefined);
 });
 
 test("a rating at either end of TMDB's scale is shown", () => {
