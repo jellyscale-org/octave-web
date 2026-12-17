@@ -28,9 +28,10 @@ export function GenreChips({ genres }: { genres: readonly string[] }) {
 
 // One person as a quiet pill: their initials on a disc, their name, and Director for the director.
 function PersonPill({ name, director = false }: { name: string; director?: boolean }) {
+  const letters = initials(name);
   return (
     <li className="person-pill">
-      <span className="person-pill__disc" aria-hidden="true">{initials(name)}</span>
+      {letters && <span className="person-pill__disc" aria-hidden="true">{letters}</span>}
       <span className="person-pill__name">{isolate(name)}</span>
       {/* Heard apart from the name; a flex item's space takes no room. */}
       {director && <> <span className="person-pill__role">{words["details.director"]()}</span></>}

@@ -616,6 +616,20 @@ test.describe("in a wide window", () => {
     await expect(page.getByText(/^Facts and pictures come from /)).toHaveCount(0);
   });
 
+  test("an episode's synopsis shows cleaned of invisible characters, and one with nothing readable shows none", async ({ page }) => {
+    const synopses: Record<string, string> = { "tide-1-2": "\u200b\u00ad", "tide-1-3": "Spring\u00adtide turns the\u200b harbour." };
+    await page.route((address) => address.pathname.startsWith("/api/v1/titles/tide-1-"), async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      const description = synopses[body.id];
+      await route.fulfill({ status: 200, json: description === undefined ? body : { ...body, description } });
+    });
+    await openSignedIn(page, titleAddress("show-tidewater"));
+    const cards = page.locator(".episode-card");
+    await expect(cards.nth(2).locator(".episode-card__about")).toHaveText("\u2068Springtide turns the harbour.\u2069");
+    await expect(cards.nth(1).locator(".episode-card__about")).toHaveCount(0);
+  });
+
   test("an episode row plays its episode; one not ready is no link and says so", async ({ page }) => {
     await openSignedIn(page, titleAddress(harbour));
     const unfinished = page.locator(".episode-row").filter({ hasText: "Unfinished" });
