@@ -58,6 +58,8 @@ interface FakeOptions {
   accountLimit?: number;
   // What an end waits for before its playback stops counting live, as a real end request lands late.
   holdEnd?: () => Promise<void> | undefined;
+  // Whether an end, by its count from 0, never lands at all.
+  rejectEnd?: (count: number) => boolean;
 }
 
 function fakeServer(options: FakeOptions = {}) {
@@ -101,9 +103,11 @@ function fakeServer(options: FakeOptions = {}) {
       return options.reportAnswer?.(count) ?? { kind: "live" };
     },
     end: async (id, keepalive = false) => {
+      const count = ended.length;
       ended.push({ id, keepalive });
       calls.push("end");
       await options.holdEnd?.();
+      if (options.rejectEnd?.(count)) throw new Error("the end never landed");
       live.delete(id);
     },
     statement: async (cannotPlay) => ({ ...(options.statement ?? { delivery: ["file"] }), cannotPlay: [...cannotPlay] }),
@@ -1986,9 +1990,9 @@ test("Try again while a canceled pick's delayed retry answer is live plays again
   session.close();
 }));
 
-// At the account limit a restart asks no Play until the end of the playback it replaces has landed, however
-// late that end answers, so the replacement is never refused for our own place.
-test("at the account playback limit a restart waits for the replaced playback's end to land before its Play", withTimers(async () => {
+// At the account limit a restart asks its Play at once and is refused in silence while the end of the
+// playback it replaces is still landing, then asks once more and plays, however late that end answers.
+test("at the account playback limit a restart refused while the replaced end lands plays once it lands, with no refusal shown", withTimers(async () => {
   let releaseEnd = () => undefined as void;
   const endHeld = new Promise<void>((resolve) => (releaseEnd = resolve));
   const { server, started, ended } = fakeServer({ accountLimit: 1, holdEnd: () => endHeld });
@@ -2001,19 +2005,21 @@ test("at the account playback limit a restart waits for the replaced playback's 
   session.retry(false);
   await settle();
   assertEndedOnceEach(ended, "p1");
-  assert.equal(started.length, 1);
+  // The restart's first Play was asked and refused at the limit: the viewer is told nothing yet.
+  assert.equal(started.length, 2);
+  assert.ok(states.every((state) => state.status === "playing"));
 
   releaseEnd();
   await settle();
-  assert.equal(started.length, 2);
+  assert.equal(started.length, 3);
   assert.ok(states.every((state) => state.status === "playing"));
   session.close();
   await settle();
 }));
 
-// Leaving for another title: the last report goes first, then the end, and the next player's Play waits for
-// that end even though the leaving session is already gone.
-test("at the account playback limit the next title's Play waits for the leaving player's report and end", withTimers(async () => {
+// Leaving for another title: the last report goes first, then the end, and the next player's Play, refused at
+// the limit for that playback still holding its place, asks again once the leaving player's end has landed.
+test("at the account playback limit the next title plays once the leaving player's report and end have landed, with no refusal shown", withTimers(async () => {
   let releaseEnd = () => undefined as void;
   const endHeld = new Promise<void>((resolve) => (releaseEnd = resolve));
   let endsHeld = 0;
@@ -2040,11 +2046,13 @@ test("at the account playback limit the next title's Play waits for the leaving 
 
   assert.deepEqual(calls, ["report", "end"]);
   assert.deepEqual(ended, [{ id: "p1", keepalive: true }]);
-  assert.equal(started.length, 1);
+  // The next player's first Play was asked and refused at the limit: nothing is shown for it.
+  assert.equal(started.length, 2);
+  assert.ok(nextStates.every((state) => state.status !== "refused"));
 
   releaseEnd();
   await settle();
-  assert.equal(started.length, 2);
+  assert.equal(started.length, 3);
   assert.equal(nextStates.at(-1)?.status, "playing");
   assert.ok(nextStates.every((state) => state.status === "playing"));
   assertEndedOnceEach(ended, "p1");
@@ -2053,8 +2061,8 @@ test("at the account playback limit the next title's Play waits for the leaving 
 }));
 
 // As the page goes at the limit, the last report and the end are sent at once to outlive it, both keepalive,
-// and a player opened straight after still waits for that end before its Play.
-test("at the account playback limit as the page goes the keepalive report and end go at once and the next Play waits for the end", withTimers(async () => {
+// and a player opened straight after is refused in silence until that end lands, then plays.
+test("at the account playback limit as the page goes the keepalive report and end go at once and the next title plays once the end lands", withTimers(async () => {
   let releaseEnd = () => undefined as void;
   const endHeld = new Promise<void>((resolve) => (releaseEnd = resolve));
   let endsHeld = 0;
@@ -2082,11 +2090,12 @@ test("at the account playback limit as the page goes the keepalive report and en
   next.attach(new FakeVideo());
   next.open();
   await settle();
-  assert.equal(started.length, 1);
+  assert.equal(started.length, 2);
+  assert.ok(nextStates.every((state) => state.status !== "refused"));
 
   releaseEnd();
   await settle();
-  assert.equal(started.length, 2);
+  assert.equal(started.length, 3);
   assert.equal(nextStates.at(-1)?.status, "playing");
   assertEndedOnceEach(ended, "p1");
   next.close();
@@ -2128,3 +2137,208 @@ test("at the account playback limit after a reload left the old playback live, P
   crashed.close();
   await settle();
 }));
+
+// With no account limit, leaving for the next title must not sit behind the leaving player's last report:
+// the next Play is asked at once and plays while that report, and so the end behind it, is still held.
+test("with no account limit the next title plays at once while the leaving player's last report is still held", withTimers(async () => {
+  let releaseReport = () => undefined as void;
+  const reportHeld = new Promise<void>((resolve) => (releaseReport = resolve));
+  const { server, started, ended, calls } = fakeServer({ holdReport: (count) => (count === 0 ? reportHeld : undefined) });
+  const first = createSession({ titleId: "film" }, server, () => undefined, [], origin);
+  first.attach(new FakeVideo());
+  first.open();
+  await settle();
+
+  first.close();
+  assert.deepEqual(calls, ["report"]);
+  const nextStates: SessionState[] = [];
+  const next = createSession({ titleId: "other" }, server, (state) => nextStates.push(state), [], origin);
+  next.attach(new FakeVideo());
+  next.open();
+  await settle();
+
+  // No clock time has passed and the leave is still held, yet the next title is already playing.
+  assert.equal(started.length, 2);
+  assert.equal(nextStates.at(-1)?.status, "playing");
+  assert.deepEqual(ended, []);
+
+  releaseReport();
+  await settle();
+  assert.deepEqual(calls, ["report", "end"]);
+  assertEndedOnceEach(ended, "p1");
+  next.close();
+  await settle();
+}));
+
+// With no account limit, replay must not sit behind the replaced playback's end either.
+test("with no account limit replay plays at once while the replaced playback's end is still landing", withTimers(async () => {
+  let releaseEnd = () => undefined as void;
+  const endHeld = new Promise<void>((resolve) => (releaseEnd = resolve));
+  let endsHeld = 0;
+  const { server, started, ended } = fakeServer({
+    holdEnd: () => {
+      endsHeld += 1;
+      return endsHeld === 1 ? endHeld : undefined;
+    },
+  });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+
+  session.retry(false);
+  await settle();
+
+  assertEndedOnceEach(ended, "p1");
+  assert.equal(started.length, 2);
+  assert.equal(states.at(-1)?.status, "playing");
+
+  releaseEnd();
+  await settle();
+  assertEndedOnceEach(ended, "p1");
+  session.close();
+  await settle();
+}));
+
+// A Play left unanswered across a session boundary holds its place on the server. The replacement is refused
+// at the limit for it, waits in silence for the late answer to end it (an end added while it waits included),
+// then plays: no refusal is shown, and no Try again is needed for a playback of ours still settling.
+test("at the account playback limit a replacement waiting on an unanswered prior Play plays once its late answer ends it", withTimers(async () => {
+  let releaseEnd = () => undefined as void;
+  const endHeld = new Promise<void>((resolve) => (releaseEnd = resolve));
+  let endsHeld = 0;
+  const fake = fakeServer({
+    accountLimit: 1,
+    holdEnd: () => {
+      endsHeld += 1;
+      return endsHeld === 1 ? endHeld : undefined;
+    },
+  });
+  let releaseAnswer = () => undefined as void;
+  const answerHeld = new Promise<void>((resolve) => (releaseAnswer = resolve));
+  let sawFirst = () => undefined as void;
+  const firstLive = new Promise<void>((resolve) => (sawFirst = resolve));
+  let askedCount = 0;
+  const gated: PlaybackServer = {
+    ...fake.server,
+    start: async (request) => {
+      askedCount += 1;
+      const count = askedCount;
+      const answer = await fake.server.start(request);
+      if (count === 1) {
+        sawFirst();
+        await answerHeld;
+      }
+      return answer;
+    },
+  };
+  const first = createSession({ titleId: "film" }, gated, () => undefined, [], origin);
+  first.attach(new FakeVideo());
+  first.open();
+  await firstLive;
+  first.close();
+
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "other" }, gated, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+
+  // Refused at the limit for the unanswered Play, and waiting for it in silence.
+  const refusalShown = () => states.some((state) => state.status === "refused");
+  assert.equal(fake.started.length, 2);
+  assert.equal(refusalShown(), false);
+
+  releaseAnswer();
+  await settle();
+  // The late answer ended its playback, but that end is still landing and the replacement has not asked again.
+  assertEndedOnceEach(fake.ended, "p1");
+  assert.equal(fake.started.length, 2);
+  assert.equal(refusalShown(), false);
+
+  releaseEnd();
+  await settle();
+  assert.equal(fake.started.length, 3);
+  assert.equal(states.at(-1)?.status, "playing");
+  assert.ok(states.every((state) => state.status === "playing"));
+  session.close();
+  await settle();
+}));
+
+// An end that never lands must not hang the replacement: waiting settles, the refusal stands once the retry
+// meets the same live playback, and one Try again plays once that playback has gone silent.
+test("at the account playback limit a pending end that never lands settles the wait and Try again plays once the old playback goes silent", withTimers(async () => {
+  let releaseReport = () => undefined as void;
+  const reportHeld = new Promise<void>((resolve) => (releaseReport = resolve));
+  const { server, started, ended, silence } = fakeServer({
+    accountLimit: 1,
+    rejectEnd: (count) => count === 0,
+    holdReport: (count) => (count === 0 ? reportHeld : undefined),
+  });
+  const first = createSession({ titleId: "film" }, server, () => undefined, [], origin);
+  first.attach(new FakeVideo());
+  first.open();
+  await settle();
+  first.close();
+
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "other" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+
+  // Refused at the limit and waiting on the leave whose end has not been sent yet.
+  assert.equal(started.length, 2);
+  assert.ok(states.every((state) => state.status !== "refused"));
+
+  releaseReport();
+  await settle();
+
+  // The end never landed: the wait settled anyway, the retry met the same live playback, and the refusal stands.
+  assertEndedOnceEach(ended, "p1");
+  assert.equal(started.length, 3);
+  assert.deepEqual(states.at(-1), { status: "refused", reason: "account-stream-limit", action: "retry" });
+
+  silence("p1");
+  session.retry(false);
+  await settle();
+  assert.equal(started.length, 4);
+  assert.equal(states.at(-1)?.status, "playing");
+  session.close();
+  await settle();
+  assertEndedOnceEach(ended, "p1", "p4");
+}));
+
+// A reload is a new page with no memory of the old one's pending ends or unanswered Plays: judged afresh
+// here by importing the session module again, as a new document would load it.
+test("after a reload the new page waits for no pending end of the old page and Try again plays once the old playback goes silent", withTimers(async () => {
+  const { server, started, ended, silence } = fakeServer({ accountLimit: 1 });
+  const crashed = createSession({ titleId: "film" }, server, () => undefined, [], origin);
+  crashed.attach(new FakeVideo());
+  crashed.open();
+  await settle();
+
+  // A query in the address loads the module afresh, as a reloaded page loads it.
+  // @ts-expect-error -- the query address has no types of its own; the cast names them
+  const fresh = (await import("./playbackSession.ts?reloaded-page")) as typeof import("./playbackSession.ts");
+  const states: SessionState[] = [];
+  const session = fresh.createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+
+  assert.equal(started.length, 2);
+  assert.deepEqual(states.at(-1), { status: "refused", reason: "account-stream-limit", action: "retry" });
+
+  silence("p1");
+  session.retry(false);
+  await settle();
+  assert.equal(started.length, 3);
+  assert.equal(states.at(-1)?.status, "playing");
+  assert.deepEqual(ended, []);
+  session.close();
+  crashed.close();
+  await settle();
+}));
+
