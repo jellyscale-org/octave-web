@@ -682,6 +682,29 @@ test("while a show's episodes answer late, Audio, Subtitles and each running tim
   expect(await places()).toEqual(before);
 });
 
+test("a season that turns into cards as its episodes' stills arrive keeps focus on the episode it was on", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route((address) => address.pathname.startsWith("/api/v1/titles/tide-"), async (route) => {
+    await held;
+    await route.continue();
+  });
+  await openSignedIn(page, titleAddress("show-tidewater"));
+  await expect(page.locator(".episode-row")).toHaveCount(3);
+  await page.getByRole("tab", { name: "Season 1" }).focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("link", { name: /^Episode 2, \u2068Neap\u2069/ })).toBeFocused();
+
+  release();
+  await expect(page.locator(".episode-card")).toHaveCount(3);
+  await expect(page.getByRole("link", { name: "Episode 2, \u2068Neap\u2069, 42 min", exact: true })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("link", { name: "Episode 3, \u2068Spring Tide\u2069, 43 min", exact: true })).toBeFocused();
+});
+
 test("while a server's episode tracks answer, Play is seen and can be used, and Audio and Subtitles follow", async ({ page }) => {
   let release = () => {};
   const held = new Promise<void>((resolve) => {

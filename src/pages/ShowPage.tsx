@@ -128,6 +128,13 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
   const aboutOf = (id: string) => own.get(id)?.episode.note ?? untrusted(known.get(id)?.description);
   // One episode with a still makes the whole season cards, so it keeps one shape; with none it is a list of words.
   const cards = episodes.some((episode) => stillOf(episode.id) !== undefined);
+  // Rows turning into cards, once a still arrives, draw every episode anew: the one that had focus takes it back.
+  const focusedEpisode = useRef<number>(undefined);
+  useLayoutEffect(() => {
+    const at = focusedEpisode.current;
+    if (at === undefined || document.activeElement !== document.body) return;
+    document.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(`${details.id}/episode/${at}`)}"]`)?.focus();
+  }, [cards, details.id]);
   const versionsOf = (id: string) => readyVersions(known.get(id)?.versions ?? []);
   const firstMinutesOf = (id: string) => lengthMinutes(versionsOf(id)[0]);
   const playVersions = toPlay ? versionsOf(toPlay.episode.id) : [];
@@ -172,7 +179,14 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
   // stop. By keyboard its whole card comes into view, still and ring too, not only its name.
   function onEpisodeFocus(event: FocusEvent<HTMLElement>, index: number) {
     setActiveEpisode(index);
+    focusedEpisode.current = index;
     if (event.currentTarget.matches(":focus-visible")) event.currentTarget.closest("li")?.scrollIntoView({ block: "nearest" });
+  }
+
+  // Focus the viewer moved out of the episodes, to something else, is theirs to keep.
+  function onEpisodesBlur(event: FocusEvent<HTMLElement>) {
+    const next = event.relatedTarget;
+    if (next instanceof Node && !event.currentTarget.contains(next)) focusedEpisode.current = undefined;
   }
 
   // A pick belongs to the tracks of the version that listed it, so another version starts with none of them.
@@ -294,7 +308,7 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
               <p>{words["empty.seasonBody"]()}</p>
             </div>
           ) : (
-            <ol className={cards ? "episode-cards" : "episode-list"} ref={grid}>
+            <ol className={cards ? "episode-cards" : "episode-list"} ref={grid} onBlur={onEpisodesBlur}>
               {episodes.map((episode, index) => {
                 const at = own.get(episode.id);
                 const Episode = cards ? EpisodeCard : EpisodeRow;
