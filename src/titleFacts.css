@@ -1,7 +1,8 @@
 /*
  * What a server's enrichment adds to a title's page, all quiet read-only text: TMDB's score beside the meta line,
  * genre chips beneath the title, then below the stage Cast & Crew as pills of names, the details strip, and where the
- * facts come from. Fills are the text tone, never rose, so nothing reads as a control or as focus.
+ * facts come from; and the tile an episode card shows without a still. Fills are the text tone, never rose, so nothing
+ * reads as a control or as focus.
  */
 
 /* ---------- On the stage ---------- */
@@ -180,6 +181,34 @@
   font-family: var(--sys-type-meta-font-family);
   font-size: var(--sys-type-meta-font-size);
   line-height: var(--sys-type-meta-line-height);
+}
+
+/* ---------- Episode cards ---------- */
+
+/* No still, or one that didn't load: a quiet tint of the text tone over the show's ground, its number at the foot. */
+.episode-card__still--none {
+  position: relative;
+  border: var(--ref-border-hairline) solid var(--sys-color-line-hairline);
+  border-radius: var(--ref-radius-row);
+  background: color-mix(in srgb, var(--sys-color-text-primary) 8%, transparent);
+}
+
+.episode-card__number {
+  position: absolute;
+  inset-block-end: calc(var(--sys-space-s) + var(--sys-space-xs));
+  inset-inline-start: var(--sys-space-m);
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-meta-font-family);
+  font-size: var(--sys-type-meta-font-size);
+}
+
+/* At most two lines of an episode's description. */
+.episode-card__about {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 @media (forced-colors: active) {
