@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-import { decodeContinueWatching, decodeDevice, decodeDeviceList, decodeEpisodeDetails, decodeFilmDetails, decodeFilmList, decodeIdentity, decodeLanguagePreferences, decodeLetterList, decodeMe, decodePlayback, decodePlayabilityAnswer, decodeProfileList, decodeRefusal, decodeSeasonDetails, decodeShowDetails, decodeShowList, decodeTvApproval, decodeTvSignIn, decodeTvSignInWaiting, decodeWebDevice, nextAction } from "../src/contract/answers.ts";
+import { decodeContinueWatching, decodeDevice, decodeDeviceList, decodeEpisodeDetails, decodeFilmDetails, decodeFilmList, decodeIdentity, decodeLanguagePreferences, decodeLetterList, decodeMe, decodePlayback, decodePlayabilityAnswer, decodeProfileList, decodeRefusal, decodeSeasonDetails, decodeShowDetails, decodeShowList, decodeTrackPicks, decodeTvApproval, decodeTvSignIn, decodeTvSignInWaiting, decodeWebDevice, nextAction } from "../src/contract/answers.ts";
 import { renderContractModels } from "./emit-contract.mjs";
 import { readJson, root } from "./token-source.mjs";
 
@@ -142,6 +142,8 @@ test("every published example answer decodes", () => {
       assert.deepEqual(decodeLanguagePreferences(example), example);
     } else if (schema === "#/components/schemas/PlayabilityAnswer") {
       assert.deepEqual(decodePlayabilityAnswer(example), example);
+    } else if (schema === "#/components/schemas/TrackPicks") {
+      assert.deepEqual(decodeTrackPicks(example), example);
     } else {
       assert.equal(example.openapi, "3.1.0");
     }
@@ -358,6 +360,7 @@ test("a conditional playability answer keeps its wire types", () => {
       playable: { type: "boolean" },
       reason: { type: "string", const: "device-cannot-play" },
       action: { type: "string", const: "choose-another" },
+      renditions: { type: "array", items: { $ref: "#/components/schemas/Rendition" } },
     },
     oneOf: [
       {
@@ -372,6 +375,7 @@ test("a conditional playability answer keeps its wire types", () => {
           reason: { const: "device-cannot-play" },
           action: { const: "choose-another" },
         },
+        not: { required: ["renditions"] },
       },
     ],
     example: { playable: false, reason: "device-cannot-play", action: "choose-another" },
@@ -380,6 +384,11 @@ test("a conditional playability answer keeps its wire types", () => {
     components: {
       schemas: {
         PlayableHere: schema,
+        Rendition: {
+          type: "object",
+          required: ["id"],
+          properties: { id: { type: "string" } },
+        },
         PlayableVersion: {
           type: "object",
           required: ["id", "playableHere"],
@@ -407,7 +416,7 @@ test("a conditional playability answer keeps its wire types", () => {
   };
   const outputs = renderContractModels(document);
   const typescript = outputs.find((output) => output.path.endsWith("models.ts")).content;
-  assert.match(typescript, /export interface PlayableHere \{\n  playable: boolean;\n  reason\?: string;\n  action\?: string;\n\}/);
+  assert.match(typescript, /export interface PlayableHere \{\n  playable: boolean;\n  reason\?: string;\n  action\?: string;\n  renditions\?: readonly Rendition\[\];\n\}/);
   assert.match(typescript, /playableHere: PlayableHere;/);
   assert.match(typescript, /versions: readonly PlayableVersion\[\];/);
   assert.doesNotMatch(typescript, /export const (reason|action) =/);
@@ -441,16 +450,17 @@ test("a conditional playability answer keeps its wire types", () => {
     (draft) => { draft.oneOf[0].not.anyOf[1].required = ["reason"]; },
     (draft) => { draft.oneOf[1].required = ["playable", "reason"]; },
     (draft) => { draft.oneOf[1].not = { anyOf: [{ required: ["reason"] }] }; },
+    (draft) => { draft.oneOf[1].not = { required: ["playable"] }; },
     (draft) => { draft.additionalProperties = { type: "string" }; },
   ];
   for (const mutate of mutations) {
     const draft = structuredClone(schema);
     mutate(draft);
-    assert.throws(() => renderContractModels({ components: { schemas: { PlayableHere: draft } }, "x-actions": {} }), /unsupported/);
+    assert.throws(() => renderContractModels({ components: { schemas: { PlayableHere: draft, Rendition: document.components.schemas.Rendition } }, "x-actions": {} }), /unsupported/);
   }
   const closed = structuredClone(schema);
   closed.additionalProperties = false;
-  assert.doesNotThrow(() => renderContractModels({ components: { schemas: { PlayableHere: closed } }, "x-actions": {} }));
+  assert.doesNotThrow(() => renderContractModels({ components: { schemas: { PlayableHere: closed, Rendition: document.components.schemas.Rendition } }, "x-actions": {} }));
 });
 
 test("enriched title facts keep their wire types", () => {
@@ -545,15 +555,27 @@ test("profile and language preference answers decode strictly, and their languag
   assert.throws(() => decodeLanguagePreferences({ subtitleMode: "off" }), /not a string/);
   assert.throws(() => decodeLanguagePreferences({ audioMode: "original", subtitleMode: "off", preferredAudioLanguage: 3 }), /not a string/);
 
+  const rendition = {
+    id: "re-encoded-640x360",
+    delivery: "hls",
+    picture: { sent: "re-encoded", codec: "h264", width: 640, height: 360, hdr: "hdr10", shown: "sdr", filmCodec: "hevc", filmWidth: 3840, filmHeight: 2160 },
+  };
   const playability = {
     versions: [
-      { id: "7d2a4f10-5c3e-4b9a-8f61-0e2d3c4b5a69", playableHere: { playable: true } },
+      { id: "7d2a4f10-5c3e-4b9a-8f61-0e2d3c4b5a69", playableHere: { playable: true, renditions: [rendition] } },
       { id: "8e3b5021-6d4f-4c0b-9a72-1f3e4d5c6b7a", playableHere: { playable: false, reason: "device-cannot-play", action: "choose-another" } },
     ],
   };
   assert.deepEqual(decodePlayabilityAnswer(playability), playability);
   assert.throws(() => decodePlayabilityAnswer({ versions: [{ id: "one", playableHere: { playable: true, reason: "device-cannot-play" } }] }), /present/);
   assert.throws(() => decodePlayabilityAnswer({ versions: [{ id: "one", playableHere: { playable: false } }] }), /not a string/);
+  assert.deepEqual(decodePlayabilityAnswer({ versions: [{ id: "one", playableHere: { playable: true } }] }).versions[0].playableHere, { playable: true });
+  assert.throws(() => decodePlayabilityAnswer({ versions: [{ id: "one", playableHere: { playable: false, reason: "device-cannot-play", action: "choose-another", renditions: [rendition] } }] }), /present/);
+  assert.throws(() => decodePlayabilityAnswer({ versions: [{ id: "one", playableHere: { playable: true, renditions: [{ id: "one", delivery: "hls" }] } }] }), /not an object/);
+
+  assert.deepEqual(decodeTrackPicks({ audioTrackId: "audio.1", subtitleTrackId: null }), { audioTrackId: "audio.1", subtitleTrackId: null });
+  assert.deepEqual(decodeTrackPicks({ AUDIOTRACKID: null, subtitleTrackId: "sub.0" }), { audioTrackId: null, subtitleTrackId: "sub.0" });
+  assert.throws(() => decodeTrackPicks({ audioTrackId: "audio.1" }), /not a string/);
 });
 
 test("a nullable list and a nullable reference keep their wire types", () => {

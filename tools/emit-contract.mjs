@@ -73,11 +73,30 @@ function isConstantSchema(valueSchema) {
   return Object.keys(valueSchema).join() === "const" && isConstantValue(valueSchema.const);
 }
 
-function isForbiddenField(entry, schema, option) {
-  if (Object.keys(entry).join() !== "required") return false;
-  if (!Array.isArray(entry.required) || entry.required.length !== 1) return false;
-  const [fieldName] = entry.required;
+function isForbiddenField(fieldName, schema, option) {
   return Object.hasOwn(schema.properties, fieldName) && !option.required.includes(fieldName);
+}
+
+// A branch forbids fields either as anyOf of single-field requirements or, for one field, as a bare required.
+function forbiddenFields(option, schema) {
+  if (!Object.hasOwn(option, "not")) return [];
+  const notSchema = option.not;
+  if (!notSchema || typeof notSchema !== "object" || Array.isArray(notSchema)) return null;
+  if (Object.keys(notSchema).join() === "required") {
+    if (!Array.isArray(notSchema.required) || notSchema.required.length !== 1) return null;
+    const [fieldName] = notSchema.required;
+    return isForbiddenField(fieldName, schema, option) ? [fieldName] : null;
+  }
+  if (Object.keys(notSchema).join() !== "anyOf" || !Array.isArray(notSchema.anyOf) || notSchema.anyOf.length === 0) return null;
+  const forbidden = [];
+  for (const entry of notSchema.anyOf) {
+    if (!entry || Object.keys(entry).join() !== "required") return null;
+    if (!Array.isArray(entry.required) || entry.required.length !== 1) return null;
+    const [fieldName] = entry.required;
+    if (!isForbiddenField(fieldName, schema, option)) return null;
+    forbidden.push(fieldName);
+  }
+  return forbidden;
 }
 
 function isConditionalOption(option, schema) {
@@ -94,9 +113,7 @@ function isConditionalOption(option, schema) {
     if (declared !== undefined && declared !== valueSchema.const) return false;
   }
   // Whether every companion field is forbidden is checked against the other branch below.
-  if (!Object.hasOwn(option, "not")) return true;
-  if (Object.keys(option.not).join() !== "anyOf" || !Array.isArray(option.not.anyOf) || option.not.anyOf.length === 0) return false;
-  return option.not.anyOf.every((entry) => isForbiddenField(entry, schema, option));
+  return forbiddenFields(option, schema) !== null;
 }
 
 // PlayableHere pins one field to a different constant in each branch and forbids the
@@ -111,18 +128,19 @@ function isConditionalChoice(schema) {
   );
   if (discriminators.length === 0) return false;
   if (!schema.oneOf.every((option) => discriminators.every((fieldName) => option.required.includes(fieldName)))) return false;
-  // Each branch must forbid exactly the fields the other branch requires and it does not.
+  // Each branch must forbid the fields the other branch requires and it does not.
+  // It may also forbid a field no branch pins or requires, such as a true-only optional.
   for (const [index, option] of schema.oneOf.entries()) {
+    const others = schema.oneOf.filter((other, otherIndex) => otherIndex !== index);
     const companions = new Set(
-      schema.oneOf
-        .filter((other, otherIndex) => otherIndex !== index)
-        .flatMap((other) => other.required)
-        .filter((fieldName) => !option.required.includes(fieldName)),
+      others.flatMap((other) => other.required).filter((fieldName) => !option.required.includes(fieldName)),
     );
-    const forbidden = option.not ? option.not.anyOf.map((entry) => entry.required[0]) : [];
+    const pinnedElsewhere = new Set(others.flatMap((other) => Object.keys(other.properties)));
+    const forbidden = forbiddenFields(option, schema);
     if (new Set(forbidden).size !== forbidden.length) return false;
-    if (forbidden.length !== companions.size) return false;
-    if (forbidden.some((fieldName) => !companions.has(fieldName))) return false;
+    if (forbidden.some((fieldName) => !Object.hasOwn(schema.properties, fieldName) || option.required.includes(fieldName))) return false;
+    if (forbidden.some((fieldName) => !companions.has(fieldName) && pinnedElsewhere.has(fieldName))) return false;
+    if ([...companions].some((fieldName) => !forbidden.includes(fieldName))) return false;
   }
   return true;
 }

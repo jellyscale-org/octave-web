@@ -94,6 +94,10 @@
       "actions": [{"key": "action.tryAgain", "role": "primary", "does": "Asks again."}, {"key": "action.backToTitle", "role": "secondary", "does": "On the player’s start screen, returns to the title’s page."}],
       "behavior": ["Shown where the failure happened: as a screen, inline, or as a start screen before playback.", "Playback keeps its place; a setting goes back to its saved value."]
     },
+    "account-stream-limit": {
+      "when": "This account already has as many live playbacks as the operator allows.",
+      "use": "octave.unknown-reason"
+    },
     "account-off": {
       "when": "The person proved who they are, but their account is turned off.",
       "shown": "inline",
@@ -265,6 +269,10 @@
       "when": "The server or player cannot deliver the chosen track; no other track was substituted.",
       "use": "octave.unknown-reason",
       "designReview": true
+    },
+    "rendition-unavailable": {
+      "when": "The server or player cannot deliver the chosen rendition; no other rendition was substituted.",
+      "use": "octave.unknown-reason"
     },
     "version-not-found": {
       "when": "The title has no version with the id asked for.",
