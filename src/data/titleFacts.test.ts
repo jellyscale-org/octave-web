@@ -4,9 +4,9 @@ import { initials, showsFacts, titleFacts } from "./titleFacts.ts";
 
 test("a title's enriched facts show cleaned, as plain text", () => {
   const facts = titleFacts({
-    description: "  A keeper returns\nto a coast ‮lashed‬ by storms. ",
+    description: "  A keeper returns\nto a coast \u202elashed\u202c by storms. ",
     genres: ["Drama", "Mystery"],
-    director: "Director‏ A",
+    director: "Director\u200f A",
     cast: ["Performer A", "Performer B"],
     rating: 7.84,
     studio: "Studio One",
@@ -26,10 +26,14 @@ test("absent, empty and malformed facts are left out, never shown as a placehold
   for (const rating of [-0.1, 10.1, Number.NaN, Number.POSITIVE_INFINITY, null, undefined]) {
     assert.equal(titleFacts({ rating }).rating, undefined, String(rating));
   }
-  const facts = titleFacts({ description: " \n\t", genres: ["", "  ", "⁦"], director: null, cast: null, studio: "‮" });
+  const facts = titleFacts({ description: " \n\t", genres: ["", "  ", "\u2066", "\u200b", "\u00ad"], director: "\ufeff", cast: null, studio: "\u202e" });
   assert.deepEqual(facts, { rating: undefined, genres: [], description: undefined, director: undefined, cast: [], studio: undefined });
   assert.equal(showsFacts(facts), false);
   assert.equal(showsFacts(titleFacts({})), false);
+});
+
+test("invisible spaces and soft hyphens are taken out, so nothing breaks a word or stands for a blank", () => {
+  assert.deepEqual(titleFacts({ cast: ["Per\u00adformer\u200b A", "\u2060"] }).cast, ["Performer A"]);
 });
 
 test("a rating at either end of TMDB's scale is shown", () => {
