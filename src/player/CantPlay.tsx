@@ -58,6 +58,14 @@ function refusalProblem(refusal: Refusal, kind: string, title: string | undefine
     };
   }
   if (refusal.reason === "machines-too-slow") return tooSlowProblem(kind, title, another);
+  // The account is already playing elsewhere: Try again from the same place is the way forward, never the device.
+  if (refusal.reason === "account-stream-limit") {
+    return {
+      heading: words["reason.server.account-stream-limit.title"](named(kind, title)),
+      body: words["reason.server.account-stream-limit.body"]({ address: window.location.host }),
+      offer: "try-again",
+    };
+  }
   if (refusal.reason === "title-not-found") {
     return { heading: words["reason.server.title-not-found.title"]({ kind }), body: words["reason.server.title-not-found.body"]() };
   }
