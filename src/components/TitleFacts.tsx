@@ -32,7 +32,8 @@ function PersonPill({ name, director = false }: { name: string; director?: boole
     <li className="person-pill">
       <span className="person-pill__disc" aria-hidden="true">{initials(name)}</span>
       <span className="person-pill__name">{isolate(name)}</span>
-      {director && <span className="person-pill__role">{words["details.director"]()}</span>}
+      {/* Heard apart from the name; a flex item's space takes no room. */}
+      {director && <> <span className="person-pill__role">{words["details.director"]()}</span></>}
     </li>
   );
 }
