@@ -1,4 +1,4 @@
-import { actions, service, type Action, type Chapter, type Chosen, type ContinueWatching, type ContinueWatchingEntry, type Device, type DeviceList, type Episode, type EpisodeDetails, type Film, type FilmDetails, type FilmList, type How, type HowPicture, type HowSound, type Identity, type IdentityVersion, type LanguagePreferences, type LetterList, type LetterListLetter, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type Playback, type Profile, type ProfileList, type Refusal, type Season, type SeasonDetails, type Show, type ShowDetails, type ShowList, type SignedInDevice, type Track, type TrackDelivery, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WebDevice, type WidePicture } from "./models.ts";
+import { actions, service, type Action, type Chapter, type Chosen, type ContinueWatching, type ContinueWatchingEntry, type Device, type DeviceList, type Episode, type EpisodeDetails, type Film, type FilmDetails, type FilmList, type How, type HowPicture, type HowSound, type Identity, type IdentityVersion, type LanguagePreferences, type LetterList, type LetterListLetter, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type Playback, type Profile, type ProfileList, type Refusal, type Rendition, type RenditionPicture, type Season, type SeasonDetails, type Show, type ShowDetails, type ShowList, type SignedInDevice, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WebDevice, type WidePicture } from "./models.ts";
 
 function object(value: unknown, name: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -162,14 +162,28 @@ function playableHere(value: unknown): PlayableHere {
   const playable = bool(field(entry, "playable"), "playableHere.playable");
   const reason = field(entry, "reason");
   const action = field(entry, "action");
+  const renditions = field(entry, "renditions");
   if (playable) {
     if (reason !== undefined || action !== undefined) throw new Error("playableHere.playable is true but a reason or action is present");
-    return { playable };
+    if (renditions === undefined) return { playable };
+    return { playable, renditions: array(renditions, "playableHere.renditions").map(rendition) };
   }
+  if (renditions !== undefined) throw new Error("playableHere.playable is false but renditions is present");
   return {
     playable,
     reason: text(reason, "playableHere.reason"),
     action: text(action, "playableHere.action"),
+  };
+}
+
+// Nothing in the app calls this yet.
+export function decodeTrackPicks(body: unknown): TrackPicks {
+  const answer = object(body, "the track picks");
+  const audioTrackId = field(answer, "audioTrackId");
+  const subtitleTrackId = field(answer, "subtitleTrackId");
+  return {
+    audioTrackId: audioTrackId === null ? null : text(audioTrackId, "trackPicks.audioTrackId"),
+    subtitleTrackId: subtitleTrackId === null ? null : text(subtitleTrackId, "trackPicks.subtitleTrackId"),
   };
 }
 
@@ -514,6 +528,19 @@ function howPicture(value: unknown): HowPicture {
   };
 }
 
+function renditionPicture(value: unknown): RenditionPicture {
+  return howPicture(value);
+}
+
+function rendition(value: unknown): Rendition {
+  const entry = object(value, "a rendition");
+  return {
+    id: text(field(entry, "id"), "rendition.id"),
+    delivery: text(field(entry, "delivery"), "rendition.delivery"),
+    picture: renditionPicture(field(entry, "picture")),
+  };
+}
+
 // The container says only how it is sent.
 function sentPart(value: unknown, name: string): { sent: string } {
   return { sent: text(field(object(value, name), "sent"), `${name}.sent`) };
@@ -570,6 +597,7 @@ export function decodePlayback(body: unknown): Playback {
   const streamStartMs = field(answer, "streamStartMs");
   const selectedAudioTrackId = field(answer, "selectedAudioTrackId");
   const selectedSubtitleTrackId = field(answer, "selectedSubtitleTrackId");
+  const renditionValue = field(answer, "rendition");
   return {
     id: text(field(answer, "id"), "playback.id"),
     titleId: text(field(answer, "titleId"), "playback.titleId"),
@@ -584,6 +612,7 @@ export function decodePlayback(body: unknown): Playback {
     ...(absent(streamStartMs) ? {} : { streamStartMs: wholeNumber(streamStartMs, "playback.streamStartMs") }),
     ...(absent(selectedAudioTrackId) ? {} : { selectedAudioTrackId: text(selectedAudioTrackId, "playback.selectedAudioTrackId") }),
     ...(absent(selectedSubtitleTrackId) ? {} : { selectedSubtitleTrackId: text(selectedSubtitleTrackId, "playback.selectedSubtitleTrackId") }),
+    ...(renditionValue === undefined ? {} : { rendition: rendition(renditionValue) }),
     how: how(field(answer, "how")),
     audio: array(field(answer, "audio"), "playback.audio").map(trackDelivery),
     subtitles: array(field(answer, "subtitles"), "playback.subtitles").map(trackDelivery),
