@@ -18,9 +18,13 @@ export interface TitleFacts {
 // The contract lists up to ten cast names; a longer list is cut there.
 const mostCast = 10;
 
+// Invisible spaces and soft hyphens would break a word where none may break, or stand in for a blank.
+const invisible = /[\u00AD\u200B\u2060\uFEFF]/gu;
+
+// Cleaned text, or none when nothing readable is left.
 function cleaned(text: string | null | undefined): string | undefined {
-  const plain = cleanName(text ?? "");
-  return plain === "" ? undefined : plain;
+  const plain = cleanName((text ?? "").replace(invisible, ""));
+  return /[\p{L}\p{N}]/u.test(plain) ? plain : undefined;
 }
 
 function cleanedList(texts: readonly string[] | null | undefined): string[] {
