@@ -497,12 +497,12 @@ test("optional enriched facts on a film or episode answer are kept as sent, or s
     rating: 7.8,
     studio: "Studio One",
   };
-  const film = decodeFilmDetails({ ...titles.film.value, ...filmFacts });
+  const film = decodeFilmDetails({ ...titles.filmWithoutFacts.value, ...filmFacts });
   for (const [name, value] of Object.entries(filmFacts)) assert.deepEqual(film[name], value, name);
-  assert.equal(decodeFilmDetails(titles.film.value).rating, undefined);
-  assert.equal(decodeFilmDetails({ ...titles.film.value, rating: null }).rating, null);
-  assert.equal(decodeFilmDetails({ ...titles.film.value, RATING: 7.8 }).rating, 7.8);
-  assert.throws(() => decodeFilmDetails({ ...titles.film.value, rating: "7.8" }), /not a number/);
+  assert.equal(decodeFilmDetails(titles.filmWithoutFacts.value).rating, undefined);
+  assert.equal(decodeFilmDetails({ ...titles.filmWithoutFacts.value, rating: null }).rating, null);
+  assert.equal(decodeFilmDetails({ ...titles.filmWithoutFacts.value, RATING: 7.8 }).rating, 7.8);
+  assert.throws(() => decodeFilmDetails({ ...titles.filmWithoutFacts.value, rating: "7.8" }), /not a number/);
 
   const episodeFacts = {
     ...filmFacts,
@@ -512,10 +512,10 @@ test("optional enriched facts on a film or episode answer are kept as sent, or s
     studio: "Studio Two",
     still: "/api/stream/v1/pictures/9a1c2e4f-6b7d-4c88-9d3e-2f4a6b8c0d12/still/AtVrTl4sY_NAkBYy3mjM9dP9bzbVPE5mKYoKaSVyOro",
   };
-  const episode = decodeEpisodeDetails({ ...titles.episode.value, ...episodeFacts });
+  const episode = decodeEpisodeDetails({ ...titles.episodeWithoutFacts.value, ...episodeFacts });
   for (const [name, value] of Object.entries(episodeFacts)) assert.deepEqual(episode[name], value, name);
-  assert.equal(decodeEpisodeDetails(titles.episode.value).still, undefined);
-  assert.throws(() => decodeEpisodeDetails({ ...titles.episode.value, genres: "Drama" }), /not an array/);
+  assert.equal(decodeEpisodeDetails(titles.episodeWithoutFacts.value).still, undefined);
+  assert.throws(() => decodeEpisodeDetails({ ...titles.episodeWithoutFacts.value, genres: "Drama" }), /not an array/);
 });
 
 test("profile and language preference answers decode strictly, and their languages may stay absent", () => {

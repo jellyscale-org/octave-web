@@ -82,11 +82,16 @@ export interface Episode {
 }
 
 export interface EpisodeDetails {
+  cast?: readonly string[] | null;
+  description?: string | null;
+  director?: string | null;
+  genres?: readonly string[] | null;
   id: string;
   kind: string;
   lastNumber: number | null;
   name: string | null;
   number: number | null;
+  rating?: number | null;
   ready: boolean;
   seasonId: string;
   seasonName: string | null;
@@ -94,6 +99,8 @@ export interface EpisodeDetails {
   seasonSpecials: boolean;
   showId: string;
   showName: string;
+  still?: string | null;
+  studio?: string | null;
   versions: readonly Version[];
 }
 
@@ -107,12 +114,18 @@ export interface Film {
 }
 
 export interface FilmDetails {
+  cast?: readonly string[] | null;
+  description?: string | null;
+  director?: string | null;
+  genres?: readonly string[] | null;
   id: string;
   kind: string;
   label: string | null;
   name: string;
   poster: string | null;
+  rating?: number | null;
   ready: boolean;
+  studio?: string | null;
   versions: readonly Version[];
   widePicture: WidePicture | null;
   year: number | null;
@@ -168,6 +181,13 @@ export interface Identity {
   versions: readonly IdentityVersion[];
 }
 
+export interface LanguagePreferences {
+  audioMode: string;
+  preferredAudioLanguage?: string | null;
+  preferredSubtitleLanguage?: string | null;
+  subtitleMode: string;
+}
+
 export interface LetterListLetter {
   from: string;
   letter: string;
@@ -192,10 +212,31 @@ export interface PlayRequest {
   audioTrackId?: string;
   device: DeviceStatement;
   maxBitrate?: number;
+  preferredAudioLanguage?: string;
+  preferredSubtitleLanguage?: string;
   startMs?: number;
   subtitleTrackId?: string;
   titleId: string;
   versionId?: string;
+}
+
+export interface PlayabilityAnswer {
+  versions: readonly PlayableVersion[];
+}
+
+export interface PlayabilityRequest {
+  device: DeviceStatement;
+}
+
+export interface PlayableHere {
+  action?: string;
+  playable: boolean;
+  reason?: string;
+}
+
+export interface PlayableVersion {
+  id: string;
+  playableHere: PlayableHere;
 }
 
 export interface Playback {
@@ -222,6 +263,20 @@ export interface Playback {
 export interface PlaybackReport {
   paused?: boolean;
   positionMs: number;
+}
+
+export interface Profile {
+  current: boolean;
+  id: string;
+  name: string;
+}
+
+export interface ProfileList {
+  profiles: readonly Profile[];
+}
+
+export interface ProfileSelection {
+  profileId: string;
 }
 
 export interface Refusal {
