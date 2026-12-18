@@ -37,6 +37,25 @@
   object-fit: contain;
 }
 
+/* Subtitles take Octave's look: the text tone in a heavier weight, edged dark and with no box. A caption style the
+   viewer has set on their device is applied by the browser over these rules, so theirs shows whole. The edge is a
+   ring of shadows, as browsers allow no outline stroke on a cue; the size stays the browser's. */
+.player__picture::cue {
+  background-color: transparent;
+  color: var(--sys-color-player-text-primary);
+  font-family: var(--sys-type-label-font-family);
+  font-weight: var(--ref-font-weight-semibold);
+  text-shadow:
+    0.06em 0 0 rgba(0, 0, 0, 0.85),
+    -0.06em 0 0 rgba(0, 0, 0, 0.85),
+    0 0.06em 0 rgba(0, 0, 0, 0.85),
+    0 -0.06em 0 rgba(0, 0, 0, 0.85),
+    0.045em 0.045em 0 rgba(0, 0, 0, 0.85),
+    -0.045em 0.045em 0 rgba(0, 0, 0, 0.85),
+    0.045em -0.045em 0 rgba(0, 0, 0, 0.85),
+    -0.045em -0.045em 0 rgba(0, 0, 0, 0.85);
+}
+
 /* While the controls show, subtitles rise above the panel so no line is hidden behind it, and above an open
    Subtitles and audio menu or sheet, so a choice can be seen at once (Popover.tsx sets --menu-lift). */
 .player[data-band="shown"] .player__picture::-webkit-media-text-track-container {
@@ -390,6 +409,7 @@
     background-color: Canvas;
     color: CanvasText;
     forced-color-adjust: none;
+    text-shadow: none;
   }
 
   .player-panel {
