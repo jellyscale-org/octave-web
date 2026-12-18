@@ -8,6 +8,7 @@ import { beforeAsk, forgetPlayerStart, notePlayerTime } from "../data/who.ts";
 import { opened, pressed, startedByItself, startsByItself, tookNextEpisode } from "./autoPlay.ts";
 import type { AudioChoice } from "./audioChoices.ts";
 import { PlayerControls, type PlayerMenu } from "./Controls.tsx";
+import { useTopCues } from "./topCues.ts";
 import { CantPlay } from "./CantPlay.tsx";
 import { Countdown } from "./Countdown.tsx";
 import type { PlayerSource, Tracks } from "./engine.ts";
@@ -226,6 +227,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   // itself waits paused.
   const band = useBand((state.paused && (!starting || pausedStart)) || menu !== undefined || bandHeld || counting || asking);
   usePanelSize(panelBox, container, video);
+  useTopCues(container, video);
 
   // The wait clears the bar from the picture, even with the pointer resting on it. An open menu, or a control the
   // keyboard is on, keeps it, so focus is never lost; any movement or key brings it back, so the viewer can leave.
