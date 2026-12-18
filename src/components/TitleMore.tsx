@@ -103,7 +103,7 @@ export function TitleMore({ name, versions, onPick, openAt }: TitleMoreProps) {
           )}
         </Sheet>
       )}
-      {open && !asSheet && point && <MoreMenu name={name} versions={versions} focusId={focusId} point={point} anchor={() => pointAround(button.current)} onPick={pick} onClose={close} />}
+      {open && !asSheet && point && <MoreMenu name={name} versions={versions} focusId={focusId} point={point} anchor={() => pointAround(button.current)} onPick={pick} onClose={close} onBack={() => setFocusId(undefined)} />}
     </div>
   );
 }
@@ -116,7 +116,7 @@ interface StepsProps {
 }
 
 // The Version row, then the versions it opens, in the same panel. Escape goes back to the row before it closes.
-function MoreMenu({ name, versions, focusId, point, anchor, onPick, onClose }: StepsProps & { name: string; point: MenuPoint; anchor: () => MenuPoint; onClose: () => void }) {
+function MoreMenu({ name, versions, focusId, point, anchor, onPick, onClose, onBack }: StepsProps & { name: string; point: MenuPoint; anchor: () => MenuPoint; onClose: () => void; onBack: () => void }) {
   const menu = useRef<HTMLDivElement>(null);
   const [listing, setListing] = useState(focusId !== undefined);
   const inUse = versionInUse(versions);
@@ -168,8 +168,13 @@ function MoreMenu({ name, versions, focusId, point, anchor, onPick, onClose }: S
     else if (event.key === "End") focusAt(items.length - 1);
     else if (event.key === "Escape") {
       event.preventDefault();
-      if (listing) setListing(false);
-      else onClose();
+      if (!listing) {
+        onClose();
+        return;
+      }
+      // Back at the row, Version opens afresh: the version offered was for the first opening alone.
+      setListing(false);
+      onBack();
     } else if (event.key === "Tab") {
       event.preventDefault();
       onClose();

@@ -95,6 +95,32 @@ test("a film the server can't convert fast enough offers another version, then s
   await expect(chooseAnother(page)).toBeFocused();
 });
 
+test("after Escape returns from the versions to More, Version opens at the version in use, not the one offered", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await refuseAsTooSlow(page);
+  await page.goto(`${fakeServerAddress}#/watch/film-rooms`);
+  await chooseAnother(page).click();
+  const offered = page.getByRole("menuitemradio", { name: "1080p", exact: true });
+  await expect(offered).toBeFocused();
+
+  // Escape goes back to the Version row; opening Version again is a fresh opening, at the version in use.
+  await page.keyboard.press("Escape");
+  const row = page.getByRole("menuitem", { name: /^Version/ });
+  await expect(row).toBeFocused();
+  await page.keyboard.press("Enter");
+  const inUse = page.locator("[role='menuitemradio'][aria-checked='true']");
+  await expect(inUse).toBeFocused();
+  await expect(offered).not.toBeFocused();
+
+  // Closing More and opening it again starts at the Version row, and Version opens at the version in use too.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Version/ }).click();
+  await expect(inUse).toBeFocused();
+});
+
 test("a no-pick Play whose answer names a version tries that version, and the next refusal offers only an untried one", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.context().addCookies([{ name: "fake-report-every", value: "1000", url: fakeServerAddress }]);
