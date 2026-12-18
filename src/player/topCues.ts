@@ -1,26 +1,11 @@
 import { useEffect } from "react";
-import { stylesMoveCaptions } from "./cuesAbove.ts";
+import { placementOf, restore, sitsAtTop, stylesMoveCaptions, type Placement } from "./cuesAbove.ts";
 
 // The page's styles lift subtitles by moving the box they are drawn in (player.css), and that carries a line the
 // subtitle file puts at the top up with it and off the screen. Each line showing at the top is therefore placed from
 // here: its top edge goes where the file asks, counted from the picture's top edge, pushed down by the lift to cancel
 // it, and lower while the top band would cover it. The lift's easing is off while one shows, so the lines at the foot
 // reach their raised place at once and these keep pace with it.
-
-interface Placement {
-  readonly snapToLines: boolean;
-  readonly line: VTTCue["line"];
-  readonly lineAlign: LineAlignSetting;
-}
-
-// A line number counts from the top when it is not negative; without snapping to lines, a line is a share of the
-// picture's height from the top. A line the file leaves to the browser rests at the foot.
-// shortcut: a large positive line number reads as top though it may fall low on the picture; no file seen sets one.
-function sitsAtTop(placement: Placement): boolean {
-  if (placement.line === "auto") return false;
-  if (placement.snapToLines) return placement.line >= 0;
-  return placement.line < 50;
-}
 
 // The height of one line of a cue, which Chrome draws at the viewer's caption size; this is its size by default (a
 // twentieth of the video's shorter side, at the font's normal line spacing), so a line number past 0 is placed by
@@ -39,16 +24,6 @@ function activeCues(video: HTMLVideoElement): VTTCue[] {
     .filter((track) => track.mode === "showing")
     .flatMap((track) => [...(track.activeCues ?? [])])
     .filter((cue) => cue instanceof VTTCue);
-}
-
-function placementOf(cue: VTTCue): Placement {
-  return { snapToLines: cue.snapToLines, line: cue.line, lineAlign: cue.lineAlign };
-}
-
-function restore(cue: VTTCue, placement: Placement) {
-  cue.snapToLines = placement.snapToLines;
-  cue.line = placement.line;
-  cue.lineAlign = placement.lineAlign;
 }
 
 interface Top {
