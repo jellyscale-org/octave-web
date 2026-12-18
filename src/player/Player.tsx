@@ -106,6 +106,7 @@ function usePanelSize(panel: HTMLElement | null, container: HTMLElement | null, 
     const measure = () => {
       container.style.setProperty("--panel-block-size", `${panel.offsetHeight}px`);
       container.style.setProperty("--top-block-size", `${top.offsetHeight}px`);
+      container.style.setProperty("--top-band-end", `${parseFloat(getComputedStyle(top).marginBlockStart) + top.offsetHeight}px`);
       const margin = pictureMargin(container, video);
       container.style.setProperty("--picture-margin", `${margin}px`);
       container.style.setProperty("--subtitle-foot", `${subtitleFoot({ width: container.clientWidth, height: container.clientHeight }, { width: video.videoWidth, height: video.videoHeight })}px`);
