@@ -63,22 +63,36 @@ function apart(one: { x: number; y: number; width: number; height: number }, oth
   return one.x >= other.x + other.width || one.x + one.width <= other.x || one.y >= other.y + other.height || one.y + one.height <= other.y;
 }
 
-// Where the browser draws the caption on the page: the box of the cue inside the video's own shadow tree, which
-// only Chrome's DevTools protocol can reach.
-async function captionBox(page: Page): Promise<{ top: number; bottom: number } | undefined> {
+// Where the browser draws each caption on the page, top down: the boxes of the cues inside the video's own shadow
+// tree, which only Chrome's DevTools protocol can reach.
+async function captionBoxes(page: Page): Promise<{ top: number; bottom: number }[]> {
   const session = await page.context().newCDPSession(page);
   const { root } = await session.send("DOM.getDocument", { depth: -1, pierce: true });
   type Node = { backendNodeId: number; attributes?: string[]; children?: Node[]; shadowRoots?: Node[] };
-  const find = (node: Node): Node | undefined => {
+  const find = (node: Node): Node[] => {
     const attributes = node.attributes ?? [];
-    if (attributes[attributes.indexOf("pseudo") + 1] === "cue" && attributes.includes("pseudo")) return node;
-    return [...(node.children ?? []), ...(node.shadowRoots ?? [])].map(find).find(Boolean);
+    const own = attributes[attributes.indexOf("pseudo") + 1] === "cue" && attributes.includes("pseudo") ? [node] : [];
+    return [...own, ...[...(node.children ?? []), ...(node.shadowRoots ?? [])].flatMap(find)];
   };
-  const cue = find(root as Node);
-  if (!cue) return undefined;
-  const { model } = await session.send("DOM.getBoxModel", { backendNodeId: cue.backendNodeId });
-  const ys = model.border.filter((_value: number, index: number) => index % 2 === 1);
-  return { top: Math.min(...ys), bottom: Math.max(...ys) };
+  const boxes = [];
+  for (const cue of find(root as Node)) {
+    const { model } = await session.send("DOM.getBoxModel", { backendNodeId: cue.backendNodeId });
+    const ys = model.border.filter((_value: number, index: number) => index % 2 === 1);
+    boxes.push({ top: Math.min(...ys), bottom: Math.max(...ys) });
+  }
+  return boxes.sort((one, other) => one.top - other.top);
+}
+
+async function captionBox(page: Page): Promise<{ top: number; bottom: number } | undefined> {
+  return (await captionBoxes(page))[0];
+}
+
+// Where the picture starts below the top of the window: the black above it when it is narrower than the window is tall.
+async function pictureTop(page: Page): Promise<number> {
+  return video(page).evaluate((element: HTMLVideoElement) => {
+    const shown = Math.min(element.clientHeight, (element.clientWidth * element.videoHeight) / element.videoWidth);
+    return (element.clientHeight - shown) / 2;
+  });
 }
 
 // Turned between tall and short with Subtitles and audio open, the menu moves with the bar and keeps the keyboard.
@@ -196,7 +210,7 @@ const atTheTop = [
   { place: "10% down", snapToLines: false, line: 10 },
 ];
 for (const { place, snapToLines, line } of atTheTop) {
-  for (const size of [sideways, { width: 1280, height: 720 }]) {
+  for (const size of [sideways, { width: 1280, height: 720 }, { width: 390, height: 844 }]) {
     test(`at ${size.width}×${size.height} a caption the file puts ${place} shows on the screen with the bar hidden and shown`, async ({ page, browserName }) => {
       test.skip(browserName !== "chromium", "Only Chrome's DevTools protocol reaches the caption's drawn box");
       await page.setViewportSize(size);
@@ -217,17 +231,73 @@ for (const { place, snapToLines, line } of atTheTop) {
       await page.keyboard.press("Escape");
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await expect(page.locator(".player")).toHaveAttribute("data-band", "hidden", { timeout: 15_000 });
-      await expect.poll(async () => (await captionBox(page))?.top ?? Number.NEGATIVE_INFINITY).toBeGreaterThanOrEqual(0);
+      const picture = await pictureTop(page);
+      await expect.poll(async () => (await captionBox(page))?.top ?? Number.NEGATIVE_INFINITY).toBeGreaterThanOrEqual(picture - 1);
       expect((await captionBox(page))?.bottom).toBeLessThan(size.height / 2);
 
       await page.mouse.move(size.width / 2, size.height / 2);
       await expect(page.locator(".player")).toHaveAttribute("data-band", "shown");
       const band = await box(topBand(page));
-      await expect.poll(async () => (await captionBox(page))?.top ?? Number.NEGATIVE_INFINITY).toBeGreaterThanOrEqual(band.y + band.height);
+      await expect.poll(async () => (await captionBox(page))?.top ?? Number.NEGATIVE_INFINITY).toBeGreaterThanOrEqual(Math.max(picture - 1, band.y + band.height));
       expect((await captionBox(page))?.bottom).toBeLessThan(size.height / 2);
     });
   }
 }
+
+// Lines are put wherever the file asks and showing together: each is drawn from the highest down however the file
+// lists them, none is hidden behind the top band, and a line at the foot never pushes one up behind it.
+async function putCues(page: Page, cues: { text: string; line?: number }[]) {
+  await video(page).evaluate((element: HTMLVideoElement, wanted: { text: string; line?: number }[]) => {
+    const showing = [...element.textTracks].find((track) => track.mode === "showing");
+    [...(showing?.cues ?? [])].forEach((cue, index) => {
+      if (!(cue instanceof VTTCue)) return;
+      const want = wanted[index];
+      cue.startTime = want ? 0 : 5000 + index;
+      cue.endTime = want ? 5000 : 5001 + index;
+      cue.snapToLines = true;
+      cue.line = want?.line ?? "auto";
+      if (want) cue.text = want.text;
+    });
+  }, cues);
+}
+
+for (const size of [sideways, { width: 390, height: 844 }]) {
+  test(`at ${size.width}×${size.height} two lines at the top, the lower one listed first, are drawn from the higher down`, async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "Only Chrome's DevTools protocol reaches the caption's drawn box");
+    await page.setViewportSize(size);
+    await chooseEnglish(page);
+    await putCues(page, [{ text: "Listed first, on line 2", line: 2 }, { text: "Listed second, on line 0", line: 0 }]);
+    await video(page).evaluate((element: HTMLVideoElement) => void element.play());
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await expect(page.locator(".player")).toHaveAttribute("data-band", "hidden", { timeout: 15_000 });
+    const picture = await pictureTop(page);
+    await expect.poll(async () => (await captionBoxes(page)).length).toBe(2);
+    const [higher, lower] = await captionBoxes(page);
+    if (!higher || !lower) throw new Error("Two captions were not drawn");
+    expect(higher.top).toBeGreaterThanOrEqual(picture - 1);
+    expect(higher.top).toBeLessThan(picture + 4);
+    expect(lower.top).toBeGreaterThanOrEqual(higher.bottom - 1);
+  });
+}
+
+// With Subtitles and audio open on a short screen, the lines at the top and at the foot cannot all fit between the
+// top band and the menu; the menu covers the foot lines and the lines at the top stay clear of the band.
+test.describe("on a touch screen with the menu open", () => {
+  test.use({ hasTouch: true });
+
+  for (const size of [sideways, { width: 667, height: 375 }]) {
+    test(`at ${size.width}×${size.height} lines at the top and the foot together leave the top lines clear of the band`, async ({ page, browserName }) => {
+      test.skip(browserName !== "chromium", "Only Chrome's DevTools protocol reaches the caption's drawn box");
+      await page.setViewportSize(size);
+      await chooseEnglish(page);
+      await putCues(page, [{ text: "At the foot\nin two lines" }, { text: "At the top\nin three\nlines", line: 0 }]);
+      await expect.poll(async () => (await captionBoxes(page)).length).toBe(2);
+      const band = await box(topBand(page));
+      await expect.poll(async () => (await captionBoxes(page))[0]?.top ?? Number.NEGATIVE_INFINITY).toBeGreaterThanOrEqual(band.y + band.height);
+    });
+  }
+});
 
 // On a phone held sideways, touch rows leave the menu at its headings and two rows; the caption still rises above
 // it, into the top band's fading scrim if need be, and never reaches the band's words or Back.

@@ -73,7 +73,9 @@ function useClearOfTitle(panel: RefObject<HTMLElement | null>, active: boolean):
 
 // The line the captions stay above: the menu's top. Where the short menu took the caption's room to keep its
 // headings and two rows (tracks.css), the captions still rise above it if they fit between it and the top band,
-// in the band's fading scrim if need be; where they don't, they stay above the menu's foot and it covers them.
+// in the band's fading scrim if need be; where lines at the top show, only if those and the foot lines all fit below
+// the band; where they don't, they stay above the menu's foot and it covers them, so a line at the top is never
+// pushed behind the band.
 function captionLine(menu: HTMLElement, player: HTMLElement): number {
   const box = menu.getBoundingClientRect();
   const band = player.querySelector(".player-top--short");
@@ -84,6 +86,9 @@ function captionLine(menu: HTMLElement, player: HTMLElement): number {
   if (!Number.isFinite(room)) return box.top;
   // The caption's room less the scrim's fade below the band, which the caption may sit in.
   const least = room - parseFloat(style.getPropertyValue("--sys-space-l"));
+  // Where lines at the top show, the room those and the lines at the foot need above the menu is known (topCues.ts).
+  const needed = parseFloat(style.getPropertyValue("--top-cues-room"));
+  if (Number.isFinite(needed)) return box.top >= needed - 1 ? box.top : box.bottom;
   const fits = box.top - band.getBoundingClientRect().bottom >= least - 1;
   return fits ? box.top : box.bottom;
 }
@@ -104,8 +109,10 @@ function useCaptionsAbove(panel: RefObject<HTMLElement | null>, active: boolean,
     const observer = new ResizeObserver(place);
     observer.observe(menu);
     observer.observe(player);
+    player.addEventListener("topcuesroom", place);
     return () => {
       observer.disconnect();
+      player.removeEventListener("topcuesroom", place);
       player.style.removeProperty("--menu-lift");
     };
   }, [panel, active, raise]);

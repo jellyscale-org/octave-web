@@ -64,7 +64,8 @@
    (Popover.tsx sets --menu-lift). The lift moves the whole cue container, which would carry a line the file puts at
    the top off the screen: while one shows (topCues.ts notes it with data-cues-at-top and places it), the lift is
    instant, and the line is placed to keep pace and to sit clear of the top band, which --top-drop measures and
-   eases. Both are registered lengths so script can read them in pixels. The cue container stacks above the foot
+   eases, down to its target, which --top-drop-target keeps. All three are registered lengths so script can read them
+   in pixels. The cue container stacks above the foot
    scrim and under every control, so the scrim never dims a line (the controls take z-index 2). */
 @property --foot-lift {
   syntax: "<length>";
@@ -78,15 +79,24 @@
   initial-value: 0px;
 }
 
+@property --top-drop-target {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 .player {
   --foot-lift: var(--subtitle-foot, 0px);
   --top-drop: 0px;
+  /* Where the top band ends (Player.tsx measures it, its margin included) and 8 px more, less what the picture's own
+     margin already clears. */
+  --top-drop-target: max(0px, var(--top-band-end, 0px) + var(--sys-space-s) - var(--picture-margin, 0px));
   transition: --top-drop var(--sys-motion-duration-exit) var(--sys-motion-easing-exit);
 }
 
 .player[data-band="shown"] {
   --foot-lift: max(var(--subtitle-foot, 0px), var(--panel-block-size, 0px), var(--menu-lift, 0px) + var(--sys-space-s));
-  --top-drop: max(0px, var(--top-inset) + var(--top-block-size, 0px) + var(--sys-space-s) - var(--picture-margin, 0px));
+  --top-drop: var(--top-drop-target);
   transition-duration: var(--sys-motion-duration-enter);
   transition-timing-function: var(--sys-motion-easing-enter);
 }
