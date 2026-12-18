@@ -61,16 +61,12 @@
 /* Subtitles rest with the foot of the last line 8% of the picture's height above the picture's foot (Player.tsx
    sets --subtitle-foot), whatever look they wear. While the controls show, they rise above the panel so no line is
    hidden behind it, and above an open Subtitles and audio menu or sheet, so a choice can be seen at once
-   (Popover.tsx sets --menu-lift). The container is stacked above the controls, so the bar's scrim, which fades
-   up behind its words, never dims a line. The controls are one layer, so an open menu or sheet and the next
-   episode's offer, which cover lines on a short screen, put it back under them. */
+   (Popover.tsx sets --menu-lift). The cue container stacks above the foot scrim and under every control, so the
+   scrim never dims a line (the controls take z-index 2). */
 .player__picture::-webkit-media-text-track-container {
+  z-index: 1;
   transform: translateY(calc(var(--subtitle-foot, 0px) * -1));
   transition: transform var(--sys-motion-duration-exit) var(--sys-motion-easing-exit);
-}
-
-.player:not(:has(.player-menu, .player-next)) .player__picture::-webkit-media-text-track-container {
-  z-index: 2;
 }
 
 .player[data-band="shown"] .player__picture::-webkit-media-text-track-container {
@@ -84,7 +80,6 @@
 .player__controls {
   position: absolute;
   inset: 0;
-  z-index: 1;
   opacity: 1;
   pointer-events: none;
   transition:
@@ -107,6 +102,8 @@
 /* ---------- Back, alone at the window's top left, on the title's ground ---------- */
 
 .player-top {
+  position: relative;
+  z-index: 2;
   margin-block-start: var(--top-inset);
   margin-inline-start: var(--side-start);
 }
@@ -274,9 +271,29 @@
 
 /* ---------- The bar at the foot, on a scrim of the title's ground ---------- */
 
+/* The scrim is its own layer under the cue container, so lifted subtitles stay clear of it; every control is above
+   them. Sized by the panel's measured height (Player.tsx sets --panel-block-size), it follows the drawn controls:
+   solid at the ground's full strength behind every word, icon and the timeline however tall the bar wraps, and
+   fading only above them, clear where nothing is drawn. At 96% of a ground no lighter than the raised tone, the
+   primary text keeps 4.5:1 and the rest 3:1 over a white frame. */
+.player-foot-scrim {
+  position: absolute;
+  z-index: 0;
+  inset-block-end: 0;
+  inset-inline: 0;
+  block-size: calc(var(--panel-block-size, 0px) + 180px);
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--player-ground) 96%, transparent) 0%,
+    color-mix(in srgb, var(--player-ground) 96%, transparent) 64%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
 .player-panel {
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   inset-block-end: 0;
   inset-inline: 0;
   padding-block-end: var(--foot);
@@ -285,28 +302,9 @@
   isolation: isolate;
 }
 
-/* The scrim follows the drawn controls: solid at the ground's full strength behind every word, icon and the
-   timeline however tall the bar wraps, and fading only above them, clear where nothing is drawn. At 96% of a
-   ground no lighter than the raised tone, the primary text keeps 4.5:1 and the rest 3:1 over a white frame. */
-.player-panel::before {
-  position: absolute;
-  z-index: -1;
-  inset-block-end: 0;
-  inset-inline: 0;
-  block-size: calc(100% + 180px);
-  background: linear-gradient(
-    to top,
-    color-mix(in srgb, var(--player-ground) 96%, transparent) 0%,
-    color-mix(in srgb, var(--player-ground) 96%, transparent) 64%,
-    transparent 100%
-  );
-  content: "";
-  pointer-events: none;
-}
-
 /* With more contrast asked for, every scrim is the ground at 94%. */
 @media (prefers-contrast: more) {
-  .player-panel::before {
+  .player-foot-scrim {
     background: linear-gradient(
       to top,
       color-mix(in srgb, var(--player-ground) 94%, transparent) 0%,

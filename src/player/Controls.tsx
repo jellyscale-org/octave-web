@@ -120,6 +120,7 @@ export function PlayerControls(props: ControlsProps) {
   const offersNext = layout !== "upright" || sevenFit;
   const topClass = { bar: "player-top", short: "player-top player-top--short", upright: "player-top player-top--short player-top--upright" }[layout];
   const panelClass = { bar: "player-panel", short: "player-panel player-panel--short", upright: "player-panel player-panel--short player-panel--upright" }[layout];
+  const scrimClass = { bar: "player-foot-scrim", short: "player-foot-scrim player-foot-scrim--short", upright: "player-foot-scrim player-foot-scrim--short player-foot-scrim--upright" }[layout];
   const close = () => onMenu(undefined);
   const ends = useEndsAt(state.duration, state.time);
   const menuButton = (name: PlayerMenu, icon: string, label: string, keyed?: { tip: string; description: string }) => (
@@ -151,6 +152,7 @@ export function PlayerControls(props: ControlsProps) {
 
   return (
     <>
+      <div className={scrimClass} />
       <div className={topClass}>
         <IconLink icon="back" label={arrowName(props.back)} to={props.back.to} />
         {short && names}
