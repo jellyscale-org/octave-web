@@ -62,11 +62,15 @@
    sets --subtitle-foot), whatever look they wear. While the controls show, they rise above the panel so no line is
    hidden behind it, and above an open Subtitles and audio menu or sheet, so a choice can be seen at once
    (Popover.tsx sets --menu-lift). The container is stacked above the controls, so the bar's scrim, which fades
-   up behind its words, never dims a line; it never overlaps a control, since the lift clears the panel and a menu. */
+   up behind its words, never dims a line. The controls are one layer, so an open menu or sheet and the next
+   episode's offer, which cover lines on a short screen, put it back under them. */
 .player__picture::-webkit-media-text-track-container {
-  z-index: 2;
   transform: translateY(calc(var(--subtitle-foot, 0px) * -1));
   transition: transform var(--sys-motion-duration-exit) var(--sys-motion-easing-exit);
+}
+
+.player:not(:has(.player-menu, .player-next)) .player__picture::-webkit-media-text-track-container {
+  z-index: 2;
 }
 
 .player[data-band="shown"] .player__picture::-webkit-media-text-track-container {
