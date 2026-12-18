@@ -40,27 +40,37 @@
 /* Subtitles take Octave's look: the text tone in a heavier weight, edged dark and with no box. A caption style the
    viewer has set on their device is applied by the browser over these rules, property by property: a property the
    viewer left on its default keeps the value here. The edge is a ring of shadows, as browsers allow no outline
-   stroke on a cue; the size stays the browser's. */
+   stroke on a cue; the size stays the browser's. Each shadow is half black: where three overlap along an edge they
+   settle near 85% black, and a stronger one would stack to solid. */
 .player__picture::cue {
   background-color: transparent;
   color: var(--sys-color-player-text-primary);
   font-family: var(--sys-type-label-font-family);
   font-weight: var(--ref-font-weight-semibold);
   text-shadow:
-    0.06em 0 0 rgba(0, 0, 0, 0.85),
-    -0.06em 0 0 rgba(0, 0, 0, 0.85),
-    0 0.06em 0 rgba(0, 0, 0, 0.85),
-    0 -0.06em 0 rgba(0, 0, 0, 0.85),
-    0.045em 0.045em 0 rgba(0, 0, 0, 0.85),
-    -0.045em 0.045em 0 rgba(0, 0, 0, 0.85),
-    0.045em -0.045em 0 rgba(0, 0, 0, 0.85),
-    -0.045em -0.045em 0 rgba(0, 0, 0, 0.85);
+    0.035em 0 0 rgba(0, 0, 0, 0.5),
+    -0.035em 0 0 rgba(0, 0, 0, 0.5),
+    0 0.035em 0 rgba(0, 0, 0, 0.5),
+    0 -0.035em 0 rgba(0, 0, 0, 0.5),
+    0.025em 0.025em 0 rgba(0, 0, 0, 0.5),
+    -0.025em 0.025em 0 rgba(0, 0, 0, 0.5),
+    0.025em -0.025em 0 rgba(0, 0, 0, 0.5),
+    -0.025em -0.025em 0 rgba(0, 0, 0, 0.5);
 }
 
-/* While the controls show, subtitles rise above the panel so no line is hidden behind it, and above an open
-   Subtitles and audio menu or sheet, so a choice can be seen at once (Popover.tsx sets --menu-lift). */
+/* Subtitles rest with the foot of the last line 8% of the picture's height above the picture's foot (Player.tsx
+   sets --subtitle-foot), whatever look they wear. While the controls show, they rise above the panel so no line is
+   hidden behind it, and above an open Subtitles and audio menu or sheet, so a choice can be seen at once
+   (Popover.tsx sets --menu-lift). */
+.player__picture::-webkit-media-text-track-container {
+  transform: translateY(calc(var(--subtitle-foot, 0px) * -1));
+  transition: transform var(--sys-motion-duration-exit) var(--sys-motion-easing-exit);
+}
+
 .player[data-band="shown"] .player__picture::-webkit-media-text-track-container {
-  transform: translateY(calc(max(var(--panel-block-size, 0px), var(--menu-lift, 0px) + var(--sys-space-s)) * -1));
+  transform: translateY(calc(max(var(--subtitle-foot, 0px), var(--panel-block-size, 0px), var(--menu-lift, 0px) + var(--sys-space-s)) * -1));
+  transition-duration: var(--sys-motion-duration-enter);
+  transition-timing-function: var(--sys-motion-easing-enter);
 }
 
 /* ---------- The controls, shown and hidden together ---------- */
