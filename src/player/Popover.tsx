@@ -71,24 +71,23 @@ function useClearOfTitle(panel: RefObject<HTMLElement | null>, active: boolean):
   return raise;
 }
 
-// The line the captions stay above: the menu's top. Where the short menu took the caption's room to keep its
-// headings and two rows (tracks.css), the captions still rise above it if they fit between it and the top band,
-// in the band's fading scrim if need be; where lines at the top show, only if those and the foot lines all fit below
-// the band; where they don't, they stay above the menu's foot and it covers them, so a line at the top is never
-// pushed behind the band.
+// The line the captions stay above: the menu's top. Where lines at the top show, only if those and the foot lines all
+// fit between the top and the menu (topCues.ts); where they don't, the captions stay above the menu's foot and it
+// covers them, so a line at the top is never pushed behind the band or off the screen. Otherwise, where the short
+// menu took the caption's room to keep its headings and two rows (tracks.css), they still rise above it if they fit
+// between it and the top band, in the band's fading scrim if need be, and where they don't, the menu covers them.
 function captionLine(menu: HTMLElement, player: HTMLElement): number {
   const box = menu.getBoundingClientRect();
+  // Read in pixels where the browser registers it; unread, the captions stay above the menu as before.
+  const style = getComputedStyle(player);
+  const needed = parseFloat(style.getPropertyValue("--top-cues-room"));
+  if (Number.isFinite(needed)) return box.top >= needed - 1 ? box.top : box.bottom;
   const band = player.querySelector(".player-top--short");
   if (!band) return box.top;
-  // Read in pixels where the browser registers it (short.css); unread, the captions stay above the menu as before.
-  const style = getComputedStyle(player);
   const room = parseFloat(style.getPropertyValue("--caption-room"));
   if (!Number.isFinite(room)) return box.top;
   // The caption's room less the scrim's fade below the band, which the caption may sit in.
   const least = room - parseFloat(style.getPropertyValue("--sys-space-l"));
-  // Where lines at the top show, the room those and the lines at the foot need above the menu is known (topCues.ts).
-  const needed = parseFloat(style.getPropertyValue("--top-cues-room"));
-  if (Number.isFinite(needed)) return box.top >= needed - 1 ? box.top : box.bottom;
   const fits = box.top - band.getBoundingClientRect().bottom >= least - 1;
   return fits ? box.top : box.bottom;
 }

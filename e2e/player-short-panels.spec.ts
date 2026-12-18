@@ -299,6 +299,19 @@ test.describe("on a touch screen with the menu open", () => {
   }
 });
 
+// A window 500 px tall is the first with the bar layout, and the same holds there: the top lines stay on the screen.
+for (const size of [{ width: 600, height: 500 }, { width: 844, height: 500 }]) {
+  test(`at ${size.width}×${size.height} lines at the top and the foot with the menu open leave the top lines on the screen, below the band`, async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "Only Chrome's DevTools protocol reaches the caption's drawn box");
+    await page.setViewportSize(size);
+    await chooseEnglish(page);
+    await putCues(page, [{ text: "At the foot\nin two lines" }, { text: "At the top\nin three\nlines", line: 0 }]);
+    await expect.poll(async () => (await captionBoxes(page)).length).toBe(2);
+    const band = await box(topBand(page));
+    await expect.poll(async () => (await captionBoxes(page))[0]?.top ?? Number.NEGATIVE_INFINITY).toBeGreaterThanOrEqual(band.y + band.height);
+  });
+}
+
 // On a phone held sideways, touch rows leave the menu at its headings and two rows; the caption still rises above
 // it, into the top band's fading scrim if need be, and never reaches the band's words or Back.
 test.describe("on a touch screen", () => {
