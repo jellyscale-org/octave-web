@@ -11,6 +11,7 @@
   --loader-glow: drop-shadow(0 0 7px color-mix(in srgb, var(--loader-rose) 40%, transparent))
     drop-shadow(0 0 7px color-mix(in srgb, var(--loader-magenta) 30%, transparent));
   position: absolute;
+  z-index: 2;
   inset: 0;
   display: grid;
   place-items: center;

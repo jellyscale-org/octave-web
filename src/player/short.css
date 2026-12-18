@@ -16,7 +16,7 @@
 }
 
 .player-top--short,
-.player-panel--short {
+.player-foot-scrim--short {
   --short-scrim: color-mix(in srgb, var(--player-ground) 96%, transparent);
 }
 
@@ -87,8 +87,8 @@
   padding-block-end: max(6px, env(safe-area-max-inset-bottom, env(safe-area-inset-bottom)));
 }
 
-.player-panel--short::before {
-  block-size: calc(100% + var(--sys-space-m));
+.player-foot-scrim--short {
+  block-size: calc(var(--panel-block-size, 0px) + var(--sys-space-m));
   background: linear-gradient(to top, var(--short-scrim) 0%, var(--short-scrim) calc(100% - var(--sys-space-m)), transparent 100%);
 }
 
@@ -147,14 +147,20 @@
   padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
 }
 
-.player-top--upright::before,
-.player-panel--upright::before {
+.player-top--upright::before {
   content: none;
 }
 
-.player[data-top-over-picture] .player-top--upright::before,
-.player[data-foot-over-picture] .player-panel--upright::before {
+.player-foot-scrim--upright {
+  display: none;
+}
+
+.player[data-top-over-picture] .player-top--upright::before {
   content: "";
+}
+
+.player[data-foot-over-picture] .player-foot-scrim--upright {
+  display: block;
 }
 
 .player-panel--upright .timeline__ends {
@@ -222,7 +228,7 @@
 
 @media (prefers-contrast: more) {
   .player-top--short,
-  .player-panel--short {
+  .player-foot-scrim--short {
     --short-scrim: color-mix(in srgb, var(--player-ground) 94%, transparent);
   }
 
