@@ -538,8 +538,22 @@ test("a Play refused at the account's stream limit says so with the server's add
   const host = new URL(fakeServerAddress).host;
   // The approved copy, written out so a change to the app's wording fails here unless the expectation changes too.
   const cause = `Your account is already playing on as many screens as ${host} allows. Paused ones count too, until they’re stopped or left for a while.`;
+  // Leave the viewer a place in the film first, so the refused Play and its retry can be shown to start there.
+  const bodies = playBodies(page);
+  await openSignedIn(page, `${fakeServerAddress}#/title/${quietCoast}`);
+  await page.locator("[data-focus-key='title/primary']").click();
+  await startPlaying(page);
+  await showTheBand(page);
+  const pausedReport = page.waitForRequest((request) => isReport(request, true));
+  await page.getByRole("button", { name: words["action.pause"](), exact: true }).click();
+  const placeInFilm = ((await pausedReport).postDataJSON() as { positionMs: number }).positionMs;
+  expect(placeInFilm).toBeGreaterThan(0);
+  const ended = page.waitForRequest((request) => request.method() === "DELETE" && path(request).startsWith("/api/v1/playbacks/"));
+  await page.goBack();
+  await ended;
+
   await cookie(page, "fake-play", "account-stream-limit");
-  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await page.locator("[data-focus-key='title/primary']").click();
   const alert = page.getByRole("alert");
   await expect(page.getByRole("heading", { level: 1, name: words["reason.server.account-stream-limit.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" }) })).toBeVisible();
   await expect(alert).toContainText(cause);
@@ -551,22 +565,45 @@ test("a Play refused at the account's stream limit says so with the server's add
   await expect(tryAgain).toHaveClass(primary);
   await expect(back).toHaveClass(secondary);
 
-  // Try again asks again; the same refusal puts focus back on Try again.
+  // The refused Play is the film asked for again, with no start of its own: the server starts it at the viewer's place.
+  expect(bodies).toHaveLength(2);
+  expect(bodies[1]?.titleId).toBe(quietCoast);
+  expect(bodies[1]?.startMs).toBeUndefined();
+
+  // Try again asks again from that same place; the same refusal puts focus back on Try again.
   const asked = page.waitForRequest(isPlay);
   await page.keyboard.press("Enter");
   await asked;
   await expect(page.getByRole("heading", { level: 1, name: words["reason.server.account-stream-limit.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" }) })).toBeVisible();
   await expect(tryAgain).toBeFocused();
+  expect(bodies).toHaveLength(3);
+  expect(bodies[2]).toEqual(bodies[1]);
 
-  // Back returns to the title.
-  await back.click();
-  await expect(page).toHaveURL(new RegExp(`#/title/${quietCoast}$`));
+  // Once the limit clears, that same Try again starts the film at the viewer's place.
+  await cookie(page, "fake-play", "");
+  const playing = page.waitForResponse((response) => isPlay(response.request()));
+  await tryAgain.click();
+  const answer = await playing;
+  expect(((await answer.json()) as { startMs: number }).startMs).toBeGreaterThanOrEqual(placeInFilm - 1_000);
+  await startPlaying(page);
+  await expect.poll(() => currentTime(page)).toBeGreaterThanOrEqual((placeInFilm - 1_000) / 1_000);
+  const leftBehind = page.waitForRequest((request) => request.method() === "DELETE" && path(request).startsWith("/api/v1/playbacks/"));
+  await page.goBack();
+  await leftBehind;
+  await cookie(page, "fake-play", "account-stream-limit");
 
   // An episode is named under its show and place, and leads back to the show.
   await openSignedIn(page, `${fakeServerAddress}#/watch/harbour-1-2`);
   const place = words["format.factPair"]({ first: untrusted("The Harbour") ?? "", rest: words["format.seasonEpisode"]({ season: 1, episode: 2 }) });
   await expect(alert).toContainText(place);
-  await expect(page.getByRole("heading", { level: 1, name: words["reason.server.account-stream-limit.title"]({ kind: "episode", titleNamed: "yes", title: untrusted("Low Tide") ?? "" }) })).toBeVisible();
+  const episodeHeading = page.getByRole("heading", { level: 1, name: words["reason.server.account-stream-limit.title"]({ kind: "episode", titleNamed: "yes", title: untrusted("Low Tide") ?? "" }) });
+  await expect(episodeHeading).toBeVisible();
+  // The show and place line sits above the heading.
+  const contextLine = alert.locator(".sign-in__context");
+  await expect(contextLine).toHaveText(place);
+  const contextBox = await contextLine.boundingBox();
+  const headingBox = await episodeHeading.boundingBox();
+  expect((contextBox?.y ?? Infinity) + (contextBox?.height ?? Infinity)).toBeLessThanOrEqual(headingBox?.y ?? -Infinity);
   await expect(alert).toContainText(cause);
   await expect(page.getByRole("link", { name: showBack })).toBeVisible();
 });
