@@ -90,6 +90,11 @@ the measurements above.
    change the whole stack sat on the video's foot. Rare in subtitle files; recorded as a shortcut in the code.
 4. **Lines a file puts at the top** are left where the file puts them in Firefox; Chrome keeps them clear of the top
    band (`topCues.ts`). Not measured.
+5. **Picture in Picture.** Firefox draws cues itself in that window and reads `line` only to sort cues shown together
+   (`getOrderedWebVTTCues` in `PictureInPictureChild.sys.mjs`, Firefox 159.0 `omni.ja`); it does not place by `line` or
+   `snapToLines`, so the held line cannot land mid-picture there. Octave sets every held cue to the same line, so cues
+   shown together keep file order instead of the reversed order used for `auto`; whether that reads differently is
+   **unverified** (headless Firefox has no Picture in Picture window).
 
 ## Viewer caption style
 
@@ -103,9 +108,14 @@ always gives Octave's outline in Firefox desktop.
 
 - Placement at 1280x720, 844x390, 390x844, bar shown and hidden (above).
 - Next cue: 12 s of playback across cue boundaries, bar hidden, recorded and scanned frame by frame
-  (`probe/flash.mjs`): no frame shows a cue at the default foot. The film's cues all arrive at once; cues arriving late
-  from a converted stream were not shown to be placed before their first frame (the converted-stream run was
-  inconclusive because the bar returned).
+  (`probe/flash.mjs`): no frame shows a cue at the default foot. The scan flagged frames 2 and 3 in the default-foot
+  rows; both are from before the page loaded (frame 2 a blank page, frame 3 Firefox's "Looking up ..." status bar,
+  `overlap/loading-status-frame.png`), not a cue.
+- Cues added after captions are on (`probe/late.mjs`, converted-stream fixture, no forced bar state): the track appeared
+  only after the caption key was pressed (0 tracks, then 1 track of 15 cues), then one seek. A per-frame loop in the
+  page counted 511 frames with an active cue on the showing track and none with `snapToLines` still true.
+  Limit: this fixture serves the whole subtitle file at once, so cues arriving piecemeal from a real segmented stream
+  are not covered, and the loop reads cue state, not painted pixels.
 - Existing and new Firefox specs: the five new tests pass; Chrome and Firefox runs of `player.spec.ts`,
   `player-short-panels.spec.ts` and the two subtitle server specs, filtered to caption, subtitle, menu and sheet
   tests: 122 passed, 22 skipped, 0 failed.
