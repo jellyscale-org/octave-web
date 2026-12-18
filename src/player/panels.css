@@ -23,8 +23,8 @@
 /* Above the panel at its right, on the title's raised tone, the same sheet as a menu. */
 .player-next {
   position: absolute;
-  /* Below a sheet: the offer waits behind an open menu, so Close keeps its presses. */
-  z-index: 2;
+  /* Under the panel, which holds the menus and the catcher behind them: the offer waits behind an open menu. */
+  z-index: 1;
   inset-block-end: calc(var(--panel-block-size, 0px) + var(--sys-space-s));
   inset-inline-end: var(--side-end);
   display: grid;

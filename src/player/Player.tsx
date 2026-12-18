@@ -22,6 +22,7 @@ import { useBand } from "./useBand.ts";
 import { useControls, type Controls } from "./useControls.ts";
 import { countdownLeft, opensBeforeEndSeconds } from "./useCountdown.ts";
 import { useEngine, type ErrorTaker } from "./useEngine.ts";
+import { useHoldForMenu } from "./useHoldForMenu.ts";
 import { useMediaSession } from "./useMediaSession.ts";
 import { watchFirstFrame } from "./playMarks.ts";
 import { useVideoState } from "./useVideoState.ts";
@@ -225,6 +226,8 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   const atCredits = next !== undefined && state.duration > 0 && state.time >= state.duration - opensBeforeEndSeconds;
   const counting = atCredits && !countdownStopped && !asking;
   const left = counting ? countdownLeft(state.time, state.duration) : undefined;
+  // An open menu sits above the offer and the offer waits: the picture holds, so the count and the end hold with it.
+  useHoldForMenu(video, counting && menu !== undefined);
   // The bar stays hidden as the film starts: paused only while it waits to open doesn't hold it, unless the start
   // itself waits paused.
   const band = useBand((state.paused && (!starting || pausedStart)) || menu !== undefined || bandHeld || counting || asking);
