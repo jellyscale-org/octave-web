@@ -161,6 +161,26 @@ test("a viewer who paused keeps the pause when the menu closes", async ({ page }
   expect(await isPaused(page)).toBe(true);
 });
 
+const closings = [
+  { route: "a click outside the menu", size: { width: 1280, height: 720 }, close: (page: Page) => page.mouse.click(300, 200) },
+  { route: "the sheet's Close", size: { width: 390, height: 844 }, close: (page: Page) => page.getByRole("button", { name: words["action.close"]() }).click() },
+];
+
+for (const { route, size, close } of closings) {
+  test(`the picture goes on when the menu is closed by ${route}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await playNearTheEnd(page, 12);
+    await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
+    const menu = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
+    await expect(menu).toBeVisible();
+    await expect.poll(() => isPaused(page)).toBe(true);
+
+    await close(page);
+    await expect(menu).toBeHidden();
+    await expect.poll(() => isPaused(page)).toBe(false);
+  });
+}
+
 test.describe("on a touch screen", () => {
   test.use({ hasTouch: true, viewport: { width: 844, height: 390 } });
 
