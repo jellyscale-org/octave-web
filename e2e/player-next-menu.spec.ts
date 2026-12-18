@@ -82,10 +82,68 @@ test("with a menu open the countdown holds, the episode waits, and both go on fr
   await expect(menu).toBeHidden();
   await expect(opener).toBeFocused();
   await expect.poll(() => isPaused(page)).toBe(false);
-  expect(await currentTime(page)).toBeGreaterThanOrEqual(held.time);
-  expect(Number(await count(page))).toBeLessThanOrEqual(Number(held.count));
+  // It goes on from where it stopped: a moment on, not back at the start and not already at the end.
+  const resumed = { count: Number(await count(page)), time: await currentTime(page) };
+  expect(resumed.time).toBeGreaterThanOrEqual(held.time);
+  expect(resumed.time).toBeLessThan(held.time + 1.5);
+  expect(resumed.count).toBeLessThanOrEqual(Number(held.count));
+  expect(resumed.count).toBeGreaterThanOrEqual(Number(held.count) - 1);
 
   await expect(page).toHaveURL(nextEpisode, { timeout: 20_000 });
+});
+
+test("nothing the viewer or the page does under the open menu runs the episode on to the next", async ({ page }) => {
+  test.setTimeout(60_000);
+  await playNearTheEnd(page, 6);
+
+  await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
+  const menu = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
+  await expect(menu.locator(":focus")).toHaveCount(1);
+  await expect.poll(() => isPaused(page)).toBe(true);
+  const held = await currentTime(page);
+
+  // The transport's keys with the keyboard in the menu, a pick of another sound, and the page itself playing the picture
+  // (as the system's media controls or a new source would).
+  for (const key of ["k", " ", "l", "ArrowRight"]) await page.keyboard.press(key);
+  await menu.getByRole("menuitemradio", { name: "French" }).last().click();
+  await video(page).evaluate((element: HTMLVideoElement) => element.play().catch(() => undefined));
+
+  await page.waitForTimeout(8000);
+  expect(await isPaused(page)).toBe(true);
+  // A play the page makes may run a frame or two before the hold stops it again; no more.
+  expect(await currentTime(page)).toBeLessThan(held + 0.5);
+  await expect(page).toHaveURL(episode);
+  await expect(menu).toBeVisible();
+});
+
+test("a menu opened before the offer holds the picture once the offer shows, and goes on when it closes", async ({ page }) => {
+  test.setTimeout(60_000);
+  // The offer opens at 20 s left; the menu is opened at 23.
+  await page.goto(episode);
+  await filmOpened(page);
+  await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState), { timeout: appPatienceMs }).toBeGreaterThan(0);
+  if (await isPaused(page)) await page.getByRole("button", { name: words["action.play"](), exact: true }).click();
+  await expect.poll(() => currentTime(page), { timeout: appPatienceMs }).toBeGreaterThan(0.5);
+  await showTheBand(page);
+  const timeline = page.getByRole("slider", { name: words["player.timeline"]() });
+  await timeline.fill(String(Number(await timeline.getAttribute("max")) - 23));
+  await expect(offer(page)).toBeHidden();
+
+  await page.getByRole("button", { name: words["action.howItPlays"]() }).click();
+  const menu = page.getByRole("dialog", { name: words["heading.howItPlays"]() });
+  await expect(menu).toBeVisible();
+
+  // The offer shows behind the menu and the picture stops with it, ten seconds from the end.
+  await expect(offer(page)).toBeVisible({ timeout: 10_000 });
+  await expect.poll(() => isPaused(page)).toBe(true);
+  expect(await uncovered(menu)).toBe(true);
+  await page.waitForTimeout(12_000);
+  await expect(page).toHaveURL(episode);
+  await expect(menu).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect.poll(() => isPaused(page)).toBe(false);
+  await expect(page).toHaveURL(nextEpisode, { timeout: 25_000 });
 });
 
 test("a viewer who paused keeps the pause when the menu closes", async ({ page }) => {
@@ -115,9 +173,13 @@ test.describe("on a touch screen", () => {
     expect(await uncovered(menu)).toBe(true);
     await expect.poll(() => isPaused(page)).toBe(true);
 
-    // The offer lies behind the menu's catcher: a tap on its own top edge, which the menu leaves bare, is a tap outside
-    // the menu and presses nothing of the offer's.
-    await offer(page).tap({ position: { x: 100, y: 4 }, force: true });
+    // The offer lies behind the menu's catcher: a tap on the strip of it that the menu leaves bare is a tap outside the
+    // menu and presses nothing of the offer's.
+    const card = await offer(page).boundingBox();
+    const box = await menu.boundingBox();
+    if (!card || !box) throw new Error("the offer and the menu are both showing");
+    expect(box.y - card.y).toBeGreaterThan(4);
+    await page.touchscreen.tap(card.x + card.width / 2, (card.y + box.y) / 2);
     await expect(menu).toBeHidden();
     await expect(page).toHaveURL(episode);
     await expect.poll(() => isPaused(page)).toBe(false);

@@ -227,7 +227,8 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   const counting = atCredits && !countdownStopped && !asking;
   const left = counting ? countdownLeft(state.time, state.duration) : undefined;
   // An open menu sits above the offer and the offer waits: the picture holds, so the count and the end hold with it.
-  useHoldForMenu(video, counting && menu !== undefined);
+  const holding = counting && menu !== undefined;
+  useHoldForMenu(video, holding);
   // The bar stays hidden as the film starts: paused only while it waits to open doesn't hold it, unless the start
   // itself waits paused.
   const band = useBand((state.paused && (!starting || pausedStart)) || menu !== undefined || bandHeld || counting || asking);
@@ -330,6 +331,8 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
       const action = actionFor(event, singleKeys);
       // Any key shows the bar.
       if (!action) return band.show();
+      // The picture is held under the menu: its transport keys wait, so none of them runs it on to the end.
+      if (holding && (action === "playPause" || action === "back" || action === "forward")) return;
       if (menu !== undefined && action === "shortcuts") return;
       event.preventDefault();
       // A key is a press, even with nothing focused in the page (after the countdown took it there).
@@ -349,7 +352,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [shortcuts, asking, counting, singleKeys, engine, band, controls, menu, container, playNext, chooseSubtitles, tracks]);
+  }, [shortcuts, asking, counting, holding, singleKeys, engine, band, controls, menu, container, playNext, chooseSubtitles, tracks]);
 
   return (
     <div
