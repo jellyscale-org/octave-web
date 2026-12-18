@@ -21,7 +21,7 @@ the differences at the other two sizes are a few control icons (rows 642-651 and
 |---|---|---|
 | 1280x720 (rows 530 to 564) | the whole line near 32 | 224, then 231 on every row to the last |
 | 844x390 (rows 274 to 294) | 161, 231, 231, 223, 197, 172, 146, 120, 94, 67 | 161, 231 on every row, 198 on the last row |
-| 390x844 (rows 492 to 512) | 181 | same as Chrome within 2 |
+| 390x844 (rows 492 to 512) | 181 | 157 on the first row, 231 on the middle rows, 156 on the last, as in Chrome (123, 231, 102) |
 
 The brightest 20 cue pixels alone hid the 844x390 dimming before (they read 236, 232, 225, as in Chrome); the lower half
 of that line was dimmed by the short layout's 16 px fade. So the short layout, the reference, needed the same change;
