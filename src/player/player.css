@@ -38,8 +38,9 @@
 }
 
 /* Subtitles take Octave's look: the text tone in a heavier weight, edged dark and with no box. A caption style the
-   viewer has set on their device is applied by the browser over these rules, so theirs shows whole. The edge is a
-   ring of shadows, as browsers allow no outline stroke on a cue; the size stays the browser's. */
+   viewer has set on their device is applied by the browser over these rules, property by property: a property the
+   viewer left on its default keeps the value here. The edge is a ring of shadows, as browsers allow no outline
+   stroke on a cue; the size stays the browser's. */
 .player__picture::cue {
   background-color: transparent;
   color: var(--sys-color-player-text-primary);
