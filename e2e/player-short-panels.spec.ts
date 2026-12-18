@@ -189,6 +189,28 @@ async function chooseEnglish(page: Page) {
   await video(page).evaluate((element: HTMLVideoElement) => element.pause());
 }
 
+// A caption the subtitle file puts at the top of the picture is lifted with the rest only where it rests at the foot:
+// with the bar hidden it is on the screen, not carried above it.
+for (const size of [sideways, { width: 1280, height: 720 }]) {
+  test(`at ${size.width}×${size.height} a caption the file puts at the top shows on the screen with the bar hidden`, async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "Only Chrome's DevTools protocol reaches the caption's drawn box");
+    await page.setViewportSize(size);
+    await chooseEnglish(page);
+    await video(page).evaluate((element: HTMLVideoElement) => {
+      const showing = [...element.textTracks].find((track) => track.mode === "showing");
+      for (const cue of showing?.cues ?? []) {
+        if (cue instanceof VTTCue) cue.line = 0;
+      }
+      void element.play();
+    });
+    // Subtitles and audio closes, and the bar hides on its own once the picture plays and nothing in it has focus.
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await expect(page.locator(".player")).toHaveAttribute("data-band", "hidden", { timeout: 15_000 });
+    await expect.poll(async () => (await captionBox(page))?.top ?? Number.NEGATIVE_INFINITY).toBeGreaterThanOrEqual(0);
+  });
+}
+
 // On a phone held sideways, touch rows leave the menu at its headings and two rows; the caption still rises above
 // it, into the top band's fading scrim if need be, and never reaches the band's words or Back.
 test.describe("on a touch screen", () => {
