@@ -61,23 +61,49 @@
 /* Subtitles rest with the foot of the last line 8% of the picture's height above the picture's foot (Player.tsx
    sets --subtitle-foot), whatever look they wear. While the controls show, they rise above the panel so no line is
    hidden behind it, and above an open Subtitles and audio menu or sheet, so a choice can be seen at once
-   (Popover.tsx sets --menu-lift). The lift moves the whole container, so it is dropped while a line the file puts
-   at the top shows (topCues.ts notes it), which would leave the screen with the box. The cue container stacks above
-   the foot scrim and under every control, so the scrim never dims a line (the controls take z-index 2). */
+   (Popover.tsx sets --menu-lift). The lift moves the whole cue container, which would carry a line the file puts at
+   the top off the screen: while one shows (topCues.ts notes it with data-cues-at-top and places it), the lift is
+   instant, and the line is placed to keep pace and to sit clear of the top band, which --top-drop measures and
+   eases. Both are registered lengths so script can read them in pixels. The cue container stacks above the foot
+   scrim and under every control, so the scrim never dims a line (the controls take z-index 2). */
+@property --foot-lift {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --top-drop {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+.player {
+  --foot-lift: var(--subtitle-foot, 0px);
+  --top-drop: 0px;
+  transition: --top-drop var(--sys-motion-duration-exit) var(--sys-motion-easing-exit);
+}
+
+.player[data-band="shown"] {
+  --foot-lift: max(var(--subtitle-foot, 0px), var(--panel-block-size, 0px), var(--menu-lift, 0px) + var(--sys-space-s));
+  --top-drop: max(0px, var(--top-inset) + var(--top-block-size, 0px) + var(--sys-space-s) - var(--picture-margin, 0px));
+  transition-duration: var(--sys-motion-duration-enter);
+  transition-timing-function: var(--sys-motion-easing-enter);
+}
+
 .player__picture::-webkit-media-text-track-container {
   z-index: 1;
-  transform: translateY(calc(var(--subtitle-foot, 0px) * -1));
+  transform: translateY(calc(var(--foot-lift) * -1));
   transition: transform var(--sys-motion-duration-exit) var(--sys-motion-easing-exit);
 }
 
 .player[data-band="shown"] .player__picture::-webkit-media-text-track-container {
-  transform: translateY(calc(max(var(--subtitle-foot, 0px), var(--panel-block-size, 0px), var(--menu-lift, 0px) + var(--sys-space-s)) * -1));
   transition-duration: var(--sys-motion-duration-enter);
   transition-timing-function: var(--sys-motion-easing-enter);
 }
 
 .player[data-cues-at-top] .player__picture::-webkit-media-text-track-container {
-  transform: none;
+  transition: none;
 }
 
 /* ---------- The controls, shown and hidden together ---------- */

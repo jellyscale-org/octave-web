@@ -190,7 +190,7 @@ async function chooseEnglish(page: Page) {
 }
 
 // A caption the subtitle file puts at the top of the picture stays where the file puts it, on the screen, with the bar
-// hidden and shown; the lift that clears the bar is for lines at the foot.
+// hidden, and below the top band while it shows; the lift that clears the bar is for lines at the foot.
 const atTheTop = [
   { place: "on line 0", snapToLines: true, line: 0 },
   { place: "10% down", snapToLines: false, line: 10 },
@@ -222,7 +222,8 @@ for (const { place, snapToLines, line } of atTheTop) {
 
       await page.mouse.move(size.width / 2, size.height / 2);
       await expect(page.locator(".player")).toHaveAttribute("data-band", "shown");
-      await expect.poll(async () => (await captionBox(page))?.top ?? Number.NEGATIVE_INFINITY).toBeGreaterThanOrEqual(0);
+      const band = await box(topBand(page));
+      await expect.poll(async () => (await captionBox(page))?.top ?? Number.NEGATIVE_INFINITY).toBeGreaterThanOrEqual(band.y + band.height);
       expect((await captionBox(page))?.bottom).toBeLessThan(size.height / 2);
     });
   }
