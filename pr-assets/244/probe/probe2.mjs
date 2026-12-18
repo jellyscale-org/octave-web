@@ -1,0 +1,37 @@
+// Overlapping and two-line cues: where each browser draws them, band hidden (resting) at 1280x720.
+import { chromium, firefox } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+const [browserName, base] = process.argv.slice(2);
+const engine = browserName === "firefox" ? firefox : chromium;
+const outDir = new URL(`./shots2/${browserName}/`, import.meta.url).pathname;
+mkdirSync(outDir, { recursive: true });
+const storage = { cookies: [], origins: [{ origin: new URL(base).origin, localStorage: [{ name: "octave.web.preferences", value: JSON.stringify({ goStraight: "robin", withOthers: false }) }] }] };
+const browser = await engine.launch(browserName === "chromium" ? { channel: "chrome" } : {});
+const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, colorScheme: "dark", storageState: storage });
+const page = await context.newPage();
+await page.goto(`${base}/#/watch/glasshouse`);
+const video = page.locator("video");
+await page.waitForFunction(() => document.querySelector("video")?.readyState > 1);
+await page.waitForFunction(() => !document.querySelector(".loader"));
+if (await video.evaluate((element) => element.paused)) await page.getByRole("button", { name: "Play", exact: true }).click().catch(() => {});
+await page.waitForFunction(() => document.querySelector("video").currentTime > 0.5);
+await page.mouse.move(1, 1); await page.mouse.move(120, 120);
+await page.keyboard.press("c");
+await page.waitForFunction(() => [...document.querySelector("video").textTracks].some((track) => track.mode === "showing"));
+await video.evaluate((element) => { element.currentTime = 4.1; return element.play(); });
+await page.keyboard.press("Escape");
+await page.waitForTimeout(300);
+await page.evaluate(() => window.addEventListener("pause", (event) => event.stopImmediatePropagation(), true));
+await page.evaluate(() => {
+  const track = [...document.querySelector("video").textTracks].find((candidate) => candidate.mode === "showing");
+  track.addCue(new VTTCue(4, 6, "Second speaker, same time"));
+  track.addCue(new VTTCue(4, 6, "Two lines, first\nTwo lines, second"));
+});
+await video.evaluate((element) => element.pause());
+await page.waitForTimeout(300);
+await page.evaluate(() => { document.querySelector(".player").dataset.band = "hidden"; });
+await page.waitForTimeout(800);
+await page.screenshot({ path: `${outDir}hidden-cue.png` });
+await page.evaluate(async () => { [...document.querySelector("video").textTracks].find((track) => track.mode === "showing").mode = "hidden"; await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
+await page.screenshot({ path: `${outDir}hidden-nocue.png` });
+await browser.close();

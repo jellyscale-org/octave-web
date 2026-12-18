@@ -1,0 +1,6 @@
+chromium brightest cue pixels avg RGB [236. 232. 225.] firefox brightest cue pixels avg RGB [32. 23. 14.] 1280x720-shown
+chromium brightest cue pixels avg RGB [236. 232. 225.] firefox brightest cue pixels avg RGB [236. 232. 225.] 1280x720-hidden
+chromium brightest cue pixels avg RGB [236. 232. 225.] firefox brightest cue pixels avg RGB [236. 232. 225.] 844x390-shown
+chromium brightest cue pixels avg RGB [236. 232. 225.] firefox brightest cue pixels avg RGB [236. 232. 225.] 844x390-hidden
+chromium brightest cue pixels avg RGB [236. 232. 225.] firefox brightest cue pixels avg RGB [181. 176. 168.] 390x844-shown
+chromium brightest cue pixels avg RGB [236. 232. 225.] firefox brightest cue pixels avg RGB [236. 232. 225.] 390x844-hidden

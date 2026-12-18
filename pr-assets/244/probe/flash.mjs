@@ -1,0 +1,23 @@
+// Records the page while the film plays through cue boundaries with the bar hidden, to look for a frame where a cue is drawn at the default foot before the hold moves it.
+import { firefox } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+const [target, label] = process.argv.slice(2);
+const base = "http://127.0.0.1:4373";
+const outDir = new URL(`./flash/${label}/`, import.meta.url).pathname;
+mkdirSync(outDir, { recursive: true });
+const storage = { cookies: [], origins: [{ origin: new URL(base).origin, localStorage: [{ name: "octave.web.preferences", value: JSON.stringify({ goStraight: "robin", withOthers: false }) }] }] };
+const browser = await firefox.launch();
+const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, colorScheme: "dark", storageState: storage, recordVideo: { dir: outDir, size: { width: 1280, height: 720 } } });
+const page = await context.newPage();
+await page.goto(`${base}/#/watch/${target}`);
+await page.waitForFunction(() => document.querySelector("video")?.readyState > 1);
+await page.waitForFunction(() => !document.querySelector(".loader"));
+if (await page.locator("video").evaluate((element) => element.paused)) await page.getByRole("button", { name: "Play", exact: true }).click().catch(() => {});
+await page.waitForFunction(() => document.querySelector("video").currentTime > 0.5);
+await page.keyboard.press("c");
+await page.waitForFunction(() => [...document.querySelector("video").textTracks].some((track) => track.mode === "showing"));
+await page.keyboard.press("Escape"); await page.evaluate(() => { document.querySelector(".player").dataset.band = "hidden"; });
+await page.waitForTimeout(12000);
+console.log(await page.evaluate(() => { const track = [...document.querySelector("video").textTracks].find((candidate) => candidate.mode === "showing"); return { time: document.querySelector("video").currentTime, band: document.querySelector(".player").dataset.band, cues: track.cues.length, sample: [...track.cues].slice(0, 3).map((cue) => [cue.text, cue.line, cue.snapToLines]) }; }));
+await context.close();
+await browser.close();
