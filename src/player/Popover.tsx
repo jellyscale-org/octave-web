@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
 import { breakpoints } from "../breakpoints.generated.ts";
 import { words } from "../words.ts";
-import { holdCuesAbove, stylesMoveCaptions } from "./cuesAbove.ts";
 import { IconButton } from "./IconButton.tsx";
 
 interface TabPlace {
@@ -93,17 +92,13 @@ function captionLine(menu: HTMLElement, player: HTMLElement): number {
 }
 
 // While a menu is open the captions rise above it as they rise above the bar, so a subtitle choice can be seen
-// at once: by the page's styles where they reach (player.css), else by moving the cues themselves (cuesAbove.ts).
+// at once, by the lift the page's styles carry (player.css), which cuesAbove.ts follows where those cannot move captions.
 function useCaptionsAbove(panel: RefObject<HTMLElement | null>, active: boolean, raise: number | undefined) {
   useLayoutEffect(() => {
     const menu = panel.current;
     const player = menu?.closest<HTMLElement>(".player");
     if (!menu || !player || !active) return;
-    const video = player.querySelector("video");
-    const gap = parseFloat(getComputedStyle(menu).getPropertyValue("--sys-space-s")) || 0;
-    const line = () => captionLine(menu, player);
-    if (video && !stylesMoveCaptions()) return holdCuesAbove(video, menu, gap, line);
-    const place = () => player.style.setProperty("--menu-lift", `${player.clientHeight - line()}px`);
+    const place = () => player.style.setProperty("--menu-lift", `${player.clientHeight - captionLine(menu, player)}px`);
     place();
     const observer = new ResizeObserver(place);
     observer.observe(menu);

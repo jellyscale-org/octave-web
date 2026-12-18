@@ -508,12 +508,46 @@ for (const size of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }, 
   });
 }
 
-// Firefox draws captions where no page style reaches, so there the cues themselves move above an open sheet. The
-// drawn caption is out of the page's reach, so this reads where each showing cue is told to end: a share of the
-// video's height, from its top. Firefox ends a cue that doesn't snap to lines on its line when it is aligned
-// "center" (its vtt.sys.mjs swaps "center" and "end").
+// Firefox draws captions where no page style reaches, so there the cues themselves move: they end above the bar while
+// it shows, above an open sheet, and lower at rest. The drawn caption is out of the page's reach, so this reads where
+// the caption in use is told to end: a share of the video's height, from its top. Firefox ends a cue that doesn't snap
+// to lines on its line when it is aligned "center" (its vtt.sys.mjs swaps "center" and "end").
+const captionEnd = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => {
+  const showing = [...element.textTracks].find((track) => track.mode === "showing");
+  const cue = showing?.activeCues?.[0];
+  if (!(cue instanceof VTTCue) || cue.snapToLines || cue.lineAlign !== "center" || typeof cue.line !== "number") return undefined;
+  const box = element.getBoundingClientRect();
+  return box.top + (cue.line / 100) * box.height;
+});
+
+// Upright, the picture sits above the bar, so the caption has nothing to rise from.
+for (const size of [{ width: 1280, height: 720, rises: true }, { width: 844, height: 390, rises: true }, { width: 390, height: 844, rises: false }]) {
+  test(`at ${size.width}×${size.height} Firefox's caption in use ends above the bar while it shows${size.rises ? " and rests lower once it hides" : " and stays in the picture once it hides"}`, async ({ page, browserName }) => {
+    test.skip(browserName !== "firefox", "Chrome moves captions with the page's styles");
+    await page.setViewportSize(size);
+    await page.goto(film);
+    await startPlaying(page);
+    await page.keyboard.press("c");
+    await expect.poll(() => shownCue(page)).toContain("English subtitle");
+
+    const bar = await page.locator(".player-panel").boundingBox();
+    if (!bar) throw new Error("No bar");
+    await expect.poll(() => captionEnd(page)).toBeLessThanOrEqual(bar.y);
+    const raised = await captionEnd(page);
+    if (raised === undefined) throw new Error("No caption");
+
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".player")).toHaveAttribute("data-band", "hidden");
+    if (size.rises) await expect.poll(() => captionEnd(page)).toBeGreaterThan(raised);
+    const picture = await video(page).boundingBox();
+    if (!picture) throw new Error("No picture");
+    expect(await captionEnd(page)).toBeGreaterThanOrEqual(raised);
+    expect(await captionEnd(page)).toBeLessThanOrEqual(picture.y + picture.height);
+  });
+}
+
 for (const size of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
-  test(`at ${size.width}×${size.height} Firefox's caption in use ends above the open sheet, and goes back when it closes`, async ({ page, browserName }) => {
+  test(`at ${size.width}×${size.height} Firefox's caption in use ends above the open sheet, and comes back down when it closes`, async ({ page, browserName }) => {
     test.skip(browserName !== "firefox", "Chrome moves captions with the page's styles");
     await page.setViewportSize(size);
     await page.goto(stream);
@@ -524,25 +558,14 @@ for (const size of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
     await expect.poll(() => shownCue(page)).toContain("English subtitle");
     await video(page).evaluate((element: HTMLVideoElement) => element.pause());
 
-    const cueEnds = () => video(page).evaluate((element: HTMLVideoElement) => {
-      const showing = [...element.textTracks].find((track) => track.mode === "showing");
-      const cue = showing?.activeCues?.[0];
-      if (!(cue instanceof VTTCue) || cue.snapToLines || cue.lineAlign !== "center" || typeof cue.line !== "number") return undefined;
-      const box = element.getBoundingClientRect();
-      return box.top + (cue.line / 100) * box.height;
-    });
     const room = await sheet.boundingBox();
     if (!room) throw new Error("No sheet");
-    await expect.poll(cueEnds).toBeLessThanOrEqual(room.y);
-    expect(await cueEnds()).toBeGreaterThan(0);
+    await expect.poll(() => captionEnd(page)).toBeLessThanOrEqual(room.y);
+    expect(await captionEnd(page)).toBeGreaterThan(0);
 
     await page.keyboard.press("Escape");
     await expect(sheet).toBeHidden();
-    const restored = await video(page).evaluate((element: HTMLVideoElement) => {
-      const showing = [...element.textTracks].find((track) => track.mode === "showing");
-      return [...(showing?.cues ?? [])].every((cue) => cue instanceof VTTCue && cue.snapToLines && cue.line === "auto");
-    });
-    expect(restored).toBe(true);
+    await expect.poll(() => captionEnd(page)).toBeGreaterThan(room.y);
   });
 }
 
