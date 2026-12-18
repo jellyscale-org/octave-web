@@ -33,7 +33,7 @@ html {
 /* The player fills the window and stands in for the page: nothing behind it scrolls under a finger. */
 html:has(.player) {
   overflow: hidden;
-  overscroll-behavior: none;
+  overscroll-behavior-y: none;
 }
 
 body {
