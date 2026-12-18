@@ -33,13 +33,19 @@ the rule applies to every layout. The fade is 4 px, not 16: the caption's last l
 - Firefox has a hard edge at the bar's top, where Chrome fades over a taller strip (16 px short, 180 px tall). The
   picture above the bar is no longer darkened: at 1280x720 the colors reach the bar at full strength. Captions have
   their outline; the title and controls sit on the solid panel as before.
-- At 390x844 the black letterbox between the picture and the bar was brown before (the tall scrim reached over it);
-  it is now black down to the bar, a visible step at the bar's top. This matches the upright layout, which has plain
-  black there.
+- At 390x844 the picture ends 313 px above the foot, above the bar. The first version of the change left that black
+  strip black with a step to the bar's brown (third panel of `390x844-chrome-firefox-before-after.png`). The scrim now
+  starts at whichever is higher, the bar's top or the picture's foot (`--picture-margin`), so the strip is brown as in
+  Chrome (fourth panel, `390x844-firefox-final.png`); the fade is the picture's last 4 px, and the caption, 17 px above
+  the picture's foot, is clear of it. Cue rows at 390x844 are unchanged by this (157, 231 on the middle rows, 156).
+- Until the video's size is known, `--picture-margin` is half the window's height by design, so the scrim is about
+  half the height for the first frames (364 px at 1280x720, against 331 px for Chrome's tall scrim; 2 frames on this
+  host, `probe/early.mjs`), longer on a slow load.
 
 ## Checks
 
-- Firefox, `--workers=1`: `player.spec.ts`, `player-short.spec.ts`, `player-upright.spec.ts`: 83 passed, 32 skipped.
+- Firefox, `--workers=1`: `player.spec.ts`, `player-short.spec.ts`, `player-upright.spec.ts`: 83 passed, 32 skipped; after the
+  letterbox change `player-short.spec.ts` and `player-upright.spec.ts` again: 16 passed, 18 skipped.
 - Not tested: Safari (the rule is expected not to match there, since it has the cue-container pseudo-element; unverified),
   other Firefox versions or platforms, a viewer caption style, forced colors and more-contrast in Firefox (the
   more-contrast rule is written, not run).
