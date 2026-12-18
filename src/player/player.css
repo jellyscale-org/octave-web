@@ -61,16 +61,26 @@
 /* Subtitles rest with the foot of the last line 8% of the picture's height above the picture's foot (Player.tsx
    sets --subtitle-foot), whatever look they wear. While the controls show, they rise above the panel so no line is
    hidden behind it, and above an open Subtitles and audio menu or sheet, so a choice can be seen at once
-   (Popover.tsx sets --menu-lift). The cue container stacks above the foot scrim and under every control, so the
-   scrim never dims a line (the controls take z-index 2). */
+   (Popover.tsx sets --menu-lift). The lift is a transparent border at the container's foot: the browser places cues
+   in the box inside it, so a line the subtitle file puts at the top stays at the top, where a transform would carry
+   every line up with the box and off the screen. Chrome sizes a cue's place by the whole box and draws it in the
+   smaller one, which leaves the foot of a cue lower than the border by the cue's height times the border over the
+   box's height: the 15% added to the border makes up for that on up to two lines, and the clip margin keeps the
+   container clipping where it did, so that overhang is drawn. The cue container stacks above the foot scrim and
+   under every control, so the scrim never dims a line (the controls take z-index 2). */
 .player__picture::-webkit-media-text-track-container {
+  --cue-lift: calc(var(--subtitle-foot, 0px) * 1.15);
   z-index: 1;
-  transform: translateY(calc(var(--subtitle-foot, 0px) * -1));
-  transition: transform var(--sys-motion-duration-exit) var(--sys-motion-easing-exit);
+  border-block-end: var(--cue-lift) solid transparent;
+  overflow: clip;
+  overflow-clip-margin: border-box;
+  transition-property: border-block-end-width;
+  transition-duration: var(--sys-motion-duration-exit);
+  transition-timing-function: var(--sys-motion-easing-exit);
 }
 
 .player[data-band="shown"] .player__picture::-webkit-media-text-track-container {
-  transform: translateY(calc(max(var(--subtitle-foot, 0px), var(--panel-block-size, 0px), var(--menu-lift, 0px) + var(--sys-space-s)) * -1));
+  --cue-lift: calc(max(var(--subtitle-foot, 0px), var(--panel-block-size, 0px), var(--menu-lift, 0px) + var(--sys-space-s)) * 1.15);
   transition-duration: var(--sys-motion-duration-enter);
   transition-timing-function: var(--sys-motion-easing-enter);
 }
