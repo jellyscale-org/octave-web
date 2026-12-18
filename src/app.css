@@ -30,9 +30,15 @@ html {
   }
 }
 
+/* The player fills the window and stands in for the page: nothing behind it scrolls under a finger. */
+html:has(.player) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 body {
   margin: 0;
-  min-block-size: 100vh;
+  min-block-size: 100dvh;
   background: var(--sys-color-ground);
   color: var(--sys-color-text-primary);
   font-family: var(--sys-type-body-font-family);
