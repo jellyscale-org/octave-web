@@ -94,12 +94,13 @@
 
 /* Where the page cannot lift the browser's own captions (Firefox draws them inside the video, under every layer of
    the page), captions rest on the bar's top and the scrim is drawn over them, so it ends at the bar and fades over a
-   thin edge, 4 px: less than the gap between the bar and the captions' last line, so none of it dims them. The test
-   is the one cuesAbove.ts makes. */
+   thin edge, 4 px: less than the gap between the bar and the captions' last line, so none of it dims them. Where
+   the picture ends above the bar (upright), it reaches up to the picture's foot instead and fills the black below
+   the picture, as the tall scrim does; the captions sit inside the picture. The test is the one cuesAbove.ts makes. */
 @supports not selector(::-webkit-media-text-track-container) {
   .player-foot-scrim {
     --short-scrim: color-mix(in srgb, var(--player-ground) 96%, transparent);
-    block-size: calc(var(--panel-block-size, 0px) + var(--sys-space-xs));
+    block-size: calc(max(var(--panel-block-size, 0px), var(--picture-margin, 0px)) + var(--sys-space-xs));
     background: linear-gradient(to top, var(--short-scrim) 0%, var(--short-scrim) calc(100% - var(--sys-space-xs)), transparent 100%);
   }
 
