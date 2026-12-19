@@ -62,6 +62,33 @@ async function tabTo(page: Page, target: Locator) {
   await expect(target).toBeFocused();
 }
 
+// 12 Rooms has no picture: its card shows its name, not its initial, and the name ends above the place line.
+async function expectNameAboveLine(page: Page) {
+  const card = continueRow(page).locator(".wide-card", { has: page.getByRole("link", { name: "12 Rooms", exact: true }) });
+  await expect(card.locator(".type-card__title")).toBeVisible();
+  await expect(card.locator(".type-card__initial")).toBeHidden();
+  const name = await card.locator(".type-card__title").boundingBox();
+  const line = await card.getByRole("progressbar").boundingBox();
+  expect((name?.y ?? Infinity) + (name?.height ?? 0) <= (line?.y ?? 0)).toBe(true);
+}
+
+// The server lands each report this long after it is sent, so the player's last one is still in flight on Back.
+async function slowReports(page: Page) {
+  await page.context().addCookies([{ name: "fake-report-wait", value: "1500", url: fakeServerAddress }]);
+}
+
+// Stops the playing title a second before the fake film's end, past the share the server counts as played to the end.
+async function stopNearTheEnd(page: Page) {
+  const video = page.locator("video");
+  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 15_000 }).toBeGreaterThan(0);
+  await video.evaluate(async (element: HTMLVideoElement) => {
+    element.pause();
+    const seeked = new Promise((resolve) => element.addEventListener("seeked", resolve, { once: true }));
+    element.currentTime = 29;
+    await seeked;
+  });
+}
+
 // Nothing reaches past the window's side, so the page never scrolls sideways.
 async function expectNoSidewaysScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -139,6 +166,11 @@ test.describe("Home", () => {
     await page.goBack();
     await continueRow(page).getByRole("link", { name: "Atlas", exact: true }).click();
     await expect(page).toHaveURL(`${fakeServerAddress}#/title/show-atlas`);
+  });
+
+  test("a card with no picture shows the title's name above its place line", async ({ page }) => {
+    await openHome(page);
+    await expectNameAboveLine(page);
   });
 
   test("with the keyboard, Resume takes Tab, Enter to skip, Tab and Enter, and the row's cards take the arrows", async ({ page }) => {
@@ -321,6 +353,45 @@ test.describe("Home", () => {
     await expect(lead(page).getByRole("button", { name: /^Resume \u2068Low Tide\u2069/ })).toBeVisible();
   });
 
+  test("after an episode is played to its end, Back to Home leads with the next title, even while the last report is landing", async ({ page }) => {
+    await slowReports(page);
+    await openHome(page);
+    await resume(page).click();
+    await expect(page).toHaveURL(`${fakeServerAddress}#/watch/harbour-1-2`);
+    await stopNearTheEnd(page);
+
+    await page.goBack();
+    await expect(page.getByRole("region", { name: "The Quiet Coast" }).getByRole("button", { name: /^Resume/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Low Tide/ })).toHaveCount(0);
+  });
+
+  test("with one title to continue, Home leads with it and shows no Continue watching row", async ({ page }) => {
+    await page.route(isContinue, async (route) => {
+      const response = await route.fetch();
+      const answer = (await response.json()) as { entries: unknown[] };
+      await route.fulfill({ response, json: { ...answer, entries: answer.entries.slice(0, 1) } });
+    });
+    await openHome(page);
+
+    await expect(resume(page)).toBeVisible();
+    await expect(page.getByRole("region", { name: "Recently added" })).toBeVisible();
+    await expect(continueRow(page)).toHaveCount(0);
+  });
+
+  test("while Who’s watching is open, it is never asked for; once someone is chosen, theirs is", async ({ page }) => {
+    const sent = recordRequests(page);
+    await withEntries(page);
+    await seedSignIn(page, page.request, { goStraight: false });
+    await page.goto(fakeServerAddress);
+
+    await expect(page.getByRole("heading", { level: 1, name: "Who’s watching?" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(sent.filter((request) => isContinue(new URL(request.url)))).toEqual([]);
+
+    await page.getByRole("list", { name: "Who’s watching?" }).getByRole("button", { name: "This account", exact: true }).click();
+    await expect(resume(page)).toBeVisible();
+  });
+
   test("while watching with others, it is never asked for, and Home is the newest title's", async ({ page }) => {
     const sent = recordRequests(page);
     await withEntries(page);
@@ -360,6 +431,11 @@ test.describe("Home under 600 px wide", () => {
 
     await plays.nth(3).click();
     await expect(page).toHaveURL(`${fakeServerAddress}#/watch/film-rooms`);
+  });
+
+  test("a card with no picture shows the title's name above its place line", async ({ page }) => {
+    await openHome(page);
+    await expectNameAboveLine(page);
   });
 
   test("at 320 px Resume's words wrap inside the window", async ({ page }) => {
@@ -404,6 +480,37 @@ test.describe("A title's page", () => {
     await button.click();
     await expect(page).toHaveURL(`${fakeServerAddress}#/watch/harbour-1-2`);
     expect(((await play).postDataJSON() as { startMs?: number }).startMs).toBeUndefined();
+  });
+
+  test("after the episode is played to its end, Back to the show's page no longer offers to resume it, even while the last report is landing", async ({ page }) => {
+    await slowReports(page);
+    await withEntries(page);
+    await open(page, `#/title/${harbourId}`);
+    await page.getByRole("button", { name: /^The Harbour, Resume \u2068Low Tide\u2069/ }).click();
+    await expect(page).toHaveURL(`${fakeServerAddress}#/watch/harbour-1-2`);
+    await stopNearTheEnd(page);
+
+    await page.goBack();
+    await expect(page.getByRole("button", { name: /^The Harbour, Play/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Resume/ })).toHaveCount(0);
+  });
+
+  test("waits for Continue watching before it offers Play or Resume, so its button never changes under the viewer", async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(isContinue, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await withEntries(page);
+    await open(page, `#/title/${quietCoastId}`);
+
+    await expect(page.getByRole("status").filter({ hasText: "Loading…" })).toHaveText("Loading…");
+    await expect(page.getByRole("button", { name: /^The Quiet Coast, Play/ })).toHaveCount(0);
+    release();
+    await expect(page.getByRole("button", { name: /^The Quiet Coast, Resume/ })).toBeVisible();
   });
 
   test("a show at its next episode, not started, plays that episode with its season open", async ({ page }) => {

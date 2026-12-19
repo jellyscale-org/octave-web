@@ -260,7 +260,6 @@ function WideCard({ title, bind, titleBind }: { title: DisplayTitle; bind: CardB
     <div className="wide-card">
       <Link className="wide-card__picture" to={watchPath(title)} onClick={goSideways} aria-label={`${play} ${pictureName(title, "wide", cardName(title, hasPlace))}`} {...bind}>
         <Picture title={title} shape="wide" />
-        <span className="wide-card__play" aria-hidden="true"><Icon name="play" /></span>
         {place && <span className={`wide-card__place${shaded}`}><PlaceBar title={title} place={place} /></span>}
       </Link>
       <div className="wide-card__title-room">

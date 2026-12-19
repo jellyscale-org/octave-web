@@ -12,6 +12,7 @@ import {
   orderedEpisodes,
   orderedSeasons,
   readyVersions,
+  resumeAction,
   seasonAt,
   seasonLabel,
   trackNames,
@@ -210,6 +211,13 @@ test("episodes say their numbers, their own name, or that they have none, and th
   assert.equal(episodeAction(episode({ number: null }), false), "Play the unnumbered episode");
   assert.equal(episodeNotReady(episode({ number: 4 })), "Episode 4 isn’t ready to play yet.");
   assert.equal(episodeAction(episode({ number: 1 }), true, { number: 0, specials: true }), "Resume Specials, episode 1");
+});
+
+test("Resume names a started episode by its own name, and otherwise says what the episode's action does", () => {
+  assert.equal(resumeAction(episode({ number: 2, name: "Low Tide\u202E" }), true), "Resume \u2068Low Tide\u2069");
+  assert.equal(resumeAction(episode({ number: 2, name: "\u202E" }), true), "Resume episode 2");
+  assert.equal(resumeAction(episode({ number: 2, name: "Low Tide" }), false), "Play episode 2");
+  assert.equal(resumeAction(episode({ number: 1, name: null }), true, { number: 0, specials: true }), "Resume Specials, episode 1");
 });
 
 test("names the server sends are cleaned of controls and isolated, alone and inside sentences", () => {

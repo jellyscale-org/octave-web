@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { decodeContinueWatching } from "../contract/answers.ts";
 import type { ContinueWatchingEntry, Episode } from "../contract/models.ts";
-import { callServer } from "../signIn/client.ts";
+import { answerWait, callServer } from "../signIn/client.ts";
 import { decoded } from "./catalog.ts";
-import type { DisplayTitle, Place, ResumeEpisode } from "./display.ts";
+import { placeOf, type DisplayTitle, type ResumeEpisode } from "./display.ts";
 import { answersEra, keptAnswers, leavesKept } from "./keptAnswers.ts";
 import { displayed, problemOf, type ListProblem } from "./serverLists.ts";
 import { episodeNumbers, episodeTitle, resumeAction, spansNumbers } from "./titleDetails.ts";
@@ -27,13 +27,6 @@ function resumeEpisode(episode: Episode, started: boolean): ResumeEpisode {
   if (special || numbers === undefined || spansNumbers(episode)) return { short: episodeTitle(episode), action, special };
   const values = { season: episode.seasonNumber, episode: numbers };
   return { short: words["format.episodeShort"](values), where: words["format.seasonEpisode"](values), action, special };
-}
-
-// The progress is drawn only when the server knows the length, on the same clock as the place.
-function placeOf(entry: ContinueWatchingEntry): Place | undefined {
-  if (entry.lengthMs === null || entry.lengthMs <= 0 || entry.positionMs <= 0) return undefined;
-  const leftMs = Math.max(0, entry.lengthMs - entry.positionMs);
-  return { durationMinutes: Math.max(1, Math.round(entry.lengthMs / 60_000)), leftMinutes: Math.ceil(leftMs / 60_000) };
 }
 
 function entryTitle(entry: ContinueWatchingEntry): DisplayTitle | undefined {
@@ -60,9 +53,36 @@ function entryKey(entry: ContinueWatchingEntry): string | undefined {
   return `show ${entry.show.id}`;
 }
 
+// Playbacks started here whose end hasn't landed: until it has, the server may still list the place from before.
+const landing = new Set<Promise<void>>();
+
+// Called as a playback starts; gives what to call once its end has landed.
+export function playbackLanding(): () => void {
+  let landed = () => {};
+  const done = new Promise<void>((resolve) => {
+    landed = resolve;
+  });
+  landing.add(done);
+  void done.then(() => landing.delete(done));
+  return landed;
+}
+
+// Waits no longer than the one client waits for an answer, so a playback never ended can't hold the list back.
+async function playbacksLanded(): Promise<void> {
+  if (landing.size === 0) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, answerWait);
+  });
+  await Promise.race([Promise.all(landing), late]);
+  clearTimeout(timer);
+}
+
 // Every page from the start, each shown as it comes, so nothing waits for later pages. A later page that fails
-// leaves what is shown.
+// leaves what is shown. Asked only once every playback here has ended, so a place just left is never shown stale.
 export async function loadContinueWatching(show: (shelf: ContinueShelf) => void, current: () => boolean): Promise<void> {
+  await playbacksLanded();
+  if (!current()) return;
   const titles: DisplayTitle[] = [];
   const seen = new Set<string>();
   const asked = new Set<string>();
@@ -100,8 +120,12 @@ function keptShelf(person: string, attempt: number): ReadyShelf | undefined {
   return attempt === 0 ? keptShelves.kept(person) : undefined;
 }
 
+// Changes as a title plays, so a list asked for before it is never kept after it.
+let plays = 0;
+
 // A title played moves on the list, or off it.
 export function forgetKeptContinue(): void {
+  plays += 1;
   keptShelves.clear();
 }
 
@@ -114,6 +138,7 @@ export function useContinueWatching(historyOf: string | null, attempt: number): 
     if (historyOf === null) return;
     let current = true;
     const era = answersEra();
+    const playsAsked = plays;
     const showingKept = keptShelf(historyOf, attempt) !== undefined;
     let latest: ContinueShelf | undefined;
     const show = (shelf: ContinueShelf) => {
@@ -124,7 +149,7 @@ export function useContinueWatching(historyOf: string | null, attempt: number): 
       if (!current || latest === undefined || latest.status === "loading") return;
       // A problem is already shown, or leaves the kept list shown.
       if (latest.status !== "ready" && (!showingKept || leavesKept(latest))) return;
-      if (latest.status === "ready") keptShelves.keep(historyOf, latest, era);
+      if (latest.status === "ready" && playsAsked === plays) keptShelves.keep(historyOf, latest, era);
       else keptShelves.forget(historyOf);
       if (showingKept) setAnswer({ person: historyOf, attempt, shelf: latest });
     });

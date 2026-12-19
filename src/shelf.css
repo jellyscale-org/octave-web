@@ -138,6 +138,8 @@
 
 .shelf--wide .shelf__track {
   --card-token: var(--sys-size-wide-card-width);
+  --card-least: 260px;
+  --card-most: 420px;
 }
 
 /* Under 600 px a wide card is the phone's, 280 wide, and the next one peeks at the window's edge. */
@@ -186,6 +188,8 @@
 .shelf--waiting .shelf__head,
 .shelf--waiting .poster-card__title,
 .shelf--waiting .poster-card__meta,
+.shelf--waiting .wide-card__title-room,
+.shelf--waiting .wide-card__meta,
 .shelf--waiting:not([data-placeholders]) .picture {
   visibility: hidden;
 }
@@ -325,33 +329,6 @@
   grid-row: 3;
 }
 
-/* The one mark drawn on a picture: Continue watching's card plays when chosen. */
-.wide-card__play {
-  position: absolute;
-  inset-inline-start: var(--sys-space-m);
-  inset-block-end: var(--sys-space-m);
-  display: grid;
-  inline-size: var(--sys-size-control);
-  block-size: var(--sys-size-control);
-  place-items: center;
-  border-radius: var(--ref-radius-full);
-  background: var(--sys-color-play-mark-disc);
-  color: var(--sys-color-play-mark-symbol);
-  opacity: 0;
-  transition: opacity var(--sys-motion-duration-focus) var(--sys-motion-easing-standard);
-}
-
-.wide-card__picture:hover > .wide-card__play,
-.wide-card__picture:focus-visible > .wide-card__play {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .wide-card__play {
-    opacity: 1;
-  }
-}
-
 /* The place line rides on the picture at its foot, 12 px in from its sides and 10 up from its foot, inside the ring.
    Under it a picture's foot is shaded, black at 80%: solid for the bottom 24 px, so the line sits in the solid part,
    then fading to clear 48 px up. A type card holds the line on its own hue. */
@@ -391,24 +368,14 @@
   border-radius: var(--ref-radius-small);
 }
 
-/* The play mark sits at the picture's bottom leading corner, so a type card's words go to the top,
-   two lines at most; a card too small for them shows only the initial. */
-.wide-card__picture .type-card {
-  align-items: flex-start;
+/* A type card's name, or its initial, sits 16 px in from the card's side and foot, or 16 px above a place line: 30
+   from the foot, as the line is 10 up and 4 tall. */
+.wide-card__picture > .type-card {
+  padding: calc(var(--sys-space-s) * 2);
 }
 
-.wide-card__picture .type-card__title {
-  -webkit-line-clamp: 2;
-}
-
-@container (max-width: 359px) {
-  .wide-card__picture .type-card__title {
-    display: none;
-  }
-
-  .wide-card__picture .type-card__initial {
-    display: block;
-  }
+.wide-card__picture:has(> .wide-card__place) > .type-card {
+  padding-block-end: calc(var(--sys-space-s) * 3 + var(--sys-space-xs) * 1.5);
 }
 
 /* Without hover the words stay close to the details, and the link's target reaches 48 px around them. */
@@ -427,8 +394,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .picture,
-  .wide-card__play {
+  .picture {
     transition: none;
   }
 }

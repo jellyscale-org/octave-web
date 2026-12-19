@@ -2,6 +2,7 @@ import { decodeIdentity, decodePlayback, nextAction } from "../contract/answers.
 import type { Action, PlayRequest, Playback, PlaybackReport } from "../contract/models.ts";
 import { callServer } from "../signIn/client.ts";
 import { decoded, type CatalogResult } from "./catalog.ts";
+import { playbackLanding } from "./continueWatching.ts";
 import { playbackEnds, playbackStarts } from "./titles.ts";
 
 // Play, its reports and its end, through the one client. The answer's link is secret: nothing here keeps or logs it.
@@ -12,13 +13,13 @@ export type ReportResult =
   // No answer, or one the contract does not describe: the next report tries again.
   | { kind: "failed" };
 
-// The titles each playback plays, so nothing of them is kept until it ends.
-const playing = new Map<string, readonly string[]>();
+// The titles each playback plays, so nothing of them is kept until it ends, and what to call once its end has landed.
+const playing = new Map<string, { titles: readonly string[]; landed: () => void }>();
 
 export async function startPlayback(request: PlayRequest): Promise<CatalogResult<Playback>> {
   const played = playbackStarts(request.titleId);
   const answer = decoded(await callServer("startPlayback", { body: request }), decodePlayback);
-  if (answer.kind === "ok") playing.set(answer.value.id, played);
+  if (answer.kind === "ok") playing.set(answer.value.id, { titles: played, landed: playbackLanding() });
   else playbackEnds(played);
   return answer;
 }
@@ -32,9 +33,14 @@ export async function reportPlayback(playbackId: string, report: PlaybackReport,
 
 // The answer changes nothing the app does next, so it is not read.
 export async function endPlayback(playbackId: string, keepalive = false): Promise<void> {
-  playbackEnds(playing.get(playbackId) ?? []);
+  const ending = playing.get(playbackId);
+  playbackEnds(ending?.titles ?? []);
   playing.delete(playbackId);
-  await callServer("endPlayback", { playbackId, keepalive });
+  try {
+    await callServer("endPlayback", { playbackId, keepalive });
+  } finally {
+    ending?.landed();
+  }
 }
 
 // The exact tracks Play takes, as identity lists them, and whether it takes a stream's own lists in the device

@@ -3,6 +3,7 @@
 .play-button {
   display: inline-flex;
   min-inline-size: 220px;
+  max-inline-size: 100%;
   min-block-size: 60px;
   align-items: center;
   gap: var(--sys-space-s);
@@ -53,11 +54,15 @@
   min-inline-size: 0;
 }
 
+/* A long name is cut at its end on one line; the accessible name holds it whole. */
 .play-button__action {
+  overflow: hidden;
   font-family: var(--sys-type-label-font-family);
   font-size: var(--sys-type-label-font-size);
   font-weight: var(--sys-type-label-font-weight);
   line-height: var(--sys-type-label-line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Heard, never seen: the pause between the two lines. */
@@ -71,6 +76,11 @@
   font-size: var(--sys-type-meta-font-size);
   line-height: var(--sys-type-meta-line-height);
   font-variant-numeric: tabular-nums;
+}
+
+/* A part of the second line moves to the next line whole; only a part wider than the line breaks inside. */
+.play-button__part {
+  display: inline-block;
 }
 
 /* Forced colors: the disc is Highlight with its glyph in HighlightText, and the place ring keeps its arc in
