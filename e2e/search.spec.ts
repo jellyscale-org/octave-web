@@ -285,6 +285,8 @@ for (const size of [wide, narrow, { width: 320, height: 640 }]) {
     await searchField(page).focus();
     await page.keyboard.type("winter");
     await page.keyboard.press("Enter");
+    // A slow runner can settle a part of the query between keys; Enter's search is the one to walk.
+    await expect(page.getByRole("status")).toHaveText("Results for winter");
     const first = page.getByRole("link", { name: /^Winter Crossing, Film · 2019/ });
     await expect(first).toBeVisible();
 
