@@ -184,6 +184,8 @@ test("Escape stops the offer as soon as it opens, before it hides the band", asy
   await seekNearTheEnd(page, 20);
   const offer = nextOffer(page);
   await expect(offer).toBeVisible();
+  // The offer takes the focus once the page has settled on it; a key pressed before that reaches a handler that has not seen the offer yet.
+  await expect(offer.getByRole("button", { name: words["action.playNow"]() })).toBeFocused();
 
   await page.keyboard.press("Escape");
   await expect(offer).toBeHidden();

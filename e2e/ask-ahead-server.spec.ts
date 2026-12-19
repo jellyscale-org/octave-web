@@ -134,9 +134,9 @@ test("while the server is too busy nothing is asked for ahead, nothing shows, an
   await expect.poll(() => titlesAsked(sent)).toEqual([`/api/v1/titles/${await idOf(first)}`, `/api/v1/titles/${await idOf(third)}`]);
   await expect(page.getByRole("alert")).toHaveCount(0);
 
-  await page.clock.resume();
-  await page.unroute("**/api/v1/titles/**");
+  // The hold goes on over the refusal before the page's timers run again, so no ask can pass between them.
   const release = await holdTitles(page);
+  await page.clock.resume();
   await first.click();
   await expect(page.getByRole("status")).toHaveText("Loading…");
   release();
