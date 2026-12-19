@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { CannotPlay, How } from "../contract/models.ts";
-import { pictureStreamTypes } from "./deviceStatement.ts";
+import { pictureStreamTypes } from "./videoCapabilities.ts";
 import { forgetTracks, soundFailed } from "./failedEntry.ts";
 
 function howWith(sound: string, picture: string): How {
