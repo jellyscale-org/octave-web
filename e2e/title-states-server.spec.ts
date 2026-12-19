@@ -33,6 +33,27 @@ async function holdTitles(page: Page): Promise<() => void> {
   return release;
 }
 
+// Title asks fail until `hold` is called, then wait until `release`. One route serves both: swapping routes between the
+// asks let the second one through unheld in CI, so the page drew the title before the test looked.
+async function failThenHoldTitles(page: Page): Promise<{ hold: () => void; release: () => void }> {
+  let failing = true;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/titles/**", async (route: Route) => {
+    if (failing) return route.abort();
+    await held;
+    await route.continue();
+  });
+  return {
+    hold: () => {
+      failing = false;
+    },
+    release: () => release(),
+  };
+}
+
 function titlesAsked(sent: readonly { url: string }[]): string[] {
   return sent.map((request) => new URL(request.url).pathname).filter((path) => path.startsWith("/api/v1/titles/"));
 }
@@ -95,7 +116,7 @@ test("a title opened by its address, with nothing known, waits with placeholders
 test("a title whose details don't come keeps its card's name, with Try again where Play would be, and the rest works", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(`${fakeServerAddress}#/films`);
-  await page.route("**/api/v1/titles/**", (route: Route) => route.abort());
+  const titles = await failThenHoldTitles(page);
   await page.getByRole("link", { name: roomsCard, exact: true }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "12 Rooms" })).toBeVisible();
@@ -107,13 +128,12 @@ test("a title whose details don't come keeps its card's name, with Try again whe
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 
   // Try again waits, keeping focus, until the answer draws the page.
-  await page.unroute("**/api/v1/titles/**");
-  const release = await holdTitles(page);
+  titles.hold();
   await page.keyboard.press("Enter");
   await expect(tryAgain).toHaveAttribute("aria-disabled", "true");
   await expect(tryAgain).toBeFocused();
   await expect(page.getByRole("status")).toHaveText("Loading…");
-  release();
+  titles.release();
   await expect(page.getByRole("button", { name: /^12 Rooms, Play, Ends at / })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "12 Rooms" })).toBeFocused();
 
@@ -399,7 +419,7 @@ test("a failed refresh with no tracks already shown says so in their place", asy
 
 test("a title with nothing known whose details don't come takes the whole screen, with Try again first and Back", async ({ page }) => {
   await seedSignIn(page, page.request);
-  await page.route("**/api/v1/titles/**", (route: Route) => route.abort());
+  const titles = await failThenHoldTitles(page);
   await page.goto(`${fakeServerAddress}#/title/film-rooms`);
 
   await expect(page.getByRole("heading", { level: 1, name: "Couldn’t load this title." })).toBeVisible();
@@ -411,13 +431,12 @@ test("a title with nothing known whose details don't come takes the whole screen
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 
   // Try again waits, keeping focus, until the answer draws the page.
-  await page.unroute("**/api/v1/titles/**");
-  const release = await holdTitles(page);
+  titles.hold();
   await page.keyboard.press("Enter");
   await expect(tryAgain).toHaveAttribute("aria-disabled", "true");
   await expect(tryAgain).toBeFocused();
   await expect(page.getByRole("status")).toHaveText("Loading…");
-  release();
+  titles.release();
   await expect(page.getByRole("heading", { level: 1, name: "12 Rooms" })).toBeVisible();
 });
 
