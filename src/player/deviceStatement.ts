@@ -45,6 +45,16 @@ const audioProbes: readonly AudioProbe[] = [
   { codec: "eac3", type: 'audio/mp4; codecs="ec-3"', streamType: 'audio/mp4; codecs="ec-3"' },
 ];
 
+// The type a stream carries a sound in, for the codec's ffprobe name; none for a sound no stream carries or an unknown one.
+export function soundStreamType(codec: string): string | undefined {
+  return audioProbes.find((probe) => probe.codec === codec)?.streamType ?? undefined;
+}
+
+// Every type a stream carries a picture of the codec in.
+export function pictureStreamTypes(codec: string): readonly string[] {
+  return videoProbes.filter((probe) => probe.codec === codec).map((probe) => probe.type);
+}
+
 // The contract's name for each container, and the type the browser is asked about. The server lets mkv
 // cover webm and mp4 cover mov, so a browser that plays only WebM or only QuickTime still says so.
 const containerProbes = [
@@ -187,11 +197,18 @@ export async function readStatement(report: BrowserReport): Promise<DeviceStatem
 }
 
 // The statement as a server reads it: one that doesn't name device.hls among Play's optional fields reads video and
-// audio for both deliveries, so a browser whose streams play less states whole files alone, as the contract asks.
-export function forServer(statement: DeviceStatement, takesStreamLists: boolean): DeviceStatement {
-  if (statement.hls === undefined || takesStreamLists) return statement;
-  const { audio, video, file, cannotPlay } = statement;
+// audio for both deliveries, so a browser whose streams play less states whole files alone, as the contract asks. One
+// that doesn't name device.cannotPlay.picture reads no picture on a cannotPlay entry.
+export function forServer(statement: DeviceStatement, takesStreamLists: boolean, takesPicture = false): DeviceStatement {
+  const named = takesPicture ? statement : withoutPictures(statement);
+  if (named.hls === undefined || takesStreamLists) return named;
+  const { audio, video, file, cannotPlay } = named;
   return { delivery: ["file"], file, audio, video, ...(cannotPlay === undefined ? {} : { cannotPlay }) };
+}
+
+function withoutPictures(statement: DeviceStatement): DeviceStatement {
+  if (statement.cannotPlay === undefined) return statement;
+  return { ...statement, cannotPlay: statement.cannotPlay.map(({ versionId, trackId }) => ({ versionId, trackId })) };
 }
 
 // What the browser decodes doesn't change while the app runs, so each configuration is asked about once.

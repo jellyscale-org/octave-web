@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { CannotPlay } from "../contract/models.ts";
 import { endPlayback, playTakesPicks, reportPlayback, startPlayback } from "../data/playbacks.ts";
 import { deviceStatement } from "./deviceStatement.ts";
+import { mediaSourcePlays } from "./engine.ts";
 import { mediaScope } from "./linkGuard.ts";
 import { fetchMediaText, linkAnswers, withTimeout } from "./mediaFetch.ts";
 import { createSession, type PlaybackServer, type PlaybackTarget, type SessionState, type SubtitleOutcome } from "./playbackSession.ts";
@@ -19,6 +20,7 @@ const server: PlaybackServer = {
   report: reportPlayback,
   end: endPlayback,
   statement: deviceStatement,
+  typePlays: mediaSourcePlays,
   picks: playTakesPicks,
   linkAnswers: async (link, kind) => {
     const scope = mediaScope(link);

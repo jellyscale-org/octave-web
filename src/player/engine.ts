@@ -100,6 +100,14 @@ export function hasMediaSource(): boolean {
   return "MediaSource" in window || "ManagedMediaSource" in window;
 }
 
+// Whether Media Source Extensions take a type, the way hls.js asks before it adds a source buffer; Safari on iPhone
+// has only the managed kind.
+export function mediaSourcePlays(type: string): boolean {
+  const managed = (window as { ManagedMediaSource?: typeof MediaSource }).ManagedMediaSource;
+  const source = "MediaSource" in window ? MediaSource : managed;
+  return source?.isTypeSupported(type) ?? false;
+}
+
 // hls.js is fetched only for a stream. Without Media Source Extensions the browser's own HLS would ask for
 // every playlist and segment unchecked, so such a browser does not play a stream at all.
 export async function startEngine(
