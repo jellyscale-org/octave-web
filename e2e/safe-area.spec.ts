@@ -39,7 +39,7 @@ function tabs(page: Page) {
   return page.getByRole("navigation", { name: "Main" });
 }
 
-test("upright, the tab bar clears the home indicator and Settings' Back clears the status bar", async ({ page }) => {
+test("upright, the tab bar clears the home indicator, and Settings' Back and the person's page clear the status bar", async ({ page }) => {
   await asPhone(page, upright);
   await page.goto(appAddress);
   await screenReady(page, "Home");
@@ -60,6 +60,11 @@ test("upright, the tab bar clears the home indicator and Settings' Back clears t
   await page.keyboard.press("Tab");
   await expect(skip).toBeFocused();
   await expectInsideSafeArea(skip, upright);
+
+  // The person's page starts 16 below the status bar.
+  await tabs(page).getByRole("link", { name: "Robin" }).click();
+  await screenReady(page, "Robin");
+  expect((await box(page.getByRole("main").locator(":scope > *").first())).top).toBe(upright.insets.top + 16);
 });
 
 test("upright, Films' heading clears the status bar and its pill and last card stay above the bar", async ({ page }) => {

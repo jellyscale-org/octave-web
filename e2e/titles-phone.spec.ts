@@ -112,6 +112,9 @@ test("on a phone, a solid bar with the title comes in behind Back once the words
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(bar).toBeVisible();
   await expect(bar).toHaveText("Glasshouse");
+  // It spans the window, so nothing of the page shows beside it.
+  const barBox = await bar.boundingBox();
+  expect([barBox?.x, barBox?.width]).toEqual([0, 390]);
   // Back stays on top, with the bar and no words beneath it.
   const backBox = await back.boundingBox();
   if (!backBox) throw new Error("Back is not drawn");
@@ -127,7 +130,7 @@ test("on a phone, a solid bar with the title comes in behind Back once the words
   await context.close();
 });
 
-test("on a phone, the keyboard scrolls Cast & Crew sideways to its last person, and Details pairs each label with its value", async ({ browser, browserName }) => {
+test("on a phone, the keyboard scrolls Cast & Crew sideways to its last person, and Details, under its heading, pairs each label with its value", async ({ browser, browserName }) => {
   const context = await phone(browser, browserName, 390);
   const page = await context.newPage();
   await page.goto(`${appAddress}#/title/glasshouse`);
@@ -145,7 +148,7 @@ test("on a phone, the keyboard scrolls Cast & Crew sideways to its last person, 
     });
   }).toBe(true);
 
-  const details = page.locator("dl");
+  const details = page.getByRole("region", { name: "Details" });
   await expect(details.getByRole("term")).toHaveText(["Directed by", "Studio"]);
   await expect(details.getByRole("definition")).toHaveCount(2);
   for (const value of await details.getByRole("definition").all()) await expect(value).not.toBeEmpty();
