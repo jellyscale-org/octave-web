@@ -107,7 +107,7 @@
 
   /* Every page ends with the bar's height, the bottom inset and 16 to spare, so its last item scrolls clear of the bar. */
   .main {
-    padding-block-end: var(--foot-reach);
+    padding-block-end: calc(var(--foot-reach) + var(--ref-space-16));
   }
 
   /* Settings, pushed from the person's page: a solid top bar with Back and the title, which stays as the page scrolls. */

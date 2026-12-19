@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router";
 import { keepTabPlace, tabPlace, type TabPlace } from "../data/tabPlaces.ts";
 import { historyOf, whoState } from "../data/who.ts";
+import { returnedTo } from "./goBack.ts";
 import { tabOf, type Tab } from "./openedFrom.ts";
 
 interface SavedView {
@@ -148,12 +149,15 @@ function nothingHolds(focused: Element | null): boolean {
 }
 
 // The whole of a saved view: its place, its card when the page has drawn it, and the heading until it does.
-function keepPlace(view: SavedView, heading: HTMLElement | null) {
+// `headingWhenNoControl`: Back returned to a page left with no control to come back to, so its heading takes focus and
+// the keyboard carries on from this page, not from the top of the document.
+function keepPlace(view: SavedView, heading: HTMLElement | null, headingWhenNoControl = false) {
   const finished = () => {
     restoring = undefined;
   };
   if (view.focusKey === undefined) {
     restoreView(view);
+    if (headingWhenNoControl && nothingHolds(document.activeElement)) heading?.focus({ preventScroll: true });
     return finished();
   }
   if (restoreView(view)) return finished();
@@ -170,13 +174,16 @@ export function useFocusOnNavigate(keepClaimedFocus = false, placesFocus = false
   const navigationType = useNavigationType();
   const { key, state } = useLocation();
   const sameView = Boolean((state as { sameView?: boolean } | null)?.sameView);
+  // A Back with nothing of Octave's behind it opens the parent screen in this entry's place: arriving, as a link does.
+  const inPlace = Boolean((state as { inPlace?: boolean } | null)?.inPlace);
 
   useLayoutEffect(() => {
     const claimed = keepClaimedFocus && document.activeElement !== null && document.activeElement !== document.body;
     const tab = tabHere();
     const place = tab === undefined ? undefined : tabPlace(profileHere(), tab);
     const kept = place === undefined ? undefined : viewOf(place);
-    if (navigationType === "PUSH" && !sameView && !claimed && !placesFocus) {
+    const arriving = navigationType === "PUSH" || (navigationType === "REPLACE" && inPlace);
+    if (arriving && !sameView && !claimed && !placesFocus) {
       // Arriving at a tab the viewer left opens it where they left it; any other page opens at its top on its heading.
       if (kept === undefined) {
         window.scrollTo({ top: 0, behavior: "instant" });
@@ -191,7 +198,7 @@ export function useFocusOnNavigate(keepClaimedFocus = false, placesFocus = false
     // After this commit: a long list reaches its full height in its own layout effect.
     if (navigationType === "POP" && saved && !placesFocus) {
       restoring = tab;
-      queueMicrotask(() => keepPlace(saved, heading.current));
+      queueMicrotask(() => keepPlace(saved, heading.current, returnedTo()));
     }
 
     // Capture: a click is saved before its link adds an entry, and a row's scrollend does not bubble.
@@ -200,7 +207,7 @@ export function useFocusOnNavigate(keepClaimedFocus = false, placesFocus = false
     return () => {
       for (const name of saveEvents) window.removeEventListener(name, save, true);
     };
-  }, [key, navigationType, sameView, keepClaimedFocus, placesFocus]);
+  }, [key, navigationType, sameView, inPlace, keepClaimedFocus, placesFocus]);
 
   return heading;
 }

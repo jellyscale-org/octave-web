@@ -157,7 +157,7 @@ export function SearchBox({ atFoot = false }: { atFoot?: boolean }) {
 // Below 600 px, Search is its own round button beside the tab bar.
 export function SearchButton() {
   return (
-    <Link className="icon-button tab-bar__round tab-bar__search" to="/search" aria-label={words["nav.search"]()} title={words["nav.search"]()}>
+    <Link className="icon-button tab-bar__round tab-bar__search" to="/search" data-focus-key="nav/search" aria-label={words["nav.search"]()} title={words["nav.search"]()}>
       <Icon name="search" />
     </Link>
   );

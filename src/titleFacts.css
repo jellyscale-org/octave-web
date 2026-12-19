@@ -250,7 +250,7 @@
     line-clamp: 2;
     font-size: 0.875rem;
     line-height: 1.3;
-    overflow-wrap: normal;
+    overflow-wrap: anywhere;
   }
 
   /* Details are label-and-value rows, a hairline between them: the label at the left, the value at the right. */
