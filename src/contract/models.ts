@@ -7,6 +7,7 @@ export interface AudioCapability {
 
 export interface CannotPlay {
   picture?: string;
+  reason?: string;
   trackId: string | null;
   versionId: string;
 }
@@ -198,6 +199,7 @@ export interface LetterList {
 }
 
 export interface Me {
+  accountName?: string;
   isOperator: boolean;
 }
 
@@ -278,6 +280,10 @@ export interface ProfileList {
   profiles: readonly Profile[];
 }
 
+export interface ProfileName {
+  name: string;
+}
+
 export interface ProfileSelection {
   profileId: string;
 }
@@ -304,6 +310,16 @@ export interface RenditionPicture {
   sent: string;
   shown: string;
   width: number;
+}
+
+export interface SearchEntry {
+  film?: Film;
+  show?: Show;
+}
+
+export interface SearchResults {
+  entries: readonly SearchEntry[];
+  next: string | null;
 }
 
 export interface Season {
@@ -365,12 +381,16 @@ export interface Track {
   codec: string;
   commentary: boolean;
   default: boolean;
+  derived?: boolean;
+  derivedFrom?: string;
   forced: boolean;
   hearingImpaired: boolean;
   id: string;
   image: boolean;
   kind: string;
   language: string | null;
+  original?: boolean;
+  originalSource?: string;
   profile?: string;
   text: boolean;
   title: string | null;
@@ -470,4 +490,4 @@ export interface WidePicture {
 export const service = "jellyscale";
 export const actions = ["ask-operator", "check-address", "choose-another", "play-again", "reload", "retry", "sign-in", "update-app"] as const;
 export type Action = (typeof actions)[number];
-export const reasons = ["account-off", "account-stream-limit", "cannot-approve", "cannot-convert-now", "cannot-play-yet", "code-ended", "conversion-stopped", "data-cap-not-met", "device-cannot-play", "device-not-found", "failed", "film-changed", "film-gone", "film-unreadable", "invalid-range", "invalid-request", "list-changed", "machines-busy", "machines-too-slow", "no-access", "not-offered", "not-ready", "not-signed-in", "permission-left-out", "picture-not-found", "playback-ended", "proof-other-person", "provider-cannot-renew", "provider-did-not-ask", "provider-refused", "provider-unavailable", "rendition-unavailable", "request-timed-out", "sign-in-ended", "title-not-found", "too-busy", "too-many-codes", "track-not-found", "track-unavailable", "unavailable", "unknown-address", "version-not-found", "version-not-served", "wrong-origin"] as const;
+export const reasons = ["account-off", "account-stream-limit", "cannot-approve", "cannot-convert-now", "cannot-play-yet", "code-ended", "conversion-stopped", "data-cap-not-met", "device-cannot-play", "device-not-found", "failed", "film-changed", "film-gone", "film-unreadable", "invalid-range", "invalid-request", "last-person", "list-changed", "machines-busy", "machines-too-slow", "name-not-valid", "name-taken", "no-access", "not-allowed", "not-offered", "not-ready", "not-signed-in", "permission-left-out", "picture-not-found", "playback-ended", "proof-other-person", "provider-cannot-renew", "provider-did-not-ask", "provider-refused", "provider-unavailable", "rendition-unavailable", "request-timed-out", "sign-in-ended", "title-not-found", "too-busy", "too-many-codes", "too-many-people", "track-not-found", "track-unavailable", "unavailable", "unknown-address", "version-not-found", "version-not-served", "wrong-origin"] as const;
