@@ -4,6 +4,12 @@ const peek = 0.4;
 // Sizes cards from their token size so that, from the row's start, the window's edge cuts one.
 export function fitCards(track: HTMLElement) {
   const style = getComputedStyle(track);
+  // A row whose cards keep one width leaves the edge to cut wherever it falls.
+  const fixed = style.getPropertyValue("--card-fixed").trim();
+  if (fixed) {
+    track.style.setProperty("--card-width", fixed);
+    return;
+  }
   const scale = Number.parseFloat(style.getPropertyValue("--card-scale")) || 1;
   const token = Number.parseFloat(style.getPropertyValue("--card-token")) * scale;
   const gap = Number.parseFloat(style.columnGap);

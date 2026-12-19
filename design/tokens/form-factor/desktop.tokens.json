@@ -282,10 +282,10 @@
       },
       "wide-card-width": {
         "$value": {
-          "value": 480,
+          "value": 400,
           "unit": "px"
         },
-        "$description": "Large artwork: about two and a half to a 1280-wide window, three and a half at 1920; rows widen or narrow it so the window's edge cuts one."
+        "$description": "A 16:9 card in a row, such as Continue watching: 260 to 420 wide; rows widen or narrow it so the window's edge cuts one."
       },
       "row-poster-width": {
         "$value": {

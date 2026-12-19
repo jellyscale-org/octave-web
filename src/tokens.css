@@ -528,7 +528,7 @@
   --sys-size-stage-words-min: 30rem;
   --sys-size-target-min: 24px;
   --sys-size-thumb-width: 160px;
-  --sys-size-wide-card-width: 480px;
+  --sys-size-wide-card-width: 400px;
   --sys-space-2xl: 64px;
   --sys-space-gutter: 24px;
   --sys-space-inset-x: 48px;
@@ -1129,7 +1129,7 @@
   --sys-size-stage-words-min: 30rem;
   --sys-size-target-min: 24px;
   --sys-size-thumb-width: 160px;
-  --sys-size-wide-card-width: 480px;
+  --sys-size-wide-card-width: 400px;
   --sys-space-2xl: 64px;
   --sys-space-gutter: 24px;
   --sys-space-inset-x: 48px;
