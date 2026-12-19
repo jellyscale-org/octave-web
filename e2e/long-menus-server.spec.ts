@@ -202,26 +202,6 @@ test.describe("an open menu widened from a sheet past 600 px lands by its button
       await expectClearOfButtonAndHeader(page, wide, opened, more);
     }).toPass();
   });
-
-  test("Account", async ({ page }) => {
-    const wide = { width: 650, height: 800 };
-    await page.setViewportSize(narrow);
-    await seedSignIn(page, page.request);
-    await page.goto(fakeServerAddress);
-    const account = page.getByRole("button", { name: words["nav.account"](), exact: true });
-    await account.click();
-    await page.setViewportSize(wide);
-    const opened = page.getByRole("menu", { name: words["nav.account"]() });
-    await expect(opened.getByRole("menuitem").first()).toBeFocused();
-    await expect(async () => {
-      const [shown, button, header] = [await box(opened), await box(account), await box(page.locator(".header"))];
-      expect(shown.top).toBeGreaterThanOrEqual(header.bottom + 8 - slack);
-      expect(shown.top).toBeGreaterThanOrEqual(button.bottom + 8 - slack);
-      expect(shown.right).toBeCloseTo(button.right, 0);
-    }).toPass();
-    const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
-    expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
-  });
 });
 
 test("an open menu follows its button as the page scrolls", async ({ page }) => {

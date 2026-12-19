@@ -99,7 +99,7 @@ export function TitlePage() {
   return (
     <>
       <TitleColor key={details.id} title={sample ?? displayed(details, details.kind)} />
-      <TitleBack parent={parent} />
+      <TitleBack parent={parent} name={details.name} />
       {details.kind === "film"
         ? <FilmPage key={details.id} details={details} sample={sample} entry={entry} waited={waited} tried={choice.titleId === details.id ? choice.tried : undefined} />
         : <ShowPage key={details.id} details={details} sample={sample} entry={entry} waited={waited} seasonId={seasonId ?? search.get("season") ?? undefined} />}

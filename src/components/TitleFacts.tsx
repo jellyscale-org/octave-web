@@ -2,6 +2,7 @@ import { useId } from "react";
 import { initials, type TitleFacts } from "../data/titleFacts.ts";
 import { isolate } from "../data/untrusted.ts";
 import { words } from "../words.ts";
+import { useTabBar } from "./TabBar.tsx";
 
 // What a server's enrichment adds to a title's page, all read-only text: no focus stops and no links.
 
@@ -39,14 +40,16 @@ function PersonPill({ name, director = false }: { name: string; director?: boole
   );
 }
 
-// The server names no portraits, so the cast and director are pills of names, never empty pictures.
+// The server names no portraits, so the cast and director are initials and names, never empty pictures: pills, and
+// under 600 px one row of discs swiped sideways, which the keyboard scrolls once it has focus.
 function CastAndCrew({ director, cast }: Pick<TitleFacts, "director" | "cast">) {
   const headingId = useId();
+  const narrow = useTabBar();
   if (!director && cast.length === 0) return null;
   return (
     <section className="title-people" aria-labelledby={headingId}>
       <h2 className="title-facts__heading" id={headingId}>{director ? words["heading.castAndCrew"]() : words["heading.cast"]()}</h2>
-      <ul className="title-people__list">
+      <ul className="title-people__list" tabIndex={narrow ? 0 : undefined} aria-labelledby={narrow ? headingId : undefined}>
         {director && <PersonPill name={director} director />}
         {cast.map((name, index) => <PersonPill name={name} key={index} />)}
       </ul>

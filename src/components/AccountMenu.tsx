@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { useLocation, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { breakpoints } from "../breakpoints.generated.ts";
 import type { Profile } from "../data/people.ts";
 import { historyOf, useWho } from "../data/who.ts";
-import { signOut, signOutForAnotherServer, useSession } from "../signIn/session.ts";
-import type { SignOutProblem } from "../signIn/signOutOutcome.ts";
 import { words } from "../words.ts";
-import { SignOutConfirm } from "./SignOutConfirm.tsx";
-import { Sheet } from "./Sheet.tsx";
 import { Icon } from "./Icons.tsx";
+import { useLeaving } from "./Leaving.tsx";
 import { pointAround, type MenuPoint } from "./menuPlacement.ts";
 import { ProfileMenu, type ProfileMenuItem } from "./ProfileMenu.tsx";
 
@@ -49,17 +46,17 @@ function accountItems(actions: Actions): ProfileMenuItem[] {
   ];
 }
 
-const sheetQuery = `(max-width: ${breakpoints["ref.breakpoint.width.menu-sheet-max"]})`;
+const narrowQuery = `(max-width: ${breakpoints["ref.breakpoint.width.tab-bar-max"]})`;
 
-function subscribeSheet(change: () => void): () => void {
-  const query = window.matchMedia(sheetQuery);
+function subscribeNarrow(change: () => void): () => void {
+  const query = window.matchMedia(narrowQuery);
   query.addEventListener("change", change);
   return () => query.removeEventListener("change", change);
 }
 
-// Under 600 px the account menu is a bottom sheet, not a menu beside its button.
-function useAccountSheet(): boolean {
-  return useSyncExternalStore(subscribeSheet, () => window.matchMedia(sheetQuery).matches);
+// Under 600 px there is no account menu: the person's tab opens their page instead.
+function useNarrow(): boolean {
+  return useSyncExternalStore(subscribeNarrow, () => window.matchMedia(narrowQuery).matches);
 }
 
 interface AccountMenuState {
@@ -71,7 +68,7 @@ export interface AccountMenu {
   person: Profile;
   hidden: boolean;
   open: boolean;
-  sheet: boolean;
+  narrow: boolean;
   button: RefObject<HTMLButtonElement | null>;
   openFrom: (opener: HTMLElement | null) => void;
   layer: ReactNode;
@@ -81,38 +78,32 @@ export interface AccountMenu {
 export function useAccountMenu(person: Profile | null): AccountMenu | null {
   const who = useWho();
   const navigate = useNavigate();
-  const location = useLocation();
-  const asSheet = useAccountSheet();
+  const narrow = useNarrow();
   const button = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const [menu, setMenu] = useState<AccountMenuState | null>(null);
-  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
-  const [failedChangeServer, setFailedChangeServer] = useState<SignOutProblem | null>(null);
-  const sample = useSession().status === "sample";
   const hidden = historyOf(who) === null;
 
   // Back to what opened the menu, or to the account button when the line it was opened from has gone, or to the page
-  // where no account button is drawn (under 600 px it is on Home only).
+  // where no account button is drawn (under 600 px).
   function returnFocus() {
     const target = opener.current?.isConnected ? opener.current : (button.current ?? document.getElementById("content"));
     target?.focus({ preventScroll: true });
   }
+  const leaving = useLeaving(returnFocus);
 
   function close() {
     setMenu(null);
     returnFocus();
   }
 
-  // The popup only exists where its opener does: wide everywhere, and on Home only under 600 px. A resize or
-  // navigation that leaves that ground closes it instead of stranding it over a page with no account button.
+  // The menu only exists where its opener does, at 600 px and wider. A resize under 600 px closes it instead of
+  // stranding it over a page with no account button.
   useEffect(() => {
-    if (!menu) return;
-    const allowed = !asSheet || location.pathname === "/";
-    if (!allowed) {
-      setMenu(null);
-      document.getElementById("content")?.focus({ preventScroll: true });
-    }
-  }, [menu, asSheet, location.pathname]);
+    if (!menu || !narrow) return;
+    setMenu(null);
+    document.getElementById("content")?.focus({ preventScroll: true });
+  }, [menu, narrow]);
 
   function openFrom(element: HTMLElement | null) {
     if (menu) {
@@ -123,17 +114,6 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
     setMenu({ point: pointAround(element, true), byPointer: false });
   }
 
-  // Use another server signs out first. Only a 204 or a 401 moves on; a failure stays signed in, keeps
-  // the page key, and opens the same dialog with the approved sentence and Try again.
-  async function changeServer() {
-    if (sample) {
-      returnFocus();
-      return;
-    }
-    const outcome = await signOutForAnotherServer();
-    if (outcome.kind === "failed") setFailedChangeServer(outcome.problem);
-  }
-
   const actions: Actions = {
     settings: () => {
       setMenu(null);
@@ -141,11 +121,11 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
     },
     changeServer: () => {
       setMenu(null);
-      void changeServer();
+      leaving.changeServer();
     },
     confirmSignOut: () => {
       setMenu(null);
-      setConfirmingSignOut(true);
+      leaving.confirmSignOut();
     },
   };
 
@@ -154,30 +134,7 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
   const items = accountItems(actions);
   const layer = (
     <>
-      {menu && asSheet && (
-        <Sheet title={words["nav.account"]()} place="bottom" onClose={close}>
-          {() => (
-            <>
-              <p className="account-sheet__detail"><bdi>{address}</bdi></p>
-              <ul className="account-sheet__list">
-                {items.map((item, index) => (
-                  <li key={item.id} className={item.separated ? "menu__separated" : undefined}>
-                    <button
-                      className="sheet-row account-sheet__row"
-                      type="button"
-                      data-autofocus={index === 0 ? "" : undefined}
-                      onClick={() => item.onSelect()}
-                    >
-                      {item.label}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </Sheet>
-      )}
-      {menu && !asSheet && (
+      {menu && (
         <ProfileMenu
           className="menu--account"
           name={words["nav.account"]()}
@@ -189,31 +146,11 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
           onClose={close}
         />
       )}
-      {confirmingSignOut && (
-        <SignOutConfirm
-          shared={!who.straight}
-          attempt={sample ? () => Promise.resolve({ kind: "signed-out" as const }) : signOut}
-          onClose={() => {
-            setConfirmingSignOut(false);
-            returnFocus();
-          }}
-        />
-      )}
-      {failedChangeServer && (
-        <SignOutConfirm
-          shared={!who.straight}
-          attempt={signOutForAnotherServer}
-          initialProblem={failedChangeServer}
-          onClose={() => {
-            setFailedChangeServer(null);
-            returnFocus();
-          }}
-        />
-      )}
+      {leaving.layer}
     </>
   );
 
-  return { person, hidden, open: menu !== null, sheet: asSheet, button, openFrom, layer };
+  return { person, hidden, open: menu !== null, narrow, button, openFrom, layer };
 }
 
 // The account icon, never an initial and never a name: the button is only ever Account. While history is hidden,
@@ -228,7 +165,7 @@ export function AccountButton({ account }: { account: AccountMenu }) {
       ref={account.button}
       aria-label={label}
       title={label}
-      aria-haspopup={account.sheet ? "dialog" : "menu"}
+      aria-haspopup="menu"
       aria-expanded={account.open}
       onClick={(event) => account.openFrom(event.currentTarget)}
       onKeyDown={(event) => {
@@ -243,8 +180,8 @@ export function AccountButton({ account }: { account: AccountMenu }) {
   );
 }
 
-// In view while watching with others, read before the page. It opens the account menu where that menu is
-// allowed: everywhere wide, and on Home only under 600 px. Elsewhere narrow it is only words.
+// In view while watching with others, read before the page. It opens the account menu where there is one, at 600 px and
+// wider; under 600 px it is only words, and the person's tab is the way to their page.
 export function WithOthersLine({ account, canOpen }: { account: AccountMenu; canOpen: boolean }) {
   const line = words["who.withOthersLineThisAccount"]();
   return (
@@ -254,7 +191,7 @@ export function WithOthersLine({ account, canOpen }: { account: AccountMenu; can
         <button
           className="with-others__line"
           type="button"
-          aria-haspopup={account.sheet ? "dialog" : "menu"}
+          aria-haspopup="menu"
           aria-expanded={account.open}
           onClick={(event) => account.openFrom(event.currentTarget)}
           onKeyDown={(event) => {

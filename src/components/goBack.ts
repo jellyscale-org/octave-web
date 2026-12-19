@@ -1,6 +1,8 @@
 import type { MouseEvent } from "react";
 import { useNavigate } from "react-router";
 import { opensElsewhere } from "../player/sideways.ts";
+import { tabName } from "../data/personWords.ts";
+import { whoState } from "../data/who.ts";
 import { words } from "../words.ts";
 import { isSameTitlePage, routeOf, tabOf, type Tab } from "./openedFrom.ts";
 
@@ -64,13 +66,19 @@ export function tabAddress(tab: Tab): string {
   return tab === "home" ? "/" : `/${tab}`;
 }
 
+// What a tab is called: its name, or for the person's tab, the person's.
+export function tabWord(tab: Tab): string {
+  if (tab === "account") return tabName(whoState().chosen);
+  return words[`nav.${tab}`]();
+}
+
 // What a Back control is named: where it goes, when that is known. Arrived at directly, it opens the parent screen in
 // this entry's place; a title's page behind says the title's name; a tab behind says the tab's; and a page behind that
 // is neither is named only as Back.
 export function backWord(parent: Tab): string {
-  if (!depth()) return words["action.backToTitle"]({ title: words[`nav.${parent}`]() });
+  if (!depth()) return words["action.backToTitle"]({ title: tabWord(parent) });
   const tab = tabBehind();
-  if (tab !== undefined) return words["action.backToTitle"]({ title: words[`nav.${tab}`]() });
+  if (tab !== undefined) return words["action.backToTitle"]({ title: tabWord(tab) });
   const title = titlePageBehind();
   if (title !== undefined) return words["action.backToTitle"]({ title });
   return words["action.back"]();

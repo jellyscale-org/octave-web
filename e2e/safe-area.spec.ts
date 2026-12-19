@@ -39,15 +39,19 @@ function tabs(page: Page) {
   return page.getByRole("navigation", { name: "Main" });
 }
 
-test("upright, the tab bar clears the home indicator and Home's account clears the status bar", async ({ page }) => {
+test("upright, the tab bar clears the home indicator and Settings' Back clears the status bar", async ({ page }) => {
   await asPhone(page, upright);
   await page.goto(appAddress);
   await screenReady(page, "Home");
   const bar = await box(tabs(page));
   expect(bar.bottom).toBe(upright.size.height - upright.insets.bottom - 16);
-  const account = page.getByRole("button", { name: "Account" });
-  expect((await box(account)).top).toBe(upright.insets.top + 16);
-  await expectInsideSafeArea(account, upright);
+  await expectInsideSafeArea(tabs(page).getByRole("link", { name: "Robin" }), upright);
+
+  await page.goto(`${appAddress}#/settings`);
+  await screenReady(page, "Settings");
+  const back = page.getByRole("link", { name: "Back to Robin", exact: true });
+  expect((await box(back)).top).toBe(upright.insets.top + 16);
+  await expectInsideSafeArea(back, upright);
 
   // Skip to content stays out of sight above the status bar until the keyboard reaches it, then shows below it.
   const skip = page.getByRole("link", { name: "Skip to content" });

@@ -58,8 +58,11 @@ test("a film's enriched facts show as the server sends them, read-only, with whe
   await expect(page.getByRole("term")).toHaveText(["Directed by", "Studio"]);
   await expect(page.getByRole("definition")).toHaveText(["\u2068Director A\u2069", "\u2068Studio One\u2069"]);
   await expect(page.getByText(`Facts and pictures come from ${new URL(fakeServerAddress).host}, which may take them from TMDB.`, { exact: true })).toBeVisible();
-  // None of it is a link or a focus stop.
-  await expect(page.locator(".title-rating, .genre-chips, .title-facts").locator("a, button, [tabindex]")).toHaveCount(0);
+  // None of it is a link or a button; under 600 px the one row of people is the only focus stop, so the keyboard can
+  // scroll it sideways.
+  await expect(page.locator(".title-rating, .genre-chips, .title-facts").locator("a, button")).toHaveCount(0);
+  await expect(page.locator(".title-rating, .genre-chips, .title-facts").locator("[tabindex]")).toHaveCount(1);
+  await expect(credits.getByRole("list", { name: "Cast & Crew" })).toHaveAttribute("tabindex", "0");
 });
 
 test("facts that are absent, blank or out of range are left out, and the rest show cleaned of controls", async ({ page }) => {
@@ -368,11 +371,9 @@ test("a title that can't be reached on asking again stays as shown, and says not
 
 test("after signing out, a title opened before never shows from memory", async ({ page }) => {
   await keepRooms(page);
-  // Under 600 px the account is in Home's corner.
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }).click();
-  await page.getByRole("button", { name: /^Account/ }).click();
-  // Under 600 px the menu is a sheet, so Sign out is a plain button in it.
-  await page.getByRole("dialog", { name: "Account", exact: true }).getByRole("button", { name: "Sign out", exact: true }).click();
+  // Under 600 px Sign out is on the person's page, behind their tab.
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Account", exact: true }).click();
+  await page.getByRole("main").getByRole("button", { name: "Sign out", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Sign out", exact: true }).click();
   const rooms = page.getByRole("heading", { level: 1, name: "12 Rooms" });
   await expect(signInButton(page)).toBeVisible();

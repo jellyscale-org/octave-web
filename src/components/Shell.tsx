@@ -23,7 +23,8 @@ import { Icon } from "./Icons.tsx";
 import { BackToTab, focusSearchField, SearchBox, SearchButton } from "./SearchBox.tsx";
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { isPlainSingleKey } from "./singleKey.ts";
-import { MainLink, useTabBar } from "./TabBar.tsx";
+import type { Tab } from "./openedFrom.ts";
+import { MainLink, PersonTab, useTabBar } from "./TabBar.tsx";
 
 interface ShellProps {
   children: ReactNode;
@@ -71,7 +72,8 @@ function browseAddress(kind: BrowseKind, preferences: Readonly<Preferences>) {
 export function Shell({ children, mainRef }: ShellProps) {
   const viewer = useViewer();
   const navigate = useNavigate();
-  const account = useAccountMenu(useWho().chosen);
+  const person = useWho().chosen;
+  const account = useAccountMenu(person);
   // Routes are matched the way the router matches them, case included, never by string prefixes.
   const onFilms = useMatch("/films") !== null;
   const onShows = useMatch("/shows") !== null;
@@ -95,12 +97,15 @@ export function Shell({ children, mainRef }: ShellProps) {
   const filmsCurrent = onTitle && stageKind === "film";
   const showsCurrent = onTitle && stageKind === "show";
   const homeCurrent = useMatch({ path: "/", end: true }) !== null;
+  const onPerson = useMatch("/account") !== null;
+  const onSettings = useMatch("/settings") !== null;
   const tabBar = useTabBar();
-  // Search is no tab and no link of its own: where it is open, none of the three is the current page.
-  let currentTab: "home" | "films" | "shows" | null = null;
+  // Search is no tab and no link of its own: where it is open, no tab is the current page.
+  let currentTab: Tab | null = null;
   if (homeCurrent) currentTab = "home";
   if (onFilms || filmsCurrent) currentTab = "films";
   if (onShows || showsCurrent) currentTab = "shows";
+  if (onPerson || onSettings) currentTab = "account";
 
   // "/" puts the viewer in the search field from anywhere; below 600 px, where the field is on the search page only,
   // it opens that page.
@@ -198,21 +203,22 @@ export function Shell({ children, mainRef }: ShellProps) {
           <MainLink to="/" name={words["nav.home"]()} current={currentTab === "home"} tabBar={tabBar} icon="home" currentIcon="home-fill" focusKey="nav/home" />
           <MainLink to={browseAddress("films", viewer.preferences)} name={words["nav.films"]()} current={currentTab === "films"} tabBar={tabBar} icon="film" currentIcon="film-fill" focusKey="nav/films" />
           <MainLink to={browseAddress("shows", viewer.preferences)} name={words["nav.shows"]()} current={currentTab === "shows"} tabBar={tabBar} icon="show" currentIcon="show-fill" focusKey="nav/shows" />
+          {tabBar && <PersonTab person={person} current={currentTab === "account"} />}
         </nav>
         {tabBar && onSearch && <BackToTab />}
         {tabBar && !onSearch && <SearchButton />}
         {tabBar && onSearch && <SearchBox atFoot />}
         <div className="header__end">
           {!tabBar && <SearchBox />}
-          {/* Under 600 px the account is in Home's corner only. */}
-          {(!tabBar || homeCurrent) && account && <AccountButton account={account} />}
-          {(!tabBar || homeCurrent) && !account && (
+          {/* Under 600 px the person's tab stands in for the account button. */}
+          {!tabBar && account && <AccountButton account={account} />}
+          {!tabBar && !account && (
             <Link className="icon-button header__account" to="/settings" aria-label={words["nav.account"]()} title={words["nav.account"]()}>
               <Icon name="account" />
             </Link>
           )}
         </div>
-        {account && <WithOthersLine account={account} canOpen={!account.sheet || homeCurrent} />}
+        {account && <WithOthersLine account={account} canOpen={!account.narrow} />}
       </header>
       <main className="main" id="content" tabIndex={-1} ref={mainRef} {...askAheadEvents}>
         {children}

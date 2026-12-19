@@ -71,3 +71,8 @@ export function personWords(person: Profile): PersonWords {
     onlyMeHelp: words["device.onlyMeHelp"]({ name }),
   };
 }
+
+// The person's tab under 600 px is named for them; a sign-in with no name is the Account tab.
+export function tabName(person: Profile | null): string {
+  return person?.name ?? words["nav.account"]();
+}

@@ -168,6 +168,12 @@ export function ask(): void {
   askNow();
 }
 
+// Switch profile: the question comes back now, even on a browser that goes straight, which still opens straight next
+// time.
+export function switchPerson(): void {
+  askNow();
+}
+
 // A personal browser asks nothing and plays on while hidden; only a page that is left pauses its film, so the page
 // drawn again waits at its place.
 function pauseInPlace() {

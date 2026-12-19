@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { Link } from "react-router";
 import { Icon } from "../components/Icons.tsx";
 import { ShortcutsDialog } from "../components/ShortcutsDialog.tsx";
 import { SignedInDevices } from "../components/SignedInDevices.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
+import { backWord, useGoBack } from "../components/goBack.ts";
+import { useTabBar } from "../components/TabBar.tsx";
 import { decodeIdentity } from "../contract/answers.ts";
 import type { SkipStep } from "../data/preferences.ts";
 import { useViewer } from "../data/viewer.tsx";
@@ -88,7 +91,7 @@ function KeyboardSettings() {
   const [showShortcuts, setShowShortcuts] = useState(false);
   const everyShortcut = useRef<HTMLButtonElement>(null);
   return (
-    <section className="settings__section" aria-labelledby="settings-keyboard-heading">
+    <section className="settings__section settings__keyboard" aria-labelledby="settings-keyboard-heading">
       <h2 className="settings__section-heading" id="settings-keyboard-heading">{words["heading.keyboard"]()}</h2>
       <ul className="settings__list">
         <SwitchSetting
@@ -212,11 +215,26 @@ function AboutSettings() {
   );
 }
 
+// Under 600 px Settings is pushed from the person's page, with Back to it in a top bar beside the title.
+function SettingsBack() {
+  const goBack = useGoBack("/account");
+  const name = backWord("account");
+  return (
+    <Link className="icon-button settings__back" to="/account" aria-label={name} title={name} onClick={goBack}>
+      <Icon name="back" />
+    </Link>
+  );
+}
+
 export function Settings() {
   const heading = useFocusOnNavigate();
+  const narrow = useTabBar();
   return (
     <div className="settings">
-      <h1 className="settings__heading" tabIndex={-1} ref={heading}>{words["heading.settings"]()}</h1>
+      <div className="settings__bar">
+        {narrow && <SettingsBack />}
+        <h1 className="settings__heading" tabIndex={-1} ref={heading}>{words["heading.settings"]()}</h1>
+      </div>
       <SavingError />
       <PlaybackSettings />
       <KeyboardSettings />

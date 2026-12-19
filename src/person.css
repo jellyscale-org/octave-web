@@ -1,0 +1,131 @@
+/* The person's page, which their tab opens under 600 px: their disc, name and address, then rows 56 tall with a hairline
+   between them. */
+
+.person {
+  display: grid;
+  max-inline-size: 40rem;
+  gap: var(--ref-space-32);
+}
+
+/* A person's disc: their initial, or the account icon, on the control tone. */
+.person-disc {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: var(--ref-radius-full);
+  background: var(--sys-color-surface-control);
+  color: var(--sys-color-text-primary);
+  font-family: var(--sys-type-label-font-family);
+  font-size: 0.75rem;
+  font-weight: var(--sys-type-label-font-weight);
+  line-height: 1;
+}
+
+.person-disc .icon {
+  inline-size: 60%;
+  block-size: 60%;
+}
+
+.person-disc--large {
+  inline-size: 64px;
+  block-size: 64px;
+  font-size: 1.75rem;
+}
+
+.person__head {
+  display: flex;
+  align-items: center;
+  gap: var(--ref-space-16);
+  min-inline-size: 0;
+}
+
+.person__who {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--ref-space-4);
+}
+
+.person__name {
+  margin: 0;
+  color: var(--sys-color-text-primary);
+  font-family: var(--sys-type-label-font-family);
+  font-size: 1.75rem;
+  font-weight: var(--sys-type-label-font-weight);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.person__name:focus-visible {
+  outline: none;
+}
+
+.person__address {
+  margin: 0;
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-meta-font-family);
+  font-size: var(--sys-type-meta-font-size);
+  line-height: var(--sys-type-meta-line-height);
+  overflow-wrap: anywhere;
+}
+
+.person__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.person__rows > li {
+  border-block-end: var(--ref-border-hairline) solid var(--sys-color-line-subtle);
+}
+
+.person__row {
+  display: flex;
+  inline-size: 100%;
+  min-block-size: 56px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ref-space-16);
+  padding: var(--ref-space-8) 0;
+  border: 0;
+  background: none;
+  color: var(--sys-color-text-primary);
+  font-family: var(--sys-type-label-font-family);
+  font-size: 1.0625rem;
+  font-weight: var(--sys-type-label-font-weight);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.person__row--quiet {
+  font-weight: var(--sys-type-body-font-weight);
+}
+
+.person__row:focus-visible {
+  outline-offset: calc(var(--sys-focus-ring-width) * -1);
+}
+
+.person__value {
+  min-inline-size: 0;
+  color: var(--sys-color-text-secondary);
+  font-weight: var(--sys-type-body-font-weight);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.person__row .icon {
+  color: var(--sys-color-text-secondary);
+}
+
+/* The caret points the way the page reads. */
+.person__row:dir(rtl) .icon {
+  transform: scaleX(-1);
+}
+
+@media (forced-colors: active) {
+  .person-disc {
+    border: var(--ref-border-hairline) solid CanvasText;
+  }
+}

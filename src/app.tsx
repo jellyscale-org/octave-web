@@ -11,6 +11,7 @@ import { ApproveTv } from "./pages/ApproveTv.tsx";
 import { Home } from "./pages/Home.tsx";
 import { Browse } from "./pages/Browse.tsx";
 import { Search } from "./pages/Search.tsx";
+import { Person } from "./pages/Person.tsx";
 import { Settings } from "./pages/Settings.tsx";
 import { TitlePage } from "./pages/TitlePage.tsx";
 
@@ -37,6 +38,7 @@ function Screens() {
         <Route path="/films" element={<Browse key="films" kind="films" />} />
         <Route path="/shows" element={<Browse key="shows" kind="shows" />} />
         <Route path="/search" element={<Search />} />
+        <Route path="/account" element={<Person />} />
         <Route path="/settings" element={<Settings />} />
         {/* Old grouped Settings links (…/settings/account and the like) land on Settings, not Home. */}
         <Route path="/settings/:group" element={<Navigate to="/settings" replace />} />

@@ -256,8 +256,13 @@ test("at 390 wide a failed sign-out keeps its sentence and both actions in view,
   await seedSignIn(page, page.request);
   await page.goto(`${fakeServerAddress}#/`);
   await screenReady(page, "Home");
-  await page.getByRole("button", { name: "Account", exact: true }).click();
-  await page.getByRole("dialog", { name: "Account", exact: true }).getByRole("button", { name: "Sign out" }).click();
+  // A sign-in with no named person: its tab reads Account, and its page says This account and gives the address.
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Account", exact: true }).click();
+  await screenReady(page, "This account");
+  await expect(page.getByRole("main").getByText(host, { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText(/server/i)).toHaveCount(0);
+  const signOutRow = page.getByRole("main").getByRole("button", { name: "Sign out", exact: true });
+  await signOutRow.click();
   await signOutDialog(page).getByRole("button", { name: "Sign out", exact: true }).click();
 
   const dialog = await failed(page, `${host} is busy right now, so this browser is still signed in.`);
@@ -273,9 +278,9 @@ test("at 390 wide a failed sign-out keeps its sentence and both actions in view,
   expect(overflow).toBeLessThanOrEqual(0);
   expect(await seriousFindings(page)).toEqual([]);
 
-  // Pointer: Cancel closes it and the account button takes focus back.
+  // Pointer: Cancel closes it and the Sign out row takes focus back.
   await cancelButton.click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Account", exact: true })).toBeFocused();
+  await expect(signOutRow).toBeFocused();
   expect(await storedKey(page)).not.toBeNull();
 });

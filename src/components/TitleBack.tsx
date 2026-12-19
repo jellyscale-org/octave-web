@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Link } from "react-router";
 import { Icon } from "./Icons.tsx";
 import { Tip, useTip } from "./Tip.tsx";
@@ -5,26 +6,64 @@ import { useTabBar } from "./TabBar.tsx";
 import { backWord, tabAddress, useGoBack } from "./goBack.ts";
 import type { Tab } from "./openedFrom.ts";
 
+// The title's words have reached the bar's foot as the page scrolls, so the bar behind Back must be solid: Back never
+// sits over words.
+function useWordsUnderBar(bar: RefObject<HTMLElement | null>, active: boolean): boolean {
+  const [under, setUnder] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    function check() {
+      const words = document.querySelector(".title-page .title-card__intro");
+      if (!words || !bar.current) return;
+      setUnder(words.getBoundingClientRect().top < bar.current.getBoundingClientRect().bottom);
+    }
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check);
+    return () => {
+      window.removeEventListener("scroll", check);
+      window.removeEventListener("resize", check);
+    };
+  }, [bar, active]);
+  return active && under;
+}
+
+interface TitleBackProps {
+  parent: Tab;
+  // The title the page shows: once its picture has scrolled away, a solid bar with Back and this name fades in.
+  name?: string;
+}
+
 // Under 600 px wide a title's page keeps Back at its top left, on the tone the foot bar uses, blurred so it reads over
 // any picture. It goes where any Back goes, and is named for it, in a tooltip too: for the pointer, the keyboard and a
 // long touch press.
-export function TitleBack({ parent }: { parent: Tab }) {
+export function TitleBack({ parent, name }: TitleBackProps) {
   const narrow = useTabBar();
   const goBack = useGoBack(tabAddress(parent));
   const { tip, shown, handlers } = useTip();
+  const bar = useRef<HTMLDivElement>(null);
+  const solid = useWordsUnderBar(bar, narrow && name !== undefined);
   if (!narrow) return null;
-  const name = backWord(parent);
+  const back = backWord(parent);
   return (
-    <Link
-      className="icon-button title-page__back"
-      to={tabAddress(parent)}
-      aria-label={name}
-      data-tip={shown || undefined}
-      onClick={goBack}
-      {...handlers}
-    >
-      <Icon name="back" />
-      <Tip className="tip" label={name} tip={tip} />
-    </Link>
+    <>
+      {/* The page's own heading already names the title; the bar repeats it for the eye only. */}
+      {name !== undefined && (
+        <div className="title-bar" ref={bar} data-shown={solid || undefined} aria-hidden="true">
+          <bdi className="title-bar__name">{name}</bdi>
+        </div>
+      )}
+      <Link
+        className="icon-button title-page__back"
+        to={tabAddress(parent)}
+        aria-label={back}
+        data-tip={shown || undefined}
+        onClick={goBack}
+        {...handlers}
+      >
+        <Icon name="back" />
+        <Tip className="tip" label={back} tip={tip} />
+      </Link>
+    </>
   );
 }

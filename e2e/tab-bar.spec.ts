@@ -16,7 +16,7 @@ async function box(locator: Locator) {
 }
 
 // The bar runs from 16 at the left to 96 from the right, beside Search's round button 16 from the right, with its tabs
-// spread evenly across that span and no empty slot at the right.
+// spread evenly across that span and no empty slot at the right: Home, Films, Shows and the person.
 async function expectFullWidthBar(tabs: Locator, width: number) {
   const bar = await box(tabs);
   expect(Math.round(bar.x)).toBe(16);
@@ -29,12 +29,13 @@ async function expectFullWidthBar(tabs: Locator, width: number) {
     const rect = link.getBoundingClientRect();
     return { left: rect.left, right: rect.right, middle: rect.left + rect.width / 2 };
   }));
-  const [first, middle, last] = tabBoxes;
-  if (!first || !middle || !last) throw new Error("the bar does not hold three tabs");
+  const [first, second, third, last] = tabBoxes;
+  if (!first || !second || !third || !last) throw new Error("the bar does not hold four tabs");
   expect(first.left).toBeGreaterThanOrEqual(bar.x);
   expect(last.right).toBeLessThanOrEqual(bar.x + bar.width);
-  expect(middle.middle - first.middle).toBeCloseTo(last.middle - middle.middle, 0);
-  expect(middle.middle).toBeCloseTo(bar.x + bar.width / 2, 0);
+  expect(second.middle - first.middle).toBeCloseTo(third.middle - second.middle, 0);
+  expect(third.middle - second.middle).toBeCloseTo(last.middle - third.middle, 0);
+  expect((second.middle + third.middle) / 2).toBeCloseTo(bar.x + bar.width / 2, 0);
   const leftGap = first.left - bar.x;
   const rightGap = bar.x + bar.width - last.right;
   expect(rightGap).toBeCloseTo(leftGap, 0);
@@ -58,7 +59,7 @@ test("under 600 px the tab bar takes the top bar's place, and at 600 px the top 
   const tabs = mainNavigation(page);
   const wordmark = page.getByRole("link", { name: "Octave" });
   await expect(wordmark).toHaveCount(0);
-  await expect(tabs.getByRole("link")).toHaveText(["Home", "Films", "Shows"]);
+  await expect(tabs.getByRole("link")).toHaveText(["Home", "Films", "Shows", /Robin$/]);
   // It floats at the window's foot beside Search's round button.
   const bar = await expectFullWidthBar(tabs, 599);
   expect(bar.y + bar.height).toBeGreaterThan(844 - 40);
@@ -98,31 +99,31 @@ test("Tab reaches each tab after Skip to content, with a ring in view and nothin
   await initialScreenReady(page, "Home");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
-  for (const name of ["Home", "Films", "Shows"]) {
+  for (const name of ["Home", "Films", "Shows", "Robin"]) {
     await page.keyboard.press("Tab");
     const tab = mainNavigation(page).getByRole("link", { name });
     await expect(tab).toBeFocused();
     expect(await tab.evaluate((element) => element.matches(":focus-visible") && getComputedStyle(element).outlineStyle !== "none")).toBe(true);
     expect(await inViewUncovered(tab)).toBe(true);
   }
-  // Search's round button follows the tabs, and Home's own account button follows it.
+  // Search's round button follows the tabs; Home has no account button of its own.
   await page.keyboard.press("Tab");
   const search = page.getByRole("link", { name: "Search", exact: true });
   await expect(search).toBeFocused();
   expect(await inViewUncovered(search)).toBe(true);
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Account" })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog", { name: "Account", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement?.closest("header"))).toBeNull();
 });
 
-test("under 600 px the foot bar holds three tabs beside Search's round button", async ({ page }) => {
-  await page.setViewportSize(phone);
+test("under 600 px the foot bar holds four tabs beside Search's round button, down to 320 wide", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
   await page.goto(appAddress);
   await screenReady(page, "Home");
+  await expectFullWidthBar(mainNavigation(page), 320);
+  await page.setViewportSize(phone);
   const tabs = mainNavigation(page);
-  await expect(tabs.getByRole("link")).toHaveCount(3);
-  await expect(tabs.getByRole("link")).toHaveText(["Home", "Films", "Shows"]);
+  await expect(tabs.getByRole("link")).toHaveCount(4);
+  await expect(tabs.getByRole("link")).toHaveText(["Home", "Films", "Shows", /Robin$/]);
   await expectFullWidthBar(tabs, phone.width);
   await expect(page.getByRole("searchbox")).toHaveCount(0);
   expect(await inViewUncovered(page.getByRole("link", { name: "Search", exact: true }))).toBe(true);
@@ -140,7 +141,7 @@ test("on a phone the foot bar stays on a title page, and its tabs still lead awa
   await page.goto(`${appAddress}#/title/glasshouse`);
   await screenReady(page, "Glasshouse");
   const tabs = mainNavigation(page);
-  await expect(tabs.getByRole("link")).toHaveText(["Home", "Films", "Shows"]);
+  await expect(tabs.getByRole("link")).toHaveText(["Home", "Films", "Shows", /Robin$/]);
   const bar = await expectFullWidthBar(tabs, phone.width);
   expect(bar.y + bar.height).toBeGreaterThan(844 - 40);
   expect(await inViewUncovered(tabs.getByRole("link", { name: "Home" }))).toBe(true);
@@ -154,25 +155,6 @@ test("on a phone the foot bar stays on a title page, and its tabs still lead awa
   await tabs.getByRole("link", { name: "Films" }).click();
   await screenReady(page, "Films");
   await expect(mainNavigation(page).getByRole("link", { name: "Films" })).toHaveAttribute("aria-current", "page");
-});
-
-test("under 600 px the account sits in Home's top corner only", async ({ page }) => {
-  await page.setViewportSize(phone);
-  await page.goto(appAddress);
-  await screenReady(page, "Home");
-  const account = page.getByRole("button", { name: "Account" });
-  const corner = await box(account);
-  expect(corner.y).toBeLessThan(40);
-  expect(phone.width - (corner.x + corner.width)).toBeLessThan(40);
-  expect(await inViewUncovered(account)).toBe(true);
-  // It scrolls away with the page, and comes back into view when the keyboard reaches it.
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await account.focus();
-  expect(await inViewUncovered(account)).toBe(true);
-
-  await mainNavigation(page).getByRole("link", { name: "Films" }).click();
-  await screenReady(page, "Films");
-  await expect(account).toHaveCount(0);
 });
 
 test("on a phone, Films' sort pill sits just above the tab bar and the grid's last row ends above both", async ({ page }) => {
@@ -197,7 +179,7 @@ test("on a phone, Films' sort pill sits just above the tab bar and the grid's la
 test.describe("watching with others", () => {
   test.use({ storageState: emptyBrowser });
 
-  test("on a phone, the line off Home is only words and opens no account sheet there", async ({ page }) => {
+  test("on a phone, the line is only words and opens no account sheet", async ({ page }) => {
     await page.setViewportSize(phone);
     await page.goto(`${appAddress}?people=3`);
     await expect(question(page)).toBeFocused();
