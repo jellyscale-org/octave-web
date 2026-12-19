@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-import { decodeContinueWatching, decodeDevice, decodeDeviceList, decodeEpisodeDetails, decodeFilmDetails, decodeFilmList, decodeIdentity, decodeLanguagePreferences, decodeLetterList, decodeMe, decodePlayback, decodePlayabilityAnswer, decodeProfileList, decodeRefusal, decodeSeasonDetails, decodeShowDetails, decodeShowList, decodeTrackPicks, decodeTvApproval, decodeTvSignIn, decodeTvSignInWaiting, decodeWebDevice, nextAction } from "../src/contract/answers.ts";
+import { decodeContinueWatching, decodeDevice, decodeDeviceList, decodeEpisodeDetails, decodeFilmDetails, decodeFilmList, decodeIdentity, decodeLanguagePreferences, decodeLetterList, decodeMe, decodePlayback, decodePlayabilityAnswer, decodeProfileList, decodeRefusal, decodeSearchResults, decodeSeasonDetails, decodeShowDetails, decodeShowList, decodeTrackPicks, decodeTvApproval, decodeTvSignIn, decodeTvSignInWaiting, decodeWebDevice, nextAction } from "../src/contract/answers.ts";
 import { renderContractModels } from "./emit-contract.mjs";
 import { readJson, root } from "./token-source.mjs";
 
@@ -92,10 +92,19 @@ test("every published example answer decodes", () => {
       assert.equal(details.versions.length, example.versions.length);
       assert.equal(details.versions[0].picture?.codec, example.versions[0].picture.codec);
       assert.equal(details.versions[0].tracks?.[0].codec, example.versions[0].tracks[0].codec);
-      assert.equal(details.versions[0].chapters?.[0].startMs, example.versions[0].chapters[0].startMs);
-      assert.equal(details.versions[1].reason, example.versions[1].reason);
-      assert.equal(details.versions[1].picture, null);
-      assert.equal(details.versions[1].tracks, null);
+      assert.equal(details.versions[0].chapters?.[0]?.startMs, example.versions[0].chapters[0]?.startMs);
+      // A film with one version, and a derived subtitle with the track it was read from.
+      const derived = example.versions[0].tracks.find((track) => track.derived);
+      if (derived) {
+        const decoded = details.versions[0].tracks?.find((track) => track.id === derived.id);
+        assert.equal(decoded?.derived, true);
+        assert.equal(decoded?.derivedFrom, derived.derivedFrom);
+      }
+      if (example.versions[1]) {
+        assert.equal(details.versions[1].reason, example.versions[1].reason);
+        assert.equal(details.versions[1].picture, null);
+        assert.equal(details.versions[1].tracks, null);
+      }
       for (const name of ["description", "genres", "director", "cast", "rating", "studio"]) {
         assert.deepEqual(details[name], example[name], name);
       }
@@ -138,6 +147,10 @@ test("every published example answer decodes", () => {
       assert.deepEqual(decodeTvApproval(example), example);
     } else if (schema === "#/components/schemas/ProfileList") {
       assert.deepEqual(decodeProfileList(example), example);
+    } else if (schema === "#/components/schemas/Profile") {
+      assert.deepEqual(decodeProfileList({ profiles: [example] }).profiles[0], example);
+    } else if (schema === "#/components/schemas/SearchResults") {
+      assert.deepEqual(decodeSearchResults(example), example);
     } else if (schema === "#/components/schemas/LanguagePreferences") {
       assert.deepEqual(decodeLanguagePreferences(example), example);
     } else if (schema === "#/components/schemas/PlayabilityAnswer") {
@@ -155,9 +168,10 @@ test("the request example's subtitle pick is the answer's selected subtitle, at 
   const asked = operation.requestBody.content["application/json"].example;
   assert.equal(typeof asked.subtitleTrackId, "string");
   const examples = operation.responses["201"].content["application/json"].examples;
-  for (const { value } of Object.values(examples)) {
+  for (const [name, { value }] of Object.entries(examples)) {
     const playback = decodePlayback(value);
-    assert.equal(playback.selectedSubtitleTrackId, asked.subtitleTrackId);
+    // This answer shows the pick of a derived subtitle, which the request example doesn't ask for.
+    if (name !== "derived-subtitle") assert.equal(playback.selectedSubtitleTrackId, asked.subtitleTrackId);
     assert.equal(playback.selectedAudioTrackId, asked.audioTrackId);
     const selected = playback.subtitles.find((entry) => entry.trackId === playback.selectedSubtitleTrackId);
     assert.ok(selected, "the selected subtitle is among the answer's subtitles");
