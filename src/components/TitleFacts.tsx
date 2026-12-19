@@ -57,14 +57,17 @@ function CastAndCrew({ director, cast }: Pick<TitleFacts, "director" | "cast">) 
   );
 }
 
-// The facts the rest of the page doesn't say, side by side: who directed it and its studio.
+// The facts the rest of the page doesn't say, side by side: who directed it and its studio. Under 600 px they are rows
+// under their own heading.
 function DetailsStrip({ director, studio }: Pick<TitleFacts, "director" | "studio">) {
+  const headingId = useId();
+  const narrow = useTabBar();
   const columns = [
     { label: words["details.directedBy"](), value: director },
     { label: words["details.studio"](), value: studio },
   ].filter((column) => column.value !== undefined);
   if (columns.length === 0) return null;
-  return (
+  const list = (
     <dl className="title-details">
       {columns.map((column) => (
         <div className="title-details__column" key={column.label}>
@@ -73,6 +76,13 @@ function DetailsStrip({ director, studio }: Pick<TitleFacts, "director" | "studi
         </div>
       ))}
     </dl>
+  );
+  if (!narrow) return list;
+  return (
+    <section className="title-details-section" aria-labelledby={headingId}>
+      <h2 className="title-facts__heading" id={headingId}>{words["action.details"]()}</h2>
+      {list}
+    </section>
   );
 }
 

@@ -49,6 +49,8 @@
     display: flex;
     min-block-size: calc(var(--ref-space-16) * 2 + var(--sys-size-control) + env(safe-area-inset-top, 0px));
     align-items: center;
+    /* The page's children stand in from its edges; the bar spans the window. */
+    margin: 0;
     padding: env(safe-area-inset-top, 0px) var(--ref-space-16) 0 calc(var(--ref-space-16) + var(--sys-size-control) + var(--ref-space-12) + env(safe-area-inset-left, 0px));
     border-block-end: var(--ref-border-hairline) solid var(--sys-color-line-subtle);
     background: var(--sys-color-ground);
