@@ -36,6 +36,7 @@ export function Person() {
           <button
             className="person__row"
             type="button"
+            data-focus-key="account/switch-profile"
             aria-labelledby={switchId}
             aria-describedby={others.length > 0 ? othersId : undefined}
             onClick={switchPerson}
@@ -49,7 +50,7 @@ export function Person() {
           </button>
         </li>
         <li>
-          <Link className="person__row" to="/settings">
+          <Link className="person__row" to="/settings" data-focus-key="account/settings">
             {words["nav.settings"]()}
             <Icon name="caret-right" />
           </Link>
@@ -60,6 +61,7 @@ export function Person() {
           <button
             className="person__row person__row--quiet"
             type="button"
+            data-focus-key="account/use-another-address"
             onClick={(event) => {
               opener.current = event.currentTarget;
               leaving.changeServer();
@@ -72,6 +74,7 @@ export function Person() {
           <button
             className="person__row person__row--quiet"
             type="button"
+            data-focus-key="account/sign-out"
             onClick={(event) => {
               opener.current = event.currentTarget;
               leaving.confirmSignOut();

@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { screenReady } from "./ready.ts";
 import { appAddress, emptyBrowser } from "./servers.ts";
-import { choose, question } from "./who.ts";
+import { choose, putTabAway, question } from "./who.ts";
 
 const phone = { width: 390, height: 844 };
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -79,6 +79,7 @@ test("the person's page holds Switch profile, Settings, Use another address and 
   expect(await seriousFindings(page)).toEqual([]);
   await back.click();
   await screenReady(page, "Robin");
+  await expect(content.getByRole("link", { name: "Settings", exact: true })).toBeFocused();
   // Back went back, leaving no entry for Settings in front of the page.
   await page.goBack();
   await screenReady(page, "Home");
@@ -106,6 +107,10 @@ test("every control on the person's page is reached and used with the keyboard a
   await page.getByRole("link", { name: "Back to Robin", exact: true }).focus();
   await page.keyboard.press("Enter");
   await screenReady(page, "Robin");
+  // The keyboard carries on from the control it left by.
+  await expect(content.getByRole("link", { name: "Settings", exact: true })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(content.getByRole("button", { name: "Switch profile", exact: true })).toBeFocused();
 });
 
 test("Settings opened from a shared link goes Back to the person's page in its place", async ({ page }) => {
@@ -115,6 +120,7 @@ test("Settings opened from a shared link goes Back to the person's page in its p
   await page.getByRole("link", { name: "Back to Robin", exact: true }).click();
   await screenReady(page, "Robin");
   expect(new URL(page.url()).hash).toBe("#/account");
+  await expect(page.getByRole("heading", { level: 1, name: "Robin" })).toBeFocused();
 });
 
 test("Sign out on the person's page asks first, and Cancel returns focus to it", async ({ page }) => {
@@ -149,6 +155,24 @@ test.describe("on a browser three people share", () => {
     await screenReady(page, "Home");
     await expect(tabs(page).getByRole("link")).toHaveText(["Home", "Films", "Shows", /Sam$/]);
   });
+
+  test("after the question comes back over Settings, its Back goes where it says: to the person's page", async ({ page }) => {
+    await page.setViewportSize(phone);
+    await page.goto(`${appAddress}?people=3`);
+    await choose(page, "Robin");
+    await screenReady(page, "Home");
+    await personTab(page, "Robin").click();
+    await screenReady(page, "Robin");
+    await page.locator("#content").getByRole("link", { name: "Settings", exact: true }).click();
+    await screenReady(page, "Settings");
+
+    await putTabAway(page);
+    await choose(page, "Robin");
+    await screenReady(page, "Settings");
+    await page.getByRole("link", { name: "Back to Robin", exact: true }).click();
+    await screenReady(page, "Robin");
+    expect(new URL(page.url()).hash).toBe("#/account");
+  });
 });
 
 test("on a browser that goes straight, Switch profile still opens Who's watching?, and choosing the same person returns to their page", async ({ page }) => {
@@ -168,7 +192,23 @@ test("on a browser that goes straight, Switch profile still opens Who's watching
   await screenReady(page, "Home");
 });
 
-test("Search's round back button returns to the person's tab the viewer came from", async ({ page }) => {
+test("on a browser that goes straight, choosing the same person after Switch profile keeps the pages behind for Back", async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto(appAddress);
+  await screenReady(page, "Home");
+  await tabs(page).getByRole("link", { name: "Films", exact: true }).click();
+  await screenReady(page, "Films");
+  await personTab(page, "Robin").click();
+  await screenReady(page, "Robin");
+  await page.locator("#content").getByRole("button", { name: "Switch profile", exact: true }).click();
+  await choose(page, "Robin");
+  await screenReady(page, "Robin");
+
+  await page.goBack();
+  await screenReady(page, "Films");
+});
+
+test("Search's round back button returns to the person's tab the viewer came from, to the Search button", async ({ page }) => {
   await page.setViewportSize(phone);
   await page.goto(`${appAddress}#/account`);
   await screenReady(page, "Robin");
@@ -177,7 +217,28 @@ test("Search's round back button returns to the person's tab the viewer came fro
   await expect(back).toBeVisible();
   await back.click();
   await screenReady(page, "Robin");
+  await expect(page.getByRole("link", { name: "Search", exact: true })).toBeFocused();
 });
+
+// Scrolled to its foot, each page's last item ends at least 16 px above the floating tab bar.
+for (const { name, address } of [
+  { name: "Home", address: "" },
+  { name: "Settings", address: "#/settings" },
+]) {
+  test(`on a phone, the foot of ${name} clears the tab bar by 16 px`, async ({ page }) => {
+    await page.setViewportSize(phone);
+    await page.goto(`${appAddress}${address}`);
+    await screenReady(page, name);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(() => page.evaluate(() => {
+      const main = document.querySelector("main") as HTMLElement;
+      const parts = Array.from(main.querySelectorAll<HTMLElement>("*")).filter((part) => part.checkVisibility() && getComputedStyle(part).position !== "fixed");
+      const foot = Math.max(...parts.map((part) => part.getBoundingClientRect().bottom));
+      const bar = document.querySelector("nav[aria-label='Main']") as HTMLElement;
+      return Math.round(bar.getBoundingClientRect().top - foot);
+    })).toBeGreaterThanOrEqual(16);
+  });
+}
 
 test.describe("on a touch-only phone", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: phone });

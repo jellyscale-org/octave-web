@@ -34,6 +34,8 @@ export interface ReturnView {
 interface Resume extends ReturnView {
   personId: string;
   playerTime: number | undefined;
+  // The choice the entries behind the page were made under, when the question came back over it.
+  choice?: string;
 }
 
 function newChoice(): string {
@@ -158,7 +160,7 @@ function askNow() {
   playerTime = undefined;
   beforeAsking.forEach((listener) => listener());
   clearMediaPresence();
-  resume = { ...currentView(), personId: chosen.id, playerTime };
+  resume = { ...currentView(), personId: chosen.id, playerTime, choice: state.choice };
   set({ chosen: null, shown: false, choice: newChoice(), straightLine: false, stillHere: false });
 }
 
@@ -183,17 +185,20 @@ function pauseInPlace() {
   if (playerTime !== undefined) playerStart = { personId: state.chosen.id, path: currentView().path, time: playerTime };
 }
 
-// Choosing the same person again, either way, returns them to the page they were on.
-export function choose(personId: string, withOthers: boolean): ReturnView | null {
+// Choosing the same person again, either way, returns them to the page they were on. The entries behind it stay
+// theirs only when the choice does: otherwise Back draws Home from them.
+export function choose(personId: string, withOthers: boolean): { back: ReturnView | null; entriesKept: boolean } {
   const person = state.people.find((candidate) => candidate.id === personId);
-  if (!person) return null;
+  if (!person) return { back: null, entriesKept: false };
   if (withOthers) tellOtherTabs("hide");
   const back = resume?.personId === personId ? resume : null;
   resume = null;
   returning = back && { path: back.path, focusKey: back.focusKey, scrollY: back.scrollY };
   playerStart = back?.playerTime === undefined ? undefined : { personId, path: back.path, time: back.playerTime };
-  set({ chosen: person, shown: !withOthers, choice: newChoice(), stillHere: false });
-  return returning;
+  // A browser that goes straight keeps its one choice, so its own Back entries still lead back; with others they don't.
+  const choice = state.straight && !withOthers ? `straight-${person.id}` : newChoice();
+  set({ chosen: person, shown: !withOthers, choice, stillHere: false });
+  return { back: returning, entriesKept: back?.choice === choice };
 }
 
 // Watching with others, on or off in place. Hiding reaches every tab; showing only this one.

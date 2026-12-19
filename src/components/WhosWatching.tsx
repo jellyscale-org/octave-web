@@ -6,6 +6,7 @@ import { useViewer } from "../data/viewer.tsx";
 import { choose, goStraight, useWho } from "../data/who.ts";
 import { signOut, useSession } from "../signIn/session.ts";
 import { words } from "../words.ts";
+import { startEntriesHere } from "./goBack.ts";
 import { GoStraightConfirm } from "./GoStraightConfirm.tsx";
 import { SignOutConfirm } from "./SignOutConfirm.tsx";
 import { Icon } from "./Icons.tsx";
@@ -131,8 +132,9 @@ export function WhosWatching() {
   }, []);
 
   function start(person: Profile, withOthers: boolean) {
-    const back = choose(person.id, withOthers);
+    const { back, entriesKept } = choose(person.id, withOthers);
     navigate(back?.path ?? "/", { replace: true });
+    if (!entriesKept) startEntriesHere();
   }
 
   function closeMenu() {

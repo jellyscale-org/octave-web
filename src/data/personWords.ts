@@ -47,9 +47,14 @@ function unnamedWords(): PersonWords {
   };
 }
 
+// A name of nothing but spaces is no name.
+function nameOf(person: Profile | null): string | null {
+  return person?.name?.trim() || null;
+}
+
 export function personWords(person: Profile): PersonWords {
-  if (person.name === null) return unnamedWords();
-  const plain = person.name;
+  const plain = nameOf(person);
+  if (plain === null) return unnamedWords();
   const name = isolate(plain);
   return {
     name: plain,
@@ -74,5 +79,5 @@ export function personWords(person: Profile): PersonWords {
 
 // The person's tab under 600 px is named for them; a sign-in with no name is the Account tab.
 export function tabName(person: Profile | null): string {
-  return person?.name ?? words["nav.account"]();
+  return nameOf(person) ?? words["nav.account"]();
 }

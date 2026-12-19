@@ -51,7 +51,8 @@
     align-items: center;
     /* The page's children stand in from its edges; the bar spans the window. */
     margin: 0;
-    padding: env(safe-area-inset-top, 0px) var(--ref-space-16) 0 calc(var(--ref-space-16) + var(--sys-size-control) + var(--ref-space-12) + env(safe-area-inset-left, 0px));
+    padding-block: env(safe-area-inset-top, 0px) 0;
+    padding-inline: calc(var(--ref-space-16) + var(--sys-size-control) + var(--ref-space-12) + env(safe-area-inset-left, 0px)) calc(var(--ref-space-16) + env(safe-area-inset-right, 0px));
     border-block-end: var(--ref-border-hairline) solid var(--sys-color-line-subtle);
     background: var(--sys-color-ground);
     opacity: 0;
