@@ -317,14 +317,7 @@ a {
   margin-inline-start: auto;
 }
 
-/* On the search screen the field heads its page, a row of its own under the bar at every width, the page's edge on
-   each side: the bar row itself carries no field, so it keeps one line. */
-.header > .header__search {
-  flex: 1 1 100%;
-  margin: var(--ref-space-16) var(--page-edge) 0;
-}
-
-/* The search field: one outlined box holding the field and its button. */
+/* The search field: one outlined box holding its icon, the field and Clear. */
 .header__search {
   display: flex;
   flex: 1 1 auto;

@@ -1,22 +1,39 @@
 import type { DisplayTitle } from "./display.ts";
-import { placeKey } from "./display.ts";
 import { sampleLibrary } from "./home.ts";
-import { sortName, watchControlsOffered } from "./browse.ts";
-import type { ViewerValue } from "./viewer.tsx";
+import { sortName } from "./browse.ts";
 
-// The bar carries a search button on every screen, so search is one press away everywhere. The field in the bar and the
-// "/" shortcut show only on the search screen itself until the field is offered on every screen.
-export const searchOffered = false;
+// The most a query may hold, in characters, as the server takes it.
+export const queryLimit = 100;
 
-export type SearchKind = "all" | "films" | "shows";
-
-export interface SearchState {
-  query: string;
-  kind: SearchKind;
-  notWatched: boolean;
+// What the server is asked for: no control characters, which it refuses, no spaces at either end, and no more than
+// it takes. An address can carry anything, so what it holds is cleaned the same way as what is typed.
+export function cleanQuery(raw: string): string {
+  const plain = raw.replace(/\p{Cc}/gu, " ").trim();
+  return Array.from(plain).slice(0, queryLimit).join("").trim();
 }
 
-interface SearchEntry {
+// A query with no letter or digit finds nothing, as the server says, so it is never sent.
+export function findsNothing(query: string): boolean {
+  return !/[\p{L}\p{N}]/u.test(query);
+}
+
+export function readSearchQuery(search: string): string {
+  return new URLSearchParams(search).get("q") ?? "";
+}
+
+// The query the address bar holds now, which the last drawn screen can be behind: the router writes the address before
+// it draws, so a key pressed in between must build on this one, not the one that older screen holds.
+export function liveSearchQuery(hash: string): string {
+  const question = hash.indexOf("?");
+  return readSearchQuery(question < 0 ? "" : hash.slice(question));
+}
+
+export function searchAddress(query: string): string {
+  if (!query) return "";
+  return `?${new URLSearchParams({ q: query })}`;
+}
+
+interface SampleEntry {
   title: DisplayTitle;
   name: string;
   sortName: string;
@@ -24,36 +41,28 @@ interface SearchEntry {
 
 const collator = new Intl.Collator();
 // One list for each person whose history may show, and one with nobody's.
-const cachedEntries = new Map<string | null, readonly SearchEntry[]>();
-let rememberedNotWatched = false;
+const sampleEntries = new Map<string | null, readonly SampleEntry[]>();
 
 function normalize(value: string): string {
   return value.toLocaleLowerCase();
 }
 
-function entries(historyOf: string | null): readonly SearchEntry[] {
-  const cached = cachedEntries.get(historyOf);
+function entries(historyOf: string | null): readonly SampleEntry[] {
+  const cached = sampleEntries.get(historyOf);
   if (cached) return cached;
   const unique = new Map<string, DisplayTitle>();
   for (const title of sampleLibrary(historyOf)) {
     if (!unique.has(title.id)) unique.set(title.id, title);
   }
-  const made = [...unique.values()].map((title) => {
-    const name = normalize(title.name);
-    const sorted = normalize(sortName(title));
-    return { title, name, sortName: sorted };
-  });
-  cachedEntries.set(historyOf, made);
+  const made = [...unique.values()].map((title) => ({ title, name: normalize(title.name), sortName: normalize(sortName(title)) }));
+  sampleEntries.set(historyOf, made);
   return made;
 }
 
-export function searchableTitles(historyOf: string | null): readonly DisplayTitle[] {
-  return entries(historyOf).map((entry) => entry.title);
-}
-
-export function searchTitles(query: string, historyOf: string | null): DisplayTitle[] {
-  const needle = normalize(query.trim());
-  if (!needle) return [];
+// The sample library has no people, so a sample build finds titles by their names alone: those whose name starts with
+// the query first, then those with a word that does.
+export function sampleMatches(query: string, historyOf: string | null): DisplayTitle[] {
+  const needle = normalize(query);
   const matches = entries(historyOf).flatMap((entry) => {
     const titleStarts = entry.name.startsWith(needle);
     const wordStarts = entry.sortName.startsWith(needle) || entry.name.includes(` ${needle}`);
@@ -66,57 +75,4 @@ export function searchTitles(query: string, historyOf: string | null): DisplayTi
     return byTitle || collator.compare(first.entry.name, second.entry.name);
   });
   return matches.map(({ entry }) => entry.title);
-}
-
-export function canFilterUnwatched(historyOf: string | null): boolean {
-  return entries(historyOf).some((entry) => entry.title.watched !== undefined);
-}
-
-export function filterSearchTitles(
-  titles: readonly DisplayTitle[],
-  state: Pick<SearchState, "kind" | "notWatched">,
-  viewer: ViewerValue,
-): DisplayTitle[] {
-  const filterWatched = watchControlsOffered && state.notWatched && canFilterUnwatched(viewer.historyOf);
-  return titles.filter((title) => {
-    if (state.kind === "films" && title.kind !== "film") return false;
-    if (state.kind === "shows" && title.kind !== "show") return false;
-    if (!filterWatched) return true;
-    return !viewer.isWatched(placeKey(title), title.watched);
-  });
-}
-
-export function lastSearchNotWatched(): boolean {
-  return rememberedNotWatched;
-}
-
-export function rememberSearchNotWatched(notWatched: boolean): void {
-  rememberedNotWatched = notWatched;
-}
-
-export function readSearchState(search: string): SearchState {
-  const params = new URLSearchParams(search);
-  const requestedKind = params.get("kind");
-  const kind: SearchKind = requestedKind === "films" || requestedKind === "shows" ? requestedKind : "all";
-  return {
-    query: params.get("q") ?? "",
-    kind,
-    notWatched: params.get("filter") === "not-watched",
-  };
-}
-
-// The state the address bar holds now, which the last drawn screen can be behind: the router writes the address before
-// it draws, so a press made in between must change this state, not the one that older screen holds.
-export function liveSearchState(hash: string): SearchState {
-  const question = hash.indexOf("?");
-  return readSearchState(question < 0 ? "" : hash.slice(question));
-}
-
-export function searchAddress(state: SearchState): string {
-  const params = new URLSearchParams();
-  if (state.query) params.set("q", state.query);
-  if (state.kind !== "all") params.set("kind", state.kind);
-  if (state.notWatched) params.set("filter", "not-watched");
-  const written = params.toString();
-  return written ? `?${written}` : "";
 }

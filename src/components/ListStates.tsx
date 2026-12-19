@@ -181,12 +181,12 @@ export function ListProblem({ problem, failed, onRetry, retrying = false, placem
 }
 
 // After the list's wait, placeholders in the grid's shape, which never shimmer: posters of the grid's size, each
-// with its caption's lines, so the titles land where the placeholders were.
-export function ListPlaceholders() {
+// with its caption's lines, so the titles land where the placeholders were. Fewer make a short row at a list's end.
+export function ListPlaceholders({ count = placeholderCount }: { count?: number }) {
   return (
     <div className="browse__grid" aria-hidden="true" data-placeholders="">
       <div className="browse__row browse__row--placeholders">
-        {Array.from({ length: placeholderCount }, (_, index) => (
+        {Array.from({ length: count }, (_, index) => (
           <div className="browse__item" key={index}>
             <span className="poster-card">
               <span className="picture picture--poster" />

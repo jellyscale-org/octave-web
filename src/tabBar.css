@@ -7,8 +7,8 @@
     --foot-reach: calc(var(--sys-size-nav-height) + var(--ref-space-16) + env(safe-area-inset-bottom, 0px));
   }
 
-  /* No bar at the top: what is left of it (the search field heading its page, the line while watching with others)
-     sits in the page's flow and scrolls with it, over the page and its stage. */
+  /* No bar at the top: what is left of it (the line while watching with others) sits in the page's flow and scrolls
+     with it, over the page and its stage. */
   .header,
   .header--over-stage,
   html[data-title-color] .header:not(.header--over-stage) {
@@ -24,12 +24,12 @@
     scroll-margin-block-start: 0;
   }
 
-  /* The links: a capsule 16 from each of the window's sides and 16 from its foot, holding the three tabs and no Search
-     button, blurred like the phone's, on the raised tone. Menus and sheets open over it. The tone is at 90%, not 80%:
+  /* The links: a capsule 16 from the window's left and foot, holding the three tabs, with Search beside it, blurred like
+     the phone's, on the raised tone. Menus and sheets open over it. The tone is at 90%, not 80%:
      over a white picture that keeps the other tabs' names at 4.5:1. */
   .header__nav {
     position: fixed;
-    inset-inline: max(var(--ref-space-16), env(safe-area-inset-left, 0px)) max(var(--ref-space-16), env(safe-area-inset-right, 0px));
+    inset-inline: max(var(--ref-space-16), env(safe-area-inset-left, 0px)) calc(var(--sys-size-nav-height) + 2 * var(--ref-space-16) + env(safe-area-inset-right, 0px));
     inset-block-end: calc(var(--ref-space-16) + env(safe-area-inset-bottom, 0px));
     flex-wrap: nowrap;
     min-block-size: var(--sys-size-nav-height);

@@ -1,4 +1,4 @@
-import { actions, service, type Action, type Chapter, type Chosen, type ContinueWatching, type ContinueWatchingEntry, type Device, type DeviceList, type Episode, type EpisodeDetails, type Film, type FilmDetails, type FilmList, type How, type HowPicture, type HowSound, type Identity, type IdentityVersion, type LanguagePreferences, type LetterList, type LetterListLetter, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type Playback, type Profile, type ProfileList, type Refusal, type Rendition, type RenditionPicture, type Season, type SeasonDetails, type Show, type ShowDetails, type ShowList, type SignedInDevice, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WebDevice, type WidePicture } from "./models.ts";
+import { actions, service, type Action, type Chapter, type Chosen, type ContinueWatching, type ContinueWatchingEntry, type Device, type DeviceList, type Episode, type EpisodeDetails, type Film, type FilmDetails, type FilmList, type How, type HowPicture, type HowSound, type Identity, type IdentityVersion, type LanguagePreferences, type LetterList, type LetterListLetter, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type Playback, type Profile, type ProfileList, type Refusal, type Rendition, type RenditionPicture, type SearchEntry, type SearchResults, type Season, type SeasonDetails, type Show, type ShowDetails, type ShowList, type SignedInDevice, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WebDevice, type WidePicture } from "./models.ts";
 
 function object(value: unknown, name: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -260,6 +260,26 @@ function letter(value: unknown): LetterListLetter {
   return {
     letter: text(field(entry, "letter"), "letter.letter"),
     from: text(field(entry, "from"), "letter.from"),
+  };
+}
+
+// Each entry is exactly one of a film and a show; one that is neither, or both, is no title this app can show, and
+// is left out rather than failing the whole page.
+function searchEntry(value: unknown): SearchEntry[] {
+  const entry = object(value, "a search entry");
+  const filmValue = field(entry, "film");
+  const showValue = field(entry, "show");
+  if (filmValue !== undefined && showValue === undefined) return [{ film: film(filmValue) }];
+  if (showValue !== undefined && filmValue === undefined) return [{ show: show(showValue) }];
+  return [];
+}
+
+export function decodeSearchResults(body: unknown): SearchResults {
+  const answer = object(body, "the search results");
+  const next = field(answer, "next");
+  return {
+    entries: array(field(answer, "entries"), "entries").flatMap(searchEntry),
+    next: next === null ? null : text(next, "next"),
   };
 }
 

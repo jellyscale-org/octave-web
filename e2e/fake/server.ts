@@ -434,6 +434,58 @@ function listLetters(request: IncomingMessage, response: ServerResponse, kind: "
   json(response, 200, { letters });
 }
 
+// What a search finds, as the contract's searchTitles describes it: by a title's name, or by its director's or a cast
+// member's, a name that is the query first, then one that starts with it, then a later word that does, then a person.
+const people = new Map<string, readonly string[]>([
+  ["5eb97db7-0e14-4f7e-a883-38f7173f875f", ["Director A", "Performer A", "Performer B"]],
+  ["0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4e11", ["Performer B", "Mara Quill"]],
+  ["film-rooms", ["Ines Varga"]],
+]);
+
+function searchKey(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+function startsAWord(text: string, query: string): boolean {
+  return ` ${searchKey(text)}`.includes(` ${query}`);
+}
+
+function searchRank(title: Listed, query: string): number {
+  const name = searchKey(title.name);
+  if (name === query) return 0;
+  if (name.startsWith(query)) return 1;
+  if (startsAWord(title.name, query)) return 2;
+  if ((people.get(title.id) ?? []).some((person) => startsAWord(person, query))) return 3;
+  return -1;
+}
+
+function searchTitles(request: IncomingMessage, response: ServerResponse, query: URLSearchParams) {
+  if (!signedIn(request)) return refuse(response, "not-signed-in");
+  const asked = query.get("q") ?? "";
+  const limitText = query.get("limit") ?? "60";
+  if (!asked.trim() || [...asked].length > 100 || /\p{Cc}/u.test(asked) || !/^[1-9]\d*$/.test(limitText) || Number(limitText) > 200) {
+    return refuse(response, "invalid-request");
+  }
+  const needle = searchKey(asked);
+  const found = (["films", "shows"] as const)
+    .flatMap((kind) => catalog[kind].map((title) => ({ kind, title, rank: needle ? searchRank(title, needle) : -1 })))
+    .filter((entry) => entry.rank >= 0)
+    .sort((first, second) => first.rank - second.rank
+      || compareText(nameKey(first.title.name), nameKey(second.title.name))
+      || compareText(first.title.id, second.title.id));
+  const from = query.get("from");
+  const start = from === null ? 0 : found.findIndex((entry) => cursor("search", needle, entry.title.id) === from);
+  if (start < 0) return refuse(response, "invalid-request");
+  const limit = Number(limitText);
+  const after = found[start + limit];
+  const entries = found.slice(start, start + limit).map(({ kind, title }) => {
+    const poster = listedPosters.get(title.id) ?? null;
+    if (kind === "films") return { film: { ...title, label: null, poster, widePicture: null } };
+    return { show: { ...title, poster, widePicture: null } };
+  });
+  json(response, 200, { entries, next: after ? cursor("search", needle, after.title.id) : null });
+}
+
 // One title's details: the contract's own examples, and invented titles for what the examples don't show.
 interface Shaped {
   [field: string]: unknown;
@@ -1286,6 +1338,8 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
       return listLetters(request, response, "films", query);
     case "GET /api/v1/shows/letters":
       return listLetters(request, response, "shows", query);
+    case "GET /api/v1/search":
+      return searchTitles(request, response, query);
     case "GET /api/v1/continue-watching":
       return listContinueWatching(request, response, query);
     case "POST /api/v1/sign-out": {

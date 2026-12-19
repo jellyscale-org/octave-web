@@ -1,136 +1,64 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type FormEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from "react";
-import { useLocation, useMatch, useNavigate } from "react-router";
-import type { DisplayTitle } from "../data/display.ts";
-import {
-  filterSearchTitles,
-  lastSearchNotWatched,
-  liveSearchState,
-  readSearchState,
-  rememberSearchNotWatched,
-  searchAddress,
-  searchOffered,
-  searchTitles,
-} from "../data/search.ts";
-import { useViewer } from "../data/viewer.tsx";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Link, useLocation, useMatch, useNavigate, useNavigationType } from "react-router";
+import { liveSearchQuery, queryLimit, readSearchQuery, searchAddress } from "../data/search.ts";
+import { searchNow } from "../data/searchResults.ts";
 import { words } from "../words.ts";
-import { Icon } from "./Icons.tsx";
-import { Picture } from "./Picture.tsx";
-import { isPlainSingleKey } from "./singleKey.ts";
+import { Icon, type IconName } from "./Icons.tsx";
+import { tabAddress, tabBehind, useGoBack } from "./goBack.ts";
+import type { Tab } from "./openedFrom.ts";
 
-const suggestionLimit = 6;
+const fieldId = "search-field";
 
-function kindWord(title: DisplayTitle): string {
-  return words[title.kind === "film" ? "kind.film" : "kind.show"]();
+// The search field, wherever it is on the page.
+export function focusSearchField(): boolean {
+  const field = document.getElementById(fieldId);
+  field?.focus();
+  return field !== null;
 }
 
-export function SearchBox() {
+// The search box: in the top bar on every page at 600 px and wider, and at the window's foot on the search page below
+// that. What is typed is in the address at once; the results page searches once typing pauses, or at once on Enter.
+export function SearchBox({ atFoot = false }: { atFoot?: boolean }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const viewer = useViewer();
-  const list = useRef<HTMLUListElement>(null);
+  const navigationType = useNavigationType();
   const field = useRef<HTMLInputElement>(null);
   const composing = useRef(false);
   // Matched as the router matches, so any address it accepts for this screen fills and drives the field.
   const onResults = useMatch("/search") !== null;
-  const [query, setQuery] = useState(() => onResults ? readSearchState(location.search).query : "");
-  const [focused, setFocused] = useState(false);
-  const [closed, setClosed] = useState(false);
-  const [active, setActive] = useState(-1);
-  const routeState = readSearchState(location.search);
-  const filters = onResults ? routeState : { kind: "all" as const, notWatched: lastSearchNotWatched() };
-  const matches = useMemo(
-    () => filterSearchTitles(searchTitles(query, viewer.historyOf), filters, viewer),
-    [query, filters.kind, filters.notWatched, viewer],
-  );
-  const suggestions = matches.slice(0, suggestionLimit);
-  const hasQuery = query.trim().length > 0;
-  const recent = viewer.recentSearches;
-  const optionCount = hasQuery ? suggestions.length + 1 : recent.length;
-  const popupOpen = focused && !closed && optionCount > 0 && (!hasQuery || matches.length > 0);
-
-  useLayoutEffect(() => {
-    if (!searchOffered || !viewer.preferences.singleKeys) return;
-    function focusSearch(event: KeyboardEvent) {
-      if (!isPlainSingleKey(event, "/")) return;
-      event.preventDefault();
-      field.current?.focus();
-    }
-    document.addEventListener("keydown", focusSearch);
-    return () => document.removeEventListener("keydown", focusSearch);
-  }, [viewer.preferences.singleKeys]);
+  const routeQuery = readSearchQuery(location.search);
+  const [query, setQuery] = useState(() => (onResults ? routeQuery : ""));
 
   useEffect(() => {
     // The address shows a keystroke at once; this screen can read it a draw later, so the field takes the newest one,
     // never an older one that would take the letter just typed back.
-    if (onResults) setQuery(liveSearchState(window.location.hash).query);
-  }, [onResults, routeState.query]);
+    if (onResults) setQuery(liveSearchQuery(window.location.hash));
+  }, [onResults, routeQuery]);
 
+  // Opening Search below 600 px puts the viewer in its field; coming back to it by Back leaves focus on the result.
   useEffect(() => {
-    if (onResults) rememberSearchNotWatched(routeState.notWatched);
-  }, [onResults, routeState.notWatched]);
+    if (atFoot && navigationType !== "POP") field.current?.focus();
+  }, [atFoot, navigationType]);
 
-  useEffect(() => setActive(-1), [query]);
-
-  useEffect(() => {
-    if (!popupOpen || active < 0) return;
-    list.current?.querySelector<HTMLElement>("[aria-selected='true']")?.scrollIntoView({ block: "nearest" });
-  }, [active, popupOpen]);
-
+  // The first letter typed anywhere opens the results; each one after changes them in place.
   function writeQuery(next: string) {
     setQuery(next);
-    setClosed(false);
-    if (!onResults) return;
-    navigate({
-      pathname: "/search",
-      search: searchAddress({ ...liveSearchState(window.location.hash), query: next }),
-    }, { replace: true });
-  }
-
-  function openResults(next = query) {
-    const trimmed = next.trim();
-    if (trimmed) viewer.rememberSearch(trimmed);
-    setQuery(trimmed);
-    setClosed(true);
-    setActive(-1);
-    navigate({
-      pathname: "/search",
-      search: searchAddress({ ...liveSearchState(window.location.hash), query: trimmed }),
-    }, { replace: onResults });
-  }
-
-  function openTitle(title: DisplayTitle) {
-    if (query.trim()) viewer.rememberSearch(query.trim());
-    setClosed(true);
-    setActive(-1);
-    navigate(`/title/${title.id}`);
+    if (!onResults && !next) return;
+    navigate({ pathname: "/search", search: searchAddress(next) }, { replace: onResults });
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (composing.current) return;
-    if (!popupOpen || active < 0) {
-      openResults();
-      return;
-    }
-    if (hasQuery && active < suggestions.length) {
-      const title = suggestions[active];
-      if (title) openTitle(title);
-      return;
-    }
-    if (hasQuery) {
-      openResults();
-      return;
-    }
-    const recentQuery = recent[active];
-    if (recentQuery !== undefined) openResults(recentQuery);
+    if (!onResults) navigate({ pathname: "/search", search: searchAddress(query) });
+    searchNow();
+    // A touch screen's keyboard closes, as its search key promises; a keyboard keeps its focus where it is.
+    if (window.matchMedia("(hover: none)").matches) field.current?.blur();
+  }
+
+  function clear() {
+    writeQuery("");
+    field.current?.focus();
   }
 
   function onKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
@@ -138,123 +66,66 @@ export function SearchBox() {
       if (event.key === "Enter") event.preventDefault();
       return;
     }
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      if (optionCount === 0) return;
-      setClosed(false);
-      setActive((current) => Math.min(current + 1, optionCount - 1));
-      return;
-    }
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setActive((current) => Math.max(current - 1, -1));
-      return;
-    }
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape" || !query) return;
     event.preventDefault();
-    if (popupOpen) {
-      setClosed(true);
-      setActive(-1);
-      return;
-    }
-    if (query) writeQuery("");
-  }
-
-  function optionId(index: number): string {
-    return `search-option-${index}`;
+    writeQuery("");
   }
 
   return (
-    <form className="header__search" role="search" onSubmit={submit}>
-      <label className="visually-hidden" htmlFor="search-field">{words["search.fieldLabel"]()}</label>
+    <form className={atFoot ? "header__search header__search--foot" : "header__search"} role="search" onSubmit={submit}>
+      <Icon name="search" />
+      <label className="visually-hidden" htmlFor={fieldId}>{words["search.fieldLabel"]()}</label>
       <input
-        id="search-field"
+        id={fieldId}
         ref={field}
         type="search"
         name="q"
-        role="combobox"
         autoComplete="off"
+        enterKeyHint="search"
+        maxLength={queryLimit}
         placeholder={words["search.fieldLabel"]()}
         value={query}
-        aria-autocomplete="list"
-        aria-expanded={popupOpen}
-        aria-controls={popupOpen ? "search-suggestions" : undefined}
-        aria-activedescendant={popupOpen && active >= 0 ? optionId(active) : undefined}
-        onFocus={() => {
-          setFocused(true);
-          setClosed(false);
-        }}
-        onBlur={() => {
-          setFocused(false);
-          setActive(-1);
-        }}
         onChange={(event) => writeQuery(event.target.value)}
         onKeyDown={onKeyDown}
         onCompositionStart={() => { composing.current = true; }}
         onCompositionEnd={() => { composing.current = false; }}
       />
-      <button className="icon-button" type="submit" aria-label={words["nav.search"]()} title={words["nav.search"]()}>
-        <Icon name="search" />
-      </button>
-      {popupOpen && (
-        <div className="search-popup" onPointerDown={(event) => event.preventDefault()}>
-          {!hasQuery && <h2 className="search-popup__heading" id="recent-searches">{words["heading.recentSearches"]()}</h2>}
-          <ul
-            className="search-popup__list"
-            id="search-suggestions"
-            role="listbox"
-            aria-label={hasQuery ? words["search.suggestions"]() : words["heading.recentSearches"]()}
-            ref={list}
-          >
-            {hasQuery ? (
-              <>
-                {suggestions.map((title, index) => (
-                  <li
-                    className="search-suggestion"
-                    id={optionId(index)}
-                    role="option"
-                    aria-selected={active === index}
-                    key={title.id}
-                    title={title.name}
-                    onPointerDown={(event) => event.preventDefault()}
-                    onClick={() => openTitle(title)}
-                  >
-                    <Picture title={title} shape="poster" />
-                    <span className="search-suggestion__words">
-                      <span className="search-suggestion__title">{title.name}</span>
-                      <span className="search-suggestion__meta">
-                        <span aria-hidden="true">{kindWord(title)} </span>{title.year || null}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-                <li
-                  className="search-popup__all"
-                  id={optionId(suggestions.length)}
-                  role="option"
-                  aria-selected={active === suggestions.length}
-                  onPointerDown={(event) => event.preventDefault()}
-                  onClick={() => openResults()}
-                >
-                  {words["search.allResults"]({ count: matches.length })}
-                </li>
-              </>
-            ) : recent.map((recentQuery, index) => (
-              <li
-                className="search-popup__recent"
-                id={optionId(index)}
-                role="option"
-                aria-selected={active === index}
-                key={recentQuery}
-                onPointerDown={(event) => event.preventDefault()}
-                onClick={() => openResults(recentQuery)}
-              >
-                {recentQuery}
-              </li>
-            ))}
-          </ul>
-        </div>
+      {query && (
+        <button className="icon-button" type="button" aria-label={words["search.clear"]()} title={words["search.clear"]()} onClick={clear}>
+          <Icon name="close" />
+        </button>
       )}
     </form>
+  );
+}
+
+// Below 600 px, Search is its own round button beside the tab bar.
+export function SearchButton() {
+  return (
+    <Link className="icon-button tab-bar__round tab-bar__search" to="/search" aria-label={words["nav.search"]()} title={words["nav.search"]()}>
+      <Icon name="search" />
+    </Link>
+  );
+}
+
+const tabIcons: Record<Tab, IconName> = { home: "home", films: "film", shows: "show" };
+
+// On the search page below 600 px the tabs shrink into one round button, the tab the viewer came from, that returns
+// there: by Back when that tab is the entry before, so it opens where it was left.
+export function BackToTab() {
+  const [behind] = useState(tabBehind);
+  const tab = behind ?? "home";
+  const goBack = useGoBack(tabAddress(tab));
+  const name = words["action.backToTitle"]({ title: words[`nav.${tab}`]() });
+  return (
+    <Link
+      className="icon-button tab-bar__round tab-bar__back"
+      to={tabAddress(tab)}
+      aria-label={name}
+      title={name}
+      onClick={behind === undefined ? undefined : goBack}
+    >
+      <Icon name={tabIcons[tab]} />
+    </Link>
   );
 }

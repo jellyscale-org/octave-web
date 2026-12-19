@@ -320,7 +320,7 @@ test("a poster opens its title's page", async ({ page }) => {
 test("the search box takes a query to the search page", async ({ page }) => {
   await page.goto(`${appAddress}#/search`);
   await screenReady(page, "Search");
-  const box = page.getByRole("combobox", { name: "Search films and shows" });
+  const box = page.getByRole("searchbox", { name: "Search films and shows" });
   await box.fill("low tide");
   await box.press("Enter");
   await expect(page).toHaveURL(/#\/search\?q=low(%20|\+)tide$/);
@@ -519,7 +519,8 @@ test("the account button takes no ring until the keyboard reaches it", async ({ 
   });
   expect(atRest).toEqual({ borderColor: "rgba(0, 0, 0, 0)", outlineStyle: "none", boxShadow: "none" });
 
-  await page.getByRole("link", { name: "Shows" }).focus();
+  // Search's round button is the stop before it.
+  await page.getByRole("link", { name: "Search", exact: true }).focus();
   await page.keyboard.press("Tab");
   await expect(account).toBeFocused();
   expect(await account.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("solid");
@@ -597,8 +598,8 @@ test("the top bar keeps one row from 600 px to 1440 px on Home, Films and Shows"
   }
 });
 
-// Under 600 px Search is no tab, and the search field heads the search screen, a row of its own above the page.
-test("on a phone the search field heads the search screen", async ({ page }) => {
+// Under 600 px Search's field sits at the window's foot on the search screen, beside one round way back.
+test("on a phone the search field sits at the foot of the search screen", async ({ page }) => {
   for (const width of [320, 390, 412]) {
     await page.setViewportSize({ width, height: 780 });
     await page.goto(`${appAddress}#/search`);
@@ -609,9 +610,10 @@ test("on a phone the search field heads the search screen", async ({ page }) => 
     const headingBox = await heading.boundingBox();
     if (!fieldBox || !headingBox) throw new Error("no field or heading to measure");
     await expect(field).toBeInViewport({ ratio: 1 });
-    expect(fieldBox.y + fieldBox.height).toBeLessThanOrEqual(headingBox.y);
-    // No Search in the first release, so the bar carries no button to it.
-    await expect(page.locator(".header__search-link")).toHaveCount(0);
+    expect(fieldBox.y).toBeGreaterThan(headingBox.y + headingBox.height);
+    expect(Math.round(fieldBox.x)).toBe(96);
+    expect(Math.round(width - (fieldBox.x + fieldBox.width))).toBe(16);
+    await expect(page.getByRole("link", { name: "Back to Home" })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   }

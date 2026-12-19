@@ -264,7 +264,7 @@ test("after 30 minutes without a press, Still here? warns first, and the press t
   await expect(warning).toContainText("In 20 seconds, Octave hides this and asks who’s watching.");
   await page.keyboard.press("/");
   await expect(warning).toHaveCount(0);
-  await expect(page.getByRole("combobox", { name: "Search films and shows" })).toHaveCount(0);
+  await expect(page.getByRole("searchbox", { name: "Search films and shows" })).not.toBeFocused();
 
   await page.clock.fastForward("29:41");
   await expect(warning).toBeVisible();
@@ -279,7 +279,7 @@ test("an address typed after another, with no press between, isn't drawn after a
   await choose(page, "Robin");
   await screenReady(page, "Home");
   await page.goto(`${appAddress}?people=2#/search?q=winter`);
-  await expect(page.getByRole("combobox", { name: "Search films and shows" })).toHaveValue("winter");
+  await expect(page.getByRole("searchbox", { name: "Search films and shows" })).toHaveValue("winter");
   await page.goto(`${appAddress}?people=2#/title/the-long-quiet`);
   await expect(page.getByRole("heading", { level: 1, name: "The Long Quiet" })).toBeVisible();
   await page.reload();
@@ -288,7 +288,7 @@ test("an address typed after another, with no press between, isn't drawn after a
   await page.goBack();
   await screenReady(page, "Home");
   await expect(page).toHaveURL(`${appAddress}?people=2#/`);
-  await expect(page.getByRole("combobox", { name: "Search films and shows" })).toHaveCount(0);
+  await expect(page.getByRole("searchbox", { name: "Search films and shows" })).toHaveValue("");
 });
 
 test("going straight, a stored hidden-history choice that can't be read keeps the history hidden", async ({ page }) => {

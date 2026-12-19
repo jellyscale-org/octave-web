@@ -21,6 +21,7 @@ const operations = {
   listFilmLetters: { method: "GET", path: "/api/v1/films/letters" },
   listShowLetters: { method: "GET", path: "/api/v1/shows/letters" },
   listContinueWatching: { method: "GET", path: "/api/v1/continue-watching" },
+  searchTitles: { method: "GET", path: "/api/v1/search" },
   getTitle: { method: "GET", path: "/api/v1/titles/{titleId}" },
   listDevices: { method: "GET", path: "/api/v1/devices" },
   signOutDevice: { method: "DELETE", path: "/api/v1/devices/{deviceId}" },

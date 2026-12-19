@@ -19,6 +19,7 @@ interface ShortcutGroup {
 function groupsFor(singleKeysOn: boolean, skipSeconds: number): ShortcutGroup[] {
   const anywhere: ShortcutRow[] = [];
   if (singleKeysOn) {
+    anywhere.push({ keys: ["/"], word: words["nav.search"]() });
     anywhere.push({ keys: ["?"], word: words["shortcut.list"]() });
   }
   anywhere.push({ keys: ["Escape"], word: words["shortcut.escape"]() });

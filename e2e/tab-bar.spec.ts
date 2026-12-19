@@ -15,11 +15,16 @@ async function box(locator: Locator) {
   return found;
 }
 
-// The bar spans the window 16 from each side, with its tabs spread evenly across that span and no empty slot at the right.
+// The bar runs from 16 at the left to 96 from the right, beside Search's round button 16 from the right, with its tabs
+// spread evenly across that span and no empty slot at the right.
 async function expectFullWidthBar(tabs: Locator, width: number) {
   const bar = await box(tabs);
   expect(Math.round(bar.x)).toBe(16);
-  expect(Math.round(width - (bar.x + bar.width))).toBe(16);
+  expect(Math.round(width - (bar.x + bar.width))).toBe(96);
+  const search = await box(tabs.page().getByRole("link", { name: "Search", exact: true }));
+  expect(Math.round(width - (search.x + search.width))).toBe(16);
+  expect(Math.round(search.width)).toBe(64);
+  expect(search.y + search.height / 2).toBeCloseTo(bar.y + bar.height / 2, 0);
   const tabBoxes = await tabs.getByRole("link").evaluateAll((links) => links.map((link) => {
     const rect = link.getBoundingClientRect();
     return { left: rect.left, right: rect.right, middle: rect.left + rect.width / 2 };
@@ -54,7 +59,7 @@ test("under 600 px the tab bar takes the top bar's place, and at 600 px the top 
   const wordmark = page.getByRole("link", { name: "Octave" });
   await expect(wordmark).toHaveCount(0);
   await expect(tabs.getByRole("link")).toHaveText(["Home", "Films", "Shows"]);
-  // It floats at the window's foot, 16 from each side, with no gap where Search's button used to sit.
+  // It floats at the window's foot beside Search's round button.
   const bar = await expectFullWidthBar(tabs, 599);
   expect(bar.y + bar.height).toBeGreaterThan(844 - 40);
   expect(bar.y + bar.height).toBeLessThan(844);
@@ -100,14 +105,18 @@ test("Tab reaches each tab after Skip to content, with a ring in view and nothin
     expect(await tab.evaluate((element) => element.matches(":focus-visible") && getComputedStyle(element).outlineStyle !== "none")).toBe(true);
     expect(await inViewUncovered(tab)).toBe(true);
   }
-  // Home's own account button follows the tabs.
+  // Search's round button follows the tabs, and Home's own account button follows it.
+  await page.keyboard.press("Tab");
+  const search = page.getByRole("link", { name: "Search", exact: true });
+  await expect(search).toBeFocused();
+  expect(await inViewUncovered(search)).toBe(true);
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Account" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Account", exact: true })).toBeVisible();
 });
 
-test("under 600 px the foot bar holds three tabs and no Search control", async ({ page }) => {
+test("under 600 px the foot bar holds three tabs beside Search's round button", async ({ page }) => {
   await page.setViewportSize(phone);
   await page.goto(appAddress);
   await screenReady(page, "Home");
@@ -115,16 +124,8 @@ test("under 600 px the foot bar holds three tabs and no Search control", async (
   await expect(tabs.getByRole("link")).toHaveCount(3);
   await expect(tabs.getByRole("link")).toHaveText(["Home", "Films", "Shows"]);
   await expectFullWidthBar(tabs, phone.width);
-  for (const name of ["Search", "Search films and shows"]) {
-    await expect(page.getByRole("link", { name, exact: true })).toHaveCount(0);
-    await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
-    await expect(page.getByRole("combobox", { name })).toHaveCount(0);
-  }
-  await expect(page.getByRole("search")).toHaveCount(0);
   await expect(page.getByRole("searchbox")).toHaveCount(0);
-  for (const link of await tabs.getByRole("link").all()) {
-    expect(await link.getAttribute("href")).not.toMatch(/search/i);
-  }
+  expect(await inViewUncovered(page.getByRole("link", { name: "Search", exact: true }))).toBe(true);
 
   // Each tab is one press away, and the last of them opens its page.
   await expect(tabs.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");

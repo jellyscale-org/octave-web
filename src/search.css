@@ -1,119 +1,125 @@
-/* Search: the suggestions under the header's box, and the results page's filters. The results are Films and Shows' grid. */
+/* Search: the box in the top bar, its place at the window's foot below 600 px, and the results page. The results are
+   Films and Shows' grid. */
 
-/* ---------- Suggestions ---------- */
+/* ---------- The box ---------- */
 
-/* The suggestions hang from the search box and the account button together, so they can be wider than the box. */
-.header__end {
-  position: relative;
+/* In the top bar, before the account: a capsule that grows into the room the links leave, up to its full width. The
+   bar measures it at its least, so it stays on the links' row from 600 px up and wraps only with very large text. */
+.header__end:has(> .header__search) {
+  flex-grow: 1;
 }
 
-/* A layer on the raised tone with a subtle line round it; no shadow. Wide enough for whole titles at larger
-   text, never wider than the header's content, and never taller than the window below the header. */
-.search-popup {
-  position: absolute;
-  z-index: 10;
-  inset-block-start: calc(100% + var(--sys-space-s));
-  inset-inline-end: 0;
-  inline-size: max(100%, min(26rem, calc(100vw - 2 * var(--header-inset))));
-  max-block-size: calc(100dvh - var(--header-block-size) - var(--sys-space-m) - var(--foot-reach));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: var(--sys-space-xs);
-  border: var(--ref-border-hairline) solid var(--sys-color-line-subtle);
-  border-radius: var(--ref-radius-large);
-  background: var(--comp-sheet-fill);
+.header__end > .header__search {
+  flex: 1 1 8rem;
+  min-inline-size: 8rem;
+  max-inline-size: 23.375rem;
 }
 
-.search-popup__heading {
-  padding: var(--sys-space-s) var(--sys-space-s) var(--sys-space-xs);
-  color: var(--sys-color-text-secondary);
-  font-family: var(--sys-type-meta-font-family);
-  font-size: var(--sys-type-meta-font-size);
-  font-weight: var(--sys-type-label-font-weight);
-  line-height: var(--sys-type-meta-line-height);
+.header__end > .header__search input {
+  inline-size: 0;
 }
 
-.search-popup__list {
-  display: grid;
-  gap: var(--ref-border-hairline);
-  padding: 0;
-  list-style: none;
-}
-
-.search-popup [role="option"] {
-  position: relative;
-  border-radius: var(--ref-radius-small);
-  cursor: pointer;
-}
-
-.search-suggestion {
-  display: grid;
-  grid-template-columns: calc(var(--sys-space-2xl) * 0.75) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--sys-space-m);
-  padding: var(--sys-space-xs) var(--sys-space-s);
-}
-
-.search-suggestion__words {
-  display: grid;
-  min-inline-size: 0;
-  gap: var(--sys-space-xs);
-}
-
-/* Whole, wrapping as it must: a suggestion is how the title is chosen. */
-.search-suggestion__title {
-  font-family: var(--sys-type-card-title-font-family);
-  font-size: var(--sys-type-card-title-font-size);
-  font-weight: var(--sys-type-card-title-font-weight);
-  line-height: var(--sys-type-card-title-line-height);
-  overflow-wrap: anywhere;
-}
-
-.search-suggestion__meta {
-  color: var(--sys-color-text-secondary);
-  font-family: var(--sys-type-meta-font-family);
-  font-size: var(--sys-type-meta-font-size);
-  line-height: var(--sys-type-meta-line-height);
-}
-
-.search-popup__all,
-.search-popup__recent {
-  display: flex;
-  min-block-size: var(--sys-size-control);
-  align-items: center;
-  padding: var(--sys-space-s);
-  overflow-wrap: anywhere;
-}
-
-.search-popup__all {
-  margin-block-start: var(--sys-space-xs);
-  color: var(--sys-color-text-primary);
-  font-family: var(--sys-type-label-font-family);
-  font-weight: var(--sys-type-label-font-weight);
-  text-decoration: underline;
-  text-underline-offset: var(--sys-space-xs);
-}
-
-/* The option Enter would open: the raised tone and a rose bar at its leading edge, so it never relies on color alone. */
-.search-popup [role="option"]:hover,
-.search-popup [role="option"][aria-selected="true"] {
-  background: var(--sys-color-surface-highlight);
-}
-
-.search-popup [role="option"][aria-selected="true"]::before {
-  content: "";
-  position: absolute;
-  inset-block: var(--sys-space-s);
-  inset-inline-start: 0;
-  inline-size: var(--ref-border-heavy);
+.header__search {
+  gap: var(--sys-space-s);
+  padding-inline: var(--sys-space-m) var(--sys-space-xs);
   border-radius: var(--ref-radius-full);
-  background: var(--sys-color-accent-mark);
 }
 
-@media (hover: none) {
-  .search-popup__all,
-  .search-popup__recent,
-  .search-suggestion {
-    min-block-size: calc(var(--sys-size-target-min) * 2);
+.header__search > .icon {
+  flex: none;
+  color: var(--sys-color-text-secondary);
+}
+
+/* Safari draws a search field its own way unless told not to. */
+.header__search input {
+  padding-inline: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* The field's own clear button would sit beside Clear. */
+.header__search input::-webkit-search-cancel-button,
+.header__search input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* ---------- The results page ---------- */
+
+/* A long query with no spaces breaks anywhere, never pushing the page sideways. */
+.search .page-heading {
+  overflow-wrap: anywhere;
+}
+
+.search__hint {
+  margin-block-start: var(--sys-space-l);
+  color: var(--sys-color-text-secondary);
+}
+
+/* ---------- Under 600 px: Search beside the tab bar, and the field in the bar's place on the search page ---------- */
+
+@media (max-width: @breakpoint(ref.breakpoint.width.tab-bar-max)) {
+  .header--searching .header__nav {
+    display: none;
+  }
+
+  /* Search, and on the search page the tab the viewer came from: 64 px round buttons level with the bar, on its tone
+     and blur. */
+  .tab-bar__round {
+    position: fixed;
+    z-index: 1;
+    inset-block-end: calc(var(--ref-space-16) + env(safe-area-inset-bottom, 0px));
+    inline-size: var(--sys-size-nav-height);
+    block-size: var(--sys-size-nav-height);
+    border-color: transparent;
+    border-radius: var(--ref-radius-full);
+    background: color-mix(in srgb, var(--sys-color-surface-raised) 90%, transparent);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
+
+  .tab-bar__search {
+    inset-inline-end: max(var(--ref-space-16), env(safe-area-inset-right, 0px));
+  }
+
+  .tab-bar__back {
+    inset-inline-start: max(var(--ref-space-16), env(safe-area-inset-left, 0px));
+  }
+
+  /* The field grows from Search's place to fill the bar's, from 96 at the left to 16 at the right. */
+  .header__search--foot {
+    position: fixed;
+    z-index: 1;
+    inset-inline: calc(var(--sys-size-nav-height) + 2 * var(--ref-space-16) + env(safe-area-inset-left, 0px)) max(var(--ref-space-16), env(safe-area-inset-right, 0px));
+    inset-block-end: calc(var(--ref-space-16) + env(safe-area-inset-bottom, 0px));
+    min-block-size: var(--sys-size-nav-height);
+    /* No outline at rest, as the round buttons beside it; focus still draws one. */
+    border-color: transparent;
+    background: color-mix(in srgb, var(--sys-color-surface-raised) 90%, transparent);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    animation: search-field-grows 250ms ease-out;
+  }
+
+  /* A menu drawn as a bottom sheet covers these too. */
+  html:has(.menu) .tab-bar__round,
+  html:has(.menu) .header__search--foot {
+    visibility: hidden;
+  }
+}
+
+@keyframes search-field-grows {
+  from {
+    clip-path: inset(0 0 0 calc(100% - var(--sys-size-nav-height)) round var(--ref-radius-full));
+  }
+
+  to {
+    clip-path: inset(0 0 0 0 round var(--ref-radius-full));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header__search--foot {
+    animation: none;
   }
 }
