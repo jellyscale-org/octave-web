@@ -298,6 +298,31 @@
       "use": "octave.unknown-reason",
       "designReview": true
     },
+    "last-person": {
+      "when": "The profile is the last one the account has, and an account always keeps one.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "name-not-valid": {
+      "when": "The name is nothing once spaces and invisible characters are taken out.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "name-taken": {
+      "when": "Another profile on this account already has that name.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "not-allowed": {
+      "when": "This account has no profile with that id to rename or remove.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "too-many-people": {
+      "when": "This account already has as many profiles as the server allows.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
     "proof-other-person": {
       "when": "The person who proved who they are isn’t the one signed in here.",
       "use": "octave.unknown-reason",
