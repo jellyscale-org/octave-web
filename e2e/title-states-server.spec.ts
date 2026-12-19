@@ -301,13 +301,13 @@ test("a card that knows its title has no picture takes the title's color at once
   await page.getByRole("link", { name: roomsCard, exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Loading…");
   expect(await colored()).toBe(true);
+  // The next hold goes on before this one lets go, so no ask can pass between them.
+  await holdTitles(page);
   release();
   await page.goBack();
 
   await page.route("**/api/stream/v1/pictures/**", () => undefined);
   await page.goto(`${fakeServerAddress}#/shows`);
-  await page.unroute("**/api/v1/titles/**");
-  await holdTitles(page);
   await page.getByRole("link", { name: /^The Harbour, 2012/ }).click();
   await expect(page.getByRole("status")).toHaveText("Loading…");
   expect(await colored()).toBe(false);

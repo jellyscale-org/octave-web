@@ -8,6 +8,8 @@ import { appAddress } from "./servers.ts";
 const episode = `${appAddress}#/watch/saltmarsh-radio?season=1&episode=2`;
 // The film with a French sound and French subtitles to fail.
 const stream = `${appAddress}#/watch/saltmarsh-radio`;
+// The last episode has nothing after it, so no offer opens in the film's last 20 s and holds the bar shown.
+const lastEpisode = `${appAddress}#/watch/saltmarsh-radio?season=3&episode=1`;
 const nearAnEnd = `${appAddress}#/watch/saltmarsh-radio?season=2&episode=4`;
 const longEpisode = `${appAddress}#/watch/the-cartographer?season=6&episode=1`;
 const sideways = { width: 844, height: 390 };
@@ -194,8 +196,8 @@ for (const touch of [false, true]) {
 }
 
 // English subtitles chosen in Subtitles and audio, and the picture paused there, so the caption stays to be measured.
-async function chooseEnglish(page: Page) {
-  await page.goto(episode);
+async function chooseEnglish(page: Page, address = episode) {
+  await page.goto(address);
   await startPlaying(page);
   await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
   await tracksMenu(page).getByRole("group", { name: words["heading.subtitles"]() }).getByRole("menuitemradio", { name: "English" }).click();
@@ -214,7 +216,7 @@ for (const { place, snapToLines, line } of atTheTop) {
     test(`at ${size.width}×${size.height} a caption the file puts ${place} shows on the screen with the bar hidden and shown`, async ({ page, browserName }) => {
       test.skip(browserName !== "chromium", "Only Chrome's DevTools protocol reaches the caption's drawn box");
       await page.setViewportSize(size);
-      await chooseEnglish(page);
+      await chooseEnglish(page, lastEpisode);
       await video(page).evaluate(
         (element: HTMLVideoElement, placing: { snapToLines: boolean; line: number }) => {
           const showing = [...element.textTracks].find((track) => track.mode === "showing");
@@ -265,7 +267,7 @@ for (const size of [sideways, { width: 390, height: 844 }]) {
   test(`at ${size.width}×${size.height} two lines at the top, the lower one listed first, are drawn from the higher down`, async ({ page, browserName }) => {
     test.skip(browserName !== "chromium", "Only Chrome's DevTools protocol reaches the caption's drawn box");
     await page.setViewportSize(size);
-    await chooseEnglish(page);
+    await chooseEnglish(page, lastEpisode);
     await putCues(page, [{ text: "Listed first, on line 2", line: 2 }, { text: "Listed second, on line 0", line: 0 }]);
     await video(page).evaluate((element: HTMLVideoElement) => void element.play());
     await page.keyboard.press("Escape");
