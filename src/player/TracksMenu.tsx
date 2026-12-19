@@ -140,7 +140,7 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, onSubtitles, onAudi
             name="subtitles"
             heading={words["heading.subtitles"]()}
             options={subtitles}
-            chosen={tracks.subtitleId ?? off}
+            chosen={tracks.joinedSubtitleId ?? tracks.subtitleId ?? off}
             onChoose={(id) => onSubtitles(id === off ? undefined : id)}
           />
         )}

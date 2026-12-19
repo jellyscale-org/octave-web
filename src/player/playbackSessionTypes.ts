@@ -30,6 +30,8 @@ export interface SessionSubtitles {
   readonly picks: boolean;
   readonly pickedId?: string;
   readonly pendingId?: string;
+  // The pending subtitle, once it joins a pick of sound on its way in the same Play: its check moves at once.
+  readonly joinedId?: string;
   readonly refusedId?: string;
 }
 
