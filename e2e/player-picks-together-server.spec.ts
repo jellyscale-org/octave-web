@@ -12,6 +12,7 @@ test.use({ storageState: emptyBrowser });
 const watchRooms = `${fakeServerAddress}#/watch/film-rooms`;
 const french = "French 5.1, Opus";
 const english = "English 5.1, AAC, original";
+const plain = "English";
 const deaf = "English, for deaf and hard of hearing";
 
 interface PlayBody {
@@ -38,15 +39,15 @@ function playBodies(page: Page): PlayBody[] {
   return bodies;
 }
 
-// Holds the answer to the first Play asked after this call, the first pick's, until the test lets it go.
-async function holdFirstPick(page: Page): Promise<() => void> {
+// Holds the answer to the Play asked after the given number of others, a pick's, until the test lets it go.
+async function holdPlay(page: Page, others: number): Promise<() => void> {
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => (release = resolve));
   let asked = 0;
   await page.route("**/api/v1/playbacks", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     asked += 1;
-    if (asked === 1) await held;
+    if (asked === others + 1) await held;
     await route.continue();
   });
   return () => release();
@@ -92,11 +93,12 @@ async function stillPlays(page: Page) {
   await expect.poll(() => currentTime(page)).toBeGreaterThan(before + 0.5);
 }
 
-async function setUp(page: Page) {
+// Picks made before the held one land as they are made.
+async function setUp(page: Page, others = 0) {
   await seedSignIn(page, page.request);
   await page.goto(watchRooms);
   await startPlaying(page);
-  const release = await holdFirstPick(page);
+  const release = await holdPlay(page, others);
   await openTracks(page);
   await watchChecked(page);
   return release;
@@ -177,5 +179,27 @@ test("a subtitle pick the server refuses, made before an audio pick lands, says 
   expect(bodies[4]).toEqual({ ...bodies[4], audioTrackId: "rooms-fr", subtitleTrackId: undefined });
   expect((await mostChecked(page))).toEqual({ audio: 1, subtitles: 1 });
   await expect(page.getByRole("alert")).toHaveCount(0);
+  await stillPlays(page);
+});
+
+test("clicking the subtitle row that is showing, while another is on its way with a pick of sound, takes the pick back", async ({ page }) => {
+  const bodies = playBodies(page);
+  const release = await setUp(page, 1);
+  await subtitleRow(page, plain).click();
+  await expect(subtitleRow(page, plain)).toHaveAttribute("aria-checked", "true");
+  await audioRow(page, french).click();
+  await expect.poll(() => bodies.length).toBe(3);
+  await subtitleRow(page, deaf).click();
+  await expect(subtitleRow(page, deaf)).toHaveAttribute("aria-checked", "true");
+  await subtitleRow(page, plain).click();
+  await expect(subtitleRow(page, plain)).toHaveAttribute("aria-checked", "true");
+  await expect(subtitleRow(page, deaf)).toHaveAttribute("aria-checked", "false");
+  release();
+
+  await expect(audioRow(page, french)).toHaveAttribute("aria-checked", "true");
+  await expect(subtitleRow(page, plain)).toHaveAttribute("aria-checked", "true");
+  await expect.poll(() => bodies.length).toBe(4);
+  expect(bodies[3]).toMatchObject({ audioTrackId: "rooms-fr", subtitleTrackId: "rooms-en-sub" });
+  expect((await mostChecked(page))).toEqual({ audio: 1, subtitles: 1 });
   await stillPlays(page);
 });
