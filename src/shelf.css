@@ -136,8 +136,10 @@
   --cards-min: 2;
 }
 
+/* Fitted from 400 so a wide card stays 260 to 420 wide on the web, as the card table sets, where the larger
+   wide-card-width token would fit two and a half to a 1440 window. */
 .shelf--wide .shelf__track {
-  --card-token: var(--sys-size-wide-card-width);
+  --card-token: 400px;
 }
 
 /* Wide cards share their lines: picture, title and meta each take one row the whole shelf shares, so a title that
