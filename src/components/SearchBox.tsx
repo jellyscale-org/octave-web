@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Link, useLocation, useMatch, useNavigate, useNavigationType } from "react-router";
 import { liveSearchQuery, queryLimit, readSearchQuery, searchAddress } from "../data/search.ts";
 import { searchNow } from "../data/searchResults.ts";
@@ -8,12 +8,34 @@ import { tabAddress, tabBehind, useGoBack } from "./goBack.ts";
 import type { Tab } from "./openedFrom.ts";
 
 const fieldId = "search-field";
+// The results page opened by the first key typed: it waits for the keys after it.
+const typedState = { typed: true };
 
 // The search field, wherever it is on the page.
 export function focusSearchField(): boolean {
   const field = document.getElementById(fieldId);
   field?.focus();
   return field !== null;
+}
+
+// How far the on-screen keyboard reaches over the window's foot while `watching`, in CSS px; 0 with no keyboard. The
+// fixed field sits in the layout viewport, and the keyboard shrinks only the visual one, so the field would sit under
+// the keyboard if nothing lifted it.
+function useKeyboardReach(watching: boolean): number {
+  const [reach, setReach] = useState(0);
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!watching || !view) return;
+    const measure = () => setReach(Math.max(0, Math.round(document.documentElement.clientHeight - view.offsetTop - view.height)));
+    measure();
+    view.addEventListener("resize", measure);
+    view.addEventListener("scroll", measure);
+    return () => {
+      view.removeEventListener("resize", measure);
+      view.removeEventListener("scroll", measure);
+    };
+  }, [watching]);
+  return watching ? reach : 0;
 }
 
 // The search box: in the top bar on every page at 600 px and wider, and at the window's foot on the search page below
@@ -28,11 +50,16 @@ export function SearchBox({ atFoot = false }: { atFoot?: boolean }) {
   const onResults = useMatch("/search") !== null;
   const routeQuery = readSearchQuery(location.search);
   const [query, setQuery] = useState(() => (onResults ? routeQuery : ""));
+  const [focused, setFocused] = useState(false);
+  // Below 600 px, while the keyboard is open, the field rides just above it with Close beside it.
+  const keyboardReach = useKeyboardReach(atFoot && focused);
+  const typing = keyboardReach > 0;
 
   useEffect(() => {
     // The address shows a keystroke at once; this screen can read it a draw later, so the field takes the newest one,
-    // never an older one that would take the letter just typed back.
-    if (onResults) setQuery(liveSearchQuery(window.location.hash));
+    // never an older one that would take the letter just typed back. Away from the results the box is empty, so the
+    // next search starts afresh; Back to the results brings their query back.
+    setQuery(onResults ? liveSearchQuery(window.location.hash) : "");
   }, [onResults, routeQuery]);
 
   // Opening Search below 600 px puts the viewer in its field; coming back to it by Back leaves focus on the result.
@@ -44,7 +71,7 @@ export function SearchBox({ atFoot = false }: { atFoot?: boolean }) {
   function writeQuery(next: string) {
     setQuery(next);
     if (!onResults && !next) return;
-    navigate({ pathname: "/search", search: searchAddress(next) }, { replace: onResults });
+    navigate({ pathname: "/search", search: searchAddress(next) }, onResults ? { replace: true } : { state: typedState });
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -71,8 +98,18 @@ export function SearchBox({ atFoot = false }: { atFoot?: boolean }) {
     writeQuery("");
   }
 
+  let className = atFoot ? "header__search header__search--foot" : "header__search";
+  if (typing) className += " header__search--typing";
+
   return (
-    <form className={atFoot ? "header__search header__search--foot" : "header__search"} role="search" onSubmit={submit}>
+    <form
+      className={className}
+      role="search"
+      onSubmit={submit}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => setFocused(event.currentTarget.contains(event.relatedTarget))}
+      style={typing ? ({ "--keyboard-reach": `${keyboardReach}px` } as CSSProperties) : undefined}
+    >
       <Icon name="search" />
       <label className="visually-hidden" htmlFor={fieldId}>{words["search.fieldLabel"]()}</label>
       <input
@@ -92,6 +129,22 @@ export function SearchBox({ atFoot = false }: { atFoot?: boolean }) {
       />
       {query && (
         <button className="icon-button" type="button" aria-label={words["search.clear"]()} title={words["search.clear"]()} onClick={clear}>
+          <Icon name="close" />
+        </button>
+      )}
+      {typing && (
+        // Closes the keyboard and keeps the query; focus stays in the field until then, so the press lands here.
+        <button
+          className="icon-button header__search-close"
+          type="button"
+          aria-label={words["action.close"]()}
+          title={words["action.close"]()}
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={(event) => {
+            field.current?.blur();
+            event.currentTarget.blur();
+          }}
+        >
           <Icon name="close" />
         </button>
       )}

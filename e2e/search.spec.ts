@@ -110,6 +110,39 @@ test("Escape and Clear empty the box and bring back the hint", async ({ page }) 
   await expect(page.getByRole("button", { name: "Clear" })).toHaveCount(0);
 });
 
+test("Escape and Clear bring back the hint at once, with no wait for typing to settle", async ({ page }) => {
+  await page.clock.install();
+  await page.goto(`${appAddress}#/search?q=winter`);
+  await screenReady(page, "“winter”");
+  const field = searchField(page);
+  const hint = page.getByText("Search by title, director or cast.");
+  // With the page's clock stopped no timer runs, so whatever shows next shows without one.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await field.press("Escape");
+  await expect(hint).toBeVisible();
+
+  await page.clock.resume();
+  await field.fill("glass");
+  await expect(results(page)).toHaveCount(2);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await page.getByRole("button", { name: "Clear" }).click();
+  await expect(hint).toBeVisible();
+});
+
+test("pressing / after browsing away from results starts a new search", async ({ page }) => {
+  await page.setViewportSize(wide);
+  await page.goto(`${appAddress}#/search?q=winter`);
+  await screenReady(page, "“winter”");
+  await page.getByRole("link", { name: "Films", exact: true }).click();
+  await screenReady(page, "Films");
+  await expect(searchField(page)).toHaveValue("");
+  await page.keyboard.press("/");
+  await expect(searchField(page)).toBeFocused();
+  await page.keyboard.type("glass");
+  await expect(page).toHaveURL(/#\/search\?q=glass$/);
+  await expect(results(page)).toHaveCount(2);
+});
+
 test("a result opens its title page, and Back restores the query and focus", async ({ page }) => {
   await page.goto(`${appAddress}#/search?q=winter`);
   const card = page.getByRole("link", { name: /^Winter Crossing/ });
@@ -208,6 +241,40 @@ test("under 600 px Search is a round button that opens the box at the foot, and 
   await screenReady(page, "Search");
   await page.getByRole("link", { name: "Back to Home" }).click();
   await screenReady(page, "Home");
+});
+
+test("under 600 px the field rides above the on-screen keyboard while typing, and Close returns it to the bar", async ({ page }) => {
+  await page.setViewportSize(narrow);
+  await page.goto(`${appAddress}#/search`);
+  await screenReady(page, "Search");
+  const field = searchField(page);
+  await field.focus();
+  await page.keyboard.type("glass");
+  await expect(results(page)).toHaveCount(2);
+
+  // A touch screen's keyboard shrinks the visual viewport; this one leaves the top 400 px showing.
+  const keyboardTop = 400;
+  await page.evaluate((top) => {
+    const view = window.visualViewport;
+    if (!view) throw new Error("no visual viewport");
+    Object.defineProperty(view, "height", { configurable: true, value: top });
+    view.dispatchEvent(new Event("resize"));
+  }, keyboardTop);
+  const close = page.getByRole("button", { name: "Close" });
+  await expect(close).toBeVisible();
+  const above = await field.boundingBox();
+  if (!above) throw new Error("no field to measure");
+  expect(above.y + above.height).toBeLessThanOrEqual(keyboardTop);
+  await expect(page.getByRole("link", { name: "Back to Home" })).toBeHidden();
+
+  await close.click();
+  await expect(field).not.toBeFocused();
+  await expect(field).toHaveValue("glass");
+  await expect(close).toHaveCount(0);
+  const back = await field.boundingBox();
+  if (!back) throw new Error("no field to measure");
+  expect(back.y).toBeGreaterThan(keyboardTop);
+  await expect(page.getByRole("link", { name: "Back to Home" })).toBeVisible();
 });
 
 for (const size of [wide, narrow, { width: 320, height: 640 }]) {

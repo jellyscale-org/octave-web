@@ -141,3 +141,63 @@ test("typing quickly asks the server once, after the last key", async ({ page })
   expect(asked).toHaveLength(1);
   expect(asked[0]?.searchParams.get("q")).toBe("quiet");
 });
+
+test("typing from Home asks the server once, after the last key", async ({ page }) => {
+  const sent = recordRequests(page);
+  await seedSignIn(page, page.request);
+  await page.goto(fakeServerAddress);
+  await screenReady(page, "Home");
+  await page.keyboard.press("/");
+  await page.keyboard.type("quiet", { delay: 60 });
+  await expect(results(page).first()).toHaveAccessibleName(/^The Quiet Coast/);
+  expect(searches(sent).map((address) => address.searchParams.get("q"))).toEqual(["quiet"]);
+});
+
+test("a cleared search shows none of its titles while the next one loads", async ({ page }) => {
+  await openSignedIn(page, "quiet");
+  await expect(results(page).first()).toHaveAccessibleName(/^The Quiet Coast/);
+  await page.getByRole("button", { name: "Clear" }).click();
+  await expect(page.getByText("Search by title, director or cast.")).toBeVisible();
+
+  let answer = (): void => undefined;
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route((address) => address.pathname === searchPath, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const asked = page.waitForRequest((request) => new URL(request.url()).pathname === searchPath);
+  await page.getByRole("searchbox", { name: "Search films and shows" }).pressSequentially("mara");
+  await asked;
+  await expect(page.getByRole("link", { name: /^The Quiet Coast/ })).toHaveCount(0);
+  answer();
+  await expect(results(page).first()).toHaveAccessibleName(/^The Harbour/);
+});
+
+test("leaving a search while its next titles come, then coming back by Back, goes on loading them", async ({ page }) => {
+  const isMore = (address: URL) => address.pathname === searchPath && address.searchParams.has("from");
+  let answer = (): void => undefined;
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route(isMore, async (route) => {
+    await held;
+    // The page has given this request up by now.
+    await route.continue().catch(() => undefined);
+  });
+  const more = page.waitForRequest((request) => isMore(new URL(request.url())));
+  await openSignedIn(page, "yew");
+  await screenReady(page, "“yew”");
+  await results(page).first().focus();
+  await page.keyboard.press("End");
+  await more;
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: /^Yew \d+$/ })).toBeVisible();
+  answer();
+  await page.goBack();
+  for (let press = 0; press < 12; press += 1) {
+    const index = await page.evaluate(() => document.activeElement?.getAttribute("data-index"));
+    if (index === "119") break;
+    await page.keyboard.press("End");
+    await page.waitForTimeout(200);
+  }
+  await expect(page.locator(":focus")).toHaveAttribute("data-index", "119");
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+});

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router";
+import { useLocation, useNavigationType } from "react-router";
 import { ListPlaceholders, ListProblem } from "../components/ListStates.tsx";
 import { PosterGrid, type PosterGridHandle } from "../components/PosterGrid.tsx";
 import { FaintWordmark } from "../components/States.tsx";
@@ -33,7 +33,11 @@ export function Search() {
   const viewer = useViewer();
   const grid = useRef<PosterGridHandle>(null);
   const [attempt, setAttempt] = useState(0);
-  const settled = useSettledQuery(cleanQuery(readSearchQuery(location.search)));
+  const navigationType = useNavigationType();
+  const query = cleanQuery(readSearchQuery(location.search));
+  // Opened by the first key typed in the bar: that key waits for the ones after it, as every key does.
+  const typed = navigationType === "PUSH" && (location.state as { typed?: unknown } | null)?.typed === true;
+  const settled = useSettledQuery(query, typed);
   const { list, loader, of } = useSearchResults(settled, attempt, viewer.historyOf);
   const announcement = useAnnouncement(list, of, attempt);
   const waiting = list.status === "loading" && list.earlier.length === 0;
@@ -62,12 +66,12 @@ export function Search() {
   return (
     <div className="search">
       <div className="browse__head">
-        <h1 className="page-heading" tabIndex={-1} ref={heading}>
+        <h1 className={settled ? "page-heading" : "page-heading search__heading--idle"} tabIndex={-1} ref={heading}>
           {settled ? words["search.heading"]({ query: settled }) : words["nav.search"]()}
         </h1>
       </div>
       <span className="visually-hidden" role="status">{announcement}</span>
-      {list.status === "idle" && <p className="search__hint">{words["search.hint"]()}</p>}
+      {list.status === "idle" && !query && <p className="search__hint">{words["search.hint"]()}</p>}
       {problem && <ListProblem problem={problem} failed={words["search.failed"]()} onRetry={searchAgain} />}
       {patient && <ListPlaceholders />}
       {(titles.length > 0 || nothingFound) && (
@@ -85,7 +89,7 @@ export function Search() {
       {ready?.pageProblem && (
         <ListProblem problem={ready.pageProblem} failed={words["search.failed"]()} onRetry={retryPage} placement="end" />
       )}
-      {(list.status === "idle" || nothingFound) && <FaintWordmark />}
+      {((list.status === "idle" && !query) || nothingFound) && <FaintWordmark />}
     </div>
   );
 }

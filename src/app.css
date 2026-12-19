@@ -317,7 +317,7 @@ a {
   margin-inline-start: auto;
 }
 
-/* The search field: one outlined box holding its icon, the field and Clear. */
+/* The search field: one box holding its icon, the field and Clear. */
 .header__search {
   display: flex;
   flex: 1 1 auto;
@@ -331,7 +331,8 @@ a {
 
 /* Focus is a 2 px text-tone edge on the box, never a ring round the words. */
 .header__search:has(input:focus-visible) {
-  border: var(--ref-border-rule) solid var(--sys-color-text-primary);
+  outline: var(--sys-focus-ring-width) solid var(--sys-color-focus-ring);
+  outline-offset: var(--sys-focus-ring-offset);
 }
 
 /* The header's halo round a focused control would paint over the field's own edge; the box carries the focus sign. */
