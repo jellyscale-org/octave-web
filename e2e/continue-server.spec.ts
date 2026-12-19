@@ -214,6 +214,33 @@ test.describe("Home", () => {
     await expect(page.getByRole("button", { name: /^Resume/ })).toHaveCount(0);
   });
 
+  test("with nothing to continue, the lead's Play starts the newest film from the beginning, and a card opens its page", async ({ page }) => {
+    await open(page);
+    const play = page.waitForRequest(isPlay);
+    await page.getByRole("button", { name: /^Play North 10/ }).click();
+    await expect(page).toHaveURL(`${fakeServerAddress}#/watch/film-229`);
+    const started = (await play).postDataJSON() as { titleId: string; startMs?: number };
+    expect(started.titleId).toBe("film-229");
+    expect(started.startMs).toBeUndefined();
+
+    await page.goBack();
+    await page.getByRole("link", { name: "Under the Ice, no picture", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Under the Ice" })).toBeVisible();
+  });
+
+  test("with nothing to continue, the lead's Play takes Tab, Enter to skip, Tab and Enter", async ({ page }) => {
+    await open(page);
+    const play = page.getByRole("button", { name: /^Play North 10/ });
+    await expect(play).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await expect(play).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(`${fakeServerAddress}#/watch/film-229`);
+  });
+
   test("that fails holds its error and Try again in its row, under the newest title, and the rest of Home works", async ({ page }) => {
     let fail = true;
     await page.route(isContinue, (route) => (fail ? route.fulfill({ status: 500, body: "not a contract answer" }) : route.continue()));
