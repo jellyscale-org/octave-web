@@ -94,7 +94,8 @@ export function createSession(
   let refusedSubtitlePick: string | undefined;
   // The picks a new Play is on its way with, while that Play is still the latest thing asked: a pick made meanwhile
   // asks one Play for both.
-  let pending: (Wanted & { asked: number }) | undefined;
+  // joined: the subtitle that shares its Play with a pick of sound, whose row is checked before the Play lands.
+  let pending: (Wanted & { asked: number; joined?: string }) | undefined;
   // The newest pick's own outcome: an earlier subtitle pick it carried ends as it does.
   let latestPick: Promise<SubtitleOutcome> | undefined;
   // Asked of identity once a visit; the first Play waits for it only when it carries a pick or a stream's own lists.
@@ -209,8 +210,7 @@ export function createSession(
 
   function subtitlesNow(): SessionSubtitles {
     const wanted = inFlight();
-    const joinedId = wanted?.audio === undefined ? undefined : wanted.subtitles;
-    return { picks: takes.subtitles, pickedId: shown?.pickedId, pendingId: wanted?.subtitles, joinedId, refusedId: refusedSubtitlePick };
+    return { picks: takes.subtitles, pickedId: shown?.pickedId, pendingId: wanted?.subtitles, joinedId: wanted?.joined, refusedId: refusedSubtitlePick };
   }
 
   function showPlaying() {
@@ -344,7 +344,7 @@ export function createSession(
     const asked = generation;
     pickAsked = asked;
     const wanted = { audio: before?.audio, subtitles: before?.subtitles, ...only(kind, trackId) };
-    pending = { ...wanted, asked };
+    pending = { ...wanted, joined: wanted.audio === undefined ? undefined : wanted.subtitles, asked };
     if (kind === "subtitles") refusedSubtitlePick = undefined;
     // The Subtitles row shows what is asked at once, and again when an audio pick joins a subtitle on its way.
     if (wanted.subtitles !== undefined) showPlaying();
@@ -417,7 +417,8 @@ export function createSession(
     }
     // A pick the server can't send keeps the film playing, unless the playback it replaces already ended above.
     if (unavailable(answer) && !endedCurrent) {
-      pending = undefined;
+      // A subtitle still wanted goes on in its own Play, so its row stays checked.
+      pending = pending && { ...pending, audio: undefined };
       refusedPick = trackId;
       showPlaying();
       return "overtaken";
@@ -465,20 +466,22 @@ export function createSession(
   // playback now playing, which the earlier one may have replaced. A subtitle pick ends as its own Play does.
   async function askApart(playback: Playback, later: Kind, wanted: Required<Wanted>): Promise<SubtitleOutcome> {
     const earlier = later === "audio" ? "subtitles" : "audio";
-    const asking = askAlone(playback, earlier, wanted[earlier], wanted);
+    const asking = askAlone(playback, earlier, wanted[earlier], wanted, wanted.subtitles);
     const askedFirst = generation;
     const first = await asking;
     const current = reports.current;
     if (!current || generation !== askedFirst) return first;
-    const second = await askAlone(current, later, wanted[later], only(later, wanted[later]));
+    // A refused subtitle is no longer joined: its row goes back to the track playing.
+    const joined = later === "subtitles" ? wanted.subtitles : undefined;
+    const second = await askAlone(current, later, wanted[later], only(later, wanted[later]), joined);
     return earlier === "subtitles" ? first : second;
   }
 
   // The rows keep showing every pick still wanted while this one is asked.
-  function askAlone(playback: Playback, kind: Kind, trackId: string, stillWanted: Wanted): Promise<SubtitleOutcome> {
+  function askAlone(playback: Playback, kind: Kind, trackId: string, stillWanted: Wanted, joined: string | undefined): Promise<SubtitleOutcome> {
     generation += 1;
     pickAsked = generation;
-    pending = { ...stillWanted, asked: generation };
+    pending = { ...stillWanted, joined, asked: generation };
     showPlaying();
     return repickBody(playback, generation, kind, trackId, only(kind, trackId));
   }
