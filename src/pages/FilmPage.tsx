@@ -8,7 +8,7 @@ import { showsFacts, titleFacts } from "../data/titleFacts.ts";
 import { lengthMinutes, namedTracks, readyVersions, versionNames } from "../data/titleDetails.ts";
 import { untrusted } from "../data/untrusted.ts";
 import { words } from "../words.ts";
-import { playDetail, PlayButton } from "../components/PlayButton.tsx";
+import { playDetail, PlayButton, resumeDetail } from "../components/PlayButton.tsx";
 import { chosenSubtitle, subtitlesOff } from "../components/subtitleChoices.ts";
 import { chosenTrack, TrackRows, useDisplayShowsHdr } from "../components/TrackChoices.tsx";
 import { TitleMore } from "../components/TitleMore.tsx";
@@ -23,13 +23,15 @@ interface FilmPageProps {
   details: FilmDetails;
   // A sample build's own extras: its pictures and its place. Its facts come in its details, as a server's do.
   sample?: DisplayTitle;
+  // The film's entry in Continue watching, with the profile's place in it.
+  entry?: DisplayTitle;
   // Drawn after the page waited for its details: its words stay where they were, and so does the viewer's focus.
   waited?: boolean;
   // Opened by Choose another version: the versions this play has tried, which go on with its next Play.
   tried?: readonly string[];
 }
 
-export function FilmPage({ details, sample, waited = false, tried }: FilmPageProps) {
+export function FilmPage({ details, sample, entry, waited = false, tried }: FilmPageProps) {
   const ready = readyVersions(details.versions);
   // There, Version opens on the first version not tried, and has focus; More shows only with another to choose.
   const openAt = tried && ready.length > 1 ? untriedVersion(ready, tried) : undefined;
@@ -65,12 +67,16 @@ export function FilmPage({ details, sample, waited = false, tried }: FilmPagePro
     ...(chosenSubtitles === subtitlesOff ? { subtitlesOff: true } : {}),
     ...(tried === undefined ? {} : { tried }),
   };
+  // A film stopped part-way resumes there, with the time left where its length is known; Play with no start carries on
+  // from the server's place.
+  const resumed = entry?.resume?.started ? entry : undefined;
   const play = (
     <PlayButton
-      action={words["action.play"]()}
+      action={words[resumed ? "action.resume" : "action.play"]()}
       title={details.name}
       titleFirst
-      detail={playDetail(now, undefined, minutes)}
+      detail={resumed ? resumeDetail(now, undefined, resumed.place) : playDetail(now, undefined, minutes)}
+      place={resumed?.place}
       focusKey="title/primary"
       onClick={() => navigate(watch, { state: sample ? null : picks })}
     />

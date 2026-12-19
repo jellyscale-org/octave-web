@@ -48,6 +48,7 @@ export const words = {
   "action.resumeSpecialsEpisodeNumber": ({ episode }: { episode: string | number }) => `Resume Specials, episode ${episode}`,
   "action.playSpecialsEpisodeNumber": ({ episode }: { episode: string | number }) => `Play Specials, episode ${episode}`,
   "action.resumeNamedEpisode": ({ name }: { name: string | number }) => `Resume “${name}”`,
+  "action.resumeEpisodeName": ({ name }: { name: string | number }) => `Resume ${name}`,
   "action.playNamedEpisode": ({ name }: { name: string | number }) => `Play “${name}”`,
   "action.resumeUnnumbered": () => `Resume the unnumbered episode`,
   "action.playUnnumbered": () => `Play the unnumbered episode`,

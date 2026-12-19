@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { Link, type To } from "react-router";
 import type { DisplayTitle, HomeRow } from "../data/display.ts";
-import { cardName, placeKey, placeWatched, resumes, titleMeta, watchPath } from "../data/display.ts";
+import { cardName, placeKey, placeWatched, posterMeta, resumes, titleMeta, watchPath } from "../data/display.ts";
 import { onContinue } from "../data/home.ts";
 import { noteCard } from "../data/serverLists.ts";
 import { useViewer } from "../data/viewer.tsx";
@@ -9,8 +9,8 @@ import { goSideways } from "../player/sideways.ts";
 import { words } from "../words.ts";
 import { CardMeta } from "./CardMeta.tsx";
 import { Icon } from "./Icons.tsx";
-import { Picture, pictureName } from "./Picture.tsx";
-import { PlaceLine } from "./PlaceLine.tsx";
+import { hasPicture, Picture, pictureName } from "./Picture.tsx";
+import { PlaceBar } from "./PlaceLine.tsx";
 import { TitleMenu } from "./TitleMenu.tsx";
 import { moveFocusVertically } from "./focus.ts";
 import { fitCards } from "./rowFit.ts";
@@ -247,24 +247,28 @@ function PosterCard({ title, bind }: { title: DisplayTitle; bind: CardBinding })
   );
 }
 
-// Two targets: the picture resumes, and the title opens the title's page.
+// Two targets: the picture resumes, and the title opens the title's page. The place line rides on the picture, at its
+// foot; the caption is the title and the year, as any card's.
 function WideCard({ title, bind, titleBind }: { title: DisplayTitle; bind: CardBinding; titleBind: CardBinding }) {
   const viewer = useViewer();
   const hasPlace = viewer.hasPlace(placeKey(title), Boolean(title.place));
   const play = resumes(title, hasPlace) ? words["action.resume"]() : words["action.play"]();
+  const place = hasPlace ? title.place : undefined;
+  // A picture's foot is shaded under the line; a type card's own hue holds it as it is.
+  const shaded = hasPicture(title, "wide") ? " wide-card__place--shaded" : "";
   return (
     <div className="wide-card">
       <Link className="wide-card__picture" to={watchPath(title)} onClick={goSideways} aria-label={`${play} ${pictureName(title, "wide", cardName(title, hasPlace))}`} {...bind}>
         <Picture title={title} shape="wide" />
         <span className="wide-card__play" aria-hidden="true"><Icon name="play" /></span>
+        {place && <span className={`wide-card__place${shaded}`}><PlaceBar title={title} place={place} /></span>}
       </Link>
-      {title.place && hasPlace && <PlaceLine title={title} place={title.place} />}
       <div className="wide-card__title-room">
         <Link className="wide-card__title" to={`/title/${title.id}`} onClick={() => noteCard(title)} data-ask-ahead={title.id} title={title.name} {...titleBind}>
           <span className="wide-card__title-words">{title.name}</span>
         </Link>
       </div>
-      <CardMeta className="wide-card__meta" facts={titleMeta(title, hasPlace)} label={title.label} />
+      <CardMeta className="wide-card__meta" facts={posterMeta(title)} label={title.label} />
     </div>
   );
 }

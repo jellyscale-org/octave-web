@@ -9,19 +9,26 @@ interface PlaceLineProps {
   endsAt?: string;
 }
 
+// The bar alone, rose to the viewer's place, named by the title and the time left.
+export function PlaceBar({ title, place }: { title: DisplayTitle; place: Place }) {
+  const remaining = timeLeft(place);
+  return (
+    <progress
+      className="place__bar"
+      max={place.durationMinutes}
+      value={place.durationMinutes - place.leftMinutes}
+      aria-label={words["a11y.progress"]({ title: title.name, timeLeft: remaining })}
+      aria-valuetext={remaining}
+    />
+  );
+}
+
 export function PlaceLine({ title, place, endsAt }: PlaceLineProps) {
   const remaining = timeLeft(place);
-  const played = place.durationMinutes - place.leftMinutes;
   const time = endsAt ? words["format.endsAt"]({ length: remaining, time: endsAt }) : remaining;
   return (
     <div className="place">
-      <progress
-        className="place__bar"
-        max={place.durationMinutes}
-        value={played}
-        aria-label={words["a11y.progress"]({ title: title.name, timeLeft: remaining })}
-        aria-valuetext={remaining}
-      />
+      <PlaceBar title={title} place={place} />
       <span className="place__time">{time}</span>
     </div>
   );

@@ -140,13 +140,13 @@
   --card-token: var(--sys-size-wide-card-width);
 }
 
-/* Wide cards share their lines: picture, place line, title and meta each take one row the whole shelf shares, so a
-   place line only some cards have, or a time that wraps under its line on some, keeps its room on every card. */
+/* Wide cards share their lines: picture, title and meta each take one row the whole shelf shares, so a title that
+   wraps on some cards keeps its room on every card. */
 .shelf--wide .shelf__track {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: var(--card-width, calc(var(--card-token) * var(--card-scale, 1)));
-  grid-template-rows: repeat(4, auto);
+  grid-template-rows: repeat(3, auto);
   row-gap: var(--sys-space-xs);
 }
 
@@ -308,19 +308,14 @@
   container-type: inline-size;
 }
 
-.wide-card .place {
-  grid-row: 2;
-  align-self: start;
-}
-
 .wide-card__title-room {
   display: grid;
-  grid-row: 3;
+  grid-row: 2;
   container-type: inline-size;
 }
 
 .wide-card__meta {
-  grid-row: 4;
+  grid-row: 3;
 }
 
 /* The one mark drawn on a picture: Continue watching's card plays when chosen. */
@@ -350,23 +345,31 @@
   }
 }
 
-/* The time sits beside the line while both fit, and under it when they don't. The line's basis is
-   set here because a progress element's own width would otherwise set the card's narrowest size. */
-.wide-card .place {
-  flex-wrap: wrap;
-  gap: var(--sys-space-xs) var(--sys-space-m);
-  margin-block: var(--sys-space-s) var(--sys-space-xs);
+/* The place line rides on the picture at its foot, 12 px in from its sides and 10 up from its foot, inside the ring.
+   Under it a picture's foot is shaded, black at 80%: solid for the bottom 24 px, so the line sits in the solid part,
+   then fading to clear 48 px up. A type card holds the line on its own hue. */
+.wide-card__place {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  display: flex;
+  align-items: flex-end;
+  block-size: 48px;
+  padding-inline: calc(var(--sys-space-s) + var(--sys-space-xs));
+  padding-block-end: calc(var(--sys-space-s) + var(--sys-space-xs) / 2);
+  border-end-start-radius: var(--ref-radius-row);
+  border-end-end-radius: var(--ref-radius-row);
+  pointer-events: none;
 }
 
-.wide-card .place__bar {
-  flex: 1 1 calc(var(--sys-size-target-min) * 4);
+.wide-card__place--shaded {
+  background: linear-gradient(to top, rgb(0 0 0 / 80%) 24px, rgb(0 0 0 / 0%));
 }
 
-.wide-card .place__time {
-  min-inline-size: 0;
-  overflow-wrap: break-word;
-  white-space: normal;
-  font-variant-numeric: tabular-nums;
+/* Its basis is set here because a progress element's own width would otherwise set the card's narrowest size. */
+.wide-card__place > .place__bar {
+  flex: 1 1 0;
+  block-size: 4px;
 }
 
 /* A visible link, at least 24 px tall, its words centered in the target; the link keeps to the top of the title's row. */

@@ -8,8 +8,9 @@ import { refusalWords } from "../components/ListStates.tsx";
 import { FaintWordmark, WholeScreenError } from "../components/States.tsx";
 import { TitleColor } from "../components/useTitleColor.ts";
 import type { TitleDetails } from "../data/catalog.ts";
+import { entryFor, useContinueWatching } from "../data/continueWatching.ts";
 import { findTitle } from "../data/home.ts";
-import { displayed, knownCard } from "../data/serverLists.ts";
+import { displayed, knownCard, listsFromServer } from "../data/serverLists.ts";
 import { seasonSlug } from "../data/titleDetails.ts";
 import { useTitle, type TitleState } from "../data/titles.ts";
 import { takeVersionChoice } from "../player/tooSlow.ts";
@@ -41,6 +42,10 @@ export function TitlePage() {
   const viewer = useViewer();
   const [attempt, setAttempt] = useState(0);
   const state = useTitle(titleId, viewer.historyOf, attempt);
+  // Where the profile is in this title comes only with Continue watching, so the page waits for both, and Play never
+  // turns into Resume under the viewer. A Continue watching that fails leaves Play, which still carries on from the
+  // server's place.
+  const continued = useContinueWatching(listsFromServer ? viewer.historyOf : null, 0);
   // Arrived at by Choose another version: the versions this play has tried. Taken as the page arrives, so a page that
   // never draws the film drops them.
   const [choice] = useState(() => ({ titleId, tried: takeVersionChoice(titleId) }));
@@ -55,7 +60,8 @@ export function TitlePage() {
   const parent = parentOf(state.status === "ok" ? state.details.kind : card?.kind);
   // This title's page waited for its details before drawing them.
   const [waitedFor, setWaitedFor] = useState<string>();
-  if (state.status === "loading" && waitedFor !== titleId) setWaitedFor(titleId);
+  const loading = state.status === "loading" || (state.status === "ok" && continued.status === "loading");
+  if (loading && waitedFor !== titleId) setWaitedFor(titleId);
   const waited = waitedFor === titleId;
   const retry = () => {
     if (failed) setFailed({ ...failed, retried: true });
@@ -79,6 +85,7 @@ export function TitlePage() {
     if (card && !gone) return <TitleWaiting card={card} parent={parent} failure={{ problem: state, retrying: false, onRetry: retry }} />;
     return <TitleProblem state={state} parent={parent} onRetry={retry} />;
   }
+  if (continued.status === "loading") return <TitleWaiting card={card} parent={parent} />;
 
   const { details } = state;
   const elsewhere = showAddress(details);
@@ -87,14 +94,15 @@ export function TitlePage() {
   if (details.id !== titleId) return <Navigate to={seasonId ? `/title/${details.id}/season/${seasonId}` : `/title/${details.id}`} replace />;
 
   const sample = findTitle(details.id, viewer.historyOf);
+  const entry = entryFor(continued, details.id);
   if (details.kind !== "film" && details.kind !== "show") return null;
   return (
     <>
       <TitleColor key={details.id} title={sample ?? displayed(details, details.kind)} />
       <TitleBack parent={parent} />
       {details.kind === "film"
-        ? <FilmPage key={details.id} details={details} sample={sample} waited={waited} tried={choice.titleId === details.id ? choice.tried : undefined} />
-        : <ShowPage key={details.id} details={details} sample={sample} waited={waited} seasonId={seasonId ?? search.get("season") ?? undefined} />}
+        ? <FilmPage key={details.id} details={details} sample={sample} entry={entry} waited={waited} tried={choice.titleId === details.id ? choice.tried : undefined} />
+        : <ShowPage key={details.id} details={details} sample={sample} entry={entry} waited={waited} seasonId={seasonId ?? search.get("season") ?? undefined} />}
     </>
   );
 }

@@ -1,12 +1,12 @@
+import { useEffect, useState } from "react";
 import { decodeContinueWatching } from "../contract/answers.ts";
 import type { ContinueWatchingEntry, Episode } from "../contract/models.ts";
 import { callServer } from "../signIn/client.ts";
 import { decoded } from "./catalog.ts";
-import type { DisplayTitle, Place } from "./display.ts";
-import { keptAnswers } from "./keptAnswers.ts";
+import type { DisplayTitle, Place, ResumeEpisode } from "./display.ts";
+import { answersEra, keptAnswers, leavesKept } from "./keptAnswers.ts";
 import { displayed, problemOf, type ListProblem } from "./serverLists.ts";
-import { episodeNumbers, episodeTitle, spansNumbers } from "./titleDetails.ts";
-import { untrusted } from "./untrusted.ts";
+import { episodeNumbers, episodeTitle, resumeAction, spansNumbers } from "./titleDetails.ts";
 import { words } from "../words.ts";
 
 // Continue watching from the server: films, each show at its next or part-way episode, and part-way specials,
@@ -17,16 +17,16 @@ export type ContinueShelf =
   | { status: "ready"; titles: readonly DisplayTitle[] }
   | ListProblem;
 
-// An episode with one plain number in a numbered season reads "Season 2, episode 4"; any other by its own name.
-function episodeWords(episode: Episode): { short: string; long: string } {
-  const named = episodeTitle(episode);
+// "S2 E4" for a card's name, and "Season 2, episode 4" for Play's second line, for an episode with one plain number in
+// a numbered season; any other by its own name, with no second line of its own.
+function resumeEpisode(episode: Episode, started: boolean): ResumeEpisode {
   const numbers = episodeNumbers(episode);
-  if (episode.seasonSpecials || numbers === undefined || spansNumbers(episode)) return { short: named, long: named };
+  const specials = { number: episode.seasonNumber, specials: true };
+  const action = resumeAction(episode, started, episode.seasonSpecials ? specials : undefined);
+  const special = episode.seasonSpecials;
+  if (special || numbers === undefined || spansNumbers(episode)) return { short: episodeTitle(episode), action, special };
   const values = { season: episode.seasonNumber, episode: numbers };
-  const short = words["format.episodeShort"](values);
-  const name = untrusted(episode.name);
-  if (!name) return { short, long: words["format.seasonEpisode"](values) };
-  return { short, long: words["format.episodeLong"]({ ...values, title: name }) };
+  return { short: words["format.episodeShort"](values), where: words["format.seasonEpisode"](values), action, special };
 }
 
 // The progress is drawn only when the server knows the length, on the same clock as the place.
@@ -39,10 +39,11 @@ function placeOf(entry: ContinueWatchingEntry): Place | undefined {
 function entryTitle(entry: ContinueWatchingEntry): DisplayTitle | undefined {
   const started = entry.positionMs > 0;
   const place = placeOf(entry);
-  if (entry.film) return { ...displayed(entry.film, "film"), place, resume: { playId: entry.film.id, started } };
+  const minutes = entry.lengthMs === null || entry.lengthMs <= 0 ? undefined : Math.max(1, Math.round(entry.lengthMs / 60_000));
+  if (entry.film) return { ...displayed(entry.film, "film"), place, resume: { playId: entry.film.id, started, minutes } };
   if (!entry.show || !entry.episode) return undefined;
-  const episode = episodeWords(entry.episode);
-  return { ...displayed(entry.show, "show"), place, resume: { playId: entry.episode.id, started, episode } };
+  const episode = resumeEpisode(entry.episode, started);
+  return { ...displayed(entry.show, "show"), place, resume: { playId: entry.episode.id, started, minutes, episode } };
 }
 
 // The largest page the contract allows, so one answer nearly always holds the whole list.
@@ -93,8 +94,55 @@ type ReadyShelf = Extract<ContinueShelf, { status: "ready" }>;
 // One person's at a time: a new person clears every kept answer.
 const keptShelves = keptAnswers<ReadyShelf>(1);
 
+// The person's list already shown here shows at once while it is asked for again, and stays if asking again fails;
+// Try again waits for the answer.
+function keptShelf(person: string, attempt: number): ReadyShelf | undefined {
+  return attempt === 0 ? keptShelves.kept(person) : undefined;
+}
+
 // A title played moves on the list, or off it.
 export function forgetKeptContinue(): void {
   keptShelves.clear();
+}
+
+// Nothing is asked while no one's history may show. `attempt` changes to ask again. A list asked for again in
+// place of one shown changes only once every page is in, so the row never shrinks and grows back.
+export function useContinueWatching(historyOf: string | null, attempt: number): ContinueShelf {
+  const [answer, setAnswer] = useState<{ person: string; attempt: number; shelf: ContinueShelf }>();
+
+  useEffect(() => {
+    if (historyOf === null) return;
+    let current = true;
+    const era = answersEra();
+    const showingKept = keptShelf(historyOf, attempt) !== undefined;
+    let latest: ContinueShelf | undefined;
+    const show = (shelf: ContinueShelf) => {
+      latest = shelf;
+      if (!showingKept) setAnswer({ person: historyOf, attempt, shelf });
+    };
+    void loadContinueWatching(show, () => current).then(() => {
+      if (!current || latest === undefined || latest.status === "loading") return;
+      // A problem is already shown, or leaves the kept list shown.
+      if (latest.status !== "ready" && (!showingKept || leavesKept(latest))) return;
+      if (latest.status === "ready") keptShelves.keep(historyOf, latest, era);
+      else keptShelves.forget(historyOf);
+      if (showingKept) setAnswer({ person: historyOf, attempt, shelf: latest });
+    });
+    return () => {
+      current = false;
+    };
+  }, [historyOf, attempt]);
+
+  if (historyOf === null) return { status: "ready", titles: [] };
+  if (answer?.person === historyOf && answer.attempt === attempt) return answer.shelf;
+  return keptShelf(historyOf, attempt) ?? { status: "loading" };
+}
+
+// A title's own entry: a film's, or a show's for its regular episodes; a part-way special is an entry of its own.
+// shortcut: a title past the first page of 200 shows Play until its page comes; page the title's own entry if anyone
+// ever carries on with that many.
+export function entryFor(shelf: ContinueShelf, id: string): DisplayTitle | undefined {
+  if (shelf.status !== "ready") return undefined;
+  return shelf.titles.find((title) => title.id === id && !title.resume?.episode?.special);
 }
 

@@ -73,6 +73,7 @@
     "action.resumeSpecialsEpisodeNumber": "Resume Specials, episode {episode}",
     "action.playSpecialsEpisodeNumber": "Play Specials, episode {episode}",
     "action.resumeNamedEpisode": "Resume “{name}”",
+    "action.resumeEpisodeName": "Resume {name}",
     "action.playNamedEpisode": "Play “{name}”",
     "action.resumeUnnumbered": "Resume the unnumbered episode",
     "action.playUnnumbered": "Play the unnumbered episode",
