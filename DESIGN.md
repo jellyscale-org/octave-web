@@ -44,10 +44,11 @@ Like a friend who runs the film club: knows the films, speaks plainly, never fus
 ## This repository: Octave for the web
 
 - **Covers:** Octave Web in desktop and phone browsers, plus the server's administration pages.
-- **Navigation:** a light top bar over the picture, with a small wordmark, Home, Films and Shows, a search button, and the account.
-  - Under 600 px wide, the bar keeps its place, and list pages put Filter and sort in thumb reach.
+- **Canonical sources:** the [PRD](https://linear.app/jellyscale/document/prd-octave-first-release-android-tv-and-web-f1d05c2951f1) decides what the first release holds, and `octave-docs: docs/design/` ([GitHub](https://github.com/jellyscale-org/octave-docs/tree/main/docs/design)) decides how it looks. Where this section and those differ, they win.
+- **Navigation:** a light top bar over the picture, with a small wordmark, Home, Films and Shows, and the account. The first release has no Search. Its rules are in the root's `platforms/web.md`.
+  - Under 600 px wide, the top bar gives way to the phone's floating tab bar (Home, Films and Shows), and list pages put their sort, or Filter and sort, in thumb reach.
 - **Input:** mouse, keyboard and touch. Everything works by keyboard alone, nothing exists only on hover, and focus shows the rose ring.
   - On the web, focus doesn't lift.
 - **Sizes:** targets are at least 24 px with a pointer and 44 px for touch. Body text is 16–17 px, with a 13 px floor.
 - **Tokens:** this app keeps its own copy of the design values in `design/tokens/`, which follows the root's foundations.
-- **Reference screens:** web Home, the title page, Films, Search and the player, at 1440 and 390 px wide. They're in the root's `reference/`.
+- **Reference screens:** the web's screens are listed in the root's `screens.md`, with their pictures in `reference/`. A picture that shows Search, or the top bar under 600 px wide, is not current for the first release; the rules in the root's pages win.
