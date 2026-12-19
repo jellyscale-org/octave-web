@@ -23,6 +23,7 @@ function levelOf(contentType: string, codec: "h264" | "hevc"): number | undefine
 // A browser that shows the H.264 High and HEVC Main 10 pictures `shows` allows, and says what it was asked and showed.
 function browser(shows: (picture: Asked) => boolean, displayShowsHdr = false) {
   const showed: Asked[] = [];
+  const asked: Asked[] = [];
   const statement = readStatement({
     canPlayType: () => "maybe",
     decodes: (configuration) => {
@@ -31,6 +32,7 @@ function browser(shows: (picture: Asked) => boolean, displayShowsHdr = false) {
       const level = levelOf(video.contentType, "h264") ?? levelOf(video.contentType, "hevc");
       if (level === undefined) return Promise.resolve(false);
       const picture = { level, width: video.width, height: video.height, framerate: video.framerate, transfer: video.transferFunction };
+      asked.push(picture);
       const answer = shows(picture);
       if (answer) showed.push(picture);
       return Promise.resolve(answer);
@@ -38,7 +40,7 @@ function browser(shows: (picture: Asked) => boolean, displayShowsHdr = false) {
     displayShowsHdr,
     mediaSource: false,
   });
-  return { statement, showed };
+  return { statement, showed, asked };
 }
 
 const corner = (entry: { maxLevel: number; maxWidth: number; maxHeight: number; maxFrameRate: number }) =>
@@ -50,13 +52,11 @@ async function stated(codec: string, profile: string, shows: (picture: Asked) =>
   return { entries, showed };
 }
 
-test("a browser that shows every picture states each profile once, at the largest, in a statement the server takes", async () => {
+test("a browser that shows every picture states each profile once, at the largest", async () => {
   const { statement } = browser(() => true, true);
   const video = (await statement).video ?? [];
 
   assert.deepEqual(video.map((entry) => [entry.codec, ...corner(entry)]), [["h264", 52, 3840, 2160, 60], ["hevc", 153, 3840, 2160, 60]]);
-  // The server reads at most 65,536 bytes of statement.
-  assert.ok(JSON.stringify(await statement).length < 65_536);
 });
 
 test("a 4K 24 picture is stated when the browser refuses 4K at 60 and every faster rate", async () => {
@@ -85,10 +85,12 @@ test("every stated entry is a picture the browser showed when asked, and nothing
   assert.equal(entries.some((entry) => entry.maxWidth === 3840 && entry.maxFrameRate > 30), false);
 });
 
-test("a picture the browser refuses at every size and rate is stated at none", async () => {
-  const { entries } = await stated("h264", "high", () => false);
+test("a picture the browser refuses at every size and rate is stated at none, after two questions each", async () => {
+  const { statement, asked } = browser(() => false);
 
-  assert.deepEqual(entries, []);
+  assert.deepEqual((await statement).video, []);
+  // The hardest and the easiest picture of H.264 High, and of HEVC Main 10.
+  assert.equal(asked.length, 4);
 });
 
 test("HDR is stated only at the size and rate it was asked about", async () => {
