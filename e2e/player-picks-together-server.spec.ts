@@ -152,7 +152,7 @@ test("an audio pick the server refuses, made before a subtitle pick lands, says 
   await expect(audioRow(page, english)).toHaveAttribute("aria-checked", "true");
   await expect(subtitleRow(page, deaf)).toHaveAttribute("aria-checked", "true");
   // Both together, the audio alone, then the subtitle alone, which plays.
-  expect(bodies).toHaveLength(5);
+  await expect.poll(() => bodies.length).toBe(5);
   expect(bodies[4]).toEqual({ ...bodies[4], subtitleTrackId: "rooms-sdh", audioTrackId: undefined });
   expect((await mostChecked(page))).toEqual({ audio: 1, subtitles: 1 });
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -173,7 +173,7 @@ test("a subtitle pick the server refuses, made before an audio pick lands, says 
   await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("status").filter({ hasText: words["tracks.unavailable"]() })).toBeVisible();
   // Both together, the subtitle alone, then the audio alone, which plays.
-  expect(bodies).toHaveLength(5);
+  await expect.poll(() => bodies.length).toBe(5);
   expect(bodies[4]).toEqual({ ...bodies[4], audioTrackId: "rooms-fr", subtitleTrackId: undefined });
   expect((await mostChecked(page))).toEqual({ audio: 1, subtitles: 1 });
   await expect(page.getByRole("alert")).toHaveCount(0);

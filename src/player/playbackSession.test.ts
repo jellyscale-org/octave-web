@@ -2602,6 +2602,16 @@ async function pickSubtitlesThenAudio(session: Session, asked: Promise<void>) {
   return { subtitles };
 }
 
+// From the moment the subtitle row is checked ahead of its Play, it never falls back to Off before the subtitle shows.
+function assertSubtitleStaysChecked(states: readonly SessionState[]) {
+  const shown = states.flatMap((state) => (state.status === "playing" ? [state.subtitles] : []));
+  const first = shown.findIndex((subtitles) => subtitles.joinedId === "sdh");
+  assert.notEqual(first, -1);
+  for (const subtitles of shown.slice(first)) {
+    assert.ok(subtitles.joinedId === "sdh" || subtitles.pickedId === "sdh", "the subtitle row stays checked");
+  }
+}
+
 // A refusal does not say which pick it was for, so each is asked alone, the earlier first: the refused one is named on
 // its own row and the other still plays, with the film never stopped.
 test("a refusal of either of two picks made close together names that pick and plays the other", withTimers(async () => {
@@ -2628,6 +2638,7 @@ test("a refusal of either of two picks made close together names that pick and p
     assert.equal(states.at(-1)?.status, "playing", one.name);
     assert.equal(playingAudio(states)?.refusedId, one.refusedAudio, one.name);
     assert.equal(playingSubtitles(states)?.refusedId, one.refusedSubtitle, one.name);
+    if (one.name === "audio") assertSubtitleStaysChecked(states);
     // The pick that was not refused is the one in force.
     const last = fake.started.at(-1);
     assert.equal(one.name === "audio" ? last?.subtitleTrackId : last?.audioTrackId, one.name === "audio" ? "sdh" : "french", one.name);
