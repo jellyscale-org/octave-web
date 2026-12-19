@@ -2608,7 +2608,7 @@ function assertSubtitleStaysChecked(states: readonly SessionState[]) {
   const first = shown.findIndex((subtitles) => subtitles.joinedId === "sdh");
   assert.notEqual(first, -1);
   for (const subtitles of shown.slice(first)) {
-    assert.ok(subtitles.joinedId === "sdh" || subtitles.pickedId === "sdh", "the subtitle row stays checked");
+    assert.ok(subtitles.joinedId === "sdh" || subtitles.pickedId === "sdh" || subtitles.refusedId === "sdh", "the subtitle row stays checked until it plays or is refused");
   }
 }
 
@@ -2663,4 +2663,200 @@ test("turning subtitles off while a subtitle and an audio pick are on their way 
   assert.equal(fake.started.at(-1)?.audioTrackId, "french");
   assert.equal(fake.started.at(-1)?.subtitleTrackId, undefined);
   session.close();
+}));
+
+// Holds each of the listed Plays, by the count the session asks them, until the test lets that one go.
+function holdingPlays(server: PlaybackServer, nths: readonly number[]) {
+  const holds = new Map(nths.map((nth) => {
+    let release = () => undefined as void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let sawIt = () => undefined as void;
+    const asked = new Promise<void>((resolve) => (sawIt = resolve));
+    return [nth, { held, release, asked, sawIt }] as const;
+  }));
+  let count = 0;
+  const gated: PlaybackServer = {
+    ...server,
+    start: async (request) => {
+      count += 1;
+      const hold = holds.get(count);
+      hold?.sawIt();
+      await hold?.held;
+      return server.start(request);
+    },
+  };
+  const hold = (nth: number) => {
+    const found = holds.get(nth);
+    if (!found) throw new Error(`Play ${nth} is not held`);
+    return found;
+  };
+  return { gated, asked: (nth: number) => hold(nth).asked, release: (nth: number) => hold(nth).release() };
+}
+
+function startSession(server: PlaybackServer) {
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  return { session, states };
+}
+
+// Whichever of the two refusals a Play gets, the played picks are the ones asked for, and Try again keeps both.
+test("a Play carrying both picks that fails for any reason but an unavailable track ends as one pick would and keeps both", withTimers(async () => {
+  const answers: CatalogResult<Playback>[] = [
+    { kind: "failed" },
+    { kind: "refused", reason: "too-busy", action: "retry" },
+  ];
+  for (const answer of answers) {
+    for (const pick of [pickAudioThenSubtitles, pickSubtitlesThenAudio]) {
+      const fake = fakeServer({ startRefusal: (count) => (count === 2 ? answer : undefined) });
+      const { gated, asked, release } = holdingPlay(fake.server, 2);
+      const { session, states } = startSession(gated);
+      await settle();
+      const { subtitles } = await pick(session, asked);
+      release();
+      await subtitles;
+      await settle();
+
+      // The film, the pick held, and the two together: nothing is asked apart.
+      assert.equal(fake.started.length, 3);
+      assert.equal(states.at(-1)?.status, answer.kind === "failed" ? "failed" : "refused");
+      session.retry(false);
+      await settle();
+      assert.equal(fake.started.at(-1)?.audioTrackId, "french");
+      assert.equal(fake.started.at(-1)?.subtitleTrackId, "sdh");
+      assert.equal(states.at(-1)?.status, "playing");
+      assert.equal(playingSubtitles(states)?.refusedId, undefined);
+      session.close();
+    }
+  }
+}));
+
+// A refused pick of either kind never stops the film, whichever came first.
+test("a refusal of either pick, in either order, plays the film on with the other pick", withTimers(async () => {
+  const cases = [
+    { name: "audio first, subtitle refused", pick: pickAudioThenSubtitles, refused: [2, 4], subtitles: "off", refusedSubtitle: "sdh", refusedAudio: undefined },
+    { name: "subtitle first, audio refused", pick: pickSubtitlesThenAudio, refused: [2, 4], subtitles: "playing", refusedSubtitle: undefined, refusedAudio: "french" },
+  ] as const;
+  for (const one of cases) {
+    const fake = fakeServer({ startRefusal: (count) => (one.refused.some((refused) => refused === count) ? unavailableTrack : undefined) });
+    const { gated, asked, release } = holdingPlay(fake.server, 2);
+    const { session, states } = startSession(gated);
+    await settle();
+    const { subtitles } = await one.pick(session, asked);
+    release();
+    assert.equal(await subtitles, one.subtitles, one.name);
+    await settle();
+
+    assert.equal(fake.started.length, 5, one.name);
+    assert.equal(states.at(-1)?.status, "playing", one.name);
+    assert.equal(playingSubtitles(states)?.refusedId, one.refusedSubtitle, one.name);
+    assert.equal(playingAudio(states)?.refusedId, one.refusedAudio, one.name);
+    assertSubtitleStaysChecked(states);
+    session.close();
+  }
+}));
+
+// A subtitle a newer pick carries ends as the Play that finally carries it does, however many picks come after.
+test("a subtitle carried by one audio pick stays carried when a second audio pick arrives while that Play is on its way", withTimers(async () => {
+  for (const refusal of [undefined, unavailableTrack]) {
+    // Asks, by count: the film, the subtitle alone, both with the first sound, both with the second, then the earlier alone.
+    const fake = fakeServer({ startRefusal: (count) => (refusal && (count === 3 || count === 4) ? refusal : undefined) });
+    const { gated, asked, release } = holdingPlays(fake.server, [2, 3]);
+    const { session, states } = startSession(gated);
+    await settle();
+    const subtitles = session.chooseSubtitles("sdh");
+    await asked(2);
+    session.chooseAudio("french");
+    await settle();
+    release(2);
+    await asked(3);
+    session.chooseAudio("german");
+    await settle();
+    release(3);
+    assert.equal(await subtitles, refusal ? "off" : "playing");
+    await settle();
+
+    assert.equal(states.at(-1)?.status, "playing");
+    const german = fake.started.filter((request) => request.audioTrackId === "german").at(-1);
+    assert.equal(german?.subtitleTrackId, refusal ? undefined : "sdh");
+    assert.equal(playingSubtitles(states)?.pickedId, refusal ? undefined : "sdh");
+    assert.equal(playingSubtitles(states)?.refusedId, refusal ? "sdh" : undefined);
+    session.close();
+  }
+}));
+
+// A subtitle pick the account limit is still asking for, passed by a newer subtitle, is overtaken by it.
+test("at the account limit a subtitle pick passed by a newer subtitle pick is overtaken", withTimers(async () => {
+  const fake = fakeServer({ accountLimit: 1 });
+  const { gated, asked, release } = holdingPlays(fake.server, [3]);
+  const { session, states } = startSession(gated);
+  await settle();
+  const first = session.chooseSubtitles("sdh");
+  await asked(3);
+  const second = session.chooseSubtitles("english");
+  await settle();
+  release(3);
+  assert.equal(await first, "overtaken");
+  assert.equal(await second, "playing");
+  await settle();
+
+  assert.equal(states.at(-1)?.status, "playing");
+  assert.equal(playingSubtitles(states)?.pickedId, "english");
+  session.close();
+}));
+
+// At the account limit the film is ended before the pick is asked again; a subtitle taken back then restarts the film.
+test("turning subtitles off while a refused pair is asked apart at the account limit still restarts the film", withTimers(async () => {
+  // Asks, by count: the film, both together, the audio alone, the subtitle alone (at the limit), and its retry.
+  const fake = fakeServer({ accountLimit: 1, startRefusal: (count) => (count === 1 || count === 2 ? unavailableTrack : undefined) });
+  const { gated, asked, release } = holdingPlays(fake.server, [5]);
+  const { session, states } = startSession(gated);
+  await settle();
+  session.chooseAudio("french");
+  const subtitles = session.chooseSubtitles("sdh");
+  await asked(5);
+  session.clearSubtitlePick();
+  await settle();
+  release(5);
+  await subtitles;
+  await settle();
+
+  assert.equal(states.at(-1)?.status, "playing");
+  assert.equal(fake.started.length, 6);
+  assert.equal(fake.started.at(-1)?.subtitleTrackId, undefined);
+  assert.equal(playingSubtitles(states)?.pendingId, undefined);
+  assert.equal(playingSubtitles(states)?.joinedId, undefined);
+  assertEndedOnceEach(fake.ended, "p1", "p5");
+  session.close();
+}));
+
+// With the playing film already ended for the account limit, a subtitle that joins the pick of sound is asked apart
+// with it: a refusal of either never stops the film, and each refusal is named on its own row.
+test("at the account limit a subtitle joining an audio pick never stops the film for a refusal", withTimers(async () => {
+  // Asks, by count: the film, the audio pick at the limit, its held retry, both together, then each alone.
+  const cases = [
+    { name: "subtitle refused", refused: [3, 5], subtitles: "off", refusedSubtitle: "sdh", refusedAudio: undefined, asks: 6 },
+    { name: "audio refused", refused: [3, 4], subtitles: "playing", refusedSubtitle: undefined, refusedAudio: "french", asks: 6 },
+    { name: "both refused", refused: [3, 4, 5], subtitles: "off", refusedSubtitle: "sdh", refusedAudio: "french", asks: 7 },
+  ] as const;
+  for (const one of cases) {
+    const fake = fakeServer({ accountLimit: 1, startRefusal: (count) => (one.refused.some((refused) => refused === count) ? unavailableTrack : undefined) });
+    const { gated, asked, release } = holdingPlays(fake.server, [3]);
+    const { session, states } = startSession(gated);
+    await settle();
+    session.chooseAudio("french");
+    await asked(3);
+    const subtitles = session.chooseSubtitles("sdh");
+    await settle();
+    release(3);
+    assert.equal(await subtitles, one.subtitles, one.name);
+    await settle();
+
+    assert.equal(fake.started.length, one.asks, one.name);
+    assert.ok(states.every((state) => state.status === "playing"), one.name);
+    assert.equal(playingSubtitles(states)?.refusedId, one.refusedSubtitle, one.name);
+    assert.equal(playingAudio(states)?.refusedId, one.refusedAudio, one.name);
+    session.close();
+  }
 }));

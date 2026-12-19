@@ -193,9 +193,10 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
     holdOff.current = true;
     engine.chooseSubtitles(undefined);
   };
-  // A subtitle already showing is no new choice; the title's own play in a new Play, the stream's and Off switch at once.
+  // The row already checked is no new choice; any other row acts, the one showing included while another is on its way.
+  // The title's own play in a new Play, the stream's and Off switch at once.
   const chooseSubtitles = (id: string | undefined) => {
-    if (id !== undefined && id === tracks.subtitleId) return;
+    if (id !== undefined && id === (tracks.joinedSubtitleId ?? tracks.subtitleId)) return;
     holdOff.current = id === undefined;
     if (subtitles?.choose(id, turnSubtitlesOff)) return;
     engine.chooseSubtitles(id);
