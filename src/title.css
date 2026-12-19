@@ -34,6 +34,45 @@
     backdrop-filter: blur(18px);
   }
 
+  /* What takes focus scrolls clear of the bar, not under it. */
+  html:has(.title-bar) {
+    scroll-padding-block-start: calc(var(--ref-space-16) * 2 + var(--sys-size-control) + env(safe-area-inset-top, 0px) + var(--sys-space-m));
+  }
+
+  /* Once the title's words reach it, a solid bar in the title's ground fades in behind Back, with the title beside it,
+     so Back never sits over words. It is 16 above and below Back, which keeps its place. */
+  .title-bar {
+    position: fixed;
+    z-index: 9;
+    inset-block-start: 0;
+    inset-inline: 0;
+    display: flex;
+    min-block-size: calc(var(--ref-space-16) * 2 + var(--sys-size-control) + env(safe-area-inset-top, 0px));
+    align-items: center;
+    padding: env(safe-area-inset-top, 0px) var(--ref-space-16) 0 calc(var(--ref-space-16) + var(--sys-size-control) + var(--ref-space-12) + env(safe-area-inset-left, 0px));
+    border-block-end: var(--ref-border-hairline) solid var(--sys-color-line-subtle);
+    background: var(--sys-color-ground);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity var(--sys-motion-duration-enter) var(--sys-motion-easing-standard), visibility 0s linear var(--sys-motion-duration-enter);
+  }
+
+  .title-bar[data-shown] {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity var(--sys-motion-duration-enter) var(--sys-motion-easing-standard);
+  }
+
+  .title-bar__name {
+    overflow: hidden;
+    color: var(--sys-color-text-primary);
+    font-family: var(--sys-type-label-font-family);
+    font-size: 1.0625rem;
+    font-weight: var(--sys-type-label-font-weight);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   /* A dark halo under the rose ring, so it meets 3:1 over a bright picture, as the top bar's does. */
   .title-page__back:focus-visible {
     box-shadow: 0 0 0 calc(var(--sys-focus-ring-offset) + var(--sys-focus-ring-width) + 2px)
@@ -615,4 +654,12 @@ a.episode-row__play:hover {
 
 .title-page .title-card__actions > .browse__state {
   margin-block: 0;
+}
+
+/* The scrolled bar appears at once where motion is reduced. */
+@media (prefers-reduced-motion: reduce) {
+  .title-bar,
+  .title-bar[data-shown] {
+    transition: none;
+  }
 }

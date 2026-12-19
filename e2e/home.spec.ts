@@ -486,7 +486,7 @@ for (const size of [{ width: 390, height: 844 }]) {
       expect(focused.inside, focused.name).toBe(true);
     }
     expect(reached).toEqual(expect.arrayContaining([
-      "Home", "Films", "Shows", "Account",
+      "Home", "Films", "Shows", expect.stringMatching(/Robin$/),
       expect.stringMatching(/^Play Glasshouse,\s?1 h 43 min, ends at /), "Details",
       "Scroll Recently added back", last,
     ]));
@@ -502,14 +502,18 @@ for (const width of [320, 640]) {
     await screenReady(page, "Home");
     const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(pageOverflow).toBeLessThanOrEqual(0);
-    await expect(page.getByRole("button", { name: "Account" })).toBeInViewport({ ratio: 1 });
+    // Under 600 px the person's tab takes the account button's place.
+    const account = width < 600
+      ? page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Robin" })
+      : page.getByRole("button", { name: "Account" });
+    await expect(account).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole("button", { name: "Play Glasshouse" })).toBeInViewport({ ratio: 1 });
   });
 }
 
 // The account button's disc is the control tone; a border would read as focus before the keyboard ever arrives.
 test("the account button takes no ring until the keyboard reaches it", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(appAddress);
   await screenReady(page, "Home");
   const account = page.getByRole("button", { name: "Account" });
@@ -519,9 +523,9 @@ test("the account button takes no ring until the keyboard reaches it", async ({ 
   });
   expect(atRest).toEqual({ borderColor: "rgba(0, 0, 0, 0)", outlineStyle: "none", boxShadow: "none" });
 
-  // Search's round button is the stop before it.
-  await page.getByRole("link", { name: "Search", exact: true }).focus();
-  await page.keyboard.press("Tab");
+  for (let press = 0; press < 12 && !(await account.evaluate((element) => element === document.activeElement)); press += 1) {
+    await page.keyboard.press("Tab");
+  }
   await expect(account).toBeFocused();
   expect(await account.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("solid");
 });

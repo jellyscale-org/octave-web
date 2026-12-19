@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { Link, type To } from "react-router";
 import { breakpoints } from "../breakpoints.generated.ts";
+import type { Profile } from "../data/people.ts";
+import { personWords, tabName } from "../data/personWords.ts";
 import { Icon, type IconName } from "./Icons.tsx";
 
 // Under 600 px the main links float at the window's foot as the phone's tab bar, each an icon over its name, and the
@@ -38,6 +40,33 @@ export function MainLink({ to, name, current, tabBar, icon, currentIcon, focusKe
     >
       {tabBar && <Icon name={current ? currentIcon : icon} />}
       {name}
+    </Link>
+  );
+}
+
+// A person's round disc: their initial, or the account icon for a sign-in with no name. Discs wait on the control tone
+// until profiles carry their own hue.
+export function PersonDisc({ person, className = "" }: { person: Profile | null; className?: string }) {
+  const initial = person ? personWords(person).initial : null;
+  return (
+    <span className={`person-disc ${className}`} aria-hidden="true">
+      {initial ? <bdi>{initial}</bdi> : <Icon name="account" />}
+    </span>
+  );
+}
+
+// Under 600 px the person in use is the bar's fourth tab, opening their page. It stays current on Settings, which that
+// page opens.
+export function PersonTab({ person, current }: { person: Profile | null; current: boolean }) {
+  return (
+    <Link
+      className={current ? "nav__link nav__link--current nav__link--person" : "nav__link nav__link--person"}
+      aria-current={current ? "page" : undefined}
+      to="/account"
+      data-focus-key="nav/account"
+    >
+      <PersonDisc person={person} />
+      <span className="nav__name"><bdi>{tabName(person)}</bdi></span>
     </Link>
   );
 }

@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type K
 import { Link, useLocation, useMatch, useNavigate, useNavigationType } from "react-router";
 import { liveSearchQuery, queryLimit, readSearchQuery, searchAddress } from "../data/search.ts";
 import { searchNow } from "../data/searchResults.ts";
+import { useWho } from "../data/who.ts";
 import { words } from "../words.ts";
 import { Icon, type IconName } from "./Icons.tsx";
-import { tabAddress, tabBehind, useGoBack } from "./goBack.ts";
+import { tabAddress, tabBehind, tabWord, useGoBack } from "./goBack.ts";
 import type { Tab } from "./openedFrom.ts";
+import { PersonDisc } from "./TabBar.tsx";
 
 const fieldId = "search-field";
 // The results page opened by the first key typed: it waits for the keys after it.
@@ -161,7 +163,7 @@ export function SearchButton() {
   );
 }
 
-const tabIcons: Record<Tab, IconName> = { home: "home", films: "film", shows: "show" };
+const tabIcons: Record<Exclude<Tab, "account">, IconName> = { home: "home", films: "film", shows: "show" };
 
 // On the search page below 600 px the tabs shrink into one round button, the tab the viewer came from, that returns
 // there: by Back when that tab is the entry before, so it opens where it was left.
@@ -169,7 +171,8 @@ export function BackToTab() {
   const [behind] = useState(tabBehind);
   const tab = behind ?? "home";
   const goBack = useGoBack(tabAddress(tab));
-  const name = words["action.backToTitle"]({ title: words[`nav.${tab}`]() });
+  const person = useWho().chosen;
+  const name = words["action.backToTitle"]({ title: tabWord(tab) });
   return (
     <Link
       className="icon-button tab-bar__round tab-bar__back"
@@ -178,7 +181,7 @@ export function BackToTab() {
       title={name}
       onClick={behind === undefined ? undefined : goBack}
     >
-      <Icon name={tabIcons[tab]} />
+      {tab === "account" ? <PersonDisc person={person} /> : <Icon name={tabIcons[tab]} />}
     </Link>
   );
 }

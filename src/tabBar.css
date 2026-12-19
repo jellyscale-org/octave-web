@@ -48,9 +48,9 @@
     visibility: hidden;
   }
 
-  /* Each tab an icon over its name, 76 by 56, giving way on the smallest phone. */
+  /* Each tab an icon over its name, 64 by 56, so four fit beside Search, giving way on the smallest phone. */
   .nav__link {
-    flex: 0 1 76px;
+    flex: 0 1 64px;
     flex-direction: column;
     min-inline-size: 0;
     min-block-size: 56px;
@@ -83,6 +83,72 @@
     color: var(--sys-color-accent-mark);
   }
 
+  /* The person's tab: their 24 px disc over their name, which a long one ends with an ellipsis. Current, a 2 px ring
+     in the text tone around the disc. */
+  .nav__name {
+    max-inline-size: 100%;
+    overflow: hidden;
+    padding-inline: var(--ref-space-4);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nav__link--person .person-disc {
+    font-size: 0.6875rem;
+  }
+
+  .nav__link--person.nav__link--current .person-disc {
+    box-shadow: 0 0 0 var(--ref-border-rule) var(--sys-color-text-primary);
+  }
+
+  .nav__link--person.nav__link--current .person-disc .icon {
+    color: var(--sys-color-text-primary);
+  }
+
+  /* Every page ends with the bar's height, the bottom inset and 16 to spare, so its last item scrolls clear of the bar. */
+  .main {
+    padding-block-end: var(--foot-reach);
+  }
+
+  /* Settings, pushed from the person's page: a solid top bar with Back and the title, which stays as the page scrolls. */
+  /* What takes focus scrolls clear of Settings' bar, not under it. */
+  html:has(.settings__bar) {
+    scroll-padding-block-start: calc(var(--ref-space-16) * 2 + var(--sys-size-control) + env(safe-area-inset-top, 0px) + var(--sys-space-m));
+  }
+
+  .settings__bar {
+    position: sticky;
+    z-index: 5;
+    inset-block-start: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--ref-space-12);
+    margin: calc(var(--sys-space-inset-y) * -1) calc(var(--page-inset) * -1) 0;
+    padding: calc(var(--ref-space-16) + env(safe-area-inset-top, 0px)) var(--page-inset) var(--ref-space-16);
+    border-block-end: var(--ref-border-hairline) solid var(--sys-color-line-subtle);
+    background: var(--sys-color-ground);
+  }
+
+  /* With no line above it, the bar also takes the empty band the header keeps clear of the status bar, so Back sits
+     at the same height before and after the page scrolls. */
+  .header:not(:has(.with-others__line)) ~ .main .settings__bar {
+    margin-block-start: calc((var(--sys-space-inset-y) + env(safe-area-inset-top, 0px)) * -1);
+  }
+
+  .settings__bar .settings__heading {
+    margin: 0;
+    color: var(--sys-color-text-primary);
+    font-family: var(--sys-type-label-font-family);
+    font-size: 1.0625rem;
+    font-weight: var(--sys-type-label-font-weight);
+    letter-spacing: normal;
+    line-height: 1.2;
+  }
+
+  .settings__back {
+    background: var(--sys-color-surface-control);
+  }
+
   /* With no bar padding to reach past, the line spans the window as it is. */
   .with-others {
     margin-inline: 0;
@@ -91,18 +157,11 @@
   .header__end:empty {
     display: none;
   }
+}
 
-  /* The account in Home's top corner, 16 from its edge. On a page with no stage it takes a row of its own, so it covers
-     no words. */
-  .header__end {
-    margin: var(--ref-space-16) calc(var(--ref-space-16) + env(safe-area-inset-right, 0px)) 0 auto;
-  }
-
-  /* Over a stage it floats on the picture, 16 below whatever is above it, and scrolls with the page. */
-  .header--over-stage .header__end {
-    position: absolute;
-    inset-block-start: calc(100% + var(--ref-space-16));
-    inset-inline-end: calc(var(--ref-space-16) + env(safe-area-inset-right, 0px));
-    margin: 0;
+/* A touch-only phone has no keyboard for single-key shortcuts, so Settings leaves the Keyboard section out. */
+@media (max-width: @breakpoint(ref.breakpoint.width.tab-bar-max)) and (pointer: coarse) and (not (any-pointer: fine)) {
+  .settings__keyboard {
+    display: none;
   }
 }

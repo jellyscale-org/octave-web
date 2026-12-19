@@ -1,6 +1,6 @@
 // What the entry before an address was, read from the address it was opened from.
 
-export type Tab = "home" | "films" | "shows";
+export type Tab = "home" | "films" | "shows" | "account";
 
 // The route an address is about: its own part after the hash, without the query. The first address of a tab has no
 // route yet: Home.
@@ -20,7 +20,7 @@ export function isSameTitlePage(address: string, route: string): boolean {
   return opened !== undefined && opened === titleOf(route);
 }
 
-const tabs: Record<string, Tab> = { "/": "home", "/films": "films", "/shows": "shows" };
+const tabs: Record<string, Tab> = { "/": "home", "/films": "films", "/shows": "shows", "/account": "account" };
 
 // The tab the address is, if it is one.
 export function tabOf(address: string): Tab | undefined {

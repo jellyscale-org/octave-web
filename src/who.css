@@ -293,20 +293,6 @@
   border-block-start: var(--ref-border-hairline) solid var(--sys-color-line-subtle);
 }
 
-.account-sheet__detail {
-  margin: 0 0 var(--sys-space-m);
-  color: var(--sys-color-text-secondary);
-  font-family: var(--sys-type-label-font-family);
-  font-weight: var(--sys-type-label-font-weight);
-  overflow-wrap: anywhere;
-}
-
-.account-sheet__list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .menu__item--profile {
   display: grid;
   gap: var(--sys-space-xs);

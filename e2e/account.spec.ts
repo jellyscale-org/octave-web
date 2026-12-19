@@ -121,41 +121,26 @@ test("the open desktop account menu has no serious accessibility finding", async
   expect(await seriousFindings(page)).toEqual([]);
 });
 
-// Under 600 px the account menu is a bottom sheet over a scrim, with a round Close.
+// Under 600 px the person's tab takes the account menu's place: its page holds the same ways out, and fits the window.
 for (const width of [320, 390]) {
-  test(`at ${width} wide the account opens as a bottom sheet and focus returns to its button`, async ({ page }) => {
+  test(`at ${width} wide the person's tab opens a page whose rows fit the window`, async ({ page }) => {
     await page.setViewportSize({ width, height: 760 });
     await page.goto(appAddress);
     await screenReady(page, "Home");
-    const host = new URL(page.url()).host;
-    const account = page.getByRole("button", { name: "Account", exact: true });
-    await expect(account).toHaveAttribute("aria-haspopup", "dialog");
-    await account.focus();
-    await page.keyboard.press("Enter");
-
-    const sheet = page.getByRole("dialog", { name: "Account", exact: true });
-    await expect(sheet).toBeVisible();
-    await expect(sheet.getByText(`Signed in to ${host}`)).toBeVisible();
-    await expect(sheet.getByRole("button", { name: "Settings" })).toBeVisible();
-    await expect(sheet.getByRole("button", { name: "Use another server" })).toBeVisible();
-    await expect(sheet.getByRole("button", { name: "Sign out" })).toBeVisible();
-    await expect(sheet.getByRole("button", { name: /^Approve a device/ })).toHaveCount(0);
-    const close = sheet.getByRole("button", { name: "Close" });
-    await expect(close).toBeVisible();
-    expect(await seriousFindings(page)).toEqual([]);
-
-    await page.keyboard.press("Escape");
-    await expect(sheet).toHaveCount(0);
-    await expect(account).toBeFocused();
+    await expect(page.getByRole("button", { name: "Account", exact: true })).toHaveCount(0);
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Robin" }).click();
+    await screenReady(page, "Robin");
+    const main = page.getByRole("main");
+    const rows = [
+      main.getByRole("button", { name: "Switch profile", exact: true }),
+      main.getByRole("link", { name: "Settings", exact: true }),
+      main.getByRole("button", { name: "Use another address", exact: true }),
+      main.getByRole("button", { name: "Sign out", exact: true }),
+    ];
+    for (const row of rows) {
+      await row.scrollIntoViewIfNeeded();
+      await expect(row).toBeInViewport({ ratio: 1 });
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }
-
-test("at 390 wide choosing Settings in the sheet opens Settings", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 760 });
-  await page.goto(appAddress);
-  await screenReady(page, "Home");
-  await page.getByRole("button", { name: "Account", exact: true }).click();
-  const sheet = page.getByRole("dialog", { name: "Account", exact: true });
-  await sheet.getByRole("button", { name: "Settings" }).click();
-  await screenReady(page, "Settings");
-});
