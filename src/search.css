@@ -111,6 +111,15 @@
     white-space: nowrap;
   }
 
+  /* The hint takes the heading's place at the top. */
+  .browse__head:has(> .search__heading--idle) {
+    margin-block-end: 0;
+  }
+
+  .browse__head:has(> .search__heading--idle) ~ .search__hint {
+    margin-block-start: 0;
+  }
+
   /* The foot is the bar's: no wordmark behind it. */
   .search .faint-wordmark {
     display: none;
