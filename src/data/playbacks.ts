@@ -43,9 +43,11 @@ export interface PlayPicks {
   readonly audio: boolean;
   readonly subtitles: boolean;
   readonly streamLists: boolean;
+  // Whether a cannotPlay entry may say which picture failed.
+  readonly cannotPlayPicture: boolean;
 }
 
-const takesNone: PlayPicks = { audio: false, subtitles: false, streamLists: false };
+const takesNone: PlayPicks = { audio: false, subtitles: false, streamLists: false, cannotPlayPicture: false };
 
 export async function playTakesPicks(): Promise<PlayPicks> {
   const answer = await callServer("identity");
@@ -53,7 +55,7 @@ export async function playTakesPicks(): Promise<PlayPicks> {
   try {
     const served = decodeIdentity(answer.body).versions.find((version) => version.version === "v1");
     const fields = served?.optionalFields?.["startPlayback"] ?? [];
-    return { audio: fields.includes("audioTrackId"), subtitles: fields.includes("subtitleTrackId"), streamLists: fields.includes("device.hls") };
+    return { audio: fields.includes("audioTrackId"), subtitles: fields.includes("subtitleTrackId"), streamLists: fields.includes("device.hls"), cannotPlayPicture: fields.includes("device.cannotPlay.picture") };
   } catch {
     return takesNone;
   }

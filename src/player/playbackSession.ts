@@ -2,6 +2,7 @@ import type { CannotPlay, DeviceStatement, Playback } from "../contract/models.t
 import type { SessionAudio } from "./audioChoices.ts";
 import type { PlayPicks } from "../data/playbacks.ts";
 import { forServer } from "./deviceStatement.ts";
+import { failedEntry, forgetTracks, isNamed } from "./failedEntry.ts";
 import type { PlayerSource, PlayerStart } from "./engine.ts";
 import { atAccountLimit, interrupts, playable, readAnswer, sourceOf, startOf, unavailable, type Refused } from "./playbackAnswer.ts";
 import { createReporting } from "./playbackReports.ts";
@@ -79,7 +80,7 @@ export function createSession(
   let pendingSubtitle: { id: string; asked: number } | undefined;
   // Asked of identity once a visit; the first Play waits for it only when it carries a pick or a stream's own lists.
   let askedPicks: Promise<PlayPicks> | undefined;
-  let takes: PlayPicks = { audio: false, subtitles: false, streamLists: false };
+  let takes: PlayPicks = { audio: false, subtitles: false, streamLists: false, cannotPlayPicture: false };
   let shown: { source: PlayerSource; audio: SessionAudio; pickedId?: string } | undefined;
   // The current playback was already ended to free its account-limit place for a replacement Play: it is no
   // longer live, so nothing may present it as playing, report on it, or end it again until a new Play takes over.
@@ -222,10 +223,10 @@ export function createSession(
     if (asked !== generation) return;
     // A pick is kept only where the server takes one, and so are a stream's own lists, so a Play that carries either
     // waits for identity's answer.
-    const waits = pick !== undefined || subtitlePick !== undefined || statement.hls !== undefined;
+    const waits = pick !== undefined || subtitlePick !== undefined || statement.hls !== undefined || cannotPlay.some((entry) => entry.picture !== undefined);
     const takesPicks = waits ? await mayPick : undefined;
     if (asked !== generation) return;
-    const device = forServer(statement, takesPicks?.streamLists === true);
+    const device = forServer(statement, takesPicks?.streamLists === true, takesPicks?.cannotPlayPicture === true);
     const audioTrackId = takesPicks?.audio ? pick : undefined;
     const subtitleTrackId = takesPicks?.subtitles ? subtitlePick : undefined;
     // The applying pick's playback is superseded by this Play: end it now, but ask at once without waiting for
@@ -340,7 +341,7 @@ export function createSession(
       showPlaying();
       return "overtaken";
     }
-    const device = forServer(statement, takesPick.streamLists);
+    const device = forServer(statement, takesPick.streamLists, takesPick.cannotPlayPicture);
     const audioTrackId = kind === "audio" ? trackId : pick;
     const subtitleTrackId = kind === "subtitles" ? trackId : subtitlePick;
     const askedAudio = takesPick.audio ? audioTrackId : undefined;
@@ -411,6 +412,8 @@ export function createSession(
     }
     const start = startNow(answer.value);
     pendingSubtitle = undefined;
+    // A track failed on stays named while it is the choice; another choice may play as it is.
+    if (kind === "audio") forgetTracks(cannotPlay, answer.value.versionId);
     pick = audioTrackId;
     subtitlePick = subtitleTrackId;
     refusedPick = undefined;
@@ -457,12 +460,13 @@ export function createSession(
     const gaveUp = stop !== undefined && result.kind === "refused" && result.action === "play-again";
     if (interrupts(result) && !gaveUp) return refused(result);
     const decoder = code === decodeError || code === sourceNotSupported;
-    // A version already named failed again, so the server sent it anyway: asking again could only repeat it.
-    const named = cannotPlay.some((entry) => entry.versionId === playback.versionId && entry.trackId === null);
+    const entry = failedEntry(playback, server.typePlays);
+    // A part already named failed again, so the server sent it anyway: asking again could only repeat it.
+    const named = isNamed(cannotPlay, entry);
     // The playback lives and its file or stream still answers, so this browser can't play what it said it plays.
     if (result.kind === "live" && decoder && !named && (await server.linkAnswers(currentLink, currentKind))) {
       if (playback !== reports.current || endedCurrent) return;
-      cannotPlay.push({ versionId: playback.versionId, trackId: null });
+      cannotPlay.push(entry);
       return restart(false);
     }
     if (playback !== reports.current || endedCurrent) return;

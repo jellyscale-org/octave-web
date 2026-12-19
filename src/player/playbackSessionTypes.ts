@@ -16,6 +16,8 @@ export interface PlaybackServer {
   statement(cannotPlay: readonly CannotPlay[]): Promise<DeviceStatement>;
   // Whether the link still answers with its file or playlist, asked without any credential.
   linkAnswers(link: string, kind: PlayerSource["kind"]): Promise<boolean>;
+  // Whether the browser's Media Source Extensions take this type, as a stream carries it.
+  typePlays(type: string): boolean;
   // Which exact tracks the server takes on Play.
   picks(): Promise<PlayPicks>;
   // A subtitle's WebVTT at a link inside the media link, asked without any credential; none if it doesn't load.

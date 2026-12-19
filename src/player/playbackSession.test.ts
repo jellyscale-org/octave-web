@@ -44,6 +44,8 @@ interface FakeOptions {
   answer?: (playback: Playback) => Playback;
   // Whether the server refuses an exact track now.
   refusePick?: () => boolean;
+  // The types the browser's Media Source Extensions take; all of them by default.
+  typePlays?: (type: string) => boolean;
   // Which exact tracks the server takes, as identity lists them.
   picks?: PlayPicks;
   // What the browser says it plays, before cannotPlay.
@@ -111,7 +113,8 @@ function fakeServer(options: FakeOptions = {}) {
       live.delete(id);
     },
     statement: async (cannotPlay) => ({ ...(options.statement ?? { delivery: ["file"] }), cannotPlay: [...cannotPlay] }),
-    picks: async () => options.picks ?? { audio: true, subtitles: true, streamLists: true },
+    typePlays: (type) => options.typePlays?.(type) ?? true,
+    picks: async () => options.picks ?? { audio: true, subtitles: true, streamLists: true, cannotPlayPicture: false },
     linkAnswers: async (_link, kind) => {
       asked.push(kind);
       return options.linkAnswers ?? true;
@@ -959,7 +962,7 @@ test("a restart in the same visit keeps the audio pick; one the server then refu
 }));
 
 test("a server that doesn't take an audio pick is never sent one", withTimers(async () => {
-  const { server, started } = fakeServer({ picks: { audio: false, subtitles: false, streamLists: false } });
+  const { server, started } = fakeServer({ picks: { audio: false, subtitles: false, streamLists: false, cannotPlayPicture: false } });
   const states: SessionState[] = [];
   const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
   session.attach(new FakeVideo());
@@ -985,7 +988,7 @@ test("a browser whose streams decode less than its files sends their own lists t
     [true, ["file", "hls"], narrowerStreams.hls],
     [false, ["file"], undefined],
   ] as const) {
-    const { server, started } = fakeServer({ statement: narrowerStreams, picks: { audio: true, subtitles: true, streamLists } });
+    const { server, started } = fakeServer({ statement: narrowerStreams, picks: { audio: true, subtitles: true, streamLists, cannotPlayPicture: false } });
     const failed: CannotPlay = { versionId: "failed", trackId: null };
     const session = createSession({ titleId: "film" }, server, () => undefined, [failed], origin);
     session.attach(new FakeVideo());
@@ -1016,9 +1019,9 @@ test("the first Play never waits for the server to say whether it takes an audio
 
 test("a title page's picks go with that Play and its restarts, and nowhere the server doesn't list them", withTimers(async () => {
   for (const [picks, asks] of [
-    [{ audio: true, subtitles: true, streamLists: false }, { audioTrackId: "french", subtitleTrackId: "sdh" }],
-    [{ audio: true, subtitles: false, streamLists: false }, { audioTrackId: "french", subtitleTrackId: undefined }],
-    [{ audio: false, subtitles: false, streamLists: false }, { audioTrackId: undefined, subtitleTrackId: undefined }],
+    [{ audio: true, subtitles: true, streamLists: false, cannotPlayPicture: false }, { audioTrackId: "french", subtitleTrackId: "sdh" }],
+    [{ audio: true, subtitles: false, streamLists: false, cannotPlayPicture: false }, { audioTrackId: "french", subtitleTrackId: undefined }],
+    [{ audio: false, subtitles: false, streamLists: false, cannotPlayPicture: false }, { audioTrackId: undefined, subtitleTrackId: undefined }],
   ] as const) {
     const { server, started } = fakeServer({ picks });
     const session = createSession({ titleId: "film", audioTrackId: "french", subtitleTrackId: "sdh" }, server, () => undefined, [], origin);
@@ -1260,7 +1263,7 @@ test("a subtitle pick the server doesn't play, for any reason, keeps the film pl
 }));
 
 test("a server that doesn't take a subtitle pick is never sent one", withTimers(async () => {
-  const { server, started } = fakeServer({ picks: { audio: true, subtitles: false, streamLists: false } });
+  const { server, started } = fakeServer({ picks: { audio: true, subtitles: false, streamLists: false, cannotPlayPicture: false } });
   const states: SessionState[] = [];
   const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
   session.attach(new FakeVideo());
@@ -2395,3 +2398,123 @@ test("as the page goes at the account playback limit the next player in the same
   assertEndedOnceEach(ended, "p1", "p3", "p5");
 }));
 
+
+// A stream carrying the English track in the given sound and picture, as Play answers it.
+function streaming(sound: string, picture = "as-it-is") {
+  return (answer: Playback): Playback => {
+    const stream = converted(answer);
+    return {
+      ...stream,
+      audio: [{ trackId: "english", delivery: "in-stream", fileOrder: null, reason: null }],
+      how: { ...stream.how, picture: { ...stream.how.picture, sent: picture }, sound: { sent: "as-it-is", codec: sound, channels: 6 } },
+    };
+  };
+}
+
+const flacRefused = (type: string) => !type.includes("flac");
+
+test("a stream whose sound alone the browser refuses names that track, so the next Play asks only for the sound to change", withTimers(async () => {
+  const cannotPlay: CannotPlay[] = [];
+  const { server, started } = fakeServer({ answer: streaming("flac"), typePlays: flacRefused });
+  const session = createSession({ titleId: "film" }, server, () => undefined, cannotPlay, origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  await session.videoFailed(3);
+  await settle();
+
+  assert.deepEqual(cannotPlay, [{ versionId: "version", trackId: "english" }]);
+  assert.deepEqual(started[1]?.device.cannotPlay, [{ versionId: "version", trackId: "english" }]);
+  session.close();
+}));
+
+test("a failure that no check pins on the sound names the whole version", withTimers(async () => {
+  for (const typePlays of [() => true, () => false, () => { throw new Error("no answer"); }]) {
+    const cannotPlay: CannotPlay[] = [];
+    const { server } = fakeServer({ answer: streaming("flac"), typePlays });
+    const session = createSession({ titleId: "film" }, server, () => undefined, cannotPlay, origin);
+    session.attach(new FakeVideo());
+    session.open();
+    await settle();
+    await session.videoFailed(3);
+    await settle();
+
+    assert.deepEqual(cannotPlay, [{ versionId: "version", trackId: null }]);
+    session.close();
+  }
+}));
+
+test("a connection, stall or give-up failure names nothing, even where the sound is refused", withTimers(async () => {
+  for (const [code, stop] of [[2, undefined], [undefined, { bound: "stall", cause: "unknown" }], [undefined, { cause: "offline" }]] as const) {
+    const cannotPlay: CannotPlay[] = [];
+    const { server, started } = fakeServer({ answer: streaming("flac"), typePlays: flacRefused });
+    const session = createSession({ titleId: "film" }, server, () => undefined, cannotPlay, origin);
+    session.attach(new FakeVideo());
+    session.open();
+    await settle();
+    await session.videoFailed(code, stop);
+    await settle();
+
+    assert.deepEqual(cannotPlay, []);
+    assert.equal(started.length, 1);
+    session.close();
+  }
+}));
+
+test("a track named failed again is not asked for again: the player says it failed, with Try again", withTimers(async () => {
+  const cannotPlay: CannotPlay[] = [];
+  // The server sends the named track as it is anyway.
+  const { server, started } = fakeServer({ answer: streaming("flac"), typePlays: flacRefused });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), cannotPlay, origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  await session.videoFailed(3);
+  await settle();
+  await session.videoFailed(3);
+  await settle();
+
+  assert.equal(started.length, 2);
+  assert.equal(states.at(-1)?.status, "failed");
+  assert.deepEqual(cannotPlay, [{ versionId: "version", trackId: "english" }]);
+}));
+
+test("a named track stays named as its replay plays on, and goes when the viewer picks another track", withTimers(async () => {
+  const cannotPlay: CannotPlay[] = [];
+  const { server, started } = fakeServer({ answer: streaming("flac"), typePlays: flacRefused });
+  const session = createSession({ titleId: "film" }, server, () => undefined, cannotPlay, origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  await session.videoFailed(3);
+  await settle();
+  await passSeconds(40);
+  assert.deepEqual(cannotPlay, [{ versionId: "version", trackId: "english" }]);
+
+  session.chooseAudio("french");
+  await settle();
+  assert.equal(started.at(-1)?.audioTrackId, "french");
+  assert.deepEqual(cannotPlay, []);
+  session.close();
+}));
+
+test("a version-level entry keeps the failed picture only where identity lists it, and waits for identity to say so", withTimers(async () => {
+  for (const [cannotPlayPicture, entry] of [
+    [true, { versionId: "version", trackId: null, picture: "re-encoded" }],
+    [false, { versionId: "version", trackId: null }],
+  ] as const) {
+    const cannotPlay: CannotPlay[] = [];
+    const picks = { audio: true, subtitles: true, streamLists: true, cannotPlayPicture };
+    const { server, started } = fakeServer({ answer: streaming("aac", "re-encoded"), picks });
+    const session = createSession({ titleId: "film" }, server, () => undefined, cannotPlay, origin);
+    session.attach(new FakeVideo());
+    session.open();
+    await settle();
+    await session.videoFailed(3);
+    await settle();
+
+    assert.deepEqual(started[1]?.device.cannotPlay, [entry]);
+    session.close();
+  }
+}));
