@@ -1,18 +1,9 @@
-import type { AudioCapability, CannotPlay, DeviceStatement, VideoCapability } from "../contract/models.ts";
+import type { AudioCapability, CannotPlay, DeviceStatement } from "../contract/models.ts";
 import { hasMediaSource } from "./engine.ts";
+import { allVideoCapabilities } from "./videoCapabilities.ts";
 
 // What this browser's own <video> plays, as jellyscale's device statement says it: only what the browser
-// itself says it decodes. Names are ffprobe's, as the contract asks.
-
-interface VideoProbe {
-  readonly codec: string;
-  readonly profile: string;
-  // ffprobe's level number for the level named in the codec string.
-  readonly level: number;
-  readonly type: string;
-  // Whether HDR is worth asking about: only pictures of 10 bits carry it.
-  readonly tenBit: boolean;
-}
+// itself says it decodes. Names are ffprobe's, as the contract asks. Pictures are in videoCapabilities.ts.
 
 interface AudioProbe {
   readonly codec: string;
@@ -20,19 +11,6 @@ interface AudioProbe {
   // The type in a stream's fragmented MP4 segments; null for a sound left out of the question whether streams play.
   readonly streamType: string | null;
 }
-
-// Each at the highest level asked about: H.264 5.2, HEVC 5.1 (Main tier), VP9 5.1 and AV1 5.1.
-const videoProbes: readonly VideoProbe[] = [
-  { codec: "h264", profile: "constrained-baseline", level: 52, type: 'video/mp4; codecs="avc1.42E034"', tenBit: false },
-  { codec: "h264", profile: "main", level: 52, type: 'video/mp4; codecs="avc1.4D0034"', tenBit: false },
-  { codec: "h264", profile: "high", level: 52, type: 'video/mp4; codecs="avc1.640034"', tenBit: false },
-  { codec: "hevc", profile: "main", level: 153, type: 'video/mp4; codecs="hvc1.1.6.L153.B0"', tenBit: false },
-  { codec: "hevc", profile: "main-10", level: 153, type: 'video/mp4; codecs="hvc1.2.4.L153.B0"', tenBit: true },
-  { codec: "vp9", profile: "profile-0", level: 51, type: 'video/mp4; codecs="vp09.00.51.08"', tenBit: false },
-  { codec: "vp9", profile: "profile-2", level: 51, type: 'video/mp4; codecs="vp09.02.51.10"', tenBit: true },
-  // AV1's Main profile carries 8 and 10 bits under one name, so only the 10-bit picture is asked about.
-  { codec: "av1", profile: "main", level: 13, type: 'video/mp4; codecs="av01.0.13M.10"', tenBit: true },
-];
 
 const audioProbes: readonly AudioProbe[] = [
   { codec: "aac", type: 'audio/mp4; codecs="mp4a.40.2"', streamType: 'audio/mp4; codecs="mp4a.40.2"' },
@@ -50,11 +28,6 @@ export function soundStreamType(codec: string): string | undefined {
   return audioProbes.find((probe) => probe.codec === codec)?.streamType ?? undefined;
 }
 
-// Every type a stream carries a picture of the codec in.
-export function pictureStreamTypes(codec: string): readonly string[] {
-  return videoProbes.filter((probe) => probe.codec === codec).map((probe) => probe.type);
-}
-
 // The contract's name for each container, and the type the browser is asked about. The server lets mkv
 // cover webm and mp4 cover mov, so a browser that plays only WebM or only QuickTime still says so.
 const containerProbes = [
@@ -64,16 +37,9 @@ const containerProbes = [
   { container: "webm", type: "video/webm" },
 ];
 
-// Largest first: the first the browser plays smoothly is the one stated.
-const sizes = [
-  { width: 3840, height: 2160, bitrate: 40_000_000 },
-  { width: 1920, height: 1080, bitrate: 20_000_000 },
-  { width: 1280, height: 720, bitrate: 8_000_000 },
-];
-const frameRates = [60, 30];
 const channelCounts = [8, 6, 2];
 
-type Decodes = (configuration: MediaDecodingConfiguration) => Promise<boolean>;
+export type Decodes = (configuration: MediaDecodingConfiguration) => Promise<boolean>;
 
 // Chrome can report a picture that plays with almost no dropped frames as not smooth (video-dev/hls.js issue
 // 7917), and a needless conversion costs a server short of capacity. So only a picture larger than 1920×1080 has
@@ -93,47 +59,9 @@ async function firstThat<T>(candidates: readonly T[], test: (candidate: T) => Pr
   return undefined;
 }
 
-async function largestPicture(probe: VideoProbe, decodes: Decodes) {
-  for (const size of sizes) {
-    const framerate = await firstThat(frameRates, (rate) => decodes({ type: "file", video: { contentType: probe.type, ...size, framerate: rate } }));
-    if (framerate !== undefined) return { ...size, framerate };
-  }
-  return undefined;
-}
-
-// HDR only where the display shows it and the browser decodes it so.
-async function ranges(probe: VideoProbe, decodes: Decodes, displayShowsHdr: boolean): Promise<string[]> {
-  if (!probe.tenBit || !displayShowsHdr) return ["sdr"];
-  const hdr = { contentType: probe.type, width: 1920, height: 1080, bitrate: 20_000_000, framerate: 30, colorGamut: "rec2020" as const };
-  const pq = await decodes({ type: "file", video: { ...hdr, transferFunction: "pq", hdrMetadataType: "smpteSt2086" } });
-  const hlg = await decodes({ type: "file", video: { ...hdr, transferFunction: "hlg" } });
-  return ["sdr", ...(pq ? ["hdr10"] : []), ...(hlg ? ["hlg"] : [])];
-}
-
-async function videoCapability(probe: VideoProbe, decodes: Decodes, displayShowsHdr: boolean): Promise<VideoCapability | undefined> {
-  const largest = await largestPicture(probe, decodes);
-  if (!largest) return undefined;
-  return {
-    codec: probe.codec,
-    profiles: [probe.profile],
-    maxLevel: probe.level,
-    maxWidth: largest.width,
-    maxHeight: largest.height,
-    maxFrameRate: largest.framerate,
-    // A browser shows no interlaced picture as such.
-    interlaced: false,
-    ranges: await ranges(probe, decodes, displayShowsHdr),
-    dolbyVisionProfiles: [],
-  };
-}
-
 async function audioCapability(probe: AudioProbe, decodes: Decodes): Promise<AudioCapability | undefined> {
   const channels = await firstThat(channelCounts, (count) => decodes({ type: "file", audio: { contentType: probe.type, channels: String(count) } }));
   return channels === undefined ? undefined : { codec: probe.codec, maxChannels: channels };
-}
-
-function present<T>(value: T | undefined): value is T {
-  return value !== undefined;
 }
 
 export interface BrowserReport {
@@ -146,9 +74,9 @@ export interface BrowserReport {
 }
 
 async function capabilities(decodes: Decodes, displayShowsHdr: boolean, sounds: readonly AudioProbe[]) {
-  const video = await Promise.all(videoProbes.map((probe) => videoCapability(probe, decodes, displayShowsHdr)));
+  const video = await allVideoCapabilities(decodes, displayShowsHdr);
   const audio = await Promise.all(sounds.map((probe) => audioCapability(probe, decodes)));
-  return { video: video.filter(present), audio: audio.filter(present) };
+  return { video, audio: audio.filter((capability) => capability !== undefined) };
 }
 
 // The sounds a stream's segments can carry, each asked about as it is there.

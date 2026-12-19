@@ -1,6 +1,7 @@
 import type { CannotPlay, How, Playback } from "../contract/models.ts";
 import { playingTrack } from "./audioChoices.ts";
-import { pictureStreamTypes, soundStreamType } from "./deviceStatement.ts";
+import { soundStreamType } from "./deviceStatement.ts";
+import { pictureStreamTypes } from "./videoCapabilities.ts";
 
 // What a playback that failed on this browser names in cannotPlay: the narrowest part that is shown to have failed.
 
