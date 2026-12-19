@@ -80,8 +80,17 @@ export interface DisplayTitle {
   // Known only from the server's list: no running time, seasons or history; its page asks the server for the rest.
   listOnly?: boolean;
   // A server's Continue watching entry: what Play starts (the film, or the show's episode), whether it was
-  // started, and how that episode is named.
-  resume?: { playId: string; started: boolean; episode?: { short: string; long: string } };
+  // started, and the running time of what it starts, where known.
+  resume?: { playId: string; started: boolean; minutes?: number; episode?: ResumeEpisode };
+}
+
+// The episode a show's entry plays: "S2 E4" for its card's name, "Season 2, episode 4" where it sits (none for a
+// special or an episode with no number), Play's or Resume's words, and whether it is a special.
+export interface ResumeEpisode {
+  short: string;
+  where?: string;
+  action: string;
+  special: boolean;
 }
 
 export interface HomeRow {

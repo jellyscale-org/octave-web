@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Link, useNavigate } from "react-router";
 import { askAhead, askAheadPause, stopAskingAhead } from "../data/askAhead.ts";
 import type { DisplayTitle, Place } from "../data/display.ts";
-import { factLine, nextEpisode, placeKey, placeWatched, watchPath } from "../data/display.ts";
+import { dotted, factLine, nextEpisode, placeKey, placeWatched, watchPath } from "../data/display.ts";
 import { durationWord } from "../data/display.ts";
 import { onContinue } from "../data/home.ts";
 import { noteCard } from "../data/serverLists.ts";
@@ -10,7 +10,7 @@ import { useViewer } from "../data/viewer.tsx";
 import { spoken } from "../player/time.ts";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
-import { PlayButton, type PlayDetail } from "./PlayButton.tsx";
+import { PlayButton, resumeDetail, type PlayDetail } from "./PlayButton.tsx";
 import { StackedStage, Stage } from "./Stage.tsx";
 import { TitleMenu } from "./TitleMenu.tsx";
 import { endsAt, useMinuteClock } from "./useClock.ts";
@@ -30,7 +30,7 @@ function leadMinutes(title: DisplayTitle, place: Place | undefined): number | un
   return title.minutes;
 }
 
-// The lead's play button in the first release: the running time and when it would end, never a place line.
+// The lead's play button from the start: the running time and when it would end.
 function leadDetail(now: number, minutes: number | undefined): PlayDetail | undefined {
   if (!minutes) return undefined;
   const time = endsAt(now, minutes);
@@ -40,7 +40,20 @@ function leadDetail(now: number, minutes: number | undefined): PlayDetail | unde
   return { shown, heard: words["format.endsAt"]({ length: inWords, time }) };
 }
 
-// Continue watching's first title, large. It never follows focus or the pointer.
+// A Continue watching entry's button: Resume with its place, or Play for a show's next episode not yet started, with
+// where the episode sits and its running time.
+function entryButton(now: number, title: DisplayTitle, place: Place | undefined): { action: string; detail?: PlayDetail } {
+  const resume = title.resume;
+  const episode = resume?.episode;
+  const action = episode?.action ?? words[resume?.started ? "action.resume" : "action.play"]();
+  if (resume?.started) return { action, detail: resumeDetail(now, episode?.where, place) };
+  if (!episode) return { action, detail: leadDetail(now, resume?.minutes) };
+  const line = dotted([episode.where, resume?.minutes === undefined ? undefined : durationWord(resume.minutes)]);
+  return { action, detail: line ? { shown: line, heard: line } : undefined };
+}
+
+// The first title in Continue watching, or with nothing to continue the newest, large. It never follows focus or the
+// pointer.
 export function Lead({ title }: { title: DisplayTitle }) {
   const navigate = useNavigate();
   const viewer = useViewer();
@@ -64,13 +77,17 @@ export function Lead({ title }: { title: DisplayTitle }) {
     (resume ?? nextRow)?.focus();
   };
 
+  const button = title.resume
+    ? entryButton(now, title, place)
+    : { action: words["action.play"](), detail: leadDetail(now, leadMinutes(title, place)) };
   const actions = (
     <>
       <PlayButton
-        action={words["action.play"]()}
+        action={button.action}
         title={title.name}
         titleFirst={false}
-        detail={leadDetail(now, leadMinutes(title, place))}
+        detail={button.detail}
+        place={title.resume?.started ? place : undefined}
         focusKey="lead/resume"
         onClick={() => navigate(watchPath(title))}
       />
@@ -88,13 +105,14 @@ export function Lead({ title }: { title: DisplayTitle }) {
   );
 
   // The lead is always on the stage a title's page has: wide or compact in a window at least as wide as tall, the
-  // stacked form otherwise. Its words are the title, its kind and year, then the button and Details, at every width.
+  // stacked form otherwise. Its words are the title, its kind and year, then the button and Details, at every width; a
+  // title to continue has no kind and year, as its button already says where it is.
   const stacked = !wide && !compact;
   const body = (
     <>
       <div className="title-card__intro">
         <h2 className="title-card__name" id="lead-title">{title.name}</h2>
-        <p className="title-card__facts">{leadFacts(title)}</p>
+        {!title.resume && <p className="title-card__facts">{leadFacts(title)}</p>}
       </div>
       <div className="title-card__actions">{actions}</div>
     </>

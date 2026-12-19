@@ -143,6 +143,12 @@
   block-size: 48px;
 }
 
+/* Resume's ring stays 3 px with its 2 px gap round the larger disc. */
+.title-page .play-button__ring--place {
+  inline-size: 58px;
+  block-size: 58px;
+}
+
 .title-page .play-button__disc {
   inline-size: 48px;
   block-size: 48px;

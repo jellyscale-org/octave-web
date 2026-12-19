@@ -190,6 +190,18 @@ export function episodeAction(
   return resume ? words["action.resumeEpisodeNumber"]({ episode: numbers }) : words["action.playEpisodeNumber"]({ episode: numbers });
 }
 
+// Resume names the episode it carries on by its own name where it has one ("Resume Storm Signal"); otherwise, and for
+// Play, the words are the episode's action.
+export function resumeAction(
+  episode: Pick<Episode, "number" | "lastNumber" | "name">,
+  started: boolean,
+  other?: Pick<Season, "number" | "specials">,
+): string {
+  const name = untrusted(episode.name);
+  if (started && name) return words["action.resumeEpisodeName"]({ name });
+  return episodeAction(episode, started, other);
+}
+
 // What takes the action's place when the episode it would play isn't ready.
 export function episodeNotReady(episode: Pick<Episode, "number" | "lastNumber" | "name">): string {
   const numbers = episodeNumbers(episode);

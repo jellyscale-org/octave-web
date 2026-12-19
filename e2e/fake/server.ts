@@ -657,10 +657,11 @@ addShow("show-nameless", "\u0007", 2020, [
   { id: "nameless-season", number: 1, episodes: [{ id: "nameless-episode", number: 1 }] },
 ]);
 
-// What the signed-in person can carry on with, newest first: an episode, films, a show's next episode not started,
-// and a special of a show already listed, whose length isn't known.
+// What the signed-in person can carry on with, newest first, once the cookie fake-continue is yes; without it the list
+// is empty, as for a new profile. An episode stopped within the fake's short film, films, a show's next episode not
+// started, and a special of a show already listed, whose length isn't known.
 const continueEntries = [
-  { episodeId: "harbour-1-2", positionMs: 1_200_000, lengthMs: 2_520_000 },
+  { episodeId: "harbour-1-2", positionMs: 12_000, lengthMs: 2_520_000 },
   { filmId: "5eb97db7-0e14-4f7e-a883-38f7173f875f", positionMs: 3_120_000, lengthMs: 6_840_000 },
   { episodeId: "atlas-2-1", positionMs: 0, lengthMs: 2_460_000 },
   { episodeId: "harbour-special-1", positionMs: 600_000, lengthMs: null },
@@ -682,8 +683,18 @@ function continueEntry(entry: (typeof continueEntries)[number]): Shaped {
 
 // The cookie fake-continue-page makes pages smaller, so the app is seen to ask for every page. With
 // fake-continue-endless, every page after the first gives a new cursor, and The Harbour again at a later episode.
+function continuing(request: IncomingMessage): typeof continueEntries {
+  return cookies(request).get("fake-continue") === "yes" ? continueEntries : [];
+}
+
+// Where Play with no startMs starts a title on the list when no report has moved it.
+function continuePlace(request: IncomingMessage, titleId: string): number | undefined {
+  return continuing(request).find((entry) => (entry.episodeId ?? entry.filmId) === titleId)?.positionMs;
+}
+
 function listContinueWatching(request: IncomingMessage, response: ServerResponse, query: URLSearchParams) {
   if (!signedIn(request)) return refuse(response, "not-signed-in");
+  const listed = continuing(request);
   const limitText = query.get("limit") ?? "60";
   if (!/^[1-9]\d*$/.test(limitText) || Number(limitText) > 200) return refuse(response, "invalid-request");
   const limit = Math.min(Number(limitText), cookieNumber(request, "fake-continue-page", 200));
@@ -693,13 +704,13 @@ function listContinueWatching(request: IncomingMessage, response: ServerResponse
   const endless = cookies(request).get("fake-continue-endless") === "yes";
   const cursorAfter = (end: number) => Buffer.from(String(end)).toString("base64url");
   if (endless && start > 0) {
-    const moved = [{ episodeId: "harbour-2-1", positionMs: 60_000, lengthMs: 2_400_000 }, continueEntries[1]].filter((entry) => entry !== undefined);
+    const moved = [{ episodeId: "harbour-2-1", positionMs: 60_000, lengthMs: 2_400_000 }, listed[1]].filter((entry) => entry !== undefined);
     return json(response, 200, { entries: moved.map(continueEntry), next: cursorAfter(start + limit) });
   }
-  if (start >= continueEntries.length && start > 0) return refuse(response, "invalid-request");
+  if (start >= listed.length && start > 0) return refuse(response, "invalid-request");
   const end = start + limit;
-  const more = endless || end < continueEntries.length;
-  json(response, 200, { entries: continueEntries.slice(start, end).map(continueEntry), next: more ? cursorAfter(end) : null });
+  const more = endless || end < listed.length;
+  json(response, 200, { entries: listed.slice(start, end).map(continueEntry), next: more ? cursorAfter(end) : null });
 }
 
 function getTitle(request: IncomingMessage, response: ServerResponse, id: string) {
@@ -879,7 +890,9 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   if (!plays(file, body.device)) return refuse(response, picked ? "track-unavailable" : "device-cannot-play");
   const fileStartMs = file === "late" ? lateStartMs : 0;
   // Before the file's own start is taken as its start, past its end as its end, as the contract says.
-  const from = typeof body.startMs === "number" ? body.startMs : places.get(`${session} ${String(details.id)}`) ?? fileStartMs;
+  const from = typeof body.startMs === "number"
+    ? body.startMs
+    : places.get(`${session} ${String(details.id)}`) ?? continuePlace(request, String(details.id)) ?? fileStartMs;
   const startMs = Math.max(fileStartMs, Math.min(from, fileStartMs + filmLengthMs));
   const playback: FakePlayback = {
     id: randomUUID(),

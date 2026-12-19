@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { Place } from "../data/display.ts";
-import { timeLeft } from "../data/display.ts";
+import { dotted, timeLeft } from "../data/display.ts";
 import { words } from "../words.ts";
 import { markPlayPressed } from "../player/playMarks.ts";
 import { goSideways } from "../player/sideways.ts";
@@ -43,6 +43,15 @@ export function playDetail(now: number, place: Place | undefined, minutes: numbe
   if (!minutes) return undefined;
   const ends = words["player.endsAt"]({ time: endsAt(now, minutes) });
   return { shown: ends, heard: ends };
+}
+
+// Resume's second line: where the episode sits, then the time left and when it ends ("Season 2, episode 4 · 38 min
+// left, ends at 10:20 PM"). Without a known length only where it sits; a film without one has no second line.
+export function resumeDetail(now: number, where: string | undefined, place: Place | undefined): PlayDetail | undefined {
+  const timed = place ? playDetail(now, place, undefined) : undefined;
+  if (!timed) return where ? { shown: where, heard: where } : undefined;
+  if (!where) return timed;
+  return { shown: dotted([where, timed.shown]), heard: dotted([where, timed.heard]) };
 }
 
 function playedShare(place: Place): string {

@@ -15,6 +15,7 @@ import {
   orderedEpisodes,
   orderedSeasons,
   readyVersions,
+  resumeAction,
   seasonAt,
   seasonLabel,
   seasonSlug,
@@ -26,7 +27,8 @@ import { posterAddress } from "../signIn/client.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 import { EpisodeCard, EpisodeRow } from "../components/EpisodeCard.tsx";
-import { PlayButton } from "../components/PlayButton.tsx";
+import { PlayButton, resumeDetail } from "../components/PlayButton.tsx";
+import { useMinuteClock } from "../components/useClock.ts";
 import { ListProblem } from "../components/ListStates.tsx";
 import { chosenSubtitle, subtitlesOff } from "../components/subtitleChoices.ts";
 import { chosenTrack, TrackChoicesWaiting, TrackRows, useDisplayShowsHdr } from "../components/TrackChoices.tsx";
@@ -41,6 +43,8 @@ interface ShowPageProps {
   details: ShowDetails;
   // A sample build's own extras: its pictures, description, cast and stills. A server gives a show no facts of its own.
   sample?: DisplayTitle;
+  // The show's entry in Continue watching: the episode it carries on with, and the profile's place in it.
+  entry?: DisplayTitle;
   seasonId?: string;
   // Drawn after the page waited for its details: its words stay where they were, and so does the viewer's focus.
   waited?: boolean;
@@ -54,8 +58,13 @@ interface Located {
 const panelId = "season-episodes";
 const noSampleEpisodes: ReadonlyMap<string, EpisodeAt> = new Map();
 
-// What Play plays: the first episode listed. The first release keeps no place, so it never resumes one.
-function episodeToPlay(seasons: readonly Season[]): Located | undefined {
+// What Play plays: the episode Continue watching carries on with, where the show lists it; otherwise the first listed.
+function episodeToPlay(seasons: readonly Season[], entry: DisplayTitle | undefined): Located | undefined {
+  const playId = entry?.resume?.playId;
+  for (const listed of seasons) {
+    const episode = listed.episodes.find((item) => item.id === playId);
+    if (episode) return { season: listed, episode };
+  }
   const season = seasons.find((item) => item.episodes.length > 0);
   const [episode] = orderedEpisodes(season?.episodes ?? []);
   return season && episode ? { season, episode } : undefined;
@@ -96,7 +105,7 @@ function columnsOf(list: HTMLElement | null): number {
   return template.split(" ").filter(Boolean).length;
 }
 
-export function ShowPage({ details, sample, seasonId, waited = false }: ShowPageProps) {
+export function ShowPage({ details, sample, entry, seasonId, waited = false }: ShowPageProps) {
   const heading = useFocusOnNavigate(waited);
   const navigate = useNavigate();
   const location = useLocation();
@@ -108,12 +117,15 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
   const [chosenSubtitles, setChosenSubtitles] = useState<string>();
   const [chosenVersion, setChosenVersion] = useState<string>();
   const showsHdr = useDisplayShowsHdr();
+  const now = useMinuteClock();
 
   const seasons = orderedSeasons(details.seasons);
   const facts = factLine({ kind: "show", year: details.year, extent: words["format.seasonCount"]({ count: seasons.length }) });
   const enriched = titleFacts(sample ? sampleFacts(sample) : {});
   const own = sample ? sampleEpisodes(sample) : noSampleEpisodes;
-  const toPlay = episodeToPlay(seasons);
+  const toPlay = episodeToPlay(seasons, entry);
+  // The episode Continue watching names was stopped part-way: Play resumes it.
+  const resumed = entry?.resume?.started && entry.resume.playId === toPlay?.episode.id ? entry : undefined;
   const season = seasonAt(seasons, seasonId ?? (toPlay ? seasonSlug(toPlay.season) : undefined));
   const episodes = orderedEpisodes(season?.episodes ?? []);
   // A sample's own episode always plays from its card; a server's only once ready.
@@ -222,10 +234,23 @@ export function ShowPage({ details, sample, seasonId, waited = false }: ShowPage
     if (!toPlay.episode.ready) return <p className="title-page__not-ready" role="status">{episodeNotReady(toPlay.episode)}</p>;
     if (sample && !playAt) return undefined;
     const where = seasonAndEpisode(toPlay);
-    const minutes = minutesOf(toPlay.episode.id);
-    const line = dotted([where, minutes === undefined ? undefined : durationWord(minutes)]);
     // With another season open, Play names its season, unless its second line already does.
     const otherSeason = season === toPlay.season || where ? undefined : toPlay.season;
+    if (resumed) {
+      return (
+        <PlayButton
+          action={resumeAction(toPlay.episode, true, otherSeason)}
+          title={details.name}
+          titleFirst
+          detail={resumeDetail(now, where, resumed.place)}
+          place={resumed.place}
+          focusKey="title/primary"
+          onClick={playFirst}
+        />
+      );
+    }
+    const minutes = minutesOf(toPlay.episode.id);
+    const line = dotted([where, minutes === undefined ? undefined : durationWord(minutes)]);
     return (
       <PlayButton
         action={episodeAction(toPlay.episode, false, otherSeason)}
