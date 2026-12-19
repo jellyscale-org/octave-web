@@ -28,9 +28,10 @@ export type SearchList =
   | ListProblem;
 
 type Page = CatalogResult<{ titles: DisplayTitle[]; next: string | null }>;
+type PageAsker = (query: string, from: string | undefined, signal: AbortSignal) => Promise<Page>;
 
-async function serverPage(query: string, from: string | undefined): Promise<Page> {
-  const answer = await searchPage(query, from, pageSize);
+async function serverPage(query: string, from: string | undefined, signal: AbortSignal): Promise<Page> {
+  const answer = await searchPage(query, from, pageSize, signal);
   if (answer.kind !== "ok") return answer;
   const titles = answer.value.entries.flatMap((entry) => {
     if (entry.film) return [displayed(entry.film, "film")];
@@ -41,7 +42,7 @@ async function serverPage(query: string, from: string | undefined): Promise<Page
 }
 
 // A sample build finds every match at once, in one page.
-function samplePage(historyOf: string | null) {
+function samplePage(historyOf: string | null): PageAsker {
   return async (query: string): Promise<Page> => ({ kind: "ok", value: { titles: sampleMatches(query, historyOf), next: null } });
 }
 
@@ -61,13 +62,15 @@ export class SearchLoader {
   // Each restart; a page asked for under an earlier one is dropped.
   private generation = 0;
   private stopped = false;
+  // Ends what was asked once the page goes away or a newer search takes its place.
+  private asking = new AbortController();
   private version = 0;
   snapshot: SearchList;
   private readonly listeners = new Set<() => void>();
   readonly query: string;
-  private readonly page: (query: string, from: string | undefined) => Promise<Page>;
+  private readonly page: PageAsker;
 
-  constructor(query: string, earlier: readonly DisplayTitle[], page: (query: string, from: string | undefined) => Promise<Page>) {
+  constructor(query: string, earlier: readonly DisplayTitle[], page: PageAsker) {
     this.query = query;
     this.page = page;
     this.snapshot = { status: "loading", earlier };
@@ -91,13 +94,16 @@ export class SearchLoader {
     void this.load(undefined);
   }
 
-  // No more pages are asked for while the page is away; a page already asked for is still taken in.
+  // No more pages are asked for while the page is away, and a page still coming is no longer waited for: it is asked
+  // again on return.
   stop() {
     this.stopped = true;
+    this.asking.abort();
   }
 
   resumePaging() {
     this.stopped = false;
+    this.asking = new AbortController();
     this.check();
   }
 
@@ -130,14 +136,20 @@ export class SearchLoader {
     void this.load(undefined);
   }
 
-  private async load(from: string | undefined) {
+  private async load(from: string | undefined): Promise<void> {
     const generation = this.generation;
+    const { signal } = this.asking;
     if (from !== undefined) this.asked.add(from);
     this.resume = from;
     this.loading = true;
-    const answer = await this.page(this.query, from);
+    const answer = await this.page(this.query, from, signal);
     if (generation !== this.generation) return;
     this.loading = false;
+    // Given up when the page went away: nothing changes, and the same page is asked again once it is back.
+    if (signal.aborted) {
+      if (from !== undefined) this.asked.delete(from);
+      return this.check();
+    }
     if (answer.kind === "refused" && answer.reason === "list-changed" && from !== undefined && this.restarts < restartsAtMost) {
       return this.restart();
     }
@@ -186,7 +198,9 @@ export function useSearchResults(query: string, attempt: number, historyOf: stri
   const shown = useRef<SearchLoader | undefined>(loader);
 
   useEffect(() => {
+    // Nothing searched for: the next search has no earlier results to keep in place.
     if (!query || findsNothing(query)) {
+      shown.current = undefined;
       setLoader(undefined);
       return;
     }
@@ -224,10 +238,15 @@ export function searchNow(): void {
 }
 
 // The query to search for: what the address holds once it has stayed the same for a moment, or at once on Enter. A
-// page opened with a query, by a link or Back, searches for it at once.
-export function useSettledQuery(query: string): string {
-  const [settled, setSettled] = useState(query);
+// page opened with a query, by a link or Back, searches for it at once; one opened by the first key typed waits as
+// the keys after it do. An emptied field is empty at once.
+export function useSettledQuery(query: string, typed: boolean): string {
+  const [settled, setSettled] = useState(typed ? "" : query);
   useEffect(() => {
+    if (!query) {
+      setSettled("");
+      return;
+    }
     const settle = () => setSettled(query);
     const timer = window.setTimeout(settle, settleMilliseconds);
     searchNowEvents.addEventListener("now", settle);
@@ -236,5 +255,5 @@ export function useSettledQuery(query: string): string {
       searchNowEvents.removeEventListener("now", settle);
     };
   }, [query]);
-  return settled;
+  return query ? settled : "";
 }

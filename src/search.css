@@ -9,14 +9,26 @@
   flex-grow: 1;
 }
 
+/* A filled capsule on the control tone, 40 tall, as the account's disc beside it; its icon and hint name it, and
+   keyboard focus rings it. */
 .header__end > .header__search {
   flex: 1 1 8rem;
   min-inline-size: 8rem;
   max-inline-size: 23.375rem;
+  min-block-size: 40px;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--sys-color-text-primary) 14%, transparent);
 }
 
 .header__end > .header__search input {
   inline-size: 0;
+  block-size: 40px;
+}
+
+/* Clear fits inside the capsule. */
+.header__end > .header__search .icon-button {
+  inline-size: 32px;
+  block-size: 32px;
 }
 
 .header__search {
@@ -82,6 +94,28 @@
     inset-inline-end: max(var(--ref-space-16), env(safe-area-inset-right, 0px));
   }
 
+  .tab-bar__search .icon {
+    inline-size: 26px;
+    block-size: 26px;
+  }
+
+  /* Before a search the hint heads the page; the heading is there for screen readers alone. */
+  .search__heading--idle {
+    position: absolute;
+    inline-size: var(--ref-border-hairline);
+    block-size: var(--ref-border-hairline);
+    padding: 0;
+    margin: calc(var(--ref-border-hairline) * -1);
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The foot is the bar's: no wordmark behind it. */
+  .search .faint-wordmark {
+    display: none;
+  }
+
   .tab-bar__back {
     inset-inline-start: max(var(--ref-space-16), env(safe-area-inset-left, 0px));
   }
@@ -99,6 +133,27 @@
     -webkit-backdrop-filter: blur(18px);
     backdrop-filter: blur(18px);
     animation: search-field-grows 250ms ease-out;
+  }
+
+  /* While the on-screen keyboard is open the field rides 8 above it, 52 tall, from 16 at the left to 76 at the right,
+     with Close beside it; the way back waits under the keyboard's reach. */
+  .header__search--typing {
+    inset-inline: max(var(--ref-space-16), env(safe-area-inset-left, 0px)) calc(var(--sys-size-control) + 2 * var(--ref-space-16) + env(safe-area-inset-right, 0px));
+    inset-block-end: calc(var(--keyboard-reach) + var(--ref-space-8));
+    min-block-size: 52px;
+    animation: none;
+  }
+
+  .header__search .header__search-close {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: calc(-1 * (var(--sys-size-control) + var(--ref-space-16)));
+    translate: 0 -50%;
+    background: color-mix(in srgb, var(--sys-color-text-primary) 14%, transparent);
+  }
+
+  .header:has(.header__search--typing) .tab-bar__back {
+    visibility: hidden;
   }
 
   /* A menu drawn as a bottom sheet covers these too. */

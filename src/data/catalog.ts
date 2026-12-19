@@ -113,10 +113,10 @@ export async function showPage(request: CatalogRequest = {}): Promise<CatalogRes
 
 // One page of what a search finds, best match first. The query is sent as given: the caller keeps it to what the
 // contract accepts.
-export async function searchPage(query: string, from: string | undefined, limit: number): Promise<CatalogResult<SearchResults>> {
+export async function searchPage(query: string, from: string | undefined, limit: number, signal: AbortSignal): Promise<CatalogResult<SearchResults>> {
   const asked: Record<string, string> = { q: query, limit: String(limit) };
   if (from !== undefined) asked.from = from;
-  return decoded(await callServer("searchTitles", { query: asked }), decodeSearchResults);
+  return decoded(await callServer("searchTitles", { query: asked, signal }), decodeSearchResults);
 }
 
 // Every film, page by page: the server's cursor goes back as from until the list ends.
