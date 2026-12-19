@@ -692,9 +692,17 @@ function continuePlace(request: IncomingMessage, titleId: string): number | unde
   return continuing(request).find((entry) => (entry.episodeId ?? entry.filmId) === titleId)?.positionMs;
 }
 
+// The list as reports leave it: a title moves to its reported place, and one played to its end goes.
+function continuingNow(request: IncomingMessage, session: string): typeof continueEntries {
+  return continuing(request)
+    .filter((entry) => !finished.has(`${session} ${entry.episodeId ?? entry.filmId}`))
+    .map((entry) => ({ ...entry, positionMs: places.get(`${session} ${entry.episodeId ?? entry.filmId}`) ?? entry.positionMs }));
+}
+
 function listContinueWatching(request: IncomingMessage, response: ServerResponse, query: URLSearchParams) {
-  if (!signedIn(request)) return refuse(response, "not-signed-in");
-  const listed = continuing(request);
+  const session = signedIn(request);
+  if (!session) return refuse(response, "not-signed-in");
+  const listed = continuingNow(request, session);
   const limitText = query.get("limit") ?? "60";
   if (!/^[1-9]\d*$/.test(limitText) || Number(limitText) > 200) return refuse(response, "invalid-request");
   const limit = Math.min(Number(limitText), cookieNumber(request, "fake-continue-page", 200));
@@ -755,6 +763,8 @@ const playbacks = new Map<string, FakePlayback>();
 // Each sign-in's place in each title, as reports leave it, which Play with no startMs starts at.
 // shortcut: kept per sign-in, not per person, and never moved by another playback; enough for one browser's tests.
 const places = new Map<string, number>();
+// Each sign-in's titles played to their end, which leave its Continue watching.
+const finished = new Set<string>();
 const playbackLinks = new Map<string, FakePlayback>();
 const filmPath = fileURLToPath(new URL("../films/out/file/film.mp4", import.meta.url));
 const latePath = fileURLToPath(new URL("../films/out/file/late.webm", import.meta.url));
@@ -993,10 +1003,15 @@ async function reportPlayback(request: IncomingMessage, response: ServerResponse
   if (body.paused !== undefined && typeof body.paused !== "boolean") return refuse(response, "invalid-request");
   const playback = ownPlayback(request, id);
   if (!playback || playback.ended) return refuse(response, "playback-ended");
+  // The cookie fake-report-wait holds each report that long before it lands, as a slow server's would.
+  await new Promise((resolve) => setTimeout(resolve, cookieNumber(request, "fake-report-wait", 0)));
   // In the last 5 % the title is played, and its place goes back to the beginning.
   const key = `${playback.session} ${playback.titleId}`;
-  if (Number(body.positionMs) >= filmLengthMs * 0.95) places.delete(key);
+  const played = Number(body.positionMs) >= filmLengthMs * 0.95;
+  if (played) places.delete(key);
   else places.set(key, Number(body.positionMs));
+  if (played) finished.add(key);
+  else finished.delete(key);
   response.writeHead(204, noStore);
   response.end();
 }

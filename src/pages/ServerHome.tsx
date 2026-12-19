@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { LeadPlaceholder, RowPlaceholder } from "../components/HomePlaceholders.tsx";
+import { LeadPlaceholder, WideTrackPlaceholder } from "../components/HomePlaceholders.tsx";
 import { Lead } from "../components/Lead.tsx";
 import { canRetry, ListProblem, refusalWords } from "../components/ListStates.tsx";
 import { StraightLine } from "../components/StraightLine.tsx";
@@ -27,12 +27,14 @@ interface ContinueProps {
   // Try again was pressed, so focus follows the answer.
   retried: boolean;
   onRetry: () => void;
+  // Try again's answer is in, and focus has followed it.
+  onSettled: () => void;
 }
 
 // A row that isn't showing its cards: its heading, with what stands in their place.
 function RowWithHeading({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <section className="shelf" aria-labelledby={`row-${id}`}>
+    <section className="shelf shelf--wide" aria-labelledby={`row-${id}`}>
       <div className="shelf__head">
         <h2 className="shelf__heading" id={`row-${id}`} tabIndex={-1}>{words["heading.continueWatching"]()}</h2>
       </div>
@@ -43,7 +45,7 @@ function RowWithHeading({ id, children }: { id: string; children: ReactNode }) {
 
 // The titles after the lead's, as the first row; the row's error and Try again in its place; or, with nothing to
 // continue, no row at all.
-function ContinueRow({ shelf, retried, onRetry }: ContinueProps) {
+function ContinueRow({ shelf, retried, onRetry, onSettled }: ContinueProps) {
   const id = "continue-watching";
 
   // Try again goes as the row asks again, so focus waits on the row's heading. The first answer moves it on: to the
@@ -51,14 +53,16 @@ function ContinueRow({ shelf, retried, onRetry }: ContinueProps) {
   const continued = shelf.status === "ready" && shelf.titles.length > 0;
   useEffect(() => {
     if (!retried) return;
-    if (shelf.status === "loading") document.getElementById(`row-${id}`)?.focus();
-    if (shelf.status !== "ready") return;
-    const resume = continued ? document.querySelector<HTMLElement>("[data-focus-key='lead/resume']") : null;
-    (resume ?? document.querySelector<HTMLElement>(".home h1"))?.focus();
+    if (shelf.status === "loading") return document.getElementById(`row-${id}`)?.focus();
+    if (shelf.status === "ready") {
+      const resume = continued ? document.querySelector<HTMLElement>("[data-focus-key='lead/resume']") : null;
+      (resume ?? document.querySelector<HTMLElement>(".home h1"))?.focus();
+    }
+    onSettled();
     // Only the status: a later page of the same answer moves nothing.
   }, [retried, shelf.status]);
 
-  if (shelf.status === "loading") return retried ? <RowWithHeading id={id}><RowPlaceholder /></RowWithHeading> : null;
+  if (shelf.status === "loading") return retried ? <RowWithHeading id={id}><WideTrackPlaceholder /></RowWithHeading> : null;
   if (isProblem(shelf)) {
     return (
       <RowWithHeading id={id}>
@@ -190,20 +194,23 @@ export function ServerHome() {
   const heading = useFocusOnNavigate();
   const viewer = useViewer();
   const [continueAttempt, setContinueAttempt] = useState(0);
-  const [continueRetried, setContinueRetried] = useState(false);
+  // The person and the attempt Try again asked for: whoever's list is asked for next isn't one it asked for.
+  const [continueRetried, setContinueRetried] = useState<string>();
   const [filmAttempt, setFilmAttempt] = useState(0);
   const [showAttempt, setShowAttempt] = useState(0);
+  const continueAsk = (attempt: number) => `${viewer.historyOf ?? ""} ${attempt}`;
   const retryAll = () => {
-    setContinueRetried(false);
+    setContinueRetried(undefined);
     for (const setAttempt of [setContinueAttempt, setFilmAttempt, setShowAttempt]) setAttempt((count) => count + 1);
   };
   const continueRow: ContinueProps = {
     shelf: useContinueWatching(viewer.historyOf, continueAttempt),
-    retried: continueRetried,
+    retried: viewer.historyOf !== null && continueRetried === continueAsk(continueAttempt),
     onRetry: () => {
-      setContinueRetried(true);
-      setContinueAttempt((count) => count + 1);
+      setContinueRetried(continueAsk(continueAttempt + 1));
+      setContinueAttempt(continueAttempt + 1);
     },
+    onSettled: () => setContinueRetried(undefined),
   };
   const rows: Row[] = [
     { kind: "films", shelf: useNewest("films", filmAttempt) },

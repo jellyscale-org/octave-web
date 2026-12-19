@@ -8,8 +8,20 @@ export type PlainWordKey = {
 export interface Place {
   durationMinutes: number;
   leftMinutes: number;
+  // The share played, from 0 to 1, where it is known more finely than whole minutes.
+  played?: number;
   season?: number;
   episode?: number;
+}
+
+// The progress is drawn only when the server knows the length, on the same clock as the place, so a title only just
+// started still shows its sliver; the minutes left never pass the length as rounded.
+export function placeOf(entry: { positionMs: number; lengthMs: number | null }): Place | undefined {
+  if (entry.lengthMs === null || entry.lengthMs <= 0 || entry.positionMs <= 0) return undefined;
+  const leftMs = Math.max(0, entry.lengthMs - entry.positionMs);
+  const durationMinutes = Math.max(1, Math.round(entry.lengthMs / 60_000));
+  const played = Math.min(1, entry.positionMs / entry.lengthMs);
+  return { durationMinutes, leftMinutes: Math.min(durationMinutes, Math.ceil(leftMs / 60_000)), played };
 }
 
 export interface Person {

@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { Fragment, type CSSProperties } from "react";
 import type { Place } from "../data/display.ts";
 import { dotted, timeLeft } from "../data/display.ts";
 import { words } from "../words.ts";
@@ -28,6 +28,8 @@ interface PlayButtonProps {
 export interface PlayDetail {
   shown: string;
   heard: string;
+  // The shown line's parts, where it has more than one: it breaks only between them, never after the dot.
+  parts?: readonly string[];
 }
 
 // With a place, its time left and when it ends; without one, when it would end, where the length is known.
@@ -51,12 +53,25 @@ export function resumeDetail(now: number, where: string | undefined, place: Plac
   const timed = place ? playDetail(now, place, undefined) : undefined;
   if (!timed) return where ? { shown: where, heard: where } : undefined;
   if (!where) return timed;
-  return { shown: dotted([where, timed.shown]), heard: dotted([where, timed.heard]) };
+  // The dot goes with the part after it: the pair's words with nothing before the dot.
+  const after = words["format.factPair"]({ first: "", rest: timed.shown }).trimStart();
+  return { shown: dotted([where, timed.shown]), heard: dotted([where, timed.heard]), parts: [where, after] };
+}
+
+// Each part kept whole where it fits, so the line breaks only between them.
+function shownWords(detail: PlayDetail) {
+  if (!detail.parts) return detail.shown;
+  return detail.parts.map((part, index) => (
+    <Fragment key={part}>
+      {index > 0 && " "}
+      <span className="play-button__part">{part}</span>
+    </Fragment>
+  ));
 }
 
 function playedShare(place: Place): string {
   if (place.durationMinutes <= 0) return "0%";
-  const played = (place.durationMinutes - place.leftMinutes) / place.durationMinutes;
+  const played = place.played ?? (place.durationMinutes - place.leftMinutes) / place.durationMinutes;
   return `${Math.min(100, Math.max(0, played * 100))}%`;
 }
 
@@ -90,10 +105,10 @@ export function PlayButton({ action, title, titleFirst, detail, place, focusKey,
             <span className="visually-hidden"> {title}{detail && ","}</span>
           </span>
         )}
-        {detail && detail.heard === detail.shown && <span className="play-button__detail">{detail.shown}</span>}
+        {detail && detail.heard === detail.shown && <span className="play-button__detail">{shownWords(detail)}</span>}
         {detail && detail.heard !== detail.shown && (
           <span className="play-button__detail">
-            <span aria-hidden="true">{detail.shown}</span>
+            <span aria-hidden="true">{shownWords(detail)}</span>
             <span className="visually-hidden">{detail.heard}</span>
           </span>
         )}

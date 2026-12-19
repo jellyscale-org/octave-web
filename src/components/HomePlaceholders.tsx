@@ -87,3 +87,35 @@ export function RowPlaceholder({ head }: { head?: RowHead }) {
     </div>
   );
 }
+
+// Continue watching's own wide cards in the placeholder tone, while Try again asks: the track alone, inside the row
+// that keeps its heading, so focus can wait there. Drawn after a moment, as the other rows are.
+export function WideTrackPlaceholder() {
+  const shown = usePatience();
+  const track = useRef<HTMLUListElement>(null);
+
+  // The cards take the size the row's own cards will have.
+  useLayoutEffect(() => {
+    const element = track.current;
+    if (!element) return;
+    const fit = () => fitCards(element);
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(element, { box: "border-box" });
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <ul className="shelf__track shelf--waiting" ref={track} aria-hidden="true" data-placeholders={shown ? "" : undefined}>
+      {Array.from({ length: placeholderCount }, (_, index) => (
+        <li className="shelf__item" key={index}>
+          <span className="wide-card">
+            <span className="picture picture--wide" />
+            <span className="wide-card__title-room">{" "}</span>
+            <span className="wide-card__meta">{" "}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}

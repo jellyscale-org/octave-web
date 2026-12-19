@@ -15,8 +15,8 @@ export function PlaceBar({ title, place }: { title: DisplayTitle; place: Place }
   return (
     <progress
       className="place__bar"
-      max={place.durationMinutes}
-      value={place.durationMinutes - place.leftMinutes}
+      max={place.played === undefined ? place.durationMinutes : 1}
+      value={place.played ?? place.durationMinutes - place.leftMinutes}
       aria-label={words["a11y.progress"]({ title: title.name, timeLeft: remaining })}
       aria-valuetext={remaining}
     />

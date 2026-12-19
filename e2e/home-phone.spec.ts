@@ -4,7 +4,7 @@ import { appAddress, goesStraightToRobin } from "./servers.ts";
 
 const widths = [320, 360, 375, 412, 430];
 
-// What a viewer would see go wrong: a card's parts reaching past its card, cards over each other, or a type card's words under the play mark.
+// What a viewer would see go wrong: a card's parts reaching past its card, cards over each other, or a type card's words reaching its place line.
 function findCollisions(page: Page) {
   return page.evaluate(() => {
     const found: string[] = [];
@@ -31,12 +31,11 @@ function findCollisions(page: Page) {
         if (next && next.left < card.right - tolerance) found.push(`${track.dataset.scrollKey} card ${index} overlaps the next`);
 
         const words = item.querySelector(".type-card__title");
-        const mark = item.querySelector(".wide-card__play");
-        if (!words || !mark || getComputedStyle(words).display === "none") return;
+        const line = item.querySelector(".place__bar");
+        if (!words || !line || getComputedStyle(words).visibility === "hidden") return;
         const wordsBox = words.getBoundingClientRect();
-        const markBox = mark.getBoundingClientRect();
-        const apart = wordsBox.right <= markBox.left || markBox.right <= wordsBox.left || wordsBox.bottom <= markBox.top || markBox.bottom <= wordsBox.top;
-        if (!apart) found.push(`${track.dataset.scrollKey} card ${index}: the type card's title is under the play mark`);
+        const lineBox = line.getBoundingClientRect();
+        if (wordsBox.bottom > lineBox.top) found.push(`${track.dataset.scrollKey} card ${index}: the type card's title reaches the place line`);
       });
     }
     return found;
