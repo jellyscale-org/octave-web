@@ -119,6 +119,21 @@ test("a result opens its title page, and Back restores the query and focus", asy
   await page.goBack();
   await expect(card).toBeFocused();
   await expect(searchField(page)).toHaveValue("winter");
+  await page.reload();
+  await expect(card).toBeFocused();
+  await expect(searchField(page)).toHaveValue("winter");
+});
+
+test("the crowded collection finds the last title and mounts only the visible grid", async ({ page }) => {
+  await page.goto(`${appAddress}?crowd=12400#/search`);
+  await screenReady(page, "Search");
+  const field = searchField(page);
+  await field.fill("Crowded Film 12399");
+  await expect(results(page)).toHaveCount(1);
+  await expect(results(page)).toHaveAccessibleName("X Crowded Film 12399, Film · 1959, no picture");
+  await field.fill("Crowded Film 123");
+  await expect(results(page).first()).toBeVisible();
+  expect(await results(page).count()).toBeLessThan(200);
 });
 
 test("every address the router accepts for Search fills and drives the box", async ({ page }) => {
