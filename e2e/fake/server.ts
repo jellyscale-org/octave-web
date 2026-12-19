@@ -735,7 +735,7 @@ function getTitle(request: IncomingMessage, response: ServerResponse, id: string
 // `fake-film=late` sends a film whose own clock starts at 2 s, `fake-film=converted` is a film whose sound no browser
 // plays, sent converted as an HLS stream to a device that lists hls and refused to any other (`fake-film=converted-broken`:
 // the same, its playlist naming a picture no browser here decodes, and sent again whatever cannotPlay says), `fake-delivery` answers
-// with that delivery, `fake-pick=refused` refuses any audio or subtitle pick as track-unavailable and any other value refuses a subtitle pick with that reason, `fake-length=0` says a length of 0, `fake-report-every` and `fake-silence` set the answer's times, and
+// with that delivery, `fake-pick=refused` refuses any audio or subtitle pick as track-unavailable, `fake-pick=audio-refused` refuses only an audio pick, and any other value refuses a subtitle pick with that reason, `fake-length=0` says a length of 0, `fake-report-every` and `fake-silence` set the answer's times, and
 // `fake-stalled-segment` names a converted segment whose first half comes and then nothing more. `fake-how` changes only
 // what a converted answer says it did, for How it plays (see convertedHow).
 type FilmFile = "film" | "broken" | "late" | "converted" | "converted-broken";
@@ -887,15 +887,15 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     ? undefined
     : (list(version.tracks) as Shaped[]).find((track) => track.kind === "audio" && track.id === body.audioTrackId);
   if (body.audioTrackId !== undefined && !picked) return refuse(response, "track-not-found");
-  if (picked && cookies(request).get("fake-pick") === "refused") return refuse(response, "track-unavailable");
+  const pickRefusal = cookies(request).get("fake-pick");
+  if (picked && (pickRefusal === "refused" || pickRefusal === "audio-refused")) return refuse(response, "track-unavailable");
   // With no pick the server converts the file's own main sound; a pick converts that track instead.
   const source = picked ?? (list(version.tracks) as Shaped[]).find((track) => track.kind === "audio" && track.default);
   const pickedSubtitle = body.subtitleTrackId === undefined
     ? undefined
     : (list(version.tracks) as Shaped[]).find((track) => track.kind === "subtitle" && track.id === body.subtitleTrackId);
   if (body.subtitleTrackId !== undefined && !pickedSubtitle) return refuse(response, "track-not-found");
-  const pickRefusal = cookies(request).get("fake-pick");
-  if (pickedSubtitle && pickRefusal) return refuse(response, pickRefusal === "refused" ? "track-unavailable" : pickRefusal);
+  if (pickedSubtitle && pickRefusal && pickRefusal !== "audio-refused") return refuse(response, pickRefusal === "refused" ? "track-unavailable" : pickRefusal);
   const file = picked && !picked.default ? "converted" : filmFile(request);
   if (!plays(file, body.device)) return refuse(response, picked ? "track-unavailable" : "device-cannot-play");
   const fileStartMs = file === "late" ? lateStartMs : 0;

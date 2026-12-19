@@ -6,7 +6,7 @@ import type { ReportResult, PlayPicks } from "../data/playbacks.ts";
 import { answerWait } from "../signIn/client.ts";
 import { forgetFilmStart, noteFilmStart, noteStreamStart } from "./filmClock.ts";
 import { mediaLink } from "./playbackAnswer.ts";
-import { createSession, type PlaybackServer, type SessionState } from "./playbackSession.ts";
+import { createSession, type PlaybackServer, type Session, type SessionState } from "./playbackSession.ts";
 
 const origin = "https://films.example";
 
@@ -1124,6 +1124,8 @@ test("a picked subtitle's playback takes over only once its WebVTT is in, at the
   assert.equal(playingSource(states), before);
   assert.equal(ended.length, 0);
   assert.equal(playingSubtitles(states)?.pendingId, "sdh");
+  // Alone, it keeps the mark on the subtitle before it until it loads.
+  assert.equal(playingSubtitles(states)?.joinedId, undefined);
 
   video.currentTime = 14;
   release("WEBVTT\n\n00:00.000 --> 00:01.000\nHello");
@@ -1625,12 +1627,13 @@ test("a newer audio pick while the account-limit retry is in flight plays truthf
   askedSession.chooseAudio("german");
   await settle();
   letRetryPlay();
-  assert.equal(await askedOutcome, "overtaken");
+  // The audio pick carries the subtitle pick it overtook, so that one ends as the audio pick's Play does.
+  assert.equal(await askedOutcome, "playing");
   await settle();
   assertEndedOnceEach(askedFake.ended, "p1", "p3");
   assertNoReportOn(askedFake.reports, "p1");
   assert.equal(askedStates.at(-1)?.status, "playing");
-  assert.ok(askedFake.started.some((request) => request.audioTrackId === "german"));
+  assert.deepEqual(askedFake.started.at(-1), { ...askedFake.started.at(-1), audioTrackId: "german", subtitleTrackId: "sdh" });
   askedSession.close();
 
   let releaseText: (text: string) => void = () => undefined;
@@ -1648,12 +1651,16 @@ test("a newer audio pick while the account-limit retry is in flight plays truthf
   loadingSession.chooseAudio("german");
   await settle();
   releaseText("WEBVTT");
-  assert.equal(await loadingOutcome, "overtaken");
+  // The audio pick's Play carries the subtitle too, so its WebVTT loads again.
+  await settle();
+  releaseText("WEBVTT");
+  assert.equal(await loadingOutcome, "playing");
   await settle();
   assertEndedOnceEach(loadingFake.ended, "p1", "p3");
   assertNoReportOn(loadingFake.reports, "p1");
   assert.equal(loadingStates.at(-1)?.status, "playing");
   assert.equal(loadingFake.started.at(-1)?.audioTrackId, "german");
+  assert.equal(loadingFake.started.at(-1)?.subtitleTrackId, "sdh");
   loadingSession.close();
 }));
 
@@ -1828,15 +1835,17 @@ test("a newer pick in flight is not overtaken by settling the canceled account-l
   await thirdAsked;
   session.chooseAudio("german");
   releaseThird();
-  assert.equal(await outcome, "overtaken");
   await fourthAsked;
   await settle();
   // Settling the canceled pick asked no Play of its own: only the newer pick's gated Play comes next.
   assert.equal(fake.started.length, 3);
   releaseFourth();
+  // The subtitle pick the newer one carried ends as the newer one's Play does.
+  assert.equal(await outcome, "playing");
   await settle();
   assert.equal(fake.started.length, 4);
   assert.equal(fake.started.at(-1)?.audioTrackId, "german");
+  assert.equal(fake.started.at(-1)?.subtitleTrackId, "sdh");
   assert.equal(states.at(-1)?.status, "playing");
   assertEndedOnceEach(fake.ended, "p1", "p3");
   assertNoReportOn(fake.reports, "p1");
@@ -2517,4 +2526,130 @@ test("a version-level entry keeps the failed picture only where identity lists i
     assert.deepEqual(started[1]?.device.cannotPlay, [entry]);
     session.close();
   }
+}));
+
+// Holds the nth Play the session asks until the test lets it go, so a second pick can be made while it is on its way.
+function holdingPlay(server: PlaybackServer, nth: number) {
+  let release = () => undefined as void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let sawIt = () => undefined as void;
+  const asked = new Promise<void>((resolve) => (sawIt = resolve));
+  let count = 0;
+  const gated: PlaybackServer = {
+    ...server,
+    start: async (request) => {
+      count += 1;
+      if (count === nth) {
+        sawIt();
+        await held;
+      }
+      return server.start(request);
+    },
+  };
+  return { gated, asked, release: () => release() };
+}
+
+const unavailableTrack: CatalogResult<Playback> = { kind: "refused", reason: "track-unavailable", action: "choose-another" };
+
+// Both picks made before the first lands: the Play after them is the one that lands, and a restart keeps both.
+test("an audio pick and a subtitle pick made close together land in one Play carrying both, in either order", withTimers(async () => {
+  for (const order of ["audio first", "subtitle first"]) {
+    const fake = fakeServer();
+    const { gated, asked, release } = holdingPlay(fake.server, 2);
+    const states: SessionState[] = [];
+    const session = createSession({ titleId: "film" }, gated, (state) => states.push(state), [], origin);
+    session.attach(new FakeVideo());
+    session.open();
+    await settle();
+    const outcomes = order === "audio first"
+      ? await pickAudioThenSubtitles(session, asked)
+      : await pickSubtitlesThenAudio(session, asked);
+    // The subtitle joined the pick of sound, so its check moves at once.
+    assert.equal(playingSubtitles(states)?.pendingId, "sdh");
+    assert.equal(playingSubtitles(states)?.joinedId, "sdh");
+    release();
+    assert.equal(await outcomes.subtitles, "playing");
+    await settle();
+
+    assert.equal(fake.started.length, 3);
+    assert.equal(fake.started.at(-1)?.audioTrackId, "french");
+    assert.equal(fake.started.at(-1)?.subtitleTrackId, "sdh");
+    assert.equal(playingSubtitles(states)?.pickedId, "sdh");
+    assert.equal(playingSubtitles(states)?.pendingId, undefined);
+    assertEndedOnceEach(fake.ended, "p1", "p2");
+    // A restart asks with both.
+    session.retry(false);
+    await settle();
+    assert.equal(fake.started.at(-1)?.audioTrackId, "french");
+    assert.equal(fake.started.at(-1)?.subtitleTrackId, "sdh");
+    session.close();
+  }
+}));
+
+async function pickAudioThenSubtitles(session: Session, asked: Promise<void>) {
+  session.chooseAudio("french");
+  await asked;
+  const subtitles = session.chooseSubtitles("sdh");
+  await settle();
+  return { subtitles };
+}
+
+async function pickSubtitlesThenAudio(session: Session, asked: Promise<void>) {
+  const subtitles = session.chooseSubtitles("sdh");
+  await asked;
+  session.chooseAudio("french");
+  await settle();
+  return { subtitles };
+}
+
+// A refusal does not say which pick it was for, so each is asked alone, the earlier first: the refused one is named on
+// its own row and the other still plays, with the film never stopped.
+test("a refusal of either of two picks made close together names that pick and plays the other", withTimers(async () => {
+  const cases = [
+    { name: "audio", pick: pickAudioThenSubtitles, refusedAudio: "french", refusedSubtitle: undefined, subtitles: "playing" },
+    { name: "subtitle", pick: pickSubtitlesThenAudio, refusedAudio: undefined, refusedSubtitle: "sdh", subtitles: "off" },
+  ] as const;
+  for (const one of cases) {
+    // Asks, by count: the film, the pick held, both picks together, then each alone; the together and the earlier alone
+    // are refused.
+    const fake = fakeServer({ startRefusal: (count) => (count === 2 || count === 3 ? unavailableTrack : undefined) });
+    const { gated, asked, release } = holdingPlay(fake.server, 2);
+    const states: SessionState[] = [];
+    const session = createSession({ titleId: "film" }, gated, (state) => states.push(state), [], origin);
+    session.attach(new FakeVideo());
+    session.open();
+    await settle();
+    const { subtitles } = await one.pick(session, asked);
+    release();
+    assert.equal(await subtitles, one.subtitles, one.name);
+    await settle();
+
+    assert.equal(fake.started.length, 5, one.name);
+    assert.equal(states.at(-1)?.status, "playing", one.name);
+    assert.equal(playingAudio(states)?.refusedId, one.refusedAudio, one.name);
+    assert.equal(playingSubtitles(states)?.refusedId, one.refusedSubtitle, one.name);
+    // The pick that was not refused is the one in force.
+    const last = fake.started.at(-1);
+    assert.equal(one.name === "audio" ? last?.subtitleTrackId : last?.audioTrackId, one.name === "audio" ? "sdh" : "french", one.name);
+    session.close();
+  }
+}));
+
+// Off drops only the subtitle: the audio pick it travels with is asked again alone.
+test("turning subtitles off while a subtitle and an audio pick are on their way still plays the audio pick", withTimers(async () => {
+  const fake = fakeServer();
+  const { gated, asked, release } = holdingPlay(fake.server, 2);
+  const session = createSession({ titleId: "film" }, gated, () => undefined, [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  const { subtitles } = await pickAudioThenSubtitles(session, asked);
+  session.clearSubtitlePick();
+  release();
+  assert.equal(await subtitles, "overtaken");
+  await settle();
+
+  assert.equal(fake.started.at(-1)?.audioTrackId, "french");
+  assert.equal(fake.started.at(-1)?.subtitleTrackId, undefined);
+  session.close();
 }));
