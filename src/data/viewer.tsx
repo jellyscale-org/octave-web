@@ -13,8 +13,6 @@ export interface ViewerValue {
   remove: (key: string) => void;
   clear: (key: string) => void;
   notify: (message: string) => void;
-  recentSearches: readonly string[];
-  rememberSearch: (query: string) => void;
   preferences: Readonly<Preferences>;
   preferenceError: string | null;
   setPreference: <Key extends keyof Preferences>(key: Key, value: Preferences[Key]) => boolean;
@@ -25,7 +23,7 @@ export interface ViewerValue {
 
 const ViewerContext = createContext<ViewerValue | null>(null);
 
-// Only the fixed viewing preferences survive a reload; sample viewing and searches stay in memory,
+// Only the fixed viewing preferences survive a reload; sample viewing stays in memory,
 // each person's apart, and none of it reads while their history is hidden.
 export function ViewerProvider({ children }: { children: ReactNode }) {
   const who = useWho();
@@ -36,7 +34,6 @@ export function ViewerProvider({ children }: { children: ReactNode }) {
   const [watched, setWatched] = useState<Record<string, boolean>>({});
   const [removed, setRemoved] = useState<Record<string, boolean>>({});
   const [cleared, setCleared] = useState<Record<string, boolean>>({});
-  const [searches, setSearches] = useState<Record<string, readonly string[]>>({});
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -70,11 +67,6 @@ export function ViewerProvider({ children }: { children: ReactNode }) {
         setToast(words["toast.clearedPlace"]());
       },
       notify: setToast,
-      recentSearches: historyOf ? searches[person] ?? [] : [],
-      rememberSearch: (query) => {
-        if (!historyOf) return;
-        setSearches((current) => ({ ...current, [person]: [query, ...(current[person] ?? []).filter((item) => item !== query)].slice(0, 5) }));
-      },
       preferences,
       preferenceError,
       setPreference: (key, value) => {
@@ -94,7 +86,7 @@ export function ViewerProvider({ children }: { children: ReactNode }) {
       },
       singleKeys: preferences.singleKeys,
     };
-  }, [person, historyOf, preferences, preferenceError, watched, removed, cleared, searches]);
+  }, [person, historyOf, preferences, preferenceError, watched, removed, cleared]);
 
   return (
     <ViewerContext.Provider value={value}>

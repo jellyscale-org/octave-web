@@ -9,9 +9,8 @@ import {
   type RefObject,
 } from "react";
 import { flushSync } from "react-dom";
-import { Link, useMatch } from "react-router";
+import { Link, useMatch, useNavigate } from "react-router";
 import { stateSearch, type BrowseKind } from "../data/browse.ts";
-import { searchOffered } from "../data/search.ts";
 import type { Preferences } from "../data/preferences.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { useWho } from "../data/who.ts";
@@ -21,7 +20,7 @@ import { askAheadEvents } from "./askAheadEvents.ts";
 import { focusControl } from "./browseLayout.ts";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
-import { SearchBox } from "./SearchBox.tsx";
+import { BackToTab, focusSearchField, SearchBox, SearchButton } from "./SearchBox.tsx";
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { isPlainSingleKey } from "./singleKey.ts";
 import { MainLink, useTabBar } from "./TabBar.tsx";
@@ -57,12 +56,21 @@ function measureHeader(element: HTMLElement | null) {
   };
 }
 
+// Below 600 px on the search page, the tabs give way to the field at the window's foot.
+function headerClass(overStage: boolean, searching: boolean): string {
+  let name = "header";
+  if (overStage) name += " header--over-stage";
+  if (searching) name += " header--searching";
+  return name;
+}
+
 function browseAddress(kind: BrowseKind, preferences: Readonly<Preferences>) {
   return { pathname: `/${kind}`, search: stateSearch({ sort: preferences[`${kind}Sort`], filters: [] }) };
 }
 
 export function Shell({ children, mainRef }: ShellProps) {
   const viewer = useViewer();
+  const navigate = useNavigate();
   const account = useAccountMenu(useWho().chosen);
   // Routes are matched the way the router matches them, case included, never by string prefixes.
   const onFilms = useMatch("/films") !== null;
@@ -93,6 +101,19 @@ export function Shell({ children, mainRef }: ShellProps) {
   if (homeCurrent) currentTab = "home";
   if (onFilms || filmsCurrent) currentTab = "films";
   if (onShows || showsCurrent) currentTab = "shows";
+
+  // "/" puts the viewer in the search field from anywhere; below 600 px, where the field is on the search page only,
+  // it opens that page.
+  useLayoutEffect(() => {
+    if (!viewer.preferences.singleKeys || onPlayer) return;
+    function focusSearch(event: KeyboardEvent) {
+      if (!isPlainSingleKey(event, "/")) return;
+      event.preventDefault();
+      if (!focusSearchField()) navigate("/search");
+    }
+    document.addEventListener("keydown", focusSearch);
+    return () => document.removeEventListener("keydown", focusSearch);
+  }, [viewer.preferences.singleKeys, onPlayer, navigate]);
 
   useLayoutEffect(() => {
     if (!viewer.preferences.singleKeys || onPlayer) return;
@@ -166,7 +187,7 @@ export function Shell({ children, mainRef }: ShellProps) {
       )}
       {/* Under 600 px the links float as the tab bar; each part keeps its place in the bar, so what has focus keeps it as
           the window crosses that width. */}
-      <header className={overStage ? "header header--over-stage" : "header"} ref={measureHeader}>
+      <header className={headerClass(overStage, tabBar && onSearch)} ref={measureHeader}>
         {/* The wordmark's mask would clip the link's own ring; the wrapper carries it whole. */}
         {!tabBar && (
           <span className="header__brandwrap">
@@ -178,7 +199,11 @@ export function Shell({ children, mainRef }: ShellProps) {
           <MainLink to={browseAddress("films", viewer.preferences)} name={words["nav.films"]()} current={currentTab === "films"} tabBar={tabBar} icon="film" currentIcon="film-fill" focusKey="nav/films" />
           <MainLink to={browseAddress("shows", viewer.preferences)} name={words["nav.shows"]()} current={currentTab === "shows"} tabBar={tabBar} icon="show" currentIcon="show-fill" focusKey="nav/shows" />
         </nav>
+        {tabBar && onSearch && <BackToTab />}
+        {tabBar && !onSearch && <SearchButton />}
+        {tabBar && onSearch && <SearchBox atFoot />}
         <div className="header__end">
+          {!tabBar && <SearchBox />}
           {/* Under 600 px the account is in Home's corner only. */}
           {(!tabBar || homeCurrent) && account && <AccountButton account={account} />}
           {(!tabBar || homeCurrent) && !account && (
@@ -187,8 +212,6 @@ export function Shell({ children, mainRef }: ShellProps) {
             </Link>
           )}
         </div>
-        {/* The field heads the search screen's page, a row of its own under the bar, at every width. */}
-        {(onSearch || (searchOffered && !tabBar)) && <SearchBox />}
         {account && <WithOthersLine account={account} canOpen={!account.sheet || homeCurrent} />}
       </header>
       <main className="main" id="content" tabIndex={-1} ref={mainRef} {...askAheadEvents}>

@@ -47,13 +47,14 @@ test("Copy details copies the About rows and nothing of the account or address",
   expect(copied).not.toContain(new URL(appAddress).host);
 });
 
-test("single-key shortcuts persist and control letter keys, and / stays idle while search is not offered", async ({ page }) => {
+test("single-key shortcuts persist and control letter keys, and / goes to the search box only while they are on", async ({ page }) => {
   await page.goto(appAddress);
-  await expect(page.getByRole("combobox", { name: searchName })).toHaveCount(0);
+  const field = page.getByRole("searchbox", { name: searchName });
   const heading = page.getByRole("heading", { level: 1, name: "Home" });
   await heading.focus();
   await page.keyboard.press("/");
-  await expect(heading).toBeFocused();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
 
   await page.goto(settings);
   const singleKeys = page.getByRole("switch", { name: "Single-key shortcuts" });
@@ -75,7 +76,7 @@ test("single-key shortcuts persist and control letter keys, and / stays idle whi
   await page.goto(settings);
   await singleKeys.click();
   await page.keyboard.press("/");
-  await expect(singleKeys).toBeFocused();
+  await expect(field).toBeFocused();
 });
 
 test("preference writes keep another tab's changes and follow them without a reload", async ({ context, page }) => {
@@ -98,10 +99,10 @@ test("preference writes keep another tab's changes and follow them without a rel
   await otherPage.close();
 });
 
-test("the hidden search shortcut leaves typing and modified keys alone", async ({ page }) => {
+test("the search shortcut leaves typing and modified keys alone", async ({ page }) => {
   await page.goto(`${appAddress}#/search`);
   await screenReady(page, "Search");
-  const field = page.getByRole("combobox", { name: searchName });
+  const field = page.getByRole("searchbox", { name: searchName });
   await field.focus();
   await page.keyboard.press("/");
   await expect(field).toHaveValue("/");
@@ -124,8 +125,8 @@ test("the hidden search shortcut leaves typing and modified keys alone", async (
   }
 
   await page.keyboard.press("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Search" })).toBeFocused();
-  await expect(field).not.toBeFocused();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
 });
 
 test("invalid and hostile stored values are ignored and unknown fields are never kept", async ({ page }) => {
@@ -208,8 +209,9 @@ test("full storage rolls settings back and explains the failure", async ({ page 
   await singleKeys.click();
   await expect(singleKeys).toBeChecked();
   await expect(page.getByRole("alert")).toHaveText("Something went wrong in Octave. Try again.");
+  // Single keys are still on, so / still goes to the search box.
   await page.keyboard.press("/");
-  await expect(singleKeys).toBeFocused();
+  await expect(page.getByRole("searchbox", { name: searchName })).toBeFocused();
   expect(errors).toEqual([]);
 });
 
@@ -239,7 +241,7 @@ test("the search shortcut stays out of an open menu", async ({ page }) => {
   const menu = page.getByRole("menu", { name: "Sort by" });
   await expect(menu).toBeVisible();
   await page.keyboard.press("/");
-  await expect(page.getByRole("combobox", { name: searchName })).toHaveCount(0);
+  await expect(page.getByRole("searchbox", { name: searchName })).not.toBeFocused();
   await expect(menu).toBeVisible();
 });
 
@@ -250,7 +252,7 @@ test("the search shortcut stays out of an open dialog", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   await expect(dialog).toBeVisible();
   await page.keyboard.press("/");
-  await expect(page.getByRole("combobox", { name: searchName })).toHaveCount(0);
+  await expect(page.getByRole("searchbox", { name: searchName })).not.toBeFocused();
   await expect(dialog).toBeVisible();
 });
 

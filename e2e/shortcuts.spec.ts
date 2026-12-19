@@ -19,6 +19,7 @@ test("? opens the shortcuts dialog with Close focused, both groups, and the Sett
   await expect(dialog.getByRole("heading", { name: "Anywhere" })).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "In the player" })).toBeVisible();
   await expect(dialog.getByText("This list")).toBeVisible();
+  await expect(dialog.getByRole("definition").filter({ hasText: /^Search$/ })).toBeVisible();
   await expect(dialog.getByText("Close a menu or hide the bar, then leave full screen")).toBeVisible();
   await expect(dialog.getByText("Play or pause")).toBeVisible();
   await expect(dialog.getByText("Back or forward 10 seconds")).toBeVisible();

@@ -3,6 +3,7 @@ import {
   decodeFilmDetails,
   decodeFilmList,
   decodeLetterList,
+  decodeSearchResults,
   decodeSeasonDetails,
   decodeShowDetails,
   decodeShowList,
@@ -15,6 +16,7 @@ import type {
   FilmDetails,
   FilmList,
   LetterListLetter,
+  SearchResults,
   SeasonDetails,
   Show,
   ShowDetails,
@@ -107,6 +109,14 @@ export async function filmPage(request: CatalogRequest = {}): Promise<CatalogRes
 
 export async function showPage(request: CatalogRequest = {}): Promise<CatalogResult<ShowList>> {
   return decoded(await callServer("listShows", { query: listQuery(request) }), decodeShowList);
+}
+
+// One page of what a search finds, best match first. The query is sent as given: the caller keeps it to what the
+// contract accepts.
+export async function searchPage(query: string, from: string | undefined, limit: number): Promise<CatalogResult<SearchResults>> {
+  const asked: Record<string, string> = { q: query, limit: String(limit) };
+  if (from !== undefined) asked.from = from;
+  return decoded(await callServer("searchTitles", { query: asked }), decodeSearchResults);
 }
 
 // Every film, page by page: the server's cursor goes back as from until the list ends.

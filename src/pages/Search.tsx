@@ -1,117 +1,91 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router";
-import { Icon } from "../components/Icons.tsx";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router";
+import { ListPlaceholders, ListProblem } from "../components/ListStates.tsx";
 import { PosterGrid, type PosterGridHandle } from "../components/PosterGrid.tsx";
+import { FaintWordmark } from "../components/States.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
-import {
-  canFilterUnwatched,
-  filterSearchTitles,
-  liveSearchState,
-  readSearchState,
-  searchAddress,
-  searchableTitles,
-  searchTitles,
-  type SearchKind,
-  type SearchState,
-} from "../data/search.ts";
+import { usePatience } from "../components/usePatience.ts";
+import type { DisplayTitle } from "../data/display.ts";
+import { cleanQuery, readSearchQuery } from "../data/search.ts";
+import { useSearchResults, useSettledQuery, type SearchList } from "../data/searchResults.ts";
 import { useViewer } from "../data/viewer.tsx";
-import { watchControlsOffered } from "../data/browse.ts";
 import { words } from "../words.ts";
 
-const kinds: readonly { id: SearchKind; word: "search.filmsAndShows" | "heading.films" | "heading.shows" }[] = [
-  { id: "all", word: "search.filmsAndShows" },
-  { id: "films", word: "heading.films" },
-  { id: "shows", word: "heading.shows" },
-];
-
-function ResultAnnouncement({ count, query }: { count: number; query: string }) {
+// Said once for each search as its first answer comes: whether it found anything. A search that changes while the
+// viewer types is heard only once it has settled.
+function useAnnouncement(list: SearchList, of: string, attempt: number): string {
   const [message, setMessage] = useState("");
-  const lastAnnouncement = useRef(0);
+  const said = useRef<string | undefined>(undefined);
   useEffect(() => {
-    const announce = () => {
-      lastAnnouncement.current = Date.now();
-      setMessage(words["filter.titleCount"]({ count }));
-    };
-    const remaining = 1000 - (Date.now() - lastAnnouncement.current);
-    if (remaining <= 0) {
-      announce();
-      return;
-    }
-    const timer = window.setTimeout(announce, remaining);
-    return () => window.clearTimeout(timer);
-  }, [count, query]);
-  return <span className="visually-hidden" role="status">{message}</span>;
+    if (list.status !== "ready" || !of) return;
+    const key = `${attempt} ${of}`;
+    if (said.current === key) return;
+    said.current = key;
+    setMessage(words[list.titles.length > 0 ? "search.resultsFor" : "search.noMatchesFor"]({ query: of }));
+  }, [list, of, attempt]);
+  return message;
 }
 
 export function Search() {
-  const heading = useFocusOnNavigate();
+  // Typing in the bar opens this page; the field keeps focus while it does.
+  const heading = useFocusOnNavigate(true);
   const location = useLocation();
-  const navigate = useNavigate();
   const viewer = useViewer();
   const grid = useRef<PosterGridHandle>(null);
-  const state = readSearchState(location.search);
-  const library = useMemo(() => searchableTitles(viewer.historyOf), [viewer.historyOf]);
-  const matches = useMemo(() => searchTitles(state.query, viewer.historyOf), [state.query, viewer.historyOf]);
-  const shown = useMemo(() => filterSearchTitles(matches, state, viewer), [matches, state.kind, state.notWatched, viewer]);
-  const hasQuery = state.query.trim().length > 0;
+  const [attempt, setAttempt] = useState(0);
+  const settled = useSettledQuery(cleanQuery(readSearchQuery(location.search)));
+  const { list, loader, of } = useSearchResults(settled, attempt, viewer.historyOf);
+  const announcement = useAnnouncement(list, of, attempt);
+  const waiting = list.status === "loading" && list.earlier.length === 0;
+  const patient = usePatience(waiting && `${settled} ${attempt}`);
 
-  function write(next: Partial<SearchState>) {
-    const held = liveSearchState(window.location.hash);
-    navigate({ pathname: "/search", search: searchAddress({ ...held, ...next }) }, { replace: true });
+  function searchAgain() {
+    // Try again goes as the search starts over: focus waits on the heading meanwhile.
+    if (document.activeElement?.closest(".browse__state")) heading.current?.focus({ preventScroll: true });
+    setAttempt((count) => count + 1);
   }
 
-  let emptyMessage = words["search.fieldLabel"]();
-  let emptyBody: string | undefined;
-  if (library.length === 0) {
-    emptyMessage = words["empty.libraryTitle"]();
-    emptyBody = words["empty.libraryBody"]();
-  } else if (hasQuery && shown.length === 0) {
-    emptyMessage = words["search.nothingFound"]({ query: state.query.trim() });
-    emptyBody = words["search.nothingFoundBody"]();
+  // A page the server says is out of date can't be asked for again: the search starts over.
+  function retryPage() {
+    const pageProblem = list.status === "ready" ? list.pageProblem : undefined;
+    if (pageProblem?.status === "refused" && pageProblem.action === "reload") return searchAgain();
+    loader?.retry();
   }
-  const showResults = hasQuery && library.length > 0;
+
+  let titles: readonly DisplayTitle[] = [];
+  if (list.status === "ready") titles = list.titles;
+  if (list.status === "loading") titles = list.earlier;
+  const problem = list.status === "refused" || list.status === "failed" ? list : undefined;
+  const ready = list.status === "ready" ? list : undefined;
+  const nothingFound = ready !== undefined && ready.titles.length === 0;
 
   return (
     <div className="search">
       <div className="browse__head">
-        <h1 className="page-heading" tabIndex={-1} ref={heading}>{words["nav.search"]()}</h1>
-        {showResults && shown.length > 0 && <p className="browse__count">{words["filter.titleCount"]({ count: shown.length })}</p>}
+        <h1 className="page-heading" tabIndex={-1} ref={heading}>
+          {settled ? words["search.heading"]({ query: settled }) : words["nav.search"]()}
+        </h1>
       </div>
-      {showResults && <ResultAnnouncement count={shown.length} query={state.query} />}
-      {library.length > 0 && (
-        <div className="quick-filters" role="group" aria-label={words["heading.filters"]()}>
-          {kinds.map((kind) => (
-            <button
-              className="chip"
-              type="button"
-              key={kind.id}
-              aria-pressed={state.kind === kind.id}
-              onClick={() => write({ kind: kind.id })}
-            >
-              {state.kind === kind.id && <Icon name="check" />}
-              <span>{words[kind.word]()}</span>
-            </button>
-          ))}
-          {watchControlsOffered && canFilterUnwatched(viewer.historyOf) && (
-            <button
-              className="chip"
-              type="button"
-              aria-pressed={state.notWatched}
-              onClick={() => write({ notWatched: !state.notWatched })}
-            >
-              {state.notWatched && <Icon name="check" />}
-              <span>{words["filter.notWatched"]()}</span>
-            </button>
-          )}
-        </div>
+      <span className="visually-hidden" role="status">{announcement}</span>
+      {list.status === "idle" && <p className="search__hint">{words["search.hint"]()}</p>}
+      {problem && <ListProblem problem={problem} failed={words["search.failed"]()} onRetry={searchAgain} />}
+      {patient && <ListPlaceholders />}
+      {(titles.length > 0 || nothingFound) && (
+        <PosterGrid
+          ref={grid}
+          titles={titles}
+          kind="search"
+          emptyMessage={words["search.noMatches"]({ query: of })}
+          emptyBody={words["search.noMatchesBody"]()}
+          onRange={loader?.reach}
+          watchControls={false}
+        />
       )}
-      <PosterGrid
-        ref={grid}
-        titles={showResults ? shown : []}
-        kind="search"
-        emptyMessage={emptyMessage}
-        emptyBody={emptyBody}
-      />
+      {ready && !ready.complete && !ready.pageProblem && <ListPlaceholders count={6} />}
+      {ready?.pageProblem && (
+        <ListProblem problem={ready.pageProblem} failed={words["search.failed"]()} onRetry={retryPage} placement="end" />
+      )}
+      {(list.status === "idle" || nothingFound) && <FaintWordmark />}
     </div>
   );
 }

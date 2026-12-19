@@ -329,10 +329,12 @@ interface Caption {
   placeEnds?: string;
 }
 
-// Every poster is captioned with its year; while Finish by is set, the running time and when it ends, which the place
-// line says for a started title.
-function caption(title: DisplayTitle, viewer: ViewerValue, started: boolean, endsFrom: number | undefined): Caption {
-  if (endsFrom === undefined) return { meta: title.year ? String(title.year) : "" };
+// Every poster is captioned with its year, after its kind where films and shows mix; while Finish by is set, the
+// running time and when it ends, which the place line says for a started title.
+function caption(title: DisplayTitle, kind: PosterKind, viewer: ViewerValue, started: boolean, endsFrom: number | undefined): Caption {
+  const year = title.year ? String(title.year) : "";
+  if (kind === "search") return { meta: [words[title.kind === "film" ? "kind.film" : "kind.show"](), year].filter(Boolean).join(" · ") };
+  if (endsFrom === undefined) return { meta: year };
   const ends = endsAt(endsFrom, minutesToGo(title, viewer));
   if (started && title.place) return { meta: durationWord(title.place.durationMinutes), placeEnds: ends };
   return { meta: words["format.endsAt"]({ length: durationWord(minutesToGo(title, viewer)), time: ends }) };
@@ -351,7 +353,7 @@ function cardName(title: DisplayTitle, started: boolean, { meta, placeEnds }: Ca
 function PosterCell({ title, kind, index, place, tabStop, endsFrom, watchControls, onFocus, onKeyDown }: PosterCellProps) {
   const viewer = useViewer();
   const started = watchControls && isStarted(title, viewer);
-  const lines = caption(title, viewer, started, endsFrom);
+  const lines = caption(title, kind, viewer, started, endsFrom);
   const besideMeta = endsFrom === undefined ? title.label : undefined;
   const underMeta = endsFrom === undefined ? undefined : title.label;
   // shortcut: a server's title opens its page but has no title menu, since nothing of it plays or is marked yet;
