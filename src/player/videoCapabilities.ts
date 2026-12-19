@@ -78,12 +78,19 @@ function reaches(larger: Corner, smaller: Corner): boolean {
   return larger.level.level >= smaller.level.level && larger.size.width >= smaller.size.width && larger.size.height >= smaller.size.height && larger.framerate >= smaller.framerate;
 }
 
-// The corners the browser shows that no other it shows reaches: the fewest entries that state all it shows.
+// The corners the browser shows that no other it shows reaches: the fewest entries that state all it shows. A browser
+// that refuses the hardest corner and the easiest too shows nothing between them, so it is asked no more.
 async function topCorners(corners: readonly Corner[], shows: (corner: Corner) => Promise<boolean>): Promise<Corner[]> {
+  const easiest = corners.at(-1);
+  if (easiest === undefined) return [];
   const found: Corner[] = [];
   for (const corner of corners) {
     if (found.some((top) => reaches(top, corner))) continue;
-    if (await shows(corner)) found.push(corner);
+    if (await shows(corner)) {
+      found.push(corner);
+      continue;
+    }
+    if (corner === corners[0] && !(await shows(easiest))) return [];
   }
   return found;
 }
