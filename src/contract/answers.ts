@@ -303,6 +303,10 @@ function track(value: unknown): Track {
   const title = field(entry, "title");
   const profile = field(entry, "profile");
   const atmos = field(entry, "atmos");
+  const original = field(entry, "original");
+  const originalSource = field(entry, "originalSource");
+  const derived = field(entry, "derived");
+  const derivedFrom = field(entry, "derivedFrom");
   return {
     id: text(field(entry, "id"), "track.id"),
     kind: text(field(entry, "kind"), "track.kind"),
@@ -321,6 +325,11 @@ function track(value: unknown): Track {
     // Both are optional: absent means the server made no claim about the track's profile or Atmos.
     ...(profile === undefined ? {} : { profile: text(profile, "track.profile") }),
     ...(atmos === undefined ? {} : { atmos: bool(atmos, "track.atmos") }),
+    // Also optional: absent means the server made no claim that the track is the original sound or a derived one.
+    ...(original === undefined ? {} : { original: bool(original, "track.original") }),
+    ...(originalSource === undefined ? {} : { originalSource: text(originalSource, "track.originalSource") }),
+    ...(derived === undefined ? {} : { derived: bool(derived, "track.derived") }),
+    ...(derivedFrom === undefined ? {} : { derivedFrom: text(derivedFrom, "track.derivedFrom") }),
   };
 }
 

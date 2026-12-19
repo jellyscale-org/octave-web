@@ -18,7 +18,7 @@ function quote(value) {
 const supportedKeywords = {
   object: ["type", "properties", "required", "additionalProperties", "oneOf", "example", "description"],
   array: ["type", "items", "example", "description"],
-  string: ["type", "const", "enum", "example", "pattern", "format", "description"],
+  string: ["type", "const", "enum", "example", "pattern", "format", "minLength", "maxLength", "description"],
   boolean: ["type", "example", "description"],
   integer: ["type", "example", "minimum", "format", "description"],
   number: ["type", "example", "minimum", "maximum", "description"],
