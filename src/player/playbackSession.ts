@@ -110,6 +110,8 @@ export function createSession(
   // The current playback was already ended to free its account-limit place for a replacement Play: it is no
   // longer live, so nothing may present it as playing, report on it, or end it again until a new Play takes over.
   let endedCurrent = false;
+  // The latest report's answer forecast a stop: the player shows a notice while it holds, for this playback only.
+  let endsSoon = false;
   // Ends this session started and has not yet seen land, and every playback it has already ended: an end is
   // asked once only. A replacement Play the account limit refuses waits for these and the shared pending
   // ends before asking again, so it is not shown refused for our own place still held.
@@ -162,6 +164,11 @@ export function createSession(
       quickRestarts = 0;
     },
     ended: () => endedCurrent,
+    endsSoon: (soon) => {
+      if (soon === endsSoon) return;
+      endsSoon = soon;
+      showPlaying();
+    },
   });
 
   const set = (state: SessionState) => {
@@ -174,13 +181,24 @@ export function createSession(
     onState(refused);
   };
 
+  // Where the film was, in the player's own seconds, as the server stopped converting it.
+  function stoppedAt(): number | undefined {
+    const playback = reports.current;
+    const at = reports.position();
+    if (!playback || at === undefined) return undefined;
+    return Math.max(0, at - playback.fileStartMs) / 1000;
+  }
+
   function refused(refusal: Refused) {
-    if (refusal.action === "play-again" && quickRestarts < quickRestartLimit) {
+    // A stopped conversion says so, with Play from the place: playing again silently would meet the same stop.
+    const stopped = refusal.reason === "conversion-stopped";
+    if (refusal.action === "play-again" && !stopped && quickRestarts < quickRestartLimit) {
       quickRestarts += 1;
       return restart(video?.paused ?? false);
     }
+    const placeSeconds = stopped ? stoppedAt() : undefined;
     reports.stop();
-    set({ status: "refused", reason: refusal.reason, action: refusal.action });
+    set({ status: "refused", reason: refusal.reason, action: refusal.action, ...(placeSeconds === undefined ? {} : { placeSeconds }) });
   }
 
   function askPicks(): Promise<PlayPicks> {
@@ -222,12 +240,13 @@ export function createSession(
     if (closed || endedCurrent) return;
     if (shown && playing) {
       const audio = { ...shown.audio, picks: takes.audio, refusedId: refusedPick };
-      set({ status: "playing", source: shown.source, audio, subtitles: subtitlesNow() });
+      set({ status: "playing", source: shown.source, audio, subtitles: subtitlesNow(), endsSoon });
     }
   }
 
   function play(playback: Playback, source: PlayerSource, device: DeviceStatement) {
     endedCurrent = false;
+    endsSoon = false;
     reports.start(playback);
     currentLink = source.link;
     currentKind = source.kind;
@@ -235,7 +254,7 @@ export function createSession(
     const plays = device.audio ?? [];
     const audio = { versionId: playback.versionId, tracks: playback.audio, how: playback.how, plays, picks: takes.audio };
     shown = { source, audio, pickedId: playback.selectedSubtitleTrackId };
-    set({ status: "playing", source: shown.source, audio: { ...audio, refusedId: refusedPick }, subtitles: subtitlesNow() });
+    set({ status: "playing", source: shown.source, audio: { ...audio, refusedId: refusedPick }, subtitles: subtitlesNow(), endsSoon });
   }
 
   function begin(fromMs: number | undefined, paused: boolean) {

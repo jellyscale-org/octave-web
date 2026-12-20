@@ -102,7 +102,7 @@ function fakeServer(options: FakeOptions = {}) {
       most.inFlight = Math.max(most.inFlight, inFlight);
       await options.holdReport?.(count);
       inFlight -= 1;
-      return options.reportAnswer?.(count) ?? { kind: "live" };
+      return options.reportAnswer?.(count) ?? { kind: "live", endsSoon: false };
     },
     end: async (id, keepalive = false) => {
       const count = ended.length;
@@ -234,7 +234,7 @@ test("a page shown again after the server ended its playback for the silence pla
   // The server ends the playback while the page is hidden: every report after the one as it hid is refused.
   const { server, started, reports } = fakeServer({
     answer: (answer) => ({ ...answer, reportEveryMs: 30_000 }),
-    reportAnswer: (count) => (count === 0 ? { kind: "live" } : playAgain),
+    reportAnswer: (count) => (count === 0 ? { kind: "live", endsSoon: false } : playAgain),
   });
   const states: SessionState[] = [];
   const video = new FakeVideo();
@@ -289,7 +289,7 @@ test("a seek just after a report keeps the next gap inside the cadence and one t
 test("after the server ends a playback it plays again from where the viewer was, with the same version", async () => {
   mock.timers.enable({ apis: ["setInterval", "Date"] });
   try {
-    const { server, started } = fakeServer({ reportAnswer: (count) => (count === 0 ? playAgain : { kind: "live" }) });
+    const { server, started } = fakeServer({ reportAnswer: (count) => (count === 0 ? playAgain : { kind: "live", endsSoon: false }) });
     const states: SessionState[] = [];
     const video = new FakeVideo();
     const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
@@ -311,6 +311,114 @@ test("after the server ends a playback it plays again from where the viewer was,
     mock.timers.reset();
   }
 });
+
+const forecast: ReportResult = { kind: "live", endsSoon: true };
+const noForecast: ReportResult = { kind: "live", endsSoon: false };
+const conversionStopped: ReportResult = { kind: "refused", reason: "conversion-stopped", action: "play-again" };
+
+function endsSoonOf(states: SessionState[]) {
+  const last = states.at(-1);
+  return last?.status === "playing" ? last.endsSoon : undefined;
+}
+
+test("a forecast that the conversion may stop shows while the film plays, clears with the next report without it, and shows again", withTimers(async () => {
+  const answers = [forecast, noForecast, forecast, forecast];
+  const { server, started, reports } = fakeServer({
+    answer: (answer) => ({ ...answer, reportEveryMs: 10_000 }),
+    reportAnswer: (count) => answers[count] ?? noForecast,
+  });
+  const states: SessionState[] = [];
+  const video = new FakeVideo();
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+  assert.equal(endsSoonOf(states), false);
+
+  await passSeconds(10);
+  assert.equal(reports.length, 1);
+  assert.equal(endsSoonOf(states), true);
+  await passSeconds(10);
+  assert.equal(endsSoonOf(states), false);
+  await passSeconds(10);
+  assert.equal(endsSoonOf(states), true);
+  await passSeconds(10);
+  assert.equal(endsSoonOf(states), true);
+
+  // The notice never stops or restarts the film.
+  assert.equal(started.length, 1);
+  assert.equal(video.paused, false);
+  session.close();
+}));
+
+test("a report that fails leaves the forecast as it was", withTimers(async () => {
+  const answers: ReportResult[] = [forecast, { kind: "failed" }];
+  const { server } = fakeServer({
+    answer: (answer) => ({ ...answer, reportEveryMs: 10_000 }),
+    reportAnswer: (count) => answers[count] ?? forecast,
+  });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  await passSeconds(10);
+  assert.equal(endsSoonOf(states), true);
+  await passSeconds(10);
+  assert.equal(endsSoonOf(states), true);
+  session.close();
+}));
+
+test("a conversion that stopped shows where the film was, plays nothing again by itself, and Play from there starts at that place", withTimers(async () => {
+  const answers = [forecast, conversionStopped];
+  const { server, started } = fakeServer({
+    fileStartMs: 2_000,
+    answer: (answer) => ({ ...answer, reportEveryMs: 10_000 }),
+    reportAnswer: (count) => answers[count] ?? noForecast,
+  });
+  const states: SessionState[] = [];
+  const video = new FakeVideo();
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+  video.currentTime = 62;
+  await passSeconds(10);
+  video.currentTime = 73;
+  await passSeconds(10);
+
+  assert.equal(started.length, 1);
+  const last = states.at(-1);
+  assert.equal(last?.status, "refused");
+  assert.equal(last?.status === "refused" ? last.reason : undefined, "conversion-stopped");
+  assert.equal(last?.status === "refused" ? last.placeSeconds : undefined, 73);
+
+  session.retry(false);
+  await settle();
+  assert.equal(started.length, 2);
+  assert.equal(started[1]?.startMs, 75_000);
+  assert.equal(endsSoonOf(states), false);
+  session.close();
+}));
+
+test("another play-again reason still plays again by itself, twice, then stops and says so", withTimers(async () => {
+  const { server, started } = fakeServer({
+    answer: (answer) => ({ ...answer, reportEveryMs: 10_000 }),
+    reportAnswer: () => playAgain,
+  });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  await passSeconds(60);
+
+  assert.equal(started.length, 3);
+  const last = states.at(-1);
+  assert.equal(last?.status === "refused" ? last.reason : undefined, "playback-ended");
+  assert.equal(last?.status === "refused" ? last.placeSeconds : "none", undefined);
+  session.close();
+}));
 
 test("a media link is played only at the server's own address, inside its stream folders", () => {
   assert.equal(mediaLink("/api/stream/v1/playbacks/abc/film.mp4", origin), `${origin}/api/stream/v1/playbacks/abc/film.mp4`);
@@ -354,7 +462,7 @@ test("a machines-too-slow refusal on a later Play carries the version the Play a
   const { server, started } = fakeServer({
     answer: (answer) => ({ ...answer, versionId: "small" }),
     startRefusal: (count) => (count === 1 ? refused : undefined),
-    reportAnswer: (count) => (count === 0 ? playAgain : { kind: "live" }),
+    reportAnswer: (count) => (count === 0 ? playAgain : { kind: "live", endsSoon: false }),
   });
   const states: SessionState[] = [];
   const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
@@ -686,7 +794,7 @@ test("a decode error whose link no longer answers is not blamed on the film", wi
 }));
 
 test("until the browser says where its time starts, a report keeps the place Play started at", withTimers(async () => {
-  const { server, reports, started } = fakeServer({ reportAnswer: (count) => (count === 0 ? playAgain : { kind: "live" }) });
+  const { server, reports, started } = fakeServer({ reportAnswer: (count) => (count === 0 ? playAgain : { kind: "live", endsSoon: false }) });
   const video = new FakeVideo();
   const session = createSession({ titleId: "film" }, server, () => undefined, [], origin);
   session.attach(video);
@@ -939,7 +1047,7 @@ test("a restart in the same visit keeps the audio pick; one the server then refu
   const ending = new Set([1, 3]);
   const { server, started } = fakeServer({
     refusePick: () => refusing,
-    reportAnswer: (count) => (ending.has(count) ? playAgain : { kind: "live" }),
+    reportAnswer: (count) => (ending.has(count) ? playAgain : { kind: "live", endsSoon: false }),
   });
   const states: SessionState[] = [];
   const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
@@ -1860,7 +1968,7 @@ test("a late report answer for the playback the account limit ended does not can
   const fake = fakeServer({
     accountLimit: 1,
     holdReport: (count) => (count === 0 ? reportHeld : undefined),
-    reportAnswer: (count) => (count === 0 ? playAgain : { kind: "live" }),
+    reportAnswer: (count) => (count === 0 ? playAgain : { kind: "live", endsSoon: false }),
   });
   const { gated, retryAsked, letRetryPlay } = gatedRetry(fake.server);
   const states: SessionState[] = [];

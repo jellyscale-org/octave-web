@@ -11,6 +11,7 @@ import { useFootCues } from "./cuesAbove.ts";
 import { useTopCues } from "./topCues.ts";
 import { CantPlay } from "./CantPlay.tsx";
 import { Countdown } from "./Countdown.tsx";
+import { EndsSoon } from "./EndsSoon.tsx";
 import type { PlayerSource, Tracks } from "./engine.ts";
 import { filmTime } from "./filmClock.ts";
 import { forgetPlayerStart, onPageLeft } from "./playerStart.ts";
@@ -59,6 +60,8 @@ export interface PlayerProps {
   subtitlesOff?: boolean;
   // The server refused the subtitle last picked, on the title page or in the menu, and the film plays on.
   refusedSubtitle?: boolean;
+  // The conversion may stop soon: a note says so over the film, which plays on.
+  endsSoon?: boolean;
   // The episode that follows this one, and where playing it goes; episodes only.
   next?: NextUp & { to: string };
   // The page's own address, so a page that starts by itself is told apart from one the viewer opened.
@@ -154,7 +157,7 @@ function stepOf(opening: OpeningPhase): "waiting" | Opening["name"] | undefined 
   return opening.name;
 }
 
-export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, version, pictureSubtitles, subtitles, subtitlesOff, refusedSubtitle, next, id, onVideo, takeError, onRetry, failureNames }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, version, pictureSubtitles, subtitles, subtitlesOff, refusedSubtitle, endsSoon, next, id, onVideo, takeError, onRetry, failureNames }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -403,6 +406,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
       {step && <Loader step={step} />}
       {!starting && buffering && !engine.failed && <Loader step="mid" />}
       {engine.failed && <CantPlay kind={kind} {...failureNames} back={back} stop={engine.stop} onRetry={onRetry ?? engine.retry} />}
+      {!engine.failed && <EndsSoon shown={endsSoon === true} kind={kind} />}
       {!engine.failed && (
         <div
           className="player__controls"

@@ -1192,6 +1192,9 @@ async function reportPlayback(request: IncomingMessage, response: ServerResponse
   if (!playback || playback.ended) return refuse(response, "playback-ended");
   // The cookie fake-report-wait holds each report that long before it lands, as a slow server's would.
   await new Promise((resolve) => setTimeout(resolve, cookieNumber(request, "fake-report-wait", 0)));
+  // The cookie fake-report-refusal refuses each report with that reason, as the server does once a conversion stops.
+  const refusal = cookies(request).get("fake-report-refusal");
+  if (refusal) return refuse(response, refusal);
   // In the last 5 % the title is played, and its place goes back to the beginning.
   const key = `${playback.profile} ${playback.titleId}`;
   const played = Number(body.positionMs) >= filmLengthMs * 0.95;
@@ -1199,7 +1202,9 @@ async function reportPlayback(request: IncomingMessage, response: ServerResponse
   else places.set(key, Number(body.positionMs));
   if (played) finished.add(key);
   else finished.delete(key);
-  response.writeHead(204, noStore);
+  // The cookie fake-ends-soon (percent-encoded) is the value of the header that forecasts a stop, whatever it says.
+  const forecast = cookies(request).get("fake-ends-soon");
+  response.writeHead(204, forecast === undefined ? noStore : { ...noStore, "Jellyscale-Ends-Soon": decodeURIComponent(forecast) });
   response.end();
 }
 

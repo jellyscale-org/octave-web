@@ -3,12 +3,14 @@ import type { Action, PlayRequest, Playback, PlaybackReport } from "../contract/
 import { callServer } from "../signIn/client.ts";
 import { decoded, type CatalogResult } from "./catalog.ts";
 import { playbackLanding } from "./continueWatching.ts";
+import { forecastsStop } from "./endsSoon.ts";
 import { playbackEnds, playbackStarts } from "./titles.ts";
 
 // Play, its reports and its end, through the one client. The answer's link is secret: nothing here keeps or logs it.
 
 export type ReportResult =
-  | { kind: "live" }
+  // endsSoon: this report's answer forecasts the conversion falling behind the film, so it may stop soon.
+  | { kind: "live"; endsSoon: boolean }
   | { kind: "refused"; reason: string; action: Action }
   // No answer, or one the contract does not describe: the next report tries again.
   | { kind: "failed" };
@@ -26,7 +28,7 @@ export async function startPlayback(request: PlayRequest): Promise<CatalogResult
 
 export async function reportPlayback(playbackId: string, report: PlaybackReport, keepalive = false): Promise<ReportResult> {
   const answer = await callServer("reportPlayback", { playbackId, body: report, keepalive });
-  if (answer.kind === "ok") return { kind: "live" };
+  if (answer.kind === "ok") return { kind: "live", endsSoon: forecastsStop(answer.endsSoon) };
   if (answer.kind === "refused") return { kind: "refused", reason: answer.refusal.reason, action: nextAction(answer.refusal) };
   return { kind: "failed" };
 }

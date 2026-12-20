@@ -583,6 +583,10 @@ a {
   mask: none;
 }
 
+.icon--clock {
+  --icon-source: url("../public/icons/clock.svg");
+}
+
 .icon--subtitles-and-audio {
   --icon-source: url("../public/icons/subtitles-and-audio.svg");
 }

@@ -195,8 +195,11 @@
     },
     "conversion-stopped": {
       "when": "Converting this film stopped; playing again starts where the viewer was.",
-      "use": "octave.unknown-reason",
-      "designReview": true
+      "shown": "screen",
+      "title": "{titleNamed, select, yes {{title} stopped} other {{kind, select, episode {This episode stopped} other {This film stopped}}}}",
+      "body": "It’s converted for this device as it plays, and the conversion fell behind {kind, select, episode {the episode} other {the film}}. {addressKnown, select, yes {{address}} other {This address}} may be busy, or need a faster machine.",
+      "actions": [{"key": "action.playFrom", "role": "primary", "does": "Plays again from the place the film stopped at."}, {"key": "action.backToTitle", "role": "secondary", "does": "Returns to the title’s page."}],
+      "behavior": ["No lower-quality choice: converting is the costly part, so a lower quality would not relieve it.", "The address is the signed-in server’s; when it isn’t known, “This address” takes its place.", "An episode names its show and place on the line above the heading.", "Without a readable name the heading names the film or episode, and a film’s way back says Back."]
     },
     "machines-busy": {
       "when": "Every machine that converts films is busy.",
