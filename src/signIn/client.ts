@@ -34,6 +34,8 @@ const operations = {
   createProfile: { method: "POST", path: "/api/v1/profiles" },
   selectProfile: { method: "PUT", path: "/api/v1/profiles/selected" },
   renameProfile: { method: "PUT", path: "/api/v1/profiles/{profileId}/name" },
+  getLanguagePreferences: { method: "GET", path: "/api/v1/preferences/languages" },
+  setLanguagePreferences: { method: "PUT", path: "/api/v1/preferences/languages" },
 } as const;
 
 export type Operation = keyof typeof operations;

@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Icon } from "./Icons.tsx";
 import { followAnchor, markEdges, placeMenu, pointAround, showRow, type MenuPoint } from "./menuPlacement.ts";
 
 export interface Choice {
@@ -19,6 +20,19 @@ export interface ChoiceGroup {
   onPick: (id: string) => void;
 }
 
+// A field that heads a long list and narrows it as the viewer types.
+export interface ChoiceFilter {
+  name: string;
+  placeholder: string;
+  // The one row that says nothing matches `text`.
+  none: (text: string) => string;
+}
+
+function matching(choices: readonly Choice[], text: string): Choice[] {
+  const wanted = text.trim().toLocaleLowerCase();
+  return choices.filter((choice) => choice.label.toLocaleLowerCase().includes(wanted));
+}
+
 interface ChoiceMenuProps {
   name: string;
   button: ReactNode;
@@ -30,6 +44,7 @@ interface ChoiceMenuProps {
   buttonName?: string;
   // A title page's choice rows close on Tab, unchanged, as the title menu does.
   closesOnTab?: boolean;
+  filter?: ChoiceFilter;
 }
 
 function MenuChoice({ choice, onChoose }: { choice: Choice; onChoose: (id: string) => void }) {
@@ -57,10 +72,12 @@ function MenuChoice({ choice, onChoose }: { choice: Choice; onChoose: (id: strin
 }
 
 // A button with a small menu: Sort and Jump to a letter use the same opening, focus and placement rules.
-export function ChoiceMenu({ name, button, choices, onPick, groups, className, buttonName, closesOnTab = false }: ChoiceMenuProps) {
+export function ChoiceMenu({ name, button, choices, onPick, groups, className, buttonName, closesOnTab = false, filter }: ChoiceMenuProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
   const [point, setPoint] = useState<MenuPoint>({ x: 0, y: 0, flipY: 0 });
 
   function close() {
@@ -74,6 +91,7 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
       return;
     }
     setPoint(pointAround(trigger.current));
+    setText("");
     setOpen(true);
   }
 
@@ -89,7 +107,8 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
     if (!open) return;
     const items = Array.from(menu.current?.querySelectorAll<HTMLElement>("[role='menuitemradio']:not([aria-disabled='true'])") ?? []);
     const first = items.find((item) => item.getAttribute("aria-checked") === "true") ?? items[0];
-    first?.focus({ preventScroll: true });
+    // With a filter the field is first and takes focus; the row in use is still brought into view.
+    (field.current ?? first)?.focus({ preventScroll: true });
     if (menu.current) showRow(menu.current, first ?? null, true);
     function guard(event: Event) {
       const target = event.target;
@@ -109,6 +128,31 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
     // A row that can't be chosen is still reached, so it can be read.
     const items = Array.from(menu.current?.querySelectorAll<HTMLElement>("[role='menuitemradio']") ?? []);
     const index = items.indexOf(document.activeElement as HTMLElement);
+    // Keys typed in the filter field belong to it, except the way down to the rows and Escape.
+    if (document.activeElement === field.current) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        items[0]?.focus({ preventScroll: true });
+      } else if (event.key === "Escape" && text !== "") {
+        // Escape clears what was typed first; a second one closes the menu.
+        event.preventDefault();
+        setText("");
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+      } else if (event.key === "Tab" && closesOnTab) {
+        close();
+      } else if (event.key === "ArrowUp" || event.key === "Tab") {
+        event.preventDefault();
+      }
+      return;
+    }
+    // From the first row, up goes back to the field.
+    if (event.key === "ArrowUp" && index === 0 && field.current) {
+      event.preventDefault();
+      field.current.focus({ preventScroll: true });
+      return;
+    }
     const focusAt = (position: number) => {
       event.preventDefault();
       const item = items[(position + items.length) % items.length];
@@ -135,8 +179,37 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
     trigger.current?.focus({ preventScroll: true });
   }
 
-  const pinned = (choices ?? []).filter((choice) => choice.pinned);
-  const scrolling = (choices ?? []).filter((choice) => !choice.pinned);
+  const shown = filter ? matching(choices ?? [], text) : choices ?? [];
+  const pinned = shown.filter((choice) => choice.pinned);
+  const scrolling = shown.filter((choice) => !choice.pinned);
+
+  const lists = groups ? (
+    groups.map((group) => (
+      <div className="menu__group" role="group" aria-label={group.name} key={group.name}>
+        <p className="menu__group-name">{group.name}</p>
+        <ul className="menu__list" role="none">
+          {group.choices.map((choice) => (
+            <MenuChoice key={choice.id} choice={choice} onChoose={(id) => pick(id, group.onPick)} />
+          ))}
+        </ul>
+      </div>
+    ))
+  ) : (
+    <>
+      {pinned.length > 0 && (
+        <ul className="menu__list menu__list--pinned" role="none">
+          {pinned.map((choice) => (
+            <MenuChoice key={choice.id} choice={choice} onChoose={(id) => pick(id, onPick)} />
+          ))}
+        </ul>
+      )}
+      <ul className="menu__list" role="none">
+        {scrolling.map((choice) => (
+          <MenuChoice key={choice.id} choice={choice} onChoose={(id) => pick(id, onPick)} />
+        ))}
+      </ul>
+    </>
+  );
 
   return (
     <div className="choice-menu">
@@ -145,7 +218,7 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
         type="button"
         ref={trigger}
         aria-label={buttonName}
-        aria-haspopup="menu"
+        aria-haspopup={filter ? "dialog" : "menu"}
         aria-expanded={open}
         onClick={toggle}
         onKeyDown={(event) => {
@@ -159,40 +232,35 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
       {open && (
         <div
           className="menu"
-          role="menu"
+          role={filter ? "dialog" : "menu"}
           aria-label={name}
           ref={menu}
           popover="manual"
           onKeyDown={onKeyDown}
           onScrollCapture={(event) => markEdges(event.currentTarget)}
         >
-          {groups ? (
-            groups.map((group) => (
-              <div className="menu__group" role="group" aria-label={group.name} key={group.name}>
-                <p className="menu__group-name">{group.name}</p>
-                <ul className="menu__list" role="none">
-                  {group.choices.map((choice) => (
-                    <MenuChoice key={choice.id} choice={choice} onChoose={(id) => pick(id, group.onPick)} />
-                  ))}
-                </ul>
-              </div>
-            ))
-          ) : (
-            <>
-              {pinned.length > 0 && (
-                <ul className="menu__list menu__list--pinned" role="none">
-                  {pinned.map((choice) => (
-                    <MenuChoice key={choice.id} choice={choice} onChoose={(id) => pick(id, onPick)} />
-                  ))}
-                </ul>
-              )}
-              <ul className="menu__list" role="none">
-                {scrolling.map((choice) => (
-                  <MenuChoice key={choice.id} choice={choice} onChoose={(id) => pick(id, onPick)} />
-                ))}
-              </ul>
-            </>
+          {filter && (
+            <div className="menu__filter">
+              <Icon name="search" />
+              <input
+                ref={field}
+                type="text"
+                autoComplete="off"
+                aria-label={filter.name}
+                placeholder={filter.placeholder}
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+              />
+            </div>
           )}
+          {filter ? (
+            <div className="menu__body" role="menu" aria-label={name}>
+              {lists}
+            </div>
+          ) : (
+            lists
+          )}
+          {filter && shown.length === 0 && <p className="menu__empty" role="status">{filter.none(text.trim())}</p>}
         </div>
       )}
     </div>
