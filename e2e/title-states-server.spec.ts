@@ -79,7 +79,7 @@ test("a film opened from its card shows its name, kind and year at once, placeho
 
   release();
   await page.clock.resume();
-  await expect(page.getByRole("button", { name: /^12 Rooms, Play, Ends at / })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / })).toBeVisible();
   await expect(page.getByText("Film · 2004 · 1 h 52 min", { exact: true })).toBeVisible();
   await expect(heading).toBeFocused();
   await expect(page.locator(".placeholder")).toHaveCount(0);
@@ -134,7 +134,7 @@ test("a title whose details don't come keeps its card's name, with Try again whe
   await expect(tryAgain).toBeFocused();
   await expect(page.getByRole("status")).toHaveText("Loading…");
   titles.release();
-  await expect(page.getByRole("button", { name: /^12 Rooms, Play, Ends at / })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "12 Rooms" })).toBeFocused();
 
   // The rest of the page worked all along: the header leads back to Films.

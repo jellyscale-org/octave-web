@@ -201,7 +201,7 @@ test("a reload keeps the subtitle chosen in the player, and Off too; a fresh pla
   await expect(row(page, english)).toHaveAttribute("aria-checked", "true");
   await page.goto(titleRooms);
   const fresh = page.waitForRequest(isPlay);
-  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+  await page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / }).click();
   expect(((await fresh).postDataJSON() as PlayBody).subtitleTrackId).toBeUndefined();
 
   // Nor to another title.

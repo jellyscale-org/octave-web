@@ -210,7 +210,7 @@ test("closing the player while a picked subtitle's WebVTT is held ends its apply
   });
   closed = true;
   await page.goto(titleRooms);
-  await expect(page.getByRole("button", { name: /^12 Rooms, Play, Ends at / })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / })).toBeVisible();
   // The applying Play ends on close while its WebVTT is still held.
   expect(ends).toContain(`/api/v1/playbacks/${applyingId}`);
   expect(plays).toEqual([]);

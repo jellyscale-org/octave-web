@@ -29,7 +29,7 @@ test("a film opens with its heading, then Play, with its description, and offers
   await expect(page.getByRole("heading", { level: 1, name: "Paper Lanterns" })).toBeFocused();
   await page.keyboard.press("Tab");
   // The sample keeps a place in some titles, but the first release plays from the start and shows no place.
-  await expect(page.getByRole("button", { name: /^Paper Lanterns, Play, Ends at / })).toBeFocused();
+  await expect(page.getByRole("button", { name: /^Paper Lanterns, Play, .*ends at / })).toBeFocused();
   // Under 600 px the stage keeps a teaser of it, and the whole comes below.
   await expect(page.getByText(/A lantern maker’s three grown children come home/).first()).toBeVisible();
   for (const name of [/Resume/, "Start over", "Mark as watched", "More"]) {
@@ -54,7 +54,7 @@ test("a film's choices say what will play, and its tracks can be changed there",
 
   // A film with a single track names it without a menu, and with one version has no Version.
   await page.goto(titleAddress("browse-ash-and-amber"));
-  await expect(page.getByRole("button", { name: /^Ash and Amber, Play, Ends at \d/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Ash and Amber, Play, .*ends at \d/ })).toBeVisible();
   await expect(page.getByText("Audio", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Audio/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Version|^More$/ })).toHaveCount(0);

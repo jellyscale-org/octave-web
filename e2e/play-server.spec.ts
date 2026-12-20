@@ -97,7 +97,7 @@ test("a server film plays as it is from its page, reports while playing and paus
   await openSignedIn(page, `${fakeServerAddress}#/title/${quietCoast}`);
 
   const asked = page.waitForRequest(isPlay);
-  await page.getByRole("button", { name: /^The Quiet Coast, Play, Ends at \d/ }).click();
+  await page.getByRole("button", { name: /^The Quiet Coast, Play, .*ends at \d/ }).click();
   const body = (await asked).postDataJSON() as PlayBody;
   expect(body.titleId).toBe(quietCoast);
   expect(body.versionId).toBeUndefined();
@@ -145,7 +145,7 @@ test("the first playing report goes as the picture moves, once the O has opened 
     reports.push({ at: Date.now(), ...(request.postDataJSON() as { paused: boolean; positionMs: number }) });
   });
   await openSignedIn(page, `${fakeServerAddress}#/title/${quietCoast}`);
-  await page.getByRole("button", { name: /^The Quiet Coast, Play, Ends at \d/ }).click();
+  await page.getByRole("button", { name: /^The Quiet Coast, Play, .*ends at \d/ }).click();
   await startPlaying(page);
 
   await expect.poll(() => reports.some((report) => !report.paused)).toBe(true);

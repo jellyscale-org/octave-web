@@ -117,6 +117,10 @@ for (const size of sizes) {
       expect(lines).toBeGreaterThan(2);
       expect(await whole.evaluate((element) => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
 
+      // It starts a plain gap under the choices, with no empty band between.
+      const gap = await whole.evaluate((element) => element.getBoundingClientRect().top - (document.querySelector(".card-choices")?.getBoundingClientRect().bottom ?? Number.NaN));
+      expect(Math.abs(gap - 32)).toBeLessThanOrEqual(4);
+
       const heading = page.getByRole("heading", { name: "Cast & Crew" });
       const details = page.getByRole("region", { name: "Details" });
       const [wholeBox, castBox, detailsBox] = await Promise.all([whole.boundingBox(), heading.boundingBox(), details.boundingBox()]);
