@@ -1,0 +1,147 @@
+/* Who's watching?, the name field of Add a profile and of Settings, and the settings that are the profile's own. */
+
+/* ---------- The name field ---------- */
+
+.profile-form {
+  display: grid;
+  gap: var(--sys-space-s);
+}
+
+.profile-form__body {
+  margin: 0;
+  color: var(--sys-color-text-secondary);
+}
+
+.profile-form__label {
+  margin-block-start: var(--sys-space-s);
+  font-family: var(--sys-type-label-font-family);
+  font-weight: var(--sys-type-label-font-weight);
+}
+
+.profile-field {
+  min-inline-size: 0;
+  min-block-size: var(--sys-size-control);
+  padding-inline: var(--sys-space-m);
+  border: var(--ref-border-hairline) solid var(--comp-field-rule);
+  border-radius: var(--ref-radius-small);
+  background: var(--comp-field-fill);
+  color: var(--sys-color-text-primary);
+  caret-color: var(--sys-color-accent-mark);
+  font-family: var(--sys-type-label-font-family);
+  font-size: var(--sys-type-label-font-size);
+}
+
+/* Focus is a 2 px text-tone edge, never a ring round the words. */
+.profile-field:focus-visible {
+  outline: none;
+  border: var(--ref-border-rule) solid var(--sys-color-text-primary);
+}
+
+/* ---------- Who's watching? ---------- */
+
+.whos {
+  display: grid;
+  justify-items: center;
+  gap: var(--ref-space-32);
+  padding-block: var(--ref-space-32);
+}
+
+/* Asked after a sign-in, it stands alone in the middle of the window. */
+.who-page {
+  display: grid;
+  place-items: center;
+  min-block-size: 100dvh;
+  padding: var(--sys-space-m);
+}
+
+.whos__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sys-space-s);
+  justify-self: stretch;
+  justify-content: center;
+}
+
+.whos__heading {
+  margin: 0;
+  color: var(--sys-color-text-display);
+  font-family: var(--sys-type-heading-font-family);
+  font-size: var(--sys-type-heading-font-size);
+  font-weight: var(--sys-type-heading-font-weight);
+  line-height: var(--sys-type-heading-line-height);
+  letter-spacing: var(--sys-type-heading-letter-spacing);
+  text-align: center;
+}
+
+.whos__heading:focus-visible {
+  outline: none;
+}
+
+.whos__profiles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--ref-space-24);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.whos__profile {
+  display: grid;
+  justify-items: center;
+  gap: var(--sys-space-s);
+  inline-size: 112px;
+  padding: var(--sys-space-xs);
+  border: 0;
+  border-radius: var(--ref-radius-small);
+  background: none;
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-label-font-family);
+  cursor: pointer;
+}
+
+.whos__profile:hover {
+  color: var(--sys-color-text-primary);
+}
+
+.whos__name {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Add a profile is a clear disc with a hairline edge and a plus. */
+.person-disc--add {
+  border: var(--ref-border-hairline) solid var(--sys-color-line-strong);
+  background: none;
+}
+
+/* ---------- The profile's own settings ---------- */
+
+/* A group's head: the profile's disc and name over its own settings, and This browser over the rest. */
+.settings__group {
+  display: flex;
+  align-items: center;
+  gap: var(--sys-space-s);
+  /* A group's head sits close over the section it heads, not a section's distance from it. */
+  margin: 0 0 calc(var(--sys-space-m) - var(--sys-space-2xl));
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-label-font-family);
+}
+
+.settings__name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sys-space-s);
+}
+
+.settings__name .profile-field {
+  flex: 1 1 12rem;
+  max-inline-size: 24rem;
+}
+
+@media (forced-colors: active) {
+  .profile-field:focus-visible {
+    border-color: Highlight;
+  }
+}

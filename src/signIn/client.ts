@@ -30,6 +30,10 @@ const operations = {
   endPlayback: { method: "DELETE", path: "/api/v1/playbacks/{playbackId}" },
   findTvApproval: { method: "GET", path: "/api/v1/tv-approvals/{code}" },
   approveTvSignIn: { method: "POST", path: "/api/v1/tv-approvals/{code}" },
+  listProfiles: { method: "GET", path: "/api/v1/profiles" },
+  createProfile: { method: "POST", path: "/api/v1/profiles" },
+  selectProfile: { method: "PUT", path: "/api/v1/profiles/selected" },
+  renameProfile: { method: "PUT", path: "/api/v1/profiles/{profileId}/name" },
 } as const;
 
 export type Operation = keyof typeof operations;
@@ -55,6 +59,8 @@ export interface CallOptions {
   deviceId?: string;
   // A TV's code, as it is: it is escaped here.
   code?: string;
+  // The id of the profile renamed, as it is: it is escaped here.
+  profileId?: string;
   // Lets the request finish after the page is left.
   keepalive?: boolean;
   // Gives up on the request when the caller no longer wants its answer.
@@ -98,7 +104,8 @@ function operationPath(path: string, options: CallOptions): string | null {
   const withTitle = fill(path, "titleId", options.titleId);
   const withPlayback = withTitle === null ? null : fill(withTitle, "playbackId", options.playbackId);
   const withCode = withPlayback === null ? null : fill(withPlayback, "code", options.code);
-  return withCode === null ? null : fill(withCode, "deviceId", options.deviceId);
+  const withDevice = withCode === null ? null : fill(withCode, "deviceId", options.deviceId);
+  return withDevice === null ? null : fill(withDevice, "profileId", options.profileId);
 }
 
 async function readBody(response: Response): Promise<unknown> {

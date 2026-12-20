@@ -15,6 +15,7 @@ import type { Preferences } from "../data/preferences.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { useCurrentPerson } from "../data/people.ts";
 import { leaveSideways } from "../player/sideways.ts";
+import { checkElsewhere } from "../signIn/profiles.ts";
 import { AccountButton, useAccountMenu } from "./AccountMenu.tsx";
 import { askAheadEvents } from "./askAheadEvents.ts";
 import { focusControl } from "./browseLayout.ts";
@@ -99,13 +100,14 @@ export function Shell({ children, mainRef }: ShellProps) {
   const homeCurrent = useMatch({ path: "/", end: true }) !== null;
   const onPerson = useMatch("/account") !== null;
   const onSettings = useMatch("/settings") !== null;
+  const onProfiles = useMatch("/profiles") !== null;
   const tabBar = useTabBar();
   // Search is no tab and no link of its own: where it is open, no tab is the current page.
   let currentTab: Tab | null = null;
   if (homeCurrent) currentTab = "home";
   if (onFilms || filmsCurrent) currentTab = "films";
   if (onShows || showsCurrent) currentTab = "shows";
-  if (onPerson || onSettings) currentTab = "account";
+  if (onPerson || onSettings || onProfiles) currentTab = "account";
 
   // "/" puts the viewer in the search field from anywhere; below 600 px, where the field is on the search page only,
   // it opens that page.
@@ -134,8 +136,16 @@ export function Shell({ children, mainRef }: ShellProps) {
 
   // Off the player, a phone undoes the full screen and the landscape lock that Play asked for. The route decides, not
   // the player's own unmounting, which also happens between one episode and the next.
+  // A playback keeps its profile: leaving it is when this tab asks whether another switched the browser meanwhile.
+  const wasOnPlayer = useRef(onPlayer);
   useEffect(() => {
-    if (!onPlayer) leaveSideways();
+    if (onPlayer) {
+      wasOnPlayer.current = true;
+      return;
+    }
+    leaveSideways();
+    if (wasOnPlayer.current) void checkElsewhere();
+    wasOnPlayer.current = false;
   }, [onPlayer]);
 
   function closeShortcuts() {

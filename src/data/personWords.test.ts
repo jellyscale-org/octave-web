@@ -17,3 +17,11 @@ test("a named person keeps their name and initial", () => {
   assert.equal(personWords(robin).initial, "R");
   assert.equal(tabName(robin), "Robin");
 });
+
+test("a profile with no name is spoken of by the account's own name when the server gives one", () => {
+  const unnamed = { id: "unnamed", name: "" };
+  assert.equal(personWords(unnamed, "Maya André").name, "Maya André");
+  assert.equal(personWords(unnamed, "Maya André").initial, null);
+  assert.equal(tabName(unnamed, "Maya André"), "Maya André");
+  assert.equal(tabName({ id: "sam", name: "Sam" }, "Maya André"), "Sam");
+});

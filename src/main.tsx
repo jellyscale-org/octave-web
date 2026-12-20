@@ -27,6 +27,7 @@ import "./menu.css";
 import "./settings.css";
 import "./who.css";
 import "./person.css";
+import "./profiles.css";
 import "./signin.css";
 import "./approve.css";
 // Last: under 600 px it turns the top bar into the tab bar, over the rules above.

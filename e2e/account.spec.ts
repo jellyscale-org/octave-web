@@ -10,7 +10,7 @@ async function seriousFindings(page: import("@playwright/test").Page) {
   return results.violations.filter(({ impact }) => impact === "serious" || impact === "critical");
 }
 
-test("the account menu shows the server address, Settings, Use another server and Sign out, and no name", async ({ page }) => {
+test("the account menu shows who is watching and where, Settings, Use another address and Sign out", async ({ page }) => {
   await page.goto(appAddress);
   await screenReady(page, "Home");
   const host = new URL(page.url()).host;
@@ -20,13 +20,15 @@ test("the account menu shows the server address, Settings, Use another server an
 
   const menu = page.getByRole("menu", { name: "Account", exact: true });
   await expect(menu).toBeVisible();
-  await expect(menu.getByText(`Signed in to ${host}`)).toBeVisible();
+  // The sample build's one person, with no profiles from a server: no row switches or adds one.
+  await expect(menu.getByText("Robin", { exact: true })).toBeVisible();
+  await expect(menu.getByText(host, { exact: true })).toBeVisible();
   const items = menu.getByRole("menuitem");
   await expect(items).toHaveCount(3);
   await expect(items.nth(0)).toHaveAccessibleName("Settings");
-  await expect(items.nth(1)).toHaveAccessibleName("Use another server");
+  await expect(items.nth(1)).toHaveAccessibleName("Use another address");
   await expect(items.nth(2)).toHaveAccessibleName("Sign out");
-  await expect(menu.getByText(/Robin|Sam|Approve a device|Watch with others|Switch profile/)).toHaveCount(0);
+  await expect(menu.getByText(/server|Approve a device|Watch with others|Switch profile|Add a profile/)).toHaveCount(0);
   await expect(items.nth(0)).toBeFocused();
 
   await page.keyboard.press("ArrowDown");
@@ -64,7 +66,7 @@ test("at 650 wide the account popup is a menu: every item is reached by keyboard
   await expect(page.getByRole("dialog", { name: "Account", exact: true })).toHaveCount(0);
   expect(await seriousFindings(page)).toEqual([]);
   await page.keyboard.press("ArrowDown");
-  await expect(menu.getByRole("menuitem", { name: "Use another server" })).toBeFocused();
+  await expect(menu.getByRole("menuitem", { name: "Use another address" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(menu.getByRole("menuitem", { name: "Sign out" })).toBeFocused();
   await page.keyboard.press("Escape");

@@ -8,6 +8,7 @@ import { callServer, leaveForSignIn, onSignInEnded, type Answer } from "./client
 import { stillHoldsSignIn } from "./heldSignIn.ts";
 import { signOutOutcome, type SignOutOutcome } from "./signOutOutcome.ts";
 import { deviceName } from "./deviceName.ts";
+import { adoptProfiles, forgetProfiles, noteNewSignIn, readProfiles, watchForSwitchElsewhere } from "./profiles.ts";
 import { returnAddress } from "./returnAddress.ts";
 import {
   beginPending,
@@ -21,6 +22,7 @@ import {
   leaveNotice,
   otherTabSigningIn,
   readKey,
+  readSignIn,
   subscribeSignIn,
   takeNotice,
   type Notice,
@@ -61,6 +63,8 @@ export interface SessionState {
   readonly otherTab: boolean;
   // Signed out to use another server: the sign-in screen asks for an address instead.
   readonly addressStep: boolean;
+  // The signed-in account's own name, when the server gives one.
+  readonly accountName: string | null;
 }
 
 function noticeOf(notice: Notice | null): SessionNotice | null {
@@ -75,7 +79,7 @@ function problemOf(answer: Answer): SessionNotice {
 }
 
 function startingState(): SessionState {
-  const quiet = { otherTab: false, addressStep: false };
+  const quiet = { otherTab: false, addressStep: false, accountName: null };
   if (useSample) return { status: "sample", notice: null, ...quiet };
   const notice = noticeOf(takeNotice());
   const otherTab = otherTabSigningIn();
@@ -132,6 +136,7 @@ function end(notice: Notice, addressStep = false) {
   clearKeptColors();
   clearKeptAnswers();
   clearTabPlaces();
+  forgetProfiles();
   if (held) {
     replaceWholePage(notice, addressStep);
     return;
@@ -143,7 +148,19 @@ function fail(notice: SessionNotice) {
   set({ status: "signed-out", notice, otherTab: otherTabSigningIn() });
 }
 
-type From = "checking" | "unreachable";
+type From = "checking" | "unreachable" | "finishing";
+
+// Who is signed in, and as which of the account's profiles: nothing shows until both are known.
+interface Answers {
+  me: Answer;
+  profiles: Answer | null;
+}
+
+async function askWho(signal?: AbortSignal): Promise<Answers> {
+  const me = await callServer("me", { signal, ownEnd: true });
+  if (me.kind !== "ok") return { me, profiles: null };
+  return { me, profiles: await callServer("listProfiles", { signal, ownEnd: true }) };
+}
 
 // Asks the server whether the key this browser holds still works. A repeat ask, from the screen that can't reach it,
 // leaves that screen up while it waits. One ask is out at a time: a newer one gives up on an older one, whose answer,
@@ -154,37 +171,47 @@ async function verify(from: From = "checking") {
   asking = ask;
   heldAnswer = null;
   retryLater();
-  const answer = await callServer("me", { signal: ask.signal, ownEnd: true });
+  const answers = await askWho(ask.signal);
   if (asking !== ask) return;
   asking = null;
   // The Sign out confirmation holds the screen as it is; the answer waits until it closes.
   if (retriesHeld) {
-    heldAnswer = { answer, from };
+    heldAnswer = { answers, from };
     return;
   }
-  settle(answer, from);
+  settle(answers, from);
 }
 
-function settle(answer: Answer, from: From) {
+function accountNameOf(body: unknown): string | null | undefined {
+  try {
+    return decodeMe(body).accountName ?? null;
+  } catch {
+    return undefined;
+  }
+}
+
+function settle(answers: Answers, from: From) {
   if (state.status !== from) {
     retryLater();
     return;
   }
+  const answer = answers.me.kind === "ok" && answers.profiles !== null ? answers.profiles : answers.me;
   if (answer.kind === "refused" && answer.refusal.reason === "not-signed-in") {
     end("ended");
     return;
   }
-  if (answer.kind !== "ok") {
+  if (answer.kind !== "ok" || answers.me.kind !== "ok") {
     set({ status: "unreachable", notice: problemOf(answer) });
     return;
   }
-  try {
-    decodeMe(answer.body);
-  } catch {
+  const accountName = accountNameOf(answers.me.body);
+  const listed = readProfiles(answer.body);
+  if (accountName === undefined || listed === null) {
     set({ status: "unreachable", notice: { kind: "foreign" } });
     return;
   }
-  set({ status: "signed-in", notice: null, otherTab: false });
+  adoptProfiles(listed);
+  set({ status: "signed-in", notice: null, otherTab: false, accountName });
 }
 
 // While the server doesn't answer, Octave asks again by itself every 15 seconds, keeping the error's words up, so a
@@ -194,7 +221,7 @@ const retryDelay = 15_000;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let asking: AbortController | null = null;
 let retriesHeld = false;
-let heldAnswer: { answer: Answer; from: From } | null = null;
+let heldAnswer: { answers: Answers; from: From } | null = null;
 
 function retryLater() {
   if (retryTimer !== null) clearTimeout(retryTimer);
@@ -215,7 +242,7 @@ export function holdRetries(held: boolean): void {
   const answered = held ? null : heldAnswer;
   heldAnswer = null;
   if (answered) {
-    settle(answered.answer, answered.from);
+    settle(answered.answers, answered.from);
     return;
   }
   retryLater();
@@ -249,7 +276,8 @@ async function finish(code: string, pending: PendingSignIn) {
   clearKeptColors();
   clearKeptAnswers();
   clearTabPlaces();
-  set({ status: "signed-in", notice: null, otherTab: false });
+  noteNewSignIn();
+  settle(await askWho(), "finishing");
 }
 
 type Offer = { kind: "problem"; notice: SessionNotice } | { kind: "offered"; proveFor: boolean };
@@ -337,6 +365,7 @@ export async function signInAfresh(tvCode: string): Promise<void> {
   clearKeptColors();
   clearKeptAnswers();
   clearTabPlaces();
+  forgetProfiles();
   if (await leave(tvCode, false)) return;
   end("signed-out");
 }
@@ -413,7 +442,13 @@ function otherTabChanged() {
 
 if (!useSample) {
   onSignInEnded(() => end("ended"));
+  watchForSwitchElsewhere();
   subscribeSignIn(otherTabChanged);
   if (arrival.kind === "code") void finish(arrival.code, arrival.pending);
   else if (state.status === "checking") void verify();
+}
+
+// When this browser signed in, for the account's line; nothing else of the kept sign-in leaves this module.
+export function signedInAt(): number | null {
+  return readSignIn()?.signedInAt ?? null;
 }
