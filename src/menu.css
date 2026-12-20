@@ -124,6 +124,20 @@
   color: var(--sys-color-text-on-focus);
 }
 
+/* A choice that can't be chosen: its name in the secondary tone, as its note is. */
+.menu__item--choice[aria-disabled="true"],
+.menu__item--choice[aria-disabled="true"]:hover {
+  background: transparent;
+  color: var(--sys-color-text-secondary);
+  cursor: default;
+}
+
+/* Its note sits under the name, at the name's edge, in the regular weight. */
+.menu__item--choice[aria-disabled="true"] .menu__detail {
+  padding: 0;
+  font-weight: var(--ref-font-weight-regular);
+}
+
 /* Keyboard focus takes the rose ring alone: no fill, and the row's words stay as they were. */
 .menu__item:focus-visible {
   background: transparent;

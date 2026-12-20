@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Track, Version } from "../contract/models.ts";
-import { words } from "../words.ts";
 import { subtitleChoice } from "./subtitleChoices.ts";
 
 function subtitle(id: string, language: string, marks: Partial<Track> = {}): Track {
@@ -46,7 +45,7 @@ test("a subtitle of pictures can't be shown here, and one from a file beside the
   const choice = subtitleChoice(sidecar, { picks: true }, async () => "playing", () => undefined);
   assert.deepEqual(choice?.rows.map(({ id, note, disabled }) => ({ id, note, disabled })), [
     { id: "english", note: undefined, disabled: undefined },
-    { id: "beside", note: words["tracks.subtitlesNotAvailableYet"](), disabled: true },
-    { id: "pictures", note: words["tracks.cannotShowSubtitles"](), disabled: true },
+    { id: "beside", note: "Not available yet", disabled: true },
+    { id: "pictures", note: "Not supported", disabled: true },
   ]);
 });

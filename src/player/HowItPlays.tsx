@@ -55,15 +55,16 @@ function Stacked({ rows }: { rows: readonly HowRow[] }) {
 }
 
 // The film beside this device. Its facts are read only and take no focus; the panel itself holds the keyboard.
-export function HowItPlays({ how, sound, subtitles, version, onClose }: {
+export function HowItPlays({ how, sound, subtitles, pictureSubtitles, version, onClose }: {
   how: How | undefined;
   sound: Track | undefined;
   subtitles: string | undefined;
+  pictureSubtitles: readonly string[];
   version: string | undefined;
   onClose: () => void;
 }) {
   const sheet = useSheet();
-  const view = howItPlays({ how, sound, subtitles, version });
+  const view = howItPlays({ how, sound, subtitles, pictureSubtitles, version });
   return (
     <Popover name="info" label={words["heading.howItPlays"]()} onClose={onClose}>
       <div className="player-how">

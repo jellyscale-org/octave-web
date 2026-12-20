@@ -50,6 +50,8 @@ export interface PlayerProps {
   playingSound?: Track;
   // Which version plays, when the server chose another, for How it plays.
   version?: string;
+  // How it plays says why for each subtitle of pictures this browser can't show.
+  pictureSubtitles?: readonly string[];
   // The title's subtitles, where the server takes a pick of one.
   subtitles?: SubtitleChoice;
   // The viewer chose Off in the title page's Subtitles pill: the film starts with subtitles off, whatever the stream
@@ -152,7 +154,7 @@ function stepOf(opening: OpeningPhase): "waiting" | Opening["name"] | undefined 
   return opening.name;
 }
 
-export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, version, subtitles, subtitlesOff, refusedSubtitle, next, id, onVideo, takeError, onRetry, failureNames }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, version, pictureSubtitles, subtitles, subtitlesOff, refusedSubtitle, next, id, onVideo, takeError, onRetry, failureNames }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -421,6 +423,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
             refusedSubtitle={refusedSubtitle}
             how={source.how}
             version={version}
+            pictureSubtitles={pictureSubtitles}
             menu={menu}
             onMenu={setMenu}
             onSubtitles={chooseSubtitles}
