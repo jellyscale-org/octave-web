@@ -951,9 +951,12 @@ interface FakePlayback {
   // prove one is honored and can tell one stream's rendition from the next one's.
   subtitleLanguage: string | undefined;
   // The subtitle picked on Play, whose cues the stream's playback-scoped link serves outside the stream, as the
-  // supported server sends them; `fake-vtt` steers that link's answer.
+  // supported server sends them; `fake-vtt` steers that link's answer: `failed` and `expired` refuse it, `dropped`
+  // cuts the connection and `stalled` never answers.
   pickedSubtitleId: string | undefined;
   vttOutcome: string | undefined;
+  // `fake-subtitle-links=unselected`: every text subtitle carries the WebVTT link, though none is selected.
+  linksOnUnselected: boolean;
 }
 
 const playbacks = new Map<string, FakePlayback>();
@@ -1056,11 +1059,12 @@ function hintedSubtitle(version: Shaped, hint: unknown): Shaped | undefined {
 
 // A picked subtitle the player cannot be shown from inside the file rides outside it at its WebVTT link, as with
 // a stream; every other subtitle is one the player cannot show from the file.
-function trackDeliveries(version: Shaped, kind: "audio" | "subtitle", picked?: Shaped, subtitleLink?: string) {
+function trackDeliveries(version: Shaped, kind: "audio" | "subtitle", picked?: Shaped, subtitleLink?: string, linkEveryText = false) {
   const tracks = (list(version.tracks) as Shaped[]).filter((track) => track.kind === kind);
   return tracks.map((track, index) => {
     if (kind === "audio" && (track.default || index === 0)) return { trackId: track.id, delivery: "in-file", fileOrder: index, reason: null };
     if (kind === "subtitle" && picked && track === picked && subtitleLink) return { trackId: track.id, delivery: "webvtt", fileOrder: null, reason: null, link: subtitleLink };
+    if (kind === "subtitle" && linkEveryText && track.text === true && subtitleLink) return { trackId: track.id, delivery: "webvtt", fileOrder: null, reason: null, link: subtitleLink };
     const reason = kind === "audio" ? "player-plays-default-audio-only" : "player-cannot-show";
     return { trackId: track.id, delivery: "unavailable", fileOrder: index, reason };
   });
@@ -1132,6 +1136,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     subtitleLanguage: subtitleLanguage(cookies(request).get("fake-subs")),
     pickedSubtitleId: pickedSubtitle ? String(pickedSubtitle.id) : undefined,
     vttOutcome: cookies(request).get("fake-vtt"),
+    linksOnUnselected: cookies(request).get("fake-subtitle-links") === "unselected",
   };
   const secret = random();
   playbacks.set(playback.id, playback);
@@ -1168,7 +1173,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     mimeType: file === "late" ? "video/webm" : "video/mp4",
     how: { as: "as-it-is", picture, sound: { sent: "as-it-is" }, container: { sent: "as-it-is" }, why: [] },
     audio: trackDeliveries(version, "audio"),
-    subtitles: trackDeliveries(version, "subtitle", pickedSubtitle, `/api/stream/v1/playbacks/${secret}/subtitles/selected.vtt`),
+    subtitles: trackDeliveries(version, "subtitle", pickedSubtitle, `/api/stream/v1/playbacks/${secret}/subtitles/selected.vtt`, playback.linksOnUnselected),
   });
 }
 
@@ -1302,9 +1307,11 @@ const pickedCues = [
 
 function sendPickedSubtitle(response: ServerResponse, secret: string) {
   const playback = playbackLinks.get(secret);
-  if (!playback || playback.ended || playback.pickedSubtitleId === undefined) return refuse(response, "playback-ended");
+  if (!playback || playback.ended || (playback.pickedSubtitleId === undefined && !playback.linksOnUnselected)) return refuse(response, "playback-ended");
   if (playback.vttOutcome === "expired") return refuse(response, "playback-ended");
   if (playback.vttOutcome === "failed") return refuse(response, "failed");
+  if (playback.vttOutcome === "dropped") return void response.destroy();
+  if (playback.vttOutcome === "stalled") return;
   response.writeHead(200, { ...mediaHeaders, "Content-Type": "text/vtt; charset=utf-8" });
   response.end(pickedCues);
 }
