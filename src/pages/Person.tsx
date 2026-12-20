@@ -20,7 +20,7 @@ export function Person() {
   const person = useCurrentPerson();
   const { accountName } = useSession();
   const { list } = useProfiles();
-  const line = useAccountLine();
+  const line = useAccountLine(person);
   const name = person ? personWords(person, accountName).name : words["who.thisAccount"]();
   const others = list.filter((profile) => profile.id !== person?.id).map((profile) => personWords(profile, accountName).name);
   const opener = useRef<HTMLButtonElement | null>(null);

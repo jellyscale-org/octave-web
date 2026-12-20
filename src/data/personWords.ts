@@ -5,7 +5,7 @@ import type { Profile } from "./people.ts";
 // as "this account", and invents nobody.
 export interface PersonWords {
   name: string;
-  // The initial shown on a tile or the account button; none for an unnamed account.
+  // The initial of the name shown, on a disc or the account button; none when neither profile nor account is named.
   initial: string | null;
 }
 
@@ -15,9 +15,9 @@ function nameOf(person: Profile | null): string | null {
 }
 
 export function personWords(person: Profile, accountName: string | null = null): PersonWords {
-  const plain = nameOf(person);
-  if (plain === null) return { name: accountName ?? words["who.thisAccount"](), initial: null };
-  return { name: plain, initial: Array.from(plain)[0] ?? "" };
+  const shown = nameOf(person) ?? accountName;
+  if (shown === null) return { name: words["who.thisAccount"](), initial: null };
+  return { name: shown, initial: Array.from(shown)[0] ?? "" };
 }
 
 // The person's tab under 600 px is named for them, or for the account; with neither named it is the Account tab.

@@ -46,9 +46,11 @@ export function MainLink({ to, name, current, tabBar, icon, currentIcon, focusKe
   );
 }
 
-// A profile's round disc, in its own hue: its initial, or the account icon for a profile with no name.
+// A profile's round disc, in its own hue: the initial of the name it is shown by, or the account icon when neither it nor
+// the account has a name.
 export function PersonDisc({ person, className = "" }: { person: Profile | null; className?: string }) {
-  const initial = person ? personWords(person).initial : null;
+  const { accountName } = useSession();
+  const initial = person ? personWords(person, accountName).initial : null;
   const hue = person ? ({ "--profile-hue": profileHue(person.id) } as CSSProperties) : undefined;
   return (
     <span className={person ? `person-disc person-disc--hued ${className}` : `person-disc ${className}`} style={hue} aria-hidden="true">
