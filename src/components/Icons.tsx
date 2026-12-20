@@ -1,4 +1,4 @@
-export type IconName = "add" | "article" | "back" | "caret-left" | "caret-right" | "search" | "account" | "more" | "play" | "check" | "down" | "alert" | "hidden" | "start-over" | "mark-not-watched" | "subtitles-and-audio" | "sort" | "filter" | "close" | "chosen" | "home" | "home-fill" | "film" | "film-fill" | "show" | "show-fill" | "search-fill";
+export type IconName = "add" | "article" | "back" | "caret-left" | "caret-right" | "search" | "account" | "more" | "play" | "check" | "down" | "alert" | "start-over" | "mark-not-watched" | "subtitles-and-audio" | "sort" | "filter" | "close" | "chosen" | "home" | "home-fill" | "film" | "film-fill" | "show" | "show-fill" | "search-fill";
 
 // The alert icon is drawn in the page, never fetched: an error screen may show it first after the connection is gone.
 // Its path is design/brand/icons/alert.svg's.

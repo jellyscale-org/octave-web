@@ -4,9 +4,7 @@ import { ViewerProvider } from "./data/viewer.tsx";
 import { returnedTo } from "./components/goBack.ts";
 import { Shell } from "./components/Shell.tsx";
 import { SignInGate } from "./components/SignIn.tsx";
-import { WhoGate } from "./components/WhoGate.tsx";
 import { approvalRoute } from "./signIn/arrival.ts";
-import { WhosWatching } from "./components/WhosWatching.tsx";
 import { ApproveTv } from "./pages/ApproveTv.tsx";
 import { Home } from "./pages/Home.tsx";
 import { Browse } from "./pages/Browse.tsx";
@@ -48,16 +46,12 @@ function Screens() {
   );
 }
 
-// Approving a TV shows nothing of anyone's library, so it needs no choice of who's watching.
+// Approving a TV shows nothing of anyone's library: it has its own page, outside the screens.
 function Gates() {
   const approving = useMatch(approvalRoute) !== null;
   return (
     <SignInGate>
-      {approving ? <ApproveTv /> : (
-        <WhoGate question={<WhosWatching />}>
-          <Screens />
-        </WhoGate>
-      )}
+      {approving ? <ApproveTv /> : <Screens />}
     </SignInGate>
   );
 }

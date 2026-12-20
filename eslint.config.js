@@ -15,7 +15,6 @@ import {
   pageKeyStorageRules,
   preferenceStorageRules,
   serverClientRules,
-  tabMessageRules,
   tabPlaceStorageRules,
 } from "./eslint.boundary.js";
 
@@ -53,5 +52,4 @@ export default defineConfig(
   { files: ["src/signIn/client.ts"], rules: serverClientRules },
   { files: ["src/player/mediaFetch.ts"], rules: mediaClientRules },
   { files: ["src/player/linkGuard.ts"], rules: linkGuardRules },
-  { files: ["src/data/otherTabs.ts"], rules: tabMessageRules },
 );

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { screenReady } from "./ready.ts";
-import { appAddress, goesStraightToRobin } from "./servers.ts";
+import { appAddress, emptyBrowser } from "./servers.ts";
 
 const widths = [320, 360, 375, 412, 430];
 
@@ -50,7 +50,7 @@ for (const width of widths) {
         deviceScaleFactor: scale,
         hasTouch: true,
         isMobile: browserName === "chromium",
-        storageState: goesStraightToRobin,
+        storageState: emptyBrowser,
       });
       const page = await context.newPage();
       await page.goto(appAddress);
@@ -62,7 +62,7 @@ for (const width of widths) {
 }
 
 test("on a phone, a Recently added title keeps a 48 px touch target", async ({ browser, browserName }) => {
-  const context = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 3, hasTouch: true, isMobile: browserName === "chromium", storageState: goesStraightToRobin });
+  const context = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 3, hasTouch: true, isMobile: browserName === "chromium", storageState: emptyBrowser });
   const page = await context.newPage();
   await page.goto(appAddress);
   await screenReady(page, "Home");

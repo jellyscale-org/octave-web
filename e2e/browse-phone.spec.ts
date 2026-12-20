@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { screenReady } from "./ready.ts";
-import { appAddress, goesStraightToRobin } from "./servers.ts";
+import { appAddress, emptyBrowser } from "./servers.ts";
 
 const widths = [320, 360, 390];
 const longTitle = "The Extraordinarily Long Road Home from the Lighthouse at the Very End of Winter";
@@ -82,7 +82,7 @@ for (const width of widths) {
       isMobile: browserName === "chromium",
       locale: "en-GB",
       timezoneId: "UTC",
-      storageState: goesStraightToRobin,
+      storageState: emptyBrowser,
     });
     const page = await context.newPage();
     await page.clock.setFixedTime(new Date("2026-12-01T21:10:00Z"));
@@ -105,7 +105,7 @@ for (const width of [320, 390]) {
       hasTouch: true,
       locale: "en-GB",
       timezoneId: "UTC",
-      storageState: goesStraightToRobin,
+      storageState: emptyBrowser,
     });
     const page = await context.newPage();
     await page.goto(`${appAddress}#/shows`);

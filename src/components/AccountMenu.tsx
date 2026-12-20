@@ -1,35 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
-import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
 import { breakpoints } from "../breakpoints.generated.ts";
 import type { Profile } from "../data/people.ts";
-import { historyOf, useWho } from "../data/who.ts";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
 import { useLeaving } from "./Leaving.tsx";
 import { pointAround, type MenuPoint } from "./menuPlacement.ts";
 import { ProfileMenu, type ProfileMenuItem } from "./ProfileMenu.tsx";
-
-// What a change can hold still: each of the page's sections in view under the top bar, in order, then the page.
-function anchors(): HTMLElement[] {
-  const content = document.getElementById("content");
-  if (!content) return [];
-  const barFoot = document.querySelector(".header")?.getBoundingClientRect().bottom ?? 0;
-  const inView = Array.from(content.querySelectorAll("section")).filter((section) => section.getBoundingClientRect().bottom > barFoot);
-  return [...inView, content];
-}
-
-// Hiding or showing history keeps the viewer's place: the first section in view that is still there afterward, else
-// the page, stays where it stood, as the line under the header or rows above it, such as Home's lead, come or go.
-export function keepInPlace(change: () => void) {
-  const before = anchors().map((element) => ({ element, top: element.getBoundingClientRect().top }));
-  flushSync(change);
-  const kept = before.find(({ element }) => element.isConnected);
-  if (!kept) return;
-  const shift = kept.element.getBoundingClientRect().top - kept.top;
-  if (shift === 0) return;
-  window.scrollBy({ top: shift, behavior: "instant" });
-}
 
 interface Actions {
   settings: () => void;
@@ -66,7 +43,6 @@ interface AccountMenuState {
 
 export interface AccountMenu {
   person: Profile;
-  hidden: boolean;
   open: boolean;
   narrow: boolean;
   button: RefObject<HTMLButtonElement | null>;
@@ -76,13 +52,11 @@ export interface AccountMenu {
 
 // Nobody is signed in until sign-in is built, except in a sample build: then there is no account menu.
 export function useAccountMenu(person: Profile | null): AccountMenu | null {
-  const who = useWho();
   const navigate = useNavigate();
   const narrow = useNarrow();
   const button = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const [menu, setMenu] = useState<AccountMenuState | null>(null);
-  const hidden = historyOf(who) === null;
 
   // Back to what opened the menu, or to the account button when the line it was opened from has gone, or to the page
   // where no account button is drawn (under 600 px).
@@ -150,17 +124,15 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
     </>
   );
 
-  return { person, hidden, open: menu !== null, narrow, button, openFrom, layer };
+  return { person, open: menu !== null, narrow, button, openFrom, layer };
 }
 
-// The account icon, never an initial and never a name: the button is only ever Account. While history is hidden,
-// it carries a mark and says so, so the mode shows in two places.
+// The account icon, never an initial and never a name: the button is only ever Account.
 export function AccountButton({ account }: { account: AccountMenu }) {
-  const { hidden } = account;
-  const label = hidden ? words["who.accountWithOthersThisAccount"]() : words["nav.account"]();
+  const label = words["nav.account"]();
   return (
     <button
-      className={hidden ? "header__account account account--hidden" : "header__account account"}
+      className="header__account account"
       type="button"
       ref={account.button}
       aria-label={label}
@@ -175,41 +147,6 @@ export function AccountButton({ account }: { account: AccountMenu }) {
       }}
     >
       <Icon name="account" />
-      {hidden && <span className="account__mark" aria-hidden="true"><Icon name="hidden" /></span>}
     </button>
-  );
-}
-
-// In view while watching with others, read before the page. It opens the account menu where there is one, at 600 px and
-// wider; under 600 px it is only words, and the person's tab is the way to their page.
-export function WithOthersLine({ account, canOpen }: { account: AccountMenu; canOpen: boolean }) {
-  const line = words["who.withOthersLineThisAccount"]();
-  return (
-    // Present while empty, so screen readers announce the line when it appears.
-    <div className="with-others" aria-live="polite">
-      {account.hidden && canOpen && (
-        <button
-          className="with-others__line"
-          type="button"
-          aria-haspopup="menu"
-          aria-expanded={account.open}
-          onClick={(event) => account.openFrom(event.currentTarget)}
-          onKeyDown={(event) => {
-            if (event.key !== "ArrowDown") return;
-            event.preventDefault();
-            account.openFrom(event.currentTarget);
-          }}
-        >
-          <Icon name="hidden" />
-          <span>{line}</span>
-        </button>
-      )}
-      {account.hidden && !canOpen && (
-        <p className="with-others__line">
-          <Icon name="hidden" />
-          <span>{line}</span>
-        </p>
-      )}
-    </div>
   );
 }

@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { useWho } from "../data/who.ts";
 import { signOut, signOutForAnotherServer, useSession } from "../signIn/session.ts";
 import type { SignOutProblem } from "../signIn/signOutOutcome.ts";
 import { SignOutConfirm } from "./SignOutConfirm.tsx";
@@ -13,7 +12,6 @@ export interface Leaving {
 // Sign out, and Use another address, wherever they are offered: the account menu, or under 600 px the person's page.
 // Focus goes back by returnFocus when either closes without leaving.
 export function useLeaving(returnFocus: () => void): Leaving {
-  const who = useWho();
   const sample = useSession().status === "sample";
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const [failedChangeServer, setFailedChangeServer] = useState<SignOutProblem | null>(null);
@@ -33,7 +31,6 @@ export function useLeaving(returnFocus: () => void): Leaving {
     <>
       {confirmingSignOut && (
         <SignOutConfirm
-          shared={!who.straight}
           attempt={sample ? () => Promise.resolve({ kind: "signed-out" as const }) : signOut}
           onClose={() => {
             setConfirmingSignOut(false);
@@ -43,7 +40,6 @@ export function useLeaving(returnFocus: () => void): Leaving {
       )}
       {failedChangeServer && (
         <SignOutConfirm
-          shared={!who.straight}
           attempt={signOutForAnotherServer}
           initialProblem={failedChangeServer}
           onClose={() => {

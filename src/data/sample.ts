@@ -349,21 +349,8 @@ function crowdFilms(size: number): DisplayTitle[] {
   }));
 }
 
-// Invented people signed in on this browser: one by default, as the web holds one sign-in;
-// `?people=3` before the # signs in up to three, as several sign-ins will. Only the first has a history.
-const inventedPeople = [
-  { id: "robin", name: "Robin" },
-  { id: "sam", name: "Sam" },
-  { id: "nour", name: "نور" },
-];
-
+// The invented person whose history the sample shows.
 export const sampleHistoryOwner = "robin";
-
-export function samplePeople(): readonly { id: string; name: string }[] {
-  const requested = Number(new URLSearchParams(window.location.search).get("people") ?? 1);
-  const size = Math.max(1, Math.min(inventedPeople.length, Math.floor(requested) || 1));
-  return inventedPeople.slice(0, size);
-}
 
 // This pretend server declares what it can do. A real server must say so too before these actions show.
 export const sampleCapabilities = {

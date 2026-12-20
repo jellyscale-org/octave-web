@@ -130,9 +130,6 @@ export const serverClientRules = rulesWithout({ allowedGlobals: ["fetch"] });
 // The player's media client: the one place media and subtitles are fetched (same origin, no redirect, no credential).
 export const mediaClientRules = rulesWithout({ allowedGlobals: ["fetch"] });
 
-// The other-tabs module: tells Octave's other tabs to hide history or ask who's watching, and nothing else.
-export const tabMessageRules = rulesWithout({ allowedGlobals: ["BroadcastChannel"] });
-
 // Only the sign-in's own modules may reach the page key.
 const pageKeyImporters = ["src/signIn/client.ts", "src/signIn/arrival.ts", "src/signIn/session.ts", "src/signIn/tvApproval.ts", "src/signIn/devices.ts"];
 export const pageKeyImportRules = {

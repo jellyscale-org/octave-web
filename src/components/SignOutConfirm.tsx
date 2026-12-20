@@ -6,8 +6,6 @@ import { Icon } from "./Icons.tsx";
 type Phase = { kind: "confirm" } | { kind: "waiting" } | { kind: "failed"; problem: SignOutProblem };
 
 interface SignOutConfirmProps {
-  // On a browser that asks who's watching, anyone may be pressing: it says what stays and what signing in again needs.
-  shared: boolean;
   attempt: (signal: AbortSignal) => Promise<SignOutOutcome>;
   onClose: () => void;
   // Shown open at a failed attempt, for a sign-out tried without a confirmation.
@@ -30,7 +28,7 @@ export function signOutProblemSentence(problem: SignOutProblem): string {
 // Signing out always asks first, with Cancel first and focused. While the request is out the dialog stays with
 // Signing out… focused and Cancel able to stop it; on failure it keeps its heading, says one approved sentence and
 // offers Try again over Cancel. Only a 204 or a 401 moves on, and the session does that.
-export function SignOutConfirm({ shared, attempt, onClose, initialProblem }: SignOutConfirmProps) {
+export function SignOutConfirm({ attempt, onClose, initialProblem }: SignOutConfirmProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const confirmButton = useRef<HTMLButtonElement>(null);
@@ -79,7 +77,7 @@ export function SignOutConfirm({ shared, attempt, onClose, initialProblem }: Sig
 
   const waiting = phase.kind === "waiting";
   const problem = phase.kind === "failed" ? signOutProblemSentence(phase.problem) : null;
-  const describedBy = problem !== null || shared ? "sign-out-body" : undefined;
+  const describedBy = problem !== null ? "sign-out-body" : undefined;
 
   return (
     <dialog
@@ -99,11 +97,6 @@ export function SignOutConfirm({ shared, attempt, onClose, initialProblem }: Sig
             <Icon name="alert" />
             <span>{problem}</span>
           </p>
-        </div>
-      )}
-      {problem === null && shared && (
-        <div className="confirm__body" id="sign-out-body">
-          <p>{words["who.signOutBodyThisAccount"]()}</p>
         </div>
       )}
       {phase.kind === "failed" ? (

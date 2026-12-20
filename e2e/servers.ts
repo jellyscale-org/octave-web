@@ -25,18 +25,5 @@ export const probeAddress = local(2);
 // The release build served by a local fake of jellyscale's web sign-in (e2e/fake/server.ts).
 export const fakeServerAddress = local(4);
 
-// Most specs test pages, not the question: they run as a browser that goes straight to its one sample person.
-// Specs about Who's watching? start from an empty browser, which is shared.
-function goingStraight(address: string) {
-  return {
-    origin: new URL(address).origin,
-    localStorage: [{ name: "octave.web.preferences", value: JSON.stringify({ goStraight: "robin", withOthers: false }) }],
-  };
-}
-
-export const goesStraightToRobin = {
-  cookies: [],
-  origins: [goingStraight(appAddress), goingStraight(prefixedAddress)],
-};
-
+// Every spec starts from a browser that holds nothing of Octave's.
 export const emptyBrowser = { cookies: [], origins: [] };

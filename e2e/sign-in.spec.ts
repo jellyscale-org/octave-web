@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { screenReady } from "./ready.ts";
+import { initialScreenReady, screenReady } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress, releaseAddress } from "./servers.ts";
 import {
   chooseOutcome,
@@ -14,12 +14,10 @@ import {
   storedSignIn,
 } from "./signIn.ts";
 import { watchPolicy } from "./violations.ts";
-import { question } from "./who.ts";
 
 test.use({ storageState: emptyBrowser });
 
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const deviceQuestion = (page: Page) => page.getByRole("heading", { level: 1, name: "Is this your own device?" });
 const randomText = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
 
 async function seriousFindings(page: Page) {
@@ -41,11 +39,12 @@ function keptColors(page: Page) {
   return page.evaluate((name) => localStorage.getItem(name) ?? "", colorsKey);
 }
 
-async function signInFrom(page: Page, address: string) {
+// Signs in from the address given and lands on its page, with no single press acted on there.
+async function signInFrom(page: Page, address: string, heading: string) {
   await page.goto(address);
   await expect(signInButton(page)).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(deviceQuestion(page)).toBeFocused();
+  await initialScreenReady(page, heading);
 }
 
 test("a release build without a server shows only sign-in, at any address, and says so when Sign in is pressed", async ({ page }) => {
@@ -92,18 +91,12 @@ test("with nobody signed in, the page offers Sign in alone under this server's a
   expect(trips()).toBe(1);
 });
 
-test("signing in sends the page key only to the server's own operations, then asks whose device it is and opens the page asked for", async ({ page }) => {
+test("signing in sends the page key only to the server's own operations, then opens the page asked for", async ({ page }) => {
   const violations = await watchPolicy(page);
   const sent = recordRequests(page);
-  await signInFrom(page, `${fakeServerAddress}#/films`);
+  await signInFrom(page, `${fakeServerAddress}#/films`, "Films");
   await expect(page).toHaveURL(`${fakeServerAddress}#/films`);
   expect(await seriousFindings(page)).toEqual([]);
-
-  // The first Tab reaches Only I use it; no single press answered.
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Only I use it" })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await screenReady(page, "Films");
 
   const stored = JSON.parse(await storedSignIn(page) ?? "null");
   expect(stored.key).toMatch(/^[A-Za-z0-9_-]{43}$/);
@@ -125,33 +118,16 @@ test("signing in sends the page key only to the server's own operations, then as
 
 test("signing in to another server keeps none of the colors kept from before", async ({ page }) => {
   await keepEarlierColor(page, "https://another.example");
-  await signInFrom(page, `${fakeServerAddress}#/films`);
+  await signInFrom(page, `${fakeServerAddress}#/films`, "Films");
   expect(await keptColors(page)).not.toContain("/posters/earlier.jpg");
 });
 
-test("Others use it too leads through Who's watching? to the page asked for", async ({ page }) => {
-  await signInFrom(page, `${fakeServerAddress}#/shows`);
-  await page.getByRole("button", { name: "Others use it too" }).click();
-  await expect(question(page)).toBeFocused();
-  // The server gives no account name, so nobody is invented: the one sign-in is "This account".
-  await page.getByRole("list", { name: "Who’s watching?" }).getByRole("button", { name: "This account", exact: true }).click();
-  await screenReady(page, "Shows");
-  await expect(page.getByRole("button", { name: "Account", exact: true })).toBeVisible();
-  await expect(page.getByText("Viewer")).toHaveCount(0);
-});
-
-test("Escape is Decide later, and a reload before answering is shared", async ({ page }) => {
-  await signInFrom(page, fakeServerAddress);
+test("after signing out, Sign in is read with what happened, and signs in again", async ({ page }) => {
+  await signInFrom(page, fakeServerAddress, "Home");
   await page.reload();
-  await expect(question(page)).toBeVisible();
-  await expect(deviceQuestion(page)).toHaveCount(0);
+  await screenReady(page, "Home");
 
-  await signInFromSignedIn(page);
-});
-
-// Signs out through the account menu, then signs in again and answers with Escape.
-async function signInFromSignedIn(page: Page) {
-  await page.getByRole("button", { name: "Options for this account" }).click();
+  await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByRole("heading", { name: "You’re signed out" })).toBeVisible();
@@ -161,10 +137,8 @@ async function signInFromSignedIn(page: Page) {
     `${new URL(fakeServerAddress).host} You’re signed out The sign-in page may still remember you. Nobody is signed in here. You’ll sign in on your server’s sign-in page, then come back to your films and shows.`,
   );
   await page.keyboard.press("Enter");
-  await expect(deviceQuestion(page)).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(question(page)).toBeFocused();
-}
+  await initialScreenReady(page, "Home");
+});
 
 test("a foreign state, a code replayed and a reason injected are never acted on", async ({ page }) => {
   const sent = recordRequests(page);
@@ -181,11 +155,11 @@ test("a foreign state, a code replayed and a reason injected are never acted on"
     if (response.status() === 302 && location?.includes("code=")) returned = new URL(location, fakeServerAddress).href;
   });
   await page.keyboard.press("Enter");
-  await expect(deviceQuestion(page)).toBeVisible();
+  await screenReady(page, "Home");
   expect(returned).toContain("#state=");
   await page.goto(`${fakeServerAddress}fake/blank`);
   await page.goto(returned);
-  await expect(question(page)).toBeVisible();
+  await screenReady(page, "Home");
   expect(finishes(sent)).toHaveLength(1);
   await expect(page).not.toHaveURL(/code=/);
 
@@ -239,12 +213,11 @@ test("Back from the sign-in page finds Sign in ready, and another tab offers to 
   await expect(signInButton(page)).toBeFocused();
   await expect(signInButton(page)).not.toHaveAttribute("aria-disabled", "true");
 
-  // Finishing in the first tab signs in the other, which never asks whose device it is.
+  // Finishing in the first tab signs in the other too.
   await page.keyboard.press("Enter");
   await page.getByRole("link", { name: "Continue" }).click();
-  await expect(deviceQuestion(page)).toBeVisible();
-  await expect(question(other)).toBeVisible();
-  await expect(deviceQuestion(other)).toHaveCount(0);
+  await screenReady(page, "Films");
+  await screenReady(other, "Home");
 });
 
 test("a stolen page key alone signs nobody in, and is dropped", async ({ page, request }) => {
@@ -330,7 +303,6 @@ test("signing out ends the sign-in, clears this browser and every open tab, and 
   expect(await page.evaluate(() => "beforeSignOut" in window)).toBe(false);
   expect(await page.evaluate(() => (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).type)).toBe("reload");
   expect(await storedSignIn(page)).toBeNull();
-  expect(await page.evaluate(() => localStorage.getItem("octave.web.preferences"))).not.toContain("\"goStraight\":\"web\"");
   expect(await keptColors(page)).toBe("");
   expect((await context.cookies(fakeServerAddress)).some((cookie) => cookie.name === "jellyscale")).toBe(false);
   await expect(signInButton(other)).toBeVisible();
@@ -370,9 +342,7 @@ test("the sign-in page works with the keyboard alone at a phone's width", async 
   await expect(signInButton(page)).toBeFocused();
   expect(await signInButton(page).evaluate((button) => button.matches(":focus-visible"))).toBe(true);
   await page.keyboard.press("Enter");
-  await expect(deviceQuestion(page)).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Only I use it" })).toBeInViewport();
+  await initialScreenReady(page, "Home");
 });
 
 test("a foreign state returning while this tab's own sign-in is under way is ignored, and the own one still finishes", async ({ page, context }) => {
@@ -392,7 +362,7 @@ test("a foreign state returning while this tab's own sign-in is under way is ign
 
   await page.goto(ownPage);
   await provider.click();
-  await expect(deviceQuestion(page)).toBeFocused();
+  await screenReady(page, "Films");
   expect(finishes(sent)).toHaveLength(1);
 });
 
@@ -436,6 +406,6 @@ test("a query the server's return rule refuses is left out of the return address
   await page.goto(`${fakeServerAddress}?note=a|b#/films`);
   await expect(signInButton(page)).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(deviceQuestion(page)).toBeFocused();
+  await initialScreenReady(page, "Films");
   await expect(page).toHaveURL(`${fakeServerAddress}#/films`);
 });

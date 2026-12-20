@@ -2,7 +2,6 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { screenReady } from "./ready.ts";
 import { appAddress, emptyBrowser } from "./servers.ts";
-import { choose, putTabAway, question } from "./who.ts";
 
 const phone = { width: 390, height: 844 };
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -55,7 +54,7 @@ test("an open account menu closes when the window narrows under 600 px, and focu
   await expect(personTab(page, "Robin")).toBeVisible();
 });
 
-test("the person's page holds Switch profile, Settings, Use another address and Sign out, and Settings' Back returns to it", async ({ page }) => {
+test("the person's page holds Settings, Use another address and Sign out, and Settings' Back returns to it", async ({ page }) => {
   await page.setViewportSize(phone);
   await page.goto(appAddress);
   await screenReady(page, "Home");
@@ -64,7 +63,6 @@ test("the person's page holds Switch profile, Settings, Use another address and 
   await screenReady(page, "Robin");
   await expect(personTab(page, "Robin")).toHaveAttribute("aria-current", "page");
   const content = page.locator("#content");
-  await expect(content.getByRole("button", { name: "Switch profile", exact: true })).toBeVisible();
   await expect(content.getByRole("button", { name: "Use another address", exact: true })).toBeVisible();
   await expect(content.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
   await expect(content).not.toContainText(/server/i);
@@ -92,7 +90,6 @@ test("every control on the person's page is reached and used with the keyboard a
   const content = page.locator("#content");
   const inOrder = [
     tabs(page).getByRole("link", { name: "Robin" }),
-    content.getByRole("button", { name: "Switch profile", exact: true }),
     content.getByRole("link", { name: "Settings", exact: true }),
     content.getByRole("button", { name: "Use another address", exact: true }),
     content.getByRole("button", { name: "Sign out", exact: true }),
@@ -109,8 +106,8 @@ test("every control on the person's page is reached and used with the keyboard a
   await screenReady(page, "Robin");
   // The keyboard carries on from the control it left by.
   await expect(content.getByRole("link", { name: "Settings", exact: true })).toBeFocused();
-  await page.keyboard.press("Shift+Tab");
-  await expect(content.getByRole("button", { name: "Switch profile", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(content.getByRole("button", { name: "Use another address", exact: true })).toBeFocused();
 });
 
 test("Settings opened from a shared link goes Back to the person's page in its place", async ({ page }) => {
@@ -136,76 +133,17 @@ test("Sign out on the person's page asks first, and Cancel returns focus to it",
   await expect(signOut).toBeFocused();
 });
 
-test.describe("on a browser three people share", () => {
-  test.use({ storageState: emptyBrowser });
-
-  test("Switch profile names the others and opens Who's watching?, where another person is chosen", async ({ page }) => {
-    await page.setViewportSize(phone);
-    await page.goto(`${appAddress}?people=3`);
-    await choose(page, "Robin");
-    await screenReady(page, "Home");
-    await personTab(page, "Robin").click();
-    await screenReady(page, "Robin");
-
-    const switchProfile = page.locator("#content").getByRole("button", { name: "Switch profile", exact: true });
-    await expect(switchProfile).toHaveAccessibleDescription("Sam, نور");
-    await switchProfile.click();
-    await expect(question(page)).toBeVisible();
-    await choose(page, "Sam");
-    await screenReady(page, "Home");
-    await expect(tabs(page).getByRole("link")).toHaveText(["Home", "Films", "Shows", /Sam$/]);
-  });
-
-  test("after the question comes back over Settings, its Back goes where it says: to the person's page", async ({ page }) => {
-    await page.setViewportSize(phone);
-    await page.goto(`${appAddress}?people=3`);
-    await choose(page, "Robin");
-    await screenReady(page, "Home");
-    await personTab(page, "Robin").click();
-    await screenReady(page, "Robin");
-    await page.locator("#content").getByRole("link", { name: "Settings", exact: true }).click();
-    await screenReady(page, "Settings");
-
-    await putTabAway(page);
-    await choose(page, "Robin");
-    await screenReady(page, "Settings");
-    await page.getByRole("link", { name: "Back to Robin", exact: true }).click();
-    await screenReady(page, "Robin");
-    expect(new URL(page.url()).hash).toBe("#/account");
-  });
-});
-
-test("on a browser that goes straight, Switch profile still opens Who's watching?, and choosing the same person returns to their page", async ({ page }) => {
-  await page.setViewportSize(phone);
-  await page.goto(`${appAddress}#/account`);
-  await screenReady(page, "Robin");
-  const switchProfile = page.locator("#content").getByRole("button", { name: "Switch profile", exact: true });
-  // One person: no others to name.
-  await expect(switchProfile).toHaveAccessibleDescription("");
-  await switchProfile.click();
-  await choose(page, "Robin");
-  await screenReady(page, "Robin");
-
-  // It still goes straight on the next load.
-  await page.goto(appAddress);
-  await page.reload();
-  await screenReady(page, "Home");
-});
-
-test("on a browser that goes straight, choosing the same person after Switch profile keeps the pages behind for Back", async ({ page }) => {
-  await page.setViewportSize(phone);
+test("without hover, the person's tab is at least 48 px", async ({ browser, browserName }) => {
+  // Only Chromium emulates a phone's touch screen with no hover.
+  test.skip(browserName !== "chromium", "Firefox has no mobile emulation");
+  const context = await browser.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true, storageState: emptyBrowser });
+  const page = await context.newPage();
   await page.goto(appAddress);
   await screenReady(page, "Home");
-  await tabs(page).getByRole("link", { name: "Films", exact: true }).click();
-  await screenReady(page, "Films");
-  await personTab(page, "Robin").click();
-  await screenReady(page, "Robin");
-  await page.locator("#content").getByRole("button", { name: "Switch profile", exact: true }).click();
-  await choose(page, "Robin");
-  await screenReady(page, "Robin");
-
-  await page.goBack();
-  await screenReady(page, "Films");
+  const box = await personTab(page, "Robin").boundingBox();
+  expect(Math.round(box?.width ?? 0)).toBeGreaterThanOrEqual(48);
+  expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(48);
+  await context.close();
 });
 
 test("Search's round back button returns to the person's tab the viewer came from, to the Search button", async ({ page }) => {

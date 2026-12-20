@@ -4,7 +4,6 @@ import { useNavigate } from "react-router";
 import type { Track } from "../contract/models.ts";
 import { useGoBack } from "../components/goBack.ts";
 import { useViewer } from "../data/viewer.tsx";
-import { beforeAsk, forgetPlayerStart, notePlayerTime } from "../data/who.ts";
 import { opened, pressed, startedByItself, startsByItself, tookNextEpisode } from "./autoPlay.ts";
 import type { AudioChoice } from "./audioChoices.ts";
 import { PlayerControls, type PlayerMenu } from "./Controls.tsx";
@@ -14,6 +13,7 @@ import { CantPlay } from "./CantPlay.tsx";
 import { Countdown } from "./Countdown.tsx";
 import type { PlayerSource, Tracks } from "./engine.ts";
 import { filmTime } from "./filmClock.ts";
+import { forgetPlayerStart, onPageLeft } from "./playerStart.ts";
 import { actionFor, type PlayerAction } from "./keys.ts";
 import type { MediaSessionState } from "./mediaSession.ts";
 import type { NextUp } from "./nextEpisode.ts";
@@ -217,7 +217,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   });
   const step = engine.failed ? undefined : stepOf(opening);
   const starting = step !== undefined;
-  // A start that waits paused, where Who's watching? left it, keeps its Play and waits as long as the viewer does; only
+  // A start that waits paused, where a page left behind it stopped, keeps its Play and waits as long as the viewer does; only
   // a start waiting to play gives up on a first frame that never comes.
   const pausedStart = source.start?.paused === true;
   const buffering = useWatchdog(engine.failed ? null : video, engine.stall, opening === "waiting" && !pausedStart, engine.fetching);
@@ -296,16 +296,16 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
 
   useEffect(() => setCanSay(true), []);
 
-  // The question is coming back: pause first, as any pause does, and keep the place for this person.
+  // The page is being left: pause first, as any pause does, and keep the place for the page drawn again.
   useEffect(() => {
     if (!video) return;
-    const stopAsking = beforeAsk(() => {
+    const stopListening = onPageLeft(() => {
       video.pause();
-      notePlayerTime(filmTime(video));
+      return filmTime(video);
     });
     video.addEventListener("play", forgetPlayerStart);
     return () => {
-      stopAsking();
+      stopListening();
       video.removeEventListener("play", forgetPlayerStart);
     };
   }, [video]);

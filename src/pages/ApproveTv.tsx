@@ -113,7 +113,7 @@ export function ApproveTv() {
   const navigate = useNavigate();
 
   async function leave(code: string) {
-    const left = await leaveToApprove(code, signedIn, session.askDevice);
+    const left = await leaveToApprove(code, signedIn);
     if (left === "held") setView({ kind: "busy", code });
     if (left === "failed") setView(fallbackFor(code, null));
   }

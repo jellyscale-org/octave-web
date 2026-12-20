@@ -2,7 +2,6 @@ import { expect, type APIRequestContext, type BrowserContext, type Page, type Re
 import { fakeServerAddress } from "./servers.ts";
 
 export const signInKey = "octave.web.sign-in";
-export const preferencesKey = "octave.web.preferences";
 const day = 24 * 60 * 60_000;
 
 export function signInButton(page: Page) {
@@ -35,7 +34,7 @@ interface Seed {
 }
 
 // A browser that signed in earlier: the server's session cookie, and the page key with its times.
-export async function seedSignIn(page: Page, request: APIRequestContext, options: { cookie?: boolean; signedInDaysAgo?: number; usedDaysAgo?: number; goStraight?: boolean } = {}): Promise<Seed> {
+export async function seedSignIn(page: Page, request: APIRequestContext, options: { cookie?: boolean; signedInDaysAgo?: number; usedDaysAgo?: number } = {}): Promise<Seed> {
   const seed: Seed = await (await request.post(`${fakeServerAddress}fake/session`)).json();
   if (options.cookie !== false) {
     await page.context().addCookies([{ name: "jellyscale", value: seed.session, url: fakeServerAddress, httpOnly: true, sameSite: "Strict" }]);
@@ -46,12 +45,8 @@ export async function seedSignIn(page: Page, request: APIRequestContext, options
     signedInAt: now - (options.signedInDaysAgo ?? 0) * day,
     lastAcceptedAt: now - (options.usedDaysAgo ?? 0) * day,
   };
-  const preferences = options.goStraight === false ? null : { goStraight: "web", withOthers: false };
   await page.goto(`${fakeServerAddress}fake/blank`);
-  await page.evaluate(([signInName, signIn, preferencesName, chosen]) => {
-    localStorage.setItem(signInName, signIn);
-    if (chosen) localStorage.setItem(preferencesName, chosen);
-  }, [signInKey, JSON.stringify(stored), preferencesKey, preferences && JSON.stringify(preferences)] as const);
+  await page.evaluate(([signInName, signIn]) => localStorage.setItem(signInName, signIn), [signInKey, JSON.stringify(stored)] as const);
   return seed;
 }
 

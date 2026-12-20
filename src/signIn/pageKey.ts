@@ -337,8 +337,6 @@ export function forgetTvOutcome(): void {
 export interface PendingProof {
   state: string;
   code: string;
-  // "Is this your own device?" waits until the approval's outcome.
-  askDevice: boolean;
   startedAt: number;
   // The sign-in the trip was started under (its time of signing in, which names no one): the proof is its alone.
   signedInAt: number;
@@ -347,21 +345,21 @@ export interface PendingProof {
 function readProof(): PendingProof | null {
   const proof = parse(readSession(proofName));
   if (!proof) return null;
-  const { state, code, askDevice } = proof;
+  const { state, code } = proof;
   const startedAt = time(proof["startedAt"]);
   const signedInAt = time(proof["signedInAt"]);
   if (typeof state !== "string" || !statePattern.test(state) || typeof code !== "string" || !tvCodePattern.test(code)) return null;
-  if (typeof askDevice !== "boolean" || startedAt === null || signedInAt === null || Date.now() - startedAt > pendingLife) return null;
-  return { state, code, askDevice, startedAt, signedInAt };
+  if (startedAt === null || signedInAt === null || Date.now() - startedAt > pendingLife) return null;
+  return { state, code, startedAt, signedInAt };
 }
 
 // The proof is bound to the page key this browser is signed in with, so its challenge comes from that key.
 // Null when nothing is signed in here or the browser won't store the trip.
-export async function beginProof(code: string, askDevice: boolean): Promise<{ state: string; challenge: string } | null> {
+export async function beginProof(code: string): Promise<{ state: string; challenge: string } | null> {
   const signIn = readSignIn();
   if (signIn === null || !tvCodePattern.test(code)) return null;
   const key = signIn.key;
-  const proof: PendingProof = { state: randomText(), code, askDevice, startedAt: Date.now(), signedInAt: signIn.signedInAt };
+  const proof: PendingProof = { state: randomText(), code, startedAt: Date.now(), signedInAt: signIn.signedInAt };
   if (!writeSession(proofName, proof)) return null;
   return { state: proof.state, challenge: await challengeOf(key) };
 }

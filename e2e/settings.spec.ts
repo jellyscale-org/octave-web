@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { screenReady } from "./ready.ts";
 import { appAddress } from "./servers.ts";
-import { choose } from "./who.ts";
 
 const settings = `${appAddress}#/settings`;
 const storageKey = "octave.web.preferences";
@@ -146,9 +145,6 @@ test("invalid and hostile stored values are ignored and unknown fields are never
     await page.evaluate(({ key, stored }) => localStorage.setItem(key, stored), { key: storageKey, stored: value });
     await page.goto(settings);
     await page.reload();
-    // Nothing readable says this browser goes straight, so it asks first.
-    await choose(page, "Robin");
-    await page.goto(settings);
     await expect(page.getByRole("switch", { name: "Single-key shortcuts" })).toBeChecked();
     await expect(page.getByRole("radio", { name: "10 seconds" })).toBeChecked();
     await page.goto(`${appAddress}#/films`);
@@ -169,8 +165,6 @@ test("invalid and hostile stored values are ignored and unknown fields are never
     showsFilters: [],
     filmsFinishBy: null,
     showsFinishBy: null,
-    goStraight: null,
-    withOthers: true,
   });
   expect(errors).toEqual([]);
   await expect(page.locator("img[src='x']")).toHaveCount(0);
@@ -185,9 +179,6 @@ test("blocked storage rolls settings back and explains the failure", async ({ pa
       get() { throw new DOMException("Storage is blocked", "SecurityError"); },
     });
   });
-  await page.goto(settings);
-  // A browser that can't keep the answer is shared: it asks.
-  await choose(page, "Robin");
   await page.goto(settings);
   const singleKeys = page.getByRole("switch", { name: "Single-key shortcuts" });
   await singleKeys.click();

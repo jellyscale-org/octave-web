@@ -1,12 +1,12 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { screenReady } from "./ready.ts";
-import { appAddress, goesStraightToRobin } from "./servers.ts";
+import { appAddress, emptyBrowser } from "./servers.ts";
 
 const film = `${appAddress}#/title/the-long-quiet`;
 const show = `${appAddress}#/title/saltmarsh-radio`;
 
 function phone(browser: Browser, browserName: string, width: number): Promise<BrowserContext> {
-  return browser.newContext({ viewport: { width, height: 780 }, deviceScaleFactor: 3, hasTouch: true, isMobile: browserName === "chromium", storageState: goesStraightToRobin });
+  return browser.newContext({ viewport: { width, height: 780 }, deviceScaleFactor: 3, hasTouch: true, isMobile: browserName === "chromium", storageState: emptyBrowser });
 }
 
 // What a viewer would see go wrong: the page scrolling sideways, a part reaching outside the window or its episode card, or words cut off.
@@ -80,7 +80,7 @@ test("on a phone, Play and every choice are 44 px touch targets, reached in orde
 
 for (const size of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) {
   test(`on a ${size.width} by ${size.height} phone, Play is on the first screen under the longest description`, async ({ browser, browserName }) => {
-    const context = await browser.newContext({ viewport: size, hasTouch: true, isMobile: browserName === "chromium", storageState: goesStraightToRobin });
+    const context = await browser.newContext({ viewport: size, hasTouch: true, isMobile: browserName === "chromium", storageState: emptyBrowser });
     const page = await context.newPage();
     await page.goto(`${appAddress}#/title/paper-lanterns`);
     await screenReady(page);

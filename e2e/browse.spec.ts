@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { initialScreenReady, screenReady } from "./ready.ts";
-import { appAddress, goesStraightToRobin } from "./servers.ts";
+import { appAddress, emptyBrowser } from "./servers.ts";
 
 const films = `${appAddress}#/films`;
 const shows = `${appAddress}#/shows`;
@@ -184,7 +184,7 @@ test("a filter named in the address or kept on this device leaves the whole list
   await page.goto(`${films}?filter=not-watched&filter=in-progress&finish=23:30`);
   await expect(page.getByText(/^40 films$/)).toBeVisible();
 
-  await page.evaluate(() => localStorage.setItem("octave.web.preferences", JSON.stringify({ goStraight: "robin", withOthers: false, filmsFilters: ["not-watched", "in-progress"], filmsFinishBy: Date.now() + 3_600_000 })));
+  await page.evaluate(() => localStorage.setItem("octave.web.preferences", JSON.stringify({ filmsFilters: ["not-watched", "in-progress"], filmsFinishBy: Date.now() + 3_600_000 })));
   await page.goto(films);
   await page.reload();
   await expect(page.getByText(/^40 films$/)).toBeVisible();
@@ -406,7 +406,7 @@ test("on a touch screen just past the narrow layout, every letter is reachable w
     viewport: { width: 701, height: 800 },
     hasTouch: true,
     isMobile: browserName === "chromium",
-    storageState: goesStraightToRobin,
+    storageState: emptyBrowser,
   });
   const page = await context.newPage();
   await page.goto(films);
@@ -623,7 +623,7 @@ test("a tap on a narrow window's letter strip in another order switches to title
 test("a finger on a narrow window's letter strip shows the letter large, moves the grid, and cancels when slid off", async ({ browser, browserName }) => {
   // Only Chromium takes touch moves from a test, through its DevTools protocol.
   test.skip(browserName !== "chromium", "touch moves need Chromium");
-  const context = await browser.newContext({ viewport: { width: 390, height: 740 }, hasTouch: true, isMobile: true, storageState: goesStraightToRobin });
+  const context = await browser.newContext({ viewport: { width: 390, height: 740 }, hasTouch: true, isMobile: true, storageState: emptyBrowser });
   const page = await context.newPage();
   await page.goto(films);
   await screenReady(page, "Films");

@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { initialScreenReady, screenReady } from "./ready.ts";
-import { appAddress, emptyBrowser } from "./servers.ts";
-import { question } from "./who.ts";
+import { appAddress } from "./servers.ts";
 
 const phone = { width: 390, height: 844 };
 
@@ -174,29 +173,6 @@ test("on a phone, Films' sort pill sits just above the tab bar and the grid's la
   await expect(lastCard).toBeInViewport();
   const cardBox = await box(lastCard);
   expect(cardBox.y + cardBox.height).toBeLessThanOrEqual((await box(pill)).y);
-});
-
-test.describe("watching with others", () => {
-  test.use({ storageState: emptyBrowser });
-
-  test("on a phone, the line is only words and opens no account sheet", async ({ page }) => {
-    await page.setViewportSize(phone);
-    await page.goto(`${appAddress}?people=3`);
-    await expect(question(page)).toBeFocused();
-    await page.getByRole("button", { name: "Robin", exact: true }).focus();
-    await page.keyboard.press("Shift+F10");
-    await page.keyboard.press("Enter");
-    await screenReady(page, "Home");
-
-    await mainNavigation(page).getByRole("link", { name: "Films" }).click();
-    await screenReady(page, "Films");
-    const line = page.getByText(/^Watching with others\./);
-    await expect(line).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Watching with others\./ })).toHaveCount(0);
-    await line.click();
-    await expect(page.getByRole("dialog", { name: "Account", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("heading", { level: 1, name: "Films" })).toBeVisible();
-  });
 });
 
 test("on a phone a bottom-sheet menu covers the tab bar, and closing it brings the bar back with focus on its button", async ({ page }) => {

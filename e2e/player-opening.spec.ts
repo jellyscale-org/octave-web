@@ -1,8 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
-import { appAddress, emptyBrowser } from "./servers.ts";
-import { choose, putTabAway } from "./who.ts";
+import { appAddress } from "./servers.ts";
 
 // A film starting: its first segment is held, so the player waits on the O until the test lets it go.
 const stream = `${appAddress}#/watch/saltmarsh-radio`;
@@ -356,35 +355,6 @@ test("a start whose first frame never comes says it isn't starting, and a late f
   expect((await watched(page)).playedAt).toEqual([]);
   expect(await video(page).evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
   await expect(alert).toBeVisible();
-});
-
-// Who's watching? came back: the film waits paused where it was, with Play, as long as the viewer does.
-test.describe("a start that waits paused", () => {
-  test.use({ storageState: emptyBrowser });
-
-  test("keeps its Play and never gives up on a first frame that doesn't come", async ({ page }) => {
-    test.setTimeout(60_000);
-    let holding = false;
-    // Routed from the start, so the browser's cache can't answer the second load.
-    await page.route("**/films/file/film.webm", async (route) => {
-      if (!holding) return route.continue();
-    });
-    await page.goto(appAddress);
-    await choose(page, "Robin");
-    await page.getByRole("button", { name: /^Play Glasshouse/ }).click();
-    await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => !element.paused && element.currentTime > 0.5)).toBe(true);
-    await putTabAway(page);
-    holding = true;
-
-    await choose(page, "Robin");
-    await expect(page).toHaveURL(`${appAddress}#/watch/glasshouse`);
-    const play = page.getByRole("button", { name: words["action.play"](), exact: true });
-    await expect(play).toBeVisible();
-    await page.waitForTimeout(17_000);
-    await expect(page.getByRole("alert")).toHaveCount(0);
-    await expect(play).toBeVisible();
-    expect(await video(page).evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
-  });
 });
 
 test("pointer movement, a key or Tab shows the bar while the film starts, with the O still there", async ({ page }) => {

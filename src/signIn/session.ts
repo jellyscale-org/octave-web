@@ -3,7 +3,6 @@ import { decodeIdentity, decodeMe, decodeWebDevice } from "../contract/answers.t
 import { clearKeptAnswers } from "../data/keptAnswers.ts";
 import { clearTabPlaces } from "../data/tabPlaces.ts";
 import { clearKeptColors } from "../data/keptColors.ts";
-import { forgetGoingStraight, loadPreferences, savePreferences } from "../data/preferences.ts";
 import { approvalRoute, arrival } from "./arrival.ts";
 import { callServer, leaveForSignIn, onSignInEnded, type Answer } from "./client.ts";
 import { stillHoldsSignIn } from "./heldSignIn.ts";
@@ -60,8 +59,6 @@ export interface SessionState {
   readonly notice: SessionNotice | null;
   // Another tab of this browser is signing in.
   readonly otherTab: boolean;
-  // "Is this your own device?", only in the page load right after a sign-in completes.
-  readonly askDevice: boolean;
   // Signed out to use another server: the sign-in screen asks for an address instead.
   readonly addressStep: boolean;
 }
@@ -78,7 +75,7 @@ function problemOf(answer: Answer): SessionNotice {
 }
 
 function startingState(): SessionState {
-  const quiet = { otherTab: false, askDevice: false, addressStep: false };
+  const quiet = { otherTab: false, addressStep: false };
   if (useSample) return { status: "sample", notice: null, ...quiet };
   const notice = noticeOf(takeNotice());
   const otherTab = otherTabSigningIn();
@@ -126,13 +123,12 @@ function replaceWholePage(notice: Notice, addressStep = false) {
   window.location.reload();
 }
 
-// The key, both times and the device's answer go; nothing else of the person is stored. A TV's code waiting when
+// The key and both times go; nothing else of the person is stored. A TV's code waiting when
 // the sign-in ran out stays, so signing in again comes back to it; how an approval ended always goes.
 function end(notice: Notice, addressStep = false) {
   forgetSignIn();
   if (notice === "signed-out") forgetTvCode();
   else forgetTvOutcome();
-  forgetGoingStraight();
   clearKeptColors();
   clearKeptAnswers();
   clearTabPlaces();
@@ -140,16 +136,11 @@ function end(notice: Notice, addressStep = false) {
     replaceWholePage(notice, addressStep);
     return;
   }
-  set({ status: "signed-out", notice: noticeOf(notice), askDevice: false, addressStep, otherTab: otherTabSigningIn() });
+  set({ status: "signed-out", notice: noticeOf(notice), addressStep, otherTab: otherTabSigningIn() });
 }
 
 function fail(notice: SessionNotice) {
   set({ status: "signed-out", notice, otherTab: otherTabSigningIn() });
-}
-
-// Whether the browser keeps the answer to "Is this your own device?"; if not, it isn't asked.
-function canKeepAnswer(): boolean {
-  return savePreferences(loadPreferences());
 }
 
 type From = "checking" | "unreachable";
@@ -193,7 +184,7 @@ function settle(answer: Answer, from: From) {
     set({ status: "unreachable", notice: { kind: "foreign" } });
     return;
   }
-  set({ status: "signed-in", notice: null, otherTab: false, askDevice: state.askDevice || askedAfterApproval() });
+  set({ status: "signed-in", notice: null, otherTab: false });
 }
 
 // While the server doesn't answer, Octave asks again by itself every 15 seconds, keeping the error's words up, so a
@@ -230,16 +221,6 @@ export function holdRetries(held: boolean): void {
   retryLater();
 }
 
-// A sign-in started to approve a TV asks whose device this is after the approval's outcome, which comes back
-// from proving who the person is in a new page load. Only the page load's first check asks.
-let askAfterApproval = arrival.kind === "proof" || arrival.kind === "proof-refused" ? arrival.trip.askDevice : false;
-
-function askedAfterApproval(): boolean {
-  const asked = askAfterApproval && canKeepAnswer();
-  askAfterApproval = false;
-  return asked;
-}
-
 function signedInAtOf(body: unknown): number | null {
   try {
     const time = Date.parse(decodeWebDevice(body).device.signedInAt);
@@ -264,11 +245,10 @@ async function finish(code: string, pending: PendingSignIn) {
     fail(signedInAt === null ? { kind: "foreign" } : { kind: "storage-blocked" });
     return;
   }
-  // A new sign-in, perhaps to another server, never inherits an earlier person's answer or what they browsed.
-  forgetGoingStraight();
+  // A new sign-in, perhaps to another server, never inherits what an earlier person browsed.
   clearKeptColors();
   clearKeptAnswers();
-  set({ status: "signed-in", notice: null, otherTab: false, askDevice: canKeepAnswer() });
+  set({ status: "signed-in", notice: null, otherTab: false });
 }
 
 type Offer = { kind: "problem"; notice: SessionNotice } | { kind: "offered"; proveFor: boolean };
@@ -353,7 +333,6 @@ export async function signInAfresh(tvCode: string): Promise<void> {
   set({ status: "leaving", notice: null });
   await callServer("signOut");
   forgetSignIn();
-  forgetGoingStraight();
   clearKeptColors();
   clearKeptAnswers();
   clearTabPlaces();
@@ -381,10 +360,6 @@ export async function signOut(signal?: AbortSignal): Promise<SignOutOutcome> {
 export async function signOutForAnotherServer(signal?: AbortSignal): Promise<SignOutOutcome> {
   if (state.status !== "signed-in") return { kind: "failed", problem: "failed" };
   return attemptSignOut(true, { signal });
-}
-
-export function answerDeviceQuestion(): void {
-  set({ askDevice: false });
 }
 
 // The error and its focus stay while the viewer's ask is out.

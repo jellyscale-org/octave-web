@@ -14,7 +14,6 @@ const approveQuestion = (page: Page) => page.getByRole("heading", { level: 1, na
 const approveButton = (page: Page) => page.getByRole("button", { name: "Approve", exact: true });
 const declineButton = (page: Page) => page.getByRole("button", { name: "Decline", exact: true });
 const codeField = (page: Page) => page.getByRole("textbox", { name: "Code on the device" });
-const deviceQuestion = (page: Page) => page.getByRole("heading", { level: 1, name: "Is this your own device?" });
 const fallbackHeading = (page: Page) => page.getByRole("heading", { level: 1, name: "Sign in to approve a device" });
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name, exact: true });
@@ -114,7 +113,6 @@ test("signed out, a device's link goes straight to the sign-in page, once, and A
   await expect(page.getByText(warning)).toBeVisible();
   // Nothing is focused when the confirmation opens; the first Tab reaches Decline.
   expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("BODY");
-  await expect(deviceQuestion(page)).toHaveCount(0);
 
   // Decline first, then Approve; the same size, side by side.
   const [declineBox, approveBox] = [await declineButton(page).boundingBox(), await approveButton(page).boundingBox()];
@@ -141,7 +139,7 @@ test("signed out, a device's link goes straight to the sign-in page, once, and A
   expectCodeOnlyInOperations(sent, code);
 
   await button(page, "Done").click();
-  await expect(deviceQuestion(page)).toBeFocused();
+  await screenReady(page, "Home");
   expect(await violations()).toEqual([]);
 });
 
@@ -193,7 +191,7 @@ test("a server that can't prove who approves in the sign-in: sign in, then once 
   await approveButton(page).click();
   await expect(heading(page, `${isolated("Shield TV")} is signed in`)).toBeVisible();
   await button(page, "Done").click();
-  await expect(deviceQuestion(page)).toBeFocused();
+  await screenReady(page, "Home");
 });
 
 test("back from the sign-in page without signing in: the fallback, which never leaves again by itself", async ({ page, request, context }) => {

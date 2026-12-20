@@ -1,10 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { loadPreferences, savePreferences, subscribePreferences, type Preferences } from "./preferences.ts";
-import { historyOf as historyOfState, useWho } from "./who.ts";
+import { useCurrentPerson } from "./people.ts";
 import { words } from "../words.ts";
 
 export interface ViewerValue {
-  // Whose history may show: nobody's while the question shows or while watching with others.
+  // Whose history shows: nobody's while signed out.
   historyOf: string | null;
   isWatched: (key: string, initial?: boolean) => boolean;
   hasPlace: (key: string, initial?: boolean) => boolean;
@@ -24,11 +24,10 @@ export interface ViewerValue {
 const ViewerContext = createContext<ViewerValue | null>(null);
 
 // Only the fixed viewing preferences survive a reload; sample viewing stays in memory,
-// each person's apart, and none of it reads while their history is hidden.
+// each person's apart, and none of it reads while signed out.
 export function ViewerProvider({ children }: { children: ReactNode }) {
-  const who = useWho();
-  const person = who.chosen?.id ?? "";
-  const historyOf = historyOfState(who);
+  const historyOf = useCurrentPerson()?.id ?? null;
+  const person = historyOf ?? "";
   const [preferences, setPreferences] = useState<Preferences>(loadPreferences);
   const [preferenceError, setPreferenceError] = useState<string | null>(null);
   const [watched, setWatched] = useState<Record<string, boolean>>({});

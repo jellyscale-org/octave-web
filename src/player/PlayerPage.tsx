@@ -7,10 +7,10 @@ import { listsFromServer } from "../data/serverLists.ts";
 import { sampleDetails, sampleEpisodeIn } from "../data/sampleDetails.ts";
 import { TitleColor } from "../components/useTitleColor.ts";
 import { useViewer } from "../data/viewer.tsx";
-import { takePlayerStart } from "../data/who.ts";
 import { words } from "../words.ts";
 import { CantPlay } from "./CantPlay.tsx";
 import { nextAfter } from "./nextEpisode.ts";
+import { takePlayerStart } from "./playerStart.ts";
 import { picksOf } from "./picks.ts";
 import { Player } from "./Player.tsx";
 import { ServerPlayer } from "./ServerPlayer.tsx";
@@ -74,8 +74,8 @@ function SamplePlayer({ titleId, search, startAt }: { titleId: string; search: U
   const title = named ?? fromAddress?.title;
   const chosen = fromAddress ?? (title ? chosenEpisode(title, search) : undefined);
   const kind = title?.kind ?? "other";
-  // By kind alone: hiding the history in place changes the title's facts, never the film playing.
-  // Where this person's film paused when the question came back, waiting there; otherwise from the beginning.
+  // By kind alone, so the film playing never changes with the title's facts.
+  // Where the film paused as this page was left, waiting there; otherwise from the beginning.
   const source = useMemo(() => {
     const sample = kind === "other" ? undefined : sampleSource(kind);
     if (!sample || startAt === undefined) return sample;
