@@ -74,6 +74,39 @@ test("on a 390 px phone, the sort pill focused by keyboard shows its whole focus
   expect(room.below).toBeGreaterThanOrEqual(0);
 });
 
+test("on a 390 px phone, the sort pill floats over the strip the tab bar floats in, with nothing of it veiled", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${appAddress}#/films`);
+  await screenReady(page, "Films");
+  const pill = page.getByRole("button", { name: /^Sort: / });
+  await expect(pill).toBeVisible();
+  // Over the page's bare ground, the pill drawn with the tab bar and its strip and without them must be the same.
+  await page.evaluate(() => {
+    for (const part of document.querySelectorAll<HTMLElement>("main > *")) part.style.setProperty("visibility", "hidden");
+    document.querySelector<HTMLElement>(".browse__pill")?.style.setProperty("visibility", "visible");
+  });
+  const box = await pill.boundingBox();
+  if (!box) throw new Error("the pill is not drawn");
+  const clip = { x: Math.floor(box.x) - 4, y: Math.floor(box.y) - 4, width: Math.ceil(box.width) + 8, height: Math.ceil(box.height) + 8 };
+  const withStrip = await page.screenshot({ clip });
+  await page.evaluate(() => document.querySelector<HTMLElement>(".header")?.style.setProperty("visibility", "hidden"));
+  const without = await page.screenshot({ clip });
+  // Blur and blending may differ by a shade; a veil over the pill's foot differs by far more.
+  const mostDifferent = await page.evaluate(async ({ first, second }) => {
+    const read = async (bytes: number[]) => {
+      const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)]));
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (!context) throw new Error("no canvas");
+      context.drawImage(bitmap, 0, 0);
+      return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+    };
+    const [before, after] = [await read(first), await read(second)];
+    return before.reduce((most, value, at) => Math.max(most, Math.abs(value - (after[at] ?? 0))), 0);
+  }, { first: [...withStrip], second: [...without] });
+  expect(mostDifferent).toBeLessThanOrEqual(4);
+});
+
 for (const width of widths) {
   test(`on a ${width} px phone, every grid card keeps long words inside it`, async ({ browser, browserName }) => {
     const context = await browser.newContext({
