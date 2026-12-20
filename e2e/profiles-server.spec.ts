@@ -6,6 +6,12 @@ import { filmOpened, initialScreenReady, screenReady, showTheBand } from "./read
 import { fakeServerAddress } from "./servers.ts";
 import { seedSignIn, signInButton } from "./signIn.ts";
 
+// The sign-in button takes focus once the page is ready; a key pressed before then goes nowhere.
+async function pressEnterOnSignIn(page: Page) {
+  await expect(signInButton(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+}
+
 // A release build signed in to the fake server, whose account has the profiles named here, oldest first. The fake
 // gives Continue watching to the first profile only, so a switch shows on Home.
 
@@ -218,7 +224,7 @@ test("a new sign-in to an account with two profiles asks who's watching first, a
 test("choosing the profile in use on Who's watching opens Home as it, and a reload asks no more", async ({ page }) => {
   await fakeCookies(page.context(), { "fake-profiles": "Maya,Sam", "fake-continue": "yes" });
   await page.goto(fakeServerAddress);
-  await page.keyboard.press("Enter");
+  await pressEnterOnSignIn(page);
   await screenReady(page, "Who’s watching?");
   await page.getByRole("main").getByRole("button", { name: "Maya" }).click();
   await screenReady(page, "Home");
@@ -230,14 +236,14 @@ test("choosing the profile in use on Who's watching opens Home as it, and a relo
 test("a new sign-in to an account with one profile goes straight to the page asked for", async ({ page }) => {
   await fakeCookies(page.context(), { "fake-profiles": "Maya" });
   await page.goto(`${fakeServerAddress}#/films`);
-  await page.keyboard.press("Enter");
+  await pressEnterOnSignIn(page);
   await initialScreenReady(page, "Films");
 });
 
 test("a profile added on Who's watching takes its place before Add a profile, with focus", async ({ page }) => {
   await fakeCookies(page.context(), { "fake-profiles": "Maya,Sam" });
   await page.goto(fakeServerAddress);
-  await page.keyboard.press("Enter");
+  await pressEnterOnSignIn(page);
   await screenReady(page, "Who’s watching?");
   const who = page.getByRole("main");
   await who.getByRole("button", { name: "Add a profile" }).click();
@@ -391,7 +397,7 @@ test("a tab playing a film keeps its profile while another tab switches, and ope
 test("on Who's watching a switch that fails says so and stays, and the keyboard alone chooses again", async ({ page }) => {
   await fakeCookies(page.context(), { "fake-profiles": "Maya,Sam", "fake-select-profile": "no-answer" });
   await page.goto(fakeServerAddress);
-  await page.keyboard.press("Enter");
+  await pressEnterOnSignIn(page);
   await screenReady(page, "Who’s watching?");
   const who = page.getByRole("main");
   await page.keyboard.press("Tab");
@@ -442,7 +448,7 @@ test.describe("at 320 wide with long names", () => {
     await page.setViewportSize({ width: 320, height: 640 });
     await fakeCookies(page.context(), { "fake-profiles": long.map(encodeURIComponent).join(",") });
     await page.goto(fakeServerAddress);
-    await page.keyboard.press("Enter");
+    await pressEnterOnSignIn(page);
     await screenReady(page, "Who’s watching?");
     const who = page.getByRole("main");
     await fits(page, [...long.map((name) => who.getByRole("button", { name })), who.getByRole("button", { name: "Add a profile" })]);
