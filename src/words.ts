@@ -612,6 +612,7 @@ export const words = {
   "tracks.unavailable": () => `This track isn’t available right now.`,
   "tracks.noAudioInLanguage": ({ language }: { language: string | number }) => `No ${language} audio for this film.`,
   "tracks.noSubtitlesInLanguage": ({ language }: { language: string | number }) => `No ${language} subtitles this device can show.`,
+  "tracks.subtitlesTextCopy": ({ language }: { language: string | number }) => `${language} subtitles here are a text copy.`,
   "tracks.mainTrackOnly": () => `This device plays only the main audio track, so the server converts this one.`,
   "tracks.deviceDoesNotSupport": ({ format }: { format: string | number }) => `This device doesn’t support ${format}, so the server converts it.`,
   "tracks.deviceDoesNotSupportWithAtmos": ({ format }: { format: string | number }) => `This device doesn’t support ${format} or Atmos, so the server converts it.`,
