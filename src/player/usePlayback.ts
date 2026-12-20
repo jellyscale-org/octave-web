@@ -61,7 +61,7 @@ function withOffline(next: SessionState): SessionState {
 }
 
 // Plays one title from the server for as long as the component is there, and ends its playback when it goes.
-// Leaving the page takes the player away (the sign-in and Who's watching? gates hide the page), so that ends it too;
+// Leaving the page takes the player away (the sign-in gate hides the page), so that ends it too;
 // coming back from the browser's history draws the player afresh, waiting paused where it was.
 export function usePlayback(target: PlaybackTarget, video: HTMLVideoElement | null): PlaybackHandle {
   const [state, setState] = useState<SessionState>({ status: "starting" });

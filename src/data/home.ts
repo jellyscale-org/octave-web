@@ -19,7 +19,7 @@ const noCapabilities: ServerCapabilities = {
 
 export const serverCan: ServerCapabilities = useSample ? sampleCapabilities : noCapabilities;
 
-// Every seam takes whose history may show: nobody's while the question shows or while watching with others.
+// Every seam takes whose history may show: nobody's until someone is signed in.
 // The sample invents one person's history.
 function showsHistory(historyOf: string | null): boolean {
   return useSample && historyOf === sampleHistoryOwner;
