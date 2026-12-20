@@ -7,7 +7,7 @@ import { callServer, leaveForSignIn, onSignInEnded } from "./client.ts";
 import { stillHoldsSignIn } from "./heldSignIn.ts";
 import { signOutOutcome, type SignOutOutcome } from "./signOutOutcome.ts";
 import { deviceName } from "./deviceName.ts";
-import { adoptProfiles, forgetProfiles, noteNewSignIn, readProfiles, watchForSwitchElsewhere } from "./profiles.ts";
+import { adoptProfiles, dropSwitch, forgetProfiles, noteNewSignIn, readProfiles, watchForSwitchElsewhere } from "./profiles.ts";
 import { accountNameOf, askWho, offerOf, problemOf, signedInAtOf, type Answers, type SessionNotice } from "./sessionAnswers.ts";
 import { returnAddress } from "./returnAddress.ts";
 import {
@@ -177,7 +177,7 @@ function settle(answers: Answers, from: From) {
     set({ status: "unreachable", notice: { kind: "foreign" } });
     return;
   }
-  adoptProfiles(listed);
+  if (adoptProfiles(listed) === "reloading") return;
   set({ status: "signed-in", notice: null, otherTab: false, accountName });
 }
 
@@ -303,6 +303,7 @@ export async function startSignIn(tvCode: string | null = null): Promise<boolean
 export async function signInAfresh(tvCode: string): Promise<void> {
   if (state.status !== "signed-in") return;
   set({ status: "leaving", notice: null });
+  dropSwitch();
   await callServer("signOut");
   forgetSignIn();
   clearKeptColors();
@@ -316,6 +317,7 @@ export async function signInAfresh(tvCode: string): Promise<void> {
 // Signs out at the server. Only a 204 ends the sign-in here; a 401 means the server had already ended it, so
 // Octave goes on as it does after a 204. Any other answer keeps the sign-in and its key and says why.
 async function attemptSignOut(addressStep: boolean, options: { keepalive?: boolean; signal?: AbortSignal }): Promise<SignOutOutcome> {
+  dropSwitch();
   const answer = await callServer("signOut", { keepalive: options.keepalive, signal: options.signal, ownEnd: true });
   if (options.signal?.aborted) return { kind: "failed", problem: "failed" };
   const outcome = signOutOutcome(answer, navigator.onLine);

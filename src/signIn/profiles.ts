@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { decodeProfile, decodeProfileList } from "../contract/answers.ts";
 import type { Profile, ProfileList } from "../contract/models.ts";
+import { clearKeptColors } from "../data/keptColors.ts";
 import { callServer, type Answer } from "./client.ts";
 
 // The profiles of the account this browser is signed in to, as the server lists them, oldest first. The server keeps
@@ -19,9 +20,12 @@ const empty: ProfileState = { list: [], current: null, askWho: false };
 let state = empty;
 let newSignIn = false;
 const listeners = new Set<() => void>();
+// Counts every change, so an answer asked for before one is known to be older than it.
+let era = 0;
 
 function set(next: ProfileState) {
   state = next;
+  era += 1;
   listeners.forEach((listener) => listener());
 }
 
@@ -59,33 +63,57 @@ export function noteNewSignIn(): void {
 }
 
 // Asked again after this page last knew, as when it comes back from the back-forward cache, the server may act as
-// another profile now: then Home opens afresh as that one, as after a switch.
-export function adoptProfiles(listed: ProfileList): void {
+// another profile now: then Home opens afresh as that one, as after a switch, and this says so, so that nothing is
+// drawn as the profile before while the page loads again.
+export function adoptProfiles(listed: ProfileList): "adopted" | "reloading" {
   const askWho = newSignIn && listed.profiles.length >= 2;
   newSignIn = false;
   const current = currentOf(listed.profiles);
   if (state.current !== null && current !== null && current.id !== state.current.id) {
     openHomeAfresh();
-    return;
+    return "reloading";
   }
   set({ list: listed.profiles, current, askWho });
+  return "adopted";
 }
 
 export function forgetProfiles(): void {
   newSignIn = false;
+  dropSwitch();
   set(empty);
 }
 
-// Home, drawn afresh as the profile now acted as: nothing the page holds in memory of the one before survives.
+// Home, drawn afresh as the profile now acted as: nothing the page holds in memory of the one before survives, nor
+// the poster colors that show what it browsed.
 function openHomeAfresh() {
+  clearKeptColors();
   window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#/`);
   window.location.reload();
 }
 
+// One switch at a time: while one is out, nothing else is chosen. It stays out after a yes, until the page loads again.
+let switching: object | null = null;
+
+export function switchingProfile(): boolean {
+  return switching !== null;
+}
+
+// A sign-out has begun, or the sign-in has ended: a switch still out then opens nothing, and says nothing.
+export function dropSwitch(): void {
+  switching = null;
+}
+
 // Chosen here: only the server's yes changes anything, and then Home opens as that profile.
-export async function selectProfile(profile: { id: string }): Promise<"failed" | "selected"> {
+export async function selectProfile(profile: { id: string }): Promise<"failed" | "selected" | "dropped"> {
+  if (switching) return "dropped";
+  const ask = {};
+  switching = ask;
   const answer = await callServer("selectProfile", { body: { profileId: profile.id } });
-  if (answer.kind !== "ok") return "failed";
+  if (switching !== ask) return "dropped";
+  if (answer.kind !== "ok") {
+    switching = null;
+    return "failed";
+  }
   openHomeAfresh();
   return "selected";
 }
@@ -105,16 +133,18 @@ function changeOf(answer: Answer): ProfileChange {
   }
 }
 
-// A new profile starts empty, and this browser stays the profile it was.
+// A new profile starts empty, and this browser stays the profile it was. A list asked for meanwhile may hold it already.
 export async function addProfile(name: string): Promise<ProfileChange> {
   const change = changeOf(await callServer("createProfile", { body: { name } }));
-  if (change.kind === "done") set({ ...state, list: [...state.list, { ...change.profile, current: false }] });
+  if (change.kind !== "done" || state.current === null) return change;
+  const added = change.profile;
+  if (!state.list.some((listed) => listed.id === added.id)) set({ ...state, list: [...state.list, { ...added, current: false }] });
   return change;
 }
 
 export async function renameProfile(profile: Profile, name: string): Promise<ProfileChange> {
   const change = changeOf(await callServer("renameProfile", { profileId: profile.id, body: { name } }));
-  if (change.kind !== "done") return change;
+  if (change.kind !== "done" || state.current === null) return change;
   const renamed = { ...profile, name: change.profile.name };
   const list = state.list.map((listed) => (listed.id === profile.id ? renamed : listed));
   set({ ...state, list, current: state.current?.id === profile.id ? renamed : state.current });
@@ -132,6 +162,7 @@ function onPlayer(): boolean {
 export async function checkElsewhere(): Promise<void> {
   if (asking || state.current === null || document.visibilityState !== "visible" || onPlayer()) return;
   asking = true;
+  const askedIn = era;
   const answer = await callServer("listProfiles");
   asking = false;
   const listed = answer.kind === "ok" ? readProfiles(answer.body) : null;
@@ -141,6 +172,8 @@ export async function checkElsewhere(): Promise<void> {
     openHomeAfresh();
     return;
   }
+  // An add or a rename made here while asking is newer than this answer.
+  if (askedIn !== era) return;
   set({ ...state, list: listed.profiles, current });
 }
 
