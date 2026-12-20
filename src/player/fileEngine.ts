@@ -52,19 +52,11 @@ export async function startFile(
   signal: AbortSignal,
 ): Promise<Engine> {
   const pending = withTimeout(signal, subtitleTimeoutMs);
-  let loaded: (LoadedSubtitle | undefined)[] | undefined;
-  try {
-    loaded = await Promise.all(source.subtitles.map((subtitle) => loadSubtitle(scope, subtitle, pending.signal)));
-  } catch {
-    loaded = undefined;
-  } finally {
-    pending.stop();
-  }
+  // A subtitle that is slow, refused or lost is left out like one the server doesn't have: the film plays on, and
+  // the menu says which pick didn't load. Only the film itself can fail it.
+  const loading = source.subtitles.map((subtitle) => loadSubtitle(scope, subtitle, pending.signal).catch(() => undefined));
+  const loaded = await Promise.all(loading).finally(pending.stop);
   if (signal.aborted) return idle;
-  if (!loaded) {
-    listener.failed();
-    return idle;
-  }
 
   const found = loaded.filter((subtitle) => subtitle !== undefined);
   const names = composeLabels(found.map((subtitle) => ({ language: subtitle.language })));

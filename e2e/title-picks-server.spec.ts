@@ -412,6 +412,38 @@ test("a picked subtitle on a file play whose WebVTT fails leaves the film playin
   await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
 });
 
+for (const outcome of ["dropped", "stalled"] as const) {
+  test(`a picked subtitle on a file play whose WebVTT ${outcome === "dropped" ? "connection drops" : "never answers"} leaves the film playing with subtitles off, and its row says so`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await cookies(page, [{ name: "fake-vtt", value: outcome }]);
+    await seedSignIn(page, page.request);
+    await page.goto(titleRooms);
+    await pick(page, "Subtitles Off", "English, for deaf and hard of hearing");
+    await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+    await filmOpened(page);
+    await expect.poll(() => currentTime(page), { timeout: 30_000 }).toBeGreaterThan(0.5);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect.poll(() => shownCue(page)).toBe("");
+    await openTracks(page);
+    const picked = subtitleRow(page, "English, for deaf and hard of hearing");
+    await expect(picked).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"]());
+    await expect(picked).toHaveAttribute("aria-checked", "false");
+    await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
+  });
+}
+
+test("links on subtitles nobody picked, with no subtitle selected, show no subtitle", async ({ page }) => {
+  await cookies(page, [{ name: "fake-subtitle-links", value: "unselected" }]);
+  await seedSignIn(page, page.request);
+  await page.goto(titleRooms);
+  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+  await filmOpened(page);
+  await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(0.5);
+  await expect.poll(() => shownCue(page)).toBe("");
+  await openTracks(page);
+  await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
+});
+
 test("Back leaves the player and Forward opens the title page rather than playing the film again", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);

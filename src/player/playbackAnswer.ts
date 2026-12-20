@@ -91,7 +91,8 @@ function webvttSubtitles(
   const subtitles: SubtitleLink[] = [];
   for (const entry of playback.subtitles) {
     if (entry.delivery !== "webvtt" || entry.link === undefined) continue;
-    if (playback.selectedSubtitleTrackId !== undefined && entry.trackId !== playback.selectedSubtitleTrackId) continue;
+    // With no selection, nothing is shown, whatever links the other tracks carry.
+    if (entry.trackId !== playback.selectedSubtitleTrackId) continue;
     const link = mediaLink(entry.link, origin);
     if (!link) continue;
     const named = names.find((candidate) => candidate.trackId === entry.trackId);
