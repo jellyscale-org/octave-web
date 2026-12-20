@@ -5,6 +5,7 @@ import { renameProfile, useProfiles } from "../signIn/profiles.ts";
 import { useSession } from "../signIn/session.ts";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
+import { LanguageSettings } from "./LanguageSettings.tsx";
 import { PersonDisc } from "./TabBar.tsx";
 
 // The profile in use, by its disc and name, heads the settings that are its own: its name, which Rename changes. A
@@ -44,6 +45,7 @@ export function ProfileSettings() {
         <PersonDisc person={profile} />
         <bdi>{personWords(profile, accountName).name}</bdi>
       </p>
+      <LanguageSettings key={profile.id} name={personWords(profile, accountName).name} />
       <section className="settings__section" aria-labelledby="settings-name-heading">
         <h2 className="settings__section-heading" id="settings-name-heading">
           <label htmlFor="settings-name">{words["profile.name"]()}</label>

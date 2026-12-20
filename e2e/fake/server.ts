@@ -204,6 +204,50 @@ async function profileRoutes(request: IncomingMessage, response: ServerResponse,
   return true;
 }
 
+// What each profile of each session has kept as its languages; unset reads as the contract's default.
+const languageLists = new Map<string, Record<string, unknown>>();
+const audioModes = ["original", "preferred"];
+const subtitleModes = ["off", "when-needed", "always"];
+
+function languageText(value: unknown): boolean {
+  return typeof value === "string" && value !== "";
+}
+
+// As the contract keeps them: `preferred` needs a language and `original` takes none; a subtitle language has to be
+// present exactly when subtitles aren't off.
+function languagesRefused(body: Record<string, unknown> | null): boolean {
+  if (!body || !audioModes.includes(String(body.audioMode)) || !subtitleModes.includes(String(body.subtitleMode))) return true;
+  const audioWithout = body.audioMode === "original" && languageText(body.preferredAudioLanguage);
+  const audioMissing = body.audioMode === "preferred" && !languageText(body.preferredAudioLanguage);
+  return audioWithout || audioMissing;
+}
+
+// `fake-languages-load` and `fake-languages-save` refuse with that reason, or with `no-answer` as a gateway would.
+async function languageRoutes(request: IncomingMessage, response: ServerResponse, address: URL): Promise<boolean> {
+  if (address.pathname !== "/api/v1/preferences/languages") return false;
+  const session = signedIn(request);
+  if (!session) {
+    refuse(response, "not-signed-in");
+    return true;
+  }
+  const key = profileOf(request, session);
+  if (request.method === "GET") {
+    if (forcedRefusal(request, response, "fake-languages-load")) return true;
+    json(response, 200, languageLists.get(key) ?? { audioMode: "original", preferredAudioLanguage: null, subtitleMode: "off", preferredSubtitleLanguage: null });
+    return true;
+  }
+  if (request.method !== "PUT") return false;
+  const body = await readBody(request) as Record<string, unknown> | null;
+  if (forcedRefusal(request, response, "fake-languages-save")) return true;
+  if (languagesRefused(body)) {
+    refuse(response, "invalid-request");
+    return true;
+  }
+  languageLists.set(key, body as Record<string, unknown>);
+  json(response, 200, body);
+  return true;
+}
+
 const types: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",
@@ -372,11 +416,13 @@ function subtitleLanguage(choice: string | undefined): string | undefined {
 
 // `fake-identity`: "old" offers no web sign-in and takes nothing optional on Play; "no-prove-for" offers it without proving
 // who approves a TV in it; "no-audio-pick" takes no exact track on Play either; "no-stream-lists" takes no stream lists of
-// a device's own on Play.
+// a device's own on Play; "no-languages" keeps no languages for a profile.
 function identity(request: IncomingMessage, response: ServerResponse) {
   const offered = cookies(request).get("fake-identity");
   const old = offered === "old";
-  const operations = old ? operationIds.filter((name) => name !== "webSignIn" && name !== "finishWebSignIn") : operationIds;
+  const withoutSignIn = old ? ["webSignIn", "finishWebSignIn"] : [];
+  const withoutLanguages = offered === "no-languages" ? ["getLanguagePreferences", "setLanguagePreferences"] : [];
+  const operations = operationIds.filter((name) => ![...withoutSignIn, ...withoutLanguages].includes(name));
   const picks = offered === "no-audio-pick" || old ? [] : ["audioTrackId", "subtitleTrackId"];
   const streamLists = offered === "no-stream-lists" || old ? [] : ["device.hls"];
   const optionalFields = {
@@ -1532,6 +1578,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
       sessions.delete(query.get("session") ?? "");
       deviceLists.delete(query.get("session") ?? "");
       profileLists.delete(query.get("session") ?? "");
+      for (const key of languageLists.keys()) if (key.startsWith(`${query.get("session") ?? ""}/`)) languageLists.delete(key);
       return json(response, 200, {});
     case "GET /fake/posters-asked":
       return json(response, 200, postersAsked.get(query.get("session") ?? "") ?? []);
@@ -1546,6 +1593,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   if (await playbackRoutes(request, response, address)) return;
   if (await tvRoutes(request, response, address)) return;
   if (await profileRoutes(request, response, address)) return;
+  if (await languageRoutes(request, response, address)) return;
   if (request.method === "GET" && address.pathname === "/api/v1/devices") return listDevicesHandler(request, response);
   const devicePath = /^\/api\/v1\/devices\/([^/]+)$/.exec(address.pathname);
   if (request.method === "DELETE" && devicePath?.[1]) return signOutDeviceHandler(request, response, decodeURIComponent(devicePath[1]));

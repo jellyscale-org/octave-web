@@ -1,0 +1,128 @@
+/* The profile's languages in Settings: each row names itself at the start and holds one button that opens its menu. */
+
+.languages {
+  display: grid;
+  gap: var(--sys-space-m);
+  margin: 0 0 var(--sys-space-m);
+  padding: 0;
+  list-style: none;
+}
+
+.languages__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 21.25rem);
+  align-items: center;
+  gap: var(--sys-space-xs) var(--sys-space-l);
+}
+
+.languages__row .choice-menu {
+  min-inline-size: 0;
+}
+
+.languages__select {
+  display: flex;
+  inline-size: 100%;
+  min-block-size: var(--sys-size-control);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sys-space-s);
+  padding-inline: var(--sys-space-m);
+  border: var(--ref-border-hairline) solid var(--comp-field-rule);
+  border-radius: var(--ref-radius-small);
+  background: var(--comp-field-fill);
+  color: var(--sys-color-text-primary);
+  font-family: var(--sys-type-label-font-family);
+  font-size: var(--sys-type-label-font-size);
+  line-height: var(--sys-type-label-line-height);
+  text-align: start;
+  cursor: pointer;
+}
+
+.languages__select > span {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.languages__failure {
+  grid-column: 2;
+  margin-block-start: 0;
+}
+
+/* The rows' final shape while the languages load: no words, never shimmering. */
+.languages__skeleton {
+  display: grid;
+  gap: var(--sys-space-m);
+}
+
+.languages__skeleton-row {
+  inline-size: 100%;
+  max-inline-size: 21.25rem;
+  block-size: var(--sys-size-control);
+  margin-inline-start: auto;
+  border-radius: var(--ref-radius-small);
+}
+
+/* The filter at the top of a menu: the header search field's look, inside the menu. */
+.menu__filter {
+  display: flex;
+  min-block-size: var(--sys-size-control);
+  flex: none;
+  align-items: center;
+  gap: var(--sys-space-s);
+  margin-block-end: var(--sys-space-xs);
+  padding-inline: var(--sys-space-m);
+  border: var(--ref-border-hairline) solid var(--comp-field-rule);
+  border-radius: var(--ref-radius-small);
+  background: var(--comp-field-fill);
+}
+
+.menu__filter:has(input:focus-visible) {
+  outline: var(--sys-focus-ring-width) solid var(--sys-color-focus-ring);
+  outline-offset: var(--sys-focus-ring-offset);
+}
+
+.menu__filter input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  block-size: calc(var(--sys-size-control) - var(--ref-border-rule));
+  color: var(--sys-color-text-primary);
+  background: transparent;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  caret-color: var(--sys-color-accent-mark);
+  text-overflow: ellipsis;
+}
+
+.menu__filter input::placeholder {
+  color: var(--comp-field-placeholder);
+}
+
+/* The rows under a filter keep the menu's own column, so the list still scrolls inside it. */
+.menu__body {
+  display: flex;
+  min-block-size: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.menu__empty {
+  margin: 0;
+  padding: var(--sys-space-s) var(--sys-space-m);
+  color: var(--sys-color-text-secondary);
+}
+
+/* A narrow panel puts each menu button under its row's name. */
+@container page (max-width: 28rem) {
+  .languages__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .languages__failure {
+    grid-column: 1;
+  }
+
+  .languages__skeleton-row {
+    margin-inline-start: 0;
+  }
+}

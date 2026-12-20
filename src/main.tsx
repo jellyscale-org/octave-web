@@ -25,6 +25,7 @@ import "./titleFacts.css";
 import "./color.css";
 import "./menu.css";
 import "./settings.css";
+import "./languages.css";
 import "./who.css";
 import "./person.css";
 import "./profiles.css";
