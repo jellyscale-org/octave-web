@@ -6,16 +6,18 @@ import { useTabBar } from "./TabBar.tsx";
 import { backWord, tabAddress, useGoBack } from "./goBack.ts";
 import type { Tab } from "./openedFrom.ts";
 
-// The title's picture has scrolled away behind the bar, so the bar can be solid: until then Back stands alone on the
-// picture, and a page with no picture never has the bar.
-function usePictureGone(bar: RefObject<HTMLElement | null>, active: boolean): boolean {
+// The bar can be solid once the title's big name has scrolled wholly under its edge, or its picture has: until then Back
+// stands alone, and the bar never cuts through the name.
+function useBarSolid(bar: RefObject<HTMLElement | null>, active: boolean): boolean {
   const [gone, setGone] = useState(false);
   useEffect(() => {
     if (!active) return;
     function check() {
       const picture = document.querySelector(".title-page .title-card__art, .title-page .title-card__poster");
-      if (!picture || !bar.current) return;
-      setGone(picture.getBoundingClientRect().bottom <= bar.current.getBoundingClientRect().bottom);
+      const name = document.querySelector(".title-page .title-card__name");
+      if (!picture || !name || !bar.current) return;
+      const edge = bar.current.getBoundingClientRect().bottom;
+      setGone(name.getBoundingClientRect().bottom <= edge || picture.getBoundingClientRect().bottom <= edge);
     }
     check();
     window.addEventListener("scroll", check, { passive: true });
@@ -30,7 +32,7 @@ function usePictureGone(bar: RefObject<HTMLElement | null>, active: boolean): bo
 
 interface TitleBackProps {
   parent: Tab;
-  // The title the page shows: once its picture has scrolled away, a solid bar with Back and this name fades in.
+  // The title the page shows: once its name has scrolled away, a solid bar with Back and this name fades in.
   name?: string;
 }
 
@@ -42,7 +44,7 @@ export function TitleBack({ parent, name }: TitleBackProps) {
   const goBack = useGoBack(tabAddress(parent));
   const { tip, shown, handlers } = useTip();
   const bar = useRef<HTMLDivElement>(null);
-  const solid = usePictureGone(bar, narrow && name !== undefined);
+  const solid = useBarSolid(bar, narrow && name !== undefined);
   if (!narrow) return null;
   const back = backWord(parent);
   return (

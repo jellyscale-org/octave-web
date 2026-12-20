@@ -39,8 +39,8 @@
     scroll-padding-block-start: calc(var(--ref-space-16) * 2 + var(--sys-size-control) + env(safe-area-inset-top, 0px) + var(--sys-space-m));
   }
 
-  /* Once the title's words reach it, a solid bar in the title's ground fades in behind Back, with the title beside it,
-     so Back never sits over words. It is 16 above and below Back, which keeps its place. */
+  /* Once the title's name has scrolled under its edge, or the picture has, a solid bar in the title's ground fades in
+     behind Back, with the title beside it. It is 16 above and below Back, which keeps its place. */
   .title-bar {
     position: fixed;
     z-index: 9;

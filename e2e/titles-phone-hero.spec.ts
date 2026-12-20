@@ -51,6 +51,9 @@ for (const size of sizes) {
       const play = page.getByRole("button", { name: /^The Quiet Coast, Play/ });
       const audio = page.getByRole("button", { name: /^Audio / });
       await expect(meta).toBeVisible();
+      // The meta line leaves the running time out, so Play carries it with when the film would end.
+      await expect(play).toHaveAccessibleName(/^The Quiet Coast, Play, 1 hour, 35 minutes, ends at \d/);
+      await expect(page.getByText(/^1 h 35 min, ends at \d/)).toBeVisible();
 
       const tops = await Promise.all([title, meta, description, play, audio].map(async (part) => (await part.boundingBox())?.y ?? Number.NaN));
       expect(tops).toEqual([...tops].sort((first, second) => first - second));
@@ -80,32 +83,45 @@ for (const size of sizes) {
       expect(Math.abs(bar.y - (last.y + last.height) - 20)).toBeLessThanOrEqual(2);
     });
 
-    test("Back stands alone over the picture until it has scrolled away, then a solid bar takes it with the title", async ({ page }) => {
+    test("Back stands alone until the title's name has scrolled under the bar, and the bar never cuts through the name", async ({ page }) => {
       await openCoast(page);
-      const bar = page.locator(".title-bar");
       const back = page.getByRole("link", { name: "Back to Films", exact: true });
       await expect(back).toBeVisible();
-      await expect(bar).toBeHidden();
+      await expect(page.locator(".title-bar")).toBeHidden();
 
-      const edges = () => page.evaluate(() => ({
-        picture: document.querySelector(".title-card__art")?.getBoundingClientRect().bottom ?? Number.NaN,
-        bar: document.querySelector(".title-bar")?.getBoundingClientRect().bottom ?? Number.NaN,
+      const reading = () => page.evaluate(() => new Promise<{ solid: boolean; edge: number; nameTop: number; nameBottom: number; picture: number }>((settled) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const bar = document.querySelector(".title-bar");
+          const name = document.querySelector(".title-card__name")?.getBoundingClientRect();
+          settled({
+            solid: bar?.hasAttribute("data-shown") ?? false,
+            edge: bar?.getBoundingClientRect().bottom ?? Number.NaN,
+            nameTop: name?.top ?? Number.NaN,
+            nameBottom: name?.bottom ?? Number.NaN,
+            picture: document.querySelector(".title-card__art")?.getBoundingClientRect().bottom ?? Number.NaN,
+          });
+        }));
       }));
-      // Part-way down, with the picture still in view: still no bar.
-      await page.evaluate(() => window.scrollTo(0, 120));
-      const partway = await edges();
-      expect(partway.picture).toBeGreaterThan(partway.bar);
-      await expect(bar).toBeHidden();
 
-      // Just past the picture: the bar, with the title, behind Back.
-      const gap = await edges();
-      await page.evaluate((distance) => window.scrollBy(0, distance), gap.picture - gap.bar + 2);
-      await expect(bar).toBeVisible();
-      await expect(bar).toHaveText("The Quiet Coast");
+      let everSolid = false;
+      for (let at = 0; at <= 700; at += 20) {
+        await page.evaluate((top) => window.scrollTo(0, top), at);
+        const now = await reading();
+        // Never in the middle of the name: it is wholly below the bar's edge or wholly under it.
+        if (now.solid) expect(now.nameTop >= now.edge || now.nameBottom <= now.edge, `at ${at}`).toBe(true);
+        // Until the name has gone under, with the picture still there, Back is alone.
+        if (now.nameBottom > now.edge && now.picture > now.edge) expect(now.solid, `at ${at}`).toBe(false);
+        // Once it has, the bar is there, and stays.
+        if (now.nameBottom <= now.edge) expect(now.solid, `at ${at}`).toBe(true);
+        if (everSolid) expect(now.solid, `at ${at}`).toBe(true);
+        everSolid ||= now.solid;
+      }
+      expect(everSolid).toBe(true);
+      await expect(page.locator(".title-bar")).toHaveText("The Quiet Coast");
       await expect(back).toBeVisible();
 
       await page.evaluate(() => window.scrollTo(0, 0));
-      await expect(bar).toBeHidden();
+      await expect(page.locator(".title-bar")).toBeHidden();
     });
 
     test("below the fold come the whole description, then Cast & Crew, then Details with the score", async ({ page }) => {
@@ -126,6 +142,9 @@ for (const size of sizes) {
       const [wholeBox, castBox, detailsBox] = await Promise.all([whole.boundingBox(), heading.boundingBox(), details.boundingBox()]);
       expect(wholeBox?.y).toBeLessThan(castBox?.y ?? Number.NaN);
       expect(castBox?.y).toBeLessThan(detailsBox?.y ?? Number.NaN);
+      // The same plain gap lies between the whole description and Cast & Crew as between the other parts.
+      const toCast = (castBox?.y ?? Number.NaN) - ((wholeBox?.y ?? Number.NaN) + (wholeBox?.height ?? Number.NaN));
+      expect(Math.abs(toCast - 32)).toBeLessThanOrEqual(4);
       await expect(details.getByRole("term")).toHaveText(["Directed by", "Studio", "TMDB rating"]);
       await expect(details.getByRole("definition").last()).toHaveText("7.8 / 10");
     });
@@ -141,6 +160,23 @@ test.describe("on a phone", () => {
     await screenReady(page, "Atlas");
     await expect(page.getByText("2019 · 6 seasons", { exact: true })).toBeVisible();
     await expect(page.getByText(/^Show · /)).toHaveCount(0);
+  });
+});
+
+test.describe("on a window that crosses 600 px", () => {
+  test("the title stays the same heading, with the viewer's focus, as the window narrows and widens", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openCoast(page);
+    const title = page.getByRole("heading", { level: 1, name: "The Quiet Coast" });
+    await title.focus();
+
+    await page.setViewportSize({ width: 390, height: 730 });
+    await expect(page.getByText(/^⁨Drama⁩, ⁨Mystery⁩ · 1961$/)).toBeVisible();
+    await expect(title).toBeFocused();
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(page.getByText("Film · 1961 · 1 h 35 min", { exact: true })).toBeVisible();
+    await expect(title).toBeFocused();
   });
 });
 
@@ -181,6 +217,6 @@ test.describe("on a short phone window", () => {
     await expect(page.locator(".title-card__description")).toBeHidden();
     await expectUncovered(page, /^The Quiet Coast, Play/);
     await expectUncovered(page, /^Audio /);
-    await expectUncovered(page, /^Audio /);
+    await expectUncovered(page, /^Subtitles /);
   });
 });
