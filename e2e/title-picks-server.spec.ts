@@ -80,7 +80,7 @@ async function pick(page: Page, pill: string, value: string) {
 
 async function playFromTitle(page: Page): Promise<PlayBody> {
   const asked = page.waitForRequest(isPlay);
-  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+  await page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / }).click();
   return (await asked).postDataJSON() as PlayBody;
 }
 
@@ -140,7 +140,7 @@ test("a title page's pick the server refuses keeps the film playing, its row say
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
   await pick(page, "Audio English 5.1", "French 5.1");
-  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+  await page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / }).click();
   await filmOpened(page);
   // The refused pick gives way to the server's own choice, so the film still plays.
   await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(0.5);
@@ -215,7 +215,7 @@ test("a refused subtitle pick from a pill says so in the subtitles and audio men
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
   await pick(page, "Subtitles Off", "English, for deaf and hard of hearing");
-  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+  await page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / }).click();
   await filmOpened(page);
   await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(0.5);
   expect(bodies.map((body) => body.subtitleTrackId)).toEqual(["rooms-sdh", undefined]);
@@ -292,7 +292,7 @@ test("a picked subtitle on a converted stream is answered with its WebVTT link a
   await page.goto(titleRooms);
   await pick(page, "Subtitles Off", "English, for deaf and hard of hearing");
   const answered = page.waitForResponse((response) => isPlay(response.request()) && response.status() === 201);
-  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+  await page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / }).click();
   const answer = (await (await answered).json()) as PlayAnswer;
   expect(answer.selectedSubtitleTrackId).toBe("rooms-sdh");
   // The stream starts 2 s into the film, whose own clock starts at 0: the cue offset is fileStartMs minus
@@ -321,7 +321,7 @@ test("a picked subtitle is shown at the film's place after a reload resumes wher
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
   await pick(page, "Subtitles Off", "English, for deaf and hard of hearing");
-  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+  await page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / }).click();
   await filmOpened(page);
   await video(page).evaluate((element: HTMLVideoElement) => element.pause());
   const reported = isReportAt(page, 6_500);
@@ -346,7 +346,7 @@ for (const outcome of ["expired", "failed"] as const) {
     await seedSignIn(page, page.request);
     await page.goto(titleRooms);
     await pick(page, "Subtitles Off", "English, for deaf and hard of hearing");
-    await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+    await page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / }).click();
     await filmOpened(page);
     // No other track is substituted, and the film is not stopped for a subtitle that cannot be had.
     await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(0.5);
@@ -376,7 +376,7 @@ test("a picked subtitle on a file play is answered with its WebVTT link, shown f
   await page.goto(titleRooms);
   await pick(page, "Subtitles Off", "English, for deaf and hard of hearing");
   const answered = page.waitForResponse((response) => isPlay(response.request()) && response.status() === 201);
-  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+  await page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / }).click();
   const answer = (await (await answered).json()) as PlayAnswer & { delivery: string };
   expect(answer.delivery).toBe("file");
   expect(answer.selectedSubtitleTrackId).toBe("rooms-sdh");
@@ -400,7 +400,7 @@ test("a picked subtitle on a file play whose WebVTT fails leaves the film playin
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
   await pick(page, "Subtitles Off", "English, for deaf and hard of hearing");
-  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+  await page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / }).click();
   await filmOpened(page);
   await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(0.5);
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -425,6 +425,6 @@ test("Back leaves the player and Forward opens the title page rather than playin
   const bodies = playBodies(page);
   await page.goForward();
   await expect(page).toHaveURL(/\/title\/film-rooms$/);
-  await expect(page.getByRole("button", { name: /^12 Rooms, Play, Ends at / })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / })).toBeVisible();
   expect(bodies).toHaveLength(0);
 });

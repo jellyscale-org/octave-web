@@ -1,12 +1,9 @@
 import { Fragment, type CSSProperties } from "react";
 import type { Place } from "../data/display.ts";
-import { dotted, timeLeft } from "../data/display.ts";
-import { words } from "../words.ts";
 import { markPlayPressed } from "../player/playMarks.ts";
 import { goSideways } from "../player/sideways.ts";
-import { spoken } from "../player/time.ts";
 import { Icon } from "./Icons.tsx";
-import { endsAt } from "./useClock.ts";
+import type { PlayDetail } from "./playDetail.ts";
 
 interface PlayButtonProps {
   // What it does, as shown: "Resume", "Play", "Resume episode 4".
@@ -21,41 +18,6 @@ interface PlayButtonProps {
   place?: Place;
   focusKey: string;
   onClick: () => void;
-}
-
-// The second line as shown ("1 h 12 min left, ends at 22:52") and as heard, its time left in words
-// ("1 hour, 12 minutes left, ends at 22:52").
-export interface PlayDetail {
-  shown: string;
-  heard: string;
-  // The shown line's parts, where it has more than one: it breaks only between them, never after the dot.
-  parts?: readonly string[];
-}
-
-// With a place, its time left and when it ends; without one, when it would end, where the length is known.
-export function playDetail(now: number, place: Place | undefined, minutes: number | undefined): PlayDetail | undefined {
-  if (place) {
-    const time = endsAt(now, place.leftMinutes);
-    const shown = words["format.endsAt"]({ length: timeLeft(place), time });
-    // At or past the end nothing is left to say in words, so it is heard as shown.
-    const inWords = spoken(place.leftMinutes * 60);
-    if (!inWords) return { shown, heard: shown };
-    return { shown, heard: words["format.endsAt"]({ length: words["a11y.timeLeft"]({ time: inWords }), time }) };
-  }
-  if (!minutes) return undefined;
-  const ends = words["player.endsAt"]({ time: endsAt(now, minutes) });
-  return { shown: ends, heard: ends };
-}
-
-// Resume's second line: where the episode sits, then the time left and when it ends ("Season 2, episode 4 · 38 min
-// left, ends at 10:20 PM"). Without a known length only where it sits; a film without one has no second line.
-export function resumeDetail(now: number, where: string | undefined, place: Place | undefined): PlayDetail | undefined {
-  const timed = place ? playDetail(now, place, undefined) : undefined;
-  if (!timed) return where ? { shown: where, heard: where } : undefined;
-  if (!where) return timed;
-  // The dot goes with the part after it: the pair's words with nothing before the dot.
-  const after = words["format.factPair"]({ first: "", rest: timed.shown }).trimStart();
-  return { shown: dotted([where, timed.shown]), heard: dotted([where, timed.heard]), parts: [where, after] };
 }
 
 // Each part kept whole where it fits, so the line breaks only between them.

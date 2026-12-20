@@ -8,15 +8,15 @@
 @media (max-width: @breakpoint(ref.breakpoint.width.tab-bar-max)) {
   .title-page .title-card {
     --picture-height: 63svh;
-    /* The first screen, so the stack's foot is the window's foot at the top of the page. */
-    --stage-height: 100svh;
+    /* The first screen less the room the tab bar takes and 20 px above it, so the stack's foot is 20 px above the bar at
+       the top of the page, and what comes below starts right under the choices. */
+    --stage-height: calc(100svh - var(--foot-reach) - var(--ref-space-20));
     /* Never taller than the first screen, whatever a waiting page held: the stack's foot stays above the tab bar. */
     min-block-size: var(--stage-height);
     /* The ground under the picture's foot, so the picture runs into it with no step, not into the window's wash. */
     background: var(--sys-color-ground);
     /* Clear of Back above it. */
-    padding-block: calc(var(--ref-space-16) * 2 + var(--sys-size-control) + env(safe-area-inset-top, 0px))
-      calc(var(--foot-reach) + var(--ref-space-20));
+    padding-block: calc(var(--ref-space-16) * 2 + var(--sys-size-control) + env(safe-area-inset-top, 0px)) 0;
   }
 
   /* The picture, not the stage, is as tall as the window allows; it runs into the page's ground over its foot, and the

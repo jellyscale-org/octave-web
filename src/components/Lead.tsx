@@ -7,13 +7,13 @@ import { durationWord } from "../data/display.ts";
 import { onContinue } from "../data/home.ts";
 import { noteCard } from "../data/serverLists.ts";
 import { useViewer } from "../data/viewer.tsx";
-import { spoken } from "../player/time.ts";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
-import { PlayButton, resumeDetail, type PlayDetail } from "./PlayButton.tsx";
+import { PlayButton } from "./PlayButton.tsx";
+import { playDetail, resumeDetail, type PlayDetail } from "./playDetail.ts";
 import { StackedStage, Stage } from "./Stage.tsx";
 import { TitleMenu } from "./TitleMenu.tsx";
-import { endsAt, useMinuteClock } from "./useClock.ts";
+import { useMinuteClock } from "./useClock.ts";
 import { TitleColor } from "./useTitleColor.ts";
 import { useWideTitle } from "./useWideTitle.ts";
 
@@ -30,16 +30,6 @@ function leadMinutes(title: DisplayTitle, place: Place | undefined): number | un
   return title.minutes;
 }
 
-// The lead's play button from the start: the running time and when it would end.
-function leadDetail(now: number, minutes: number | undefined): PlayDetail | undefined {
-  if (!minutes) return undefined;
-  const time = endsAt(now, minutes);
-  const shown = words["format.endsAt"]({ length: durationWord(minutes), time });
-  const inWords = spoken(minutes * 60);
-  if (!inWords) return { shown, heard: shown };
-  return { shown, heard: words["format.endsAt"]({ length: inWords, time }) };
-}
-
 // A Continue watching entry's button: Resume with its place, or Play for a show's next episode not yet started, with
 // where the episode sits and its running time.
 function entryButton(now: number, title: DisplayTitle, place: Place | undefined): { action: string; detail?: PlayDetail } {
@@ -47,7 +37,7 @@ function entryButton(now: number, title: DisplayTitle, place: Place | undefined)
   const episode = resume?.episode;
   const action = episode?.action ?? words[resume?.started ? "action.resume" : "action.play"]();
   if (resume?.started) return { action, detail: resumeDetail(now, episode?.where, place) };
-  if (!episode) return { action, detail: leadDetail(now, resume?.minutes) };
+  if (!episode) return { action, detail: playDetail(now, undefined, resume?.minutes) };
   const line = dotted([episode.where, resume?.minutes === undefined ? undefined : durationWord(resume.minutes)]);
   return { action, detail: line ? { shown: line, heard: line } : undefined };
 }
@@ -79,7 +69,7 @@ export function Lead({ title }: { title: DisplayTitle }) {
 
   const button = title.resume
     ? entryButton(now, title, place)
-    : { action: words["action.play"](), detail: leadDetail(now, leadMinutes(title, place)) };
+    : { action: words["action.play"](), detail: playDetail(now, undefined, leadMinutes(title, place)) };
   const actions = (
     <>
       <PlayButton
