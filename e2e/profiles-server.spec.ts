@@ -281,13 +281,24 @@ test("under 600 px with one profile, Switch profile names no one", async ({ page
   await expect(page.locator("#content").getByRole("link", { name: "Switch profile", exact: true })).toHaveAccessibleDescription("");
 });
 
-test("the account's own name stands for a profile with none, and heads the line under it", async ({ page }) => {
+test("the account's own name stands for a profile with none, by its initial too, and the line under it is the address alone", async ({ page }) => {
   await signedInWith(page, [""], { "fake-account-name": encodeURIComponent("Maya André") });
+  await page.goto(fakeServerAddress);
+  await screenReady(page, "Home");
+  await expect(accountButton(page)).toHaveText("M");
+  await openAccountMenu(page);
+  const host = new URL(fakeServerAddress).host;
+  await expect(accountMenu(page).getByText("Maya André", { exact: true })).toBeVisible();
+  await expect(accountMenu(page).getByText(host, { exact: true })).toBeVisible();
+});
+
+test("a named profile on a named account gives the account's name and the address under its own", async ({ page }) => {
+  await signedInWith(page, ["Sam"], { "fake-account-name": encodeURIComponent("Maya André") });
   await page.goto(fakeServerAddress);
   await screenReady(page, "Home");
   await openAccountMenu(page);
   const host = new URL(fakeServerAddress).host;
-  await expect(accountMenu(page).getByText("Maya André", { exact: true })).toBeVisible();
+  await expect(accountMenu(page).getByText("Sam", { exact: true })).toBeVisible();
   await expect(accountMenu(page).getByText(`Maya André · ${host}`, { exact: true })).toBeVisible();
 });
 

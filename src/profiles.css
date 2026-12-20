@@ -110,6 +110,28 @@
   overflow-wrap: anywhere;
 }
 
+/* From 600 px up Who's watching? is all the page holds: its discs, names and focus ring grow with the room. */
+@media (min-width: calc(@breakpoint(ref.breakpoint.width.tab-bar-max) + 1px)) {
+  .whos__profiles {
+    gap: var(--ref-space-32);
+  }
+
+  .whos__profile {
+    inline-size: 152px;
+    font-size: 1.125rem;
+  }
+
+  .whos__profile .person-disc--large {
+    inline-size: 96px;
+    block-size: 96px;
+    font-size: 2.625rem;
+  }
+
+  .whos__profile:focus-visible {
+    outline-width: calc(var(--sys-focus-ring-width) * 1.5);
+  }
+}
+
 /* Add a profile is a clear disc with a hairline edge and a plus. */
 .person-disc--add {
   border: var(--ref-border-hairline) solid var(--sys-color-line-strong);

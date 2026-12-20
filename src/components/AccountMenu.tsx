@@ -104,7 +104,7 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
   const viewer = useViewer();
   const { accountName } = useSession();
   const { list } = useProfiles();
-  const line = useAccountLine();
+  const line = useAccountLine(person);
   const button = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const [menu, setMenu] = useState<AccountMenuState | null>(null);

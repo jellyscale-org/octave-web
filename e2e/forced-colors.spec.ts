@@ -113,10 +113,16 @@ test("the title page keeps its Play disc, its pills' edges, the current tab's ma
   expectHighlight(mark["background-color"], await highlight(page));
 
   // Masked icons and the wordmark are their currentColor through a mask: the color must not be forced away.
-  const accountIcon = await styleOf(page, ".header__account .icon");
-  const accountButton = await styleOf(page, ".header__account");
-  expect(accountIcon["background-color"]).not.toBe(accountButton["background-color"]);
-  expect(accountIcon["forced-color-adjust"]).toBe("none");
+  const searchIcon = await styleOf(page, ".header__search .icon");
+  const search = await styleOf(page, ".header__search");
+  expect(searchIcon["background-color"]).not.toBe(search["background-color"]);
+  expect(searchIcon["forced-color-adjust"]).toBe("none");
+
+  // The account button is the profile's disc: with its fill gone it keeps a 1 px edge, and its initial shows.
+  const accountDisc = await styleOf(page, ".header__account .person-disc");
+  expect(accountDisc["border-top-width"]).toBe("1px");
+  expect(isOpaque(accountDisc["border-top-color"])).toBe(true);
+  expect(accountDisc.color).not.toBe(canvas);
   const brand = await styleOf(page, ".header__brand");
   expect(brand["background-color"]).not.toBe(canvas);
 
