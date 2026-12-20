@@ -245,11 +245,11 @@ test("each season has its own address, and more than five use a Season menu", as
   const seasonButton = page.getByRole("button", { name: "Season 1, 6 seasons" });
   await seasonButton.click();
   await expect(page.getByRole("menu", { name: "Seasons" }).getByRole("menuitemradio")).toHaveCount(6);
-  await expect(page.getByRole("menuitemradio", { name: "Season 1, 1 episode" })).toBeFocused();
+  await expect(page.getByRole("menuitemradio", { name: "Season 1", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(seasonButton).toBeFocused();
   await seasonButton.click();
-  await page.getByRole("menuitemradio", { name: /^Season 4,/ }).click();
+  await page.getByRole("menuitemradio", { name: "Season 4", exact: true }).click();
   await expect(page).toHaveURL(/#\/title\/the-cartographer\/season\/4$/);
   await expect(page.getByRole("button", { name: "Season 4, 6 seasons" })).toBeFocused();
   await expect(page.getByRole("link", { name: /^Episode 1, / })).toBeVisible();
