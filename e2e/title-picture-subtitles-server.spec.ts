@@ -14,6 +14,7 @@ const titleReels = `${fakeServerAddress}#/title/film-reels`;
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const notSupported = "Not supported";
 const english = "English";
+const forced = "French (signs and foreign words only)";
 
 const subtitlesPill = (page: Page, value: string) => page.getByRole("button", { name: `${words["heading.subtitles"]()} ${value}`, exact: true });
 // The checked row's name ends in its mark.
@@ -31,7 +32,7 @@ test("the title page lists subtitles of pictures as not supported, shows Off tho
 
   // The file's default is pictures, so the pill says Off, not English.
   await subtitlesPill(page, words["tracks.off"]()).click();
-  await expect(page.getByRole("menuitemradio")).toHaveText([words["tracks.off"](), `${english}${notSupported}`, "French"]);
+  await expect(page.getByRole("menuitemradio")).toHaveText([words["tracks.off"](), `${english}${notSupported}`, "French", `${forced}${notSupported}`]);
   await expect(off(page)).toHaveAttribute("aria-checked", "true");
   await expect(pictures(page)).toHaveAttribute("aria-disabled", "true");
   await expect(pictures(page)).toHaveAttribute("aria-checked", "false");
@@ -76,5 +77,9 @@ test("the player lists the same rows and How it plays says why the pictures aren
   const panel = page.getByRole("dialog", { name: words["heading.howItPlays"]() });
   const subtitles = panel.getByRole("row", { name: new RegExp(`^${words["heading.subtitles"]()}`) });
   await expect(subtitles.getByRole("cell").last()).toContainText(words["tracks.off"]());
-  await expect(subtitles).toContainText(words["info.picturesNotShown"]({ name: english }));
+  // Each picture track has a line of its own, by its own label.
+  await expect(subtitles.locator(".player-how__why")).toHaveText([
+    words["info.picturesNotShown"]({ name: english }),
+    words["info.picturesNotShown"]({ name: forced }),
+  ]);
 });

@@ -596,11 +596,12 @@ titleDetails.set("film-languages", film("film-languages", "Tongues", 2020, [
     track("languages-french", "subtitle", "fra"),
   ]),
 ]));
-// A film whose own default subtitle is a track of pictures, beside a track of text.
+// A film whose own default subtitle is a track of pictures, beside two more of pictures, one forced, and one of text.
 titleDetails.set("film-reels", film("film-reels", "Reels", 2019, [
   ready("reels-version", 90, 1920, "sdr", [
     track("reels-audio", "audio", "eng", { default: true }),
     track("reels-pictures", "subtitle", "eng", { codec: "hdmv_pgs_subtitle", text: false, image: true, default: true }),
+    track("reels-forced-pictures", "subtitle", "fra", { codec: "hdmv_pgs_subtitle", text: false, image: true, forced: true }),
     track("reels-french", "subtitle", "fra"),
   ]),
 ]));
