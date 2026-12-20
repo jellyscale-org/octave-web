@@ -2,13 +2,16 @@ import { useId, useLayoutEffect, useState, type KeyboardEvent } from "react";
 import { words } from "../words.ts";
 import type { AudioChoice, AudioRow } from "./audioChoices.ts";
 import type { Tracks } from "./engine.ts";
+import type { UnmetNotes } from "./languageHints.ts";
 import { fullHeightQuery, Popover } from "./Popover.tsx";
 
 const off = "off";
 
-function Choices({ name, heading, options, chosen, onChoose }: {
+function Choices({ name, heading, unmet, options, chosen, onChoose }: {
   name: string;
   heading: string;
+  // What the profile's language asked for that the film can't give, said under the heading.
+  unmet?: string;
   options: readonly AudioRow[];
   chosen: string;
   onChoose: (id: string) => void;
@@ -17,6 +20,8 @@ function Choices({ name, heading, options, chosen, onChoose }: {
   return (
     <div className="player-choices" role="group" aria-labelledby={`player-${name}`} data-list={name}>
       <p className="player-choices__heading" id={`player-${name}`}>{heading}</p>
+      {/* A menu allows no status inside it, so the menu's own status below says it and this only shows it. */}
+      {unmet && <p className="player-choices__unmet" aria-hidden="true">{unmet}</p>}
       {options.map((option, index) => (
         <button
           key={option.id}
@@ -98,12 +103,13 @@ function notLoadedNote(tracks: Tracks): string | undefined {
   return words["tracks.notLoadedKeep"]({ choice: failed.choice, current });
 }
 
-export function TracksMenu({ tracks, audio, refusedSubtitle, onSubtitles, onAudio, onClose }: {
+export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, onSubtitles, onAudio, onClose }: {
   tracks: Tracks;
   // The server's tracks, where it takes a pick, in place of the stream's own.
   audio: AudioChoice | undefined;
   // The server refused the subtitle last picked, on the title page or in the menu: the menu's one status says so.
   refusedSubtitle?: boolean;
+  unmet?: UnmetNotes;
   onSubtitles: (id: string | undefined) => void;
   onAudio: (id: string) => void;
   onClose: () => void;
@@ -134,21 +140,23 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, onSubtitles, onAudi
         aria-label={words["heading.subtitlesAndAudio"]()}
         onKeyDown={moveFocus}
       >
-        {/* No subtitle to turn on leaves Off alone, which is no choice. */}
-        {tracks.subtitles.length > 0 && (
+        {/* No subtitle to turn on leaves Off alone, which is no choice, unless it has a line to say. */}
+        {(tracks.subtitles.length > 0 || unmet?.subtitles !== undefined) && (
           <Choices
             name="subtitles"
             heading={words["heading.subtitles"]()}
+            unmet={unmet?.subtitles}
             options={subtitles}
             chosen={tracks.joinedSubtitleId ?? tracks.subtitleId ?? off}
             onChoose={(id) => onSubtitles(id === off ? undefined : id)}
           />
         )}
-        {/* One sound is no choice. */}
-        {sounds.length > 1 && (
+        {/* One sound is no choice, unless it has a line to say. */}
+        {(sounds.length > 1 || unmet?.audio !== undefined) && (
           <Choices
             name="audio"
             heading={words["heading.audio"]()}
+            unmet={unmet?.audio}
             options={sounds}
             chosen={playingSound ?? ""}
             onChoose={audio?.choose ?? onAudio}
@@ -160,6 +168,7 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, onSubtitles, onAudi
       {/* A pick the server refused is said as well as shown under its row, where focus already is; inside the menu, as
           a modal sheet hides the rest of the page, and no status of its own, as the menu's one status is the note. */}
       <span className="visually-hidden" aria-live="polite">{refused?.note ?? failedSubtitle?.note}</span>
+      <span className="visually-hidden" role="status">{[unmet?.subtitles, unmet?.audio].filter(Boolean).join(" ")}</span>
     </Popover>
   );
 }

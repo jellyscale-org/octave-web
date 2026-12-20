@@ -1,8 +1,10 @@
 import type { Action, CannotPlay, DeviceStatement, PlayRequest, Playback, PlaybackReport } from "../contract/models.ts";
 import type { SessionAudio } from "./audioChoices.ts";
 import type { CatalogResult } from "../data/catalog.ts";
+import type { Languages } from "../data/languagePreferences.ts";
 import type { ReportResult, PlayPicks } from "../data/playbacks.ts";
 import type { PlayerSource, SubtitleName } from "./engine.ts";
+import type { Hints, VersionAudio } from "./languageHints.ts";
 import type { Stop } from "./watchdog.ts";
 
 // One title played from the server: Play, reports while it plays and while paused, Play again after any end,
@@ -20,6 +22,8 @@ export interface PlaybackServer {
   typePlays(type: string): boolean;
   // Which exact tracks the server takes on Play.
   picks(): Promise<PlayPicks>;
+  // The profile's languages, for the hints Play takes; none when they can't be read.
+  languages(): Promise<Languages | undefined>;
   // A subtitle's WebVTT at a link inside the media link, asked without any credential; none if it doesn't load.
   subtitleText(mediaLink: string, link: string, signal: AbortSignal): Promise<string | undefined>;
 }
@@ -41,8 +45,8 @@ export type SubtitleOutcome = "playing" | "off" | "overtaken";
 
 export type SessionState =
   | { status: "starting" }
-  // endsSoon: the last report was told the conversion may stop soon.
-  | { status: "playing"; source: PlayerSource; audio: SessionAudio; subtitles: SessionSubtitles; endsSoon: boolean }
+  // endsSoon: the last report was told the conversion may stop soon. hinted: the languages the playing Play asked for.
+  | { status: "playing"; source: PlayerSource; audio: SessionAudio; subtitles: SessionSubtitles; endsSoon: boolean; hinted: Hints }
   // placeSeconds: where the film stopped, for a refusal that offers to play again from there.
   | { status: "refused"; reason: string; action: Action; versionId?: string; placeSeconds?: number }
   // A Play that failed, or a film that couldn't go on; stop says which bound the player gave up at, where it did.
@@ -58,8 +62,12 @@ export interface PlaybackTarget {
   // The tracks the title page's pills chose, or the subtitle chosen in the player since, kept only with the player entry.
   audioTrackId?: string;
   subtitleTrackId?: string;
+  // The viewer chose Off for the subtitles: no language is hinted for them.
+  subtitlesOff?: boolean;
   // The title's subtitle tracks under their own names, for the selected one's WebVTT link.
   subtitles?: readonly SubtitleName[];
+  // The audio tracks of each version, to tell whether the sound will already be in the subtitle language.
+  audioOf?: readonly VersionAudio[];
 }
 
 export type SessionVideo = Pick<HTMLVideoElement, "currentTime" | "paused" | "readyState" | "addEventListener" | "removeEventListener">;

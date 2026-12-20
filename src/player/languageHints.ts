@@ -1,0 +1,112 @@
+import type { Track } from "../contract/models.ts";
+import type { Languages } from "../data/languagePreferences.ts";
+import { canChoose } from "../data/subtitleRule.ts";
+import { words } from "../words.ts";
+import { languageName, primaryLanguage } from "./labels.ts";
+
+// The profile's languages as soft hints on Play. A hint is never a pick: the server says what plays, and an explicit
+// pick, or the viewer's own Off, always wins.
+
+export interface Hints {
+  readonly audio?: string;
+  readonly subtitles?: string;
+}
+
+// Which hints identity says Play takes.
+export interface HintFields {
+  readonly audio: boolean;
+  readonly subtitles: boolean;
+}
+
+export interface HintFacts {
+  readonly languages: Languages | undefined;
+  readonly fields: HintFields;
+  readonly audioPick: string | undefined;
+  readonly subtitlePick: string | undefined;
+  // The viewer turned subtitles off, or chose a subtitle the stream carries.
+  readonly subtitlesChosen: boolean;
+  // The audio tracks of each version that might play: one where a version is asked for, else every ready one.
+  readonly audioTracks: readonly (readonly Track[])[];
+}
+
+export interface VersionAudio {
+  readonly versionId: string;
+  readonly tracks: readonly Track[];
+}
+
+// The audio tracks of each version that might play: the one asked for, or else each the server may choose.
+export function audioOfVersions(versions: readonly VersionAudio[] | undefined, versionId: string | undefined): readonly (readonly Track[])[] {
+  const asked = versions?.find((version) => version.versionId === versionId);
+  if (asked !== undefined) return [asked.tracks];
+  return (versions ?? []).map((version) => version.tracks);
+}
+
+function sameLanguage(first: string | null | undefined, second: string): boolean {
+  const primary = primaryLanguage(first);
+  return primary !== undefined && primary === primaryLanguage(second);
+}
+
+// The sound of the film itself: no commentary and no description.
+function plainSounds(tracks: readonly Track[]): Track[] {
+  return tracks.filter((track) => !track.commentary && !track.audioDescription);
+}
+
+// The language one version is expected to play in: the viewer's pick, else the hinted language where the version has it,
+// else the track the file plays by default.
+function expectedIn(tracks: readonly Track[], audioPick: string | undefined, audioHint: string | undefined): string | null | undefined {
+  if (audioPick !== undefined) return tracks.find((track) => track.id === audioPick)?.language;
+  const sounds = plainSounds(tracks);
+  const hinted = audioHint === undefined ? undefined : sounds.find((track) => sameLanguage(track.language, audioHint));
+  return (hinted ?? sounds.find((track) => track.default) ?? sounds[0])?.language;
+}
+
+// The language the film is expected to play in, where every version that might play agrees on one. None where that
+// isn't known, which counts as a different language.
+function expectedAudio(facts: HintFacts, audioHint: string | undefined): string | null | undefined {
+  const languages = facts.audioTracks.map((tracks) => primaryLanguage(expectedIn(tracks, facts.audioPick, audioHint)));
+  const [first] = languages;
+  return languages.every((language) => language === first) ? first : undefined;
+}
+
+function audioHint(facts: HintFacts): string | undefined {
+  if (!facts.fields.audio || facts.audioPick !== undefined) return undefined;
+  return facts.languages?.audio ?? undefined;
+}
+
+function subtitleHint(facts: HintFacts, audio: string | undefined): string | undefined {
+  const { languages } = facts;
+  if (!facts.fields.subtitles || facts.subtitlePick !== undefined || facts.subtitlesChosen) return undefined;
+  if (languages === undefined || languages.subtitles === "off" || languages.subtitleLanguage === null) return undefined;
+  if (languages.subtitles === "always") return languages.subtitleLanguage;
+  const heard = expectedAudio(facts, audio);
+  return sameLanguage(heard, languages.subtitleLanguage) ? undefined : languages.subtitleLanguage;
+}
+
+export function hintsFor(facts: HintFacts): Hints {
+  const audio = audioHint(facts);
+  const subtitles = subtitleHint(facts, audio);
+  return {
+    ...(audio === undefined ? {} : { audio }),
+    ...(subtitles === undefined ? {} : { subtitles }),
+  };
+}
+
+export interface UnmetNotes {
+  readonly audio?: string;
+  readonly subtitles?: string;
+}
+
+// What a hint could not be met with, said of the film itself: it has no sound in that language, or no subtitle in it
+// that this device can show. A text copy of a picture track is never one a hint lands on.
+export function unmetNotes(hinted: Hints, tracks: readonly Track[]): UnmetNotes {
+  const sounds = plainSounds(tracks.filter((track) => track.kind === "audio"));
+  const subtitles = tracks.filter((track) => track.kind === "subtitle" && canChoose(track) && track.derived !== true);
+  const soundLanguage = hinted.audio;
+  const subtitleLanguage = hinted.subtitles;
+  const noSound = soundLanguage !== undefined && !sounds.some((track) => sameLanguage(track.language, soundLanguage));
+  const noSubtitles = subtitleLanguage !== undefined && !subtitles.some((track) => sameLanguage(track.language, subtitleLanguage));
+  return {
+    ...(noSound ? { audio: words["tracks.noAudioInLanguage"]({ language: languageName(soundLanguage) }) } : {}),
+    ...(noSubtitles ? { subtitles: words["tracks.noSubtitlesInLanguage"]({ language: languageName(subtitleLanguage) }) } : {}),
+  };
+}

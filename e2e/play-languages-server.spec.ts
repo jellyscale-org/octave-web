@@ -1,0 +1,190 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page, type Request } from "@playwright/test";
+import { words } from "../src/words.ts";
+import { filmOpened, showTheBand } from "./ready.ts";
+import { emptyBrowser, fakeServerAddress } from "./servers.ts";
+import { seedSignIn } from "./signIn.ts";
+
+// A release build signed in to the local fake of jellyscale, which keeps each profile's languages and takes them on Play
+// as hints. 12 Rooms has English and French sound and an English subtitle; Lines has one English sound, an English
+// subtitle, and a French one of pictures with a text copy the server made of it, so no French subtitle can be shown.
+test.use({ storageState: emptyBrowser });
+
+const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const watchRooms = `${fakeServerAddress}#/watch/film-rooms`;
+const watchLines = `${fakeServerAddress}#/watch/film-lines`;
+const noFrenchAudio = "No French audio for this film.";
+const noFrenchSubtitles = "No French subtitles this device can show.";
+
+interface PlayBody {
+  audioTrackId?: string;
+  subtitleTrackId?: string;
+  preferredAudioLanguage?: string;
+  preferredSubtitleLanguage?: string;
+}
+
+interface Languages {
+  audioMode: "original" | "preferred";
+  preferredAudioLanguage: string | null;
+  subtitleMode: "off" | "when-needed" | "always";
+  preferredSubtitleLanguage: string | null;
+}
+
+const original = { audioMode: "original", preferredAudioLanguage: null } as const;
+
+function isPlay(request: Request): boolean {
+  return request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/playbacks";
+}
+
+function playBodies(page: Page): PlayBody[] {
+  const bodies: PlayBody[] = [];
+  page.on("request", (request) => {
+    if (isPlay(request)) bodies.push(request.postDataJSON() as PlayBody);
+  });
+  return bodies;
+}
+
+// A browser signed in, whose profile has kept these languages, with the fake's own switches set first.
+async function signedInWith(page: Page, languages: Languages, cookies: Record<string, string> = {}) {
+  await page.context().addCookies(Object.entries(cookies).map(([name, value]) => ({ name, value, url: fakeServerAddress })));
+  const seed = await seedSignIn(page, page.request);
+  const saved = await page.request.put(`${fakeServerAddress}api/v1/preferences/languages`, {
+    headers: { "jellyscale-page-key": seed.key },
+    data: languages,
+  });
+  expect(saved.ok()).toBe(true);
+}
+
+const group = (page: Page, name: string) => page.getByRole("group", { name, exact: true });
+const subtitleGroup = (page: Page) => group(page, words["heading.subtitles"]());
+const audioGroup = (page: Page) => group(page, words["heading.audio"]());
+const tracksButton = (page: Page) => page.getByRole("button", { name: words["action.subtitlesAndAudio"](), exact: true });
+
+async function startPlaying(page: Page) {
+  await filmOpened(page);
+  if (await page.locator("video").evaluate((element: HTMLVideoElement) => element.paused)) {
+    await page.getByRole("button", { name: words["action.play"](), exact: true }).click();
+  }
+  await expect.poll(() => page.locator("video").evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 15_000 }).toBeGreaterThan(0.5);
+}
+
+async function openTracks(page: Page) {
+  await showTheBand(page);
+  await tracksButton(page).click();
+  await expect(page.getByRole("menu", { name: words["heading.subtitlesAndAudio"]() })).toBeVisible();
+}
+
+async function checkedRows(list: ReturnType<typeof subtitleGroup>) {
+  return list.getByRole("menuitemradio", { checked: true }).allInnerTexts();
+}
+
+test("Play carries the saved languages as hints, and the subtitle the server names for them is the one that plays", async ({ page }) => {
+  const bodies = playBodies(page);
+  await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "fra", subtitleMode: "always", preferredSubtitleLanguage: "eng" });
+  await page.goto(watchRooms);
+  await startPlaying(page);
+
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]?.preferredAudioLanguage).toBe("fra");
+  expect(bodies[0]?.preferredSubtitleLanguage).toBe("eng");
+  expect(bodies[0]?.subtitleTrackId).toBeUndefined();
+  await openTracks(page);
+  expect(await checkedRows(subtitleGroup(page))).toEqual(["English"]);
+  // A viewer whose languages were met sees no line.
+  await expect(subtitleGroup(page).getByText(/^No French /)).toHaveCount(0);
+});
+
+test("a film the profile's audio already speaks gets no subtitle hint for when-needed, and the default film gets no audio hint", async ({ page }) => {
+  const bodies = playBodies(page);
+  await signedInWith(page, { ...original, subtitleMode: "when-needed", preferredSubtitleLanguage: "eng" });
+  await page.goto(watchRooms);
+  await startPlaying(page);
+
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]?.preferredAudioLanguage).toBeUndefined();
+  expect(bodies[0]?.preferredSubtitleLanguage).toBeUndefined();
+  await openTracks(page);
+  expect(await checkedRows(subtitleGroup(page))).toEqual([words["tracks.off"]()]);
+});
+
+test("a server that lists no language hints is sent none", async ({ page }) => {
+  const bodies = playBodies(page);
+  await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "fra", subtitleMode: "always", preferredSubtitleLanguage: "eng" }, { "fake-identity": "no-language-hints" });
+  await page.goto(watchRooms);
+  await startPlaying(page);
+
+  expect(bodies).toHaveLength(1);
+  expect(Object.keys(bodies[0] ?? {}).filter((field) => field.startsWith("preferred"))).toEqual([]);
+});
+
+test("a pick of the viewer's own wins over the hint, and the Play it starts sends the pick alone", async ({ page }) => {
+  const bodies = playBodies(page);
+  await signedInWith(page, { ...original, subtitleMode: "always", preferredSubtitleLanguage: "eng" });
+  await page.goto(watchRooms);
+  await startPlaying(page);
+  await openTracks(page);
+
+  const asked = page.waitForRequest(isPlay);
+  await subtitleGroup(page).getByRole("menuitemradio", { name: "English, for deaf and hard of hearing", exact: true }).click();
+  const body = (await asked).postDataJSON() as PlayBody;
+  expect(body.subtitleTrackId).toBe("rooms-sdh");
+  expect(body.preferredSubtitleLanguage).toBeUndefined();
+  expect(bodies).toHaveLength(2);
+  await expect(subtitleGroup(page).getByRole("menuitemradio", { checked: true })).toHaveText(/for deaf and hard of hearing/);
+});
+
+test("a hint never lands on a picture or a text copy of one: no row is checked, and the menu says what is missing", async ({ page }) => {
+  const bodies = playBodies(page);
+  await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "fra", subtitleMode: "always", preferredSubtitleLanguage: "fra" });
+  await page.goto(watchLines);
+  await startPlaying(page);
+
+  expect(bodies[0]?.preferredSubtitleLanguage).toBe("fra");
+  // The button is offered though the film has one sound, because the menu has a line to say.
+  await openTracks(page);
+  await expect(subtitleGroup(page).getByText(/^No French /)).toHaveText(noFrenchSubtitles);
+  await expect(audioGroup(page).getByText(/^No French /)).toHaveText(noFrenchAudio);
+  await expect(page.getByRole("status").filter({ hasText: /^No French / })).toHaveText(`${noFrenchSubtitles} ${noFrenchAudio}`);
+  expect(await checkedRows(subtitleGroup(page))).toEqual([words["tracks.off"]()]);
+  expect(await audioGroup(page).getByRole("menuitemradio").count()).toBe(1);
+  expect(await checkedRows(audioGroup(page))).toHaveLength(1);
+
+  const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+  expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+});
+
+test("only the list with a line to say is drawn when the other has nothing to choose, and the film's default plays", async ({ page }) => {
+  await signedInWith(page, { ...original, subtitleMode: "always", preferredSubtitleLanguage: "fra" });
+  await page.goto(`${fakeServerAddress}#/watch/film-reels`);
+  await startPlaying(page);
+  await openTracks(page);
+  // Reels has a French text subtitle, so the hint is met and nothing is said.
+  await expect(subtitleGroup(page).getByText(/^No French /)).toHaveCount(0);
+  await expect(audioGroup(page)).toHaveCount(0);
+  await page.goto(`${fakeServerAddress}#/`);
+
+  await page.goto(watchLines);
+  await startPlaying(page);
+  await openTracks(page);
+  await expect(subtitleGroup(page).getByText(/^No French /)).toHaveText(noFrenchSubtitles);
+  await expect(audioGroup(page)).toHaveCount(0);
+});
+
+test("at 390 wide the line shows in the sheet and every row can be reached with the keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "fra", subtitleMode: "always", preferredSubtitleLanguage: "fra" });
+  await page.goto(watchLines);
+  await startPlaying(page);
+  await showTheBand(page);
+  await tracksButton(page).focus();
+  await page.keyboard.press("Enter");
+  const sheet = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
+  await expect(sheet).toBeVisible();
+  await expect(subtitleGroup(page).getByText(noFrenchSubtitles)).toBeVisible();
+  await expect(audioGroup(page).getByText(noFrenchAudio)).toBeVisible();
+
+  await subtitleGroup(page).getByRole("menuitemradio").first().focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(subtitleGroup(page).getByRole("menuitemradio").nth(1)).toBeFocused();
+  expect(await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+});

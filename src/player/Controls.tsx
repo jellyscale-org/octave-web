@@ -9,6 +9,7 @@ import type { Tracks } from "./engine.ts";
 import { HowItPlays } from "./HowItPlays.tsx";
 import { IconButton, IconLink } from "./IconButton.tsx";
 import { touchScreen } from "./sideways.ts";
+import type { UnmetNotes } from "./languageHints.ts";
 import { Timeline } from "./Timeline.tsx";
 import { TracksMenu } from "./TracksMenu.tsx";
 import type { Controls } from "./useControls.ts";
@@ -34,6 +35,7 @@ export interface ControlsProps {
   playingSound?: Track;
   // The server refused the subtitle last picked, on the title page or in the menu, and the film plays on.
   refusedSubtitle?: boolean;
+  unmet?: UnmetNotes;
   how: How | undefined;
   // Which version plays, when the server chose another.
   version?: string;
@@ -138,7 +140,7 @@ export function PlayerControls(props: ControlsProps) {
   const rightSide = ends && <span className="timeline__ends">{words["player.endsAt"]({ time: ends })}</span>;
   // A choice needs a subtitle to turn on, or a second sound; without one the button would offer nothing.
   const sounds = props.audio?.rows.length ?? props.tracks.audio.length;
-  const offersTracks = props.tracks.subtitles.length > 0 || sounds > 1;
+  const offersTracks = props.tracks.subtitles.length > 0 || sounds > 1 || props.unmet?.audio !== undefined || props.unmet?.subtitles !== undefined;
   // With single keys on, the tooltip shows the C key and the spoken description says what it does.
   const tracksKey = props.singleKeys
     ? { tip: words["player.tracksTip"](), description: words["player.toggleSubtitlesKey"]() }
@@ -215,7 +217,7 @@ export function PlayerControls(props: ControlsProps) {
             <span className="player-row__spacer" aria-hidden="true" />
             <div className="player-row__group">
               {offersTracks && menuButton("tracks", "subtitles-and-audio", words["action.subtitlesAndAudio"](), tracksKey)}
-              {offersTracks && menu === "tracks" && <TracksMenu tracks={props.tracks} audio={props.audio} refusedSubtitle={props.refusedSubtitle} onSubtitles={props.onSubtitles} onAudio={props.onAudio} onClose={close} />}
+              {offersTracks && menu === "tracks" && <TracksMenu tracks={props.tracks} audio={props.audio} refusedSubtitle={props.refusedSubtitle} unmet={props.unmet} onSubtitles={props.onSubtitles} onAudio={props.onAudio} onClose={close} />}
               {props.onNext && offersNext && (
                 <IconButton
                   icon="skip-forward"

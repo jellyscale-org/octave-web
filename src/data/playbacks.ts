@@ -1,9 +1,12 @@
 import { decodeIdentity, decodePlayback, nextAction } from "../contract/answers.ts";
 import type { Action, PlayRequest, Playback, PlaybackReport } from "../contract/models.ts";
 import { callServer } from "../signIn/client.ts";
+import { loadLanguages } from "../signIn/languages.ts";
 import { decoded, type CatalogResult } from "./catalog.ts";
 import { playbackLanding } from "./continueWatching.ts";
 import { forecastsStop } from "./endsSoon.ts";
+import { startLanguage } from "./languageChoices.ts";
+import { languagesOf, type Languages } from "./languagePreferences.ts";
 import { playbackEnds, playbackStarts } from "./titles.ts";
 
 // Play, its reports and its end, through the one client. The answer's link is secret: nothing here keeps or logs it.
@@ -53,9 +56,13 @@ export interface PlayPicks {
   readonly streamLists: boolean;
   // Whether a cannotPlay entry may say which picture failed.
   readonly cannotPlayPicture: boolean;
+  // Whether Play takes the profile's audio and subtitle languages as hints, and whether this server keeps them.
+  readonly audioHint: boolean;
+  readonly subtitleHint: boolean;
+  readonly keepsLanguages: boolean;
 }
 
-const takesNone: PlayPicks = { audio: false, subtitles: false, streamLists: false, cannotPlayPicture: false };
+const takesNone: PlayPicks = { audio: false, subtitles: false, streamLists: false, cannotPlayPicture: false, audioHint: false, subtitleHint: false, keepsLanguages: false };
 
 export async function playTakesPicks(): Promise<PlayPicks> {
   const answer = await callServer("identity");
@@ -63,8 +70,22 @@ export async function playTakesPicks(): Promise<PlayPicks> {
   try {
     const served = decodeIdentity(answer.body).versions.find((version) => version.version === "v1");
     const fields = served?.optionalFields?.["startPlayback"] ?? [];
-    return { audio: fields.includes("audioTrackId"), subtitles: fields.includes("subtitleTrackId"), streamLists: fields.includes("device.hls"), cannotPlayPicture: fields.includes("device.cannotPlay.picture") };
+    return {
+      audio: fields.includes("audioTrackId"),
+      subtitles: fields.includes("subtitleTrackId"),
+      streamLists: fields.includes("device.hls"),
+      cannotPlayPicture: fields.includes("device.cannotPlay.picture"),
+      audioHint: fields.includes("preferredAudioLanguage"),
+      subtitleHint: fields.includes("preferredSubtitleLanguage"),
+      keepsLanguages: served?.operations.includes("getLanguagePreferences") === true,
+    };
   } catch {
     return takesNone;
   }
+}
+
+// The profile's languages as the server keeps them, for the hints on Play; none when they can't be read.
+export async function playLanguages(): Promise<Languages | undefined> {
+  const kept = await loadLanguages(new AbortController().signal);
+  return kept === null ? undefined : languagesOf(kept, startLanguage());
 }

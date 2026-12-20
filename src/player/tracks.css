@@ -74,6 +74,15 @@
   line-height: 1;
 }
 
+/* What the profile's language asked for and the film can't give: one quiet line under the heading. */
+.player-choices__unmet {
+  margin: 0;
+  padding: 0 var(--ref-space-12) var(--ref-space-6);
+  color: var(--sys-color-player-text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
 /* While a choice that didn't load is said at the foot, each list's heading stays at the top as its rows scroll, over
    the menu's own padding there, so the viewer still sees which list is which. */
 .player-menu:has(.player-tracks__note:not(:empty)) .player-choices__heading {

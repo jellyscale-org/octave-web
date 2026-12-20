@@ -11,6 +11,7 @@ import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 import { audioChoice, playingTrack } from "./audioChoices.ts";
 import { versionPlaying } from "./howItPlays.ts";
+import { unmetNotes } from "./languageHints.ts";
 import { CantPlay } from "./CantPlay.tsx";
 import { Loader } from "./Loader.tsx";
 import type { Picks } from "./picks.ts";
@@ -90,7 +91,8 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const subtitles = details.versions.flatMap((version) =>
     namedTracks(version, "subtitle").map((named) => ({ trackId: named.track.id, language: named.track.language ?? "", label: named.name })),
   );
-  const playback = usePlayback({ titleId: details.id, versionId, resumeAt, audioTrackId: picks.audioTrackId, subtitleTrackId: choosablePick(details.versions, picks.subtitleTrackId), subtitles }, video);
+  const audioOf = readyVersions(details.versions).map((version) => ({ versionId: version.id, tracks: (version.tracks ?? []).filter((track) => track.kind === "audio") }));
+  const playback = usePlayback({ titleId: details.id, versionId, resumeAt, audioTrackId: picks.audioTrackId, subtitleTrackId: choosablePick(details.versions, picks.subtitleTrackId), subtitlesOff: picks.subtitlesOff, subtitles, audioOf }, video);
   const { state } = playback;
   const back = backFrom(details);
   const kind = details.kind;
@@ -138,6 +140,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const version = versionPlaying(state.source.chosen, asked?.picture, playing?.picture);
   const pictureSubtitles = pictureSubtitleLines(namedTracks(playing, "subtitle"));
   const subtitleColumn = subtitleChoice(playing, state.subtitles, playback.chooseSubtitles, playback.clearSubtitlePick);
+  const unmet = unmetNotes(state.hinted, playing?.tracks ?? []);
   return (
     <>
       <TitleColor key={art?.poster ?? art?.wide ?? title} title={{ name: title, art }} loadPicture />
@@ -153,6 +156,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
         playingSound={playingSound}
         version={version}
         subtitles={subtitleColumn}
+        unmet={unmet}
         pictureSubtitles={pictureSubtitles}
         subtitlesOff={picks.subtitlesOff}
         refusedSubtitle={state.subtitles.refusedId !== undefined}

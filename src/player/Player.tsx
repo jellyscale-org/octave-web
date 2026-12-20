@@ -34,6 +34,7 @@ import { placeLoader } from "./placeLoader.ts";
 import { useOpening, type OpeningPhase } from "./useOpening.ts";
 import { withTitleSubtitles, type SubtitleChoice } from "./subtitleChoices.ts";
 import { subtitleFoot } from "./subtitleFoot.ts";
+import type { UnmetNotes } from "./languageHints.ts";
 import type { Opening } from "./opening.ts";
 import { words } from "../words.ts";
 
@@ -60,6 +61,8 @@ export interface PlayerProps {
   subtitlesOff?: boolean;
   // The server refused the subtitle last picked, on the title page or in the menu, and the film plays on.
   refusedSubtitle?: boolean;
+  // What the profile's languages asked for that the film can't give, said under the list it belongs to.
+  unmet?: UnmetNotes;
   // The conversion may stop soon: a note says so over the film, which plays on.
   endsSoon?: boolean;
   // The episode that follows this one, and where playing it goes; episodes only.
@@ -157,7 +160,7 @@ function stepOf(opening: OpeningPhase): "waiting" | Opening["name"] | undefined 
   return opening.name;
 }
 
-export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, version, pictureSubtitles, subtitles, subtitlesOff, refusedSubtitle, endsSoon, next, id, onVideo, takeError, onRetry, failureNames }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, version, pictureSubtitles, subtitles, subtitlesOff, refusedSubtitle, unmet, endsSoon, next, id, onVideo, takeError, onRetry, failureNames }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -425,6 +428,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
             audio={audio}
             playingSound={playingSound}
             refusedSubtitle={refusedSubtitle}
+            unmet={unmet}
             how={source.how}
             version={version}
             pictureSubtitles={pictureSubtitles}
