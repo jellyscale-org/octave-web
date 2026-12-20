@@ -11,7 +11,7 @@ import {
 import { flushSync } from "react-dom";
 import { Link, useMatch, useNavigate } from "react-router";
 import { stateSearch, type BrowseKind } from "../data/browse.ts";
-import type { Preferences } from "../data/preferences.ts";
+import type { BrowseChoices } from "../data/preferences.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { useCurrentPerson } from "../data/people.ts";
 import { leaveSideways } from "../player/sideways.ts";
@@ -66,8 +66,8 @@ function headerClass(overStage: boolean, searching: boolean): string {
   return name;
 }
 
-function browseAddress(kind: BrowseKind, preferences: Readonly<Preferences>) {
-  return { pathname: `/${kind}`, search: stateSearch({ sort: preferences[`${kind}Sort`], filters: [] }) };
+function browseAddress(kind: BrowseKind, choices: Readonly<BrowseChoices>) {
+  return { pathname: `/${kind}`, search: stateSearch({ sort: choices[`${kind}Sort`], filters: [] }) };
 }
 
 export function Shell({ children, mainRef }: ShellProps) {
@@ -211,8 +211,8 @@ export function Shell({ children, mainRef }: ShellProps) {
         )}
         <nav className="header__nav" aria-label={words["nav.main"]()}>
           <MainLink to="/" name={words["nav.home"]()} current={currentTab === "home"} tabBar={tabBar} icon="home" currentIcon="home-fill" focusKey="nav/home" />
-          <MainLink to={browseAddress("films", viewer.preferences)} name={words["nav.films"]()} current={currentTab === "films"} tabBar={tabBar} icon="film" currentIcon="film-fill" focusKey="nav/films" />
-          <MainLink to={browseAddress("shows", viewer.preferences)} name={words["nav.shows"]()} current={currentTab === "shows"} tabBar={tabBar} icon="show" currentIcon="show-fill" focusKey="nav/shows" />
+          <MainLink to={browseAddress("films", viewer.choices)} name={words["nav.films"]()} current={currentTab === "films"} tabBar={tabBar} icon="film" currentIcon="film-fill" focusKey="nav/films" />
+          <MainLink to={browseAddress("shows", viewer.choices)} name={words["nav.shows"]()} current={currentTab === "shows"} tabBar={tabBar} icon="show" currentIcon="show-fill" focusKey="nav/shows" />
           {tabBar && <PersonTab person={person} current={currentTab === "account"} />}
         </nav>
         {tabBar && onSearch && <BackToTab />}

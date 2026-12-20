@@ -73,13 +73,13 @@ export function Browse({ kind }: { kind: BrowseKind }) {
   const [attempt, setAttempt] = useState(0);
 
   const parsed = useMemo(() => {
-    const keptFinish = viewer.preferences[`${kind}FinishBy`];
+    const keptFinish = viewer.choices[`${kind}FinishBy`];
     return readState(location.search, {
-      sort: viewer.preferences[`${kind}Sort`],
-      filters: viewer.preferences[`${kind}Filters`],
+      sort: viewer.choices[`${kind}Sort`],
+      filters: viewer.choices[`${kind}Filters`],
       finishBy: keptFinish === null ? undefined : minutesOfDay(keptFinish),
     });
-  }, [location.search, kind, viewer.preferences]);
+  }, [location.search, kind, viewer.choices]);
   const { list: server, loader } = useServerList(kind, parsed.sort, attempt);
   // The server's list grows in place; this says when it did.
   const version = server.status === "ready" ? server.version : 0;
@@ -140,7 +140,7 @@ export function Browse({ kind }: { kind: BrowseKind }) {
   const unknownFilter = namesUnknownFilter(location.search);
   useEffect(() => {
     if (!finishPassed && !unknownFilter) return;
-    if (finishPassed && viewer.preferences[`${kind}FinishBy`] !== null) viewer.rememberPreference(`${kind}FinishBy`, null);
+    if (finishPassed && viewer.choices[`${kind}FinishBy`] !== null) viewer.rememberChoice(`${kind}FinishBy`, null);
     navigate({ pathname: `/${kind}`, search: stateSearch({ ...state, finishBy }, { noFilters: true }) }, { replace: true });
   }, [finishPassed, unknownFilter, finishBy, kind, navigate, state, viewer]);
 
@@ -178,8 +178,8 @@ export function Browse({ kind }: { kind: BrowseKind }) {
 
   // The address and the page carry the filters; this device remembers them where its storage allows.
   function keep(filters: readonly FilterId[], finish: number | undefined) {
-    viewer.rememberPreference(`${kind}Filters`, filters);
-    viewer.rememberPreference(`${kind}FinishBy`, finish === undefined ? null : finishInstant(finish, now));
+    viewer.rememberChoice(`${kind}Filters`, filters);
+    viewer.rememberChoice(`${kind}FinishBy`, finish === undefined ? null : finishInstant(finish, now));
   }
 
   function toggleFilter(id: FilterId) {
@@ -200,7 +200,7 @@ export function Browse({ kind }: { kind: BrowseKind }) {
 
   // A sort is kept on this device; where it can't be, the list stays as it is and the page says why.
   function pickSort(sort: SortId): boolean {
-    if (!viewer.setPreference(`${kind}Sort`, sort)) return false;
+    if (!viewer.setChoice(`${kind}Sort`, sort)) return false;
     write({ sort });
     return true;
   }

@@ -1,5 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { loadPreferences, savePreferences, subscribePreferences, type Preferences } from "./preferences.ts";
+import {
+  loadBrowseChoices,
+  loadPreferences,
+  saveBrowseChoices,
+  savePreferences,
+  subscribeBrowseChoices,
+  subscribePreferences,
+  type BrowseChoices,
+  type Preferences,
+} from "./preferences.ts";
 import { useCurrentPerson } from "./people.ts";
 import { words } from "../words.ts";
 
@@ -16,8 +25,11 @@ export interface ViewerValue {
   preferences: Readonly<Preferences>;
   preferenceError: string | null;
   setPreference: <Key extends keyof Preferences>(key: Key, value: Preferences[Key]) => boolean;
+  // How Films and Shows are listed, for the profile showing: each profile's own, kept in this browser.
+  choices: Readonly<BrowseChoices>;
+  setChoice: <Key extends keyof BrowseChoices>(key: Key, value: BrowseChoices[Key]) => boolean;
   // For what the page already carries: used at once, kept on this device where storage allows, with no error when it can't be.
-  rememberPreference: <Key extends keyof Preferences>(key: Key, value: Preferences[Key]) => void;
+  rememberChoice: <Key extends keyof BrowseChoices>(key: Key, value: BrowseChoices[Key]) => void;
   singleKeys: boolean;
 }
 
@@ -29,6 +41,14 @@ export function ViewerProvider({ children }: { children: ReactNode }) {
   const historyOf = useCurrentPerson()?.id ?? null;
   const person = historyOf ?? "";
   const [preferences, setPreferences] = useState<Preferences>(loadPreferences);
+  // The choices read for one profile: another profile showing reads its own, before anything draws them.
+  const [held, setHeld] = useState(() => ({ profile: historyOf, choices: loadBrowseChoices(historyOf) }));
+  let current = held;
+  if (held.profile !== historyOf) {
+    current = { profile: historyOf, choices: loadBrowseChoices(historyOf) };
+    setHeld(current);
+  }
+  const choices = current.choices;
   const [preferenceError, setPreferenceError] = useState<string | null>(null);
   const [watched, setWatched] = useState<Record<string, boolean>>({});
   const [removed, setRemoved] = useState<Record<string, boolean>>({});
@@ -48,8 +68,17 @@ export function ViewerProvider({ children }: { children: ReactNode }) {
     setPreferenceError(null);
   }), []);
 
+  useEffect(() => subscribeBrowseChoices(() => {
+    setHeld({ profile: historyOf, choices: loadBrowseChoices(historyOf) });
+    setPreferenceError(null);
+  }), [historyOf]);
+
   const value = useMemo<ViewerValue>(() => {
     const own = (key: string) => `${person}\n${key}`;
+    const refuse = () => {
+      setPreferenceError(`${words["reason.octave.octave-failed.title"]()} ${words["reason.octave.octave-failed.body"]()}`);
+      return false;
+    };
     return {
       historyOf,
       isWatched: (key, initial) => (historyOf ? watched[own(key)] ?? initial ?? false : false),
@@ -72,22 +101,26 @@ export function ViewerProvider({ children }: { children: ReactNode }) {
       preferenceError,
       setPreference: (key, value) => {
         const next = { ...loadPreferences(), [key]: value };
-        if (!savePreferences(next)) {
-          setPreferenceError(`${words["reason.octave.octave-failed.title"]()} ${words["reason.octave.octave-failed.body"]()}`);
-          return false;
-        }
+        if (!savePreferences(next)) return refuse();
         setPreferences(next);
         setPreferenceError(null);
         return true;
       },
-      rememberPreference: (key, value) => {
-        const next = { ...loadPreferences(), [key]: value };
-        savePreferences(next);
-        setPreferences((current) => ({ ...current, [key]: value }));
+      choices,
+      setChoice: (key, value) => {
+        const next = { ...loadBrowseChoices(historyOf), [key]: value };
+        if (!saveBrowseChoices(historyOf, next)) return refuse();
+        setHeld({ profile: historyOf, choices: next });
+        setPreferenceError(null);
+        return true;
+      },
+      rememberChoice: (key, value) => {
+        saveBrowseChoices(historyOf, { ...loadBrowseChoices(historyOf), [key]: value });
+        setHeld((latest) => ({ ...latest, choices: { ...latest.choices, [key]: value } }));
       },
       singleKeys: preferences.singleKeys,
     };
-  }, [person, historyOf, preferences, preferenceError, watched, removed, cleared, say]);
+  }, [person, historyOf, preferences, choices, preferenceError, watched, removed, cleared, say]);
 
   return (
     <ViewerContext.Provider value={value}>

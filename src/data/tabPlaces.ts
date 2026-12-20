@@ -1,4 +1,5 @@
 import type { StorageArea } from "./keptColors.ts";
+import { isProfileKey, profileKey, profilesKeptAtMost } from "./profileKey.ts";
 
 // The place each tab was left in, for the person whose library is showing: kept so a tab opened again is where they left
 // it, after a reload too — the key of the control that had focus, the page's scroll and each scrolling row's. Nothing else
@@ -6,12 +7,6 @@ import type { StorageArea } from "./keptColors.ts";
 // profile switched to never finds another's card or place; they all go when the sign-in ends.
 
 const storageKey = "octave.web.tab-places";
-// A profile's own id, as the server gives it: never a name or free text.
-const profilePattern = /^[A-Za-z0-9_-]{1,64}$/;
-// Places with no profile showing are nobody's, and no id can be this, so they can never be a profile's own places.
-const shared = "*";
-// Places kept apart for this many profiles at most, the least recently left going first.
-const profileAtMost = 8;
 // A key names a card or a control on the page; anything longer was not made here.
 const longestKey = 200;
 const scrolledAtMost = 10_000_000;
@@ -28,7 +23,7 @@ export interface TabPlace {
   rows: Record<string, number>;
 }
 
-// The places of each profile, by its id, and the shared ones under `shared`.
+// The places of each profile, by its id, and the shared ones, for no profile showing.
 export interface TabPlaceStore {
   place(profile: string | null, tab: string): TabPlace | undefined;
   keep(profile: string | null, tab: string, place: TabPlace): void;
@@ -98,10 +93,6 @@ function placesOr(value: unknown): Map<string, TabPlace> | undefined {
   return places;
 }
 
-function profileKey(profile: string | null): string {
-  return profile !== null && profilePattern.test(profile) ? profile : shared;
-}
-
 // What is stored, each profile's places kept apart, least recently left first in the order they are read back.
 function parse(text: string | null): Map<string, Map<string, TabPlace>> {
   const kept = new Map<string, Map<string, TabPlace>>();
@@ -110,7 +101,7 @@ function parse(text: string | null): Map<string, Map<string, TabPlace>> {
     const parsed: unknown = JSON.parse(text);
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return kept;
     for (const [profile, value] of Object.entries(parsed)) {
-      if (profile !== shared && !profilePattern.test(profile)) continue;
+      if (!isProfileKey(profile)) continue;
       const places = placesOr(value);
       if (places !== undefined && places.size > 0) kept.set(profile, places);
     }
@@ -153,7 +144,7 @@ export function tabPlaceStore(storage: StorageArea | null): TabPlaceStore {
       places.set(tab, place);
       held.set(key, places);
       for (const oldest of held.keys()) {
-        if (held.size <= profileAtMost) break;
+        if (held.size <= profilesKeptAtMost) break;
         held.delete(oldest);
       }
       save();

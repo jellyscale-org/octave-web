@@ -1,12 +1,24 @@
+import { isProfileKey, profileKey, profilesKeptAtMost } from "./profileKey.ts";
+
 export const sortIds = ["titleAsc", "titleDesc", "newest", "oldest"] as const;
 export type SortId = (typeof sortIds)[number];
 export type SkipStep = 5 | 10 | 30;
 export const filterIds = ["not-watched", "in-progress"] as const;
 export type FilterId = (typeof filterIds)[number];
 
+// This browser's own: the same for every profile that uses it.
 export interface Preferences {
   singleKeys: boolean;
   skipStep: SkipStep;
+}
+
+export const defaultPreferences: Readonly<Preferences> = {
+  singleKeys: true,
+  skipStep: 10,
+};
+
+// Each profile's own: how Films and Shows are listed, kept in this browser for the profile that chose them.
+export interface BrowseChoices {
   filmsSort: SortId;
   showsSort: SortId;
   // The quick filters in use, kept for Films and for Shows apart.
@@ -17,9 +29,7 @@ export interface Preferences {
   showsFinishBy: number | null;
 }
 
-export const defaultPreferences: Readonly<Preferences> = {
-  singleKeys: true,
-  skipStep: 10,
+export const defaultBrowseChoices: Readonly<BrowseChoices> = {
   filmsSort: "titleAsc",
   showsSort: "titleAsc",
   filmsFilters: [],
@@ -29,6 +39,7 @@ export const defaultPreferences: Readonly<Preferences> = {
 };
 
 const storageKey = "octave.web.preferences";
+const choicesKey = "octave.web.browse-choices";
 const skipSteps: readonly unknown[] = [5, 10, 30];
 
 function booleanOr(value: unknown, fallback: boolean): boolean {
@@ -59,63 +70,113 @@ function finishOr(value: unknown): number | null {
   return value;
 }
 
-// This is the only module that may touch storage. It accepts no free-form keys or values.
-export function loadPreferences(): Preferences {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseStored(key: string): unknown {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "null");
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return { ...defaultPreferences };
-    const stored = parsed as Record<string, unknown>;
-    return {
-      singleKeys: booleanOr(stored["singleKeys"], defaultPreferences.singleKeys),
-      skipStep: skipSteps.includes(stored["skipStep"]) ? stored["skipStep"] as SkipStep : defaultPreferences.skipStep,
-      filmsSort: sortOr(stored["filmsSort"], defaultPreferences.filmsSort),
-      showsSort: sortOr(stored["showsSort"], defaultPreferences.showsSort),
-      filmsFilters: filtersOr(stored["filmsFilters"]),
-      showsFilters: filtersOr(stored["showsFilters"]),
-      filmsFinishBy: finishOr(stored["filmsFinishBy"]),
-      showsFinishBy: finishOr(stored["showsFinishBy"]),
-    };
+    return JSON.parse(localStorage.getItem(key) ?? "null");
   } catch {
-    return { ...defaultPreferences };
+    return null;
   }
 }
 
-function isValid(preferences: Readonly<Preferences>): boolean {
-  return typeof preferences.singleKeys === "boolean"
-    && skipSteps.includes(preferences.skipStep)
-    && sortIds.includes(preferences.filmsSort)
-    && sortIds.includes(preferences.showsSort)
-    && [preferences.filmsFilters, preferences.showsFilters].every((filters) => filters.every((id) => filterIds.includes(id)))
-    && [preferences.filmsFinishBy, preferences.showsFinishBy].every((finish) => finish === null || finishOr(finish) === finish);
-}
-
-// Refuses, without writing, any value outside the fixed set, so a cast cannot store free text.
-export function savePreferences(preferences: Readonly<Preferences>): boolean {
-  if (!isValid(preferences)) return false;
-  const fixed: Preferences = {
-    singleKeys: preferences.singleKeys,
-    skipStep: preferences.skipStep,
-    filmsSort: preferences.filmsSort,
-    showsSort: preferences.showsSort,
-    filmsFilters: filtersOr(preferences.filmsFilters),
-    showsFilters: filtersOr(preferences.showsFilters),
-    filmsFinishBy: preferences.filmsFinishBy,
-    showsFinishBy: preferences.showsFinishBy,
-  };
+function attemptWrite(key: string, value: unknown): boolean {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(fixed));
+    localStorage.setItem(key, JSON.stringify(value));
     return true;
   } catch {
     return false;
   }
 }
 
-export function subscribePreferences(onChange: (preferences: Preferences) => void): () => void {
+// This is the only module that may touch storage. It accepts no free-form keys or values.
+export function loadPreferences(): Preferences {
+  const stored = parseStored(storageKey);
+  if (!isRecord(stored)) return { ...defaultPreferences };
+  return {
+    singleKeys: booleanOr(stored["singleKeys"], defaultPreferences.singleKeys),
+    skipStep: skipSteps.includes(stored["skipStep"]) ? stored["skipStep"] as SkipStep : defaultPreferences.skipStep,
+  };
+}
+
+// Refuses, without writing, any value outside the fixed set, so a cast cannot store free text.
+export function savePreferences(preferences: Readonly<Preferences>): boolean {
+  if (typeof preferences.singleKeys !== "boolean" || !skipSteps.includes(preferences.skipStep)) return false;
+  return attemptWrite(storageKey, { singleKeys: preferences.singleKeys, skipStep: preferences.skipStep });
+}
+
+function choicesOr(value: unknown): BrowseChoices {
+  const stored = isRecord(value) ? value : {};
+  return {
+    filmsSort: sortOr(stored["filmsSort"], defaultBrowseChoices.filmsSort),
+    showsSort: sortOr(stored["showsSort"], defaultBrowseChoices.showsSort),
+    filmsFilters: filtersOr(stored["filmsFilters"]),
+    showsFilters: filtersOr(stored["showsFilters"]),
+    filmsFinishBy: finishOr(stored["filmsFinishBy"]),
+    showsFinishBy: finishOr(stored["showsFinishBy"]),
+  };
+}
+
+// Every profile's choices as stored, least recently used first; a key that is no profile's is dropped.
+function storedChoices(): Map<string, BrowseChoices> {
+  const stored = parseStored(choicesKey);
+  if (!isRecord(stored)) return new Map();
+  const own = Object.entries(stored).filter(([profile]) => isProfileKey(profile));
+  return new Map(own.map(([profile, choices]) => [profile, choicesOr(choices)]));
+}
+
+// The profile's own choices, or the defaults for one that never set them. No profile showing reads the shared ones.
+export function loadBrowseChoices(profile: string | null): BrowseChoices {
+  return storedChoices().get(profileKey(profile)) ?? { ...defaultBrowseChoices };
+}
+
+function isValidChoices(choices: Readonly<BrowseChoices>): boolean {
+  return sortIds.includes(choices.filmsSort)
+    && sortIds.includes(choices.showsSort)
+    && [choices.filmsFilters, choices.showsFilters].every((filters) => filters.every((id) => filterIds.includes(id)))
+    && [choices.filmsFinishBy, choices.showsFinishBy].every((finish) => finish === null || finishOr(finish) === finish);
+}
+
+// Refuses, without writing, any value outside the fixed set. The other profiles' choices are read again here, so a
+// write from another tab is kept; the profile written goes last, and only the most recent few are kept.
+export function saveBrowseChoices(profile: string | null, choices: Readonly<BrowseChoices>): boolean {
+  if (!isValidChoices(choices)) return false;
+  const kept = storedChoices();
+  const key = profileKey(profile);
+  kept.delete(key);
+  kept.set(key, choicesOr(choices));
+  for (const oldest of [...kept.keys()]) {
+    if (kept.size <= profilesKeptAtMost) break;
+    kept.delete(oldest);
+  }
+  return attemptWrite(choicesKey, Object.fromEntries(kept));
+}
+
+// Signing out ends what this browser knows of anyone's browsing; the browser's own preferences stay.
+export function clearBrowseChoices(): void {
+  try {
+    localStorage.removeItem(choicesKey);
+  } catch {
+    // Storage that can't be reached holds nothing to clear.
+  }
+}
+
+function subscribeKey(key: string, onChange: () => void): () => void {
   function update(event: StorageEvent) {
-    if (event.key !== storageKey && event.key !== null) return;
+    if (event.key !== key && event.key !== null) return;
     if (event.storageArea !== localStorage) return;
-    onChange(loadPreferences());
+    onChange();
   }
   window.addEventListener("storage", update);
   return () => window.removeEventListener("storage", update);
+}
+
+export function subscribePreferences(onChange: (preferences: Preferences) => void): () => void {
+  return subscribeKey(storageKey, () => onChange(loadPreferences()));
+}
+
+export function subscribeBrowseChoices(onChange: () => void): () => void {
+  return subscribeKey(choicesKey, onChange);
 }
