@@ -210,7 +210,7 @@ test("a long season name stays inside a 320 px window, and the keyboard opens it
   expect(firstBox?.x).toBeGreaterThanOrEqual(0);
   expect((firstBox?.x ?? 0) + (firstBox?.width ?? 0)).toBeLessThanOrEqual(320);
   await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("menuitemradio", { name: "Season 2, 1 episode" })).toBeFocused();
+  await expect(page.getByRole("menuitemradio", { name: "Season 2", exact: true })).toBeFocused();
   expect(await noSidewaysScroll()).toBeLessThanOrEqual(0);
   await page.keyboard.press("Escape");
   await expect(seasons).toBeFocused();
