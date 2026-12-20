@@ -1,24 +1,23 @@
 import { decodeIdentity, decodeLanguagePreferences } from "../contract/answers.ts";
 import type { LanguagePreferences } from "../contract/models.ts";
 import { callServer } from "./client.ts";
+import { readKey } from "./pageKey.ts";
 
 // The languages of the profile this browser acts as, which the server keeps. Octave asks only when identity names
 // both operations, and writes the whole set each time.
 
-export type LanguagesLoad =
-  | { kind: "ok"; kept: LanguagePreferences }
-  // This server doesn't keep languages: Settings shows no section.
-  | { kind: "not-offered" }
-  | { kind: "failed" };
+export type LanguagesOffer = "offered" | "not-offered" | "failed";
 
-async function offered(signal: AbortSignal): Promise<boolean | null> {
+// Whether this server keeps languages: identity names both operations.
+export async function languagesOffered(signal: AbortSignal): Promise<LanguagesOffer> {
   const answer = await callServer("identity", { signal });
-  if (answer.kind !== "ok") return null;
+  if (answer.kind !== "ok") return "failed";
   try {
     const served = decodeIdentity(answer.body).versions.find((version) => version.version === "v1");
-    return ["getLanguagePreferences", "setLanguagePreferences"].every((name) => served?.operations.includes(name));
+    const both = ["getLanguagePreferences", "setLanguagePreferences"].every((name) => served?.operations.includes(name));
+    return both ? "offered" : "not-offered";
   } catch {
-    return null;
+    return "failed";
   }
 }
 
@@ -30,17 +29,15 @@ function readKept(body: unknown): LanguagePreferences | null {
   }
 }
 
-export async function loadLanguages(signal: AbortSignal): Promise<LanguagesLoad> {
-  const takes = await offered(signal);
-  if (takes === null) return { kind: "failed" };
-  if (!takes) return { kind: "not-offered" };
+// What the server kept, or null when it can't be read.
+export async function loadLanguages(signal: AbortSignal): Promise<LanguagePreferences | null> {
   const answer = await callServer("getLanguagePreferences", { signal });
-  const kept = answer.kind === "ok" ? readKept(answer.body) : null;
-  return kept === null ? { kind: "failed" } : { kind: "ok", kept };
+  return answer.kind === "ok" ? readKept(answer.body) : null;
 }
 
-// What the server kept, or null when it kept nothing the viewer can rely on.
+// What the server kept, or null when it kept nothing the viewer can rely on. Bound to the sign-in that asked, so a
+// sign-in another tab made meanwhile never takes this page's choice.
 export async function saveLanguages(kept: LanguagePreferences): Promise<LanguagePreferences | null> {
-  const answer = await callServer("setLanguagePreferences", { body: kept });
+  const answer = await callServer("setLanguagePreferences", { body: kept, boundKey: readKey() ?? undefined });
   return answer.kind === "ok" ? readKept(answer.body) : null;
 }

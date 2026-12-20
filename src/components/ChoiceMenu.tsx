@@ -76,6 +76,8 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  // Keys in an input method's candidate window belong to it, not to the menu.
+  const composing = useRef(false);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [point, setPoint] = useState<MenuPoint>({ x: 0, y: 0, flipY: 0 });
@@ -92,12 +94,14 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
     }
     setPoint(pointAround(trigger.current));
     setText("");
+    composing.current = false;
     setOpen(true);
   }
 
+  // Placed again as the filter narrows the rows, so a menu above its button stays by it and its edges are marked afresh.
   useLayoutEffect(() => {
     if (open && menu.current) placeMenu(menu.current, point);
-  }, [open, point]);
+  }, [open, point, text]);
 
   useEffect(() => {
     if (open && menu.current) return followAnchor(menu.current, () => pointAround(trigger.current));
@@ -130,9 +134,11 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
     const index = items.indexOf(document.activeElement as HTMLElement);
     // Keys typed in the filter field belong to it, except the way down to the rows and Escape.
     if (document.activeElement === field.current) {
+      if (event.nativeEvent.isComposing || composing.current) return;
       if (event.key === "ArrowDown") {
         event.preventDefault();
         items[0]?.focus({ preventScroll: true });
+        if (menu.current) showRow(menu.current, items[0] ?? null);
       } else if (event.key === "Escape" && text !== "") {
         // Escape clears what was typed first; a second one closes the menu.
         event.preventDefault();
@@ -251,6 +257,8 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
                 placeholder={filter.placeholder}
                 value={text}
                 onChange={(event) => setText(event.target.value)}
+                onCompositionStart={() => { composing.current = true; }}
+                onCompositionEnd={() => { composing.current = false; }}
               />
             </div>
           )}

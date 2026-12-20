@@ -131,7 +131,7 @@ export const serverClientRules = rulesWithout({ allowedGlobals: ["fetch"] });
 export const mediaClientRules = rulesWithout({ allowedGlobals: ["fetch"] });
 
 // Only the sign-in's own modules may reach the page key.
-const pageKeyImporters = ["src/signIn/client.ts", "src/signIn/arrival.ts", "src/signIn/session.ts", "src/signIn/tvApproval.ts", "src/signIn/devices.ts"];
+const pageKeyImporters = ["src/signIn/client.ts", "src/signIn/arrival.ts", "src/signIn/session.ts", "src/signIn/tvApproval.ts", "src/signIn/devices.ts", "src/signIn/languages.ts"];
 export const pageKeyImportRules = {
   "no-restricted-imports": ["error", {
     patterns: [{ group: ["**/pageKey", "**/pageKey.ts", "**/pageKey.js"], message: "Only the sign-in's own modules may reach the page key." }],

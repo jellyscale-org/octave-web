@@ -47,3 +47,7 @@ export function withSubtitles(languages: Languages, subtitles: SubtitleMode, sta
 export function withSubtitleLanguage(languages: Languages, subtitleLanguage: string): Languages {
   return { ...languages, subtitleLanguage };
 }
+
+export function sameLanguages(first: Languages, second: Languages): boolean {
+  return first.audio === second.audio && first.subtitles === second.subtitles && first.subtitleLanguage === second.subtitleLanguage;
+}
