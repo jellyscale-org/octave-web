@@ -9,6 +9,7 @@ function Here({ row }: { row: HowRow }) {
     <>
       {row.here && <span className={row.differs ? "player-how__value player-how__value--differs" : "player-how__value"}>{row.here}</span>}
       {row.why && <span className="player-how__why">{row.why}</span>}
+      {row.facts?.map((fact) => <span key={fact} className="player-how__why">{fact}</span>)}
     </>
   );
 }

@@ -190,6 +190,6 @@ test("another version says why where the server says it wasn't ready, and that a
 test("each subtitle of pictures this browser can't show says why under Subtitles, with the usual value kept, even with the answer missing", () => {
   const lines = ["English subtitles are pictures, which browsers can’t show.", "French subtitles are pictures, which browsers can’t show."];
   const shown = howItPlays({ how: undefined, sound: undefined, subtitles: "Off", pictureSubtitles: lines });
-  assert.deepEqual(shown.rows, [{ part: "Subtitles", film: "Off", here: "Off", differs: false, why: lines.join(" ") }]);
-  assert.equal(rowOf(howItPlays({ how: asItIs, sound: atmos, subtitles: "English", pictureSubtitles: lines }).rows, "Subtitles")?.why, lines.join(" "));
+  assert.deepEqual(shown.rows, [{ part: "Subtitles", film: "Off", here: "Off", differs: false, facts: lines }]);
+  assert.equal(rowOf(howItPlays({ how: asItIs, sound: atmos, subtitles: "English", pictureSubtitles: lines }).rows, "Subtitles")?.facts, lines);
 });
