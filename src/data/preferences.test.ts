@@ -47,6 +47,17 @@ test("a kept filter that no longer exists is dropped and the others stay", () =>
   assert.deepEqual(JSON.parse(stored.get("octave.web.preferences") ?? "null").filmsFilters, ["in-progress"]);
 });
 
+test("a browser that kept the old start question's choices loads its other preferences, and the next save drops them", () => {
+  store({ goStraight: "web", withOthers: true, singleKeys: false, filmsSort: "newest" });
+  const loaded = loadPreferences();
+  assert.deepEqual(loaded, { ...defaultPreferences, singleKeys: false, filmsSort: "newest" });
+  assert.equal(savePreferences(loaded), true);
+  const saved = JSON.parse(stored.get("octave.web.preferences") ?? "null");
+  assert.equal("goStraight" in saved, false);
+  assert.equal("withOthers" in saved, false);
+  assert.equal(saved.singleKeys, false);
+});
+
 test("unreadable storage gives the defaults", () => {
   store("{not json");
   assert.deepEqual(loadPreferences(), defaultPreferences);

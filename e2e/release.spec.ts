@@ -74,7 +74,7 @@ test("a release build carries no invented sample devices", () => {
 });
 
 test("a release build invents nobody: only the one sign-in, unnamed, with an account menu", async ({ page }) => {
-  await page.goto(`${fakeServerAddress}?people=3#/`);
+  await page.goto(fakeServerAddress);
   await screenReady(page, "Home");
   await expect(page.getByText(/Robin|Sam|Viewer/)).toHaveCount(0);
   await page.getByRole("button", { name: "Account", exact: true }).click();

@@ -107,14 +107,6 @@
   outline-offset: calc(var(--sys-focus-ring-width) * -1);
 }
 
-.person__value {
-  min-inline-size: 0;
-  color: var(--sys-color-text-secondary);
-  font-weight: var(--sys-type-body-font-weight);
-  text-align: end;
-  overflow-wrap: anywhere;
-}
-
 .person__row .icon {
   color: var(--sys-color-text-secondary);
 }

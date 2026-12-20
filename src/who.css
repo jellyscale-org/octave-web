@@ -46,13 +46,6 @@
 
 /* ---------- Menus and the confirmation ---------- */
 
-.menu__heading {
-  padding: var(--sys-space-s) var(--sys-space-m) var(--sys-space-xs);
-  color: var(--sys-color-text-secondary);
-  font-family: var(--sys-type-label-font-family);
-  font-weight: var(--sys-type-label-font-weight);
-}
-
 .menu__detail {
   margin: 0;
   padding: var(--sys-space-s) var(--sys-space-m) var(--sys-space-xs);
@@ -79,10 +72,6 @@
   font-family: var(--sys-type-note-font-family);
   font-size: var(--sys-type-note-font-size);
   line-height: var(--sys-type-note-line-height);
-}
-
-.menu__item--profile:hover .menu__help {
-  color: inherit;
 }
 
 .confirm {

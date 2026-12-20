@@ -32,7 +32,7 @@ function useCheckOnRestore() {
 
 export function Frame({ children, className }: { children?: ReactNode; className?: string }) {
   return (
-    <div className={className ? `who sign-in ${className}` : "who sign-in"}>
+    <div className={className ? `sign-in ${className}` : "sign-in"}>
       <span className="who__brand" role="img" aria-label="Octave" />
       {children}
     </div>

@@ -38,7 +38,6 @@ function useNarrow(): boolean {
 
 interface AccountMenuState {
   point: MenuPoint;
-  byPointer: boolean;
 }
 
 export interface AccountMenu {
@@ -58,8 +57,7 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
   const opener = useRef<HTMLElement | null>(null);
   const [menu, setMenu] = useState<AccountMenuState | null>(null);
 
-  // Back to what opened the menu, or to the account button when the line it was opened from has gone, or to the page
-  // where no account button is drawn (under 600 px).
+  // Back to the account button that opened the menu, or to the page where no account button is drawn (under 600 px).
   function returnFocus() {
     const target = opener.current?.isConnected ? opener.current : (button.current ?? document.getElementById("content"));
     target?.focus({ preventScroll: true });
@@ -85,7 +83,7 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
       return;
     }
     opener.current = element;
-    setMenu({ point: pointAround(element, true), byPointer: false });
+    setMenu({ point: pointAround(element, true) });
   }
 
   const actions: Actions = {
@@ -115,7 +113,6 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
           detail={address}
           items={items}
           point={menu.point}
-          byPointer={menu.byPointer}
           opener={opener.current}
           onClose={close}
         />
