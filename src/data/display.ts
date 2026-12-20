@@ -1,4 +1,5 @@
 import { words } from "../words.ts";
+import { isolate } from "./untrusted.ts";
 
 // Keys whose word needs no values: headings and one-line copy.
 export type PlainWordKey = {
@@ -151,6 +152,20 @@ interface Facts {
 export function factLine({ kind, year, extent }: Facts): string {
   const kindWord = kind === "film" ? words["title.kindFilm"]() : words["title.kindShow"]();
   return dotted([kindWord, year === null ? undefined : String(year), extent]);
+}
+
+interface PhoneFacts {
+  genres: readonly string[];
+  year: number | null;
+  // A show's seasons.
+  extent?: string;
+}
+
+// The one plain line under a title on a phone, each fact only where reported: "Science Fiction, Adventure · 2021". It names
+// no kind and no running time.
+export function phoneFactLine({ genres, year, extent }: PhoneFacts): string {
+  const genreList = genres.map((genre) => isolate(genre)).join(", ");
+  return dotted([genreList, year === null ? undefined : String(year), extent]);
 }
 
 // Where Play goes: a server's Continue watching entry plays its own film or episode from the server's place.

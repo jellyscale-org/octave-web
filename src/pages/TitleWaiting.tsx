@@ -8,7 +8,7 @@ import { Placeholder } from "../components/States.tsx";
 import { TitleCard } from "../components/TitleCard.tsx";
 import { TitleColor } from "../components/useTitleColor.ts";
 import { usePatience } from "../components/usePatience.ts";
-import { dotted, durationWord, factLine, type DisplayTitle } from "../data/display.ts";
+import { dotted, durationWord, factLine, phoneFactLine, type DisplayTitle } from "../data/display.ts";
 import type { TitleState } from "../data/titles.ts";
 import { words } from "../words.ts";
 
@@ -102,6 +102,7 @@ export function TitleWaiting({ card, failure, parent }: TitleWaitingProps) {
           title={card}
           label={card.label}
           facts={factLine({ kind: card.kind, year: card.year || null })}
+          phoneFacts={phoneFactLine({ genres: [], year: card.year || null })}
           actions={actions}
           choices={failure ? undefined : <ChoicesWaiting />}
           hold="note"

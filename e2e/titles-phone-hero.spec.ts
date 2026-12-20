@@ -1,0 +1,153 @@
+import { createHash } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
+import { screenReady } from "./ready.ts";
+import { emptyBrowser, fakeServerAddress } from "./servers.ts";
+import { seedSignIn } from "./signIn.ts";
+
+// The title page of a phone, against the local fake of jellyscale: a film with a long description and two genres, and
+// a wide picture, which the fake's titles do not have unless a test adds one.
+test.use({ storageState: emptyBrowser, hasTouch: true });
+
+const quietCoast = "5eb97db7-0e14-4f7e-a883-38f7173f875f";
+const servedWide = `/api/stream/v1/pictures/film-1/${createHash("sha256").update("birch").digest("base64url")}`;
+const longDescription = [
+  "A keeper returns to a coast lashed by storms, where the lamp has been dark for a year and the village will not say why.",
+  "She finds the logbook torn, the boats pulled high up the shingle, and a light in the old signal house that no one lit.",
+  "As the weather closes in she learns what the village traded for its calm, and what it will cost her to leave.",
+].join(" ");
+const sizes = [{ width: 390, height: 730 }, { width: 412, height: 780 }];
+
+async function openCoast(page: Page) {
+  await page.route(`**/api/v1/titles/${quietCoast}`, async (route) => {
+    const body = await (await route.fetch()).json();
+    await route.fulfill({ status: 200, json: { ...body, description: longDescription, widePicture: { link: servedWide, width: 1280, height: 720, lettering: false } } });
+  });
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}#/title/${quietCoast}`);
+  await screenReady(page, "The Quiet Coast");
+  const picture = page.locator(".title-card__picture");
+  await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+}
+
+// Whole in the window, and the control at its middle is what a finger would meet there, not the tab bar over it.
+async function expectUncovered(page: Page, name: string | RegExp) {
+  const control = page.getByRole("button", { name });
+  await expect(control).toBeInViewport({ ratio: 1 });
+  const box = await control.boundingBox();
+  if (!box) throw new Error("the control is not drawn");
+  const touches = await control.evaluate((element, point) => element.contains(document.elementFromPoint(point.x, point.y)), { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  expect(touches).toBe(true);
+}
+
+for (const size of sizes) {
+  test.describe(`on a ${size.width} by ${size.height} phone`, () => {
+    test.use({ viewport: size });
+
+    test("the hero is the title, one meta line, a two-line description, then Play and the choices, with no chips", async ({ page }) => {
+      await openCoast(page);
+      const title = page.getByRole("heading", { level: 1, name: "The Quiet Coast" });
+      const meta = page.getByText(/^⁨Drama⁩, ⁨Mystery⁩ · 1961$/);
+      const description = page.locator(".title-card__description");
+      const play = page.getByRole("button", { name: /^The Quiet Coast, Play/ });
+      const audio = page.getByRole("button", { name: /^Audio / });
+      await expect(meta).toBeVisible();
+
+      const tops = await Promise.all([title, meta, description, play, audio].map(async (part) => (await part.boundingBox())?.y ?? Number.NaN));
+      expect(tops).toEqual([...tops].sort((first, second) => first - second));
+      expect(new Set(tops).size).toBe(tops.length);
+
+      // No chips and no rating pill: the genres are in the meta line, and the score waits below with the details.
+      await expect(page.getByRole("list", { name: "Genres" })).toHaveCount(0);
+      await expect(page.getByText("TMDB rating 7.8 out of 10", { exact: true })).toHaveCount(0);
+
+      // Two lines of the description, cut, not its whole.
+      const lines = await description.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { shown: Math.round(element.clientHeight / Number.parseFloat(style.lineHeight)), cut: element.scrollHeight > element.clientHeight + 1 };
+      });
+      expect(lines).toEqual({ shown: 2, cut: true });
+    });
+
+    test("at the top, Play and both choices are whole and clear of the tab bar", async ({ page }) => {
+      await openCoast(page);
+      await expectUncovered(page, /^The Quiet Coast, Play/);
+      await expectUncovered(page, /^Audio /);
+      await expectUncovered(page, /^Subtitles /);
+      const bar = await page.locator(".header__nav").boundingBox();
+      const last = await page.getByRole("button", { name: /^Subtitles / }).boundingBox();
+      if (!bar || !last) throw new Error("the tab bar or the choice is not drawn");
+      // The stack's last row stands 20 px above the bar, which is where the first screen's foot leaves it.
+      expect(Math.abs(bar.y - (last.y + last.height) - 20)).toBeLessThanOrEqual(2);
+    });
+
+    test("Back stands alone over the picture until it has scrolled away, then a solid bar takes it with the title", async ({ page }) => {
+      await openCoast(page);
+      const bar = page.locator(".title-bar");
+      const back = page.getByRole("link", { name: "Back to Films", exact: true });
+      await expect(back).toBeVisible();
+      await expect(bar).toBeHidden();
+
+      const edges = () => page.evaluate(() => ({
+        picture: document.querySelector(".title-card__art")?.getBoundingClientRect().bottom ?? Number.NaN,
+        bar: document.querySelector(".title-bar")?.getBoundingClientRect().bottom ?? Number.NaN,
+      }));
+      // Part-way down, with the picture still in view: still no bar.
+      await page.evaluate(() => window.scrollTo(0, 120));
+      const partway = await edges();
+      expect(partway.picture).toBeGreaterThan(partway.bar);
+      await expect(bar).toBeHidden();
+
+      // Just past the picture: the bar, with the title, behind Back.
+      const gap = await edges();
+      await page.evaluate((distance) => window.scrollBy(0, distance), gap.picture - gap.bar + 2);
+      await expect(bar).toBeVisible();
+      await expect(bar).toHaveText("The Quiet Coast");
+      await expect(back).toBeVisible();
+
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(bar).toBeHidden();
+    });
+
+    test("below the fold come the whole description, then Cast & Crew, then Details with the score", async ({ page }) => {
+      await openCoast(page);
+      const whole = page.locator(".title-facts__description");
+      await whole.scrollIntoViewIfNeeded();
+      await expect(whole).toHaveText(`\u2068${longDescription.replaceAll(/\s+/g, " ")}\u2069`);
+      const lines = await whole.evaluate((element) => Math.round(element.clientHeight / Number.parseFloat(getComputedStyle(element).lineHeight)));
+      expect(lines).toBeGreaterThan(2);
+      expect(await whole.evaluate((element) => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
+
+      const heading = page.getByRole("heading", { name: "Cast & Crew" });
+      const details = page.getByRole("region", { name: "Details" });
+      const [wholeBox, castBox, detailsBox] = await Promise.all([whole.boundingBox(), heading.boundingBox(), details.boundingBox()]);
+      expect(wholeBox?.y).toBeLessThan(castBox?.y ?? Number.NaN);
+      expect(castBox?.y).toBeLessThan(detailsBox?.y ?? Number.NaN);
+      await expect(details.getByRole("term")).toHaveText(["Directed by", "Studio", "TMDB rating"]);
+      await expect(details.getByRole("definition").last()).toHaveText("7.8 / 10");
+    });
+  });
+}
+
+test.describe("on a phone", () => {
+  test.use({ viewport: sizes[0] });
+
+  test("a show's one line gives its year and seasons, with no kind word", async ({ page }) => {
+    await seedSignIn(page, page.request);
+    await page.goto(`${fakeServerAddress}#/title/show-atlas`);
+    await screenReady(page, "Atlas");
+    await expect(page.getByText("2019 · 6 seasons", { exact: true })).toBeVisible();
+    await expect(page.getByText(/^Show · /)).toHaveCount(0);
+  });
+});
+
+test.describe("on a short phone window", () => {
+  test.use({ viewport: { width: 390, height: 540 } });
+
+  test("the description gives way, so Play and both choices stay clear of the tab bar", async ({ page }) => {
+    await openCoast(page);
+    await expect(page.locator(".title-card__description")).toBeHidden();
+    await expectUncovered(page, /^The Quiet Coast, Play/);
+    await expectUncovered(page, /^Audio /);
+    await expectUncovered(page, /^Subtitles /);
+  });
+});
