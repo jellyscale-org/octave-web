@@ -248,6 +248,7 @@ async function finish(code: string, pending: PendingSignIn) {
   // A new sign-in, perhaps to another server, never inherits what an earlier person browsed.
   clearKeptColors();
   clearKeptAnswers();
+  clearTabPlaces();
   set({ status: "signed-in", notice: null, otherTab: false });
 }
 

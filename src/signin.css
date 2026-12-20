@@ -1,6 +1,12 @@
 /* Signing in: the signed-out page, then the narrow column under the small wordmark that can't check and approving a
    TV share. */
 
+/* The frame under the small wordmark: the whole window, inside the page's edge. */
+.sign-in {
+  min-block-size: 100dvh;
+  padding: var(--sys-space-l) var(--page-edge) var(--sys-space-2xl);
+}
+
 /* The heading, its introduction and each group after them: one group to the next. */
 .sign-in__main {
   display: grid;
@@ -79,7 +85,7 @@
 }
 
 /* The reason and the way forward: the reference's offsets, the same at every width, on the page's one leading edge.
-   Only the sign-in questions center their column. */
+   The other screens under the small wordmark center their column. */
 .sign-in__main--error {
   gap: 0;
   max-inline-size: 35rem;

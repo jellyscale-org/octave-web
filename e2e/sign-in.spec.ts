@@ -122,6 +122,17 @@ test("signing in to another server keeps none of the colors kept from before", a
   expect(await keptColors(page)).not.toContain("/posters/earlier.jpg");
 });
 
+test("a new sign-in finds no place a tab was left in before it", async ({ page }) => {
+  await page.goto(`${fakeServerAddress}fake/blank`);
+  const leftOver = { web: { films: { focusKey: null, card: null, scrollY: 2000, rows: {} } } };
+  await page.evaluate((places) => localStorage.setItem("octave.web.tab-places", JSON.stringify(places)), leftOver);
+  await signInFrom(page, fakeServerAddress, "Home");
+  expect(await page.evaluate(() => localStorage.getItem("octave.web.tab-places"))).toBeNull();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Films", exact: true }).click();
+  await screenReady(page, "Films");
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test("after signing out, Sign in is read with what happened, and signs in again", async ({ page }) => {
   await signInFrom(page, fakeServerAddress, "Home");
   await page.reload();

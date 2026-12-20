@@ -13,7 +13,7 @@
       "path": "src/signin.css",
       "property": "margin",
       "value": "clamp(var(--sys-space-xl), 12vh, 8rem) auto 0",
-      "reason": "The question's place under the wordmark: no relationship in the table names it, so it awaits a decision."
+      "reason": "The column's place under the small wordmark: no relationship in the table names it, so it awaits a decision."
     },
     {
       "path": "src/signin.css",
