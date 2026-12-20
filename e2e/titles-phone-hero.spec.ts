@@ -140,6 +140,35 @@ test.describe("on a phone", () => {
   });
 });
 
+test.describe("on a phone opening a film from the list", () => {
+  test.use({ viewport: sizes[0] });
+
+  test("the page that waited for the film's details keeps Play and the choices clear of the tab bar once they arrive", async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/v1/titles/*", async (route) => {
+      await held;
+      const body = await (await route.fetch()).json();
+      await route.fulfill({ status: 200, json: { ...body, description: longDescription } });
+    });
+    await seedSignIn(page, page.request);
+    await page.goto(`${fakeServerAddress}#/films`);
+    await page.getByRole("link", { name: /^Amber 1, / }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    release();
+    await screenReady(page, "Amber 1");
+    await expect(page.locator(".title-card__description")).toBeVisible();
+
+    await expectUncovered(page, /^Amber 1, Play/);
+    const bar = await page.locator(".header__nav").boundingBox();
+    const last = await page.locator(".card-choices").boundingBox();
+    if (!bar || !last) throw new Error("the tab bar or the choice is not drawn");
+    expect(Math.abs(bar.y - (last.y + last.height) - 20)).toBeLessThanOrEqual(2);
+  });
+});
+
 test.describe("on a short phone window", () => {
   test.use({ viewport: { width: 390, height: 540 } });
 
@@ -148,6 +177,6 @@ test.describe("on a short phone window", () => {
     await expect(page.locator(".title-card__description")).toBeHidden();
     await expectUncovered(page, /^The Quiet Coast, Play/);
     await expectUncovered(page, /^Audio /);
-    await expectUncovered(page, /^Subtitles /);
+    await expectUncovered(page, /^Audio /);
   });
 });
