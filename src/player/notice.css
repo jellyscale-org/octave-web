@@ -1,0 +1,47 @@
+/* The conversion's notice: at the top right over the film, below Back, on the raised tone. It takes no presses, so a click
+   on it plays or pauses the picture as one beside it does, and it stays whether the bar shows or hides. */
+.player-notice {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: calc(var(--top-inset) + var(--target) + var(--sys-space-s));
+  inset-inline: var(--side-start) var(--side-end);
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.player-notice__panel {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--sys-space-m);
+  max-inline-size: 424px;
+  padding: var(--sys-space-m);
+  color: var(--sys-color-player-text-secondary);
+  background: var(--sys-color-surface-raised);
+  border-radius: var(--ref-radius-row);
+  font-size: var(--sys-type-meta-font-size);
+  line-height: var(--sys-type-note-line-height);
+  animation: player-appear var(--sys-motion-duration-enter) var(--sys-motion-easing-enter);
+}
+
+.player-notice__panel .icon {
+  grid-row: 1 / span 2;
+  margin-block-start: 2px;
+  color: var(--sys-color-player-text-primary);
+}
+
+.player-notice__title,
+.player-notice__body {
+  margin: 0;
+}
+
+.player-notice__title {
+  color: var(--sys-color-player-text-primary);
+  font-weight: var(--ref-font-weight-semibold);
+}
+
+@media (forced-colors: active) {
+  .player-notice__panel {
+    border: 1px solid ButtonText;
+  }
+}

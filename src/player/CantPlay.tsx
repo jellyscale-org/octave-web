@@ -5,12 +5,15 @@ import { useBackToTitle } from "../components/goBack.ts";
 import { WholeScreenError } from "../components/States.tsx";
 import { startSignIn } from "../signIn/session.ts";
 import { words } from "../words.ts";
+import { clock } from "./time.ts";
 import { serverAddress } from "./tooSlow.ts";
 import type { Stop } from "./watchdog.ts";
 
 export interface Refusal {
   reason: string;
   action: string;
+  // Where the film stopped, in seconds, when the server stopped converting it.
+  placeSeconds?: number;
 }
 
 interface Problem {
@@ -19,7 +22,11 @@ interface Problem {
   // The line above the heading, where the problem's own words put one.
   context?: string;
   // The way forward offered beside the way back, if any.
-  offer?: "try-again" | "sign-in" | "choose-version";
+  offer?: "try-again" | "sign-in" | "choose-version" | "play-from";
+  // Where Play from plays again, as the offer's words give it.
+  place?: string;
+  // The way back's words where this problem has its own, unless the show's name is there to use.
+  backWord?: string;
   // Whether the way back, not the offer, is the likely fix: the primary, with focus.
   backFirst?: boolean;
 }
@@ -46,6 +53,19 @@ function tooSlowProblem(kind: string, title: string | undefined, another: boolea
   };
 }
 
+// The server stopped converting the film as it played: the cause is the conversion falling behind, never the device, and
+// the one fix is to play again from the place it stopped at.
+function stoppedProblem(kind: string, title: string | undefined, placeSeconds: number): Problem {
+  return {
+    heading: words["reason.server.conversion-stopped.title"](named(kind, title)),
+    body: words["reason.server.conversion-stopped.body"]({ kind, ...serverAddress(window.location.host) }),
+    // A film with no readable name goes back by the plain Back; no page is called details.
+    ...(!title && kind !== "episode" ? { backWord: words["action.back"]() } : {}),
+    offer: "play-from",
+    place: clock(placeSeconds),
+  };
+}
+
 // A refusal's words: only one saying this device can't play it names the device, and as it lasts the way back is
 // the primary, with Try again beside it whatever its action; any other has its reason's words and its action.
 function refusalProblem(refusal: Refusal, kind: string, title: string | undefined, another: boolean): Problem {
@@ -58,6 +78,7 @@ function refusalProblem(refusal: Refusal, kind: string, title: string | undefine
     };
   }
   if (refusal.reason === "machines-too-slow") return tooSlowProblem(kind, title, another);
+  if (refusal.reason === "conversion-stopped" && refusal.placeSeconds !== undefined) return stoppedProblem(kind, title, refusal.placeSeconds);
   // The account is already playing elsewhere: Try again from the same place is the way forward, never the device.
   if (refusal.reason === "account-stream-limit") {
     return {
@@ -134,7 +155,8 @@ function buttonClass(primary: boolean): string {
 export function CantPlay(props: CantPlayProps) {
   const { back, onRetry, onChooseVersion, context } = props;
   const problem = problemOf(props);
-  const offer = problem.offer === "try-again" && !onRetry ? undefined : problem.offer;
+  const asksAgain = problem.offer === "try-again" || problem.offer === "play-from";
+  const offer = asksAgain && !onRetry ? undefined : problem.offer;
   const offerFirst = offer !== undefined && !problem.backFirst;
   const forward = useRef<HTMLButtonElement>(null);
   const leave = useRef<HTMLAnchorElement>(null);
@@ -148,13 +170,16 @@ export function CantPlay(props: CantPlayProps) {
           {offer === "try-again" && (
             <button ref={forward} className={buttonClass(offerFirst)} type="button" onClick={onRetry}>{words["action.tryAgain"]()}</button>
           )}
+          {offer === "play-from" && problem.place !== undefined && (
+            <button ref={forward} className={buttonClass(offerFirst)} type="button" onClick={onRetry}>{words["action.playFrom"]({ place: problem.place })}</button>
+          )}
           {offer === "choose-version" && (
             <button ref={forward} className={buttonClass(offerFirst)} type="button" onClick={onChooseVersion}>{words["action.chooseAnotherVersion"]()}</button>
           )}
           {offer === "sign-in" && (
             <button ref={forward} className={buttonClass(offerFirst)} type="button" onClick={() => void startSignIn()}>{words["action.signIn"]()}</button>
           )}
-          <Link ref={leave} className={buttonClass(!offerFirst)} to={back.to} onClick={backToTitle}>{back.name ?? back.word}</Link>
+          <Link ref={leave} className={buttonClass(!offerFirst)} to={back.to} onClick={backToTitle}>{back.name ?? problem.backWord ?? back.word}</Link>
         </WholeScreenError>
       </div>
     </div>

@@ -33,6 +33,8 @@ export interface ReportingOptions {
   readonly refused: (refusal: Refused) => void;
   // Called when a report the server keeps shows the playback has become steady.
   readonly steady: () => void;
+  // Told whether each report the server kept forecasts a stop, so a notice can come and go with the answers.
+  readonly endsSoon: (soon: boolean) => void;
   // Whether the current playback already ended for a replacement Play: a late answer for it then says nothing.
   readonly ended: () => boolean;
 }
@@ -104,7 +106,9 @@ export function createReporting(options: ReportingOptions): Reporting {
     if (options.ended()) return;
     if (failing === current) return;
     if (interrupts(result)) return options.refused(result);
-    if (result.kind === "live" && Date.now() - startedAt >= steadyMs) options.steady();
+    if (result.kind !== "live") return;
+    options.endsSoon(result.endsSoon);
+    if (Date.now() - startedAt >= steadyMs) options.steady();
   }
 
   function pausedNow(): boolean {

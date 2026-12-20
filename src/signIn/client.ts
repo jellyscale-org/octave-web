@@ -6,7 +6,8 @@ import { noteAccepted, readKey } from "./pageKey.ts";
 // redirected, with the browser's own cookie and the page key. Errors carry no address, key or body.
 
 export type Answer =
-  | { kind: "ok"; status: number; body: unknown }
+  // endsSoon: the value of the Jellyscale-Ends-Soon header, when the answer carries one.
+  | { kind: "ok"; status: number; body: unknown; endsSoon?: string }
   | { kind: "refused"; status: number; refusal: Refusal }
   | { kind: "foreign"; status: number }
   | { kind: "no-answer" };
@@ -35,6 +36,7 @@ const operations = {
 export type Operation = keyof typeof operations;
 
 const pageKeyHeader = "Jellyscale-Page-Key";
+const endsSoonHeader = "Jellyscale-Ends-Soon";
 // The contract asks apps to wait at least 15 seconds for an answer. A report waits this long too, so the player's
 // cadence keeps its next report inside the 45 s gate only while this stays under it.
 export const answerWait = 30_000;
@@ -155,7 +157,10 @@ async function answerOf(response: Response): Promise<Answer> {
     return { kind: "no-answer" };
   }
   const body = await readBody(response);
-  if (response.ok) return { kind: "ok", status: response.status, body };
+  if (response.ok) {
+    const endsSoon = response.headers.get(endsSoonHeader);
+    return { kind: "ok", status: response.status, body, ...(endsSoon === null ? {} : { endsSoon }) };
+  }
   const refusal = refusalOf(body);
   if (!refusal) return { kind: "foreign", status: response.status };
   return { kind: "refused", status: response.status, refusal };

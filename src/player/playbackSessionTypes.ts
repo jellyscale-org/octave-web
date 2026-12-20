@@ -41,8 +41,10 @@ export type SubtitleOutcome = "playing" | "off" | "overtaken";
 
 export type SessionState =
   | { status: "starting" }
-  | { status: "playing"; source: PlayerSource; audio: SessionAudio; subtitles: SessionSubtitles }
-  | { status: "refused"; reason: string; action: Action; versionId?: string }
+  // endsSoon: the last report was told the conversion may stop soon.
+  | { status: "playing"; source: PlayerSource; audio: SessionAudio; subtitles: SessionSubtitles; endsSoon: boolean }
+  // placeSeconds: where the film stopped, for a refusal that offers to play again from there.
+  | { status: "refused"; reason: string; action: Action; versionId?: string; placeSeconds?: number }
   // A Play that failed, or a film that couldn't go on; stop says which bound the player gave up at, where it did.
   | { status: "failed"; stop?: Stop }
   // An answer whose delivery this release does not know: the general message, never a claim about the device.

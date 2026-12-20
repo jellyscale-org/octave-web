@@ -103,6 +103,7 @@
     "action.lessText": "Less",
     "action.tryAgain": "Try again",
     "action.chooseAnotherVersion": "Choose another version",
+    "action.playFrom": "Play from {place}",
     "action.tryNow": "Try now",
     "action.signIn": "Sign in",
     "action.signOut": "Sign out",
@@ -585,7 +586,9 @@
 
     "player.resumedAt": "Resumed at {time}",
     "player.loading": "Loading",
-    "player.cause.notReady": "The server is still getting it ready. Try again in a moment.",
+    "player.endsSoon.title": "This may stop soon",
+    "player.endsSoon.body": "It’s being converted for this device as it plays, and the conversion is slower than {kind, select, episode {the episode} other {the film}} right now. {addressKnown, select, yes {{address}} other {This address}} may be busy.",
+    "player.cause.notReady":"The server is still getting it ready. Try again in a moment.",
     "player.cause.slowConnection": "The connection to {address} is slower than the film needs. Try again, or choose another version.",
     "player.cause.slowConnectionToStart": "The connection to {address} is too slow to start it. Try again, or choose another version.",
     "player.cause.device": "This device can’t keep up with this version. Another version may play smoothly.",
