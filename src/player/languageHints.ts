@@ -97,16 +97,24 @@ export interface UnmetNotes {
 }
 
 // What a hint could not be met with, said of the film itself: it has no sound in that language, or no subtitle in it
-// that this device can show. A text copy of a picture track is never one a hint lands on.
+// that this device can show. A text copy of a picture track is never one a hint lands on, so where one is all there is,
+// the line says so.
 export function unmetNotes(hinted: Hints, tracks: readonly Track[]): UnmetNotes {
   const sounds = plainSounds(tracks.filter((track) => track.kind === "audio"));
-  const subtitles = tracks.filter((track) => track.kind === "subtitle" && canChoose(track) && track.derived !== true);
+  const showable = tracks.filter((track) => track.kind === "subtitle" && canChoose(track));
+  const subtitles = showable.filter((track) => track.derived !== true);
   const soundLanguage = hinted.audio;
   const subtitleLanguage = hinted.subtitles;
   const noSound = soundLanguage !== undefined && !sounds.some((track) => sameLanguage(track.language, soundLanguage));
   const noSubtitles = subtitleLanguage !== undefined && !subtitles.some((track) => sameLanguage(track.language, subtitleLanguage));
   return {
     ...(noSound ? { audio: words["tracks.noAudioInLanguage"]({ language: languageName(soundLanguage) }) } : {}),
-    ...(noSubtitles ? { subtitles: words["tracks.noSubtitlesInLanguage"]({ language: languageName(subtitleLanguage) }) } : {}),
+    ...(noSubtitles ? { subtitles: subtitlesNote(subtitleLanguage, showable) } : {}),
   };
+}
+
+function subtitlesNote(language: string, showable: readonly Track[]): string {
+  const name = languageName(language);
+  const copied = showable.some((track) => track.derived === true && sameLanguage(track.language, language));
+  return copied ? words["tracks.subtitlesTextCopy"]({ language: name }) : words["tracks.noSubtitlesInLanguage"]({ language: name });
 }

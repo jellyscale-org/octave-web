@@ -14,7 +14,8 @@ const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const watchRooms = `${fakeServerAddress}#/watch/film-rooms`;
 const watchLines = `${fakeServerAddress}#/watch/film-lines`;
 const noFrenchAudio = "No French audio for this film.";
-const noFrenchSubtitles = "No French subtitles this device can show.";
+const frenchTextCopy = "French subtitles here are a text copy.";
+const noJapaneseSubtitles = "No Japanese subtitles this device can show.";
 
 interface PlayBody {
   audioTrackId?: string;
@@ -91,7 +92,7 @@ test("Play carries the saved languages as hints, and the subtitle the server nam
   await openTracks(page);
   expect(await checkedRows(subtitleGroup(page))).toEqual(["English"]);
   // A viewer whose languages were met sees no line.
-  await expect(subtitleGroup(page).getByText(/^No French /)).toHaveCount(0);
+  await expect(subtitleGroup(page).getByText(/subtitles (here|this)/)).toHaveCount(0);
 });
 
 test("a film the profile's audio already speaks gets no subtitle hint for when-needed, and the default film gets no audio hint", async ({ page }) => {
@@ -142,9 +143,9 @@ test("a hint never lands on a picture or a text copy of one: no row is checked, 
   expect(bodies[0]?.preferredSubtitleLanguage).toBe("fra");
   // The button is offered though the film has one sound, because the menu has a line to say.
   await openTracks(page);
-  await expect(subtitleGroup(page).getByText(/^No French /)).toHaveText(noFrenchSubtitles);
+  await expect(subtitleGroup(page).getByText(/subtitles (here|this)/)).toHaveText(frenchTextCopy);
   await expect(audioGroup(page).getByText(/^No French /)).toHaveText(noFrenchAudio);
-  await expect(page.getByRole("status").filter({ hasText: /^No French / })).toHaveText(`${noFrenchSubtitles} ${noFrenchAudio}`);
+  await expect(page.getByRole("status").filter({ hasText: /text copy/ })).toHaveText(`${frenchTextCopy} ${noFrenchAudio}`);
   expect(await checkedRows(subtitleGroup(page))).toEqual([words["tracks.off"]()]);
   expect(await audioGroup(page).getByRole("menuitemradio").count()).toBe(1);
   expect(await checkedRows(audioGroup(page))).toHaveLength(1);
@@ -153,20 +154,29 @@ test("a hint never lands on a picture or a text copy of one: no row is checked, 
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 });
 
+test("with no text copy at all, the line says no subtitle can be shown, and nothing is checked but Off", async ({ page }) => {
+  await signedInWith(page, { ...original, subtitleMode: "always", preferredSubtitleLanguage: "jpn" });
+  await page.goto(watchRooms);
+  await startPlaying(page);
+  await openTracks(page);
+  await expect(subtitleGroup(page).getByText(/subtitles (here|this)/)).toHaveText(noJapaneseSubtitles);
+  expect(await checkedRows(subtitleGroup(page))).toEqual([words["tracks.off"]()]);
+});
+
 test("only the list with a line to say is drawn when the other has nothing to choose, and the film's default plays", async ({ page }) => {
   await signedInWith(page, { ...original, subtitleMode: "always", preferredSubtitleLanguage: "fra" });
   await page.goto(`${fakeServerAddress}#/watch/film-reels`);
   await startPlaying(page);
   await openTracks(page);
   // Reels has a French text subtitle, so the hint is met and nothing is said.
-  await expect(subtitleGroup(page).getByText(/^No French /)).toHaveCount(0);
+  await expect(subtitleGroup(page).getByText(/subtitles (here|this)/)).toHaveCount(0);
   await expect(audioGroup(page)).toHaveCount(0);
   await page.goto(`${fakeServerAddress}#/`);
 
   await page.goto(watchLines);
   await startPlaying(page);
   await openTracks(page);
-  await expect(subtitleGroup(page).getByText(/^No French /)).toHaveText(noFrenchSubtitles);
+  await expect(subtitleGroup(page).getByText(/subtitles (here|this)/)).toHaveText(frenchTextCopy);
   await expect(audioGroup(page)).toHaveCount(0);
 });
 
@@ -180,7 +190,7 @@ test("at 390 wide the line shows in the sheet and every row can be reached with 
   await page.keyboard.press("Enter");
   const sheet = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
   await expect(sheet).toBeVisible();
-  await expect(subtitleGroup(page).getByText(noFrenchSubtitles)).toBeVisible();
+  await expect(subtitleGroup(page).getByText(frenchTextCopy)).toBeVisible();
   await expect(audioGroup(page).getByText(noFrenchAudio)).toBeVisible();
 
   await subtitleGroup(page).getByRole("menuitemradio").first().focus();

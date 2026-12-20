@@ -653,6 +653,7 @@
     "tracks.unavailable": "This track isn’t available right now.",
     "tracks.noAudioInLanguage": "No {language} audio for this film.",
     "tracks.noSubtitlesInLanguage": "No {language} subtitles this device can show.",
+    "tracks.subtitlesTextCopy": "{language} subtitles here are a text copy.",
     "tracks.mainTrackOnly": "This device plays only the main audio track, so the server converts this one.",
     "tracks.deviceDoesNotSupport": "This device doesn’t support {format}, so the server converts it.",
     "tracks.deviceDoesNotSupportWithAtmos": "This device doesn’t support {format} or Atmos, so the server converts it.",
