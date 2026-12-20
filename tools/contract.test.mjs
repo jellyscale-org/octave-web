@@ -205,6 +205,13 @@ test("a boolean answer keeps its wire type", () => {
   }
 });
 
+test("the account's name is kept when the server gives one, and absent when it gives none", () => {
+  assert.equal(decodeMe({ isOperator: false, accountName: "Maya André" }).accountName, "Maya André");
+  assert.equal("accountName" in decodeMe({ isOperator: false }), false);
+  assert.equal("accountName" in decodeMe({ isOperator: false, accountName: "" }), false);
+  assert.throws(() => decodeMe({ isOperator: false, accountName: 7 }), /not a string/);
+});
+
 test("unknown fields and other capitals do not break an identity answer", () => {
   for (const vector of cases.identities) {
     const identity = decodeIdentity(vector.body);

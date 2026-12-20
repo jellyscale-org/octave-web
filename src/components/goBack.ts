@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { opensElsewhere } from "../player/sideways.ts";
 import { tabName } from "../data/personWords.ts";
 import { currentPerson } from "../data/people.ts";
+import { sessionState } from "../signIn/session.ts";
 import { words } from "../words.ts";
 import { isSameTitlePage, routeOf, tabOf, type Tab } from "./openedFrom.ts";
 
@@ -68,7 +69,7 @@ export function tabAddress(tab: Tab): string {
 
 // What a tab is called: its name, or for the person's tab, the person's.
 export function tabWord(tab: Tab): string {
-  if (tab === "account") return tabName(currentPerson());
+  if (tab === "account") return tabName(currentPerson(), sessionState().accountName);
   return words[`nav.${tab}`]();
 }
 

@@ -50,9 +50,9 @@ async function failed(page: Page, sentence: string) {
   return dialog;
 }
 
-test("Use another server, confirmed, opens the address step with an empty field", async ({ page }) => {
+test("Use another address, confirmed, opens the address step with an empty field", async ({ page }) => {
   const menu = await openMenu(page);
-  await menu.getByRole("menuitem", { name: "Use another server" }).click();
+  await menu.getByRole("menuitem", { name: "Use another address" }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Where is your server?" })).toBeVisible();
   const field = page.getByRole("textbox", { name: "Server address" });
@@ -81,7 +81,7 @@ test("Sign out, confirmed, clears the page key and shows Sign in", async ({ page
   expect(await storedKey(page)).toBeNull();
 });
 
-for (const action of ["Sign out", "Use another server"] as const) {
+for (const action of ["Sign out", "Use another address"] as const) {
   test(`${action}, answered 401, clears the sign-in and says it had already ended`, async ({ page }) => {
     await page.route("**/api/v1/sign-out", (route) => route.fulfill({
       status: 401,
@@ -188,14 +188,14 @@ test("a sign-out with no connection says this device is offline, and Try again c
   expect(await storedKey(page)).toBeNull();
 });
 
-test("Use another server still lands on the empty address step when session storage rejects writes", async ({ page }) => {
+test("Use another address still lands on the empty address step when session storage rejects writes", async ({ page }) => {
   const menu = await openMenu(page);
   await page.evaluate(() => {
     window.sessionStorage.setItem = () => {
       throw new DOMException("Storage is full", "QuotaExceededError");
     };
   });
-  await menu.getByRole("menuitem", { name: "Use another server" }).click();
+  await menu.getByRole("menuitem", { name: "Use another address" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Where is your server?" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Server address" })).toHaveValue("");
   expect(await storedKey(page)).toBeNull();
@@ -218,7 +218,7 @@ test("Sign out unconfirmed shows the busy sentence, and Cancel closes and leaves
   expect(await storedKey(page)).not.toBeNull();
 });
 
-for (const action of ["Sign out", "Use another server"] as const) {
+for (const action of ["Sign out", "Use another address"] as const) {
   test(`${action} unconfirmed keeps the sign-in and the page key, and Try again completes it`, async ({ page }) => {
     let failing = true;
     await page.route("**/api/v1/sign-out", (route) => {
@@ -257,7 +257,7 @@ test("at 390 wide a failed sign-out keeps its sentence and both actions in view,
   // A sign-in with no named person: its tab reads Account, and its page says This account and gives the address.
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Account", exact: true }).click();
   await screenReady(page, "This account");
-  await expect(page.getByRole("main").getByText(host, { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText(`${host} · signed in on `)).toBeVisible();
   await expect(page.getByRole("main").getByText(/server/i)).toHaveCount(0);
   const signOutRow = page.getByRole("main").getByRole("button", { name: "Sign out", exact: true });
   await signOutRow.click();

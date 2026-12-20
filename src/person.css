@@ -23,6 +23,12 @@
   line-height: 1;
 }
 
+/* A profile's disc takes its own hue: the TV's sign-in disc tone turned to that hue, its lightness and chroma kept, so
+   the initial in the text tone stays at 4.99:1 or more on every hue. */
+.person-disc--hued {
+  background: oklch(from #2e6b2e l c var(--profile-hue));
+}
+
 .person-disc .icon {
   inline-size: 60%;
   block-size: 60%;
@@ -97,6 +103,13 @@
   text-align: start;
   text-decoration: none;
   cursor: pointer;
+}
+
+.person__aside {
+  color: var(--sys-color-text-secondary);
+  font-weight: var(--sys-type-body-font-weight);
+  overflow-wrap: anywhere;
+  text-align: end;
 }
 
 .person__row--quiet {

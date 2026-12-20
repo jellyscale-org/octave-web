@@ -1,8 +1,10 @@
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type CSSProperties } from "react";
 import { Link, type To } from "react-router";
 import { breakpoints } from "../breakpoints.generated.ts";
 import type { Profile } from "../data/people.ts";
 import { personWords, tabName } from "../data/personWords.ts";
+import { profileHue } from "../data/profileHue.ts";
+import { useSession } from "../signIn/session.ts";
 import { Icon, type IconName } from "./Icons.tsx";
 
 // Under 600 px the main links float at the window's foot as the phone's tab bar, each an icon over its name, and the
@@ -44,12 +46,12 @@ export function MainLink({ to, name, current, tabBar, icon, currentIcon, focusKe
   );
 }
 
-// A person's round disc: their initial, or the account icon for a sign-in with no name. Discs wait on the control tone
-// until profiles carry their own hue.
+// A profile's round disc, in its own hue: its initial, or the account icon for a profile with no name.
 export function PersonDisc({ person, className = "" }: { person: Profile | null; className?: string }) {
   const initial = person ? personWords(person).initial : null;
+  const hue = person ? ({ "--profile-hue": profileHue(person.id) } as CSSProperties) : undefined;
   return (
-    <span className={`person-disc ${className}`} aria-hidden="true">
+    <span className={person ? `person-disc person-disc--hued ${className}` : `person-disc ${className}`} style={hue} aria-hidden="true">
       {initial ? <bdi>{initial}</bdi> : <Icon name="account" />}
     </span>
   );
@@ -58,6 +60,7 @@ export function PersonDisc({ person, className = "" }: { person: Profile | null;
 // Under 600 px the person in use is the bar's fourth tab, opening their page. It stays current on Settings, which that
 // page opens.
 export function PersonTab({ person, current }: { person: Profile | null; current: boolean }) {
+  const { accountName } = useSession();
   return (
     <Link
       className={current ? "nav__link nav__link--current nav__link--person" : "nav__link nav__link--person"}
@@ -66,7 +69,7 @@ export function PersonTab({ person, current }: { person: Profile | null; current
       data-focus-key="nav/account"
     >
       <PersonDisc person={person} />
-      <span className="nav__name"><bdi>{tabName(person)}</bdi></span>
+      <span className="nav__name"><bdi>{tabName(person, accountName)}</bdi></span>
     </Link>
   );
 }

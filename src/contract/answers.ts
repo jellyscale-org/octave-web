@@ -88,7 +88,11 @@ export function decodeRefusal(body: unknown): Refusal {
 
 export function decodeMe(body: unknown): Me {
   const answer = object(body, "the me answer");
-  return { isOperator: bool(field(answer, "isOperator"), "isOperator") };
+  const accountName = field(answer, "accountName");
+  const me = { isOperator: bool(field(answer, "isOperator"), "isOperator") };
+  // Omitted when the account has none; an empty one says no more than that.
+  if (accountName === undefined || accountName === null || accountName === "") return me;
+  return { ...me, accountName: text(accountName, "accountName") };
 }
 
 function signedInDevice(value: unknown): SignedInDevice {
@@ -142,7 +146,8 @@ export function decodeWebDevice(body: unknown): WebDevice {
   return { device: signedInDevice(field(answer, "device")) };
 }
 
-function profile(value: unknown): Profile {
+// A profile alone, as adding or renaming one answers.
+export function decodeProfile(value: unknown): Profile {
   const entry = object(value, "a profile");
   return {
     id: text(field(entry, "id"), "profile.id"),
@@ -151,10 +156,9 @@ function profile(value: unknown): Profile {
   };
 }
 
-// Nothing in the app calls these yet.
 export function decodeProfileList(body: unknown): ProfileList {
   const answer = object(body, "the profile list");
-  return { profiles: array(field(answer, "profiles"), "profiles").map(profile) };
+  return { profiles: array(field(answer, "profiles"), "profiles").map(decodeProfile) };
 }
 
 function playableHere(value: unknown): PlayableHere {

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { Icon } from "./Icons.tsx";
 import { swallow, swallowRestOfPress } from "./menuDismiss.ts";
 import { followAnchor, markEdges, placeMenu, pointAround, type MenuPoint } from "./menuPlacement.ts";
 
@@ -7,35 +8,73 @@ export interface ProfileMenuItem {
   label: string;
   // Set apart from the items above by a rule and space.
   separated?: boolean;
+  // Words at the row's end, such as how many profiles there are; part of its accessible name.
+  aside?: string;
+  // Drawn before the label: a profile's disc, or `plus`.
+  lead?: ReactNode;
+  // A choice among the rows: the one in use is checked.
+  checked?: boolean;
   onSelect: () => void;
 }
 
 interface ProfileMenuProps {
   name: string;
   className?: string;
-  detail?: string;
+  // What the menu is about, above its rows: the profile in use, or what the rows choose.
+  head?: ReactNode;
   items: readonly ProfileMenuItem[];
+  // The row focused on opening; the first when it isn't given.
+  focusId?: string;
   point: MenuPoint;
   // The button it opened from, which it follows as the page scrolls or the window resizes.
   opener?: HTMLElement | null;
   onClose: () => void;
+  // Escape, where it goes back a step rather than closing.
+  onEscape?: () => void;
 }
 
 const pressEnds = ["mouseup", "click", "auxclick", "contextmenu"];
 const presses = ["pointerdown", "mousedown", ...pressEnds];
+const rows = "[role='menuitem'], [role='menuitemradio']";
 
-// The account menu. It opens on its first item, and nothing that opened it chooses anything.
-export function ProfileMenu({ name, className, detail, items, point, opener, onClose }: ProfileMenuProps) {
+function MenuRow({ item }: { item: ProfileMenuItem }) {
+  const radio = item.checked !== undefined;
+  return (
+    <button
+      className="menu__item menu__item--profile"
+      role={radio ? "menuitemradio" : "menuitem"}
+      aria-checked={radio ? item.checked : undefined}
+      aria-label={item.aside ? `${item.label}, ${item.aside}` : undefined}
+      type="button"
+      data-menu-row={item.id}
+      onClick={item.onSelect}
+    >
+      {item.lead}
+      <span className="menu__label"><bdi>{item.label}</bdi></span>
+      {item.aside && <span className="menu__aside" aria-hidden="true">{item.aside}</span>}
+      {item.checked && <Icon name="chosen" />}
+    </button>
+  );
+}
+
+// The account menu. It opens on its first item or the one asked for, and nothing that opened it chooses anything.
+export function ProfileMenu({ name, className, head, items, focusId, point, opener, onClose, onEscape }: ProfileMenuProps) {
   const menu = useRef<HTMLDivElement>(null);
 
   // Opened from a button, it reads the button afresh, even on its first frame: the account menu can mount long after
   // it was opened, when the window widens past its sheet.
   const anchor = useCallback(() => (opener ? pointAround(opener, point.alignRight) : point), [point, opener]);
 
+  // Placed again when its content changes, which changes its height.
   useLayoutEffect(() => {
     if (menu.current) placeMenu(menu.current, anchor());
-    menu.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus({ preventScroll: true });
-  }, [anchor]);
+  }, [anchor, name]);
+
+  // Its content changes in place, Switch profile's rows for the account's, so focus follows each change.
+  useLayoutEffect(() => {
+    const asked = focusId === undefined ? null : menu.current?.querySelector<HTMLElement>(`[data-menu-row="${CSS.escape(focusId)}"]`);
+    (asked ?? menu.current?.querySelector<HTMLElement>(rows))?.focus({ preventScroll: true });
+  }, [focusId, name]);
 
   useEffect(() => {
     if (menu.current) return followAnchor(menu.current, anchor);
@@ -57,7 +96,7 @@ export function ProfileMenu({ name, className, detail, items, point, opener, onC
   }, [onClose]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const focusable = Array.from(menu.current?.querySelectorAll<HTMLElement>("[role='menuitem']") ?? []);
+    const focusable = Array.from(menu.current?.querySelectorAll<HTMLElement>(rows) ?? []);
     const index = focusable.indexOf(document.activeElement as HTMLElement);
     const move = (next: number) => {
       event.preventDefault();
@@ -67,7 +106,10 @@ export function ProfileMenu({ name, className, detail, items, point, opener, onC
     else if (event.key === "ArrowUp") move(index - 1);
     else if (event.key === "Home") move(0);
     else if (event.key === "End") move(focusable.length - 1);
-    else if (event.key === "Escape" || event.key === "Tab") {
+    else if (event.key === "Escape" && onEscape) {
+      event.preventDefault();
+      onEscape();
+    } else if (event.key === "Escape" || event.key === "Tab") {
       event.preventDefault();
       onClose();
     }
@@ -83,17 +125,14 @@ export function ProfileMenu({ name, className, detail, items, point, opener, onC
       onKeyDown={onKeyDown}
       onScrollCapture={(event) => markEdges(event.currentTarget)}
     >
-      {detail && <p className="menu__detail"><bdi>{detail}</bdi></p>}
+      {head}
       <ul className="menu__list" role="none">
         {items.map((item) => (
           <li key={item.id} role="none" className={item.separated ? "menu__separated" : undefined}>
-            <button className="menu__item menu__item--profile" role="menuitem" type="button" onClick={item.onSelect}>
-              <span className="menu__label">{item.label}</span>
-            </button>
+            <MenuRow item={item} />
           </li>
         ))}
       </ul>
     </div>
   );
 }
-

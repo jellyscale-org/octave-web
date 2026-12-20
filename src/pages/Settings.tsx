@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link } from "react-router";
 import { Icon } from "../components/Icons.tsx";
+import { ProfileSettings } from "../components/ProfileSettings.tsx";
 import { ShortcutsDialog } from "../components/ShortcutsDialog.tsx";
 import { SignedInDevices } from "../components/SignedInDevices.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
@@ -236,6 +237,7 @@ export function Settings() {
         <h1 className="settings__heading" tabIndex={-1} ref={heading}>{words["heading.settings"]()}</h1>
       </div>
       <SavingError />
+      <ProfileSettings />
       <PlaybackSettings />
       <KeyboardSettings />
       <SignedInDevices />

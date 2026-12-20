@@ -80,6 +80,130 @@ function devicesFor(session: string): FakeDevice[] {
   return fresh;
 }
 
+// Each sign-in's account's profiles, oldest first, and which one this sign-in acts as. `fake-profiles` names them
+// (names joined by commas, each escaped); without it the account has one profile with no name, as a provider that
+// gives none leaves it. `fake-account-name` gives the account its own name.
+interface FakeProfiles {
+  profiles: { id: string; name: string }[];
+  current: string;
+}
+
+const profileLists = new Map<string, FakeProfiles>();
+
+function profilesFor(request: IncomingMessage, session: string): FakeProfiles {
+  const kept = profileLists.get(session);
+  if (kept) return kept;
+  const named = cookies(request).get("fake-profiles");
+  const names = named === undefined ? [""] : named.split(",").map((name) => decodeURIComponent(name));
+  const profiles = names.map((name) => ({ id: randomUUID(), name }));
+  const fresh = { profiles, current: profiles[0]?.id ?? "" };
+  profileLists.set(session, fresh);
+  return fresh;
+}
+
+// Whose place and history a request reads and writes: the profile its sign-in acts as.
+function profileOf(request: IncomingMessage, session: string): string {
+  return `${session}/${profilesFor(request, session).current}`;
+}
+
+function listedProfiles(request: IncomingMessage, session: string) {
+  const { profiles, current } = profilesFor(request, session);
+  return profiles.map((profile) => ({ ...profile, current: profile.id === current }));
+}
+
+// As the contract cleans every account text: control characters become spaces, invisible ones go, and the ends are
+// trimmed; a long name is cut, not refused.
+function cleanName(value: string): string {
+  return value.replace(/\p{Cc}/gu, " ").replace(/[\p{Cf}]/gu, "").trim().slice(0, 128);
+}
+
+// `fake-add-profile`, `fake-rename-profile` and `fake-select-profile` refuse with that reason, or with `no-answer`
+// answer as a gateway with no server behind it would. `fake-profile-limit` sets how many profiles an account may have.
+function forcedRefusal(request: IncomingMessage, response: ServerResponse, cookie: string): boolean {
+  const forced = cookies(request).get(cookie);
+  if (forced === undefined) return false;
+  if (forced === "no-answer") {
+    response.writeHead(502, { "Content-Type": "text/plain" });
+    response.end("Bad gateway");
+    return true;
+  }
+  refuse(response, forced);
+  return true;
+}
+
+function nameRefusal(request: IncomingMessage, session: string, name: string, renamed: string | null): string | null {
+  if (name === "") return "name-not-valid";
+  const others = profilesFor(request, session).profiles.filter((profile) => profile.id !== renamed);
+  return others.some((profile) => profile.name.toLowerCase() === name.toLowerCase()) ? "name-taken" : null;
+}
+
+async function createProfileHandler(request: IncomingMessage, response: ServerResponse) {
+  const session = signedIn(request);
+  if (!session) return refuse(response, "not-signed-in");
+  const body = await readBody(request) as { name?: unknown } | null;
+  if (!body || typeof body.name !== "string") return refuse(response, "invalid-request");
+  if (forcedRefusal(request, response, "fake-add-profile")) return;
+  const name = cleanName(body.name);
+  const refused = nameRefusal(request, session, name, null);
+  if (refused) return refuse(response, refused);
+  const kept = profilesFor(request, session);
+  if (kept.profiles.length >= cookieNumber(request, "fake-profile-limit", 5)) return refuse(response, "too-many-people");
+  const profile = { id: randomUUID(), name };
+  kept.profiles.push(profile);
+  json(response, 201, { ...profile, current: false });
+}
+
+async function renameProfileHandler(request: IncomingMessage, response: ServerResponse, id: string) {
+  const session = signedIn(request);
+  if (!session) return refuse(response, "not-signed-in");
+  const body = await readBody(request) as { name?: unknown } | null;
+  if (!body || typeof body.name !== "string") return refuse(response, "invalid-request");
+  if (forcedRefusal(request, response, "fake-rename-profile")) return;
+  const kept = profilesFor(request, session);
+  const profile = kept.profiles.find((listed) => listed.id.toLowerCase() === id.toLowerCase());
+  if (!profile) return refuse(response, "not-allowed");
+  const name = cleanName(body.name);
+  const refused = nameRefusal(request, session, name, profile.id);
+  if (refused) return refuse(response, refused);
+  profile.name = name;
+  json(response, 200, { ...profile, current: profile.id === kept.current });
+}
+
+async function selectProfileHandler(request: IncomingMessage, response: ServerResponse) {
+  const session = signedIn(request);
+  if (!session) return refuse(response, "not-signed-in");
+  const body = await readBody(request) as { profileId?: unknown } | null;
+  if (forcedRefusal(request, response, "fake-select-profile")) return;
+  const kept = profilesFor(request, session);
+  const profile = kept.profiles.find((listed) => typeof body?.profileId === "string" && listed.id.toLowerCase() === body.profileId.toLowerCase());
+  if (!profile) return refuse(response, "invalid-request");
+  kept.current = profile.id;
+  response.writeHead(204, noStore);
+  response.end();
+}
+
+async function profileRoutes(request: IncomingMessage, response: ServerResponse, address: URL): Promise<boolean> {
+  const route = `${request.method} ${address.pathname}`;
+  if (route === "GET /api/v1/profiles") {
+    const session = signedIn(request);
+    if (!session) refuse(response, "not-signed-in");
+    else json(response, 200, { profiles: listedProfiles(request, session) });
+    return true;
+  }
+  if (route === "POST /api/v1/profiles") {
+    await createProfileHandler(request, response);
+    return true;
+  }
+  if (route === "PUT /api/v1/profiles/selected") {
+    await selectProfileHandler(request, response);
+    return true;
+  }
+  const renamed = /^\/api\/v1\/profiles\/([^/]+)\/name$/.exec(address.pathname);
+  if (request.method !== "PUT" || !renamed?.[1]) return false;
+  await renameProfileHandler(request, response, decodeURIComponent(renamed[1]));
+  return true;
+}
+
 const types: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",
@@ -692,8 +816,12 @@ function continueEntry(entry: (typeof continueEntries)[number]): Shaped {
 
 // The cookie fake-continue-page makes pages smaller, so the app is seen to ask for every page. With
 // fake-continue-endless, every page after the first gives a new cursor, and The Harbour again at a later episode.
+// Only the account's first profile has watched anything: every other starts empty, as a new profile does.
 function continuing(request: IncomingMessage): typeof continueEntries {
-  return cookies(request).get("fake-continue") === "yes" ? continueEntries : [];
+  if (cookies(request).get("fake-continue") !== "yes") return [];
+  const session = signedIn(request);
+  const kept = session === null ? null : profilesFor(request, session);
+  return kept !== null && kept.current !== kept.profiles[0]?.id ? [] : continueEntries;
 }
 
 // Where Play with no startMs starts a title on the list when no report has moved it.
@@ -703,9 +831,10 @@ function continuePlace(request: IncomingMessage, titleId: string): number | unde
 
 // The list as reports leave it: a title moves to its reported place, and one played to its end goes.
 function continuingNow(request: IncomingMessage, session: string): typeof continueEntries {
+  const profile = profileOf(request, session);
   return continuing(request)
-    .filter((entry) => !finished.has(`${session} ${entry.episodeId ?? entry.filmId}`))
-    .map((entry) => ({ ...entry, positionMs: places.get(`${session} ${entry.episodeId ?? entry.filmId}`) ?? entry.positionMs }));
+    .filter((entry) => !finished.has(`${profile} ${entry.episodeId ?? entry.filmId}`))
+    .map((entry) => ({ ...entry, positionMs: places.get(`${profile} ${entry.episodeId ?? entry.filmId}`) ?? entry.positionMs }));
 }
 
 function listContinueWatching(request: IncomingMessage, response: ServerResponse, query: URLSearchParams) {
@@ -752,6 +881,8 @@ type FilmFile = "film" | "broken" | "late" | "converted" | "converted-broken";
 interface FakePlayback {
   id: string;
   session: string;
+  // A playback keeps the profile it started as, whatever the browser switches to meanwhile.
+  profile: string;
   titleId: string;
   versionId: string;
   file: FilmFile;
@@ -769,10 +900,10 @@ interface FakePlayback {
 }
 
 const playbacks = new Map<string, FakePlayback>();
-// Each sign-in's place in each title, as reports leave it, which Play with no startMs starts at.
-// shortcut: kept per sign-in, not per person, and never moved by another playback; enough for one browser's tests.
+// Each profile's place in each title, as reports leave it, which Play with no startMs starts at.
+// shortcut: never moved by another playback; enough for one browser's tests.
 const places = new Map<string, number>();
-// Each sign-in's titles played to their end, which leave its Continue watching.
+// Each profile's titles played to their end, which leave its Continue watching.
 const finished = new Set<string>();
 const playbackLinks = new Map<string, FakePlayback>();
 const filmPath = fileURLToPath(new URL("../films/out/file/film.mp4", import.meta.url));
@@ -911,11 +1042,12 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   // Before the file's own start is taken as its start, past its end as its end, as the contract says.
   const from = typeof body.startMs === "number"
     ? body.startMs
-    : places.get(`${session} ${String(details.id)}`) ?? continuePlace(request, String(details.id)) ?? fileStartMs;
+    : places.get(`${profileOf(request, session)} ${String(details.id)}`) ?? continuePlace(request, String(details.id)) ?? fileStartMs;
   const startMs = Math.max(fileStartMs, Math.min(from, fileStartMs + filmLengthMs));
   const playback: FakePlayback = {
     id: randomUUID(),
     session,
+    profile: profileOf(request, session),
     titleId: String(details.id),
     versionId: String(version.id),
     file,
@@ -1015,7 +1147,7 @@ async function reportPlayback(request: IncomingMessage, response: ServerResponse
   // The cookie fake-report-wait holds each report that long before it lands, as a slow server's would.
   await new Promise((resolve) => setTimeout(resolve, cookieNumber(request, "fake-report-wait", 0)));
   // In the last 5 % the title is played, and its place goes back to the beginning.
-  const key = `${playback.session} ${playback.titleId}`;
+  const key = `${playback.profile} ${playback.titleId}`;
   const played = Number(body.positionMs) >= filmLengthMs * 0.95;
   if (played) places.delete(key);
   else places.set(key, Number(body.positionMs));
@@ -1365,8 +1497,11 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
       return startWebSignIn(request, response, query);
     case "POST /api/v1/sign-in/web":
       return finishWebSignIn(request, response);
-    case "GET /api/v1/me":
-      return signedIn(request) ? json(response, 200, { isOperator: false }) : refuse(response, "not-signed-in");
+    case "GET /api/v1/me": {
+      const accountName = cookies(request).get("fake-account-name");
+      const me = accountName === undefined ? { isOperator: false } : { isOperator: false, accountName: decodeURIComponent(accountName) };
+      return signedIn(request) ? json(response, 200, me) : refuse(response, "not-signed-in");
+    }
     case "GET /api/v1/films":
       return listTitles(request, response, "films", query);
     case "GET /api/v1/shows":
@@ -1396,6 +1531,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     case "POST /fake/end":
       sessions.delete(query.get("session") ?? "");
       deviceLists.delete(query.get("session") ?? "");
+      profileLists.delete(query.get("session") ?? "");
       return json(response, 200, {});
     case "GET /fake/posters-asked":
       return json(response, 200, postersAsked.get(query.get("session") ?? "") ?? []);
@@ -1409,6 +1545,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   }
   if (await playbackRoutes(request, response, address)) return;
   if (await tvRoutes(request, response, address)) return;
+  if (await profileRoutes(request, response, address)) return;
   if (request.method === "GET" && address.pathname === "/api/v1/devices") return listDevicesHandler(request, response);
   const devicePath = /^\/api\/v1\/devices\/([^/]+)$/.exec(address.pathname);
   if (request.method === "DELETE" && devicePath?.[1]) return signOutDeviceHandler(request, response, decodeURIComponent(devicePath[1]));

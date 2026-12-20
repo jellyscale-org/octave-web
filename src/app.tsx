@@ -11,6 +11,8 @@ import { Browse } from "./pages/Browse.tsx";
 import { Search } from "./pages/Search.tsx";
 import { Person } from "./pages/Person.tsx";
 import { Settings } from "./pages/Settings.tsx";
+import { WhosWatching } from "./pages/WhosWatching.tsx";
+import { useProfiles } from "./signIn/profiles.ts";
 import { TitlePage } from "./pages/TitlePage.tsx";
 
 // Player code, hls.js included, loads only when a title is opened.
@@ -37,6 +39,7 @@ function Screens() {
         <Route path="/shows" element={<Browse key="shows" kind="shows" />} />
         <Route path="/search" element={<Search />} />
         <Route path="/account" element={<Person />} />
+        <Route path="/profiles" element={<WhosWatching />} />
         <Route path="/settings" element={<Settings />} />
         {/* Old grouped Settings links (…/settings/account and the like) land on Settings, not Home. */}
         <Route path="/settings/:group" element={<Navigate to="/settings" replace />} />
@@ -47,11 +50,22 @@ function Screens() {
 }
 
 // Approving a TV shows nothing of anyone's library: it has its own page, outside the screens.
+// A new sign-in to an account with two or more profiles asks who's watching before anything else shows.
+function Chosen({ askWho }: { askWho: boolean }) {
+  if (!askWho) return <Screens />;
+  return (
+    <main className="who-page" id="content" tabIndex={-1}>
+      <WhosWatching afterSignIn />
+    </main>
+  );
+}
+
 function Gates() {
   const approving = useMatch(approvalRoute) !== null;
+  const { askWho } = useProfiles();
   return (
     <SignInGate>
-      {approving ? <ApproveTv /> : <Screens />}
+      {approving ? <ApproveTv /> : <Chosen askWho={askWho} />}
     </SignInGate>
   );
 }

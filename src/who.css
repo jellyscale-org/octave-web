@@ -28,7 +28,7 @@
 
 /* ---------- The account button ---------- */
 
-/* The control tone draws its disc; an edge would read as focus, so only the keyboard's ring draws one. */
+/* The profile's disc fills it; an edge would read as focus, so only the keyboard's ring draws one. */
 .account {
   position: relative;
   display: inline-grid;
@@ -42,6 +42,18 @@
   font-family: var(--sys-type-label-font-family);
   font-weight: var(--sys-type-label-font-weight);
   cursor: pointer;
+}
+
+.account .person-disc {
+  inline-size: 100%;
+  block-size: 100%;
+  font-size: 1rem;
+}
+
+/* While its menu is open the disc is filled in the text tone, its initial dark on it. */
+.account[aria-expanded="true"] .person-disc {
+  background: var(--sys-color-text-primary);
+  color: #101010;
 }
 
 /* ---------- Menus and the confirmation ---------- */
@@ -62,9 +74,70 @@
   border-block-start: var(--ref-border-hairline) solid var(--sys-color-line-subtle);
 }
 
+/* An account menu row: a disc or plus, the words, then what it counts or the check of the profile in use. */
 .menu__item--profile {
+  display: flex;
+  align-items: center;
+  gap: var(--sys-space-s);
+}
+
+.menu__item--profile .menu__label {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.menu__aside {
+  flex: none;
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-note-font-family);
+  font-size: var(--sys-type-note-font-size);
+}
+
+/* On the hover fill the secondary tone would fade; the row's own ink keeps it readable there. */
+.menu__item--profile:hover .menu__aside {
+  color: inherit;
+}
+
+/* The profile in use, above the account's rows: its disc, name and the account's line. */
+.menu__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sys-space-s);
+  padding: var(--sys-space-s) var(--sys-space-m);
+}
+
+.menu__head .person-disc {
+  inline-size: 40px;
+  block-size: 40px;
+  font-size: 1rem;
+}
+
+.menu__who {
   display: grid;
-  gap: var(--sys-space-xs);
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.menu__name {
+  font-family: var(--sys-type-label-font-family);
+  font-weight: var(--sys-type-label-font-weight);
+}
+
+.menu__line {
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-note-font-family);
+  font-size: var(--sys-type-note-font-size);
+  line-height: var(--sys-type-note-line-height);
+}
+
+/* Switch profile's heading, in place of the profile above the rows. */
+.menu__heading {
+  margin: 0;
+  padding: var(--sys-space-s) var(--sys-space-m) var(--sys-space-xs);
+  font-family: var(--sys-type-label-font-family);
+  font-size: inherit;
+  font-weight: var(--sys-type-label-font-weight);
 }
 
 .menu__help {
