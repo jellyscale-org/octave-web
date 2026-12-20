@@ -57,7 +57,7 @@ test("the title page lists subtitles of pictures as not supported, shows Off tho
   await page.keyboard.press("Escape");
 
   const asked = page.waitForRequest(isPlay);
-  await page.getByRole("button", { name: /^Reels, Play, .*ends at / }).click();
+  await page.getByRole("button", { name: /^Reels, Play, Ends at / }).click();
   const body = (await asked).postDataJSON() as Record<string, unknown>;
   expect(body.subtitleTrackId).toBeUndefined();
 });
@@ -68,7 +68,7 @@ test("a text subtitle chosen on the title page still goes with the Play", async 
   await subtitlesPill(page, words["tracks.off"]()).click();
   await page.getByRole("menuitemradio", { name: "French", exact: true }).click();
   const asked = page.waitForRequest(isPlay);
-  await page.getByRole("button", { name: /^Reels, Play, .*ends at / }).click();
+  await page.getByRole("button", { name: /^Reels, Play, Ends at / }).click();
   expect(((await asked).postDataJSON() as { subtitleTrackId?: string }).subtitleTrackId).toBe("reels-french");
 });
 

@@ -39,11 +39,11 @@ test("a film's card in Films opens its page from the server, with only what the 
   await expect(page.locator(".title-card__facts")).toHaveText("2004");
   // The server remembers no place yet, so the film plays from its start; it serves no picture, description or cast,
   // so the stage holds the title's hue alone, and nothing invented stands in for the rest.
-  await expect(page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^12 Rooms, Play, 1 hour, 52 minutes, ends at / })).toBeVisible();
   await expect(page.locator(".title-card .type-card")).toBeVisible();
   await expect(page.locator(".title-card__description, .title-rating, .genre-chips, .title-facts")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Mark as/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^12 Rooms, Play, .*ends at \d/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^12 Rooms, Play, 1 hour, 52 minutes, ends at \d/ })).toBeVisible();
 });
 
 test("a film's enriched facts show as the server sends them, read-only, with where they come from", async ({ page }) => {
@@ -106,7 +106,7 @@ test("a film's versions are named by their picture, and choosing one changes its
   await sheet.getByRole("button", { name: "1080p", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(more).toBeFocused();
-  await expect(page.getByRole("button", { name: /^12 Rooms, Play, .*ends at \d/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^12 Rooms, Play, 1 hour, 50 minutes, ends at \d/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Audio/ })).toHaveCount(0);
   // The value in use stands at the Version row's end.
   await more.click();
@@ -291,7 +291,7 @@ test("a title opened again shows at once, and asks for itself again", async ({ p
   await page.goForward();
   await expect(heading).toBeVisible();
   await expect(page.locator(".title-card__facts")).toHaveText("2004");
-  await expect(page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^12 Rooms, Play, 1 hour, 52 minutes, ends at / })).toBeVisible();
   release();
   await expect.poll(() => titleRequests(sent)).toEqual(["/api/v1/titles/film-rooms"]);
   await expect(heading).toBeVisible();
@@ -307,7 +307,7 @@ async function keepRooms(page: Page) {
 test("a title played is asked for again before it shows, never shown as kept", async ({ page }) => {
   await keepRooms(page);
   const play = page.waitForRequest((request) => request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/playbacks");
-  await page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / }).click();
+  await page.getByRole("button", { name: /^12 Rooms, Play, 1 hour, 52 minutes, ends at / }).click();
   await play;
 
   const release = await holdTitles(page);
@@ -316,7 +316,7 @@ test("a title played is asked for again before it shows, never shown as kept", a
   // Its card's name shows, never its kept details.
   await expect(page.getByRole("button", { name: /^12 Rooms, Play/ })).toHaveCount(0);
   release();
-  await expect(page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^12 Rooms, Play, 1 hour, 52 minutes, ends at / })).toBeVisible();
 });
 
 test("a title the server refuses on asking again goes, and its words show", async ({ page }) => {
@@ -336,7 +336,7 @@ test("a title that can't be reached on asking again stays as shown, and says not
   await asked;
   await page.waitForTimeout(300);
   await expect(page.getByRole("heading", { level: 1, name: "12 Rooms" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^12 Rooms, Play, 1 hour, 52 minutes, ends at / })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
@@ -367,7 +367,7 @@ test("after signing out, a title opened before never shows from memory", async (
 test("a film's page works from the keyboard alone, and its choices close on Tab unchanged", async ({ page }) => {
   await openSignedIn(page, titleAddress("film-rooms"));
   await page.getByRole("heading", { level: 1, name: "12 Rooms" }).focus();
-  for (const name of [/^12 Rooms, Play, .*ends at /, "More", "Audio English 5.1", "Subtitles Off"]) {
+  for (const name of [/^12 Rooms, Play, 1 hour, 52 minutes, ends at /, "More", "Audio English 5.1", "Subtitles Off"]) {
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name })).toBeFocused();
   }
@@ -521,7 +521,7 @@ test.describe("in a wide window", () => {
     await expect(page.getByText(/TMDB/)).toHaveCount(0);
     await expect(page.getByRole("region", { name: "About this film" })).toHaveCount(0);
     // The server remembers no place yet: Play, saying when the film would end, and no note, ring or mark.
-    await expect(page.getByRole("button", { name: /^12 Rooms, Play, .*ends at \d/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^12 Rooms, Play, Ends at \d/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Mark as/ })).toHaveCount(0);
 
     await page.getByRole("button", { name: "More", exact: true }).click();

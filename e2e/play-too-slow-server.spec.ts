@@ -54,7 +54,7 @@ test("a film the server can't convert fast enough offers another version, then s
   await refuseAsTooSlow(page);
   const versions = playedVersions(page);
   await page.goto(`${fakeServerAddress}#/title/film-rooms`);
-  await page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / }).click();
+  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
 
   // Never the device: the heading names no device, and the line names the server by its address.
   const alert = page.getByRole("alert");
@@ -77,7 +77,7 @@ test("a film the server can't convert fast enough offers another version, then s
   await expect(page.getByRole("menu")).toHaveCount(0);
 
   // That version refused too leaves none to try: the line says who can help, and the way back is all there is.
-  await page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / }).click();
+  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
   await expect(alert).toContainText(noneLine);
   const back = page.getByRole("link", { name: roomsBack });
   await expect(back).toBeFocused();
@@ -91,7 +91,7 @@ test("a film the server can't convert fast enough offers another version, then s
   await back.click();
   await expect(page).toHaveURL(/#\/title\/film-rooms$/);
   await expect(page.getByRole("menu")).toHaveCount(0);
-  await page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / }).click();
+  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
   await expect(chooseAnother(page)).toBeFocused();
 });
 
@@ -152,7 +152,7 @@ test("a no-pick Play whose answer names a version tries that version, and the ne
   await page.keyboard.press("Enter");
 
   // The 4K version refused too leaves none to try, and the versions asked for are the server's and then 4K.
-  await page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / }).click();
+  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
   await expect(alert).toContainText(noneLine);
   await expect(chooseAnother(page)).toHaveCount(0);
   await expect(tryAgain(page)).toHaveCount(0);
@@ -206,9 +206,9 @@ test("a title's page that couldn't be drawn after Choose another version drops w
   // Any other way back to the title starts a fresh play: Version stays closed, and its next Play tries from the start.
   await page.goto(`${fakeServerAddress}#/films`);
   await page.goto(`${fakeServerAddress}#/title/film-rooms`);
-  await expect(page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^12 Rooms, Play, Ends at / })).toBeVisible();
   await expect(page.getByRole("menu")).toHaveCount(0);
-  await page.getByRole("button", { name: /^12 Rooms, Play, .*ends at / }).click();
+  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
   await expect(chooseAnother(page)).toBeFocused();
 });
 
