@@ -602,6 +602,8 @@ test("a Play refused at the account's stream limit says so with the server's add
   const leftBehind = page.waitForRequest((request) => request.method() === "DELETE" && path(request).startsWith("/api/v1/playbacks/"));
   await page.goBack();
   await leftBehind;
+  // Let the way back finish before another page is opened over it.
+  await expect(page.locator("[data-focus-key='title/primary']")).toBeVisible();
   await cookie(page, "fake-play", "account-stream-limit");
 
   // An episode is named under its show and place, and leads back to the show.
