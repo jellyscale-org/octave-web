@@ -6,7 +6,7 @@ import { useAccountLine } from "../signIn/useAccountLine.ts";
 import { personWords } from "../data/personWords.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { useSession } from "../signIn/session.ts";
-import { selectProfile, useProfiles } from "../signIn/profiles.ts";
+import { selectProfile, switchingProfile, useProfiles } from "../signIn/profiles.ts";
 import { words } from "../words.ts";
 import { AddProfileDialog } from "./AddProfileDialog.tsx";
 import { Icon } from "./Icons.tsx";
@@ -152,8 +152,10 @@ export function useAccountMenu(person: Profile | null): AccountMenu | null {
     else reopen(from, "add-profile");
   }
 
-  // Choosing the profile in use changes nothing; another is chosen for the whole browser, and Home opens as it.
+  // Choosing the profile in use changes nothing; another is chosen for the whole browser, and Home opens as it. While
+  // a switch is out, nothing more is chosen.
   async function choose(profile: Profile) {
+    if (switchingProfile()) return;
     if (profile.id === person?.id) {
       close();
       return;

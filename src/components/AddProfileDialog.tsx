@@ -17,6 +17,8 @@ export function AddProfileDialog({ onClose }: AddProfileDialogProps) {
   const [name, setName] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  // One add at a time, even for two presses before the page draws again.
+  const asking = useRef(false);
   // Cancel while an add is out closes the dialog at once; the answer that comes after changes nothing here.
   const open = useRef(true);
 
@@ -34,9 +36,13 @@ export function AddProfileDialog({ onClose }: AddProfileDialogProps) {
 
   async function add(event: FormEvent) {
     event.preventDefault();
-    if (adding) return;
+    if (asking.current) return;
+    asking.current = true;
     setAdding(true);
+    // Said again if it fails again, so a failure tried again is never silent.
+    setProblem(null);
     const change = await addProfile(name);
+    asking.current = false;
     if (!open.current) return;
     setAdding(false);
     if (change.kind === "done") {

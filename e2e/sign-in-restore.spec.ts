@@ -64,3 +64,32 @@ test("coming back from the sign-in page by the back-forward cache clears this ta
   await expect(signInButton(other)).toBeFocused();
   await expect(other.getByText("Signing in is under way in another tab.")).toHaveCount(0);
 });
+
+test("a page restored after another tab switched profile draws nothing as the profile before, and opens Home as the new one", async ({ page, request, browserName }) => {
+  test.skip(browserName !== "chromium", "Only Chrome restores from the back-forward cache under Playwright");
+  await page.addInitScript(() => {
+    window.addEventListener("pageshow", (event) => {
+      if (!event.persisted) return;
+      // Anything of the person drawn between the restore and the page loading afresh.
+      new MutationObserver(() => {
+        if (document.querySelector("[aria-label='Account']")) sessionStorage.setItem("drawn-after-restore", "yes");
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+  });
+  await page.context().addCookies([{ name: "fake-profiles", value: "Maya,Sam", url: fakeServerAddress }]);
+  const seed = await seedSignIn(page, request);
+  await page.goto(`${fakeServerAddress}#/films`);
+  await screenReady(page, "Films");
+  await page.goto(`${fakeServerAddress}fake/blank`);
+  // Another tab of this browser chooses Sam.
+  await page.evaluate(async (key) => {
+    const headers = { "Jellyscale-Page-Key": key, "Content-Type": "application/json" };
+    const { profiles } = await (await fetch("/api/v1/profiles", { headers })).json() as { profiles: Array<{ id: string; name: string }> };
+    const sam = profiles.find((profile) => profile.name === "Sam");
+    await fetch("/api/v1/profiles/selected", { method: "PUT", headers, body: JSON.stringify({ profileId: sam?.id }) });
+  }, seed.key);
+  await page.evaluate(() => history.back());
+  await screenReady(page, "Home");
+  await expect(page.getByRole("button", { name: "Account", exact: true })).toHaveText("S");
+  expect(await page.evaluate(() => sessionStorage.getItem("drawn-after-restore"))).toBeNull();
+});

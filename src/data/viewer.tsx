@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { loadPreferences, savePreferences, subscribePreferences, type Preferences } from "./preferences.ts";
 import { useCurrentPerson } from "./people.ts";
 import { words } from "../words.ts";
@@ -33,7 +33,9 @@ export function ViewerProvider({ children }: { children: ReactNode }) {
   const [watched, setWatched] = useState<Record<string, boolean>>({});
   const [removed, setRemoved] = useState<Record<string, boolean>>({});
   const [cleared, setCleared] = useState<Record<string, boolean>>({});
-  const [toast, setToast] = useState<string | null>(null);
+  // Each toast is a new one, even with the same words as the last: it is said again and stays its full time.
+  const [toast, setToast] = useState<{ message: string; id: number } | null>(null);
+  const say = useCallback((message: string) => setToast((last) => ({ message, id: (last?.id ?? 0) + 1 })), []);
 
   useEffect(() => {
     if (!toast) return;
@@ -55,17 +57,17 @@ export function ViewerProvider({ children }: { children: ReactNode }) {
       isOnContinue: (key, initial) => (historyOf && !removed[own(key)] ? initial : false),
       mark: (key, next) => {
         setWatched((current) => ({ ...current, [own(key)]: next }));
-        setToast(next ? words["toast.markedWatched"]() : words["toast.markedNotWatched"]());
+        say(next ? words["toast.markedWatched"]() : words["toast.markedNotWatched"]());
       },
       remove: (key) => {
         setRemoved((current) => ({ ...current, [own(key)]: true }));
-        setToast(words["toast.removedFromContinue"]());
+        say(words["toast.removedFromContinue"]());
       },
       clear: (key) => {
         setCleared((current) => ({ ...current, [own(key)]: true }));
-        setToast(words["toast.clearedPlace"]());
+        say(words["toast.clearedPlace"]());
       },
-      notify: setToast,
+      notify: say,
       preferences,
       preferenceError,
       setPreference: (key, value) => {
@@ -85,12 +87,12 @@ export function ViewerProvider({ children }: { children: ReactNode }) {
       },
       singleKeys: preferences.singleKeys,
     };
-  }, [person, historyOf, preferences, preferenceError, watched, removed, cleared]);
+  }, [person, historyOf, preferences, preferenceError, watched, removed, cleared, say]);
 
   return (
     <ViewerContext.Provider value={value}>
       {children}
-      {toast && <p className="toast" role="status">{toast}</p>}
+      {toast && <p className="toast" role="status" key={toast.id}>{toast.message}</p>}
     </ViewerContext.Provider>
   );
 }

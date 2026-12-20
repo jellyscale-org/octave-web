@@ -8,7 +8,7 @@ import { PersonDisc, useTabBar } from "../components/TabBar.tsx";
 import { currentPerson, type Profile } from "../data/people.ts";
 import { personWords } from "../data/personWords.ts";
 import { useViewer } from "../data/viewer.tsx";
-import { selectProfile, stopAskingWho, useProfiles } from "../signIn/profiles.ts";
+import { selectProfile, stopAskingWho, switchingProfile, useProfiles } from "../signIn/profiles.ts";
 import { useSession } from "../signIn/session.ts";
 import { words } from "../words.ts";
 
@@ -48,10 +48,12 @@ export function WhosWatching({ afterSignIn = false }: { afterSignIn?: boolean })
     setFocusAfter(null);
   }, [focusAfter]);
 
+  // While a switch is out, nothing more is chosen. The profile in use opens Home in place of this page, as a switch does.
   async function choose(profile: Profile) {
+    if (switchingProfile()) return;
     if (profile.id === currentPerson()?.id) {
       stopAskingWho();
-      navigate("/");
+      navigate("/", { replace: true });
       return;
     }
     const outcome = await selectProfile(profile);

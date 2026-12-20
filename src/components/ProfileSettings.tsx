@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { personWords } from "../data/personWords.ts";
 import { nameProblem } from "../data/profileNames.ts";
 import { renameProfile, useProfiles } from "../signIn/profiles.ts";
@@ -15,17 +15,22 @@ export function ProfileSettings() {
   const [name, setName] = useState(current?.name ?? "");
   const [problem, setProblem] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
+  // One rename at a time, even for two presses before the page draws again.
+  const asking = useRef(false);
   if (!current) return null;
   const profile = current;
 
   async function rename(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (renaming) return;
+    if (asking.current) return;
+    asking.current = true;
     setRenaming(true);
+    // Said again if it fails again, so a failure tried again is never silent.
+    setProblem(null);
     const change = await renameProfile(profile, name);
+    asking.current = false;
     setRenaming(false);
     if (change.kind === "done") {
-      setProblem(null);
       setName(change.profile.name);
       return;
     }
