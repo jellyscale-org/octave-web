@@ -17,6 +17,8 @@ export function AddProfileDialog({ onClose }: AddProfileDialogProps) {
   const [name, setName] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  // Cancel while an add is out closes the dialog at once; the answer that comes after changes nothing here.
+  const open = useRef(true);
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -24,6 +26,8 @@ export function AddProfileDialog({ onClose }: AddProfileDialogProps) {
   }, []);
 
   function close(added: Profile | null) {
+    if (!open.current) return;
+    open.current = false;
     dialog.current?.close();
     onClose(added);
   }
@@ -33,6 +37,7 @@ export function AddProfileDialog({ onClose }: AddProfileDialogProps) {
     if (adding) return;
     setAdding(true);
     const change = await addProfile(name);
+    if (!open.current) return;
     setAdding(false);
     if (change.kind === "done") {
       close(change.profile);

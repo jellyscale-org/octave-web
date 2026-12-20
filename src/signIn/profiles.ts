@@ -58,10 +58,17 @@ export function noteNewSignIn(): void {
   newSignIn = true;
 }
 
+// Asked again after this page last knew, as when it comes back from the back-forward cache, the server may act as
+// another profile now: then Home opens afresh as that one, as after a switch.
 export function adoptProfiles(listed: ProfileList): void {
   const askWho = newSignIn && listed.profiles.length >= 2;
   newSignIn = false;
-  set({ list: listed.profiles, current: currentOf(listed.profiles), askWho });
+  const current = currentOf(listed.profiles);
+  if (state.current !== null && current !== null && current.id !== state.current.id) {
+    openHomeAfresh();
+    return;
+  }
+  set({ list: listed.profiles, current, askWho });
 }
 
 export function forgetProfiles(): void {

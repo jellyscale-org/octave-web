@@ -103,7 +103,6 @@ export const words = {
   "action.ok": () => `OK`,
   "action.continue": () => `Continue`,
   "action.cancel": () => `Cancel`,
-  "action.changeServer": () => `Use another server`,
   "action.useAnotherAddress": () => `Use another address`,
   "action.changeAddress": () => `Change the address`,
   "action.chooseEpisode": () => `Choose an episode`,
