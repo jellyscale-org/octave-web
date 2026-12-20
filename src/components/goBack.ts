@@ -104,12 +104,6 @@ window.history.replaceState = (state: unknown, unused: string, url?: string | UR
   replace({ ...fieldsOf(state), depth: depth() ?? 0, at: addressOf(url), from: kept?.from }, unused, url);
 };
 
-// The entries behind this one belong to an earlier choice of who's watching, which Back never returns to: this entry
-// counts as the first, so the page's own Back opens its parent screen in its place, and says so.
-export function startEntriesHere(): void {
-  replace({ ...fieldsOf(window.history.state), depth: 0 }, "");
-}
-
 // Back or Forward last arrived at an entry Octave wrote, as against one opened, typed or reloaded. Decided as it
 // arrives, so a later write to the same entry changes nothing.
 const loadedByTraversal = performance.getEntriesByType("navigation").some((entry) => (entry as PerformanceNavigationTiming).type === "back_forward");

@@ -34,7 +34,7 @@ test("one profile's place is never another's, whatever each was left with", () =
 
   assert.equal(tabPlaceStore(area).place("robin", "films")?.focusKey, "films/heat");
   assert.equal(tabPlaceStore(area).place("sam", "films")?.focusKey, "films/tokyo");
-  // Watching with others is nobody's, and keeps its own places apart.
+  // With no profile showing, places are nobody's and kept apart.
   store.keep(null, "films", { focusKey: null, card: null, scrollY: 40, rows: {} });
   assert.equal(tabPlaceStore(area).place("robin", "films")?.scrollY, 1200);
   assert.equal(tabPlaceStore(area).place(null, "films")?.scrollY, 40);

@@ -7,8 +7,8 @@
     --foot-reach: calc(var(--sys-size-nav-height) + var(--ref-space-16) + env(safe-area-inset-bottom, 0px));
   }
 
-  /* No bar at the top: what is left of it (the line while watching with others) sits in the page's flow and scrolls
-     with it, over the page and its stage. */
+  /* No bar at the top: what is left of the header sits in the page's flow and scrolls with it, over the page and its
+     stage. */
   .header,
   .header--over-stage,
   html[data-title-color] .header:not(.header--over-stage) {

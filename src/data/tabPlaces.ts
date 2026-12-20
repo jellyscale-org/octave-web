@@ -3,12 +3,12 @@ import type { StorageArea } from "./keptColors.ts";
 // The place each tab was left in, for the person whose library is showing: kept so a tab opened again is where they left
 // it, after a reload too — the key of the control that had focus, the page's scroll and each scrolling row's. Nothing else
 // is kept: no name, no address, no link, and only the three tabs. Each profile's places stand apart, by its id alone, so a
-// profile switched through Who's watching? never finds another's card or place; they all go when the sign-in ends.
+// profile switched to never finds another's card or place; they all go when the sign-in ends.
 
 const storageKey = "octave.web.tab-places";
 // A profile's own id, as the server gives it: never a name or free text.
 const profilePattern = /^[A-Za-z0-9_-]{1,64}$/;
-// Watching with others is nobody's, and no id can be this, so it can never be a profile's own places.
+// Places with no profile showing are nobody's, and no id can be this, so they can never be a profile's own places.
 const shared = "*";
 // Places kept apart for this many profiles at most, the least recently left going first.
 const profileAtMost = 8;
@@ -176,7 +176,7 @@ function originStorage(): StorageArea | null {
 const store = tabPlaceStore(originStorage());
 
 // The place this profile left this tab in, when there is one. A profile is the person whose library is showing, by id
-// alone, or nobody while watching with others.
+// alone, or nobody while no profile shows.
 export function tabPlace(profile: string | null, tab: string): TabPlace | undefined {
   return store.place(profile, tab);
 }
