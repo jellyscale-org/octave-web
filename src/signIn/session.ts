@@ -1,14 +1,14 @@
 import { useSyncExternalStore } from "react";
-import { decodeIdentity, decodeMe, decodeWebDevice } from "../contract/answers.ts";
 import { clearKeptAnswers } from "../data/keptAnswers.ts";
 import { clearTabPlaces } from "../data/tabPlaces.ts";
 import { clearKeptColors } from "../data/keptColors.ts";
 import { approvalRoute, arrival } from "./arrival.ts";
-import { callServer, leaveForSignIn, onSignInEnded, type Answer } from "./client.ts";
+import { callServer, leaveForSignIn, onSignInEnded } from "./client.ts";
 import { stillHoldsSignIn } from "./heldSignIn.ts";
 import { signOutOutcome, type SignOutOutcome } from "./signOutOutcome.ts";
 import { deviceName } from "./deviceName.ts";
 import { adoptProfiles, forgetProfiles, noteNewSignIn, readProfiles, watchForSwitchElsewhere } from "./profiles.ts";
+import { accountNameOf, askWho, offerOf, problemOf, signedInAtOf, type Answers, type SessionNotice } from "./sessionAnswers.ts";
 import { returnAddress } from "./returnAddress.ts";
 import {
   beginPending,
@@ -34,6 +34,8 @@ import {
 
 const useSample = import.meta.env.DEV || import.meta.env.VITE_SAMPLE_DATA === "true";
 
+export type { SessionNotice };
+
 export type SessionStatus =
   | "sample"
   // Asking the server whether the key this browser holds still works; nothing of anyone's shows meanwhile.
@@ -46,15 +48,6 @@ export type SessionStatus =
   | "signed-in"
   // Signed in here, but the server didn't answer as it should.
   | "unreachable";
-
-export type SessionNotice =
-  | { kind: "signed-out" }
-  | { kind: "ended" }
-  | { kind: "refused"; reason: string; action: string }
-  | { kind: "failed" }
-  | { kind: "no-answer" }
-  | { kind: "foreign" }
-  | { kind: "storage-blocked" };
 
 export interface SessionState {
   readonly status: SessionStatus;
@@ -70,12 +63,6 @@ export interface SessionState {
 function noticeOf(notice: Notice | null): SessionNotice | null {
   if (notice === null) return null;
   return notice === "signed-out" ? { kind: "signed-out" } : { kind: "ended" };
-}
-
-function problemOf(answer: Answer): SessionNotice {
-  if (answer.kind === "no-answer") return { kind: "no-answer" };
-  if (answer.kind === "refused") return { kind: "refused", reason: answer.refusal.reason, action: answer.refusal.action };
-  return { kind: "foreign" };
 }
 
 function startingState(): SessionState {
@@ -150,18 +137,6 @@ function fail(notice: SessionNotice) {
 
 type From = "checking" | "unreachable" | "finishing";
 
-// Who is signed in, and as which of the account's profiles: nothing shows until both are known.
-interface Answers {
-  me: Answer;
-  profiles: Answer | null;
-}
-
-async function askWho(signal?: AbortSignal): Promise<Answers> {
-  const me = await callServer("me", { signal, ownEnd: true });
-  if (me.kind !== "ok") return { me, profiles: null };
-  return { me, profiles: await callServer("listProfiles", { signal, ownEnd: true }) };
-}
-
 // Asks the server whether the key this browser holds still works. A repeat ask, from the screen that can't reach it,
 // leaves that screen up while it waits. One ask is out at a time: a newer one gives up on an older one, whose answer,
 // even that the sign-in has ended, then changes nothing.
@@ -180,14 +155,6 @@ async function verify(from: From = "checking") {
     return;
   }
   settle(answers, from);
-}
-
-function accountNameOf(body: unknown): string | null | undefined {
-  try {
-    return decodeMe(body).accountName ?? null;
-  } catch {
-    return undefined;
-  }
 }
 
 function settle(answers: Answers, from: From) {
@@ -248,15 +215,6 @@ export function holdRetries(held: boolean): void {
   retryLater();
 }
 
-function signedInAtOf(body: unknown): number | null {
-  try {
-    const time = Date.parse(decodeWebDevice(body).device.signedInAt);
-    return Number.isFinite(time) ? time : Date.now();
-  } catch {
-    return null;
-  }
-}
-
 async function finish(code: string, pending: PendingSignIn) {
   const name = deviceName(navigator.userAgent, navigator.maxTouchPoints);
   const body = name ? { code, pageKey: pending.key, name } : { code, pageKey: pending.key };
@@ -278,21 +236,6 @@ async function finish(code: string, pending: PendingSignIn) {
   clearTabPlaces();
   noteNewSignIn();
   settle(await askWho(), "finishing");
-}
-
-type Offer = { kind: "problem"; notice: SessionNotice } | { kind: "offered"; proveFor: boolean };
-
-// Whether the server signs in a browser, and whether it also proves who the person is for a TV in the same trip.
-function offerOf(answer: Answer): Offer {
-  if (answer.kind !== "ok") return { kind: "problem", notice: problemOf(answer) };
-  try {
-    const version = decodeIdentity(answer.body).versions.find((served) => served.version === "v1");
-    const offers = version !== undefined && ["webSignIn", "finishWebSignIn"].every((name) => version.operations.includes(name));
-    if (!offers) return { kind: "problem", notice: { kind: "refused", reason: "not-offered", action: "ask-operator" } };
-    return { kind: "offered", proveFor: version.optionalFields?.["webSignIn"]?.includes("proveFor") === true };
-  } catch {
-    return { kind: "problem", notice: { kind: "foreign" } };
-  }
 }
 
 // The page to come back to: a route inside the app, which the return address can't carry.

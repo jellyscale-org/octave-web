@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { initialScreenReady, screenReady } from "./ready.ts";
+import { untrusted } from "../src/data/untrusted.ts";
+import { words } from "../src/words.ts";
+import { filmOpened, initialScreenReady, screenReady, showTheBand } from "./ready.ts";
 import { fakeServerAddress } from "./servers.ts";
 import { seedSignIn, signInButton } from "./signIn.ts";
 
@@ -345,4 +347,118 @@ test("another tab's switch shows here when this tab comes back into view, as Hom
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await screenReady(page, "Home");
   await expect(accountButton(page)).toHaveText("S");
+});
+
+test("a tab playing a film keeps its profile while another tab switches, and opens Home as the new one when the film is left", async ({ page }) => {
+  await signedInWith(page, ["Maya", "Sam"]);
+  // Nothing to continue: the film's button plays it from the start.
+  await page.context().clearCookies({ name: "fake-continue" });
+  await page.goto(`${fakeServerAddress}#/title/5eb97db7-0e14-4f7e-a883-38f7173f875f`);
+  await page.getByRole("button", { name: /^The Quiet Coast, Play/ }).click();
+  await filmOpened(page);
+
+  const other = await page.context().newPage();
+  await other.goto(fakeServerAddress);
+  await screenReady(other, "Home");
+  await openAccountMenu(other);
+  await other.keyboard.press("Enter");
+  await switchMenu(other).getByRole("menuitemradio", { name: "Sam" }).click();
+  await screenReady(other, "Home");
+  await other.close();
+
+  await page.bringToFront();
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.locator("video")).toBeVisible();
+  expect(new URL(page.url()).hash).toMatch(/^#\/watch\//);
+
+  await showTheBand(page);
+  await page.getByRole("link", { name: words["action.backToTitle"]({ title: untrusted("The Quiet Coast") ?? "" }) }).click();
+  await screenReady(page, "Home");
+  await expect(accountButton(page)).toHaveText("S");
+});
+
+test("on Who's watching a switch that fails says so and stays, and the keyboard alone chooses again", async ({ page }) => {
+  await fakeCookies(page.context(), { "fake-profiles": "Maya,Sam", "fake-select-profile": "no-answer" });
+  await page.goto(fakeServerAddress);
+  await page.keyboard.press("Enter");
+  await screenReady(page, "Who’s watching?");
+  const who = page.getByRole("main");
+  await page.keyboard.press("Tab");
+  await expect(who.getByRole("button", { name: "Maya" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(who.getByRole("button", { name: "Sam" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toHaveText("Couldn’t switch profile right now.");
+  await expect(page.getByRole("heading", { level: 1, name: "Who’s watching?" })).toBeVisible();
+  await expect(who.getByRole("button", { name: "Sam" })).toBeFocused();
+
+  await page.context().clearCookies({ name: "fake-select-profile" });
+  await page.keyboard.press("Enter");
+  await screenReady(page, "Home");
+  await expect(accountButton(page)).toHaveText("S");
+});
+
+test("on the person's page Switch profile comes before Settings for the keyboard", async ({ page }) => {
+  await page.setViewportSize(phone);
+  await signedInWith(page, ["Maya", "Sam"]);
+  await page.goto(`${fakeServerAddress}#/account`);
+  await screenReady(page, "Maya");
+  const content = page.locator("#content");
+  await content.getByRole("link", { name: "Switch profile", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(content.getByRole("link", { name: "Settings", exact: true })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+  await screenReady(page, "Who’s watching?");
+  await expect(page.getByRole("heading", { level: 1, name: "Who’s watching?" })).toBeFocused();
+});
+
+// Reflow at 320 px: long names wrap inside each control, and nothing scrolls sideways.
+test.describe("at 320 wide with long names", () => {
+  const first = "Maximiliana-Theodora";
+  const taken = "Bartholomew Fitzgerald-Okonkwo";
+  const long = [first, taken, "Leo"];
+
+  async function fits(page: Page, controls: readonly import("@playwright/test").Locator[]) {
+    for (const control of controls) {
+      await control.scrollIntoViewIfNeeded();
+      await expect(control).toBeInViewport({ ratio: 1 });
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  }
+
+  test("Who's watching and the person's page fit", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await fakeCookies(page.context(), { "fake-profiles": long.map(encodeURIComponent).join(",") });
+    await page.goto(fakeServerAddress);
+    await page.keyboard.press("Enter");
+    await screenReady(page, "Who’s watching?");
+    const who = page.getByRole("main");
+    await fits(page, [...long.map((name) => who.getByRole("button", { name })), who.getByRole("button", { name: "Add a profile" })]);
+    await who.getByRole("button", { name: first }).click();
+    await screenReady(page, "Home");
+
+    await page.goto(`${fakeServerAddress}#/account`);
+    await screenReady(page, first);
+    const content = page.locator("#content");
+    await fits(page, [content.getByRole("link", { name: "Switch profile", exact: true }), content.getByRole("button", { name: "Sign out", exact: true })]);
+  });
+
+  test("Add a profile with its refusal, and the Settings name, fit", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await signedInWith(page, long);
+    await page.goto(`${fakeServerAddress}#/profiles`);
+    await screenReady(page, "Who’s watching?");
+    await page.getByRole("main").getByRole("button", { name: "Add a profile" }).click();
+    const dialog = addDialog(page);
+    await dialog.getByRole("textbox", { name: "Name" }).fill(taken);
+    await dialog.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await fits(page, [dialog.getByRole("textbox", { name: "Name" }), dialog.getByRole("alert"), dialog.getByRole("button", { name: "Add", exact: true }), dialog.getByRole("button", { name: "Cancel" })]);
+    await page.keyboard.press("Escape");
+
+    await page.goto(`${fakeServerAddress}#/settings`);
+    await screenReady(page, "Settings");
+    await fits(page, [page.getByRole("textbox", { name: "Name" }), page.getByRole("button", { name: "Rename", exact: true })]);
+  });
 });
