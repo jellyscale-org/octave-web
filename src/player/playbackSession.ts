@@ -536,6 +536,8 @@ export function createSession(
     reports.stop();
     if (old && !endedCurrent) void endPlayback(old.id);
     if (!playing) set({ status: "starting" });
+    // The notice belonged to the playback that ended.
+    endsSoon = false;
     // No track is known to play until the new answer says which.
     if (shown) shown = { ...shown, audio: { ...shown.audio, tracks: [] } };
     showPlaying();
@@ -551,8 +553,9 @@ export function createSession(
     if (playback !== reports.current || endedCurrent) return;
     const result = await reports.send(playback, true);
     if (playback !== reports.current || endedCurrent) return;
-    // A film the player gave up on stays stopped where it is, even where the server asks to play it again.
-    const gaveUp = stop !== undefined && result.kind === "refused" && result.action === "play-again";
+    // A film the player gave up on stays stopped where it is, even where the server asks to play it again, unless
+    // the server says why: a stopped conversion has its own screen, which offers Play from this place.
+    const gaveUp = stop !== undefined && result.kind === "refused" && result.action === "play-again" && result.reason !== "conversion-stopped";
     if (interrupts(result) && !gaveUp) return refused(result);
     const decoder = code === decodeError || code === sourceNotSupported;
     const entry = failedEntry(playback, server.typePlays);
