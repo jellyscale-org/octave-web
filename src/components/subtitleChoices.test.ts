@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Track, Version } from "../contract/models.ts";
 import { namedTracks } from "../data/titleDetails.ts";
-import { subtitleChoices, subtitlesOff } from "./subtitleChoices.ts";
+import { chosenSubtitle, subtitleChoices, subtitlesOff } from "./subtitleChoices.ts";
 
 function subtitle(id: string, language: string, marks: Partial<Track> = {}): Track {
   return {
@@ -42,4 +42,31 @@ test("Off alone stays at the top of the Subtitles choices while the tracks scrol
   const tracks = namedTracks(version, "subtitle", "en-US");
   const pinned = subtitleChoices(tracks, "french", "Off").filter((choice) => choice.pinned).map((choice) => choice.id);
   assert.deepEqual(pinned, [subtitlesOff]);
+});
+
+const withPictures: Version = {
+  id: "version", state: "ready", lengthMs: null, picture: null, chapters: null,
+  tracks: [
+    subtitle("english", "eng"),
+    subtitle("pictures", "fra", { codec: "hdmv_pgs_subtitle", image: true, text: false, default: true }),
+    subtitle("beside", "deu", { beside: true }),
+  ],
+};
+
+test("a subtitle of pictures or from a file beside the film is listed with its note and can't be chosen", () => {
+  const tracks = namedTracks(withPictures, "subtitle", "en-US");
+  const rows = subtitleChoices(tracks, subtitlesOff, "Off").map(({ id, detail, disabled }) => ({ id, detail, disabled }));
+  assert.deepEqual(rows, [
+    { id: "off", detail: undefined, disabled: undefined },
+    { id: "english", detail: undefined, disabled: undefined },
+    { id: "pictures", detail: "Not supported", disabled: true },
+    { id: "beside", detail: "Not available yet", disabled: true },
+  ]);
+});
+
+test("a file's default subtitle of pictures is never the one shown as chosen", () => {
+  const tracks = namedTracks(withPictures, "subtitle", "en-US");
+  assert.equal(chosenSubtitle(tracks, undefined), subtitlesOff);
+  assert.equal(chosenSubtitle(tracks, "pictures"), subtitlesOff);
+  assert.equal(chosenSubtitle(tracks, "english"), "english");
 });

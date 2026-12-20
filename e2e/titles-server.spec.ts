@@ -87,7 +87,7 @@ test("a film's versions are named by their picture, and choosing one changes its
   await expect(page.getByRole("button", { name: "Audio English 5.1" })).toBeVisible();
   await page.getByRole("button", { name: "Subtitles Off" }).click();
   await expect(page.getByRole("menuitemradio")).toHaveText([
-    "Off", "English", "English, for deaf and hard of hearing", "French (signs and foreign words only)", "Japanese",
+    "Off", "English", "English, for deaf and hard of hearing", "French (signs and foreign words only)", "JapaneseNot supported",
   ]);
   await page.keyboard.press("Escape");
 

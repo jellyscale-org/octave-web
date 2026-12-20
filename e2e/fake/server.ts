@@ -596,6 +596,14 @@ titleDetails.set("film-languages", film("film-languages", "Tongues", 2020, [
     track("languages-french", "subtitle", "fra"),
   ]),
 ]));
+// A film whose own default subtitle is a track of pictures, beside a track of text.
+titleDetails.set("film-reels", film("film-reels", "Reels", 2019, [
+  ready("reels-version", 90, 1920, "sdr", [
+    track("reels-audio", "audio", "eng", { default: true }),
+    track("reels-pictures", "subtitle", "eng", { codec: "hdmv_pgs_subtitle", text: false, image: true, default: true }),
+    track("reels-french", "subtitle", "fra"),
+  ]),
+]));
 // Thirty subtitles, so every Subtitles menu is longer than the window.
 const voices = ["afr", "ara", "bul", "ces", "dan", "deu", "ell", "eng", "est", "fin", "fra", "heb", "hin", "hrv", "hun", "ind", "ita", "jpn", "kor", "lav", "lit", "nld", "nor", "pol", "por", "ron", "spa", "swe", "tur", "ukr"];
 titleDetails.set("film-voices", film("film-voices", "Thirty Voices", 2021, [

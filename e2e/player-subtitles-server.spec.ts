@@ -123,8 +123,8 @@ test("on a converted stream the viewer turns subtitles on and changes them from 
   await expect(row(page, forced)).toHaveAttribute("aria-checked", "false");
   // The subtitle of pictures is listed, with why it can't be chosen, and choosing it asks for nothing.
   await expect(row(page, pictures)).toHaveAttribute("aria-disabled", "true");
-  await expect(row(page, pictures)).toHaveAccessibleDescription(words["tracks.cannotShowSubtitles"]());
-  await expect(row(page, pictures).getByText(words["tracks.cannotShowSubtitles"]())).toBeVisible();
+  await expect(row(page, pictures)).toHaveAccessibleDescription(words["tracks.subtitlesNotSupported"]());
+  await expect(row(page, pictures).getByText(words["tracks.subtitlesNotSupported"]())).toBeVisible();
   let plays = 0;
   page.on("request", (request) => {
     if (isPlay(request)) plays += 1;

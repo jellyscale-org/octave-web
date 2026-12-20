@@ -37,6 +37,7 @@ export interface ControlsProps {
   how: How | undefined;
   // Which version plays, when the server chose another.
   version?: string;
+  pictureSubtitles?: readonly string[];
   menu: PlayerMenu;
   onMenu: (menu: PlayerMenu) => void;
   onSubtitles: (id: string | undefined) => void;
@@ -230,6 +231,7 @@ export function PlayerControls(props: ControlsProps) {
                   sound={props.playingSound}
                   subtitles={subtitlesShowing(props.tracks)}
                   version={props.version}
+                  pictureSubtitles={props.pictureSubtitles ?? []}
                   onClose={close}
                 />
               )}

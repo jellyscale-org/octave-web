@@ -186,16 +186,18 @@ function row(part: string, film: string | undefined, here: string | undefined, w
 // A row with nothing known is left out.
 const known = (entry: HowRow) => entry.film !== undefined || entry.here !== undefined || entry.why !== undefined;
 
-export function howItPlays({ how, sound, subtitles, version }: {
+export function howItPlays({ how, sound, subtitles, pictureSubtitles = [], version }: {
   how: How | undefined;
   // The film's track that plays, where the answer names it.
   sound: Track | undefined;
   // The subtitles showing, or Off; none where the one showing has no name.
   subtitles: string | undefined;
+  // Why each subtitle of pictures this browser can't show isn't shown: under Subtitles, whether or not any shows.
+  pictureSubtitles?: readonly string[];
   // Which version plays, when the server chose another.
   version?: string;
 }): HowItPlaysView {
-  const subtitleRow = row(words["heading.subtitles"](), subtitles, subtitles);
+  const subtitleRow = row(words["heading.subtitles"](), subtitles, subtitles, pictureSubtitles);
   if (!how) return { notes: version ? [version] : [], rows: [subtitleRow].filter(known) };
   const placed = reasons(how, sound);
   const here = size(how.picture.width);

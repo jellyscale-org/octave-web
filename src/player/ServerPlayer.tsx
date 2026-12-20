@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useBackToTitle } from "../components/goBack.ts";
 import { TitleColor } from "../components/useTitleColor.ts";
 import { posterArt, wideArt } from "../data/posters.ts";
+import { choosablePick, pictureSubtitleLines } from "../data/subtitleRule.ts";
 import type { EpisodeDetails, FilmDetails } from "../contract/models.ts";
 import { episodeNumbers, episodeTitle, namedTracks, readyVersions, seasonSlug } from "../data/titleDetails.ts";
 import { useTitle } from "../data/titles.ts";
@@ -89,7 +90,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const subtitles = details.versions.flatMap((version) =>
     namedTracks(version, "subtitle").map((named) => ({ trackId: named.track.id, language: named.track.language ?? "", label: named.name })),
   );
-  const playback = usePlayback({ titleId: details.id, versionId, resumeAt, audioTrackId: picks.audioTrackId, subtitleTrackId: picks.subtitleTrackId, subtitles }, video);
+  const playback = usePlayback({ titleId: details.id, versionId, resumeAt, audioTrackId: picks.audioTrackId, subtitleTrackId: choosablePick(details.versions, picks.subtitleTrackId), subtitles }, video);
   const { state } = playback;
   const back = backFrom(details);
   const kind = details.kind;
@@ -135,6 +136,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const playingSound = tracks.find((track) => track.id === soundId);
   const asked = details.versions.find((version) => version.id === state.source.chosen?.asked);
   const version = versionPlaying(state.source.chosen, asked?.picture, playing?.picture);
+  const pictureSubtitles = pictureSubtitleLines(namedTracks(playing, "subtitle"));
   const subtitleColumn = subtitleChoice(playing, state.subtitles, playback.chooseSubtitles, playback.clearSubtitlePick);
   return (
     <>
@@ -151,6 +153,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
         playingSound={playingSound}
         version={version}
         subtitles={subtitleColumn}
+        pictureSubtitles={pictureSubtitles}
         subtitlesOff={picks.subtitlesOff}
         refusedSubtitle={state.subtitles.refusedId !== undefined}
         next={next && { ...next, to: `/watch/${next.id}` }}

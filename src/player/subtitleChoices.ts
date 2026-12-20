@@ -1,4 +1,5 @@
 import type { Track, Version } from "../contract/models.ts";
+import { subtitleNote } from "../data/subtitleRule.ts";
 import { namedTracks } from "../data/titleDetails.ts";
 import { words } from "../words.ts";
 import type { PlayerTrack, Tracks } from "./engine.ts";
@@ -47,13 +48,11 @@ export function withTitleSubtitles(tracks: Tracks, choice: SubtitleChoice | unde
   };
 }
 
-// The server sends a subtitle only as text it can turn into WebVTT: never a track of pictures, nor yet one from a file
-// kept beside the film. Such a track is listed, but can't be chosen.
+// A track that can't be chosen is listed with its note.
 function rowOf(track: Track, label: string): PlayerTrack {
   const row = { id: track.id, label, language: track.language ?? undefined };
-  if (!track.text) return { ...row, note: words["tracks.cannotShowSubtitles"](), disabled: true };
-  if (track.beside) return { ...row, note: words["tracks.subtitlesNotAvailableYet"](), disabled: true };
-  return row;
+  const note = subtitleNote(track);
+  return note === undefined ? row : { ...row, note, disabled: true };
 }
 
 // Where the server takes a subtitle pick, the version's subtitles. A choice of one goes in a new Play and, once that
