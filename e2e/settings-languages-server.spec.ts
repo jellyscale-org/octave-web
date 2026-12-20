@@ -87,6 +87,7 @@ test("the menu filter takes focus, says when nothing matches, and Escape clears 
 
   await page.keyboard.type("zzz");
   await expect(page.getByText("No language called zzz")).toBeVisible();
+  await expect(page.getByRole("menuitemradio", { name: filmsDefault })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(filter).toHaveValue("");
   await page.keyboard.press("Escape");
@@ -115,6 +116,8 @@ test("skeleton rows hold the place while the languages load", async ({ page }) =
   await page.goto(settingsAddress);
   await screenReady(page, "Settings");
   await expect(page.getByRole("heading", { name: "Languages", exact: true })).toBeVisible();
+  await expect(page.getByText("Audio", { exact: true })).toBeVisible();
+  await expect(page.getByText("Subtitles", { exact: true })).toBeVisible();
   await expect(page.locator(".languages__skeleton-row")).toHaveCount(2);
   await expect(audioRow(page, filmsDefault)).toHaveCount(0);
 

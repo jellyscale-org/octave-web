@@ -27,9 +27,10 @@
   justify-content: space-between;
   gap: var(--sys-space-s);
   padding-inline: var(--sys-space-m);
-  border: var(--ref-border-hairline) solid var(--comp-field-rule);
+  /* A filled surface with no outline; the border is there for forced colors. */
+  border: var(--ref-border-hairline) solid transparent;
   border-radius: var(--ref-radius-small);
-  background: var(--comp-field-fill);
+  background: var(--sys-color-surface-control);
   color: var(--sys-color-text-primary);
   font-family: var(--sys-type-label-font-family);
   font-size: var(--sys-type-label-font-size);
@@ -48,17 +49,10 @@
   margin-block-start: 0;
 }
 
-/* The rows' final shape while the languages load: no words, never shimmering. */
-.languages__skeleton {
-  display: grid;
-  gap: var(--sys-space-m);
-}
-
+/* The value's final shape while the languages load: no words, never shimmering. */
 .languages__skeleton-row {
   inline-size: 100%;
-  max-inline-size: 21.25rem;
   block-size: var(--sys-size-control);
-  margin-inline-start: auto;
   border-radius: var(--ref-radius-small);
 }
 
@@ -120,9 +114,5 @@
 
   .languages__failure {
     grid-column: 1;
-  }
-
-  .languages__skeleton-row {
-    margin-inline-start: 0;
   }
 }

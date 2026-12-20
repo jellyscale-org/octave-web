@@ -179,9 +179,10 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
     trigger.current?.focus({ preventScroll: true });
   }
 
-  const shown = filter ? matching(choices ?? [], text) : choices ?? [];
-  const pinned = shown.filter((choice) => choice.pinned);
-  const scrolling = shown.filter((choice) => !choice.pinned);
+  // A pinned row stays at the top whatever is typed; the filter narrows the rest.
+  const pinned = (choices ?? []).filter((choice) => choice.pinned);
+  const unpinned = (choices ?? []).filter((choice) => !choice.pinned);
+  const scrolling = filter ? matching(unpinned, text) : unpinned;
 
   const lists = groups ? (
     groups.map((group) => (
@@ -260,7 +261,7 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
           ) : (
             lists
           )}
-          {filter && shown.length === 0 && <p className="menu__empty" role="status">{filter.none(text.trim())}</p>}
+          {filter && scrolling.length === 0 && <p className="menu__empty" role="status">{filter.none(text.trim())}</p>}
         </div>
       )}
     </div>

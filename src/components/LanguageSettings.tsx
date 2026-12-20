@@ -73,6 +73,20 @@ function languageFilter(name: string): ChoiceFilter {
   return { name, placeholder: words["settings.findLanguage"](), none: (text) => words["settings.noLanguageCalled"]({ text }) };
 }
 
+// Only the values are loading: the rows' names are there, with a block where each choice will be.
+function LanguageSkeleton() {
+  return (
+    <ul className="languages" aria-hidden="true">
+      {[words["settings.audio"](), words["settings.subtitles"]()].map((label) => (
+        <li className="languages__row" key={label}>
+          <span className="setting__label">{label}</span>
+          <Placeholder className="languages__skeleton-row" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 interface LanguageRowsProps {
   shown: Languages;
   failedRow: Row | null;
@@ -182,10 +196,7 @@ export function LanguageSettings({ name }: { name: string }) {
     <section className="settings__section" aria-labelledby="settings-languages-heading" aria-busy={load.kind === "loading"}>
       <h2 className="settings__section-heading" id="settings-languages-heading">{words["settings.languages"]()}</h2>
       {load.kind === "loading" && (
-        <div className="languages__skeleton" aria-hidden="true">
-          <Placeholder className="languages__skeleton-row" />
-          <Placeholder className="languages__skeleton-row" />
-        </div>
+        <LanguageSkeleton />
       )}
       {load.kind === "failed" && (
         <ErrorLine line={words["error.loadLanguages"]()}>
