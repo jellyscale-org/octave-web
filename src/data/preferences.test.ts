@@ -8,17 +8,17 @@ import {
   loadPreferences,
   saveBrowseChoices,
   savePreferences,
+  subscribeBrowseChoices,
 } from "./preferences.ts";
 
 const minute = 60_000;
 const stored = new Map<string, string>();
-Object.assign(globalThis, {
-  localStorage: {
-    getItem: (key: string) => stored.get(key) ?? null,
-    setItem: (key: string, value: string) => stored.set(key, value),
-    removeItem: (key: string) => stored.delete(key),
-  },
-});
+const stub = {
+  getItem: (key: string) => stored.get(key) ?? null,
+  setItem: (key: string, value: string) => stored.set(key, value),
+  removeItem: (key: string) => stored.delete(key),
+};
+Object.assign(globalThis, { localStorage: stub });
 
 beforeEach(() => stored.clear());
 
@@ -30,8 +30,13 @@ function storeChoices(value: unknown) {
   store(value, "octave.web.browse-choices");
 }
 
-function storedChoices(): Record<string, unknown> {
+// What is stored, as profile and choices pairs, least recently used first.
+function storedChoices(): [string, unknown][] {
   return JSON.parse(stored.get("octave.web.browse-choices") ?? "null");
+}
+
+function storedFor(profile: string): unknown {
+  return storedChoices().find(([key]) => key === profile)?.[1];
 }
 
 // The next whole or half hour at least an hour away, as Finish by offers it.
@@ -42,15 +47,13 @@ function offeredTime(): number {
 }
 
 test("corrupted stored filters are ignored and the rest of the profile's choices survive", () => {
-  storeChoices({
-    robin: {
-      filmsSort: "newest",
-      filmsFilters: ["not-watched", "genre:Drama", 5, "<script>", "not-watched"],
-      showsFilters: "in-progress",
-      filmsFinishBy: "22:30",
-      showsFinishBy: offeredTime() + 7 * minute,
-    },
-  });
+  storeChoices([["robin", {
+    filmsSort: "newest",
+    filmsFilters: ["not-watched", "genre:Drama", 5, "<script>", "not-watched"],
+    showsFilters: "in-progress",
+    filmsFinishBy: "22:30",
+    showsFinishBy: offeredTime() + 7 * minute,
+  }]]);
   const loaded = loadBrowseChoices("robin");
   assert.equal(loaded.filmsSort, "newest");
   assert.deepEqual(loaded.filmsFilters, ["not-watched"]);
@@ -60,27 +63,27 @@ test("corrupted stored filters are ignored and the rest of the profile's choices
 });
 
 test("a kept filter that no longer exists is dropped and the others stay", () => {
-  storeChoices({ robin: { filmsFilters: ["under", "in-progress"], showsFilters: ["under"] } });
+  storeChoices([["robin", { filmsFilters: ["under", "in-progress"], showsFilters: ["under"] }]]);
   const loaded = loadBrowseChoices("robin");
   assert.deepEqual(loaded.filmsFilters, ["in-progress"]);
   assert.deepEqual(loaded.showsFilters, []);
   assert.equal(saveBrowseChoices("robin", loaded), true);
-  assert.deepEqual(storedChoices()["robin"], { ...defaultBrowseChoices, filmsFilters: ["in-progress"] });
+  assert.deepEqual(storedFor("robin"), { ...defaultBrowseChoices, filmsFilters: ["in-progress"] });
 });
 
 test("a Finish by time that has passed resets, and one still ahead is kept", () => {
   const ahead = offeredTime();
-  storeChoices({ robin: { filmsFinishBy: Date.now() - 30 * minute, showsFinishBy: ahead } });
+  storeChoices([["robin", { filmsFinishBy: Date.now() - 30 * minute, showsFinishBy: ahead }]]);
   const loaded = loadBrowseChoices("robin");
   assert.equal(loaded.filmsFinishBy, null);
   assert.equal(loaded.showsFinishBy, ahead);
 });
 
 test("saving refuses anything outside the fixed filters and sorts", () => {
-  storeChoices({});
+  storeChoices([]);
   assert.equal(saveBrowseChoices("robin", { ...defaultBrowseChoices, filmsFilters: ["Drama" as "in-progress"] }), false);
   assert.equal(saveBrowseChoices("robin", { ...defaultBrowseChoices, showsSort: "oldest\" onerror=alert(1)" as "oldest" }), false);
-  assert.equal(stored.get("octave.web.browse-choices"), "{}");
+  assert.equal(stored.get("octave.web.browse-choices"), "[]");
   assert.equal(saveBrowseChoices("robin", { ...defaultBrowseChoices, showsFilters: ["in-progress"] }), true);
   assert.deepEqual(loadBrowseChoices("robin").showsFilters, ["in-progress"]);
 });
@@ -100,7 +103,7 @@ test("a profile that never chose anything gets the defaults, and each profile ke
 test("a save keeps what another tab wrote for another profile", () => {
   assert.equal(saveBrowseChoices("robin", { ...defaultBrowseChoices, filmsSort: "newest" }), true);
   // Another tab, acting as another profile, saved meanwhile.
-  storeChoices({ ...storedChoices(), sam: { ...defaultBrowseChoices, filmsSort: "oldest" } });
+  storeChoices([...storedChoices(), ["sam", { ...defaultBrowseChoices, filmsSort: "oldest" }]]);
   assert.equal(saveBrowseChoices("robin", { ...defaultBrowseChoices, filmsSort: "titleDesc" }), true);
   assert.equal(loadBrowseChoices("sam").filmsSort, "oldest");
   assert.equal(loadBrowseChoices("robin").filmsSort, "titleDesc");
@@ -115,17 +118,34 @@ test("clearing forgets every profile's choices and leaves this browser's prefere
 });
 
 test("keys that are no profile's are dropped, and hostile values read as the defaults", () => {
-  storeChoices({
-    "robin onerror=alert(1)": { filmsSort: "newest" },
-    ["x".repeat(65)]: { filmsSort: "newest" },
-    robin: { filmsSort: "newest\" onerror=alert(1)", showsSort: "__proto__", token: "never-read-this" },
-    sam: "not an object",
-  });
+  storeChoices([
+    ["robin onerror=alert(1)", { filmsSort: "newest" }],
+    ["x".repeat(65), { filmsSort: "newest" }],
+    ["robin", { filmsSort: "newest\" onerror=alert(1)", showsSort: "__proto__", token: "never-read-this" }],
+    ["sam", { showsSort: "oldest" }],
+    "not a pair",
+    ["lee"],
+  ]);
   assert.deepEqual(loadBrowseChoices("robin"), defaultBrowseChoices);
-  assert.deepEqual(loadBrowseChoices("sam"), defaultBrowseChoices);
+  assert.equal(loadBrowseChoices("sam").showsSort, "oldest");
   assert.equal(saveBrowseChoices("maya", { ...defaultBrowseChoices, filmsSort: "oldest" }), true);
-  assert.deepEqual(Object.keys(storedChoices()).sort(), ["maya", "robin", "sam"]);
-  assert.equal("token" in (storedChoices()["robin"] as object), false);
+  assert.deepEqual(storedChoices().map(([profile]) => profile), ["robin", "sam", "maya"]);
+  assert.equal("token" in (storedFor("robin") as object), false);
+});
+
+test("a value that is no choices under a profile's key takes none of the kept places and is not written back", () => {
+  storeChoices([["sam", "not an object"], ["lee", null], ["robin", { filmsSort: "newest" }]]);
+  assert.equal(saveBrowseChoices("maya", { ...defaultBrowseChoices }), true);
+  assert.deepEqual(storedChoices().map(([profile]) => profile), ["robin", "maya"]);
+});
+
+test("profiles named by numbers stay in the order they were used, so the least recent goes first", () => {
+  for (let index = 1; index <= 8; index += 1) saveBrowseChoices(String(index), { ...defaultBrowseChoices, filmsSort: "newest" });
+  saveBrowseChoices("1", { ...defaultBrowseChoices, filmsSort: "oldest" });
+  saveBrowseChoices("9", { ...defaultBrowseChoices, filmsSort: "oldest" });
+  assert.equal(loadBrowseChoices("2").filmsSort, "titleAsc");
+  assert.equal(loadBrowseChoices("1").filmsSort, "oldest");
+  assert.deepEqual(storedChoices().map(([profile]) => profile), ["3", "4", "5", "6", "7", "8", "1", "9"]);
 });
 
 test("no profile showing, or an id that is no profile's, reads and writes the shared choices only", () => {
@@ -163,4 +183,24 @@ test("unreadable storage gives the defaults", () => {
 test("preferences refuse a skip step outside the fixed set without writing", () => {
   assert.equal(savePreferences({ ...defaultPreferences, skipStep: 7 as 5 }), false);
   assert.equal(stored.has("octave.web.preferences"), false);
+});
+
+test("a change heard while storage can't be reached tells no one and throws nothing", () => {
+  let listener: ((event: StorageEvent) => void) | undefined;
+  Object.assign(globalThis, {
+    window: {
+      addEventListener: (_name: string, heard: (event: StorageEvent) => void) => { listener = heard; },
+      removeEventListener: () => undefined,
+    },
+  });
+  const reachable = stub;
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, get() { throw new Error("blocked"); } });
+  try {
+    let told = 0;
+    subscribeBrowseChoices(() => { told += 1; });
+    assert.doesNotThrow(() => listener?.({ key: null, storageArea: {} } as StorageEvent));
+    assert.equal(told, 0);
+  } finally {
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: reachable });
+  }
 });

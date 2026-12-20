@@ -119,11 +119,17 @@ function choicesOr(value: unknown): BrowseChoices {
   };
 }
 
-// Every profile's choices as stored, least recently used first; a key that is no profile's is dropped.
+// A stored profile and its choices: a pair of a profile's key and a record, and nothing else.
+function isKeptPair(entry: unknown): entry is [string, Record<string, unknown>] {
+  return Array.isArray(entry) && entry.length === 2 && typeof entry[0] === "string" && isProfileKey(entry[0]) && isRecord(entry[1]);
+}
+
+// Every profile's choices as stored, least recently used first, as pairs because an object would put keys that read
+// as numbers first; anything that is not a profile's own choices is dropped.
 function storedChoices(): Map<string, BrowseChoices> {
   const stored = parseStored(choicesKey);
-  if (!isRecord(stored)) return new Map();
-  const own = Object.entries(stored).filter(([profile]) => isProfileKey(profile));
+  if (!Array.isArray(stored)) return new Map();
+  const own = stored.filter(isKeptPair).slice(-profilesKeptAtMost);
   return new Map(own.map(([profile, choices]) => [profile, choicesOr(choices)]));
 }
 
@@ -151,7 +157,7 @@ export function saveBrowseChoices(profile: string | null, choices: Readonly<Brow
     if (kept.size <= profilesKeptAtMost) break;
     kept.delete(oldest);
   }
-  return attemptWrite(choicesKey, Object.fromEntries(kept));
+  return attemptWrite(choicesKey, [...kept]);
 }
 
 // Signing out ends what this browser knows of anyone's browsing; the browser's own preferences stay.
@@ -163,10 +169,19 @@ export function clearBrowseChoices(): void {
   }
 }
 
+// Whether a storage event came from this origin's own storage; storage that can't be reached has none.
+function isOwnStorage(area: Storage | null): boolean {
+  try {
+    return area === localStorage;
+  } catch {
+    return false;
+  }
+}
+
 function subscribeKey(key: string, onChange: () => void): () => void {
   function update(event: StorageEvent) {
     if (event.key !== key && event.key !== null) return;
-    if (event.storageArea !== localStorage) return;
+    if (!isOwnStorage(event.storageArea)) return;
     onChange();
   }
   window.addEventListener("storage", update);

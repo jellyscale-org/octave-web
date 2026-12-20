@@ -9,6 +9,7 @@ test.use({ storageState: emptyBrowser });
 
 const choicesKey = "octave.web.browse-choices";
 const films = `${fakeServerAddress}#/films`;
+const shows = `${fakeServerAddress}#/shows`;
 const settings = `${fakeServerAddress}#/settings`;
 
 async function signedInWith(page: Page, names: readonly string[]) {
@@ -29,6 +30,27 @@ async function switchTo(page: Page, name: string) {
   await page.getByRole("menuitem", { name: /^Switch profile/ }).click();
   await page.getByRole("menuitemradio", { name, exact: true }).click();
   await screenReady(page, "Home");
+}
+
+const sortPill = (page: Page) => page.getByRole("button", { name: /^Sort: / });
+
+async function pickOnSheet(page: Page, order: string) {
+  await sortPill(page).click();
+  await page.getByRole("button", { name: order, exact: true }).click();
+  await expect(sortPill(page)).toContainText(order);
+}
+
+// Under 600 px the person's page offers Switch profile, which opens Who's watching.
+async function switchNarrowTo(page: Page, name: string) {
+  await page.goto(`${fakeServerAddress}#/account`);
+  await page.locator("#content").getByRole("link", { name: "Switch profile", exact: true }).click();
+  await page.locator("#content").getByRole("button", { name }).click();
+  await screenReady(page, "Home");
+}
+
+async function openNarrow(page: Page, tab: "Films" | "Shows") {
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: tab, exact: true }).click();
+  await screenReady(page, tab);
 }
 
 async function openFilms(page: Page) {
@@ -66,6 +88,41 @@ test("each profile lists Films as it chose, a reload keeps it, and the skip step
   await expect(sortButton(page)).toContainText("Newest added");
   await page.goto(settings);
   await expect(page.getByRole("radio", { name: "30 seconds" })).toBeChecked();
+});
+
+test("Shows keeps its own sort for each profile, under 600 px too, apart from Films", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signedInWith(page, ["Maya", "Sam"]);
+  await page.goto(shows);
+  await screenReady(page, "Shows");
+  await pickOnSheet(page, "Newest added");
+
+  await switchNarrowTo(page, "Sam");
+  await openNarrow(page, "Shows");
+  await expect(sortPill(page)).toContainText("Title, A to Z");
+  await pickOnSheet(page, "Title, Z to A");
+  await openNarrow(page, "Films");
+  await expect(sortPill(page)).toContainText("Title, A to Z");
+
+  await switchNarrowTo(page, "Maya");
+  await openNarrow(page, "Shows");
+  await expect(sortPill(page)).toContainText("Newest added");
+  await openNarrow(page, "Films");
+  await expect(sortPill(page)).toContainText("Title, A to Z");
+});
+
+test("a sort chosen in one tab shows in another tab open on the same profile, without a reload", async ({ context, page }) => {
+  await signedInWith(page, ["Maya"]);
+  await page.goto(films);
+  await screenReady(page, "Films");
+  const otherPage = await context.newPage();
+  await otherPage.goto(films);
+  await screenReady(otherPage, "Films");
+  await expect(sortButton(otherPage)).toContainText("Title, A to Z");
+
+  await sortBy(page, "Newest added");
+  await expect(sortButton(otherPage)).toContainText("Newest added");
+  await otherPage.close();
 });
 
 test("signing out forgets every profile's choices, and the next sign-in starts from the defaults", async ({ page }) => {

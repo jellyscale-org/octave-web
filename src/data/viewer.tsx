@@ -9,6 +9,7 @@ import {
   type BrowseChoices,
   type Preferences,
 } from "./preferences.ts";
+import { withChoice, type HeldChoices } from "./heldChoices.ts";
 import { useCurrentPerson } from "./people.ts";
 import { words } from "../words.ts";
 
@@ -42,7 +43,7 @@ export function ViewerProvider({ children }: { children: ReactNode }) {
   const person = historyOf ?? "";
   const [preferences, setPreferences] = useState<Preferences>(loadPreferences);
   // The choices read for one profile: another profile showing reads its own, before anything draws them.
-  const [held, setHeld] = useState(() => ({ profile: historyOf, choices: loadBrowseChoices(historyOf) }));
+  const [held, setHeld] = useState<HeldChoices>(() => ({ profile: historyOf, choices: loadBrowseChoices(historyOf) }));
   let current = held;
   if (held.profile !== historyOf) {
     current = { profile: historyOf, choices: loadBrowseChoices(historyOf) };
@@ -116,7 +117,7 @@ export function ViewerProvider({ children }: { children: ReactNode }) {
       },
       rememberChoice: (key, value) => {
         saveBrowseChoices(historyOf, { ...loadBrowseChoices(historyOf), [key]: value });
-        setHeld((latest) => ({ ...latest, choices: { ...latest.choices, [key]: value } }));
+        setHeld((latest) => withChoice(latest, historyOf, key, value));
       },
       singleKeys: preferences.singleKeys,
     };

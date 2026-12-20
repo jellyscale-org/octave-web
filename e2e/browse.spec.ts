@@ -184,7 +184,7 @@ test("a filter named in the address or kept on this device leaves the whole list
   await page.goto(`${films}?filter=not-watched&filter=in-progress&finish=23:30`);
   await expect(page.getByText(/^40 films$/)).toBeVisible();
 
-  await page.evaluate(() => localStorage.setItem("octave.web.browse-choices", JSON.stringify({ robin: { filmsFilters: ["not-watched", "in-progress"], filmsFinishBy: Date.now() + 3_600_000 } })));
+  await page.evaluate(() => localStorage.setItem("octave.web.browse-choices", JSON.stringify([["robin", { filmsFilters: ["not-watched", "in-progress"], filmsFinishBy: Date.now() + 3_600_000 }]])));
   await page.goto(films);
   await page.reload();
   await expect(page.getByText(/^40 films$/)).toBeVisible();
