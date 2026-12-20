@@ -19,7 +19,7 @@ const forced = "French (signs and foreign words only)";
 const subtitlesPill = (page: Page, value: string) => page.getByRole("button", { name: `${words["heading.subtitles"]()} ${value}`, exact: true });
 // The checked row's name ends in its mark.
 const off = (page: Page) => page.getByRole("menuitemradio", { name: new RegExp(`^${words["tracks.off"]()}`) });
-const pictures = (page: Page) => page.getByRole("menuitemradio", { name: `${english}, ${notSupported}`, exact: true });
+const pictures = (page: Page) => page.getByRole("menuitemradio", { name: english, exact: true });
 
 function isPlay(request: Request): boolean {
   return request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/playbacks";
@@ -36,14 +36,24 @@ test("the title page lists subtitles of pictures as not supported, shows Off tho
   await expect(off(page)).toHaveAttribute("aria-checked", "true");
   await expect(pictures(page)).toHaveAttribute("aria-disabled", "true");
   await expect(pictures(page)).toHaveAttribute("aria-checked", "false");
+  // The row's name stays the track's; the note describes it.
+  await expect(pictures(page)).toHaveAccessibleDescription(notSupported);
   const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 
-  // The arrow keys pass over it, and choosing it with the mouse does nothing.
+  // The arrow keys reach it so it can be read, Enter on it chooses nothing, and the keys go on from where it is.
+  await page.keyboard.press("ArrowDown");
+  await expect(pictures(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(off(page)).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitemradio", { name: "French", exact: true })).toBeFocused();
-  await pictures(page).click({ force: true });
+
+  // Choosing it with the mouse does nothing either, and the arrow keys go on from it.
+  await page.getByRole("menuitemradio", { name: forced, exact: true }).click({ force: true });
   await expect(off(page)).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("menuitemradio", { name: "French", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
 
   const asked = page.waitForRequest(isPlay);
