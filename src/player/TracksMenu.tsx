@@ -129,6 +129,7 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, onSubtitles,
     const fullHeight = window.matchMedia(fullHeightQuery).matches;
     return fullHeight && marked ? "[role=menuitemradio][aria-checked=true]" : "[role=menuitemradio]";
   });
+  const unmetLines = [unmet?.subtitles, unmet?.audio].filter(Boolean).join(" ");
   const note = notLoadedNote(tracks) ?? (refusedSubtitle ? words["tracks.unavailable"]() : undefined);
   // Said after a choice, which has the focus: it stays in view.
   useLayoutEffect(() => clearOfNote(document.activeElement), [note]);
@@ -168,7 +169,7 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, onSubtitles,
       {/* A pick the server refused is said as well as shown under its row, where focus already is; inside the menu, as
           a modal sheet hides the rest of the page, and no status of its own, as the menu's one status is the note. */}
       <span className="visually-hidden" aria-live="polite">{refused?.note ?? failedSubtitle?.note}</span>
-      <span className="visually-hidden" role="status">{[unmet?.subtitles, unmet?.audio].filter(Boolean).join(" ")}</span>
+      {unmetLines !== "" && <span className="visually-hidden" role="status">{unmetLines}</span>}
     </Popover>
   );
 }
