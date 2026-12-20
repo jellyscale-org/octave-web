@@ -40,10 +40,11 @@ function findProblems(page: Page) {
       if (box.width === 0 || part.closest(".visually-hidden") || scrollsSideways(part)) continue;
       if (box.left < -tolerance || box.right > width + tolerance) found.push(`${named(part)} reaches past the window's edge`);
     }
-    // Only words in a box that clips them can be cut; a stage's description is clamped to two lines by design, with More.
+    // Only words in a box that clips them can be cut; a stage's description is clamped to two lines by design, with More,
+    // and a phone's title page ends its teaser in an ellipsis with the whole description below.
     for (const words of document.querySelectorAll<HTMLElement>("h1, h2, p, button, a")) {
       if (getComputedStyle(words).overflowY === "visible" || !words.textContent || words.closest(".visually-hidden")) continue;
-      if (words.classList.contains("card-description__text")) continue;
+      if (words.classList.contains("card-description__text") || words.classList.contains("title-card__description")) continue;
       if (words.scrollHeight > words.clientHeight + tolerance) found.push(`${named(words)} is cut`);
     }
     return found;
