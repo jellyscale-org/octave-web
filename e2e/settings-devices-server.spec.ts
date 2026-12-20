@@ -24,6 +24,8 @@ async function signOutDialog(page: Page, name: string) {
 }
 
 async function changeStoredKey(page: Page, key: string, announce = true) {
+  // Every ask the page makes at load is answered first, so none goes out under the key this test makes up.
+  await expect(page.getByRole("button", { name: /^Audio language: / })).toBeVisible();
   await page.evaluate(([name, next, dispatch]) => {
     const stored = JSON.parse(localStorage.getItem(name) ?? "{}");
     const value = JSON.stringify({ ...stored, key: next });
