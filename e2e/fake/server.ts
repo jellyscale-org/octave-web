@@ -416,7 +416,8 @@ function subtitleLanguage(choice: string | undefined): string | undefined {
 
 // `fake-identity`: "old" offers no web sign-in and takes nothing optional on Play; "no-prove-for" offers it without proving
 // who approves a TV in it; "no-audio-pick" takes no exact track on Play either; "no-stream-lists" takes no stream lists of
-// a device's own on Play; "no-languages" keeps no languages for a profile.
+// a device's own on Play; "no-language-hints" takes no language as a hint on Play; "no-languages" keeps no languages for a
+// profile.
 function identity(request: IncomingMessage, response: ServerResponse) {
   const offered = cookies(request).get("fake-identity");
   const old = offered === "old";
@@ -425,9 +426,10 @@ function identity(request: IncomingMessage, response: ServerResponse) {
   const operations = operationIds.filter((name) => ![...withoutSignIn, ...withoutLanguages].includes(name));
   const picks = offered === "no-audio-pick" || old ? [] : ["audioTrackId", "subtitleTrackId"];
   const streamLists = offered === "no-stream-lists" || old ? [] : ["device.hls"];
+  const hints = offered === "no-language-hints" || old ? [] : ["preferredAudioLanguage", "preferredSubtitleLanguage"];
   const optionalFields = {
     ...(offered === "no-prove-for" || old ? {} : { webSignIn: ["proveFor"] }),
-    ...(old ? {} : { startPlayback: [...picks, ...streamLists] }),
+    ...(old ? {} : { startPlayback: [...picks, ...streamLists, ...hints] }),
   };
   json(response, 200, { service: "jellyscale", release: "1.0.0", versions: [{ version: "v1", operations, optionalFields }] });
 }
@@ -775,6 +777,15 @@ titleDetails.set("film-reels", film("film-reels", "Reels", 2019, [
     track("reels-french", "subtitle", "fra"),
   ]),
 ]));
+// A film whose French subtitle is pictures, with the text copy the server made of them, and no French sound.
+titleDetails.set("film-lines", film("film-lines", "Lines", 2018, [
+  ready("lines-version", 90, 1920, "sdr", [
+    track("lines-audio", "audio", "eng", { default: true, codec: "aac" }),
+    track("lines-english", "subtitle", "eng"),
+    track("lines-pictures", "subtitle", "fra", { codec: "hdmv_pgs_subtitle", text: false, image: true }),
+    track("lines-copy", "subtitle", "fra", { derived: true, derivedFrom: "lines-pictures" }),
+  ]),
+]));
 // Thirty subtitles, so every Subtitles menu is longer than the window.
 const voices = ["afr", "ara", "bul", "ces", "dan", "deu", "ell", "eng", "est", "fin", "fra", "heb", "hin", "hrv", "hun", "ind", "ita", "jpn", "kor", "lav", "lit", "nld", "nor", "pol", "por", "ron", "spa", "swe", "tur", "ukr"];
 titleDetails.set("film-voices", film("film-voices", "Thirty Voices", 2021, [
@@ -1026,6 +1037,23 @@ function streamDeliveries(version: Shaped, kind: "audio" | "subtitle", picked?: 
   });
 }
 
+function language(tag: unknown): string {
+  return typeof tag === "string" ? tag.toLowerCase() : "";
+}
+
+// The subtitle a language hint lands on, as the contract has it: only a text track, never a derived one, its own language
+// before its base language, a full track before a forced or hearing-impaired one, the first declared on a tie. The
+// audio hint is not here: the contract ignores it for a device that can't choose its own audio, as every web statement says.
+function hintedSubtitle(version: Shaped, hint: unknown): Shaped | undefined {
+  if (typeof hint !== "string") return undefined;
+  const wanted = language(hint);
+  const text = (list(version.tracks) as Shaped[]).filter((track) => track.kind === "subtitle" && track.text === true && track.derived !== true);
+  const base = (tag: string) => tag.split("-")[0] ?? tag;
+  const exact = text.filter((track) => language(track.language) === wanted);
+  const matches = exact.length > 0 ? exact : text.filter((track) => base(language(track.language)) === base(wanted));
+  return matches.find((track) => !track.forced && !track.hearingImpaired) ?? matches[0];
+}
+
 // A picked subtitle the player cannot be shown from inside the file rides outside it at its WebVTT link, as with
 // a stream; every other subtitle is one the player cannot show from the file.
 function trackDeliveries(version: Shaped, kind: "audio" | "subtitle", picked?: Shaped, subtitleLink?: string) {
@@ -1046,7 +1074,7 @@ function cookieNumber(request: IncomingMessage, name: string, fallback: number):
 async function startPlayback(request: IncomingMessage, response: ServerResponse) {
   const session = signedIn(request);
   if (!session) return refuse(response, "not-signed-in");
-  const body = await readBody(request) as { titleId?: unknown; versionId?: unknown; startMs?: unknown; audioTrackId?: unknown; subtitleTrackId?: unknown; device?: Statement } | null;
+  const body = await readBody(request) as { titleId?: unknown; versionId?: unknown; startMs?: unknown; audioTrackId?: unknown; subtitleTrackId?: unknown; preferredSubtitleLanguage?: unknown; device?: Statement } | null;
   if (!body || typeof body.titleId !== "string" || typeof body.device !== "object" || body.device === null) return refuse(response, "invalid-request");
   if (body.startMs !== undefined && (!Number.isInteger(body.startMs) || Number(body.startMs) < 0)) return refuse(response, "invalid-request");
   const outcome = cookies(request).get("fake-play");
@@ -1077,11 +1105,12 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   if (picked && (pickRefusal === "refused" || pickRefusal === "audio-refused")) return refuse(response, "track-unavailable");
   // With no pick the server converts the file's own main sound; a pick converts that track instead.
   const source = picked ?? (list(version.tracks) as Shaped[]).find((track) => track.kind === "audio" && track.default);
-  const pickedSubtitle = body.subtitleTrackId === undefined
+  const explicitSubtitle = body.subtitleTrackId === undefined
     ? undefined
     : (list(version.tracks) as Shaped[]).find((track) => track.kind === "subtitle" && track.id === body.subtitleTrackId);
+  const pickedSubtitle = body.subtitleTrackId === undefined ? hintedSubtitle(version, body.preferredSubtitleLanguage) : explicitSubtitle;
   if (body.subtitleTrackId !== undefined && !pickedSubtitle) return refuse(response, "track-not-found");
-  if (pickedSubtitle && pickRefusal && pickRefusal !== "audio-refused") return refuse(response, pickRefusal === "refused" ? "track-unavailable" : pickRefusal);
+  if (explicitSubtitle && pickRefusal && pickRefusal !== "audio-refused") return refuse(response, pickRefusal === "refused" ? "track-unavailable" : pickRefusal);
   const file = picked && !picked.default ? "converted" : filmFile(request);
   if (!plays(file, body.device)) return refuse(response, picked ? "track-unavailable" : "device-cannot-play");
   const fileStartMs = file === "late" ? lateStartMs : 0;

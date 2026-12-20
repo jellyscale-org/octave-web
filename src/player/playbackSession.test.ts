@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import type { CannotPlay, DeviceStatement, PlayRequest, Playback, PlaybackReport } from "../contract/models.ts";
 import type { CatalogResult } from "../data/catalog.ts";
+import type { Languages } from "../data/languagePreferences.ts";
 import type { ReportResult, PlayPicks } from "../data/playbacks.ts";
 import { answerWait } from "../signIn/client.ts";
 import { forgetFilmStart, noteFilmStart, noteStreamStart } from "./filmClock.ts";
@@ -48,6 +49,8 @@ interface FakeOptions {
   typePlays?: (type: string) => boolean;
   // Which exact tracks the server takes, as identity lists them.
   picks?: PlayPicks;
+  // The languages the profile keeps.
+  languages?: Languages;
   // What the browser says it plays, before cannotPlay.
   statement?: DeviceStatement;
   // A picked subtitle's WebVTT, by its link and close signal; by default it loads at once.
@@ -63,6 +66,9 @@ interface FakeOptions {
   // Whether an end, by its count from 0, never lands at all.
   rejectEnd?: (count: number) => boolean;
 }
+
+// Identity names none of the language hints, so no Play carries one.
+const noHints = { audioHint: false, subtitleHint: false, keepsLanguages: false };
 
 function fakeServer(options: FakeOptions = {}) {
   const started: PlayRequest[] = [];
@@ -114,7 +120,8 @@ function fakeServer(options: FakeOptions = {}) {
     },
     statement: async (cannotPlay) => ({ ...(options.statement ?? { delivery: ["file"] }), cannotPlay: [...cannotPlay] }),
     typePlays: (type) => options.typePlays?.(type) ?? true,
-    picks: async () => options.picks ?? { audio: true, subtitles: true, streamLists: true, cannotPlayPicture: false },
+    picks: async () => options.picks ?? { audio: true, subtitles: true, streamLists: true, cannotPlayPicture: false, ...noHints },
+    languages: async () => options.languages,
     linkAnswers: async (_link, kind) => {
       asked.push(kind);
       return options.linkAnswers ?? true;
@@ -1119,7 +1126,7 @@ test("a restart in the same visit keeps the audio pick; one the server then refu
 }));
 
 test("a server that doesn't take an audio pick is never sent one", withTimers(async () => {
-  const { server, started } = fakeServer({ picks: { audio: false, subtitles: false, streamLists: false, cannotPlayPicture: false } });
+  const { server, started } = fakeServer({ picks: { audio: false, subtitles: false, streamLists: false, cannotPlayPicture: false, ...noHints } });
   const states: SessionState[] = [];
   const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
   session.attach(new FakeVideo());
@@ -1145,7 +1152,7 @@ test("a browser whose streams decode less than its files sends their own lists t
     [true, ["file", "hls"], narrowerStreams.hls],
     [false, ["file"], undefined],
   ] as const) {
-    const { server, started } = fakeServer({ statement: narrowerStreams, picks: { audio: true, subtitles: true, streamLists, cannotPlayPicture: false } });
+    const { server, started } = fakeServer({ statement: narrowerStreams, picks: { audio: true, subtitles: true, streamLists, cannotPlayPicture: false, ...noHints } });
     const failed: CannotPlay = { versionId: "failed", trackId: null };
     const session = createSession({ titleId: "film" }, server, () => undefined, [failed], origin);
     session.attach(new FakeVideo());
@@ -1159,7 +1166,7 @@ test("a browser whose streams decode less than its files sends their own lists t
   }
 }));
 
-test("the first Play never waits for the server to say whether it takes an audio pick", withTimers(async () => {
+test("the first Play waits for the server to say which picks and hints it takes", withTimers(async () => {
   const { server, started } = fakeServer();
   const states: SessionState[] = [];
   const unanswered = new Promise<PlayPicks>(() => undefined);
@@ -1168,17 +1175,75 @@ test("the first Play never waits for the server to say whether it takes an audio
   session.open();
   await settle();
 
-  assert.equal(started.length, 1);
-  assert.equal(states.at(-1)?.status, "playing");
-  assert.equal(playingAudio(states)?.picks, false);
+  assert.equal(started.length, 0);
   session.close();
+}));
+
+const french = { audio: "fra", subtitles: "when-needed", subtitleLanguage: "eng" } as const;
+const hintsTaken = { audio: true, subtitles: true, streamLists: false, cannotPlayPicture: false, audioHint: true, subtitleHint: true, keepsLanguages: true };
+
+async function firstPlay(languages: Languages | undefined, picks: PlayPicks, target: Partial<Parameters<typeof createSession>[0]> = {}) {
+  const { server, started } = fakeServer({ languages, picks });
+  const session = createSession({ titleId: "film", ...target }, server, () => undefined, [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  session.close();
+  return started[0];
+}
+
+const sounds = (languages: readonly [string, string][]) => ({
+  versionId: "version",
+  tracks: languages.map(([id, language]) => ({ id, language, kind: "audio", default: id === languages[0]?.[0], commentary: false, audioDescription: false, beside: false, channels: 2, codec: "aac", forced: false, hearingImpaired: false, image: false, text: false, title: null })),
+});
+
+test("a Play carries the profile's languages as hints where identity lists them, and never where it doesn't", withTimers(async () => {
+  const hinted = await firstPlay({ audio: "fra", subtitles: "always", subtitleLanguage: "eng" }, hintsTaken);
+  assert.equal(hinted?.preferredAudioLanguage, "fra");
+  assert.equal(hinted?.preferredSubtitleLanguage, "eng");
+
+  const unlisted = await firstPlay(french, { ...hintsTaken, audioHint: false, subtitleHint: false });
+  assert.equal("preferredAudioLanguage" in (unlisted ?? {}), false);
+  assert.equal("preferredSubtitleLanguage" in (unlisted ?? {}), false);
+
+  const kept = await firstPlay({ audio: null, subtitles: "off", subtitleLanguage: null }, hintsTaken);
+  assert.equal("preferredAudioLanguage" in (kept ?? {}), false);
+  assert.equal("preferredSubtitleLanguage" in (kept ?? {}), false);
+}));
+
+test("subtitles for when the audio isn't in their language are hinted only when the sound will be another language", withTimers(async () => {
+  const english = { audio: null, subtitles: "when-needed", subtitleLanguage: "eng" } as const;
+  const inEnglish = await firstPlay(english, hintsTaken, { audioOf: [sounds([["en", "eng"], ["fr", "fra"]])] });
+  assert.equal("preferredSubtitleLanguage" in (inEnglish ?? {}), false);
+
+  const inFrench = await firstPlay(english, hintsTaken, { audioOf: [sounds([["fr", "fra"], ["en", "eng"]])] });
+  assert.equal(inFrench?.preferredSubtitleLanguage, "eng");
+
+  const unknown = await firstPlay(english, hintsTaken);
+  assert.equal(unknown?.preferredSubtitleLanguage, "eng");
+
+  const picked = await firstPlay(english, hintsTaken, { audioOf: [sounds([["fr", "fra"], ["en", "eng"]])], audioTrackId: "en" });
+  assert.equal("preferredSubtitleLanguage" in (picked ?? {}), false);
+}));
+
+test("a pick of the viewer's own, or Off, is never given way to by a hint", withTimers(async () => {
+  const hinted = { audio: "fra", subtitles: "always", subtitleLanguage: "eng" } as const;
+  const picked = await firstPlay(hinted, hintsTaken, { audioTrackId: "en", subtitleTrackId: "sdh" });
+  assert.equal(picked?.audioTrackId, "en");
+  assert.equal(picked?.subtitleTrackId, "sdh");
+  assert.equal("preferredAudioLanguage" in (picked ?? {}), false);
+  assert.equal("preferredSubtitleLanguage" in (picked ?? {}), false);
+
+  const off = await firstPlay(hinted, hintsTaken, { subtitlesOff: true });
+  assert.equal(off?.preferredAudioLanguage, "fra");
+  assert.equal("preferredSubtitleLanguage" in (off ?? {}), false);
 }));
 
 test("a title page's picks go with that Play and its restarts, and nowhere the server doesn't list them", withTimers(async () => {
   for (const [picks, asks] of [
-    [{ audio: true, subtitles: true, streamLists: false, cannotPlayPicture: false }, { audioTrackId: "french", subtitleTrackId: "sdh" }],
-    [{ audio: true, subtitles: false, streamLists: false, cannotPlayPicture: false }, { audioTrackId: "french", subtitleTrackId: undefined }],
-    [{ audio: false, subtitles: false, streamLists: false, cannotPlayPicture: false }, { audioTrackId: undefined, subtitleTrackId: undefined }],
+    [{ audio: true, subtitles: true, streamLists: false, cannotPlayPicture: false, ...noHints }, { audioTrackId: "french", subtitleTrackId: "sdh" }],
+    [{ audio: true, subtitles: false, streamLists: false, cannotPlayPicture: false, ...noHints }, { audioTrackId: "french", subtitleTrackId: undefined }],
+    [{ audio: false, subtitles: false, streamLists: false, cannotPlayPicture: false, ...noHints }, { audioTrackId: undefined, subtitleTrackId: undefined }],
   ] as const) {
     const { server, started } = fakeServer({ picks });
     const session = createSession({ titleId: "film", audioTrackId: "french", subtitleTrackId: "sdh" }, server, () => undefined, [], origin);
@@ -1422,7 +1487,7 @@ test("a subtitle pick the server doesn't play, for any reason, keeps the film pl
 }));
 
 test("a server that doesn't take a subtitle pick is never sent one", withTimers(async () => {
-  const { server, started } = fakeServer({ picks: { audio: true, subtitles: false, streamLists: false, cannotPlayPicture: false } });
+  const { server, started } = fakeServer({ picks: { audio: true, subtitles: false, streamLists: false, cannotPlayPicture: false, ...noHints } });
   const states: SessionState[] = [];
   const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
   session.attach(new FakeVideo());
@@ -2671,7 +2736,7 @@ test("a version-level entry keeps the failed picture only where identity lists i
     [false, { versionId: "version", trackId: null }],
   ] as const) {
     const cannotPlay: CannotPlay[] = [];
-    const picks = { audio: true, subtitles: true, streamLists: true, cannotPlayPicture };
+    const picks = { audio: true, subtitles: true, streamLists: true, cannotPlayPicture, ...noHints };
     const { server, started } = fakeServer({ answer: streaming("aac", "re-encoded"), picks });
     const session = createSession({ titleId: "film" }, server, () => undefined, cannotPlay, origin);
     session.attach(new FakeVideo());
