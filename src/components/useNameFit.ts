@@ -20,9 +20,13 @@ export function useNameFit(intro: RefObject<HTMLElement | null>, active: boolean
       heading.setAttribute("data-small", "");
       if (runsPast(heading)) heading.setAttribute("data-cut", "");
     }
+    let current = true;
     fit();
     window.addEventListener("resize", fit);
-    void document.fonts.ready.then(fit);
-    return () => window.removeEventListener("resize", fit);
+    void document.fonts.ready.then(() => current && fit());
+    return () => {
+      current = false;
+      window.removeEventListener("resize", fit);
+    };
   }, [intro, active, name]);
 }

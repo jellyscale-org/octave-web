@@ -19,17 +19,20 @@
     padding-block: calc(var(--ref-space-16) * 2 + var(--sys-size-control) + env(safe-area-inset-top, 0px)) 0;
   }
 
-  /* The picture, not the stage, is as tall as the window allows; it runs into the page's ground over its foot, and the
-     scrim over the stage's corner is not drawn. */
+  /* The picture, not the stage, is as tall as the window allows; it runs into the page's ground over its foot. */
   .title-page .title-card__art,
   .title-page .title-card .title-card__poster {
     block-size: var(--picture-height);
     mask-image: none;
   }
 
+  /* The scrim under the words (its strength is read from the picture, as in a wide window) runs the whole width and
+     eases out over 7 rem above the words, so it rises with them wherever the title, a label or the choices lift them. */
   .title-page .title-card .title-card__scrim,
   .title-page .title-card--poster .title-card__scrim {
-    display: none;
+    --across: 100vw;
+    --fade-up: 7rem;
+    display: block;
   }
 
   .title-page .title-card__art::after,
@@ -79,22 +82,28 @@
     line-height: 1.45;
   }
 
+  /* Play and More stay on one row: in a narrow window Play's second line wraps rather than More dropping under it. */
   .title-page .title-card__actions {
+    flex-wrap: nowrap;
     margin-block-start: var(--ref-space-20);
+  }
+
+  /* More is a 56 px round button beside Play. */
+  .title-page .title-more > .icon-button {
+    inline-size: var(--ref-space-56);
+    block-size: var(--ref-space-56);
   }
 
   .title-page .card-choices {
     margin-block-start: var(--ref-space-12);
   }
 
-  /* A short window: the description goes first, then the title steps down, so Play stays above the tab bar. */
+  /* A short window: the description goes, and the title steps down, so Play stays above the tab bar. */
   @media (max-height: 36rem) {
     .title-page .title-card__description {
       display: none;
     }
-  }
 
-  @media (max-height: 30rem) {
     .title-page .title-card__name {
       font-size: 2rem;
     }
@@ -102,7 +111,6 @@
 
   /* Below the stage: the description in full, at the size it has in a wide window's stage. */
   .title-facts__description {
-    margin-block-end: var(--sys-space-l);
     color: var(--sys-color-text-primary);
     font-size: 1rem;
     line-height: 1.5;

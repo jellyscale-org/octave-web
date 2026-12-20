@@ -78,16 +78,21 @@ interface WordsProps {
   headingRef: Ref<HTMLHeadingElement>;
   label?: string;
   facts: string;
+  phoneFacts: string;
   enriched?: TitleCardProps["enriched"];
+  narrow: boolean;
 }
 
-// In a window at least 600 px wide: the facts and score, the title, its genres and description.
-function WideWords({ name, headingRef, label, facts, enriched }: WordsProps) {
+// The title's words. In a window at least 600 px wide: the facts and score, the title, its genres and description.
+// Under 600 px: the title, one plain line, and a teaser of the description, which is read in full below the stage. The
+// two are one tree, so the title stays the same heading, and keeps the viewer's focus, as the window crosses 600 px.
+function Words({ name, headingRef, label, facts, phoneFacts, enriched, narrow }: WordsProps) {
   const rating = enriched?.rating;
   const description = enriched?.description;
+  const wideMeta = !narrow && Boolean(facts || rating);
   return (
     <>
-      {(facts || rating) && (
+      {wideMeta && (
         <div className="title-card__meta">
           {facts && <p className="title-card__facts">{facts}</p>}
           {rating && <RatingBadge rating={rating} />}
@@ -95,21 +100,9 @@ function WideWords({ name, headingRef, label, facts, enriched }: WordsProps) {
       )}
       <h1 className="title-card__name" tabIndex={-1} ref={headingRef}>{name}</h1>
       {label && <p className="title-card__label">{label}</p>}
-      <GenreChips genres={enriched?.genres ?? []} />
-      {description && <p className="title-card__description">{isolate(description)}</p>}
-    </>
-  );
-}
-
-// Under 600 px: the title, one plain line, and a teaser of the description, which is read in full below the stage.
-function PhoneWords({ name, headingRef, label, facts, enriched }: WordsProps) {
-  const description = enriched?.description;
-  return (
-    <>
-      <h1 className="title-card__name" tabIndex={-1} ref={headingRef}>{name}</h1>
-      {label && <p className="title-card__label">{label}</p>}
-      {facts && <p className="title-card__facts">{facts}</p>}
-      {description && <p className="title-card__description" aria-hidden="true">{isolate(description)}</p>}
+      {narrow && phoneFacts && <p className="title-card__facts">{phoneFacts}</p>}
+      {!narrow && <GenreChips genres={enriched?.genres ?? []} />}
+      {description && <p className="title-card__description" aria-hidden={narrow || undefined}>{isolate(description)}</p>}
     </>
   );
 }
@@ -120,11 +113,10 @@ export function TitleCard({ name, headingRef, title, label, facts, phoneFacts, e
   const narrow = useTabBar();
   const intro = useHeldWords(title.id, hold);
   useNameFit(intro, narrow, name);
-  const Words = narrow ? PhoneWords : WideWords;
   return (
     <Stage title={title}>
       <div className="title-card__intro" ref={intro}>
-        <Words name={name} headingRef={headingRef} label={label} facts={narrow ? phoneFacts : facts} enriched={enriched} />
+        <Words name={name} headingRef={headingRef} label={label} facts={facts} phoneFacts={phoneFacts} enriched={enriched} narrow={narrow} />
       </div>
       <div className="title-card__actions">{actions}</div>
       {choices}
