@@ -13,8 +13,7 @@ export interface PlayDetail {
   parts?: readonly string[];
 }
 
-// With a place, its time left and when it ends; without one, the running time and when it would end, where the length is
-// known.
+// With a place, its time left and when it ends; without one, when it would end, where the length is known.
 export function playDetail(now: number, place: Place | undefined, minutes: number | undefined): PlayDetail | undefined {
   if (place) {
     const time = endsAt(now, place.leftMinutes);
@@ -24,6 +23,13 @@ export function playDetail(now: number, place: Place | undefined, minutes: numbe
     if (!inWords) return { shown, heard: shown };
     return { shown, heard: words["format.endsAt"]({ length: words["a11y.timeLeft"]({ time: inWords }), time }) };
   }
+  if (!minutes) return undefined;
+  const ends = words["player.endsAt"]({ time: endsAt(now, minutes) });
+  return { shown: ends, heard: ends };
+}
+
+// A start from the beginning where the running time is not already on the page: the running time and when it would end.
+export function startDetail(now: number, minutes: number | undefined): PlayDetail | undefined {
   if (!minutes) return undefined;
   const time = endsAt(now, minutes);
   const shown = words["format.endsAt"]({ length: durationWord(minutes), time });

@@ -9,7 +9,8 @@ import { lengthMinutes, namedTracks, readyVersions, versionNames } from "../data
 import { untrusted } from "../data/untrusted.ts";
 import { words } from "../words.ts";
 import { PlayButton } from "../components/PlayButton.tsx";
-import { playDetail, resumeDetail } from "../components/playDetail.ts";
+import { playDetail, resumeDetail, startDetail } from "../components/playDetail.ts";
+import { useTabBar } from "../components/TabBar.tsx";
 import { chosenSubtitle, subtitlesOff } from "../components/subtitleChoices.ts";
 import { chosenTrack, TrackRows, useDisplayShowsHdr } from "../components/TrackChoices.tsx";
 import { TitleMore } from "../components/TitleMore.tsx";
@@ -40,6 +41,7 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
   const navigate = useNavigate();
   const now = useMinuteClock();
   const showsHdr = useDisplayShowsHdr();
+  const narrow = useTabBar();
   const [chosenVersion, setChosenVersion] = useState<string>();
   const [chosenAudio, setChosenAudio] = useState<string>();
   const [chosenSubtitles, setChosenSubtitles] = useState<string>();
@@ -72,12 +74,14 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
   // A film stopped part-way resumes there, with the time left where its length is known; Play with no start carries on
   // from the server's place.
   const resumed = entry?.resume?.started ? entry : undefined;
+  // Under 600 px the meta line leaves the running time out, so Play carries it.
+  const fresh = narrow ? startDetail(now, minutes) : playDetail(now, undefined, minutes);
   const play = (
     <PlayButton
       action={words[resumed ? "action.resume" : "action.play"]()}
       title={details.name}
       titleFirst
-      detail={resumed ? resumeDetail(now, undefined, resumed.place) : playDetail(now, undefined, minutes)}
+      detail={resumed ? resumeDetail(now, undefined, resumed.place) : fresh}
       place={resumed?.place}
       focusKey="title/primary"
       onClick={() => navigate(watch, { state: sample ? null : picks })}

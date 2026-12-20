@@ -35,7 +35,7 @@ test("a film's stage says its facts, score, genres and description, its credits 
   await expect(page.getByRole("definition")).toHaveText(["\u2068Mara Lindqvist\u2069", "\u2068Fernhouse Pictures\u2069"]);
   await expect(page.getByText(`Facts and pictures come from ${new URL(appAddress).host}, which may take them from TMDB.`, { exact: true })).toBeVisible();
   // The sample keeps a place in this film; the first release shows none and plays from the start.
-  await expect(page.getByRole("button", { name: /^Glasshouse, Play, .*ends at \d/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Glasshouse, Play, Ends at \d/ })).toBeVisible();
   await expect(page.getByText(/min left/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Mark as watched", exact: true })).toHaveCount(0);
   // Two versions: More holds the choice. No Quality anywhere on the page.
@@ -46,18 +46,18 @@ test("a film's stage says its facts, score, genres and description, its credits 
 test.describe("at a known time", () => {
   test.use({ locale: "en-GB", timezoneId: "UTC" });
 
-  test("a film the sample has a place in still offers Play, saying its running time and when it would end from the start", async ({ page }) => {
+  test("a film the sample has a place in still offers Play, saying when it would end from the start", async ({ page }) => {
     await page.clock.install({ time: new Date("2026-12-01T22:00:00Z") });
     await openCard(page, `${appAddress}#/title/copper-sky`);
-    await expect(page.getByRole("button", { name: "Copper Sky, Play, 1 hour, 52 minutes, ends at 23:52", exact: true })).toBeVisible();
-    await expect(page.getByText("1 h 52 min, ends at 23:52", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copper Sky, Play, Ends at 23:52", exact: true })).toBeVisible();
+    await expect(page.getByText("Ends at 23:52", { exact: true })).toBeVisible();
   });
 
-  test("a film with no place offers Play, saying its running time and when it would end", async ({ page }) => {
+  test("a film with no place offers Play, saying when it would end", async ({ page }) => {
     await page.clock.install({ time: new Date("2026-12-01T22:00:00Z") });
     await openCard(page, `${appAddress}#/title/northbound`);
-    await expect(page.getByRole("button", { name: "Northbound, Play, 1 hour, 38 minutes, ends at 23:38", exact: true })).toBeVisible();
-    await expect(page.getByText("1 h 38 min, ends at 23:38", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Northbound, Play, Ends at 23:38", exact: true })).toBeVisible();
+    await expect(page.getByText("Ends at 23:38", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /Resume/ })).toHaveCount(0);
   });
 });

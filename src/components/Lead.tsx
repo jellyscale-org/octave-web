@@ -10,7 +10,7 @@ import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
 import { PlayButton } from "./PlayButton.tsx";
-import { playDetail, resumeDetail, type PlayDetail } from "./playDetail.ts";
+import { resumeDetail, startDetail, type PlayDetail } from "./playDetail.ts";
 import { StackedStage, Stage } from "./Stage.tsx";
 import { TitleMenu } from "./TitleMenu.tsx";
 import { useMinuteClock } from "./useClock.ts";
@@ -37,7 +37,7 @@ function entryButton(now: number, title: DisplayTitle, place: Place | undefined)
   const episode = resume?.episode;
   const action = episode?.action ?? words[resume?.started ? "action.resume" : "action.play"]();
   if (resume?.started) return { action, detail: resumeDetail(now, episode?.where, place) };
-  if (!episode) return { action, detail: playDetail(now, undefined, resume?.minutes) };
+  if (!episode) return { action, detail: startDetail(now, resume?.minutes) };
   const line = dotted([episode.where, resume?.minutes === undefined ? undefined : durationWord(resume.minutes)]);
   return { action, detail: line ? { shown: line, heard: line } : undefined };
 }
@@ -69,7 +69,7 @@ export function Lead({ title }: { title: DisplayTitle }) {
 
   const button = title.resume
     ? entryButton(now, title, place)
-    : { action: words["action.play"](), detail: playDetail(now, undefined, leadMinutes(title, place)) };
+    : { action: words["action.play"](), detail: startDetail(now, leadMinutes(title, place)) };
   const actions = (
     <>
       <PlayButton
