@@ -38,10 +38,11 @@ function findProblems(page: Page) {
         if (outside) found.push(`${part.className || part.tagName} reaches outside its episode card`);
       }
     }
-    // Only words in a box that clips them can be cut; a line clamp ends in an ellipsis, so it cuts nothing unseen.
+    // Only words in a box that clips them can be cut; the hero's two-line description ends in an ellipsis, and its whole
+    // copy stands below.
     for (const words of document.querySelectorAll<HTMLElement>("main *")) {
       if (getComputedStyle(words).overflowY === "visible" || !words.textContent || words.closest(".visually-hidden")) continue;
-      if (getComputedStyle(words).webkitLineClamp !== "none") continue;
+      if (words.matches(".title-card__description")) continue;
       if (words.scrollHeight > words.clientHeight + tolerance) found.push(`${words.className || words.tagName} is cut`);
     }
     return found;
@@ -100,8 +101,8 @@ test("on touch, season tabs are 48 px targets", async ({ browser, browserName })
   await context.close();
 });
 
-// The bar holds the title, and shows only once the page's words would reach Back.
-test("on a phone, a solid bar with the title comes in behind Back once the words would reach it", async ({ browser, browserName }) => {
+// The bar holds the title, and shows only once the picture has scrolled away from behind Back.
+test("on a phone, a solid bar with the title comes in behind Back once the picture has scrolled away", async ({ browser, browserName }) => {
   const context = await phone(browser, browserName, 390);
   const page = await context.newPage();
   await page.goto(`${appAddress}#/title/glasshouse`);

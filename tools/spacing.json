@@ -22,6 +22,12 @@
       "reason": "The signed-out words' place down the window, as the design draws it: a share of the window's height, between 96 and 220."
     },
     {
+      "path": "src/titlePhone.css",
+      "property": "margin-block-start",
+      "value": "0.625rem",
+      "reason": "The phone title page's gap between its plain line and its description, 10 px as the design draws it; the table has no step there."
+    },
+    {
       "path": "src/settings.css",
       "property": "padding",
       "value": "0.1875em",

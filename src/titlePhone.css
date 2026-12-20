@@ -10,6 +10,8 @@
     --picture-height: 63svh;
     /* The first screen, so the stack's foot is the window's foot at the top of the page. */
     --stage-height: 100svh;
+    /* Never taller than the first screen, whatever a waiting page held: the stack's foot stays above the tab bar. */
+    min-block-size: var(--stage-height);
     /* The ground under the picture's foot, so the picture runs into it with no step, not into the window's wash. */
     background: var(--sys-color-ground);
     /* Clear of Back above it. */

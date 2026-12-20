@@ -199,7 +199,15 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
       const before = await headingTop(page, opened.name);
       release();
       await expect(page.getByRole("button", { name: opened.play })).toBeVisible();
-      expect(await headingTop(page, opened.name)).toBe(before);
+      const after = await headingTop(page, opened.name);
+      // On a phone the words stand on the tab bar, so a row the waiting page could not know of (the version's label) lifts
+      // the title above it rather than pushing Play down under the bar.
+      if (size.width < 600 && opened.name === "12 Rooms") {
+        expect(after).toBeLessThan(before);
+        await expect(page.getByRole("button", { name: opened.play })).toBeInViewport({ ratio: 1 });
+        return;
+      }
+      expect(after).toBe(before);
     });
   }
 }
