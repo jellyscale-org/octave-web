@@ -5,8 +5,7 @@ import { loadLanguages } from "../signIn/languages.ts";
 import { decoded, type CatalogResult } from "./catalog.ts";
 import { playbackLanding } from "./continueWatching.ts";
 import { forecastsStop } from "./endsSoon.ts";
-import { startLanguage } from "./languageChoices.ts";
-import { languagesOf, type Languages } from "./languagePreferences.ts";
+import { keptLanguages, type Languages } from "./languagePreferences.ts";
 import { playbackEnds, playbackStarts } from "./titles.ts";
 
 // Play, its reports and its end, through the one client. The answer's link is secret: nothing here keeps or logs it.
@@ -62,30 +61,26 @@ export interface PlayPicks {
   readonly keepsLanguages: boolean;
 }
 
-const takesNone: PlayPicks = { audio: false, subtitles: false, streamLists: false, cannotPlayPicture: false, audioHint: false, subtitleHint: false, keepsLanguages: false };
-
-export async function playTakesPicks(): Promise<PlayPicks> {
-  const answer = await callServer("identity");
-  if (answer.kind !== "ok") return takesNone;
-  try {
-    const served = decodeIdentity(answer.body).versions.find((version) => version.version === "v1");
-    const fields = served?.optionalFields?.["startPlayback"] ?? [];
-    return {
-      audio: fields.includes("audioTrackId"),
-      subtitles: fields.includes("subtitleTrackId"),
-      streamLists: fields.includes("device.hls"),
-      cannotPlayPicture: fields.includes("device.cannotPlay.picture"),
-      audioHint: fields.includes("preferredAudioLanguage"),
-      subtitleHint: fields.includes("preferredSubtitleLanguage"),
-      keepsLanguages: served?.operations.includes("getLanguagePreferences") === true,
-    };
-  } catch {
-    return takesNone;
-  }
+// What identity says Play takes. A server that doesn't answer, or answers what this release can't read, is an error,
+// so the caller can ask again later instead of keeping that for the whole visit.
+export async function playTakesPicks(signal: AbortSignal): Promise<PlayPicks> {
+  const answer = await callServer("identity", { signal });
+  if (answer.kind !== "ok") throw new Error("identity unavailable");
+  const served = decodeIdentity(answer.body).versions.find((version) => version.version === "v1");
+  const fields = served?.optionalFields?.["startPlayback"] ?? [];
+  return {
+    audio: fields.includes("audioTrackId"),
+    subtitles: fields.includes("subtitleTrackId"),
+    streamLists: fields.includes("device.hls"),
+    cannotPlayPicture: fields.includes("device.cannotPlay.picture"),
+    audioHint: fields.includes("preferredAudioLanguage"),
+    subtitleHint: fields.includes("preferredSubtitleLanguage"),
+    keepsLanguages: served?.operations.includes("getLanguagePreferences") === true,
+  };
 }
 
 // The profile's languages as the server keeps them, for the hints on Play; none when they can't be read.
-export async function playLanguages(): Promise<Languages | undefined> {
-  const kept = await loadLanguages(new AbortController().signal);
-  return kept === null ? undefined : languagesOf(kept, startLanguage());
+export async function playLanguages(signal: AbortSignal): Promise<Languages | undefined> {
+  const kept = await loadLanguages(signal);
+  return kept === null ? undefined : keptLanguages(kept);
 }

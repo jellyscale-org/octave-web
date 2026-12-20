@@ -8,6 +8,7 @@ import type { PlayerSource, PlayerStart } from "./engine.ts";
 import { audioOfVersions, hintsFor, type Hints } from "./languageHints.ts";
 import { atAccountLimit, interrupts, playable, readAnswer, sourceOf, startOf, unavailable, type Refused } from "./playbackAnswer.ts";
 import { createReporting } from "./playbackReports.ts";
+import { takesNone } from "./takesNone.ts";
 import type { PlaybackServer, PlaybackTarget, Session, SessionState, SessionSubtitles, SessionVideo, SubtitleOutcome } from "./playbackSessionTypes.ts";
 import type { Stop } from "./watchdog.ts";
 
@@ -105,11 +106,11 @@ export function createSession(
   let pending: (Wanted & { asked: number; joined?: string }) | undefined;
   // The newest pick's own outcome: an earlier subtitle pick it carried ends as it does.
   let latestPick: Promise<SubtitleOutcome> | undefined;
-  // Asked of identity once a visit; the first Play waits for it only when it carries a pick or a stream's own lists.
+  // Asked of identity once a visit, and again after an answer that failed; every first Play waits for it.
   let askedPicks: Promise<PlayPicks> | undefined;
-  let takes: PlayPicks = { audio: false, subtitles: false, streamLists: false, cannotPlayPicture: false, audioHint: false, subtitleHint: false, keepsLanguages: false };
-  // The profile's languages, read once a visit with identity's answer, and kept for the hints every Play carries.
-  let kept: Languages | undefined;
+  let takes: PlayPicks = takesNone;
+  // The profile's languages, read once a visit where a Play carries a hint for them, and again after a read that failed.
+  let askedLanguages: Promise<Languages | undefined> | undefined;
   // The viewer turned subtitles off, or chose a subtitle the stream carries: no language is hinted for them again.
   let subtitlesChosen = target.subtitlesOff === true;
   // The languages the latest Play asked for.
@@ -210,26 +211,60 @@ export function createSession(
   }
 
   function askPicks(): Promise<PlayPicks> {
-    askedPicks ??= server.picks().then(async (answer) => {
-      if (answer.keepsLanguages && (answer.audioHint || answer.subtitleHint)) kept = await server.languages();
-      if (!closed) {
-        takes = answer;
-        showPlaying();
-      }
-      return answer;
-    });
+    askedPicks ??= server.picks(leaving.signal).then(
+      (answer) => {
+        if (!closed) {
+          takes = answer;
+          showPlaying();
+        }
+        return answer;
+      },
+      () => {
+        // Plays without picks or hints this time; the next Play asks identity again.
+        askedPicks = undefined;
+        return takesNone;
+      },
+    );
     return askedPicks;
   }
 
-  function ask(device: DeviceStatement, fromMs: number | undefined, audioTrackId: string | undefined, subtitleTrackId: string | undefined) {
-    hinted = hintsFor({
-      languages: kept,
-      fields: { audio: takes.audioHint, subtitles: takes.subtitleHint },
+  function askLanguages(): Promise<Languages | undefined> {
+    askedLanguages ??= server.languages(leaving.signal).then(
+      (answer) => {
+        if (answer === undefined) askedLanguages = undefined;
+        return answer;
+      },
+      () => {
+        askedLanguages = undefined;
+        return undefined;
+      },
+    );
+    return askedLanguages;
+  }
+
+  // The profile's languages, asked only where this Play would carry a hint for them: a pick of each kind, or the
+  // viewer's own Off, already settles it.
+  function languagesFor(takesPicks: PlayPicks, audioTrackId: string | undefined, subtitleTrackId: string | undefined): Promise<Languages | undefined> {
+    if (!takesPicks.keepsLanguages) return Promise.resolve(undefined);
+    const hintsAudio = takesPicks.audioHint && audioTrackId === undefined;
+    const hintsSubtitles = takesPicks.subtitleHint && subtitleTrackId === undefined && !subtitlesChosen;
+    if (!hintsAudio && !hintsSubtitles) return Promise.resolve(undefined);
+    return askLanguages();
+  }
+
+  function hintsAt(languages: Languages | undefined, takesPicks: PlayPicks, device: DeviceStatement, audioTrackId: string | undefined, subtitleTrackId: string | undefined): Hints {
+    return hintsFor({
+      languages,
+      fields: { audio: takesPicks.audioHint, subtitles: takesPicks.subtitleHint },
       audioPick: audioTrackId,
       subtitlePick: subtitleTrackId,
       subtitlesChosen,
+      audioHintTakesEffect: device.file?.choosesAudio === true,
       audioTracks: audioOfVersions(target.audioOf, versionId),
     });
+  }
+
+  function ask(device: DeviceStatement, fromMs: number | undefined, audioTrackId: string | undefined, subtitleTrackId: string | undefined, hints: Hints) {
     const answer = server.start({
       titleId: target.titleId,
       device,
@@ -237,8 +272,8 @@ export function createSession(
       ...(fromMs === undefined ? {} : { startMs: fromMs }),
       ...(audioTrackId === undefined ? {} : { audioTrackId }),
       ...(subtitleTrackId === undefined ? {} : { subtitleTrackId }),
-      ...(hinted.audio === undefined ? {} : { preferredAudioLanguage: hinted.audio }),
-      ...(hinted.subtitles === undefined ? {} : { preferredSubtitleLanguage: hinted.subtitles }),
+      ...(hints.audio === undefined ? {} : { preferredAudioLanguage: hints.audio }),
+      ...(hints.subtitles === undefined ? {} : { preferredSubtitleLanguage: hints.subtitles }),
     });
     // Tracked until it answers, across sessions on this server: an answer arriving after this session closed
     // ends its playback, and a replacement the limit refuses meanwhile waits for that end below.
@@ -263,7 +298,8 @@ export function createSession(
     }
   }
 
-  function play(playback: Playback, source: PlayerSource, device: DeviceStatement) {
+  function play(playback: Playback, source: PlayerSource, device: DeviceStatement, hints: Hints) {
+    hinted = hints;
     endedCurrent = false;
     endsSoon = false;
     reports.start(playback);
@@ -289,17 +325,20 @@ export function createSession(
     const statement = await server.statement(cannotPlay);
     if (asked !== generation) return;
     // A pick, a stream's own lists and the profile's languages are kept only where the server takes them, so every
-    // Play waits for identity's answer, and for the languages where it takes them.
+    // Play waits for identity's answer, and for the languages where a hint of them would go.
     const takesPicks = await mayPick;
     if (asked !== generation) return;
     const device = forServer(statement, takesPicks.streamLists, takesPicks.cannotPlayPicture);
     const audioTrackId = takesPicks.audio ? pick : undefined;
     const subtitleTrackId = takesPicks.subtitles ? subtitlePick : undefined;
+    const languages = await languagesFor(takesPicks, audioTrackId, subtitleTrackId);
+    if (asked !== generation) return;
+    const hints = hintsAt(languages, takesPicks, device, audioTrackId, subtitleTrackId);
     // The applying pick's playback is superseded by this Play: end it now, but ask at once without waiting for
     // ends or leaves to land. With no account limit the film starts; at the limit the refusal below waits for
     // every such settlement and asks once more, so slow leave reporting never holds a start it need not hold.
     for (const id of applyingPlays) void endPlayback(id);
-    let answer = await ask(device, fromMs, audioTrackId, subtitleTrackId);
+    let answer = await ask(device, fromMs, audioTrackId, subtitleTrackId, hints);
     // Refused at the account limit by a playback of ours whose end is still landing, or whose Play is still
     // unanswered and ends it when the answer arrives: wait for every such settlement, then ask once more rather
     // than leave the film refused for our own place. With nothing of ours in flight (a reload or crash left the
@@ -307,7 +346,7 @@ export function createSession(
     // refusal stands for the viewer's own Try again once it has ended or gone silent.
     if (atAccountLimit(answer) && asked === generation && (ending.size > 0 || (pendingEndsOf(server)?.size ?? 0) > 0 || (pendingPlaysOf(server)?.size ?? 0) > 0)) {
       await awaitEnds();
-      if (asked === generation) answer = await ask(device, fromMs, audioTrackId, subtitleTrackId);
+      if (asked === generation) answer = await ask(device, fromMs, audioTrackId, subtitleTrackId, hints);
     }
     if (asked !== generation) {
       if (answer.kind === "ok") await endPlayback(answer.value.id);
@@ -317,7 +356,11 @@ export function createSession(
     // picked row says so. Any other failure keeps the pick, for Try again.
     if (unavailable(answer) && (audioTrackId !== undefined || subtitleTrackId !== undefined)) {
       if (audioTrackId !== undefined) refusedPick = audioTrackId;
-      if (subtitleTrackId !== undefined) refusedSubtitlePick = subtitleTrackId;
+      if (subtitleTrackId !== undefined) {
+        refusedSubtitlePick = subtitleTrackId;
+        // The viewer chose that subtitle, so the retry plays with none rather than one the profile's languages hint.
+        subtitlesChosen = true;
+      }
       pick = undefined;
       subtitlePick = undefined;
       generation += 1;
@@ -334,7 +377,7 @@ export function createSession(
     }
     const resuming = fromMs === undefined && target.resumeAt !== undefined;
     const start = resuming ? { at: target.resumeAt ?? 0, paused: true } : startOf(playback, paused);
-    play(playback, sourceOf(playback, read.kind, read.link, start, origin, target.subtitles), device);
+    play(playback, sourceOf(playback, read.kind, read.link, start, origin, target.subtitles), device, hints);
   }
 
   // A subtitle pick the server doesn't play, for any reason: the film plays on as it was, with subtitles off, and the
@@ -422,7 +465,10 @@ export function createSession(
     const subtitleTrackId = wanted.subtitles ?? subtitlePick;
     const askedAudio = takesPick.audio ? audioTrackId : undefined;
     const askedSubtitles = takesPick.subtitles ? subtitleTrackId : undefined;
-    let answer = await ask(device, reports.position(), askedAudio, askedSubtitles);
+    const languages = await languagesFor(takesPick, askedAudio, askedSubtitles);
+    if (asked !== generation) return "overtaken";
+    const hints = hintsAt(languages, takesPick, device, askedAudio, askedSubtitles);
+    let answer = await ask(device, reports.position(), askedAudio, askedSubtitles, hints);
     if (overtaken()) {
       if (answer.kind === "ok") await endPlayback(answer.value.id);
       return "overtaken";
@@ -437,7 +483,7 @@ export function createSession(
       // A newer pick's applying playback may be the one holding the place now: ending it frees the place too.
       for (const id of [...applyingPlays]) await endPlayback(id);
       if (closed || asked !== generation) return "overtaken";
-      answer = await ask(device, reports.position(), askedAudio, askedSubtitles);
+      answer = await ask(device, reports.position(), askedAudio, askedSubtitles, hints);
       if (overtaken()) {
         if (answer.kind === "ok") await endPlayback(answer.value.id);
         return "overtaken";
@@ -503,7 +549,7 @@ export function createSession(
     if (wanted.subtitles !== undefined) refusedSubtitlePick = undefined;
     reports.stop();
     void endPlayback(playback.id);
-    play(answer.value, { ...source, start }, device);
+    play(answer.value, { ...source, start }, device, hints);
     return "playing";
   }
 
@@ -671,6 +717,8 @@ export function createSession(
       subtitlePick = undefined;
       refusedSubtitlePick = undefined;
       subtitlesChosen = true;
+      // No subtitle was hinted for a Play the viewer has since turned subtitles off in: the line about it goes too.
+      hinted = hinted.audio === undefined ? {} : { audio: hinted.audio };
       showPlaying();
     },
     // While the page is hidden, the browser may run its timers only about once a minute (Chrome does so for a page

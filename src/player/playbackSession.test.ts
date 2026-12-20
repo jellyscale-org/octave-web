@@ -61,6 +61,9 @@ interface FakeOptions {
   startRefusal?: (count: number) => CatalogResult<Playback> | undefined;
   // Live playbacks past this many on the account refuse a Play as the server does at its limit.
   accountLimit?: number;
+  // Whether identity's answer, or the languages', by its count from 0, fails to come.
+  failPicks?: (count: number) => boolean;
+  failLanguages?: (count: number) => boolean;
   // What an end waits for before its playback stops counting live, as a real end request lands late.
   holdEnd?: () => Promise<void> | undefined;
   // Whether an end, by its count from 0, never lands at all.
@@ -81,6 +84,7 @@ function fakeServer(options: FakeOptions = {}) {
   const asked: string[] = [];
   let inFlight = 0;
   const live = new Set<string>();
+  const readAsked = { picks: 0, languages: 0 };
   const server: PlaybackServer = {
     start: async (request) => {
       started.push(request);
@@ -120,8 +124,15 @@ function fakeServer(options: FakeOptions = {}) {
     },
     statement: async (cannotPlay) => ({ ...(options.statement ?? { delivery: ["file"] }), cannotPlay: [...cannotPlay] }),
     typePlays: (type) => options.typePlays?.(type) ?? true,
-    picks: async () => options.picks ?? { audio: true, subtitles: true, streamLists: true, cannotPlayPicture: false, ...noHints },
-    languages: async () => options.languages,
+    picks: async () => {
+      readAsked.picks += 1;
+      if (options.failPicks?.(readAsked.picks - 1)) throw new Error("identity did not answer");
+      return options.picks ?? { audio: true, subtitles: true, streamLists: true, cannotPlayPicture: false, ...noHints };
+    },
+    languages: async () => {
+      readAsked.languages += 1;
+      return options.failLanguages?.(readAsked.languages - 1) ? undefined : options.languages;
+    },
     linkAnswers: async (_link, kind) => {
       asked.push(kind);
       return options.linkAnswers ?? true;
@@ -130,7 +141,7 @@ function fakeServer(options: FakeOptions = {}) {
   };
   // The server stops counting a playback live for its silence, as it does after the silence window.
   const silence = (id: string) => live.delete(id);
-  return { server, started, reports, ended, calls, most, asked, silence };
+  return { server, started, reports, ended, calls, most, asked, silence, readAsked };
 }
 
 const playAgain: ReportResult = { kind: "refused", reason: "playback-ended", action: "play-again" };
@@ -1224,6 +1235,107 @@ test("subtitles for when the audio isn't in their language are hinted only when 
 
   const picked = await firstPlay(english, hintsTaken, { audioOf: [sounds([["fr", "fra"], ["en", "eng"]])], audioTrackId: "en" });
   assert.equal("preferredSubtitleLanguage" in (picked ?? {}), false);
+}));
+
+test("a Play still starts when identity or the languages don't answer, and the next Play asks again", withTimers(async () => {
+  const languages = { audio: "fra", subtitles: "always", subtitleLanguage: "eng" } as const;
+  const { server, started, readAsked } = fakeServer({ languages, picks: hintsTaken, failPicks: (count) => count === 0, failLanguages: (count) => count === 0 });
+  const session = createSession({ titleId: "film" }, server, () => undefined, [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  assert.equal(started.length, 1);
+  assert.equal("preferredAudioLanguage" in (started[0] ?? {}), false);
+
+  session.retry(false);
+  await settle();
+  assert.equal(started.length, 2);
+  assert.equal("preferredAudioLanguage" in (started[1] ?? {}), false);
+
+  session.retry(false);
+  await settle();
+  assert.equal(started[2]?.preferredAudioLanguage, "fra");
+  assert.equal(started[2]?.preferredSubtitleLanguage, "eng");
+  assert.deepEqual(readAsked, { picks: 2, languages: 2 });
+  session.close();
+}));
+
+test("the profile's languages are not asked for where picks already settle both hints", withTimers(async () => {
+  const languages = { audio: "fra", subtitles: "always", subtitleLanguage: "eng" } as const;
+  const { server, started, readAsked } = fakeServer({ languages, picks: hintsTaken });
+  const session = createSession({ titleId: "film", audioTrackId: "en", subtitleTrackId: "sdh" }, server, () => undefined, [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  assert.equal(started.length, 1);
+  assert.equal(readAsked.languages, 0);
+  session.close();
+}));
+
+test("a subtitle the viewer chose that the server refuses on a restart plays with none rather than a hinted one", withTimers(async () => {
+  const languages = { audio: null, subtitles: "always", subtitleLanguage: "eng" } as const;
+  const { server, started } = fakeServer({ languages, picks: hintsTaken, refusePick: () => true });
+  const session = createSession({ titleId: "film", subtitleTrackId: "sdh" }, server, () => undefined, [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  assert.equal(started.length, 2);
+  assert.equal(started[0]?.subtitleTrackId, "sdh");
+  assert.equal(started[1]?.subtitleTrackId, undefined);
+  assert.equal("preferredSubtitleLanguage" in (started[1] ?? {}), false);
+  session.close();
+}));
+
+function hintedNow(states: readonly SessionState[]) {
+  const state = states.at(-1);
+  return state?.status === "playing" ? state.hinted : undefined;
+}
+
+test("what a Play was hinted stays what is said of the film until another Play lands, whatever a pick that fails does", withTimers(async () => {
+  let refuse = false;
+  const hinting = { audio: "fra", subtitles: "always", subtitleLanguage: "eng" } as const;
+  const { server } = fakeServer({ languages: hinting, picks: hintsTaken, refusePick: () => refuse });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film", audioOf: [sounds([["en", "eng"], ["fr", "fra"]])] }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  assert.deepEqual(hintedNow(states), { audio: "fra", subtitles: "eng" });
+
+  refuse = true;
+  await session.chooseSubtitles("sdh");
+  assert.deepEqual(hintedNow(states), { audio: "fra", subtitles: "eng" });
+
+  refuse = false;
+  session.clearSubtitlePick();
+  await settle();
+  assert.deepEqual(hintedNow(states), { audio: "fra" });
+  session.close();
+}));
+
+test("a sound pick the server refuses does not raise a subtitle hint it never carried", withTimers(async () => {
+  let refuse = false;
+  const needed = { audio: null, subtitles: "when-needed", subtitleLanguage: "eng" } as const;
+  const { server } = fakeServer({ languages: needed, picks: hintsTaken, refusePick: () => refuse });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film", audioOf: [sounds([["en", "eng"], ["fr", "fra"]])] }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  assert.deepEqual(hintedNow(states), {});
+
+  refuse = true;
+  session.chooseAudio("fr");
+  await settle();
+  assert.deepEqual(hintedNow(states), {});
+  session.close();
+}));
+
+test("a sound hint the web can't act on doesn't stand in for the sound a when-needed subtitle hint expects", withTimers(async () => {
+  const needed = { audio: "fra", subtitles: "when-needed", subtitleLanguage: "fra" } as const;
+  const started = await firstPlay(needed, hintsTaken, { audioOf: [sounds([["en", "eng"], ["fr", "fra"]])] });
+  assert.equal(started?.preferredAudioLanguage, "fra");
+  assert.equal(started?.preferredSubtitleLanguage, "fra");
 }));
 
 test("a pick of the viewer's own, or Off, is never given way to by a hint", withTimers(async () => {

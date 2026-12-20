@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
@@ -145,7 +145,10 @@ test("a hint never lands on a picture or a text copy of one: no row is checked, 
   await openTracks(page);
   await expect(subtitleGroup(page).getByText(/subtitles (here|this)/)).toHaveText(frenchTextCopy);
   await expect(audioGroup(page).getByText(/^No French /)).toHaveText(noFrenchAudio);
-  await expect(page.getByRole("status").filter({ hasText: /text copy/ })).toHaveText(`${frenchTextCopy} ${noFrenchAudio}`);
+  // The group describes itself by the line, and the menu's one live note says both once, as the menu comes.
+  await expect(subtitleGroup(page)).toHaveAccessibleDescription(frenchTextCopy);
+  await expect(page.locator("[aria-live=polite]").filter({ hasText: /text copy/ })).toHaveText(`${frenchTextCopy} ${noFrenchAudio}`);
+  await expect(page.getByRole("status").filter({ hasText: /text copy/ })).toHaveCount(0);
   expect(await checkedRows(subtitleGroup(page))).toEqual([words["tracks.off"]()]);
   expect(await audioGroup(page).getByRole("menuitemradio").count()).toBe(1);
   expect(await checkedRows(audioGroup(page))).toHaveLength(1);
@@ -180,21 +183,37 @@ test("only the list with a line to say is drawn when the other has nothing to ch
   await expect(audioGroup(page)).toHaveCount(0);
 });
 
-test("at 390 wide the line shows in the sheet and every row can be reached with the keyboard", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "fra", subtitleMode: "always", preferredSubtitleLanguage: "fra" });
-  await page.goto(watchLines);
-  await startPlaying(page);
-  await showTheBand(page);
-  await tracksButton(page).focus();
-  await page.keyboard.press("Enter");
-  const sheet = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
-  await expect(sheet).toBeVisible();
-  await expect(subtitleGroup(page).getByText(frenchTextCopy)).toBeVisible();
-  await expect(audioGroup(page).getByText(noFrenchAudio)).toBeVisible();
+for (const width of [390, 412, 599]) {
+  test(`at ${width} wide the line shows in the sheet, in line with its heading, and every row can be reached with the keyboard`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "fra", subtitleMode: "always", preferredSubtitleLanguage: "fra" });
+    await page.goto(watchLines);
+    await startPlaying(page);
+    await showTheBand(page);
+    await tracksButton(page).focus();
+    await page.keyboard.press("Enter");
+    const sheet = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
+    await expect(sheet).toBeVisible();
+    const line = subtitleGroup(page).getByText(frenchTextCopy);
+    await expect(line).toBeVisible();
+    await expect(audioGroup(page).getByText(noFrenchAudio)).toBeVisible();
 
-  await subtitleGroup(page).getByRole("menuitemradio").first().focus();
-  await page.keyboard.press("ArrowDown");
-  await expect(subtitleGroup(page).getByRole("menuitemradio").nth(1)).toBeFocused();
-  expect(await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-});
+    // Where the words start and end, not the box they sit in.
+    const wordsOf = (locator: Locator) => locator.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const { left, right } = range.getBoundingClientRect();
+      return { left, right };
+    });
+    const heading = await wordsOf(subtitleGroup(page).locator(".player-choices__heading"));
+    const said = await wordsOf(line);
+    expect(said.left).toBe(heading.left);
+    const room = await sheet.boundingBox();
+    expect(said.right).toBeLessThanOrEqual((room?.x ?? 0) + (room?.width ?? 0));
+
+    await subtitleGroup(page).getByRole("menuitemradio").first().focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(subtitleGroup(page).getByRole("menuitemradio").nth(1)).toBeFocused();
+    expect(await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  });
+}

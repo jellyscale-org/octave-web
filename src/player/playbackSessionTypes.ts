@@ -21,9 +21,9 @@ export interface PlaybackServer {
   // Whether the browser's Media Source Extensions take this type, as a stream carries it.
   typePlays(type: string): boolean;
   // Which exact tracks the server takes on Play.
-  picks(): Promise<PlayPicks>;
+  picks(signal: AbortSignal): Promise<PlayPicks>;
   // The profile's languages, for the hints Play takes; none when they can't be read.
-  languages(): Promise<Languages | undefined>;
+  languages(signal: AbortSignal): Promise<Languages | undefined>;
   // A subtitle's WebVTT at a link inside the media link, asked without any credential; none if it doesn't load.
   subtitleText(mediaLink: string, link: string, signal: AbortSignal): Promise<string | undefined>;
 }

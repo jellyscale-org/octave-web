@@ -610,7 +610,7 @@ export const words = {
   "tracks.notLoadedKeep": ({ choice, current }: { choice: string | number; current: string | number }) => `${choice} didn’t load, so ${current} plays on. Try again or choose another.`,
   "tracks.notLoadedOff": ({ choice }: { choice: string | number }) => `${choice} didn’t load, so subtitles stay off. Try again or choose another.`,
   "tracks.unavailable": () => `This track isn’t available right now.`,
-  "tracks.noAudioInLanguage": ({ language }: { language: string | number }) => `No ${language} audio for this film.`,
+  "tracks.noAudioInLanguage": ({ kind, language }: { kind: string | number; language: string | number }) => `No ${language} audio for this ${select(kind, { "episode": () => `episode`, "other": () => `film` })}.`,
   "tracks.noSubtitlesInLanguage": ({ language }: { language: string | number }) => `No ${language} subtitles this device can show.`,
   "tracks.subtitlesTextCopy": ({ language }: { language: string | number }) => `${language} subtitles here are a text copy.`,
   "tracks.mainTrackOnly": () => `This device plays only the main audio track, so the server converts this one.`,

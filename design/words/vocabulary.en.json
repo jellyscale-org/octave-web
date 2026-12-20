@@ -651,7 +651,7 @@
     "tracks.notLoadedKeep": "{choice} didn’t load, so {current} plays on. Try again or choose another.",
     "tracks.notLoadedOff": "{choice} didn’t load, so subtitles stay off. Try again or choose another.",
     "tracks.unavailable": "This track isn’t available right now.",
-    "tracks.noAudioInLanguage": "No {language} audio for this film.",
+    "tracks.noAudioInLanguage": "No {language} audio for this {kind, select, episode {episode} other {film}}.",
     "tracks.noSubtitlesInLanguage": "No {language} subtitles this device can show.",
     "tracks.subtitlesTextCopy": "{language} subtitles here are a text copy.",
     "tracks.mainTrackOnly": "This device plays only the main audio track, so the server converts this one.",
