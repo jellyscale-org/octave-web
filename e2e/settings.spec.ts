@@ -4,6 +4,7 @@ import { appAddress } from "./servers.ts";
 
 const settings = `${appAddress}#/settings`;
 const storageKey = "octave.web.preferences";
+const choicesKey = "octave.web.browse-choices";
 const searchName = "Search films and shows";
 
 test("an old grouped Settings link lands on Settings", async ({ page }) => {
@@ -141,8 +142,10 @@ test("invalid and hostile stored values are ignored and unknown fields are never
     query: "never-store-this",
     title: "never-store-this-either",
   });
+  const choices = JSON.stringify({ robin: JSON.parse(hostile), "<img src=x onerror=alert(1)>": { filmsSort: "newest" } });
   for (const value of ["{", "null", "[]", hostile]) {
     await page.evaluate(({ key, stored }) => localStorage.setItem(key, stored), { key: storageKey, stored: value });
+    await page.evaluate(({ key, stored }) => localStorage.setItem(key, stored), { key: choicesKey, stored: choices });
     await page.goto(settings);
     await page.reload();
     await expect(page.getByRole("switch", { name: "Single-key shortcuts" })).toBeChecked();
@@ -156,16 +159,7 @@ test("invalid and hostile stored values are ignored and unknown fields are never
   await page.goto(settings);
   await page.getByRole("switch", { name: "Single-key shortcuts" }).click();
   const stored = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "null") as unknown, storageKey);
-  expect(stored).toEqual({
-    singleKeys: false,
-    skipStep: 10,
-    filmsSort: "titleAsc",
-    showsSort: "titleAsc",
-    filmsFilters: [],
-    showsFilters: [],
-    filmsFinishBy: null,
-    showsFinishBy: null,
-  });
+  expect(stored).toEqual({ singleKeys: false, skipStep: 10 });
   expect(errors).toEqual([]);
   await expect(page.locator("img[src='x']")).toHaveCount(0);
 });
