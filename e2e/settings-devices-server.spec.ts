@@ -462,10 +462,13 @@ test("a device list answer that arrives for the old credential is discarded", as
   };
   let releaseOld: (() => void) | undefined;
   const heldOld = new Promise<void>((resolve) => { releaseOld = resolve; });
+  let oldAsked: (() => void) | undefined;
+  const oldWasAsked = new Promise<void>((resolve) => { oldAsked = resolve; });
   await page.route("**/api/v1/devices", async (route) => {
     if (route.request().method() !== "GET") return route.continue();
     const key = route.request().headers()["jellyscale-page-key"] ?? "";
     if (key === seed.key) {
+      oldAsked?.();
       await heldOld;
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ devices: [oldDevice] }) });
     }
@@ -473,6 +476,8 @@ test("a device list answer that arrives for the old credential is discarded", as
   });
   await page.goto(settings);
   await expect(page.getByText("Old credential device")).toHaveCount(0);
+  // The list is asked of the old credential before the key changes, so its answer is the one held.
+  await oldWasAsked;
   await changeStoredKey(page, key2);
   await expect(page.getByText("New credential device")).toBeVisible();
   releaseOld?.();
