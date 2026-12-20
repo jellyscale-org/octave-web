@@ -17,6 +17,23 @@ const longDescription = [
 ].join(" ");
 const sizes = [{ width: 390, height: 730 }, { width: 412, height: 780 }];
 
+// Where the bar and the name are once the page has drawn the scroll: the picture is the wide one or the poster.
+function readBar(page: Page) {
+  return page.evaluate(() => new Promise<{ solid: boolean; edge: number; nameTop: number; nameBottom: number; picture: number }>((settled) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const bar = document.querySelector(".title-bar");
+      const name = document.querySelector(".title-card__name")?.getBoundingClientRect();
+      settled({
+        solid: bar?.hasAttribute("data-shown") ?? false,
+        edge: bar?.getBoundingClientRect().bottom ?? Number.NaN,
+        nameTop: name?.top ?? Number.NaN,
+        nameBottom: name?.bottom ?? Number.NaN,
+        picture: document.querySelector(".title-card__art, .title-card__poster")?.getBoundingClientRect().bottom ?? Number.NaN,
+      });
+    }));
+  }));
+}
+
 async function openCoast(page: Page) {
   await page.route(`**/api/v1/titles/${quietCoast}`, async (route) => {
     const body = await (await route.fetch()).json();
@@ -89,24 +106,10 @@ for (const size of sizes) {
       await expect(back).toBeVisible();
       await expect(page.locator(".title-bar")).toBeHidden();
 
-      const reading = () => page.evaluate(() => new Promise<{ solid: boolean; edge: number; nameTop: number; nameBottom: number; picture: number }>((settled) => {
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          const bar = document.querySelector(".title-bar");
-          const name = document.querySelector(".title-card__name")?.getBoundingClientRect();
-          settled({
-            solid: bar?.hasAttribute("data-shown") ?? false,
-            edge: bar?.getBoundingClientRect().bottom ?? Number.NaN,
-            nameTop: name?.top ?? Number.NaN,
-            nameBottom: name?.bottom ?? Number.NaN,
-            picture: document.querySelector(".title-card__art")?.getBoundingClientRect().bottom ?? Number.NaN,
-          });
-        }));
-      }));
-
       let everSolid = false;
       for (let at = 0; at <= 700; at += 20) {
         await page.evaluate((top) => window.scrollTo(0, top), at);
-        const now = await reading();
+        const now = await readBar(page);
         // Never in the middle of the name: it is wholly below the bar's edge or wholly under it.
         if (now.solid) expect(now.nameTop >= now.edge || now.nameBottom <= now.edge, `at ${at}`).toBe(true);
         // Until the name has gone under, with the picture still there, Back is alone.
@@ -162,6 +165,30 @@ test.describe("on a phone", () => {
     await expect(page.getByText(/^Show · /)).toHaveCount(0);
   });
 });
+
+// Titles whose picture is a poster, or that have no description, end their picture early: the bar must still wait for the
+// name, and on a page too short to scroll the name under it, Back stays alone.
+const harbour = { id: "0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4e11", name: "The Harbour" };
+const plainCoast = { id: quietCoast, name: "The Quiet Coast" };
+for (const size of [{ width: 412, height: 780 }, { width: 390, height: 844 }]) {
+  for (const title of [harbour, plainCoast]) {
+    test(`on ${size.width}x${size.height}, ${title.name} with only its poster or no description: the bar never cuts through the name`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await seedSignIn(page, page.request);
+      await page.goto(`${fakeServerAddress}#/title/${title.id}`);
+      await screenReady(page, title.name);
+      let everSolid = false;
+      for (let at = 0; at <= 900; at += 10) {
+        await page.evaluate((top) => window.scrollTo(0, top), at);
+        const now = await readBar(page);
+        if (now.solid) expect(now.nameTop >= now.edge || now.nameBottom <= now.edge, `at ${at}`).toBe(true);
+        if (now.nameBottom <= now.edge) expect(now.solid, `at ${at}`).toBe(true);
+        if (everSolid) expect(now.solid, `at ${at}`).toBe(true);
+        everSolid ||= now.solid;
+      }
+    });
+  }
+}
 
 test.describe("on a window that crosses 600 px", () => {
   test("the title stays the same heading, with the viewer's focus, as the window narrows and widens", async ({ page }) => {

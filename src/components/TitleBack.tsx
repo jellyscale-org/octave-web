@@ -6,8 +6,8 @@ import { useTabBar } from "./TabBar.tsx";
 import { backWord, tabAddress, useGoBack } from "./goBack.ts";
 import type { Tab } from "./openedFrom.ts";
 
-// The bar can be solid once the title's big name has scrolled wholly under its edge, or its picture has: until then Back
-// stands alone, and the bar never cuts through the name.
+// The bar can be solid once the title's big name has scrolled wholly under its edge, or its picture is gone while the name
+// is still wholly below the edge: until then Back stands alone, and the bar never cuts through the name.
 function useBarSolid(bar: RefObject<HTMLElement | null>, active: boolean): boolean {
   const [gone, setGone] = useState(false);
   useEffect(() => {
@@ -17,7 +17,10 @@ function useBarSolid(bar: RefObject<HTMLElement | null>, active: boolean): boole
       const name = document.querySelector(".title-page .title-card__name");
       if (!picture || !name || !bar.current) return;
       const edge = bar.current.getBoundingClientRect().bottom;
-      setGone(name.getBoundingClientRect().bottom <= edge || picture.getBoundingClientRect().bottom <= edge);
+      const words = name.getBoundingClientRect();
+      const nameUnder = words.bottom <= edge;
+      const pictureGoneBeforeName = picture.getBoundingClientRect().bottom <= edge && words.top >= edge;
+      setGone(nameUnder || pictureGoneBeforeName);
     }
     check();
     window.addEventListener("scroll", check, { passive: true });
