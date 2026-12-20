@@ -95,6 +95,8 @@ test("the two named titles wrap by words on cards and their pages, without hyphe
   for (const [id, name] of [["the-cartographer", "The Cartographer’s Daughter"], ["the-understudies", "The Understudies"]]) {
     for (const size of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(size);
+      // The wide and the phone title pages are separate trees, so a fresh load keeps the reading off a heading about to be replaced.
+      await page.goto("about:blank");
       await page.goto(`${appAddress}#/title/${id}`);
       await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
       const heading = page.locator(".title-card__name");
