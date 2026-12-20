@@ -142,7 +142,7 @@ test("invalid and hostile stored values are ignored and unknown fields are never
     query: "never-store-this",
     title: "never-store-this-either",
   });
-  const choices = JSON.stringify({ robin: JSON.parse(hostile), "<img src=x onerror=alert(1)>": { filmsSort: "newest" } });
+  const choices = JSON.stringify([["robin", JSON.parse(hostile)], ["<img src=x onerror=alert(1)>", { filmsSort: "newest" }]]);
   for (const value of ["{", "null", "[]", hostile]) {
     await page.evaluate(({ key, stored }) => localStorage.setItem(key, stored), { key: storageKey, stored: value });
     await page.evaluate(({ key, stored }) => localStorage.setItem(key, stored), { key: choicesKey, stored: choices });
