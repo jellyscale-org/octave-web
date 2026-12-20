@@ -1,9 +1,10 @@
-/* The conversion's notice: at the top right over the film, below Back, on the raised tone. It takes no presses, so a click
-   on it plays or pauses the picture as one beside it does, and it stays whether the bar shows or hides. */
+/* The conversion's notice: at the top right over the film, below Back and the top band, on the raised tone. It takes
+   no presses, so a click on it plays or pauses the picture as one beside it does, and it stays whether the bar shows
+   or hides. */
 .player-notice {
   position: absolute;
   z-index: 2;
-  inset-block-start: calc(var(--top-inset) + var(--target) + var(--sys-space-s));
+  inset-block-start: calc(max(var(--top-band-end, 0px), var(--top-inset) + var(--target)) + var(--sys-space-s));
   inset-inline: var(--side-start) var(--side-end);
   display: flex;
   justify-content: flex-end;
@@ -12,9 +13,10 @@
 
 .player-notice__panel {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   column-gap: var(--sys-space-m);
-  max-inline-size: 424px;
+  min-inline-size: 0;
+  max-inline-size: min(424px, 100%);
   padding: var(--sys-space-m);
   color: var(--sys-color-player-text-secondary);
   background: var(--sys-color-surface-raised);
@@ -33,6 +35,7 @@
 .player-notice__title,
 .player-notice__body {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .player-notice__title {

@@ -420,6 +420,56 @@ test("another play-again reason still plays again by itself, twice, then stops a
   session.close();
 }));
 
+// The server stopped converting the film it stalled on: the stop is what the viewer is told, with Play from the place.
+test("a film the player gave up on whose last report the server answers conversion-stopped says the conversion stopped, and Play from starts at that place", withTimers(async () => {
+  const { server, started } = fakeServer({ reportAnswer: () => conversionStopped });
+  const states: SessionState[] = [];
+  const video = new FakeVideo();
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+  video.currentTime = 31;
+  await session.videoFailed(undefined, { bound: "stall", cause: "unknown" });
+  await settle();
+  const last = states.at(-1);
+  assert.equal(last?.status === "refused" ? last.reason : undefined, "conversion-stopped");
+  assert.equal(last?.status === "refused" ? last.placeSeconds : undefined, 31);
+  assert.equal(started.length, 1);
+
+  session.retry(false);
+  await settle();
+  assert.equal(started[1]?.startMs, 31_000);
+  session.close();
+}));
+
+test("the notice of a playback that ended is gone while the replacement Play is asked", withTimers(async () => {
+  let release = () => undefined as void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const answers = [forecast, playAgain];
+  const { server } = fakeServer({
+    answer: (answer) => ({ ...answer, reportEveryMs: 10_000 }),
+    reportAnswer: (count) => answers[count] ?? noForecast,
+  });
+  const slow: typeof server = { ...server, start: async (request) => (request.startMs === undefined ? server.start(request) : (await held, server.start(request))) };
+  const states: SessionState[] = [];
+  const video = new FakeVideo();
+  const session = createSession({ titleId: "film" }, slow, (state) => states.push(state), [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+  video.currentTime = 5;
+  await passSeconds(10);
+  assert.equal(endsSoonOf(states), true);
+
+  await passSeconds(10);
+  assert.equal(endsSoonOf(states), false);
+  release();
+  await settle();
+  assert.equal(endsSoonOf(states), false);
+  session.close();
+}));
+
 test("a media link is played only at the server's own address, inside its stream folders", () => {
   assert.equal(mediaLink("/api/stream/v1/playbacks/abc/film.mp4", origin), `${origin}/api/stream/v1/playbacks/abc/film.mp4`);
   assert.equal(mediaLink("https://elsewhere.example/api/stream/v1/playbacks/abc/film.mp4", origin), undefined);
@@ -514,10 +564,9 @@ test("a film the player gave up on says which bound passed and why, ends its pla
   session.close();
 }));
 
-// The server stopped converting the film it stalled on: its answer says to play again, but the player already gave up.
+// The server ended the playback the film stalled on: its answer says to play again, but the player already gave up.
 test("a film the player gave up on whose last report the server answers play-again says it keeps stopping, and plays nothing again", withTimers(async () => {
-  const conversionStopped: ReportResult = { kind: "refused", reason: "conversion-stopped", action: "play-again" };
-  const { server, started } = fakeServer({ reportAnswer: () => conversionStopped });
+  const { server, started } = fakeServer({ reportAnswer: () => playAgain });
   const states: SessionState[] = [];
   const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
   session.attach(new FakeVideo());

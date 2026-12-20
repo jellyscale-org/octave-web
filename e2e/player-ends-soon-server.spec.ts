@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import { untrusted } from "../src/data/untrusted.ts";
 import { clock } from "../src/player/time.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
@@ -64,6 +64,13 @@ async function startPlaying(page: Page) {
   await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: patienceMs }).toBeGreaterThan(0.5);
 }
 
+async function expectInsideWindow(panel: Locator) {
+  const box = await panel.boundingBox();
+  const width = await panel.evaluate(() => document.documentElement.clientWidth);
+  expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+}
+
 async function expectNoSeriousFinding(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
@@ -117,10 +124,27 @@ test("at 320 wide the notice fits beside the way back", async ({ page }) => {
   await cookie(page, "fake-ends-soon", "conversion-stopped");
   await expect(notice(page)).toContainText(noticeBody("the film"));
   const panel = notice(page).locator("div").first();
-  expect(await panel.evaluate((element) => element.getBoundingClientRect().right <= document.documentElement.clientWidth)).toBe(true);
+  await expectInsideWindow(panel);
+  // An address with no place to break the line still stays inside the window.
+  await page.locator(".player-notice__body").evaluate((element) => {
+    element.textContent = `jellyscale.${"a".repeat(80)}.example:8096 may be busy.`;
+  });
+  await expectInsideWindow(panel);
   await showTheBand(page);
   await expect(page.getByRole("link", { name: /^Back to / })).toBeInViewport();
   await expectNoSeriousFinding(page);
+});
+
+test("on a short, narrow screen the notice sits below the top band, which wraps", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 });
+  await openFilm(page, `${fakeServerAddress}#/watch/harbour-1-2`);
+  await startPlaying(page);
+  await cookie(page, "fake-ends-soon", "conversion-stopped");
+  await expect(notice(page)).toContainText(noticeBody("the episode"));
+  await showTheBand(page);
+  const top = await page.locator(".player-top").boundingBox();
+  const panel = await notice(page).locator("div").first().boundingBox();
+  expect(panel?.y ?? 0).toBeGreaterThanOrEqual((top?.y ?? 0) + (top?.height ?? 0));
 });
 
 test("a conversion that stopped says so with Play from the place, and Play from starts there", async ({ page }) => {
