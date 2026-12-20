@@ -1,4 +1,4 @@
-import { interfaceLanguage, interfaceLanguageFirst, languageNames, sortByLabel } from "../player/labels.ts";
+import { interfaceLanguage, interfaceLanguageFirst, languageNames, primaryLanguage, sortByLabel } from "../player/labels.ts";
 
 // shortcut: a fixed list of the languages films come in, because the browser can name a language but not list them;
 // add one here when a viewer's film needs it. A language a profile already keeps is always offered besides.
@@ -16,17 +16,9 @@ export interface LanguageChoice {
   readonly label: string;
 }
 
-function primaryLanguage(tag: string): string | undefined {
-  try {
-    return new Intl.Locale(tag).language;
-  } catch {
-    return undefined;
-  }
-}
-
 // The track code for the interface language, where subtitles start; English where the list has none for it.
 export function startLanguage(interfaceTag = interfaceLanguage()): string {
-  const wanted = interfaceTag === undefined ? undefined : primaryLanguage(interfaceTag);
+  const wanted = primaryLanguage(interfaceTag);
   return languageCodes.find((code) => primaryLanguage(code) === wanted) ?? "eng";
 }
 

@@ -46,7 +46,7 @@ export function interfaceLanguage(): string | undefined {
 }
 
 // Browser language tags and the contract's ISO 639-3 track codes share this canonical primary language.
-function primaryLanguage(code: string | null | undefined): string | undefined {
+export function primaryLanguage(code: string | null | undefined): string | undefined {
   if (!code) return undefined;
   try {
     const language = new Intl.Locale(code).language;

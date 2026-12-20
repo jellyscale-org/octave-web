@@ -156,3 +156,158 @@ test("every row is reached by keyboard, and the screen holds at 320 px with no s
   expect(overflow).toBeLessThanOrEqual(0);
   expect(await seriousFindings(page)).toEqual([]);
 });
+
+const filterField = (page: Page) => page.getByRole("textbox", { name: "Find an audio language" });
+const audioMenu = (page: Page) => page.getByRole("dialog", { name: "Audio language", exact: true });
+const holdFirstSave = async (page: Page, answer?: { status: number; body: string }) => {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let held = false;
+  await page.route("**/api/v1/preferences/languages", async (route) => {
+    if (route.request().method() !== "PUT" || held) return route.continue();
+    held = true;
+    await gate;
+    if (answer) return route.fulfill({ status: answer.status, contentType: "application/json", body: answer.body });
+    return route.continue();
+  });
+  return release;
+};
+
+test("a pick made while a save is out is sent after it, and the last pick stays", async ({ page }) => {
+  await openSettings(page);
+  const saves: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "PUT" && request.url().endsWith("/preferences/languages")) saves.push(request.postData() ?? "");
+  });
+  const release = await holdFirstSave(page);
+
+  await subtitlesRow(page, "Off").click();
+  await page.getByRole("menuitemradio", { name: "Always" }).click();
+  await subtitleLanguageRow(page, "English").click();
+  await page.getByRole("menuitemradio", { name: "French" }).click();
+  await expect(subtitleLanguageRow(page, "French")).toBeVisible();
+  release();
+
+  await expect.poll(() => saves.length).toBe(2);
+  await page.reload();
+  await screenReady(page, "Settings");
+  await expect(subtitlesRow(page, "Always")).toBeVisible();
+  await expect(subtitleLanguageRow(page, "French")).toBeVisible();
+});
+
+test("choosing the row already in use sends nothing", async ({ page }) => {
+  await openSettings(page);
+  const saves: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "PUT" && request.url().endsWith("/preferences/languages")) saves.push(request.postData() ?? "");
+  });
+  await audioRow(page, filmsDefault).click();
+  await page.getByRole("menuitemradio", { name: filmsDefault }).click();
+  await audioRow(page, filmsDefault).click();
+  await page.getByRole("menuitemradio", { name: "German" }).click();
+  await expect(audioRow(page, "German")).toBeVisible();
+  expect(saves).toHaveLength(1);
+});
+
+test("keys in an input method's window stay in the filter", async ({ page }) => {
+  await openSettings(page);
+  await audioRow(page, filmsDefault).click();
+  await page.keyboard.type("x");
+  const outcome = await filterField(page).evaluate((input: HTMLInputElement) => {
+    input.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    const down = new KeyboardEvent("keydown", { key: "ArrowDown", isComposing: true, bubbles: true, cancelable: true });
+    const escape = new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true });
+    return { down: input.dispatchEvent(down), escape: input.dispatchEvent(escape), focused: document.activeElement === input, text: input.value };
+  });
+  expect(outcome).toEqual({ down: true, escape: true, focused: true, text: "x" });
+});
+
+test("a menu opened above its button stays by it as the filter narrows the rows, and loses its scroll fade", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 420 });
+  await openSettings(page);
+  const button = audioRow(page, filmsDefault);
+  await button.click();
+  const menu = audioMenu(page);
+  await expect(menu).toHaveAttribute("data-scrolls", "");
+  await page.keyboard.type("fren");
+  await expect(menu).not.toHaveAttribute("data-scrolls", "");
+  await expect(menu).not.toHaveAttribute("data-more-below", "");
+
+  const [menuBox, buttonBox] = [await menu.boundingBox(), await button.boundingBox()];
+  expect(menuBox).not.toBeNull();
+  expect(buttonBox).not.toBeNull();
+  const gap = Math.abs((menuBox?.y ?? 0) + (menuBox?.height ?? 0) - (buttonBox?.y ?? 0));
+  const below = Math.abs((menuBox?.y ?? 0) - ((buttonBox?.y ?? 0) + (buttonBox?.height ?? 0)));
+  expect(Math.min(gap, below)).toBeLessThanOrEqual(12);
+});
+
+test("Down from the filter lands on a row that shows, even when the language in use was scrolled to", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await openSettings(page);
+  await subtitlesRow(page, "Off").click();
+  await page.getByRole("menuitemradio", { name: "Always" }).click();
+  await subtitleLanguageRow(page, "English").click();
+  await page.getByRole("textbox", { name: "Find a subtitle language" }).fill("belar");
+  await page.getByRole("menuitemradio", { name: "Belarusian" }).click();
+  await expect(subtitleLanguageRow(page, "Belarusian")).toBeVisible();
+
+  await subtitleLanguageRow(page, "Belarusian").click();
+  await page.keyboard.press("ArrowDown");
+  const first = page.getByRole("menuitemradio").first();
+  await expect(first).toBeFocused();
+  const clipped = await first.evaluate((row) => {
+    const list = row.closest(".menu__list")?.getBoundingClientRect();
+    const place = row.getBoundingClientRect();
+    return list === undefined || place.top < list.top || place.bottom > list.bottom;
+  });
+  expect(clipped).toBe(false);
+});
+
+test("Try again keeps focus on its button, also when the retry fails", async ({ page }) => {
+  await openSettings(page, { "fake-languages-load": "no-answer" });
+  const tryAgain = page.getByRole("button", { name: "Try again" });
+  await tryAgain.focus();
+  await page.keyboard.press("Enter");
+  await expect(tryAgain).toBeFocused();
+  await expect(page.getByText(words["error.loadLanguages"]())).toBeVisible();
+});
+
+test("a server that keeps no languages never shows the heading or the loading rows while it is asked", async ({ page }) => {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(`${fakeServerAddress}api`, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await fakeCookies(page.context(), { "fake-identity": "no-languages" });
+  await seedSignIn(page, page.request);
+  await page.goto(settingsAddress);
+  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Languages", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Audio", { exact: true })).toHaveCount(0);
+
+  release();
+  await screenReady(page, "Settings");
+  await expect(page.getByRole("heading", { name: "Languages", exact: true })).toHaveCount(0);
+});
+
+test("a save is not sent under a key another tab signed in with", async ({ page }) => {
+  await openSettings(page);
+  const saves: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "PUT" && request.url().endsWith("/preferences/languages")) saves.push(request.headers()["jellyscale-page-key"] ?? "");
+  });
+  const release = await holdFirstSave(page, { status: 401, body: JSON.stringify({ service: "jellyscale", reason: "not-signed-in", action: "sign-in" }) });
+
+  await audioRow(page, filmsDefault).click();
+  await page.getByRole("menuitemradio", { name: "German" }).click();
+  await page.evaluate(() => {
+    const name = "octave.web.sign-in";
+    const stored = JSON.parse(localStorage.getItem(name) ?? "{}") as Record<string, unknown>;
+    localStorage.setItem(name, JSON.stringify({ ...stored, key: "A".repeat(43) }));
+  });
+  release();
+
+  await expect(page.getByRole("alert").filter({ hasText: notSaved })).toBeVisible();
+  expect(saves).toHaveLength(1);
+});
