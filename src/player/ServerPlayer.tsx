@@ -140,7 +140,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const version = versionPlaying(state.source.chosen, asked?.picture, playing?.picture);
   const pictureSubtitles = pictureSubtitleLines(namedTracks(playing, "subtitle"));
   const subtitleColumn = subtitleChoice(playing, state.subtitles, playback.chooseSubtitles, playback.clearSubtitlePick);
-  const unmet = unmetNotes(state.hinted, playing?.tracks ?? []);
+  const unmet = unmetNotes(state.hinted, playing?.tracks ?? [], kind);
   return (
     <>
       <TitleColor key={art?.poster ?? art?.wide ?? title} title={{ name: title, art }} loadPicture />

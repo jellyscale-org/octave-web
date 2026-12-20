@@ -15,12 +15,17 @@ export const subtitleModes: readonly SubtitleMode[] = ["off", "when-needed", "al
 // What the server kept, read as it is shown. A mode this release doesn't know reads as the default, and subtitles that
 // show with no language show the one they start on, so what a save sends is what is shown.
 export function languagesOf(kept: LanguagePreferences, startLanguage: string): Languages {
-  const subtitles = subtitleModes.find((mode) => mode === kept.subtitleMode) ?? "off";
-  const subtitleLanguage = kept.preferredSubtitleLanguage ?? null;
+  const asKept = keptLanguages(kept);
+  if (asKept.subtitles === "off") return asKept;
+  return { ...asKept, subtitleLanguage: asKept.subtitleLanguage ?? startLanguage };
+}
+
+// What the server kept, with no language made up for subtitles that show with none: Play hints only what was kept.
+export function keptLanguages(kept: LanguagePreferences): Languages {
   return {
     audio: kept.audioMode === "preferred" ? kept.preferredAudioLanguage ?? null : null,
-    subtitles,
-    subtitleLanguage: subtitles === "off" ? subtitleLanguage : subtitleLanguage ?? startLanguage,
+    subtitles: subtitleModes.find((mode) => mode === kept.subtitleMode) ?? "off",
+    subtitleLanguage: kept.preferredSubtitleLanguage ?? null,
   };
 }
 

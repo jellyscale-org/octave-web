@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { keptOf, languagesOf, withAudio, withSubtitleLanguage, withSubtitles, type Languages } from "./languagePreferences.ts";
+import { keptLanguages, keptOf, languagesOf, withAudio, withSubtitleLanguage, withSubtitles, type Languages } from "./languagePreferences.ts";
 
 const none: Languages = { audio: null, subtitles: "off", subtitleLanguage: null };
 
@@ -39,4 +39,10 @@ test("turning subtitles off keeps their language and changing the audio keeps th
   const chosen = withSubtitleLanguage(withSubtitles(none, "always", "fra"), "spa");
   assert.deepEqual(withSubtitles(chosen, "off", "fra"), { audio: null, subtitles: "off", subtitleLanguage: "spa" });
   assert.deepEqual(withAudio(chosen, "jpn"), { audio: "jpn", subtitles: "always", subtitleLanguage: "spa" });
+});
+
+test("what Play hints is what the server kept, with no subtitle language made up", () => {
+  const kept = { audioMode: "original", subtitleMode: "always" } as const;
+  assert.deepEqual(keptLanguages(kept), { audio: null, subtitles: "always", subtitleLanguage: null });
+  assert.deepEqual(languagesOf(kept, "deu"), { audio: null, subtitles: "always", subtitleLanguage: "deu" });
 });

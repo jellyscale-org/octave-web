@@ -283,6 +283,11 @@
     padding: 0 0 var(--ref-space-6);
   }
 
+  .player-choices__unmet {
+    padding: 0 0 var(--ref-space-6);
+    font-size: 0.9375rem;
+  }
+
   /* Stacked, the headings scroll with their lists, so Off stays at the sheet's top and keeps only its own room there. */
   .player-menu:has(.player-tracks__note:not(:empty)) .player-choices__heading {
     position: static;
@@ -341,6 +346,7 @@
    caption that rises above the sheet so a choice can be seen. */
 @media (prefers-contrast: more) {
   .player-choices__heading,
+  .player-choices__unmet,
   .player-choice__note,
   .player-tracks__note {
     color: var(--sys-color-player-text-primary);

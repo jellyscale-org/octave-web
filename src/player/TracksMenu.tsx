@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useState, type KeyboardEvent } from "react";
 import { words } from "../words.ts";
 import type { AudioChoice, AudioRow } from "./audioChoices.ts";
 import type { Tracks } from "./engine.ts";
@@ -18,10 +18,11 @@ function Choices({ name, heading, unmet, options, chosen, onChoose }: {
 }) {
   const ids = useId();
   return (
-    <div className="player-choices" role="group" aria-labelledby={`player-${name}`} data-list={name}>
+    <div className="player-choices" role="group" aria-labelledby={`player-${name}`} aria-describedby={unmet ? `${ids}-unmet` : undefined} data-list={name}>
       <p className="player-choices__heading" id={`player-${name}`}>{heading}</p>
-      {/* A menu allows no status inside it, so the menu's own status below says it and this only shows it. */}
-      {unmet && <p className="player-choices__unmet" aria-hidden="true">{unmet}</p>}
+      {/* A menu allows no status inside it, so the line is plain text the group describes, and the menu's live note
+          below says it once when it comes. */}
+      {unmet && <p className="player-choices__unmet" id={`${ids}-unmet`}>{unmet}</p>}
       {options.map((option, index) => (
         <button
           key={option.id}
@@ -130,6 +131,9 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, onSubtitles,
     return fullHeight && marked ? "[role=menuitemradio][aria-checked=true]" : "[role=menuitemradio]";
   });
   const unmetLines = [unmet?.subtitles, unmet?.audio].filter(Boolean).join(" ");
+  // Put in after the menu is there, so screen readers announce it as it arrives.
+  const [announced, setAnnounced] = useState("");
+  useEffect(() => setAnnounced(unmetLines), [unmetLines]);
   const note = notLoadedNote(tracks) ?? (refusedSubtitle ? words["tracks.unavailable"]() : undefined);
   // Said after a choice, which has the focus: it stays in view.
   useLayoutEffect(() => clearOfNote(document.activeElement), [note]);
@@ -168,8 +172,7 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, onSubtitles,
       <p className="player-tracks__note" role="status">{note}</p>
       {/* A pick the server refused is said as well as shown under its row, where focus already is; inside the menu, as
           a modal sheet hides the rest of the page, and no status of its own, as the menu's one status is the note. */}
-      <span className="visually-hidden" aria-live="polite">{refused?.note ?? failedSubtitle?.note}</span>
-      {unmetLines !== "" && <span className="visually-hidden" role="status">{unmetLines}</span>}
+      <span className="visually-hidden" aria-live="polite">{refused?.note ?? failedSubtitle?.note ?? announced}</span>
     </Popover>
   );
 }
