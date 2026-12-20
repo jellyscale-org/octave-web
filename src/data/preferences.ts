@@ -15,10 +15,6 @@ export interface Preferences {
   // When Finish by is set: the time chosen, as an instant, so a time that has passed resets.
   filmsFinishBy: number | null;
   showsFinishBy: number | null;
-  // Who's watching: the one person this browser opens straight to, by id only. Anything else asks.
-  goStraight: string | null;
-  // Whether that person's history was last hidden here; read only while going straight. Unreadable means hidden.
-  withOthers: boolean;
 }
 
 export const defaultPreferences: Readonly<Preferences> = {
@@ -30,8 +26,6 @@ export const defaultPreferences: Readonly<Preferences> = {
   showsFilters: [],
   filmsFinishBy: null,
   showsFinishBy: null,
-  goStraight: null,
-  withOthers: true,
 };
 
 const storageKey = "octave.web.preferences";
@@ -49,13 +43,6 @@ function sortOr(value: unknown, fallback: SortId): SortId {
 function filtersOr(value: unknown): FilterId[] {
   if (!Array.isArray(value)) return [];
   return filterIds.filter((id) => value.includes(id));
-}
-
-// An account id as the server gives it: never a name or free text.
-const personIdPattern = /^[A-Za-z0-9_-]{1,64}$/;
-
-function personIdOr(value: unknown): string | null {
-  return typeof value === "string" && personIdPattern.test(value) ? value : null;
 }
 
 const minute = 60_000;
@@ -87,8 +74,6 @@ export function loadPreferences(): Preferences {
       showsFilters: filtersOr(stored["showsFilters"]),
       filmsFinishBy: finishOr(stored["filmsFinishBy"]),
       showsFinishBy: finishOr(stored["showsFinishBy"]),
-      goStraight: personIdOr(stored["goStraight"]),
-      withOthers: booleanOr(stored["withOthers"], defaultPreferences.withOthers),
     };
   } catch {
     return { ...defaultPreferences };
@@ -101,9 +86,7 @@ function isValid(preferences: Readonly<Preferences>): boolean {
     && sortIds.includes(preferences.filmsSort)
     && sortIds.includes(preferences.showsSort)
     && [preferences.filmsFilters, preferences.showsFilters].every((filters) => filters.every((id) => filterIds.includes(id)))
-    && [preferences.filmsFinishBy, preferences.showsFinishBy].every((finish) => finish === null || finishOr(finish) === finish)
-    && (preferences.goStraight === null || personIdOr(preferences.goStraight) === preferences.goStraight)
-    && typeof preferences.withOthers === "boolean";
+    && [preferences.filmsFinishBy, preferences.showsFinishBy].every((finish) => finish === null || finishOr(finish) === finish);
 }
 
 // Refuses, without writing, any value outside the fixed set, so a cast cannot store free text.
@@ -118,24 +101,12 @@ export function savePreferences(preferences: Readonly<Preferences>): boolean {
     showsFilters: filtersOr(preferences.showsFilters),
     filmsFinishBy: preferences.filmsFinishBy,
     showsFinishBy: preferences.showsFinishBy,
-    goStraight: preferences.goStraight,
-    withOthers: preferences.withOthers,
   };
   try {
     localStorage.setItem(storageKey, JSON.stringify(fixed));
     return true;
   } catch {
     return false;
-  }
-}
-
-// When a choice can't be saved, forgetting still can be: without going straight this browser asks who's watching.
-export function forgetGoingStraight(): void {
-  if (savePreferences({ ...loadPreferences(), goStraight: null })) return;
-  try {
-    localStorage.removeItem(storageKey);
-  } catch {
-    // Storage that can't be written or read gives nothing to go straight to: the browser asks anyway.
   }
 }
 

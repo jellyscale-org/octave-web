@@ -16,22 +16,10 @@
       "reason": "The question's place under the wordmark: no relationship in the table names it, so it awaits a decision."
     },
     {
-      "path": "src/who.css",
-      "property": "margin",
-      "value": "clamp(var(--sys-space-xl), 12vh, 8rem) auto 0",
-      "reason": "The question's place under the wordmark: no relationship in the table names it, so it awaits a decision."
-    },
-    {
       "path": "src/signin.css",
       "property": "padding-block-start",
       "value": "clamp(6rem, 22vh, 13.75rem)",
       "reason": "The signed-out words' place down the window, as the design draws it: a share of the window's height, between 96 and 220."
-    },
-    {
-      "path": "src/who.css",
-      "property": "padding",
-      "value": "2px",
-      "reason": "Drawn shape: the account badge's ring, sized with what it draws."
     },
     {
       "path": "src/settings.css",

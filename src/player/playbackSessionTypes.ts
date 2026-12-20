@@ -51,7 +51,7 @@ export type SessionState =
 export interface PlaybackTarget {
   titleId: string;
   versionId?: string;
-  // Seconds into the film where this person was when Who's watching? came back: it waits there, paused.
+  // Seconds into the film where it paused as the page was left: the page drawn again waits there, paused.
   resumeAt?: number;
   // The tracks the title page's pills chose, or the subtitle chosen in the player since, kept only with the player entry.
   audioTrackId?: string;

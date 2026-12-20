@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router";
 import { keepTabPlace, tabPlace, type TabPlace } from "../data/tabPlaces.ts";
-import { historyOf, whoState } from "../data/who.ts";
+import { currentPerson } from "../data/people.ts";
 import { returnedTo } from "./goBack.ts";
 import { tabOf, type Tab } from "./openedFrom.ts";
 
@@ -64,9 +64,9 @@ function tabHere(): Tab | undefined {
   return tabOf(window.location.href);
 }
 
-// Whose places these are: the person whose library is showing, by id, or nobody while watching with others.
+// Whose places these are: the person whose library is showing, by id.
 function profileHere(): string | null {
-  return historyOf(whoState());
+  return currentPerson()?.id ?? null;
 }
 
 // The tab whose place is still being put back. Its own saves wait until then, so a page drawn before its titles are in

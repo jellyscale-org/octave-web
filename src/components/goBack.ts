@@ -2,7 +2,7 @@ import type { MouseEvent } from "react";
 import { useNavigate } from "react-router";
 import { opensElsewhere } from "../player/sideways.ts";
 import { tabName } from "../data/personWords.ts";
-import { whoState } from "../data/who.ts";
+import { currentPerson } from "../data/people.ts";
 import { words } from "../words.ts";
 import { isSameTitlePage, routeOf, tabOf, type Tab } from "./openedFrom.ts";
 
@@ -68,7 +68,7 @@ export function tabAddress(tab: Tab): string {
 
 // What a tab is called: its name, or for the person's tab, the person's.
 export function tabWord(tab: Tab): string {
-  if (tab === "account") return tabName(whoState().chosen);
+  if (tab === "account") return tabName(currentPerson());
   return words[`nav.${tab}`]();
 }
 

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { screenReady } from "./ready.ts";
-import { appAddress, emptyBrowser, fakeServerAddress, goesStraightToRobin } from "./servers.ts";
+import { appAddress, emptyBrowser, fakeServerAddress } from "./servers.ts";
 
 // The narrowest phones.
 const windows = [
@@ -9,13 +9,12 @@ const windows = [
 ];
 
 const screens = [
-  { name: "Home", path: "#/", storageState: goesStraightToRobin },
-  { name: "Films", path: "#/films", storageState: goesStraightToRobin },
-  { name: "a film", path: "#/title/the-long-quiet", storageState: goesStraightToRobin },
-  { name: "a show", path: "#/title/saltmarsh-radio", storageState: goesStraightToRobin },
-  { name: "Settings", path: "#/settings", storageState: goesStraightToRobin },
-  { name: "Who's watching?", path: "#/", storageState: emptyBrowser },
-  // Signed out of a real server: the sample build always has its sample people.
+  { name: "Home", path: "#/", storageState: emptyBrowser },
+  { name: "Films", path: "#/films", storageState: emptyBrowser },
+  { name: "a film", path: "#/title/the-long-quiet", storageState: emptyBrowser },
+  { name: "a show", path: "#/title/saltmarsh-radio", storageState: emptyBrowser },
+  { name: "Settings", path: "#/settings", storageState: emptyBrowser },
+  // Signed out of a real server: the sample build is always signed in.
   { name: "Sign in", path: "#/", storageState: emptyBrowser, address: fakeServerAddress },
 ];
 

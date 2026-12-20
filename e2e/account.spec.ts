@@ -132,7 +132,6 @@ for (const width of [320, 390]) {
     await screenReady(page, "Robin");
     const main = page.getByRole("main");
     const rows = [
-      main.getByRole("button", { name: "Switch profile", exact: true }),
       main.getByRole("link", { name: "Settings", exact: true }),
       main.getByRole("button", { name: "Use another address", exact: true }),
       main.getByRole("button", { name: "Sign out", exact: true }),

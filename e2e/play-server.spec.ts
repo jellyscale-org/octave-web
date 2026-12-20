@@ -7,7 +7,6 @@ import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 import { watchPolicy } from "./violations.ts";
-import { putTabAway, question } from "./who.ts";
 
 // A release build signed in to the local fake of jellyscale, which plays the contract's example film as it is to a
 // browser that says it plays VP9 and Opus in MP4.
@@ -250,44 +249,31 @@ test("after the server ends a playback, the film plays again from where the view
   await expect.poll(() => currentTime(page)).toBeGreaterThan((body.startMs ?? 0) / 1000);
 });
 
-const isPaused = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.paused);
-
-async function chooseTheOnePerson(page: Page) {
-  await expect(question(page)).toBeVisible();
-  await page.getByRole("list", { name: "Who’s watching?" }).getByRole("button").first().click();
+// The tab put away: another tab chosen, or the window minimized.
+async function putTabAway(page: Page) {
+  return page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    const video = document.querySelector("video");
+    // Where the film was as the tab went away: once the page is cleared, the element has no film and reads 0.
+    const time = video?.currentTime;
+    document.dispatchEvent(new Event("visibilitychange"));
+    // Read before anything else runs: what the browser would keep a picture of.
+    const seen = {
+      videos: document.querySelectorAll("video").length,
+      paused: video?.paused,
+      time,
+      heading: document.querySelector("h1")?.textContent,
+      address: window.location.hash,
+      text: document.body.innerText,
+    };
+    Reflect.deleteProperty(document, "visibilityState");
+    return seen;
+  });
 }
 
-test("putting the tab away pauses a server film; the same person chosen again finds it paused at that place", async ({ page }) => {
-  // A report a second, so the place the player holds itself is one it has said again just before the tab goes away.
-  await cookie(page, "fake-report-every", "1000");
-  await seedSignIn(page, page.request, { goStraight: false });
-  await page.goto(fakeServerAddress);
-  await chooseTheOnePerson(page);
-  await page.goto(`${fakeServerAddress}#/watch/${quietCoast}`);
-  // The place the player reports, not the element's clock: a pause keeps the frame it stopped on, which can be a
-  // frame behind the clock the test reads, so the test waits for the player's own word that it is past a second.
-  const reported = page.waitForRequest((request) => isReport(request, false) && (request.postDataJSON() as { positionMs: number }).positionMs > 1_000);
-  await startPlaying(page);
-  await reported;
+const isPaused = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.paused);
 
-  const pausedReport = page.waitForRequest((request) => isReport(request, true));
-  const ended = page.waitForRequest((request) => request.method() === "DELETE" && path(request).startsWith("/api/v1/playbacks/"));
-  const away = await putTabAway(page);
-  expect(away).toMatchObject({ videos: 0, paused: true });
-  // The page is cleared at once, so where it paused is what the pause reported.
-  const pausedAt = ((await pausedReport).postDataJSON() as { positionMs: number }).positionMs / 1000;
-  expect(pausedAt).toBeGreaterThanOrEqual(1);
-  await ended;
-
-  const again = page.waitForRequest(isPlay);
-  await chooseTheOnePerson(page);
-  await again;
-  await expect.poll(async () => Math.abs((await currentTime(page)) - pausedAt)).toBeLessThan(1);
-  expect(await isPaused(page)).toBe(true);
-  await expect(page.getByRole("alert")).toHaveCount(0);
-});
-
-test("a browser that goes straight keeps playing a server film while the tab is hidden", async ({ page }) => {
+test("a server film keeps playing while the tab is hidden", async ({ page }) => {
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   await startPlaying(page);
   const away = await putTabAway(page);
@@ -297,7 +283,7 @@ test("a browser that goes straight keeps playing a server film while the tab is 
   expect(await isPaused(page)).toBe(false);
 });
 
-test("a browser that goes straight keeps reporting at Play's interval while the tab is hidden", async ({ page }) => {
+test("a server film keeps reporting at Play's interval while the tab is hidden", async ({ page }) => {
   const reportTimes: number[] = [];
   page.on("request", (request) => {
     if (isReport(request, false)) reportTimes.push(Date.now());
@@ -318,7 +304,7 @@ test("a browser that goes straight keeps reporting at Play's interval while the 
 });
 
 // A hidden tab's timers may run only once a minute, so the report does not wait for them.
-test("a browser that goes straight reports a paused server film at once as the tab hides and again as it comes back", async ({ page }) => {
+test("a paused server film is reported at once as the tab hides and again as it comes back", async ({ page }) => {
   await cookie(page, "fake-report-every", "30000");
   await cookie(page, "fake-silence", "120000");
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
@@ -362,7 +348,7 @@ test("a paused server film whose playback the server ended while the tab was hid
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("a browser that goes straight keeps a server film's place when the page is left, and the page drawn again waits there", async ({ page }) => {
+test("a server film keeps its place when the page is left, and the page drawn again waits there", async ({ page }) => {
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   await startPlaying(page);
   await expect.poll(() => currentTime(page)).toBeGreaterThan(1);
@@ -381,6 +367,32 @@ test("a browser that goes straight keeps a server film's place when the page is 
   await expect.poll(async () => Math.abs((await currentTime(page)) - leftAt)).toBeLessThan(1);
   expect(await isPaused(page)).toBe(true);
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+// The page drawn again starts paused: it keeps its Play as long as the viewer does, where a start waiting to play gives
+// up on a first frame that never comes.
+test("a page drawn again waits paused with its Play, and never gives up on a first frame that doesn't come", async ({ page }) => {
+  test.setTimeout(60_000);
+  let holding = false;
+  // Routed from the start, so the browser's cache can't answer the second load.
+  await page.route("**/api/stream/**", (route) => (holding ? undefined : route.continue()));
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+
+  const ended = page.waitForRequest((request) => request.method() === "DELETE" && path(request).startsWith("/api/v1/playbacks/"));
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+  await ended;
+  holding = true;
+  const again = page.waitForRequest(isPlay);
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await again;
+
+  const play = page.getByRole("button", { name: words["action.play"](), exact: true });
+  await expect(play).toBeVisible();
+  await page.waitForTimeout(17_000);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(play).toBeVisible();
+  expect(await isPaused(page)).toBe(true);
 });
 
 // Red or blue: the late film is red until 12 s on its own clock, then blue.

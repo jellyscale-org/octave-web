@@ -156,7 +156,7 @@ export async function findApproval(code: string): Promise<Found> {
 // Leaves for the sign-in page to sign in for this code: signed in, a trip to prove who the person is for it;
 // signed out, a sign-in that also proves it where the server offers that. A sample build has no server: it holds
 // a proof at once. "held" when a proof is held now, "leaving" once the page is going, "failed" when it can't start.
-export async function leaveToApprove(code: string, signedIn: boolean, askDevice: boolean): Promise<"held" | "leaving" | "failed"> {
+export async function leaveToApprove(code: string, signedIn: boolean): Promise<"held" | "leaving" | "failed"> {
   refusedAtSignIn = null;
   leaveOnce = false;
   if (useSample) {
@@ -165,7 +165,7 @@ export async function leaveToApprove(code: string, signedIn: boolean, askDevice:
     return "held";
   }
   if (!signedIn) return (await startSignIn(code)) ? "leaving" : "failed";
-  const trip = await beginProof(code, askDevice);
+  const trip = await beginProof(code);
   if (!trip) return "failed";
   // Back to this page's own folder: the trip carries the route, so the return address needs no code.
   const returnTo = returnAddress(window.location.pathname, "");

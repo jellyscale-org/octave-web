@@ -201,13 +201,11 @@ test("Use another server still lands on the empty address step when session stor
   expect(await storedKey(page)).toBeNull();
 });
 
-test("Who’s watching Sign out unconfirmed shows the busy sentence, and Cancel closes and leaves them signed in", async ({ page }) => {
+test("Sign out unconfirmed shows the busy sentence, and Cancel closes and leaves them signed in", async ({ page }) => {
   await unavailable(page);
-  await seedSignIn(page, page.request, { goStraight: false });
-  await page.goto(fakeServerAddress);
-  const options = page.getByRole("button", { name: "Options for this account" });
-  await options.click();
-  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  const menu = await openMenu(page);
+  const account = page.getByRole("button", { name: "Account", exact: true });
+  await menu.getByRole("menuitem", { name: "Sign out" }).click();
   const dialog = signOutDialog(page);
   await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
   await dialog.getByRole("button", { name: "Sign out", exact: true }).click();
@@ -215,8 +213,8 @@ test("Who’s watching Sign out unconfirmed shows the busy sentence, and Cancel 
   await failed(page, `${host} is busy right now, so this browser is still signed in.`);
   await cancel(page).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Who’s watching?" })).toBeVisible();
-  await expect(options).toBeFocused();
+  await screenReady(page, "Films");
+  await expect(account).toBeFocused();
   expect(await storedKey(page)).not.toBeNull();
 });
 

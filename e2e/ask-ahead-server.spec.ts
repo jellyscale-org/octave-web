@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page, type Response, type Route } from "@playwright/test";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { recordRequests, seedSignIn } from "./signIn.ts";
-import { choose, putTabAway } from "./who.ts";
 
 // A release build signed in to the local fake of jellyscale. Resting the pointer or focus on a title's card, a
 // touch on it, and Home's lead ask for the title's details ahead, so its page draws them at once.
@@ -203,39 +202,6 @@ function postersServed(page: Page, session: string): Promise<string[]> {
 
 const cinderName = "Cinder 1, 1952, no picture";
 const isCinderPoster = (path: string) => path.startsWith("/api/stream/v1/pictures/film-2/");
-
-test("a title asked for ahead when who is watching changes is never kept, nor its poster loaded, for the next", async ({ page }) => {
-  const { session } = await seedSignIn(page, page.request, { goStraight: false });
-  await page.goto(`${fakeServerAddress}#/films`);
-  await choose(page, "This account");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Films" }).click();
-  const release = await holdTitles(page);
-  const cinder = page.getByRole("link", { name: cinderName, exact: true });
-  const asked = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/v1/titles/film-2");
-  await cinder.hover();
-  await asked;
-
-  // Watching with others is chosen on the question, reached by putting the tab away.
-  await putTabAway(page);
-  await page.getByRole("button", { name: "Options for this account" }).click();
-  await page.getByRole("menuitem", { name: /^Watch with others/ }).click();
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Films" }).click();
-  // Asked for once Cinder 1's answer has come and been dealt with: one at a time.
-  const after = page.getByRole("link", { name: roomsName, exact: true });
-  const afterAnswered = page.waitForResponse(titleAsked("film-rooms"));
-  await after.hover();
-  release();
-  await afterAnswered;
-  expect((await postersServed(page, session)).filter(isCinderPoster)).toEqual([]);
-
-  const holdAgain = await holdTitles(page);
-  await cinder.click();
-  await expect(page.getByRole("status").filter({ hasText: "Loading…" })).toHaveText("Loading…");
-  // Only what its card shows: no details from the first viewer's asking ahead.
-  await expect(page.getByRole("button", { name: /^Cinder 1, Play/ })).toHaveCount(0);
-  holdAgain();
-  await expect(page.getByRole("button", { name: /^Cinder 1, Play/ })).toBeVisible();
-});
 
 test("after signing out, a title asked for ahead never shows from memory", async ({ page }) => {
   await seedSignIn(page, page.request);

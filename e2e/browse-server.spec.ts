@@ -711,7 +711,7 @@ test("Sign in on a list the server asks to sign in again takes this browser thro
   await page.unrouteAll();
   await page.keyboard.press("Enter");
   await expect.poll(() => sent.filter((request) => new URL(request.url).pathname === "/api/v1/sign-in/web").length).toBeGreaterThan(0);
-  await expect(page.getByRole("heading", { level: 1, name: "Is this your own device?" })).toBeVisible();
+  await screenReady(page, "Films");
   await expect(page).toHaveURL(films);
 });
 

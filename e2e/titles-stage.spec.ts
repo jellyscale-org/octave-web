@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { black, png, showWide, white } from "./pictures.ts";
-import { appAddress, goesStraightToRobin } from "./servers.ts";
+import { appAddress, emptyBrowser } from "./servers.ts";
 
 // A wide picture's stage: its scrim no stronger than the pixels under the words need.
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -134,7 +134,7 @@ const fineLines = png(1920, 1080, (_, row) => (row % 6 === 0 ? [255, 255, 255] :
 
 test("a picture drawn finer than its screen alone would suggest is read as finely as it is drawn", async ({ browser }) => {
   const strengthOn = async (screen: { width: number; height: number }) => {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, screen, storageState: goesStraightToRobin });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, screen, storageState: emptyBrowser });
     const page = await context.newPage();
     await openOver(page, fineLines);
     await expect.poll(() => scrimStrength(page)).toBeLessThan(0.94);

@@ -13,9 +13,9 @@ import { Link, useMatch, useNavigate } from "react-router";
 import { stateSearch, type BrowseKind } from "../data/browse.ts";
 import type { Preferences } from "../data/preferences.ts";
 import { useViewer } from "../data/viewer.tsx";
-import { useWho } from "../data/who.ts";
+import { useCurrentPerson } from "../data/people.ts";
 import { leaveSideways } from "../player/sideways.ts";
-import { AccountButton, useAccountMenu, WithOthersLine } from "./AccountMenu.tsx";
+import { AccountButton, useAccountMenu } from "./AccountMenu.tsx";
 import { askAheadEvents } from "./askAheadEvents.ts";
 import { focusControl } from "./browseLayout.ts";
 import { words } from "../words.ts";
@@ -72,7 +72,7 @@ function browseAddress(kind: BrowseKind, preferences: Readonly<Preferences>) {
 export function Shell({ children, mainRef }: ShellProps) {
   const viewer = useViewer();
   const navigate = useNavigate();
-  const person = useWho().chosen;
+  const person = useCurrentPerson();
   const account = useAccountMenu(person);
   // Routes are matched the way the router matches them, case included, never by string prefixes.
   const onFilms = useMatch("/films") !== null;
@@ -218,7 +218,6 @@ export function Shell({ children, mainRef }: ShellProps) {
             </Link>
           )}
         </div>
-        {account && <WithOthersLine account={account} canOpen={!account.narrow} />}
       </header>
       <main className="main" id="content" tabIndex={-1} ref={mainRef} {...askAheadEvents}>
         {children}

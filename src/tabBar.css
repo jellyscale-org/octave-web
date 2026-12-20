@@ -129,9 +129,9 @@
     background: var(--sys-color-ground);
   }
 
-  /* With no line above it, the bar also takes the empty band the header keeps clear of the status bar, so Back sits
-     at the same height before and after the page scrolls. */
-  .header:not(:has(.with-others__line)) ~ .main .settings__bar {
+  /* The bar also takes the empty band the header keeps clear of the status bar, so Back sits at the same height before
+     and after the page scrolls. */
+  .header ~ .main .settings__bar {
     margin-block-start: calc((var(--sys-space-inset-y) + env(safe-area-inset-top, 0px)) * -1);
   }
 
@@ -147,11 +147,6 @@
 
   .settings__back {
     background: var(--sys-color-surface-control);
-  }
-
-  /* With no bar padding to reach past, the line spans the window as it is. */
-  .with-others {
-    margin-inline: 0;
   }
 
   .header__end:empty {

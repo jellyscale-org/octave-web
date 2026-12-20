@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { screenReady } from "./ready.ts";
-import { appAddress, goesStraightToRobin } from "./servers.ts";
+import { appAddress, emptyBrowser } from "./servers.ts";
 import { watchPolicy } from "./violations.ts";
 
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -91,7 +91,7 @@ for (const size of [
 test("without hover, every Signed-in devices sign-out control is at least 48 px", async ({ browser, browserName }) => {
   // Only Chromium emulates a phone's touch screen with no hover.
   test.skip(browserName !== "chromium", "Firefox has no mobile emulation");
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, storageState: goesStraightToRobin });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, storageState: emptyBrowser });
   const page = await context.newPage();
   await page.goto(`${appAddress}#/settings`);
   await screenReady(page, "Settings");

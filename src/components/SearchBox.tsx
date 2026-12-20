@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type K
 import { Link, useLocation, useMatch, useNavigate, useNavigationType } from "react-router";
 import { liveSearchQuery, queryLimit, readSearchQuery, searchAddress } from "../data/search.ts";
 import { searchNow } from "../data/searchResults.ts";
-import { useWho } from "../data/who.ts";
+import { useCurrentPerson } from "../data/people.ts";
 import { words } from "../words.ts";
 import { Icon, type IconName } from "./Icons.tsx";
 import { tabAddress, tabBehind, tabWord, useGoBack } from "./goBack.ts";
@@ -171,7 +171,7 @@ export function BackToTab() {
   const [behind] = useState(tabBehind);
   const tab = behind ?? "home";
   const goBack = useGoBack(tabAddress(tab));
-  const person = useWho().chosen;
+  const person = useCurrentPerson();
   const name = words["action.backToTitle"]({ title: tabWord(tab) });
   return (
     <Link

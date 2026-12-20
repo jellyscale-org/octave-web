@@ -224,7 +224,6 @@ a {
 /* A stage route whose first words are no stage (nothing to continue, a notice line, a title page's problem) keeps
    them below the bar that rides over the stage. */
 .header--over-stage ~ .main .home__empty,
-.header--over-stage ~ .main .straight-line,
 .header--over-stage ~ .main .page-title {
   margin-block-start: var(--header-block-size);
 }

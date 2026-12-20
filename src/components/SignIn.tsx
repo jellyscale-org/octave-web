@@ -2,18 +2,22 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { flushSync } from "react-dom";
 import { useLocation } from "react-router";
 import { approvalRoute } from "../signIn/arrival.ts";
+import { keepPlayerPlace } from "../player/playerStart.ts";
 import { unreachableWords } from "../signIn/noticeWords.ts";
 import { checkAfterRestore, hideForCache, holdRetries, signOutUnreachable, tryAgain, useSession, type SessionState } from "../signIn/session.ts";
 import { words } from "../words.ts";
-import { DeviceQuestion } from "./DeviceQuestion.tsx";
 import { PlainHttp, SignedOut } from "./SignedOut.tsx";
 import { SignOutConfirm } from "./SignOutConfirm.tsx";
 import { FaintWordmark, WholeScreenError } from "./States.tsx";
 
 // The browser's back-forward cache keeps a picture of the page: it is cleared before, and checked with the server after.
+// A film on the page pauses and keeps its place first, so the page drawn again waits there.
 function useCheckOnRestore() {
   useEffect(() => {
-    const onPageHide = () => flushSync(hideForCache);
+    const onPageHide = () => {
+      keepPlayerPlace();
+      flushSync(hideForCache);
+    };
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted) flushSync(checkAfterRestore);
     };
@@ -67,21 +71,21 @@ function CantCheck({ session }: { session: SessionState }) {
         </WholeScreenError>
       </main>
       {confirmingSignOut && (
-        <SignOutConfirm shared={false} attempt={signOutUnreachable} onClose={() => setConfirmingSignOut(false)} />
+        <SignOutConfirm attempt={signOutUnreachable} onClose={() => setConfirmingSignOut(false)} />
       )}
     </Frame>
   );
 }
 
-// Nothing of anyone's shows until this browser is signed in, and asked whose device it is right after.
-// Approving a TV signs in on its own page, shows nothing of the person, and asks whose device this is after its outcome.
+// Nothing of anyone's shows until this browser is signed in. Approving a TV signs in on its own page and shows nothing
+// of the person.
 export function SignInGate({ children }: { children: ReactNode }) {
   const session = useSession();
   const approving = useLocation().pathname === approvalRoute;
   useCheckOnRestore();
 
   if (session.status === "sample") return children;
-  if (session.status === "signed-in") return session.askDevice && !approving ? <DeviceQuestion /> : children;
+  if (session.status === "signed-in") return children;
   if (session.status === "checking") return <Frame />;
   if (session.status === "unreachable") return <CantCheck session={session} />;
   if (approving) return session.status === "finishing" ? <Frame /> : children;

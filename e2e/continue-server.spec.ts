@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
-import { preferencesKey, recordRequests, seedSignIn } from "./signIn.ts";
+import { recordRequests, seedSignIn } from "./signIn.ts";
 
 // A release build signed in to the local fake of jellyscale. With the cookie fake-continue, its Continue watching holds,
 // newest first: The Harbour at season 1, episode 2, "Low Tide", 12 s in; The Quiet Coast; Atlas's next episode, not
@@ -376,32 +376,6 @@ test.describe("Home", () => {
     await expect(resume(page)).toBeVisible();
     await expect(page.getByRole("region", { name: "Recently added" })).toBeVisible();
     await expect(continueRow(page)).toHaveCount(0);
-  });
-
-  test("while Who’s watching is open, it is never asked for; once someone is chosen, theirs is", async ({ page }) => {
-    const sent = recordRequests(page);
-    await withEntries(page);
-    await seedSignIn(page, page.request, { goStraight: false });
-    await page.goto(fakeServerAddress);
-
-    await expect(page.getByRole("heading", { level: 1, name: "Who’s watching?" })).toBeVisible();
-    await page.waitForLoadState("networkidle");
-    expect(sent.filter((request) => isContinue(new URL(request.url)))).toEqual([]);
-
-    await page.getByRole("list", { name: "Who’s watching?" }).getByRole("button", { name: "This account", exact: true }).click();
-    await expect(resume(page)).toBeVisible();
-  });
-
-  test("while watching with others, it is never asked for, and Home is the newest title's", async ({ page }) => {
-    const sent = recordRequests(page);
-    await withEntries(page);
-    await seedSignIn(page, page.request);
-    await page.evaluate((name) => localStorage.setItem(name, JSON.stringify({ goStraight: "web", withOthers: true })), preferencesKey);
-    await page.goto(fakeServerAddress);
-
-    await expect(page.getByRole("button", { name: /^Play North 10/ })).toBeVisible();
-    await expect(continueRow(page)).toHaveCount(0);
-    expect(sent.filter((request) => isContinue(new URL(request.url)))).toEqual([]);
   });
 
   test("has no serious accessibility finding", async ({ page }) => {

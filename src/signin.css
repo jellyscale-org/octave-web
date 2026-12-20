@@ -59,8 +59,7 @@
   color: var(--sys-color-state-notice);
 }
 
-.sign-in__button,
-.device-answers__button {
+.sign-in__button {
   inline-size: 100%;
 }
 
@@ -136,33 +135,6 @@
 
 .sign-in__button[aria-disabled="true"] {
   cursor: progress;
-}
-
-.device-answers {
-  display: grid;
-  gap: var(--sys-space-l);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.device-answers li {
-  display: grid;
-  gap: var(--sys-space-xs);
-}
-
-.device-answers__help {
-  color: var(--sys-color-text-secondary);
-  font-family: var(--sys-type-note-font-family);
-  font-size: var(--sys-type-note-font-size);
-  line-height: var(--sys-type-note-line-height);
-}
-
-/* The quiet answer stays a link-like word at the start of its line, above its help. */
-.device-answers__button.button--quiet {
-  inline-size: auto;
-  justify-self: start;
-  padding-inline: 0;
 }
 
 /* ---------- Signed out ---------- */

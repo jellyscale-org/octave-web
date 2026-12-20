@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LeadPlaceholder, WideTrackPlaceholder } from "../components/HomePlaceholders.tsx";
 import { Lead } from "../components/Lead.tsx";
 import { canRetry, ListProblem, refusalWords } from "../components/ListStates.tsx";
-import { StraightLine } from "../components/StraightLine.tsx";
 import { TitleRow } from "../components/TitleRow.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import type { BrowseKind } from "../data/browse.ts";
@@ -220,7 +219,6 @@ export function ServerHome() {
   return (
     <div className="home">
       <h1 className="visually-hidden" tabIndex={-1} ref={heading}>{words["heading.home"]()}</h1>
-      <StraightLine onClose={() => heading.current?.focus({ preventScroll: true })} />
       <Rows rows={rows} continueRow={continueRow} onRetryAll={retryAll} />
     </div>
   );

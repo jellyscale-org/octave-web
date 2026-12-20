@@ -1,8 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { screenReady, wordsInFont } from "./ready.ts";
-import { appAddress, goesStraightToRobin } from "./servers.ts";
+import { appAddress, emptyBrowser } from "./servers.ts";
 
-test.use({ storageState: goesStraightToRobin });
+test.use({ storageState: emptyBrowser });
 
 const longTitle = "The Extraordinarily Long Road Home from the Lighthouse at the Very End of Winter";
 const longWord = "Pneumonoultramicroscopicsilicovolcanoconiosisandthensome";

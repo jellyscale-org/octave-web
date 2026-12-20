@@ -1,5 +1,5 @@
 import { defineConfig } from "@playwright/test";
-import { appAddress, goesStraightToRobin } from "../e2e/servers.ts";
+import { appAddress, emptyBrowser } from "../e2e/servers.ts";
 
 export default defineConfig({
   testDir: ".",
@@ -7,7 +7,7 @@ export default defineConfig({
   workers: 1,
   reporter: "list",
   // Measured as a returning viewer whose browser opens straight to their library.
-  use: { channel: "chrome", storageState: goesStraightToRobin },
+  use: { channel: "chrome", storageState: emptyBrowser },
   webServer: {
     command: `vite preview --bypass-lock --port ${new URL(appAddress).port}`,
     cwd: "..",

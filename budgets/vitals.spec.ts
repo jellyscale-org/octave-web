@@ -2,7 +2,7 @@
 // Interaction to Next Paint needs something to interact with, so each load then drives two trusted interactions:
 // ArrowRight along Recently added, and opening Films. Each is reported and gated on its own.
 import { devices, expect, test, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
-import { appAddress, goesStraightToRobin } from "../e2e/servers.ts";
+import { appAddress, emptyBrowser } from "../e2e/servers.ts";
 
 declare global {
   interface Window {
@@ -18,7 +18,7 @@ declare global {
 const bytesPerSecond = 10_000_000 / 8;
 
 async function measureColdLoad(browser: Browser, options: BrowserContextOptions) {
-  const context = await browser.newContext({ storageState: goesStraightToRobin, ...options });
+  const context = await browser.newContext({ storageState: emptyBrowser, ...options });
   const page = await context.newPage();
   const session = await context.newCDPSession(page);
   await session.send("Network.enable");

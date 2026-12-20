@@ -6,7 +6,6 @@ import { homeRows } from "../data/home.ts";
 import { listsFromServer } from "../data/serverLists.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { ServerHome } from "./ServerHome.tsx";
-import { StraightLine } from "../components/StraightLine.tsx";
 import { words } from "../words.ts";
 
 // A Home row is its heading and its cards alone: no note, no count, no See all.
@@ -33,7 +32,6 @@ function SampleHome() {
   return (
     <div className="home">
       <h1 className="visually-hidden" tabIndex={-1} ref={heading}>{words["heading.home"]()}</h1>
-      <StraightLine onClose={() => heading.current?.focus({ preventScroll: true })} />
       {lead && <Lead title={lead} />}
       <div className="home__rows">
         <Rows rows={shelves} />
