@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { followAnchor, markEdges, placeMenu, pointAround, showRow, type MenuPoint } from "./menuPlacement.ts";
 
 export interface Choice {
@@ -33,6 +33,7 @@ interface ChoiceMenuProps {
 }
 
 function MenuChoice({ choice, onChoose }: { choice: Choice; onChoose: (id: string) => void }) {
+  const id = useId();
   return (
     <li role="none">
       <button
@@ -41,13 +42,15 @@ function MenuChoice({ choice, onChoose }: { choice: Choice; onChoose: (id: strin
         role="menuitemradio"
         aria-checked={choice.selected ?? false}
         aria-disabled={choice.disabled ?? false}
-        aria-label={choice.detail ? `${choice.label}, ${choice.detail}` : undefined}
+        // A detail describes its row, so the row's name stays its label.
+        aria-labelledby={choice.detail ? `${id}-name` : undefined}
+        aria-describedby={choice.detail ? `${id}-detail` : undefined}
         onClick={() => {
           if (!choice.disabled) onChoose(choice.id);
         }}
       >
-        {choice.label}
-        {choice.detail && <span className="menu__detail">{choice.detail}</span>}
+        <span id={`${id}-name`}>{choice.label}</span>
+        {choice.detail && <span className="menu__detail" id={`${id}-detail`}>{choice.detail}</span>}
       </button>
     </li>
   );
@@ -84,8 +87,7 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
 
   useEffect(() => {
     if (!open) return;
-    const enabled = () => Array.from(menu.current?.querySelectorAll<HTMLElement>("[role='menuitemradio']:not([aria-disabled='true'])") ?? []);
-    const items = enabled();
+    const items = Array.from(menu.current?.querySelectorAll<HTMLElement>("[role='menuitemradio']:not([aria-disabled='true'])") ?? []);
     const first = items.find((item) => item.getAttribute("aria-checked") === "true") ?? items[0];
     first?.focus({ preventScroll: true });
     if (menu.current) showRow(menu.current, first ?? null, true);
@@ -104,7 +106,8 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
   }, [open]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const items = Array.from(menu.current?.querySelectorAll<HTMLElement>("[role='menuitemradio']:not([aria-disabled='true'])") ?? []);
+    // A row that can't be chosen is still reached, so it can be read.
+    const items = Array.from(menu.current?.querySelectorAll<HTMLElement>("[role='menuitemradio']") ?? []);
     const index = items.indexOf(document.activeElement as HTMLElement);
     const focusAt = (position: number) => {
       event.preventDefault();

@@ -144,6 +144,10 @@
   color: inherit;
 }
 
+.menu__item--choice[aria-disabled="true"]:focus-visible {
+  color: var(--sys-color-text-secondary);
+}
+
 /* More's Version row: its name, then the value in use at the trailing edge, then what it opens. */
 .menu__item--more {
   display: flex;
