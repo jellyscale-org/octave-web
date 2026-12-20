@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent 
 import { useLocation, useNavigate, useNavigationType } from "react-router";
 import type { Episode, Season, ShowDetails } from "../contract/models.ts";
 import type { DisplayTitle, EpisodeAt } from "../data/display.ts";
-import { dotted, durationWord, factLine } from "../data/display.ts";
+import { dotted, durationWord, factLine, phoneFactLine } from "../data/display.ts";
 import { displayed } from "../data/serverLists.ts";
 import { sampleEpisodes, sampleFacts } from "../data/sampleDetails.ts";
 import { cleanedFact, showsFacts, titleFacts } from "../data/titleFacts.ts";
@@ -122,6 +122,11 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   const seasons = orderedSeasons(details.seasons);
   const facts = factLine({ kind: "show", year: details.year, extent: words["format.seasonCount"]({ count: seasons.length }) });
   const enriched = titleFacts(sample ? sampleFacts(sample) : {});
+  const phoneFacts = phoneFactLine({
+    genres: enriched.genres,
+    year: details.year,
+    extent: words["format.seasonCount"]({ count: seasons.length }),
+  });
   const own = sample ? sampleEpisodes(sample) : noSampleEpisodes;
   const toPlay = episodeToPlay(seasons, entry);
   // The episode Continue watching names was stopped part-way: Play resumes it.
@@ -319,6 +324,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
         headingRef={heading}
         title={sample ?? displayed(details, "show")}
         facts={facts}
+        phoneFacts={phoneFacts}
         enriched={enriched}
         actions={<>{primary}{more}</>}
         choices={choices}

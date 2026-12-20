@@ -38,9 +38,10 @@ function findProblems(page: Page) {
         if (outside) found.push(`${part.className || part.tagName} reaches outside its episode card`);
       }
     }
-    // Only words in a box that clips them can be cut.
+    // Only words in a box that clips them can be cut; a line clamp ends in an ellipsis, so it cuts nothing unseen.
     for (const words of document.querySelectorAll<HTMLElement>("main *")) {
       if (getComputedStyle(words).overflowY === "visible" || !words.textContent || words.closest(".visually-hidden")) continue;
+      if (getComputedStyle(words).webkitLineClamp !== "none") continue;
       if (words.scrollHeight > words.clientHeight + tolerance) found.push(`${words.className || words.tagName} is cut`);
     }
     return found;
@@ -149,8 +150,8 @@ test("on a phone, the keyboard scrolls Cast & Crew sideways to its last person, 
   }).toBe(true);
 
   const details = page.getByRole("region", { name: "Details" });
-  await expect(details.getByRole("term")).toHaveText(["Directed by", "Studio"]);
-  await expect(details.getByRole("definition")).toHaveCount(2);
+  await expect(details.getByRole("term")).toHaveText(["Directed by", "Studio", "TMDB rating"]);
+  await expect(details.getByRole("definition")).toHaveCount(3);
   for (const value of await details.getByRole("definition").all()) await expect(value).not.toBeEmpty();
   await context.close();
 });

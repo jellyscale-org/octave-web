@@ -260,6 +260,7 @@
     "format.endsAt": "{length}, ends at {time}",
     "format.titleMeta": "{year}, {detail}",
     "format.factPair": "{first} · {rest}",
+    "format.ratingOutOfTen": "{rating} / 10",
     "format.episodeList": "{count, plural, one {{first}} =2 {{first} and {last}} other {{first}, {middle} and {last}}}",
 
     "sort.titleAscending": "Title, A to Z",
@@ -578,6 +579,7 @@
     "details.studio": "Studio",
     "details.director": "Director",
     "details.ratingSource": "TMDB",
+    "details.tmdbRating": "TMDB rating",
     "details.aboutFilm": "About",
     "details.aboutFilmLandmark": "About this film",
     "details.audioInFilm": "Audio in this film",

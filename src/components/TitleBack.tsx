@@ -6,16 +6,16 @@ import { useTabBar } from "./TabBar.tsx";
 import { backWord, tabAddress, useGoBack } from "./goBack.ts";
 import type { Tab } from "./openedFrom.ts";
 
-// The title's words have reached the bar's foot as the page scrolls, so the bar behind Back must be solid: Back never
-// sits over words.
-function useWordsUnderBar(bar: RefObject<HTMLElement | null>, active: boolean): boolean {
-  const [under, setUnder] = useState(false);
+// The title's picture has scrolled away behind the bar, so the bar can be solid: until then Back stands alone on the
+// picture, and a page with no picture never has the bar.
+function usePictureGone(bar: RefObject<HTMLElement | null>, active: boolean): boolean {
+  const [gone, setGone] = useState(false);
   useEffect(() => {
     if (!active) return;
     function check() {
-      const words = document.querySelector(".title-page .title-card__intro");
-      if (!words || !bar.current) return;
-      setUnder(words.getBoundingClientRect().top < bar.current.getBoundingClientRect().bottom);
+      const picture = document.querySelector(".title-page .title-card__art, .title-page .title-card__poster");
+      if (!picture || !bar.current) return;
+      setGone(picture.getBoundingClientRect().bottom <= bar.current.getBoundingClientRect().bottom);
     }
     check();
     window.addEventListener("scroll", check, { passive: true });
@@ -25,7 +25,7 @@ function useWordsUnderBar(bar: RefObject<HTMLElement | null>, active: boolean): 
       window.removeEventListener("resize", check);
     };
   }, [bar, active]);
-  return active && under;
+  return active && gone;
 }
 
 interface TitleBackProps {
@@ -42,7 +42,7 @@ export function TitleBack({ parent, name }: TitleBackProps) {
   const goBack = useGoBack(tabAddress(parent));
   const { tip, shown, handlers } = useTip();
   const bar = useRef<HTMLDivElement>(null);
-  const solid = useWordsUnderBar(bar, narrow && name !== undefined);
+  const solid = usePictureGone(bar, narrow && name !== undefined);
   if (!narrow) return null;
   const back = backWord(parent);
   return (

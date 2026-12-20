@@ -7,6 +7,8 @@ import { Icon } from "./Icons.tsx";
 import type { ChoiceRowProps } from "./TrackChoices.tsx";
 import { Stage } from "./Stage.tsx";
 import { GenreChips, RatingBadge } from "./TitleFacts.tsx";
+import { useTabBar } from "./TabBar.tsx";
+import { useNameFit } from "./useNameFit.ts";
 
 // A quiet choice on the card: what it chooses in secondary text, the value in use, a chevron. With nothing else to
 // choose it is only words.
@@ -59,6 +61,8 @@ interface TitleCardProps {
   title: DisplayTitle;
   label?: string;
   facts: string;
+  // The one plain line under the title on a phone: genres and year, or a show's seasons.
+  phoneFacts: string;
   // What the server's enrichment says of the title: its score, genres and description show here, the rest below.
   enriched?: Pick<TitleFacts, "rating" | "genres" | "description">;
   // Play, or the words that take its place.
@@ -69,25 +73,58 @@ interface TitleCardProps {
   hold?: "note" | "keep";
 }
 
-// A film's or show's page on its stage: the facts and score, the title, its genres and description, then Play and the
-// choices.
-export function TitleCard({ name, headingRef, title, label, facts, enriched, actions, choices, hold }: TitleCardProps) {
-  const intro = useHeldWords(title.id, hold);
+interface WordsProps {
+  name: string;
+  headingRef: Ref<HTMLHeadingElement>;
+  label?: string;
+  facts: string;
+  enriched?: TitleCardProps["enriched"];
+}
+
+// In a window at least 600 px wide: the facts and score, the title, its genres and description.
+function WideWords({ name, headingRef, label, facts, enriched }: WordsProps) {
   const rating = enriched?.rating;
   const description = enriched?.description;
   return (
+    <>
+      {(facts || rating) && (
+        <div className="title-card__meta">
+          {facts && <p className="title-card__facts">{facts}</p>}
+          {rating && <RatingBadge rating={rating} />}
+        </div>
+      )}
+      <h1 className="title-card__name" tabIndex={-1} ref={headingRef}>{name}</h1>
+      {label && <p className="title-card__label">{label}</p>}
+      <GenreChips genres={enriched?.genres ?? []} />
+      {description && <p className="title-card__description">{isolate(description)}</p>}
+    </>
+  );
+}
+
+// Under 600 px: the title, one plain line, and a teaser of the description, which is read in full below the stage.
+function PhoneWords({ name, headingRef, label, facts, enriched }: WordsProps) {
+  const description = enriched?.description;
+  return (
+    <>
+      <h1 className="title-card__name" tabIndex={-1} ref={headingRef}>{name}</h1>
+      {label && <p className="title-card__label">{label}</p>}
+      {facts && <p className="title-card__facts">{facts}</p>}
+      {description && <p className="title-card__description" aria-hidden="true">{isolate(description)}</p>}
+    </>
+  );
+}
+
+// A film's or show's page on its stage: the title and its facts, then Play and the choices; in a wide window also the
+// score, genres and description.
+export function TitleCard({ name, headingRef, title, label, facts, phoneFacts, enriched, actions, choices, hold }: TitleCardProps) {
+  const narrow = useTabBar();
+  const intro = useHeldWords(title.id, hold);
+  useNameFit(intro, narrow, name);
+  const Words = narrow ? PhoneWords : WideWords;
+  return (
     <Stage title={title}>
       <div className="title-card__intro" ref={intro}>
-        {(facts || rating) && (
-          <div className="title-card__meta">
-            {facts && <p className="title-card__facts">{facts}</p>}
-            {rating && <RatingBadge rating={rating} />}
-          </div>
-        )}
-        <h1 className="title-card__name" tabIndex={-1} ref={headingRef}>{name}</h1>
-        {label && <p className="title-card__label">{label}</p>}
-        <GenreChips genres={enriched?.genres ?? []} />
-        {description && <p className="title-card__description">{isolate(description)}</p>}
+        <Words name={name} headingRef={headingRef} label={label} facts={narrow ? phoneFacts : facts} enriched={enriched} />
       </div>
       <div className="title-card__actions">{actions}</div>
       {choices}

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import type { FilmDetails } from "../contract/models.ts";
 import type { DisplayTitle } from "../data/display.ts";
-import { durationWord, factLine } from "../data/display.ts";
+import { durationWord, factLine, phoneFactLine } from "../data/display.ts";
 import { displayed } from "../data/serverLists.ts";
 import { showsFacts, titleFacts } from "../data/titleFacts.ts";
 import { lengthMinutes, namedTracks, readyVersions, versionNames } from "../data/titleDetails.ts";
@@ -50,6 +50,7 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
   const subtitles = namedTracks(version, "subtitle");
   const facts = factLine({ kind: "film", year: details.year, extent: minutes === undefined ? undefined : durationWord(minutes) });
   const enriched = titleFacts(details);
+  const phoneFacts = phoneFactLine({ genres: enriched.genres, year: details.year });
 
   // A pick belongs to the tracks of the version that listed it, so another version starts with none of them.
   function chooseVersion(id: string) {
@@ -113,6 +114,7 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
         title={sample ?? displayed(details, "film")}
         label={untrusted(details.label)}
         facts={facts}
+        phoneFacts={phoneFacts}
         enriched={enriched}
         actions={ready.length === 0 ? notReady : <>{play}{more}</>}
         choices={choices || undefined}

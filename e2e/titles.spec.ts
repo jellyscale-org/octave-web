@@ -30,7 +30,8 @@ test("a film opens with its heading, then Play, with its description, and offers
   await page.keyboard.press("Tab");
   // The sample keeps a place in some titles, but the first release plays from the start and shows no place.
   await expect(page.getByRole("button", { name: /^Paper Lanterns, Play, Ends at / })).toBeFocused();
-  await expect(page.getByText(/A lantern maker’s three grown children come home/)).toBeVisible();
+  // Under 600 px the stage keeps a teaser of it, and the whole comes below.
+  await expect(page.getByText(/A lantern maker’s three grown children come home/).first()).toBeVisible();
   for (const name of [/Resume/, "Start over", "Mark as watched", "More"]) {
     await expect(page.getByRole("button", { name, exact: typeof name === "string" })).toHaveCount(0);
   }
