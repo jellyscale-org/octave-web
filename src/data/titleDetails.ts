@@ -1,5 +1,5 @@
 import type { Episode, Picture, Season, Track, Version } from "../contract/models.ts";
-import { interfaceLanguage, interfaceLanguageFirst, languageName, languageNames, numberLabels, sortByLabel, withPurposes } from "../player/labels.ts";
+import { interfaceLanguage, interfaceLanguageFirst, languageName, languageNames, numberLabels, sortSubtitles, subtitlePurposes, withPurposes, type TrackMarks } from "../player/labels.ts";
 import { words } from "../words.ts";
 import { cleanName, isolate, untrusted } from "./untrusted.ts";
 
@@ -91,14 +91,19 @@ function composeTrackName(track: Track, language: string): string {
   const base = track.kind === "audio" && track.channels !== null && track.channels > 0
     ? words["tracks.withChannels"]({ language, channels: channelWords(track.channels) })
     : language;
-  const audio = track.kind === "audio";
+  if (track.kind !== "audio") {
+    const marked = subtitlePurposes(base, { forced: track.forced, audioDescription: track.audioDescription, forDeaf: track.hearingImpaired });
+    return withPurposes(marked, { commentary: track.commentary });
+  }
   return withPurposes(base, {
-    forced: track.forced,
     audioDescription: track.audioDescription,
-    forDeaf: !audio && track.hearingImpaired,
-    forHardOfHearing: audio && track.hearingImpaired,
+    forHardOfHearing: track.hearingImpaired,
     commentary: track.commentary,
   });
+}
+
+function subtitleMarks(track: Track): TrackMarks {
+  return { language: track.language ?? undefined, forced: track.forced, audioDescription: track.audioDescription, forDeaf: track.hearingImpaired };
 }
 
 export function trackName(track: Track): string {
@@ -129,7 +134,7 @@ export function namedTracks(version: Version | undefined, kind: "audio" | "subti
   const tracks = (version?.tracks ?? []).filter((track) => track.kind === kind);
   const names = baseTrackNames(tracks);
   const entries = tracks.map((track, index) => ({ track, name: names[index] ?? trackName(track) }));
-  const sorted = kind === "subtitle" ? sortByLabel(entries, (entry) => entry.name) : entries;
+  const sorted = kind === "subtitle" ? sortSubtitles(entries, (entry) => subtitleMarks(entry.track)) : entries;
   const ordered = kind === "subtitle" ? interfaceLanguageFirst(sorted, (entry) => entry.track.language, interfaceCode) : sorted;
   const labels = numberLabels(ordered.map((entry) => entry.name));
   return ordered.map((entry, index) => ({ track: entry.track, name: labels[index] ?? entry.name }));

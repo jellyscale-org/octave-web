@@ -46,8 +46,8 @@ test("every applicable mark shows, while one mark or none keeps its label", () =
     { language: "eng", audioDescription: true },
     { language: "eng", audioDescription: true, forDeaf: true },
   ]), [
-    "English, audio description",
-    "English, audio description · Deaf & hard of hearing",
+    "English · Audio description",
+    "English · Audio description, deaf & hard of hearing",
   ]);
 });
 
@@ -128,4 +128,18 @@ test("matching variants keep their order, and an unknown interface or no match k
   assert.deepEqual(sortedChoices(choices, "jpn"), today);
   assert.deepEqual(sortedChoices(choices, "und"), today);
   assert.deepEqual(sortedChoices(choices, "??"), today);
+});
+
+test("every subtitle purpose follows one middle dot in the design's order, and the list order never follows the words", () => {
+  assert.deepEqual(trackLabels([{ language: "eng", forced: true, audioDescription: true, forDeaf: true }]), [
+    "English · Signs & foreign, audio description, deaf & hard of hearing",
+  ]);
+  const choices = [
+    { id: "both", marks: { language: "eng", forced: true, forDeaf: true } },
+    { id: "deaf", marks: { language: "eng", forDeaf: true } },
+    { id: "french", marks: { language: "fra" } },
+    { id: "forced", marks: { language: "eng", forced: true } },
+    { id: "plain", marks: { language: "eng" } },
+  ];
+  assert.deepEqual(sortedChoices(choices, "en-US").map((choice) => choice.id), ["plain", "forced", "deaf", "both", "french"]);
 });

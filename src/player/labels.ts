@@ -82,35 +82,55 @@ export interface TrackMarks {
 }
 
 export interface TrackPurposes {
-  readonly forced?: boolean;
   readonly original?: boolean;
   readonly audioDescription?: boolean;
-  readonly forDeaf?: boolean;
   readonly forHardOfHearing?: boolean;
   readonly commentary?: boolean;
 }
 
-// Every applicable mark adds to the language in the design's order: a forced subtitle's mark stays right after the
-// language, a sound track's original and audio description come before its audience, and commentary comes last. A
-// subtitle both forced and for the deaf has one joined mark.
+// A sound track's marks add to its name in the design's order: original and audio description come before its
+// audience, and commentary comes last.
 export function withPurposes(language: string, purposes: TrackPurposes): string {
   let label = language;
-  const forcedForDeaf = purposes.forced && purposes.forDeaf;
-  if (forcedForDeaf) label = words["tracks.forcedForDeaf"]({ language: label });
-  else if (purposes.forced) label = words["tracks.forced"]({ language: label });
   if (purposes.original) label = words["tracks.original"]({ name: label });
   if (purposes.audioDescription) label = words["tracks.audioDescription"]({ language: label });
-  if (purposes.forDeaf && !forcedForDeaf) label = words["tracks.forDeaf"]({ language: label });
   if (purposes.forHardOfHearing) label = words["tracks.forHardOfHearing"]({ language: label });
   if (purposes.commentary) label = words["tracks.commentary"]({ language: label });
   return label;
+}
+
+// A subtitle's purposes all follow one middle dot, joined by commas with the first capitalized: "English · Signs &
+// foreign, deaf & hard of hearing".
+export function subtitlePurposes(language: string, marks: TrackMarks): string {
+  const purposes = [
+    marks.forced ? words["tracks.purposeForced"]() : undefined,
+    marks.audioDescription ? words["tracks.purposeAudioDescription"]() : undefined,
+    marks.forDeaf ? words["tracks.purposeForDeaf"]() : undefined,
+  ].filter((purpose) => purpose !== undefined);
+  const list = purposes.join(", ");
+  if (list === "") return language;
+  return words["tracks.subtitlePurposes"]({ language, purposes: list.charAt(0).toUpperCase() + list.slice(1) });
+}
+
+// Within a language a plain subtitle comes first, then forced, then for the deaf, then both, whatever the words say.
+function purposeRank(marks: TrackMarks): number {
+  return (marks.forced ? 1 : 0) + (marks.forDeaf ? 2 : 0) + (marks.audioDescription ? 4 : 0);
+}
+
+// Languages in alphabetical order, each language's subtitles by purpose; equal ones keep the order the server sent.
+export function sortSubtitles<T>(items: readonly T[], marksOf: (item: T) => TrackMarks): T[] {
+  const marks = items.map(marksOf);
+  const languages = languageNames(marks.map((mark) => mark.language));
+  const ranked = items.map((item, index) => ({ item, language: languages[index] ?? "", rank: purposeRank(marks[index] ?? {}) }));
+  ranked.sort((first, second) => collator.compare(first.language, second.language) || first.rank - second.rank);
+  return ranked.map((entry) => entry.item);
 }
 
 export function composeLabels(marks: readonly TrackMarks[]): string[] {
   const languages = languageNames(marks.map((mark) => mark.language));
   return marks.map((mark, index) => {
     const language = languages[index] ?? words["tracks.undetermined"]();
-    return withPurposes(language, { forced: mark.forced, audioDescription: mark.audioDescription, forDeaf: mark.forDeaf });
+    return subtitlePurposes(language, mark);
   });
 }
 
@@ -142,7 +162,7 @@ export interface MarkedChoice {
 export function sortedChoices(choices: readonly MarkedChoice[], interfaceCode = interfaceLanguage()): { id: string; label: string }[] {
   const names = composeLabels(choices.map((choice) => choice.marks));
   const entries = choices.map((choice, index) => ({ id: choice.id, marks: choice.marks, name: names[index] ?? trackLabel(choice.marks) }));
-  const sorted = sortByLabel(entries, (entry) => entry.name);
+  const sorted = sortSubtitles(entries, (entry) => entry.marks);
   const ordered = interfaceLanguageFirst(sorted, (entry) => entry.marks.language, interfaceCode);
   const labels = numberLabels(ordered.map((entry) => entry.name));
   return ordered.map((entry, index) => ({ id: entry.id, label: labels[index] ?? entry.name }));

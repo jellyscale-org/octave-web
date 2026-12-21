@@ -100,17 +100,19 @@ export function playingTrack(tracks: readonly TrackDelivery[]): string | undefin
   return sent.length === 1 ? sent[0]?.trackId : undefined;
 }
 
-// The channels a sound plays in when they drop, named as the label names them; none when none are lost.
-function channelsLost(filmChannels: number | null | undefined, channels: number | undefined): string | undefined {
+// The channels a sound plays in when they drop; none when none are lost.
+function channelsLost(filmChannels: number | null | undefined, channels: number | undefined): number | undefined {
   if (filmChannels === null || filmChannels === undefined || channels === undefined || filmChannels <= channels) return undefined;
-  return channelWords(channels);
+  return channels;
 }
 
-// The note tells only what the viewer loses: the channels, or when those stay, Atmos. Nothing else is worth saying.
-function lossNote(channels: string | undefined, atmosLost: boolean): string | undefined {
-  if (channels) return words["tracks.playsInChannels"]({ channels });
-  if (atmosLost) return words["tracks.playsWithoutAtmos"]();
-  return undefined;
+// The note tells only what the viewer loses: the channels, and Atmos. From 5.1 up, channels alone would let the viewer
+// think Atmos survives, so the note says it is gone; stereo and mono never had it. Nothing else is worth saying.
+function lossNote(channels: number | undefined, atmosLost: boolean): string | undefined {
+  if (channels === undefined) return atmosLost ? words["tracks.playsWithoutAtmos"]() : undefined;
+  const named = channelWords(channels);
+  if (atmosLost && channels >= 6) return words["tracks.playsInChannelsWithoutAtmos"]({ channels: named });
+  return words["tracks.playsInChannels"]({ channels: named });
 }
 
 // A converted sound loses Atmos, and the channels where the server sends fewer; the format it is converted to is never
@@ -129,7 +131,8 @@ function noteFor(track: Track, audio: SessionAudio, playingId: string | undefine
   if (track.id === playingId) return convertedNote(audio.how, track);
   const capability = audio.plays.find((sound) => sound.codec === track.codec);
   if (!capability) return lossNote(undefined, hasAtmos(track));
-  return lossNote(channelsLost(track.channels, capability.maxChannels), false);
+  const lost = channelsLost(track.channels, capability.maxChannels);
+  return lost === undefined ? undefined : lossNote(lost, hasAtmos(track));
 }
 
 // The names from the title page put the purpose before the format; the Audio column puts it after.
@@ -143,7 +146,6 @@ function labelOf(name: string, track: Track): string {
   const format = formatOf(track);
   const named = format ? words["tracks.withFormat"]({ name, format }) : name;
   return withPurposes(named, {
-    forced: track.forced,
     original: track.default,
     audioDescription: track.audioDescription,
     forHardOfHearing: track.hearingImpaired,

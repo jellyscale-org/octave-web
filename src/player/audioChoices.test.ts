@@ -29,7 +29,8 @@ test("a converted sound gets a note only for what the viewer loses: channels, or
   // Another format with every channel kept loses nothing, so there is no note.
   assert.equal(convertedNote(converted({ sent: "converted", codec: "aac", channels: 2, filmCodec: "ac3", filmChannels: 2 }), undefined), undefined);
   // Atmos is lost with a conversion; the channels, when they drop, are the note.
-  assert.equal(convertedNote(converted({ sent: "converted", codec: "eac3", channels: 6, ...trueHd }), atmosTrack), "Plays in 5.1");
+  assert.equal(convertedNote(converted({ sent: "converted", codec: "eac3", channels: 6, ...trueHd }), atmosTrack), "Plays in 5.1, without Atmos");
+  assert.equal(convertedNote(converted({ sent: "converted", codec: "aac", channels: 2, ...trueHd }), atmosTrack), "Plays in stereo");
   assert.equal(convertedNote(converted({ sent: "converted", codec: "eac3", channels: 8, ...trueHd }), atmosTrack), "Plays without Atmos");
   assert.equal(convertedNote(converted({ sent: "converted", codec: "truehd", channels: 8, ...trueHd }), atmosTrack), "Plays without Atmos");
   // With no name for the original format, the channels still show.
@@ -98,10 +99,10 @@ test("a note says Atmos exactly where the label does", () => {
   const noAtmos = track("plain", "truehd", 8, { profile: "Dolby TrueHD + Dolby Atmos", atmos: false });
   const choice = audioChoice([track("main", "aac", 2, { default: true }), atmos, noAtmos], sessionAudio([], asItIs), () => undefined);
   assert.deepEqual(choice.rows.slice(1).map((row) => row.note), ["Plays without Atmos", undefined]);
-  // A format the browser plays with fewer channels loses Atmos too, and the channels are the note.
+  // A format the browser plays with fewer channels loses Atmos too, and the note says both from 5.1 up.
   const browser = { ...sessionAudio([], asItIs), plays: [{ codec: "eac3", maxChannels: 6 }] };
   const plus = audioChoice([track("plus", "eac3", 8, { atmos: true })], browser, () => undefined);
-  assert.equal(plus.rows[0]?.note, "Plays in 5.1");
+  assert.equal(plus.rows[0]?.note, "Plays in 5.1, without Atmos");
 });
 
 function labelOf(track: Track): string | undefined {
