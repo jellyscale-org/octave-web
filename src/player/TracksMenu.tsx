@@ -131,9 +131,11 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, onSubtitles,
     return fullHeight && marked ? "[role=menuitemradio][aria-checked=true]" : "[role=menuitemradio]";
   });
   const unmetLines = [unmet?.subtitles, unmet?.audio].filter(Boolean).join(" ");
-  // Put in after the menu is there, so screen readers announce it as it arrives.
+  // Put in after the menu is there, so screen readers announce it as it arrives, even when it was true before the
+  // menu opened.
+  const said = refused?.note ?? failedSubtitle?.note ?? unmetLines;
   const [announced, setAnnounced] = useState("");
-  useEffect(() => setAnnounced(unmetLines), [unmetLines]);
+  useEffect(() => setAnnounced(said), [said]);
   const note = notLoadedNote(tracks) ?? (refusedSubtitle ? words["tracks.unavailable"]() : undefined);
   // Said after a choice, which has the focus: it stays in view.
   useLayoutEffect(() => clearOfNote(document.activeElement), [note]);
@@ -172,7 +174,7 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, onSubtitles,
       <p className="player-tracks__note" role="status">{note}</p>
       {/* A pick the server refused is said as well as shown under its row, where focus already is; inside the menu, as
           a modal sheet hides the rest of the page, and no status of its own, as the menu's one status is the note. */}
-      <span className="visually-hidden" aria-live="polite">{refused?.note ?? failedSubtitle?.note ?? announced}</span>
+      <span className="visually-hidden" aria-live="polite">{announced}</span>
     </Popover>
   );
 }

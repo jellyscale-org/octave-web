@@ -952,7 +952,7 @@ interface FakePlayback {
   subtitleLanguage: string | undefined;
   // The subtitle picked on Play, whose cues the stream's playback-scoped link serves outside the stream, as the
   // supported server sends them; `fake-vtt` steers that link's answer: `failed` and `expired` refuse it, `dropped`
-  // cuts the connection and `stalled` never answers.
+  // cuts the connection, `stalled` never answers and `no-link` leaves the link out of the answer.
   pickedSubtitleId: string | undefined;
   vttOutcome: string | undefined;
   // `fake-subtitle-links=unselected`: every text subtitle carries the WebVTT link, though none is selected.
@@ -1028,14 +1028,19 @@ function versionsOf(details: Shaped): Shaped[] {
   return list(details.versions) as Shaped[];
 }
 
+// A subtitle at its WebVTT link; with no link the entry carries none, as the contract allows.
+function webvtt(track: Shaped, link: string | undefined, fileOrder: number | null) {
+  return { trackId: track.id, delivery: "webvtt", fileOrder, reason: null, ...(link === undefined ? {} : { link }) };
+}
+
 // With hls the stream's sound is the picked audio track, else the default one, and no other track is sent yet. A
 // picked subtitle rides outside the stream, at its playback-scoped WebVTT link.
-function streamDeliveries(version: Shaped, kind: "audio" | "subtitle", picked?: Shaped, subtitleLink?: string) {
+function streamDeliveries(version: Shaped, kind: "audio" | "subtitle", picked?: Shaped, subtitleLink?: string, linkEveryText = false) {
   const tracks = (list(version.tracks) as Shaped[]).filter((track) => track.kind === kind);
   const sound = picked ?? tracks.find((track) => track.default) ?? tracks[0];
   return tracks.map((track) => {
     if (kind === "audio" && track === sound) return { trackId: track.id, delivery: "in-stream", fileOrder: null, reason: null };
-    if (kind === "subtitle" && picked && track === picked && subtitleLink) return { trackId: track.id, delivery: "webvtt", fileOrder: null, reason: null, link: subtitleLink };
+    if (kind === "subtitle" && (track === picked || (linkEveryText && track.text === true))) return webvtt(track, subtitleLink, null);
     return { trackId: track.id, delivery: "unavailable", fileOrder: null, reason: "not-yet" };
   });
 }
@@ -1063,8 +1068,7 @@ function trackDeliveries(version: Shaped, kind: "audio" | "subtitle", picked?: S
   const tracks = (list(version.tracks) as Shaped[]).filter((track) => track.kind === kind);
   return tracks.map((track, index) => {
     if (kind === "audio" && (track.default || index === 0)) return { trackId: track.id, delivery: "in-file", fileOrder: index, reason: null };
-    if (kind === "subtitle" && picked && track === picked && subtitleLink) return { trackId: track.id, delivery: "webvtt", fileOrder: null, reason: null, link: subtitleLink };
-    if (kind === "subtitle" && linkEveryText && track.text === true && subtitleLink) return { trackId: track.id, delivery: "webvtt", fileOrder: null, reason: null, link: subtitleLink };
+    if (kind === "subtitle" && (track === picked || (linkEveryText && track.text === true))) return webvtt(track, subtitleLink, null);
     const reason = kind === "audio" ? "player-plays-default-audio-only" : "player-cannot-show";
     return { trackId: track.id, delivery: "unavailable", fileOrder: index, reason };
   });
@@ -1141,6 +1145,8 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   const secret = random();
   playbacks.set(playback.id, playback);
   playbackLinks.set(secret, playback);
+  // `fake-vtt=no-link`: the picked subtitle is named, as WebVTT, with no link to ask for.
+  const subtitleLink = playback.vttOutcome === "no-link" ? undefined : `/api/stream/v1/playbacks/${secret}/subtitles/selected.vtt`;
   const picture = { sent: "as-it-is", codec: "vp9", width: 320, height: 180, hdr: "sdr", shown: "sdr" };
   const common = {
     id: playback.id,
@@ -1164,7 +1170,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
       streamStartMs,
       how: convertedHow(request, picture, source),
       audio: streamDeliveries(version, "audio", picked),
-      subtitles: streamDeliveries(version, "subtitle", pickedSubtitle, `/api/stream/v1/playbacks/${secret}/subtitles/selected.vtt`),
+      subtitles: streamDeliveries(version, "subtitle", pickedSubtitle, subtitleLink, playback.linksOnUnselected),
     });
   }
   json(response, 201, {
@@ -1173,7 +1179,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     mimeType: file === "late" ? "video/webm" : "video/mp4",
     how: { as: "as-it-is", picture, sound: { sent: "as-it-is" }, container: { sent: "as-it-is" }, why: [] },
     audio: trackDeliveries(version, "audio"),
-    subtitles: trackDeliveries(version, "subtitle", pickedSubtitle, `/api/stream/v1/playbacks/${secret}/subtitles/selected.vtt`, playback.linksOnUnselected),
+    subtitles: trackDeliveries(version, "subtitle", pickedSubtitle, subtitleLink, playback.linksOnUnselected),
   });
 }
 

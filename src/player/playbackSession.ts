@@ -394,7 +394,7 @@ export function createSession(
   // new one's cues are in. One that doesn't load goes as not loaded, and its row says so.
   async function withPickedText(source: PlayerSource, signal: AbortSignal): Promise<PlayerSource> {
     const subtitles = await Promise.all(source.subtitles.map(async (subtitle) => {
-      if (!subtitle.selected) return subtitle;
+      if (!subtitle.selected || subtitle.fetched) return subtitle;
       return { ...subtitle, fetched: { text: await server.subtitleText(source.link, subtitle.link, signal) } };
     }));
     return { ...source, subtitles };

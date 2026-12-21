@@ -666,7 +666,7 @@
     "tracks.convertedChannelsOnly": "This device doesn’t support {filmChannels} sound, so the server converts it to {channels}.",
     "tracks.subtitlesNotSupported": "Not supported",
     "tracks.subtitlesNotAvailableYet": "Not available yet",
-    "tracks.subtitlesNotLoaded": "Couldn’t load these subtitles.",
+    "tracks.subtitlesNotLoaded": "Couldn’t load",
     "tracks.withFormat": "{name}, {format}",
     "tracks.original": "{name}, original",
     "tracks.formatAtmos": "{format} Atmos",

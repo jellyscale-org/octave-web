@@ -5,7 +5,6 @@ import type { MediaScope } from "./linkGuard.ts";
 import { fetchMediaText, withTimeout } from "./mediaFetch.ts";
 
 const subtitleTimeoutMs = 10_000;
-const idle: Engine = { chooseAudio: () => undefined, chooseSubtitles: () => undefined, destroy: () => undefined };
 
 interface LoadedSubtitle {
   readonly language: string;
@@ -40,24 +39,22 @@ function subtitleTrack(subtitle: LoadedSubtitle, label: string): HTMLTrackElemen
   return element;
 }
 
-// An original file in <video>. Chrome and Firefox expose one audio track.
-// The element itself follows a same-origin redirect and holds the link in its src: no page can stop either,
-// so the server must answer media without a redirect.
-export async function startFile(
-  video: HTMLVideoElement,
-  source: PlayerSource,
-  scope: MediaScope,
-  startAt: number,
-  listener: EngineListener,
-  signal: AbortSignal,
-): Promise<Engine> {
-  const pending = withTimeout(signal, subtitleTimeoutMs);
-  // A subtitle that is slow, refused or lost is left out like one the server doesn't have: the film plays on, and
-  // the menu says which pick didn't load. Only the film itself can fail it.
-  const loading = source.subtitles.map((subtitle) => loadSubtitle(scope, subtitle, pending.signal).catch(() => undefined));
-  const loaded = await Promise.all(loading).finally(pending.stop);
-  if (signal.aborted) return idle;
+interface FileSubtitles {
+  // Shows what the Play picked, and says which pick didn't load.
+  begin(): void;
+  choose(id: string | undefined): void;
+  remove(): void;
+}
 
+// The loaded subtitles as <track> elements, named and ordered as the Subtitles menu lists them.
+// A picked subtitle whose link the server no longer answers keeps its row, unchecked: the film plays on with
+// subtitles off, and the menu says which choice failed. One merely offered and unanswered is left out, as before.
+function attachSubtitles(
+  video: HTMLVideoElement,
+  links: readonly SubtitleLink[],
+  loaded: readonly (LoadedSubtitle | undefined)[],
+  listener: EngineListener,
+): FileSubtitles {
   const found = loaded.filter((subtitle) => subtitle !== undefined);
   const names = composeLabels(found.map((subtitle) => ({ language: subtitle.language })));
   const entries = found.map((subtitle, index) => ({ subtitle, name: subtitle.label ?? names[index] ?? languageName(subtitle.language) }));
@@ -66,25 +63,53 @@ export async function startFile(
   const labels = numberLabels(ordered.map((entry) => entry.name));
   const elements = ordered.map((entry, index) => subtitleTrack(entry.subtitle, labels[index] ?? entry.name));
   elements.forEach((element) => video.append(element));
-  // A picked subtitle whose link the server no longer answers keeps its row, unchecked: the film plays on with
-  // subtitles off, and the menu says which choice failed. One merely offered and unanswered is left out, as before.
-  const failedLinks = source.subtitles.filter((subtitle, index) => subtitle.selected && loaded[index] === undefined);
+  const failedLinks = links.filter((subtitle, index) => subtitle.selected && loaded[index] === undefined);
   const failedChoice = failedLinks[0] ? (failedLinks[0].label ?? languageName(failedLinks[0].language)) : undefined;
-  const failedIds = new Set(failedLinks.map((subtitle) => `failed-${source.subtitles.indexOf(subtitle)}`));
-  const subtitles = [
+  const failedIds = new Set(failedLinks.map((subtitle) => `failed-${links.indexOf(subtitle)}`));
+  const rows = [
     ...elements.map((element, index) => ({ id: String(index), label: element.label, outside: true, language: ordered[index]?.subtitle.language || undefined })),
-    ...failedLinks.map((subtitle) => ({ id: `failed-${source.subtitles.indexOf(subtitle)}`, label: subtitle.label ?? languageName(subtitle.language), outside: true, language: subtitle.language || undefined })),
+    ...failedLinks.map((subtitle) => ({ id: `failed-${links.indexOf(subtitle)}`, label: subtitle.label ?? languageName(subtitle.language), outside: true, language: subtitle.language || undefined })),
   ];
 
-  const choose = (id: string | undefined) => {
+  const show = (id: string | undefined, saysFailed: boolean) => {
     const showing = id !== undefined && failedIds.has(id) ? undefined : id;
     elements.forEach((element, index) => {
       element.track.mode = String(index) === showing ? "showing" : "disabled";
     });
-    const notLoaded = showing === undefined && failedChoice !== undefined ? { kind: "subtitles" as const, choice: failedChoice } : undefined;
-    listener.tracks({ audio: [], subtitles, subtitleId: showing, notLoaded });
+    const notLoaded = saysFailed && showing === undefined && failedChoice !== undefined ? { kind: "subtitles" as const, choice: failedChoice } : undefined;
+    listener.tracks({ audio: [], subtitles: rows, subtitleId: showing, notLoaded });
   };
 
+  return {
+    // The picked subtitle shows from the start; one merely offered waits for the viewer to choose it.
+    begin: () => {
+      const pickedAt = ordered.findIndex((entry) => entry.subtitle.selected);
+      show(pickedAt >= 0 ? String(pickedAt) : undefined, true);
+    },
+    // Any choice of the viewer's answers the failure, so the note goes.
+    choose: (id) => show(id, false),
+    remove: () => {
+      elements.forEach((element) => {
+        URL.revokeObjectURL(element.src);
+        element.remove();
+      });
+    },
+  };
+}
+
+// An original file in <video>. Chrome and Firefox expose one audio track.
+// The element itself follows a same-origin redirect and holds the link in its src: no page can stop either,
+// so the server must answer media without a redirect.
+// The film never waits for its subtitles: they are put in as they arrive, and a subtitle that is slow, refused or
+// lost is left out like one the server doesn't have, so the film plays on and the menu says which pick didn't load.
+export async function startFile(
+  video: HTMLVideoElement,
+  source: PlayerSource,
+  scope: MediaScope,
+  startAt: number,
+  listener: EngineListener,
+  signal: AbortSignal,
+): Promise<Engine> {
   // Only the code is read: an error's message can carry the link.
   const onError = () => listener.failed(video.error?.code);
   // Chromium says where its time starts only once the first picture is in, when play() was called before.
@@ -95,22 +120,34 @@ export async function startFile(
   video.addEventListener("error", onError);
   video.addEventListener("loadeddata", onData, { once: true });
   video.src = scope.link;
-  // The picked subtitle shows from the start; one merely offered waits for the viewer to choose it.
-  const pickedAt = ordered.findIndex((entry) => entry.subtitle.selected);
-  choose(pickedAt >= 0 ? String(pickedAt) : undefined);
+
+  const pending = withTimeout(signal, subtitleTimeoutMs);
+  let subtitles: FileSubtitles | undefined;
+  // A choice made before the subtitles arrived, which they then follow.
+  let early: { readonly id: string | undefined } | undefined;
+  let destroyed = false;
+  const loading = source.subtitles.map((subtitle) => loadSubtitle(scope, subtitle, pending.signal).catch(() => undefined));
+  void Promise.all(loading).finally(pending.stop).then((loaded) => {
+    if (destroyed || signal.aborted) return;
+    subtitles = attachSubtitles(video, source.subtitles, loaded, listener);
+    if (early) subtitles.choose(early.id);
+    else subtitles.begin();
+  });
 
   return {
     chooseAudio: () => undefined,
-    chooseSubtitles: choose,
+    chooseSubtitles: (id) => {
+      if (subtitles) return subtitles.choose(id);
+      early = { id };
+    },
     destroy: () => {
+      destroyed = true;
+      pending.stop();
       video.removeEventListener("error", onError);
       video.removeEventListener("loadeddata", onData);
       forgetFilmStart(video);
       video.removeAttribute("src");
-      elements.forEach((element) => {
-        URL.revokeObjectURL(element.src);
-        element.remove();
-      });
+      subtitles?.remove();
       video.load();
     },
   };

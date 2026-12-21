@@ -35,3 +35,13 @@ for (const kind of ["file", "stream"] as const) {
     assert.deepEqual(links, [`${origin}/api/stream/v1/playbacks/french/subtitles/french.vtt`]);
   });
 }
+
+test("a selected subtitle with no link, or one outside the stream's folders, stays as one that didn't load", () => {
+  const noLink: TrackDelivery = { trackId: "french", delivery: "webvtt", fileOrder: null, reason: null };
+  const elsewhere: TrackDelivery = { ...subtitle("french"), link: "https://elsewhere.example/api/stream/french.vtt" };
+  for (const entry of [noLink, elsewhere]) {
+    const [shownEntry] = sourceOf(playback([subtitle("english"), entry], "french"), "file", "https://films.example/film", start, origin).subtitles;
+    assert.deepEqual(shownEntry?.fetched, { text: undefined });
+    assert.equal(shownEntry?.selected, true);
+  }
+});

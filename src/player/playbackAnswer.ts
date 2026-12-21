@@ -90,13 +90,13 @@ function webvttSubtitles(
   const offset = kind === "stream" ? (playback.fileStartMs - (playback.streamStartMs ?? playback.fileStartMs)) / 1000 : 0;
   const subtitles: SubtitleLink[] = [];
   for (const entry of playback.subtitles) {
-    if (entry.delivery !== "webvtt" || entry.link === undefined) continue;
     // With no selection, nothing is shown, whatever links the other tracks carry.
-    if (entry.trackId !== playback.selectedSubtitleTrackId) continue;
-    const link = mediaLink(entry.link, origin);
-    if (!link) continue;
+    if (entry.delivery !== "webvtt" || entry.trackId !== playback.selectedSubtitleTrackId) continue;
+    const link = entry.link === undefined ? undefined : mediaLink(entry.link, origin);
     const named = names.find((candidate) => candidate.trackId === entry.trackId);
-    subtitles.push({ link, language: named?.language ?? "", ...(named ? { label: named.label } : {}), offset, selected: true });
+    const naming = { language: named?.language ?? "", ...(named ? { label: named.label } : {}), offset, selected: true };
+    // A selected subtitle with no link to ask for is one that didn't load, so its row says so.
+    subtitles.push(link ? { link, ...naming } : { link: "", ...naming, fetched: { text: undefined } });
   }
   return subtitles;
 }
