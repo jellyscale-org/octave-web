@@ -133,6 +133,21 @@ test("a saved audio language the film already plays by default is no pick, so th
   expect(bodies[0]?.audioTrackId).toBeUndefined();
 });
 
+test("a sound picked on the title page, even the film's own, wins over the saved audio language", async ({ page }) => {
+  const bodies = playBodies(page);
+  await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "fra", subtitleMode: "off", preferredSubtitleLanguage: null });
+  await page.goto(`${fakeServerAddress}#/title/film-rooms`);
+  await page.getByRole("button", { name: "Audio English 5.1", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: /^English 5\.1/ }).click();
+  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+  await startPlaying(page);
+
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]?.audioTrackId).toBe("rooms-en");
+  await openTracks(page);
+  expect(await checkedRows(audioGroup(page))).toEqual(["English 5.1, AAC, original"]);
+});
+
 test("a saved audio language the server can't send now leaves the film playing in its own sound, and the French row says so", async ({ page }) => {
   const bodies = playBodies(page);
   await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "fra", subtitleMode: "off", preferredSubtitleLanguage: null }, { "fake-pick": "audio-too-slow" });

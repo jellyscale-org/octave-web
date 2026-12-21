@@ -1423,7 +1423,7 @@ test("a saved language the server won't play now leaves the film playing with th
   }
 }));
 
-test("a Play refused for the film itself is not asked again without the saved language's sound", withTimers(async () => {
+test("a Play the server refuses for any reason is asked once more without the saved language's sound, and then stands", withTimers(async () => {
   const gone: CatalogResult<Playback> = { kind: "refused", reason: "not-ready", action: "choose-another" };
   const { server, started } = fakeServer({ languages: frenchSaved, picks: hintsTaken, startRefusal: () => gone });
   const states: SessionState[] = [];
@@ -1431,8 +1431,20 @@ test("a Play refused for the film itself is not asked again without the saved la
   session.attach(new FakeVideo());
   session.open();
   await settle();
-  assert.equal(started.length, 1);
-  assert.equal(states.at(-1)?.status, "refused");
+  assert.deepEqual(started.map((request) => request.audioTrackId), ["fr", undefined]);
+  assert.deepEqual(states.at(-1), { status: "refused", reason: "not-ready", action: "choose-another" });
+  session.close();
+}));
+
+test("a subtitle pick never changes the sound: where the languages were read late, the film keeps the sound it started with", withTimers(async () => {
+  const { server, started } = fakeServer({ languages: frenchSaved, picks: hintsTaken, failLanguages: (count) => count === 0 });
+  const session = createSession({ titleId: "film", audioOf: [englishThenFrench] }, server, () => undefined, [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  assert.equal(started[0]?.audioTrackId, undefined);
+  assert.equal(await session.chooseSubtitles("sdh"), "playing");
+  assert.equal(started[1]?.audioTrackId, undefined);
   session.close();
 }));
 
