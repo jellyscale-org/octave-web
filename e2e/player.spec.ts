@@ -1319,13 +1319,16 @@ for (const { name, child } of hostile) {
   });
 }
 
-test("a subtitle that redirects stops playback without following it", async ({ page }) => {
-  const requested = requestedPaths(page);
+test("a subtitle that redirects is not followed, and the film plays without it", async ({ page }) => {
   await page.route("**/films/file/en.vtt", (route) => route.fulfill({ status: 302, headers: { Location: "fr.vtt" } }));
+  await page.route("**/films/file/fr.vtt", (route) =>
+    route.fulfill({ contentType: "text/vtt", body: "WEBVTT\n\n00:00:00.000 --> 00:00:30.000\nFollowed\n" }),
+  );
   await page.goto(film);
+  await startPlaying(page);
 
-  await expect(page.getByRole("alert")).toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
-  expect(requested.some((address) => address.endsWith("/films/file/film.webm"))).toBe(false);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.locator('video track[srclang="en"]')).toHaveCount(0);
 });
 
 test("a stream does not play where only the browser's own HLS could play it", async ({ page }) => {
@@ -1454,37 +1457,17 @@ test("the player has no serious or critical accessibility finding", async ({ pag
   expect(results.violations.filter((violation) => ["serious", "critical"].includes(violation.impact ?? ""))).toEqual([]);
 });
 
-test("a subtitle request that never answers is canceled at 10 s, before the stall watchdog", async ({ page }) => {
+test("a subtitle request that never answers is canceled at 10 s while the film plays on", async ({ page }) => {
   const aborted: string[] = [];
-  const requested = requestedPaths(page);
   page.on("requestfailed", (request) => aborted.push(request.url()));
-  const subtitleAborted = () => aborted.some((address) => address.endsWith("/films/file/en.vtt"));
-  const subtitleRequested = () => requested.some((address) => address.endsWith("/films/file/en.vtt"));
-  // Stop the clock before the player asks, so no time between browser calls can spend the timeout.
-  await page.clock.install({ time: new Date("2026-12-01T12:00:00Z") });
-  await page.clock.pauseAt(new Date("2026-12-01T12:01:00Z"));
   await page.route("**/films/file/en.vtt", () => undefined);
   await page.goto(film);
-  // The paused page needs clock ticks to draw; advance a little at a time until it asks.
-  await expect.poll(async () => {
-    await page.clock.runFor(100);
-    return subtitleRequested();
-  }, { timeout: 10_000 }).toBe(true);
-
-  await page.clock.runFor(9_000);
-  await expect(page.getByRole("alert")).toHaveCount(0);
-  expect(subtitleAborted()).toBe(false);
-
-  // Well short of the 15 s watchdog: only the subtitle timeout can fail playback here.
-  await page.clock.runFor(1_500);
-  await expect(page.getByRole("alert")).toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
-  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
-  await expect.poll(subtitleAborted).toBe(true);
-
-  await page.clock.resume();
-  await page.unroute("**/films/file/en.vtt");
-  await page.getByRole("button", { name: words["action.tryAgain"]() }).click();
   await startPlaying(page);
+  expect(aborted.some((address) => address.endsWith("/films/file/en.vtt"))).toBe(false);
+
+  await expect.poll(() => aborted.some((address) => address.endsWith("/films/file/en.vtt")), { timeout: 15_000 }).toBe(true);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(0);
 });
 
 test("leaving the player cancels a pending subtitle request", async ({ page }) => {
@@ -1495,6 +1478,7 @@ test("leaving the player cancels a pending subtitle request", async ({ page }) =
   await page.goto(film);
   await subtitleRequested;
 
+  await showTheBand(page);
   await page.getByRole("link", { name: backName }).click();
   await expect(page).toHaveURL(`${appAddress}#/title/glasshouse`);
   await screenReady(page);

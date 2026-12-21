@@ -412,36 +412,112 @@ test("a picked subtitle on a file play whose WebVTT fails leaves the film playin
   await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
 });
 
-for (const outcome of ["dropped", "stalled"] as const) {
-  test(`a picked subtitle on a file play whose WebVTT ${outcome === "dropped" ? "connection drops" : "never answers"} leaves the film playing with subtitles off, and its row says so`, async ({ page }) => {
+const deaf = "English, for deaf and hard of hearing";
+
+// A file whose picked subtitle is on its way, picked from the title page.
+async function playWithPickedSubtitle(page: Page) {
+  await seedSignIn(page, page.request);
+  await page.goto(titleRooms);
+  await pick(page, "Subtitles Off", deaf);
+  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+  await filmOpened(page);
+  await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(0.5);
+}
+
+for (const outcome of ["dropped", "stalled", "no-link"] as const) {
+  test(`a picked subtitle on a file play that ${outcome} leaves the film playing at once with subtitles off, and its row says so`, async ({ page }) => {
     test.setTimeout(60_000);
+    let gaveUp = false;
+    page.on("requestfailed", (request) => {
+      if (path(request).endsWith("/selected.vtt")) gaveUp = true;
+    });
     await cookies(page, [{ name: "fake-vtt", value: outcome }]);
-    await seedSignIn(page, page.request);
-    await page.goto(titleRooms);
-    await pick(page, "Subtitles Off", "English, for deaf and hard of hearing");
-    await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
-    await filmOpened(page);
-    await expect.poll(() => currentTime(page), { timeout: 30_000 }).toBeGreaterThan(0.5);
+    await playWithPickedSubtitle(page);
+    // The film does not wait for a subtitle that is still on its way.
+    if (outcome === "stalled") expect(gaveUp).toBe(false);
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect.poll(() => shownCue(page)).toBe("");
     await openTracks(page);
-    const picked = subtitleRow(page, "English, for deaf and hard of hearing");
-    await expect(picked).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"]());
+    const picked = subtitleRow(page, deaf);
+    await expect(picked).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"](), { timeout: 20_000 });
     await expect(picked).toHaveAttribute("aria-checked", "false");
     await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
   });
 }
 
-test("links on subtitles nobody picked, with no subtitle selected, show no subtitle", async ({ page }) => {
-  await cookies(page, [{ name: "fake-subtitle-links", value: "unselected" }]);
-  await seedSignIn(page, page.request);
-  await page.goto(titleRooms);
-  await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
-  await filmOpened(page);
-  await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(0.5);
-  await expect.poll(() => shownCue(page)).toBe("");
+test("choosing Off after a picked subtitle didn't load takes its note away", async ({ page }) => {
+  await cookies(page, [{ name: "fake-vtt", value: "failed" }]);
+  await playWithPickedSubtitle(page);
   await openTracks(page);
+  const picked = subtitleRow(page, deaf);
+  await expect(picked).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"]());
+
+  await subtitleRow(page, words["tracks.off"]()).click();
+  await expect(picked).toHaveAccessibleDescription("");
   await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
+});
+
+test("a later subtitle the server refuses leaves only its own note, not the note of one that didn't load", async ({ page }) => {
+  await cookies(page, [{ name: "fake-vtt", value: "failed" }]);
+  await playWithPickedSubtitle(page);
+  await openTracks(page);
+  await expect(subtitleRow(page, deaf)).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"]());
+
+  await cookies(page, [{ name: "fake-pick", value: "refused" }]);
+  await subtitleRow(page, "English").click();
+  await expect(page.locator(".player-tracks__note")).toHaveText(words["tracks.unavailable"]());
+  await expect(subtitleRow(page, deaf)).toHaveAccessibleDescription("");
+});
+
+test("a subtitle that didn't load is read out as the menu opens, put in after the menu is there", async ({ page }) => {
+  await cookies(page, [{ name: "fake-vtt", value: "failed" }]);
+  await playWithPickedSubtitle(page);
+  await page.evaluate(() => {
+    const spoken: string[] = [];
+    Object.assign(window, { spoken });
+    new MutationObserver((records) => {
+      for (const record of records) {
+        const region = record.target instanceof Element ? record.target.closest("[aria-live=polite]") : record.target.parentElement?.closest("[aria-live=polite]");
+        if (region?.textContent) spoken.push(region.textContent);
+      }
+    }).observe(document.body, { childList: true, characterData: true, subtree: true });
+  });
+  await openTracks(page);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken)).toContain(words["tracks.subtitlesNotLoaded"]());
+});
+
+for (const film of ["file", "converted"] as const) {
+  test(`links on subtitles nobody picked, with no subtitle selected, show none and ask for none on a ${film} play`, async ({ page }) => {
+    let asked = 0;
+    page.on("request", (request) => {
+      if (path(request).includes("/subtitles/")) asked += 1;
+    });
+    await cookies(page, [{ name: "fake-subtitle-links", value: "unselected" }, { name: "fake-film", value: film }]);
+    await seedSignIn(page, page.request);
+    await page.goto(titleRooms);
+    await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+    await filmOpened(page);
+    await expect.poll(() => currentTime(page), { timeout: 15_000 }).toBeGreaterThan(0.5);
+    await expect.poll(() => shownCue(page)).toBe("");
+    await openTracks(page);
+    await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
+    expect(asked).toBe(0);
+  });
+}
+
+test("a subtitle that gives up after Off was chosen leaves no note on a converted stream", async ({ page }) => {
+  test.setTimeout(60_000);
+  let gaveUp = false;
+  page.on("requestfailed", (request) => {
+    if (path(request).endsWith("/selected.vtt")) gaveUp = true;
+  });
+  await cookies(page, [{ name: "fake-film", value: "converted" }, { name: "fake-vtt", value: "stalled" }]);
+  await playWithPickedSubtitle(page);
+  await openTracks(page);
+  await subtitleRow(page, words["tracks.off"]()).click();
+  await expect.poll(() => gaveUp, { timeout: 20_000 }).toBe(true);
+  await expect(page.locator(".player-tracks__note")).toHaveText("");
+  await expect(subtitleRow(page, deaf)).toHaveAccessibleDescription("");
 });
 
 test("Back leaves the player and Forward opens the title page rather than playing the film again", async ({ page }) => {

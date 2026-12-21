@@ -157,8 +157,11 @@ export function startStream(
   const subtitleTimer = window.setTimeout(() => subtitleFetch.abort(), subtitleTimeoutMs);
   // A link that has expired or a WebVTT that fails: the film plays on with subtitles off, and the menu says so.
   const leaveExternalOff = (choice: ExternalChoice) => {
+    const wasShown = choice.shown;
     choice.state = "failed";
     choice.shown = false;
+    // A subtitle the viewer has since left says nothing about itself.
+    if (!wasShown) return;
     notLoaded = { kind: "subtitles", choice: choice.label };
     report();
   };
