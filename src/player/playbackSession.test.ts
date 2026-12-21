@@ -1612,26 +1612,38 @@ test("a server that doesn't take a subtitle pick is never sent one", withTimers(
   session.close();
 }));
 
-test("a pick that fails for any reason but an unavailable track ends as a failed Play does, and Try again keeps the pick", withTimers(async () => {
-  let failing = false;
-  const { server, started } = fakeServer();
-  const flaky: PlaybackServer = { ...server, start: async (request) => (failing ? { kind: "failed" } : server.start(request)) };
-  const states: SessionState[] = [];
-  const session = createSession({ titleId: "film" }, flaky, (state) => states.push(state), [], origin);
-  session.attach(new FakeVideo());
-  session.open();
-  await settle();
-  failing = true;
-  session.chooseAudio("french");
-  await settle();
-  assert.equal(states.at(-1)?.status, "failed");
+test("an audio pick the server refuses for any reason, or never answers, keeps the film playing and names the track; a later pick plays", withTimers(async () => {
+  const tooSlow: CatalogResult<Playback> = { kind: "refused", reason: "machines-too-slow", action: "choose-another" };
+  const answers: (CatalogResult<Playback> | undefined)[] = [tooSlow, { kind: "failed" }, { kind: "refused", reason: "too-busy", action: "retry" }];
+  for (const answer of answers) {
+    let instead: CatalogResult<Playback> | undefined;
+    const { server, started, ended } = fakeServer();
+    const picking: PlaybackServer = { ...server, start: async (request) => (instead && request.audioTrackId !== undefined ? instead : server.start(request)) };
+    const states: SessionState[] = [];
+    const session = createSession({ titleId: "film" }, picking, (state) => states.push(state), [], origin);
+    session.attach(new FakeVideo());
+    session.open();
+    await settle();
+    const sourceBefore = playingSource(states);
+    instead = answer;
+    session.chooseAudio("french");
+    await settle();
 
-  failing = false;
-  session.retry(false);
-  await settle();
-  assert.equal(started.at(-1)?.audioTrackId, "french");
-  assert.equal(states.at(-1)?.status, "playing");
-  session.close();
+    // The film plays on from the same source, the playback it would replace never ended, and the row says so.
+    assert.equal(states.at(-1)?.status, "playing", JSON.stringify(answer));
+    assert.equal(playingSource(states), sourceBefore);
+    assert.deepEqual(ended, []);
+    assert.equal(playingAudio(states)?.refusedId, "french", JSON.stringify(answer));
+
+    // Picked again once the server can, the track plays and the note goes.
+    instead = undefined;
+    session.chooseAudio("french");
+    await settle();
+    assert.equal(started.at(-1)?.audioTrackId, "french");
+    assert.equal(states.at(-1)?.status, "playing");
+    assert.equal(playingAudio(states)?.refusedId, undefined);
+    session.close();
+  }
 }));
 
 // At the account limit the live playback being replaced is the one holding the place, so its replacement is
@@ -2980,6 +2992,32 @@ test("a refusal of either of two picks made close together names that pick and p
   }
 }));
 
+// Whatever refuses the audio pick, a pick made beside a subtitle is asked apart too, and the film never stops.
+test("two picks made close together, the sound refused as too slow or unanswered, name that pick and play the other", withTimers(async () => {
+  const tooSlow: CatalogResult<Playback> = { kind: "refused", reason: "machines-too-slow", action: "choose-another" };
+  for (const refusal of [tooSlow, { kind: "failed" } as CatalogResult<Playback>]) {
+    // Asks, by count: the film, the pick held, both picks together, then each alone; the together and the earlier alone
+    // are refused.
+    const fake = fakeServer({ startRefusal: (count) => (count === 2 || count === 3 ? refusal : undefined) });
+    const { gated, asked, release } = holdingPlay(fake.server, 2);
+    const states: SessionState[] = [];
+    const session = createSession({ titleId: "film" }, gated, (state) => states.push(state), [], origin);
+    session.attach(new FakeVideo());
+    session.open();
+    await settle();
+    const { subtitles } = await pickAudioThenSubtitles(session, asked);
+    release();
+    assert.equal(await subtitles, "playing", JSON.stringify(refusal));
+    await settle();
+
+    assert.equal(fake.started.length, 5, JSON.stringify(refusal));
+    assert.equal(states.at(-1)?.status, "playing", JSON.stringify(refusal));
+    assert.equal(playingAudio(states)?.refusedId, "french", JSON.stringify(refusal));
+    assertSubtitleStaysChecked(states);
+    session.close();
+  }
+}));
+
 // Off drops only the subtitle: the audio pick it travels with is asked again alone.
 test("turning subtitles off while a subtitle and an audio pick are on their way still plays the audio pick", withTimers(async () => {
   const fake = fakeServer();
@@ -3035,8 +3073,9 @@ function startSession(server: PlaybackServer) {
   return { session, states };
 }
 
-// Whichever of the two refusals a Play gets, the played picks are the ones asked for, and Try again keeps both.
-test("a Play carrying both picks that fails for any reason but an unavailable track ends as one pick would and keeps both", withTimers(async () => {
+// A Play carrying both picks that fails or is refused for any reason doesn't stop the film: each pick is asked alone,
+// and with the server answering them, both play.
+test("a Play carrying both picks that fails for any reason but an unavailable track is asked again as each pick alone", withTimers(async () => {
   const answers: CatalogResult<Playback>[] = [
     { kind: "failed" },
     { kind: "refused", reason: "too-busy", action: "retry" },
@@ -3052,14 +3091,12 @@ test("a Play carrying both picks that fails for any reason but an unavailable tr
       await subtitles;
       await settle();
 
-      // The film, the pick held, and the two together: nothing is asked apart.
-      assert.equal(fake.started.length, 3);
-      assert.equal(states.at(-1)?.status, answer.kind === "failed" ? "failed" : "refused");
-      session.retry(false);
-      await settle();
+      // The film, the pick held, the two together, then each alone.
+      assert.equal(fake.started.length, 5);
+      assert.equal(states.at(-1)?.status, "playing");
       assert.equal(fake.started.at(-1)?.audioTrackId, "french");
       assert.equal(fake.started.at(-1)?.subtitleTrackId, "sdh");
-      assert.equal(states.at(-1)?.status, "playing");
+      assert.equal(playingAudio(states)?.refusedId, undefined);
       assert.equal(playingSubtitles(states)?.refusedId, undefined);
       session.close();
     }

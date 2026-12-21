@@ -162,6 +162,31 @@ test("a refused pick keeps the track playing, and its row says the pick isn't av
   expect(ends).toHaveLength(0);
 });
 
+for (const [refusal, name] of [["audio-too-slow", "too slow to convert"], ["audio-fails", "failing"]] as const) {
+  test(`an audio pick the server refuses as ${name} keeps the film playing, and its row says it isn't available`, async ({ page }) => {
+    const ends: Request[] = [];
+    page.on("request", (request) => {
+      if (isEnd(request)) ends.push(request);
+    });
+    await cookie(page, "fake-pick", refusal);
+    await seedSignIn(page, page.request);
+    await page.goto(watchRooms);
+    await startPlaying(page);
+    await openAudio(page);
+
+    const refused = page.waitForResponse((response) => isPlay(response.request()));
+    await row(page, "French 5.1, Opus").click();
+    expect((await refused).ok()).toBe(false);
+
+    await expect(row(page, "French 5.1, Opus")).toHaveAccessibleDescription(words["tracks.unavailable"]());
+    await expect(row(page, "English 5.1, AAC, original")).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    const before = await currentTime(page);
+    await expect.poll(() => currentTime(page)).toBeGreaterThan(before + 0.5);
+    expect(ends).toHaveLength(0);
+  });
+}
+
 test("a pick the server refuses when it plays again by itself gives way to the server's own choice, its row saying so", async ({ page }) => {
   await cookie(page, "fake-report-every", "1000");
   const bodies = playBodies(page);
