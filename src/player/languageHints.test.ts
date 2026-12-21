@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Track } from "../contract/models.ts";
 import type { Languages } from "../data/languagePreferences.ts";
-import { hintsFor, unmetNotes, type HintFacts } from "./languageHints.ts";
+import { hintsFor, savedSound, unmetNotes, type HintFacts } from "./languageHints.ts";
 
 function track(id: string, kind: string, language: string, marks: Partial<Track> = {}): Track {
   const text = kind === "subtitle";
@@ -59,4 +59,25 @@ test("a when-needed subtitle hint weighs only the versions that have the picked 
 
 test("a profile with no subtitle language hints none", () => {
   assert.deepEqual(hintsFor(facts({ audio: null, subtitles: "always", subtitleLanguage: null })), {});
+});
+
+test("a saved language picks the track the film doesn't already play by default: an exact language before a shared base, never a commentary", () => {
+  const dubbed = [track("en", "audio", "eng", { default: true }), track("fr-commentary", "audio", "fra", { commentary: true }), track("fr-ca", "audio", "fra-CA"), track("fr-fr", "audio", "fra-FR")];
+  assert.equal(savedSound("fra-FR", [dubbed]), "fr-fr");
+  assert.equal(savedSound("fra", [dubbed]), "fr-ca");
+  assert.equal(savedSound("eng", [dubbed]), undefined);
+  assert.equal(savedSound("jpn", [dubbed]), undefined);
+  assert.equal(savedSound(null, [dubbed]), undefined);
+  assert.equal(savedSound("fra", []), undefined);
+  // A film whose default is the first track when none says so.
+  assert.equal(savedSound("fra", [[track("a", "audio", "eng"), track("b", "audio", "fra")]]), "b");
+  assert.equal(savedSound("eng", [[track("a", "audio", "eng"), track("b", "audio", "fra")]]), undefined);
+});
+
+test("with several versions the first that has the language decides, and one that already plays it by default asks for no pick", () => {
+  const dubbed = [track("en", "audio", "eng", { default: true }), track("fr", "audio", "fra")];
+  const inFrench = [track("fr-only", "audio", "fra", { default: true })];
+  const noFrench = [track("en-only", "audio", "eng", { default: true })];
+  assert.equal(savedSound("fra", [noFrench, dubbed, inFrench]), "fr");
+  assert.equal(savedSound("fra", [inFrench, dubbed]), undefined);
 });

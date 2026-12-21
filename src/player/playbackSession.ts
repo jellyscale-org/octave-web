@@ -5,7 +5,7 @@ import type { PlayPicks } from "../data/playbacks.ts";
 import { forServer } from "./deviceStatement.ts";
 import { failedEntry, forgetTracks, isNamed } from "./failedEntry.ts";
 import type { PlayerSource, PlayerStart } from "./engine.ts";
-import { audioOfVersions, hintsFor, type Hints } from "./languageHints.ts";
+import { audioOfVersions, hintsFor, savedSound, type Hints } from "./languageHints.ts";
 import { atAccountLimit, interrupts, leavesFilmPlaying, playable, readAnswer, sourceOf, startOf, unavailable, type Refused } from "./playbackAnswer.ts";
 import { createReporting } from "./playbackReports.ts";
 import { takesNone } from "./takesNone.ts";
@@ -99,6 +99,9 @@ export function createSession(
   let pick: string | undefined = target.audioTrackId;
   let subtitlePick: string | undefined = target.subtitleTrackId;
   let refusedPick: string | undefined;
+  // The server couldn't send the sound in the profile's saved language: no later Play of this visit asks for it again,
+  // though the viewer may choose it.
+  let savedSoundRefused = false;
   let refusedSubtitlePick: string | undefined;
   // The picks a new Play is on its way with, while that Play is still the latest thing asked: a pick made meanwhile
   // asks one Play for both.
@@ -246,10 +249,17 @@ export function createSession(
   // viewer's own Off, already settles it.
   function languagesFor(takesPicks: PlayPicks, audioTrackId: string | undefined, subtitleTrackId: string | undefined): Promise<Languages | undefined> {
     if (!takesPicks.keepsLanguages) return Promise.resolve(undefined);
-    const hintsAudio = takesPicks.audioHint && audioTrackId === undefined;
+    const hintsAudio = (takesPicks.audio || takesPicks.audioHint) && audioTrackId === undefined;
     const hintsSubtitles = takesPicks.subtitleHint && subtitleTrackId === undefined && !subtitlesChosen;
     if (!hintsAudio && !hintsSubtitles) return Promise.resolve(undefined);
     return askLanguages();
+  }
+
+  // The sound a Play asks for: the viewer's own pick, else the profile's saved language where the film has it as another
+  // track. A browser's player can't choose a sound inside a file, so the server is asked for it as an exact pick.
+  function soundFor(takesPicks: PlayPicks, languages: Languages | undefined, audioTrackId: string | undefined): string | undefined {
+    if (audioTrackId !== undefined || !takesPicks.audio || savedSoundRefused) return audioTrackId;
+    return savedSound(languages?.audio, audioOfVersions(target.audioOf, versionId));
   }
 
   function hintsAt(languages: Languages | undefined, takesPicks: PlayPicks, device: DeviceStatement, audioTrackId: string | undefined, subtitleTrackId: string | undefined): Hints {
@@ -329,10 +339,11 @@ export function createSession(
     const takesPicks = await mayPick;
     if (asked !== generation) return;
     const device = forServer(statement, takesPicks.streamLists, takesPicks.cannotPlayPicture);
-    const audioTrackId = takesPicks.audio ? pick : undefined;
+    const pickedAudio = takesPicks.audio ? pick : undefined;
     const subtitleTrackId = takesPicks.subtitles ? subtitlePick : undefined;
-    const languages = await languagesFor(takesPicks, audioTrackId, subtitleTrackId);
+    const languages = await languagesFor(takesPicks, pickedAudio, subtitleTrackId);
     if (asked !== generation) return;
+    const audioTrackId = soundFor(takesPicks, languages, pickedAudio);
     const hints = hintsAt(languages, takesPicks, device, audioTrackId, subtitleTrackId);
     // The applying pick's playback is superseded by this Play: end it now, but ask at once without waiting for
     // ends or leaves to land. With no account limit the film starts; at the limit the refusal below waits for
@@ -351,6 +362,14 @@ export function createSession(
     if (asked !== generation) {
       if (answer.kind === "ok") await endPlayback(answer.value.id);
       return;
+    }
+    // The saved language's sound the server can't send now: the film plays with its own sound, and that sound's row says so.
+    if (audioTrackId !== pickedAudio && leavesFilmPlaying(answer)) {
+      refusedPick = audioTrackId;
+      savedSoundRefused = true;
+      generation += 1;
+      beginAsked = generation;
+      return beginBody(generation, fromMs, paused);
     }
     // A pick the server refuses as unavailable on a restart: the film plays again with the server's own choice, and the
     // picked row says so. Any other failure keeps the pick, for Try again.
@@ -463,10 +482,11 @@ export function createSession(
     const device = forServer(statement, takesPick.streamLists, takesPick.cannotPlayPicture);
     const audioTrackId = wanted.audio ?? pick;
     const subtitleTrackId = wanted.subtitles ?? subtitlePick;
-    const askedAudio = takesPick.audio ? audioTrackId : undefined;
+    const pickedAudio = takesPick.audio ? audioTrackId : undefined;
     const askedSubtitles = takesPick.subtitles ? subtitleTrackId : undefined;
-    const languages = await languagesFor(takesPick, askedAudio, askedSubtitles);
+    const languages = await languagesFor(takesPick, pickedAudio, askedSubtitles);
     if (asked !== generation) return "overtaken";
+    const askedAudio = soundFor(takesPick, languages, pickedAudio);
     const hints = hintsAt(languages, takesPick, device, askedAudio, askedSubtitles);
     let answer = await ask(device, reports.position(), askedAudio, askedSubtitles, hints);
     if (overtaken()) {
