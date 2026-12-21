@@ -15,8 +15,8 @@ const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const ordered = [
   "Off",
   "English",
-  "English (signs and foreign words only), for deaf and hard of hearing",
-  "English, for deaf and hard of hearing",
+  "English · Deaf & hard of hearing",
+  "English · Signs & foreign, deaf & hard of hearing",
   "Albanian",
   "Arabic",
   "French",

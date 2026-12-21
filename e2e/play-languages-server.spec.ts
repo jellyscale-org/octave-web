@@ -126,12 +126,12 @@ test("a pick of the viewer's own wins over the hint, and the Play it starts send
   await openTracks(page);
 
   const asked = page.waitForRequest(isPlay);
-  await subtitleGroup(page).getByRole("menuitemradio", { name: "English, for deaf and hard of hearing", exact: true }).click();
+  await subtitleGroup(page).getByRole("menuitemradio", { name: "English · Deaf & hard of hearing", exact: true }).click();
   const body = (await asked).postDataJSON() as PlayBody;
   expect(body.subtitleTrackId).toBe("rooms-sdh");
   expect(body.preferredSubtitleLanguage).toBeUndefined();
   expect(bodies).toHaveLength(2);
-  await expect(subtitleGroup(page).getByRole("menuitemradio", { checked: true })).toHaveText(/for deaf and hard of hearing/);
+  await expect(subtitleGroup(page).getByRole("menuitemradio", { checked: true })).toHaveText(/Deaf & hard of hearing/);
 });
 
 test("a hint never lands on a picture or a text copy of one: no row is checked, and the menu says what is missing", async ({ page }) => {

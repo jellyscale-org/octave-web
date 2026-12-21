@@ -13,7 +13,7 @@ const watchRooms = `${fakeServerAddress}#/watch/film-rooms`;
 const french = "French 5.1, Opus";
 const english = "English 5.1, AAC, original";
 const plain = "English";
-const deaf = "English, for deaf and hard of hearing";
+const deaf = "English · Deaf & hard of hearing";
 
 interface PlayBody {
   audioTrackId?: string;

@@ -29,7 +29,7 @@ test("the Subtitles choices put Off first, then English tracks, then the rest in
     [
       ["off", "Off", true],
       ["english", "English", false],
-      ["deaf", "English, for deaf and hard of hearing", false],
+      ["deaf", "English · Deaf & hard of hearing", false],
       ["albanian", "Albanian", false],
       ["arabic", "Arabic", false],
       ["french", "French", false],

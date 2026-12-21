@@ -43,7 +43,7 @@ test("How it plays says why for each subtitle of pictures by its own label, and 
   };
   assert.deepEqual(pictureSubtitleLines(namedTracks(version, "subtitle", "en-US")), [
     "English subtitles are pictures, which browsers can’t show.",
-    "English (signs and foreign words only) subtitles are pictures, which browsers can’t show.",
+    "English · Signs & foreign subtitles are pictures, which browsers can’t show.",
     "French subtitles are pictures, which browsers can’t show. A text copy is in the list.",
   ]);
 });

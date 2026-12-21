@@ -90,14 +90,17 @@ export interface TrackPurposes {
   readonly commentary?: boolean;
 }
 
-// Every applicable mark adds to the language in the design's order: a forced subtitle's parenthesis stays right after
-// the language, a sound track's original and audio description come before its audience, and commentary comes last.
+// Every applicable mark adds to the language in the design's order: a forced subtitle's mark stays right after the
+// language, a sound track's original and audio description come before its audience, and commentary comes last. A
+// subtitle both forced and for the deaf has one joined mark.
 export function withPurposes(language: string, purposes: TrackPurposes): string {
   let label = language;
-  if (purposes.forced) label = words["tracks.forced"]({ language: label });
+  const forcedForDeaf = purposes.forced && purposes.forDeaf;
+  if (forcedForDeaf) label = words["tracks.forcedForDeaf"]({ language: label });
+  else if (purposes.forced) label = words["tracks.forced"]({ language: label });
   if (purposes.original) label = words["tracks.original"]({ name: label });
   if (purposes.audioDescription) label = words["tracks.audioDescription"]({ language: label });
-  if (purposes.forDeaf) label = words["tracks.forDeaf"]({ language: label });
+  if (purposes.forDeaf && !forcedForDeaf) label = words["tracks.forDeaf"]({ language: label });
   if (purposes.forHardOfHearing) label = words["tracks.forHardOfHearing"]({ language: label });
   if (purposes.commentary) label = words["tracks.commentary"]({ language: label });
   return label;

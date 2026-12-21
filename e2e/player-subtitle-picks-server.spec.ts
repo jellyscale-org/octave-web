@@ -13,9 +13,9 @@ test.use({ storageState: emptyBrowser });
 const rooms = "film-rooms";
 const watchRooms = `${fakeServerAddress}#/watch/${rooms}`;
 const titleRooms = `${fakeServerAddress}#/title/${rooms}`;
-const deaf = "English, for deaf and hard of hearing";
+const deaf = "English · Deaf & hard of hearing";
 const english = "English";
-const forced = "French (signs and foreign words only)";
+const forced = "French · Signs & foreign";
 const pictures = "Japanese";
 
 interface PlayBody {

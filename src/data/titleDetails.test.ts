@@ -53,7 +53,7 @@ test("the contract's film plays its one ready version, named by its picture, and
   assert.equal(lengthMinutes(ready[0]), 95);
   assert.deepEqual(notReadyVersions(film.versions).map(versionProblem), ["Couldn’t be read. It will be tried again."]);
   assert.deepEqual(namedTracks(ready[0], "audio").map((named) => named.name), ["\u2068English Atmos\u2069", "\u2068English Master Audio\u2069", "English stereo", "English 5.1"]);
-  assert.deepEqual(namedTracks(ready[0], "subtitle").map((named) => named.name), ["English, for deaf and hard of hearing"]);
+  assert.deepEqual(namedTracks(ready[0], "subtitle").map((named) => named.name), ["English · Deaf & hard of hearing"]);
 });
 
 test("versions alike are numbered in the server's order, and each kind not ready says why", () => {
@@ -81,7 +81,7 @@ test("tracks named alike take the file's own title, and are numbered only when s
     "English 5.1", "\u2068Director’s commentary\u2069", "English 5.1 (2)", "Undetermined language mono",
     "French stereo, audio description", "Spanish stereo, commentary",
   ]);
-  assert.deepEqual(trackNames([track({ kind: "subtitle", channels: null, forced: true })]), ["English (signs and foreign words only)"]);
+  assert.deepEqual(trackNames([track({ kind: "subtitle", channels: null, forced: true })]), ["English · Signs & foreign"]);
 });
 
 test("subtitle marks compose in order and one mark or none keeps its label", () => {
@@ -92,9 +92,9 @@ test("subtitle marks compose in order and one mark or none keeps its label", () 
     track({ kind: "subtitle", channels: null, forced: true, hearingImpaired: true }),
   ]), [
     "English",
-    "English (signs and foreign words only)",
-    "English, for deaf and hard of hearing",
-    "English (signs and foreign words only), for deaf and hard of hearing",
+    "English · Signs & foreign",
+    "English · Deaf & hard of hearing",
+    "English · Signs & foreign, deaf & hard of hearing",
   ]);
 });
 
@@ -183,7 +183,7 @@ test("an English interface puts English subtitles first by language code, never 
   const names = (interfaceCode: string) => namedTracks(withEarlier, "subtitle", interfaceCode).map((named) => [named.track.id, named.name]);
   assert.deepEqual(names("en-US"), [
     ["english", "English"],
-    ["deaf", "English, for deaf and hard of hearing"],
+    ["deaf", "English · Deaf & hard of hearing"],
     ["albanian", "Albanian"],
     ["arabic", "Arabic"],
     ["french", "French"],
@@ -192,7 +192,7 @@ test("an English interface puts English subtitles first by language code, never 
     ["albanian", "Albanian"],
     ["arabic", "Arabic"],
     ["english", "English"],
-    ["deaf", "English, for deaf and hard of hearing"],
+    ["deaf", "English · Deaf & hard of hearing"],
     ["french", "French"],
   ]);
   assert.deepEqual(names("jpn"), names("und"));
