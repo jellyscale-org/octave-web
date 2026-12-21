@@ -303,6 +303,20 @@ test("a subtitle pick the server doesn't play, for any reason, keeps the film pl
   await expect(page.locator(".player-tracks__note")).toHaveText("");
 });
 
+// A refusal set for the sound alone leaves a subtitle pick as it was.
+for (const refusal of ["audio-refused", "audio-too-slow", "audio-fails"]) {
+  test(`a subtitle pick plays while the server refuses audio picks as ${refusal}`, async ({ page }) => {
+    await cookie(page, "fake-pick", refusal);
+    await seedSignIn(page, page.request);
+    await page.goto(watchRooms);
+    await startPlaying(page);
+
+    expect((await choose(page, english)).subtitleTrackId).toBe("rooms-en-sub");
+    await expect(row(page, english)).toHaveAttribute("aria-checked", "true");
+    await expect(page.locator(".player-tracks__note")).toHaveText("");
+  });
+}
+
 test("a refusal's note goes once the viewer chooses Off", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(watchRooms);

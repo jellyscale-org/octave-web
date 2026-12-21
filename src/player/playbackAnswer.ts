@@ -16,6 +16,17 @@ export function unavailable(answer: CatalogResult<Playback>): boolean {
   return answer.kind === "refused" && answer.reason === "track-unavailable";
 }
 
+// Refusals that say the server can't make this pick now, however the film itself is. Any other refusal is about the
+// film or the app, and reaches the viewer as it does for any Play.
+const capacityReasons: ReadonlySet<string> = new Set(["machines-too-slow", "machines-busy", "cannot-convert-now", "too-busy", "failed"]);
+
+// Whether a pick the server didn't play leaves the film playing as it was: its track can't be sent now, or the server
+// is too busy, too slow, failing or silent.
+export function leavesFilmPlaying(answer: CatalogResult<Playback>): boolean {
+  if (answer.kind === "failed") return true;
+  return answer.kind === "refused" && (unavailable(answer) || capacityReasons.has(answer.reason));
+}
+
 // Whether Play refused because the account already holds its limit of live playbacks, this one included.
 export function atAccountLimit(answer: CatalogResult<Playback>): boolean {
   return answer.kind === "refused" && answer.reason === "account-stream-limit";
