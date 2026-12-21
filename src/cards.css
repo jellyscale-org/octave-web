@@ -1,4 +1,4 @@
-/* Cards, the place line and the drawn sample art, as the pages not yet moved to Shelves use them. Home's own are in home.css. */
+/* Cards and the place line, as the pages not yet moved to Shelves use them. Home's own are in home.css. */
 
 .place__time {
   color: var(--sys-color-text-secondary);
@@ -52,61 +52,3 @@
 .place__time {
   white-space: nowrap;
 }
-
-.art {
-  inline-size: 100%;
-  block-size: auto;
-}
-
-.art__ground {
-  fill: var(--art-ground);
-}
-
-.art--0 {
-  --art-ground: var(--ref-color-neutral-900);
-  --art-sun: var(--ref-color-warm-700);
-  --art-band: var(--ref-color-warm-500);
-  --art-bar: var(--ref-color-warm-100);
-  --art-line: var(--ref-color-warm-50);
-}
-
-.art--1 {
-  --art-ground: var(--ref-color-neutral-800);
-  --art-sun: var(--ref-color-amber-300);
-  --art-band: var(--ref-color-warm-700);
-  --art-bar: var(--ref-color-warm-50);
-  --art-line: var(--ref-color-warm-100);
-}
-
-.art--2 {
-  --art-ground: var(--ref-color-neutral-900);
-  --art-sun: var(--ref-color-green-300);
-  --art-band: var(--ref-color-type-card-tint);
-  --art-bar: var(--ref-color-warm-50);
-  --art-line: var(--ref-color-warm-100);
-}
-
-.art--3 {
-  --art-ground: var(--ref-color-neutral-850);
-  --art-sun: var(--ref-color-warm-50);
-  --art-band: var(--ref-color-warm-550);
-  --art-bar: var(--ref-color-warm-300);
-  --art-line: var(--ref-color-amber-300);
-}
-
-.art--4 {
-  --art-ground: var(--ref-color-neutral-900);
-  --art-sun: var(--ref-color-rose-tint);
-  --art-band: var(--ref-color-warm-800);
-  --art-bar: var(--ref-color-warm-50);
-  --art-line: var(--ref-color-warm-100);
-}
-
-.art--5 {
-  --art-ground: var(--ref-color-warm-800);
-  --art-sun: var(--ref-color-amber-300);
-  --art-band: var(--ref-color-neutral-900);
-  --art-bar: var(--ref-color-warm-100);
-  --art-line: var(--ref-color-warm-700);
-}
-

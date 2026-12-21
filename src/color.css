@@ -54,7 +54,3 @@ html[data-title-color] .home {
   --sys-color-surface-control: var(--title-control);
   --sys-color-surface-raised: var(--title-raised);
 }
-
-html[data-title-color] .play-group {
-  background: var(--title-raised);
-}
