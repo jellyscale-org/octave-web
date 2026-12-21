@@ -102,6 +102,9 @@ export function createSession(
   // The server couldn't send the sound in the profile's saved language: no later Play of this visit asks for it again,
   // though the viewer may choose it.
   let savedSoundRefused = false;
+  // The saved language's sound the playing Play carries, which a later Play of a pick carries too, so a pick of a
+  // subtitle never changes the sound.
+  let savedSoundId: string | undefined;
   let refusedSubtitlePick: string | undefined;
   // The picks a new Play is on its way with, while that Play is still the latest thing asked: a pick made meanwhile
   // asks one Play for both.
@@ -363,8 +366,9 @@ export function createSession(
       if (answer.kind === "ok") await endPlayback(answer.value.id);
       return;
     }
-    // The saved language's sound the server can't send now: the film plays with its own sound, and that sound's row says so.
-    if (audioTrackId !== pickedAudio && leavesFilmPlaying(answer)) {
+    // The saved language's sound the server won't send, for any reason but the account limit: the viewer never chose it,
+    // so the film plays with its own sound, and that sound's row says so.
+    if (audioTrackId !== pickedAudio && answer.kind !== "ok" && !atAccountLimit(answer)) {
       refusedPick = audioTrackId;
       savedSoundRefused = true;
       generation += 1;
@@ -394,6 +398,7 @@ export function createSession(
       void endPlayback(playback.id);
       return set(read);
     }
+    savedSoundId = audioTrackId === pickedAudio ? undefined : audioTrackId;
     const resuming = fromMs === undefined && target.resumeAt !== undefined;
     const start = resuming ? { at: target.resumeAt ?? 0, paused: true } : startOf(playback, paused);
     play(playback, sourceOf(playback, read.kind, read.link, start, origin, target.subtitles), device, hints);
@@ -482,11 +487,10 @@ export function createSession(
     const device = forServer(statement, takesPick.streamLists, takesPick.cannotPlayPicture);
     const audioTrackId = wanted.audio ?? pick;
     const subtitleTrackId = wanted.subtitles ?? subtitlePick;
-    const pickedAudio = takesPick.audio ? audioTrackId : undefined;
+    const askedAudio = takesPick.audio ? audioTrackId ?? savedSoundId : undefined;
     const askedSubtitles = takesPick.subtitles ? subtitleTrackId : undefined;
-    const languages = await languagesFor(takesPick, pickedAudio, askedSubtitles);
+    const languages = await languagesFor(takesPick, askedAudio, askedSubtitles);
     if (asked !== generation) return "overtaken";
-    const askedAudio = soundFor(takesPick, languages, pickedAudio);
     const hints = hintsAt(languages, takesPick, device, askedAudio, askedSubtitles);
     let answer = await ask(device, reports.position(), askedAudio, askedSubtitles, hints);
     if (overtaken()) {
