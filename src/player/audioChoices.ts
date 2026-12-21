@@ -4,7 +4,7 @@ import { words } from "../words.ts";
 import { withPurposes } from "./labels.ts";
 
 // The Audio column of a playback from the server: every audio track of the version playing, the one known to play
-// marked, and under each track that won't go out as it is, a note saying what the server does with it.
+// marked, and under each track that loses channels or Atmos, a note saying so.
 
 // The sound a playback sends, for the Audio column.
 export interface SessionAudio {
@@ -100,61 +100,36 @@ export function playingTrack(tracks: readonly TrackDelivery[]): string | undefin
   return sent.length === 1 ? sent[0]?.trackId : undefined;
 }
 
-// The channel layouts the note may name: mono, stereo, 5.1, 6.1 and 7.1.
-const namedLayouts = new Set([1, 2, 6, 7, 8]);
-
-// Only the channels drop: the note names those, never the format, which the device does play. None for a layout the
-// note has no word for.
-function channelsNote(filmChannels: number | null | undefined, channels: number | undefined): string | undefined {
+// The channels a sound plays in when they drop, named as the label names them; none when none are lost.
+function channelsLost(filmChannels: number | null | undefined, channels: number | undefined): string | undefined {
   if (filmChannels === null || filmChannels === undefined || channels === undefined || filmChannels <= channels) return undefined;
-  if (!namedLayouts.has(filmChannels) || !namedLayouts.has(channels)) return undefined;
-  return words["tracks.convertedChannelsOnly"]({ filmChannels: channelWords(filmChannels), channels: channelWords(channels) });
+  return channelWords(channels);
 }
 
-// "This device doesn't support Dolby TrueHD or Atmos, so the server converts it to 5.1.": Atmos joins the format
-// when it is lost, and the channels show only when they change.
-function formatNote(format: string, atmos: boolean, channels: string | undefined): string {
-  if (channels && atmos) return words["tracks.convertedToChannelsWithAtmos"]({ format, channels });
-  if (channels) return words["tracks.convertedToChannels"]({ format, channels });
-  if (atmos) return words["tracks.deviceDoesNotSupportWithAtmos"]({ format });
-  return words["tracks.deviceDoesNotSupport"]({ format });
+// The note tells only what the viewer loses: the channels, or when those stay, Atmos. Nothing else is worth saying.
+function lossNote(channels: string | undefined, atmosLost: boolean): string | undefined {
+  if (channels) return words["tracks.playsInChannels"]({ channels });
+  if (atmosLost) return words["tracks.playsWithoutAtmos"]();
+  return undefined;
 }
 
-// The note names what the device can't support and what the viewer will hear, never the result's format. The playing
-// track's profile names the format as its label does: DTS:X, not DTS.
+// A converted sound loses Atmos, and the channels where the server sends fewer; the format it is converted to is never
+// named.
 export function convertedNote(how: How, track: Track | undefined): string | undefined {
   if (how.sound.sent === "as-it-is") return undefined;
-  const atmos = track !== undefined && hasAtmos(track);
-  const sameFormat = how.sound.codec !== undefined && how.sound.codec === how.sound.filmCodec;
-  const fewerChannels = channelsNote(how.sound.filmChannels, how.sound.channels);
-  if (!atmos && sameFormat && fewerChannels) return fewerChannels;
-  const format = formatName(how.sound.filmCodec, track?.profile);
-  if (!format) return words["tracks.convertedUnknownFormat"]();
-  const channels = how.sound.channels;
-  const filmChannels = how.sound.filmChannels;
-  const sameChannels = channels !== undefined && filmChannels !== undefined && channels === filmChannels;
-  const resultChannels = channels !== undefined && filmChannels !== undefined && channels !== filmChannels
-    ? channelWords(channels)
-    : undefined;
-  if (atmos && sameChannels && sameFormat) return words["tracks.convertedOnlyAtmos"]();
-  return formatNote(format, atmos, resultChannels);
+  const atmosLost = track !== undefined && hasAtmos(track);
+  return lossNote(channelsLost(how.sound.filmChannels, how.sound.channels), atmosLost);
 }
 
-// A browser plays only a file's main sound: any other track, or one in a format the browser doesn't play, the server
-// converts once picked.
+// What the browser says it plays decides before a pick: a format it doesn't play loses Atmos, and one it plays with
+// fewer channels than the track has loses those, and Atmos with them. A track the server converts for any other reason
+// loses nothing the note can name.
 function noteFor(track: Track, audio: SessionAudio, playingId: string | undefined): string | undefined {
   if (track.id === audio.refusedId) return words["tracks.unavailable"]();
   if (track.id === playingId) return convertedNote(audio.how, track);
-  const format = trackFormat(track);
-  const atmos = hasAtmos(track);
   const capability = audio.plays.find((sound) => sound.codec === track.codec);
-  if (format && !capability) return formatNote(format, atmos, undefined);
-  // A format this browser plays, but with fewer channels than the track has; with Atmos, Atmos is lost too.
-  const fewerChannels = capability && channelsNote(track.channels, capability.maxChannels);
-  if (format && fewerChannels && atmos) return formatNote(format, atmos, channelWords(capability.maxChannels));
-  if (fewerChannels) return fewerChannels;
-  if (!track.default) return words["tracks.mainTrackOnly"]();
-  return undefined;
+  if (!capability) return lossNote(undefined, hasAtmos(track));
+  return lossNote(channelsLost(track.channels, capability.maxChannels), false);
 }
 
 // The names from the title page put the purpose before the format; the Audio column puts it after.

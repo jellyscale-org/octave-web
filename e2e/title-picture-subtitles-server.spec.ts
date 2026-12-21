@@ -14,7 +14,7 @@ const titleReels = `${fakeServerAddress}#/title/film-reels`;
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const notSupported = "Not supported";
 const english = "English";
-const forced = "French (signs and foreign words only)";
+const forced = "French · Signs & foreign";
 
 const subtitlesPill = (page: Page, value: string) => page.getByRole("button", { name: `${words["heading.subtitles"]()} ${value}`, exact: true });
 // The checked row's name ends in its mark.

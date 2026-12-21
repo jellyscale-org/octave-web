@@ -21,12 +21,12 @@ test("a mark stays after the language, including where a script tells tracks apa
   assert.deepEqual(trackLabels([
     { language: "eng", forced: true },
     { language: "eng", forDeaf: true },
-  ]), ["English (signs and foreign words only)", "English, for deaf and hard of hearing"]);
+  ]), ["English · Signs & foreign", "English · Deaf & hard of hearing"]);
   assert.deepEqual(trackLabels([{ language: "zho-Hant" }, { language: "zho-Hans" }]), [
     "Traditional Chinese", "Simplified Chinese",
   ]);
   assert.deepEqual(trackLabels([{ language: "zho-Hant", forced: true }, { language: "zho-Hans" }]), [
-    "Traditional Chinese (signs and foreign words only)", "Simplified Chinese",
+    "Traditional Chinese · Signs & foreign", "Simplified Chinese",
   ]);
 });
 
@@ -38,16 +38,16 @@ test("every applicable mark shows, while one mark or none keeps its label", () =
     { language: "eng", forced: true, forDeaf: true },
   ]), [
     "English",
-    "English (signs and foreign words only)",
-    "English, for deaf and hard of hearing",
-    "English (signs and foreign words only), for deaf and hard of hearing",
+    "English · Signs & foreign",
+    "English · Deaf & hard of hearing",
+    "English · Signs & foreign, deaf & hard of hearing",
   ]);
   assert.deepEqual(trackLabels([
     { language: "eng", audioDescription: true },
     { language: "eng", audioDescription: true, forDeaf: true },
   ]), [
     "English, audio description",
-    "English, audio description, for deaf and hard of hearing",
+    "English, audio description · Deaf & hard of hearing",
   ]);
 });
 
