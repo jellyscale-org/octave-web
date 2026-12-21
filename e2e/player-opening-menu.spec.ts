@@ -3,7 +3,7 @@ import { words } from "../src/words.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 
-// 12 Rooms has three sounds and several subtitles, so its menu is tall enough to reach the O at the middle of the picture.
+// 12 Rooms has several sounds and subtitles, and the window is short enough that its menu reaches the O at the middle of the picture.
 test.use({ storageState: emptyBrowser });
 const film = `${fakeServerAddress}#/watch/film-rooms`;
 
@@ -28,7 +28,7 @@ async function topWhereTheOverlaps(page: Page): Promise<"menu" | "other"> {
   return onTop ? "menu" : "other";
 }
 
-for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+for (const size of [{ width: 1440, height: 720 }, { width: 390, height: 844 }]) {
   test(`at ${size.width} px wide a Subtitles and audio menu opened while the O opens is drawn above it`, async ({ page }) => {
     await page.setViewportSize(size);
     // Stop the clock so the opening stays open while the menu comes up.
