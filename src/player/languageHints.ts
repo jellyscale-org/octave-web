@@ -71,6 +71,25 @@ function expectedAudio(facts: HintFacts, audioHint: string | undefined): string 
   return languages.every((language) => language === first) ? first : undefined;
 }
 
+// The track a saved audio language asks for on a browser, which can't choose a sound inside a file, so the server must
+// send it as an exact pick: an exact language before a shared base language, never a commentary or description, the
+// first declared on a tie, and none where the version already plays that language by default (it goes out as it is). The
+// first version that has the language decides.
+// shortcut: with several versions and none chosen, the pick holds the server to the version it names; send it for the
+// version the server prefers once Play says which that is before it plays.
+export function savedSound(language: string | null | undefined, versions: readonly (readonly Track[])[]): string | undefined {
+  if (!language) return undefined;
+  for (const tracks of versions) {
+    const sounds = plainSounds(tracks);
+    const exact = sounds.filter((track) => track.language?.toLowerCase() === language.toLowerCase());
+    const matches = exact.length > 0 ? exact : sounds.filter((track) => sameLanguage(track.language, language));
+    if (matches.length === 0) continue;
+    const plays = sounds.find((track) => track.default) ?? sounds[0];
+    return plays !== undefined && matches.includes(plays) ? undefined : matches[0]?.id;
+  }
+  return undefined;
+}
+
 function audioHint(facts: HintFacts): string | undefined {
   if (!facts.fields.audio || facts.audioPick !== undefined) return undefined;
   return facts.languages?.audio ?? undefined;

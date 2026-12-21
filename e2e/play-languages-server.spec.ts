@@ -79,18 +79,21 @@ async function checkedRows(list: ReturnType<typeof subtitleGroup>) {
   return list.getByRole("menuitemradio", { checked: true }).allInnerTexts();
 }
 
-test("Play carries the saved languages as hints, and the subtitle the server names for them is the one that plays", async ({ page }) => {
+test("Play carries the saved subtitle language as a hint and the saved audio language as the exact sound, and what the server names is what plays", async ({ page }) => {
   const bodies = playBodies(page);
   await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "fra", subtitleMode: "always", preferredSubtitleLanguage: "eng" });
   await page.goto(watchRooms);
   await startPlaying(page);
 
   expect(bodies).toHaveLength(1);
-  expect(bodies[0]?.preferredAudioLanguage).toBe("fra");
+  expect(bodies[0]?.audioTrackId).toBe("rooms-fr");
+  expect(bodies[0]?.preferredAudioLanguage).toBeUndefined();
   expect(bodies[0]?.preferredSubtitleLanguage).toBe("eng");
   expect(bodies[0]?.subtitleTrackId).toBeUndefined();
   await openTracks(page);
   expect(await checkedRows(subtitleGroup(page))).toEqual(["English"]);
+  await expect(audioGroup(page).getByRole("menuitemradio", { name: "French 5.1, Opus", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect(audioGroup(page).getByRole("menuitemradio", { name: "English 5.1, AAC, original", exact: true })).toHaveAttribute("aria-checked", "false");
   // A viewer whose languages were met sees no line.
   await expect(subtitleGroup(page).getByText(/subtitles (here|this)/)).toHaveCount(0);
 });
@@ -102,10 +105,48 @@ test("a film the profile's audio already speaks gets no subtitle hint for when-n
   await startPlaying(page);
 
   expect(bodies).toHaveLength(1);
+  expect(bodies[0]?.audioTrackId).toBeUndefined();
   expect(bodies[0]?.preferredAudioLanguage).toBeUndefined();
   expect(bodies[0]?.preferredSubtitleLanguage).toBeUndefined();
   await openTracks(page);
   expect(await checkedRows(subtitleGroup(page))).toEqual([words["tracks.off"]()]);
+  expect(await checkedRows(audioGroup(page))).toEqual(["English 5.1, AAC, original"]);
+});
+
+test("a saved audio language the film doesn't have sends no sound, the film plays its own, and the menu says the film has none", async ({ page }) => {
+  const bodies = playBodies(page);
+  await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "jpn", subtitleMode: "off", preferredSubtitleLanguage: null });
+  await page.goto(watchRooms);
+  await startPlaying(page);
+  await openTracks(page);
+  expect(bodies[0]?.audioTrackId).toBeUndefined();
+  await expect(audioGroup(page).getByText(/^No Japanese /)).toHaveText("No Japanese audio for this film.");
+  expect(await checkedRows(audioGroup(page))).toEqual(["English 5.1, AAC, original"]);
+});
+
+test("a saved audio language the film already plays by default is no pick, so the film goes out as it is", async ({ page }) => {
+  const bodies = playBodies(page);
+  await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "eng", subtitleMode: "off", preferredSubtitleLanguage: null });
+  await page.goto(watchRooms);
+  await startPlaying(page);
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]?.audioTrackId).toBeUndefined();
+});
+
+test("a saved audio language the server can't send now leaves the film playing in its own sound, and the French row says so", async ({ page }) => {
+  const bodies = playBodies(page);
+  await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "fra", subtitleMode: "off", preferredSubtitleLanguage: null }, { "fake-pick": "audio-too-slow" });
+  await page.goto(watchRooms);
+  await startPlaying(page);
+
+  expect(bodies.map((body) => body.audioTrackId)).toEqual(["rooms-fr", undefined]);
+  await openTracks(page);
+  const french = audioGroup(page).getByRole("menuitemradio", { name: "French 5.1, Opus", exact: true });
+  await expect(french).toHaveAccessibleDescription(words["tracks.unavailable"]());
+  expect(await checkedRows(audioGroup(page))).toEqual(["English 5.1, AAC, original"]);
+  // The film has French, so the heading says nothing; the row says all there is to say.
+  await expect(audioGroup(page).getByText(/^No French /)).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("a server that lists no language hints is sent none", async ({ page }) => {
