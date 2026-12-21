@@ -6,7 +6,7 @@ import { forServer } from "./deviceStatement.ts";
 import { failedEntry, forgetTracks, isNamed } from "./failedEntry.ts";
 import type { PlayerSource, PlayerStart } from "./engine.ts";
 import { audioOfVersions, hintsFor, type Hints } from "./languageHints.ts";
-import { atAccountLimit, interrupts, playable, readAnswer, sourceOf, startOf, unavailable, type Refused } from "./playbackAnswer.ts";
+import { atAccountLimit, interrupts, leavesFilmPlaying, playable, readAnswer, sourceOf, startOf, unavailable, type Refused } from "./playbackAnswer.ts";
 import { createReporting } from "./playbackReports.ts";
 import { takesNone } from "./takesNone.ts";
 import type { PlaybackServer, PlaybackTarget, Session, SessionState, SessionSubtitles, SessionVideo, SubtitleOutcome } from "./playbackSessionTypes.ts";
@@ -491,7 +491,7 @@ export function createSession(
     }
     // A refusal or failure of two picks doesn't say which one it was for: ask each alone, the earlier first, as any
     // single pick is asked, so a pick the server won't send never holds back the other.
-    if (bothWanted(wanted) && (unavailable(answer) || (!endedCurrent && answer.kind !== "ok"))) return askApart(playback, kind, wanted);
+    if (bothWanted(wanted) && (unavailable(answer) || (!endedCurrent && leavesFilmPlaying(answer)))) return askApart(playback, kind, wanted);
     if (kind === "subtitles" && !bothWanted(wanted) && !playable(answer, origin)) {
       if (answer.kind === "ok") void endPlayback(answer.value.id);
       // The playback it replaces is already ended, so there is no film to play on as it was: say why it ended,
@@ -509,17 +509,16 @@ export function createSession(
       }
       return subtitleNotPlayed(trackId);
     }
-    // A pick the server refuses, for whatever reason, or never answers, keeps the film playing and says so on its row,
-    // unless the playback it replaces already ended above and no other pick is left to play it.
-    if (answer.kind !== "ok" && (!endedCurrent || (apart && unavailable(answer)))) {
+    // A pick the server can't play now, or never answers, keeps the film playing and says so on its row, unless the
+    // playback it replaces already ended above and no other pick is left to play it.
+    if (leavesFilmPlaying(answer) && (!endedCurrent || (apart && unavailable(answer)))) {
       // A subtitle still wanted goes on in its own Play, so its row stays checked.
       pending = pending && { ...pending, audio: undefined };
       refusedPick = trackId;
       showPlaying();
       return "overtaken";
     }
-    // With the playback it replaces already ended, a failed Play ends the film as any failed Play does, keeping the pick
-    // for Try again.
+    // Any other failed Play ends the film as it does for any Play, keeping the pick for Try again.
     if (answer.kind !== "ok") {
       keepPicks(audioTrackId, subtitleTrackId);
       return endFor(playback, answer.kind === "refused" ? answer : { status: "failed" });

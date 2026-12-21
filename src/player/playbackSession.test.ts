@@ -1646,6 +1646,34 @@ test("an audio pick the server refuses for any reason, or never answers, keeps t
   }
 }));
 
+// A refusal that isn't about the pick says something about the film or the app, so it reaches the viewer as it does for
+// any Play; only a pick the server can't send now leaves the film as it was.
+const refusalsAboutTheFilm: readonly Extract<CatalogResult<Playback>, { kind: "refused" }>[] = [
+  { kind: "refused", reason: "title-not-found", action: "reload" },
+  { kind: "refused", reason: "film-gone", action: "reload" },
+  { kind: "refused", reason: "version-not-found", action: "reload" },
+  { kind: "refused", reason: "wrong-origin", action: "ask-operator" },
+  { kind: "refused", reason: "invalid-request", action: "update-app" },
+  { kind: "refused", reason: "not-signed-in", action: "sign-in" },
+];
+
+test("an audio pick refused for a reason about the film or the app ends the film with that reason", withTimers(async () => {
+  for (const refusal of refusalsAboutTheFilm) {
+    const { server } = fakeServer();
+    const picking: PlaybackServer = { ...server, start: async (request) => (request.audioTrackId !== undefined ? refusal : server.start(request)) };
+    const states: SessionState[] = [];
+    const session = createSession({ titleId: "film" }, picking, (state) => states.push(state), [], origin);
+    session.attach(new FakeVideo());
+    session.open();
+    await settle();
+    session.chooseAudio("french");
+    await settle();
+
+    assert.deepEqual(states.at(-1), { status: "refused", reason: refusal.reason, action: refusal.action }, refusal.reason);
+    session.close();
+  }
+}));
+
 // At the account limit the live playback being replaced is the one holding the place, so its replacement is
 // refused until it ends; the pick then plays, from playing and paused alike.
 test("at the account playback limit an audio pick ends the playback it replaces and plays the chosen track, playing and paused", withTimers(async () => {
@@ -3100,6 +3128,23 @@ test("a Play carrying both picks that fails for any reason but an unavailable tr
       assert.equal(playingSubtitles(states)?.refusedId, undefined);
       session.close();
     }
+  }
+}));
+
+test("a Play carrying both picks refused for a reason about the film or the app ends the film with that reason", withTimers(async () => {
+  for (const refusal of refusalsAboutTheFilm) {
+    const fake = fakeServer({ startRefusal: (count) => (count === 2 ? refusal : undefined) });
+    const { gated, asked, release } = holdingPlay(fake.server, 2);
+    const { session, states } = startSession(gated);
+    await settle();
+    const { subtitles } = await pickAudioThenSubtitles(session, asked);
+    release();
+    await subtitles;
+    await settle();
+
+    assert.deepEqual(states.at(-1), { status: "refused", reason: refusal.reason, action: refusal.action }, refusal.reason);
+    assert.equal(fake.started.length, 3, refusal.reason);
+    session.close();
   }
 }));
 

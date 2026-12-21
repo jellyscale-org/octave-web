@@ -1110,6 +1110,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     : (list(version.tracks) as Shaped[]).find((track) => track.kind === "audio" && track.id === body.audioTrackId);
   if (body.audioTrackId !== undefined && !picked) return refuse(response, "track-not-found");
   const pickRefusal = cookies(request).get("fake-pick");
+  const audioOnly = pickRefusal === "audio-refused" || pickRefusal === "audio-too-slow" || pickRefusal === "audio-fails";
   if (picked && (pickRefusal === "refused" || pickRefusal === "audio-refused")) return refuse(response, "track-unavailable");
   if (picked && pickRefusal === "audio-too-slow") return refuse(response, "machines-too-slow");
   if (picked && pickRefusal === "audio-fails") return refuse(response, "failed");
@@ -1120,7 +1121,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     : (list(version.tracks) as Shaped[]).find((track) => track.kind === "subtitle" && track.id === body.subtitleTrackId);
   const pickedSubtitle = body.subtitleTrackId === undefined ? hintedSubtitle(version, body.preferredSubtitleLanguage) : explicitSubtitle;
   if (body.subtitleTrackId !== undefined && !pickedSubtitle) return refuse(response, "track-not-found");
-  if (explicitSubtitle && pickRefusal && pickRefusal !== "audio-refused") return refuse(response, pickRefusal === "refused" ? "track-unavailable" : pickRefusal);
+  if (explicitSubtitle && pickRefusal && !audioOnly) return refuse(response, pickRefusal === "refused" ? "track-unavailable" : pickRefusal);
   const file = picked && !picked.default ? "converted" : filmFile(request);
   if (!plays(file, body.device)) return refuse(response, picked ? "track-unavailable" : "device-cannot-play");
   const fileStartMs = file === "late" ? lateStartMs : 0;
