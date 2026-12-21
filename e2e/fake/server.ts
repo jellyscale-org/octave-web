@@ -930,7 +930,7 @@ function getTitle(request: IncomingMessage, response: ServerResponse, id: string
 // `fake-film=late` sends a film whose own clock starts at 2 s, `fake-film=converted` is a film whose sound no browser
 // plays, sent converted as an HLS stream to a device that lists hls and refused to any other (`fake-film=converted-broken`:
 // the same, its playlist naming a picture no browser here decodes, and sent again whatever cannotPlay says), `fake-delivery` answers
-// with that delivery, `fake-pick=refused` refuses any audio or subtitle pick as track-unavailable, `fake-pick=audio-refused` refuses only an audio pick, and any other value refuses a subtitle pick with that reason, `fake-length=0` says a length of 0, `fake-report-every` and `fake-silence` set the answer's times, and
+// with that delivery, `fake-pick=refused` refuses any audio or subtitle pick as track-unavailable, `fake-pick=audio-refused` refuses only an audio pick, `fake-pick=audio-too-slow` and `fake-pick=audio-fails` refuse only an audio pick as too slow to convert or as a failure, and any other value refuses a subtitle pick with that reason, `fake-length=0` says a length of 0, `fake-report-every` and `fake-silence` set the answer's times, and
 // `fake-stalled-segment` names a converted segment whose first half comes and then nothing more. `fake-how` changes only
 // what a converted answer says it did, for How it plays (see convertedHow).
 type FilmFile = "film" | "broken" | "late" | "converted" | "converted-broken";
@@ -1111,6 +1111,8 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   if (body.audioTrackId !== undefined && !picked) return refuse(response, "track-not-found");
   const pickRefusal = cookies(request).get("fake-pick");
   if (picked && (pickRefusal === "refused" || pickRefusal === "audio-refused")) return refuse(response, "track-unavailable");
+  if (picked && pickRefusal === "audio-too-slow") return refuse(response, "machines-too-slow");
+  if (picked && pickRefusal === "audio-fails") return refuse(response, "failed");
   // With no pick the server converts the file's own main sound; a pick converts that track instead.
   const source = picked ?? (list(version.tracks) as Shaped[]).find((track) => track.kind === "audio" && track.default);
   const explicitSubtitle = body.subtitleTrackId === undefined
