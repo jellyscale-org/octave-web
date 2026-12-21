@@ -1320,15 +1320,14 @@ for (const { name, child } of hostile) {
 }
 
 test("a subtitle that redirects is not followed, and the film plays without it", async ({ page }) => {
-  await page.route("**/films/file/en.vtt", (route) => route.fulfill({ status: 302, headers: { Location: "fr.vtt" } }));
-  await page.route("**/films/file/fr.vtt", (route) =>
-    route.fulfill({ contentType: "text/vtt", body: "WEBVTT\n\n00:00:00.000 --> 00:00:30.000\nFollowed\n" }),
-  );
+  const requested = requestedPaths(page);
+  await page.route("**/films/file/en.vtt", (route) => route.fulfill({ status: 302, headers: { Location: "redirected.vtt" } }));
   await page.goto(film);
   await startPlaying(page);
 
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.locator('video track[srclang="en"]')).toHaveCount(0);
+  expect(requested.some((address) => address.endsWith("/films/file/redirected.vtt"))).toBe(false);
 });
 
 test("a stream does not play where only the browser's own HLS could play it", async ({ page }) => {
@@ -1459,15 +1458,32 @@ test("the player has no serious or critical accessibility finding", async ({ pag
 
 test("a subtitle request that never answers is canceled at 10 s while the film plays on", async ({ page }) => {
   const aborted: string[] = [];
+  const requested = requestedPaths(page);
   page.on("requestfailed", (request) => aborted.push(request.url()));
+  const subtitleAborted = () => aborted.some((address) => address.endsWith("/films/file/en.vtt"));
+  const subtitleRequested = () => requested.some((address) => address.endsWith("/films/file/en.vtt"));
+  // Stop the clock before the player asks, so no time between browser calls can spend the timeout.
+  await page.clock.install({ time: new Date("2026-12-01T12:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-12-01T12:01:00Z"));
   await page.route("**/films/file/en.vtt", () => undefined);
   await page.goto(film);
-  await startPlaying(page);
-  expect(aborted.some((address) => address.endsWith("/films/file/en.vtt"))).toBe(false);
+  // The paused page needs clock ticks to draw; advance a little at a time until it asks.
+  await expect.poll(async () => {
+    await page.clock.runFor(100);
+    return subtitleRequested();
+  }, { timeout: 10_000 }).toBe(true);
 
-  await expect.poll(() => aborted.some((address) => address.endsWith("/films/file/en.vtt")), { timeout: 15_000 }).toBe(true);
+  await page.clock.runFor(9_000);
+  expect(subtitleAborted()).toBe(false);
+
+  // Only the subtitle timeout can end the request here, and it ends only the request.
+  await page.clock.runFor(1_500);
+  await expect.poll(subtitleAborted).toBe(true);
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect.poll(() => currentTime(page)).toBeGreaterThan(0);
+
+  await page.clock.resume();
+  await startPlaying(page);
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("leaving the player cancels a pending subtitle request", async ({ page }) => {
