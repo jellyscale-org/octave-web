@@ -248,6 +248,36 @@ async function languageRoutes(request: IncomingMessage, response: ServerResponse
   return true;
 }
 
+// What each profile of each session keeps as its audio and subtitle choice for a title; a title with none reads null.
+const keptPicks = new Map<string, { audioTrackId: string | null; subtitleTrackId: string | null }>();
+
+// The kept choices of the signed-in profile for one title: read them, or keep the fields a write names.
+async function trackPickRoutes(request: IncomingMessage, response: ServerResponse, address: URL): Promise<boolean> {
+  const titleId = /^\/api\/v1\/titles\/([^/]+)\/track-picks$/.exec(address.pathname)?.[1];
+  if (titleId === undefined) return false;
+  const session = signedIn(request);
+  if (!session) {
+    refuse(response, "not-signed-in");
+    return true;
+  }
+  const key = `${profileOf(request, session)}|${decodeURIComponent(titleId)}`;
+  const kept = keptPicks.get(key) ?? { audioTrackId: null, subtitleTrackId: null };
+  if (request.method === "GET") {
+    json(response, 200, kept);
+    return true;
+  }
+  if (request.method !== "PUT") return false;
+  const body = await readBody(request) as Record<string, unknown> | null;
+  const text = (value: unknown, before: string | null) => {
+    if (typeof value === "string" || value === null) return value;
+    return before;
+  };
+  const next = { audioTrackId: text(body?.audioTrackId, kept.audioTrackId), subtitleTrackId: text(body?.subtitleTrackId, kept.subtitleTrackId) };
+  keptPicks.set(key, next);
+  json(response, 200, next);
+  return true;
+}
+
 const types: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",
@@ -1644,6 +1674,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   if (await tvRoutes(request, response, address)) return;
   if (await profileRoutes(request, response, address)) return;
   if (await languageRoutes(request, response, address)) return;
+  if (await trackPickRoutes(request, response, address)) return;
   if (request.method === "GET" && address.pathname === "/api/v1/devices") return listDevicesHandler(request, response);
   const devicePath = /^\/api\/v1\/devices\/([^/]+)$/.exec(address.pathname);
   if (request.method === "DELETE" && devicePath?.[1]) return signOutDeviceHandler(request, response, decodeURIComponent(devicePath[1]));

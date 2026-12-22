@@ -74,10 +74,27 @@ test("a saved language picks the track the film doesn't already play by default:
   assert.equal(savedSound("eng", [[track("a", "audio", "eng"), track("b", "audio", "fra")]]), undefined);
 });
 
-test("with several versions the first that has the language decides, and one that already plays it by default asks for no pick", () => {
+test("with several versions the first that has the language decides, unless one plays it by default", () => {
   const dubbed = [track("en", "audio", "eng", { default: true }), track("fr", "audio", "fra")];
   const inFrench = [track("fr-only", "audio", "fra", { default: true })];
   const noFrench = [track("en-only", "audio", "eng", { default: true })];
-  assert.equal(savedSound("fra", [noFrench, dubbed, inFrench]), "fr");
+  assert.equal(savedSound("fra", [noFrench, dubbed]), "fr");
+  assert.equal(savedSound("fra", [noFrench, dubbed, inFrench]), undefined);
   assert.equal(savedSound("fra", [inFrench, dubbed]), undefined);
+});
+
+test("a film that plays a commentary by default is not playing the saved language, whatever its first plain track is", () => {
+  const commentaryFirst = [track("commentary", "audio", "eng", { default: true, commentary: true }), track("en", "audio", "eng"), track("fr", "audio", "fra")];
+  assert.equal(savedSound("eng", [commentaryFirst]), "en");
+  assert.equal(savedSound("fra", [commentaryFirst]), "fr");
+  const describedFirst = [track("described", "audio", "eng", { default: true, audioDescription: true }), track("en", "audio", "eng")];
+  assert.equal(savedSound("eng", [describedFirst]), "en");
+});
+
+test("with several versions, one that already plays the language by default asks for no pick, so no converting version is pinned", () => {
+  const dubbed = [track("en", "audio", "eng", { default: true }), track("fr", "audio", "fra")];
+  const inFrench = [track("fr-only", "audio", "fra", { default: true })];
+  assert.equal(savedSound("fra", [dubbed, inFrench]), undefined);
+  assert.equal(savedSound("fra", [inFrench, dubbed]), undefined);
+  assert.equal(savedSound("fra", [dubbed]), "fr");
 });

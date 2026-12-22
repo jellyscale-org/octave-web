@@ -24,6 +24,8 @@ export interface PlaybackServer {
   picks(signal: AbortSignal): Promise<PlayPicks>;
   // The profile's languages, for the hints Play takes; none when they can't be read.
   languages(signal: AbortSignal): Promise<Languages | undefined>;
+  // The audio track the profile keeps for this title, which comes before its languages; none when nothing is kept.
+  keptSound(titleId: string, signal: AbortSignal): Promise<string | undefined>;
   // A subtitle's WebVTT at a link inside the media link, asked without any credential; none if it doesn't load.
   subtitleText(mediaLink: string, link: string, signal: AbortSignal): Promise<string | undefined>;
 }

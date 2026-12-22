@@ -71,23 +71,30 @@ function expectedAudio(facts: HintFacts, audioHint: string | undefined): string 
   return languages.every((language) => language === first) ? first : undefined;
 }
 
+// The tracks of one version that are the saved language: an exact language before a shared base language, never a
+// commentary or description.
+function soundsIn(tracks: readonly Track[], language: string): Track[] {
+  const sounds = plainSounds(tracks);
+  const exact = sounds.filter((track) => track.language?.toLowerCase() === language.toLowerCase());
+  return exact.length > 0 ? exact : sounds.filter((track) => sameLanguage(track.language, language));
+}
+
+// The track a version plays by default: the one marked, else the first, whatever kind of sound it is.
+function defaultSound(tracks: readonly Track[]): Track | undefined {
+  return tracks.find((track) => track.default) ?? tracks[0];
+}
+
 // The track a saved audio language asks for on a browser, which can't choose a sound inside a file, so the server must
-// send it as an exact pick: an exact language before a shared base language, never a commentary or description, the
-// first declared on a tie, and none where the version already plays that language by default (it goes out as it is). The
-// first version that has the language decides.
+// send it as an exact pick: the first declared on a tie, and none where a version already plays that language by
+// default (it goes out as it is, with no pick to hold the server to a version that converts). Otherwise the first version
+// that has the language decides.
 // shortcut: with several versions and none chosen, the pick holds the server to the version it names; send it for the
 // version the server prefers once Play says which that is before it plays.
 export function savedSound(language: string | null | undefined, versions: readonly (readonly Track[])[]): string | undefined {
   if (!language) return undefined;
-  for (const tracks of versions) {
-    const sounds = plainSounds(tracks);
-    const exact = sounds.filter((track) => track.language?.toLowerCase() === language.toLowerCase());
-    const matches = exact.length > 0 ? exact : sounds.filter((track) => sameLanguage(track.language, language));
-    if (matches.length === 0) continue;
-    const plays = sounds.find((track) => track.default) ?? sounds[0];
-    return plays !== undefined && matches.includes(plays) ? undefined : matches[0]?.id;
-  }
-  return undefined;
+  const holding = versions.map((tracks) => ({ tracks, matches: soundsIn(tracks, language) })).filter(({ matches }) => matches.length > 0);
+  const plays = holding.some(({ tracks, matches }) => matches.some((track) => track === defaultSound(tracks)));
+  return plays ? undefined : holding[0]?.matches[0]?.id;
 }
 
 function audioHint(facts: HintFacts): string | undefined {

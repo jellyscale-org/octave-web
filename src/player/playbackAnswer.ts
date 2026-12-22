@@ -27,6 +27,14 @@ export function leavesFilmPlaying(answer: CatalogResult<Playback>): boolean {
   return answer.kind === "refused" && (unavailable(answer) || capacityReasons.has(answer.reason));
 }
 
+// Whether Play refused the exact sound it was asked for, or the conversion that sound forces: asked without it, the film
+// may play as it is. A server too busy, failing or silent, and any refusal about the film, are not here: asking again
+// would only add load or meet the same answer.
+export function soundNotSent(answer: CatalogResult<Playback>): boolean {
+  if (answer.kind !== "refused") return false;
+  return unavailable(answer) || answer.reason === "machines-too-slow" || answer.reason === "cannot-convert-now";
+}
+
 // Whether Play refused because the account already holds its limit of live playbacks, this one included.
 export function atAccountLimit(answer: CatalogResult<Playback>): boolean {
   return answer.kind === "refused" && answer.reason === "account-stream-limit";

@@ -54,6 +54,7 @@ async function signedInWith(page: Page, languages: Languages, cookies: Record<st
     data: languages,
   });
   expect(saved.ok()).toBe(true);
+  return seed.key;
 }
 
 const group = (page: Page, name: string) => page.getByRole("group", { name, exact: true });
@@ -140,6 +141,20 @@ test("a sound picked on the title page, even the film's own, wins over the saved
   await page.getByRole("button", { name: "Audio English 5.1", exact: true }).click();
   await page.getByRole("menuitemradio", { name: /^English 5\.1/ }).click();
   await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
+  await startPlaying(page);
+
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]?.audioTrackId).toBe("rooms-en");
+  await openTracks(page);
+  expect(await checkedRows(audioGroup(page))).toEqual(["English 5.1, AAC, original"]);
+});
+
+test("the sound the profile keeps for the title comes before its saved language", async ({ page }) => {
+  const bodies = playBodies(page);
+  const key = await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "fra", subtitleMode: "off", preferredSubtitleLanguage: null });
+  const kept = await page.request.put(`${fakeServerAddress}api/v1/titles/film-rooms/track-picks`, { headers: { "jellyscale-page-key": key }, data: { audioTrackId: "rooms-en" } });
+  expect(kept.ok()).toBe(true);
+  await page.goto(watchRooms);
   await startPlaying(page);
 
   expect(bodies).toHaveLength(1);

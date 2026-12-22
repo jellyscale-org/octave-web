@@ -59,6 +59,8 @@ export interface PlayPicks {
   readonly audioHint: boolean;
   readonly subtitleHint: boolean;
   readonly keepsLanguages: boolean;
+  // Whether this server keeps each profile's audio and subtitle choice for a title.
+  readonly keepsTrackPicks: boolean;
 }
 
 // What identity says Play takes. A server that doesn't answer, or answers what this release can't read, is an error,
@@ -76,6 +78,7 @@ export async function playTakesPicks(signal: AbortSignal): Promise<PlayPicks> {
     audioHint: fields.includes("preferredAudioLanguage"),
     subtitleHint: fields.includes("preferredSubtitleLanguage"),
     keepsLanguages: served?.operations.includes("getLanguagePreferences") === true,
+    keepsTrackPicks: served?.operations.includes("getTrackPicks") === true,
   };
 }
 
