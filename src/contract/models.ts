@@ -61,12 +61,18 @@ export interface DeviceStatementHl {
   video?: readonly VideoCapability[];
 }
 
+export interface DeviceStatementSubtitle {
+  externalBitmap?: readonly string[];
+  externalText?: readonly string[];
+}
+
 export interface DeviceStatement {
   audio?: readonly AudioCapability[];
   cannotPlay?: readonly CannotPlay[];
   delivery?: readonly string[];
   file?: DeviceStatementFile;
   hls?: DeviceStatementHl;
+  subtitles?: DeviceStatementSubtitle;
   video?: readonly VideoCapability[];
 }
 
@@ -148,6 +154,7 @@ export interface HowPicture {
   filmWidth?: number;
   hdr: string;
   height: number;
+  rangePreservation?: string;
   sent: string;
   shown: string;
   width: number;
@@ -307,6 +314,7 @@ export interface RenditionPicture {
   filmWidth?: number;
   hdr: string;
   height: number;
+  rangePreservation?: string;
   sent: string;
   shown: string;
   width: number;
