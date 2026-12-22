@@ -548,6 +548,7 @@ function howPicture(value: unknown): HowPicture {
   const filmCodec = field(entry, "filmCodec");
   const filmHeight = field(entry, "filmHeight");
   const filmWidth = field(entry, "filmWidth");
+  const rangePreservation = field(entry, "rangePreservation");
   return {
     sent: text(field(entry, "sent"), "picture.sent"),
     codec: text(field(entry, "codec"), "picture.codec"),
@@ -558,6 +559,7 @@ function howPicture(value: unknown): HowPicture {
     ...(absent(filmCodec) ? {} : { filmCodec: text(filmCodec, "picture.filmCodec") }),
     ...(absent(filmHeight) ? {} : { filmHeight: wholeNumber(filmHeight, "picture.filmHeight") }),
     ...(absent(filmWidth) ? {} : { filmWidth: wholeNumber(filmWidth, "picture.filmWidth") }),
+    ...(absent(rangePreservation) ? {} : { rangePreservation: text(rangePreservation, "picture.rangePreservation") }),
   };
 }
 
