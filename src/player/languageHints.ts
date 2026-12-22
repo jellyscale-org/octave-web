@@ -85,16 +85,23 @@ function defaultSound(tracks: readonly Track[]): Track | undefined {
 }
 
 // The track a saved audio language asks for on a browser, which can't choose a sound inside a file, so the server must
-// send it as an exact pick: the first declared on a tie, and none where a version already plays that language by
-// default (it goes out as it is, with no pick to hold the server to a version that converts). Otherwise the first version
-// that has the language decides.
-// shortcut: with several versions and none chosen, the pick holds the server to the version it names; send it for the
-// version the server prefers once Play says which that is before it plays.
+// send it as an exact pick: the first declared on a tie. The version the server is expected to play, the first, decides:
+// none where it already plays that language by default (the film goes out as it is), else its track for it. A first
+// version without the language leaves it to the first version that plays it by default, else the first that has it.
+// shortcut: Play doesn't say which version it would choose before it chooses, so the first listed stands for it; with
+// the server choosing another, the pick can hold the film to a version that converts, or miss the language.
 export function savedSound(language: string | null | undefined, versions: readonly (readonly Track[])[]): string | undefined {
   if (!language) return undefined;
   const holding = versions.map((tracks) => ({ tracks, matches: soundsIn(tracks, language) })).filter(({ matches }) => matches.length > 0);
-  const plays = holding.some(({ tracks, matches }) => matches.some((track) => track === defaultSound(tracks)));
-  return plays ? undefined : holding[0]?.matches[0]?.id;
+  const expected = holding.find(({ tracks }) => tracks === versions[0]);
+  if (expected) return playsByDefault(expected) ? undefined : expected.matches[0]?.id;
+  const direct = holding.find(playsByDefault);
+  if (direct) return defaultSound(direct.tracks)?.id;
+  return holding[0]?.matches[0]?.id;
+}
+
+function playsByDefault({ tracks, matches }: { tracks: readonly Track[]; matches: readonly Track[] }): boolean {
+  return matches.some((track) => track === defaultSound(tracks));
 }
 
 function audioHint(facts: HintFacts): string | undefined {
