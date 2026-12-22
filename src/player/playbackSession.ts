@@ -389,7 +389,10 @@ export function createSession(
     }
     // The profile's sound the server won't send: the viewer didn't choose it just now, so the film plays with its own
     // sound, and that sound's row says so. Any other refusal or failure is the film's, and stands.
-    if (audioTrackId !== pickedAudio && soundNotSent(answer)) {
+    // A refused track beside a subtitle pick doesn't say which was refused: it is the viewer's subtitle pick that is read
+    // as refused below, and the sound is asked again with it gone, so a subtitle refusal never marks the sound's row.
+    const beside = unavailable(answer) && subtitleTrackId !== undefined;
+    if (audioTrackId !== pickedAudio && soundNotSent(answer) && !beside) {
       refusedPick = audioTrackId;
       refusedProfileSound = audioTrackId;
       generation += 1;
@@ -399,7 +402,8 @@ export function createSession(
     // A pick the server refuses as unavailable on a restart: the film plays again with the server's own choice, and the
     // picked row says so. Any other failure keeps the pick, for Try again.
     if (unavailable(answer) && (audioTrackId !== undefined || subtitleTrackId !== undefined)) {
-      if (audioTrackId !== undefined) refusedPick = audioTrackId;
+      // A sound the profile asked for goes on being asked for without the subtitle; only the viewer's own is refused here.
+      if (audioTrackId !== undefined && audioTrackId === pickedAudio) refusedPick = audioTrackId;
       if (subtitleTrackId !== undefined) {
         refusedSubtitlePick = subtitleTrackId;
         // The viewer chose that subtitle, so the retry plays with none rather than one the profile's languages hint.
@@ -677,11 +681,14 @@ export function createSession(
     const entry = failedEntry(playback, server.typePlays);
     // A part already named failed again, so the server sent it anyway: asking again could only repeat it.
     const named = isNamed(cannotPlay, entry);
+    // A playing profile sound is dropped after one failure, whatever the failure names, and so on a later visit that
+    // meets the same list: the film starts again in its own sound instead of ending failed.
+    const dropsSound = profileSound !== undefined;
     // The playback lives and its file or stream still answers, so this browser can't play what it said it plays.
-    if (result.kind === "live" && decoder && !named && (await server.linkAnswers(currentLink, currentKind))) {
+    if (result.kind === "live" && decoder && (!named || dropsSound) && (await server.linkAnswers(currentLink, currentKind))) {
       if (playback !== reports.current || endedCurrent) return;
-      cannotPlay.push(entry);
-      if (entry.trackId !== null && entry.trackId === profileSound) refuseProfileSound(entry.trackId);
+      if (!named) cannotPlay.push(entry);
+      if (profileSound !== undefined) refuseProfileSound(profileSound);
       return restart(false);
     }
     if (playback !== reports.current || endedCurrent) return;

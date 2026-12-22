@@ -59,6 +59,8 @@ interface FakeOptions {
   subtitleAnswer?: () => CatalogResult<Playback> | undefined;
   // A refusal for a Play, by its count from 0.
   startRefusal?: (count: number) => CatalogResult<Playback> | undefined;
+  // A refusal for a Play by what it asks for.
+  refuseRequest?: (request: PlayRequest) => CatalogResult<Playback> | undefined;
   // Live playbacks past this many on the account refuse a Play as the server does at its limit.
   accountLimit?: number;
   // Whether identity's answer, or the languages', by its count from 0, fails to come.
@@ -91,7 +93,7 @@ function fakeServer(options: FakeOptions = {}) {
     start: async (request) => {
       started.push(request);
       await options.holdPlay;
-      const refused = options.startRefusal?.(started.length - 1);
+      const refused = options.startRefusal?.(started.length - 1) ?? options.refuseRequest?.(request);
       if (refused) return refused;
       if (request.audioTrackId !== undefined && options.refusePick?.()) return { kind: "refused", reason: "track-unavailable", action: "retry" };
       if (request.subtitleTrackId !== undefined && options.refusePick?.()) return { kind: "refused", reason: "track-unavailable", action: "retry" };
@@ -1300,6 +1302,29 @@ function hintedNow(states: readonly SessionState[]) {
 test("what a Play was hinted stays what is said of the film until another Play lands, whatever a pick that fails does", withTimers(async () => {
   let refuse = false;
   const hinting = { audio: "fra", subtitles: "always", subtitleLanguage: "eng" } as const;
+  // A server that takes no exact sound is hinted the language, as before the web asked for the sound itself.
+  const { server } = fakeServer({ languages: hinting, picks: { ...hintsTaken, audio: false }, refusePick: () => refuse });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film", audioOf: [sounds([["en", "eng"], ["fr", "fra"]])] }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  assert.deepEqual(hintedNow(states), { audio: "fra", subtitles: "eng" });
+
+  refuse = true;
+  await session.chooseSubtitles("sdh");
+  assert.deepEqual(hintedNow(states), { audio: "fra", subtitles: "eng" });
+
+  refuse = false;
+  session.clearSubtitlePick();
+  await settle();
+  assert.deepEqual(hintedNow(states), { audio: "fra" });
+  session.close();
+}));
+
+test("where the web asks for the saved sound itself, only the subtitle is hinted, and that stays what is said until another Play lands", withTimers(async () => {
+  let refuse = false;
+  const hinting = { audio: "fra", subtitles: "always", subtitleLanguage: "eng" } as const;
   const { server } = fakeServer({ languages: hinting, picks: hintsTaken, refusePick: () => refuse });
   const states: SessionState[] = [];
   const session = createSession({ titleId: "film", audioOf: [sounds([["en", "eng"], ["fr", "fra"]])] }, server, (state) => states.push(state), [], origin);
@@ -1488,6 +1513,63 @@ test("a saved sound the browser can't play starts the film again in its own soun
   assert.equal(started.length, 2);
   assert.equal("audioTrackId" in (started[1] ?? {}), false);
   assert.equal(playingAudio(states)?.refusedId, "fr");
+  session.close();
+}));
+
+test("a saved sound whose failure no check pins on it is dropped after one failure too, and the film plays on in its own", withTimers(async () => {
+  for (const typePlays of [() => true, () => false, () => { throw new Error("no answer"); }]) {
+    const cannotPlay: CannotPlay[] = [];
+    const { server, started } = fakeServer({ languages: frenchSaved, picks: hintsTaken, answer: streaming("flac", "as-it-is", "fr"), typePlays });
+    const states: SessionState[] = [];
+    const session = createSession({ titleId: "film", audioOf: [englishThenFrench] }, server, (state) => states.push(state), cannotPlay, origin);
+    session.attach(new FakeVideo());
+    session.open();
+    await settle();
+    await session.videoFailed(3);
+    await settle();
+
+    assert.deepEqual(started.map((request) => request.audioTrackId), ["fr", undefined]);
+    assert.equal(states.at(-1)?.status, "playing");
+    assert.equal(playingAudio(states)?.refusedId, "fr");
+    session.close();
+  }
+}));
+
+test("a second visit to a film whose saved sound failed before behaves as the first did: the sound is dropped and the film plays on", withTimers(async () => {
+  // The list of what failed here is shared by every visit, so the second meets the first's entry.
+  const cannotPlay: CannotPlay[] = [];
+  for (const visit of [1, 2]) {
+    const { server, started } = fakeServer({ languages: frenchSaved, picks: hintsTaken, answer: streaming("flac", "as-it-is", "fr"), typePlays: flacRefused });
+    const states: SessionState[] = [];
+    const session = createSession({ titleId: "film", audioOf: [englishThenFrench] }, server, (state) => states.push(state), cannotPlay, origin);
+    session.attach(new FakeVideo());
+    session.open();
+    await settle();
+    await session.videoFailed(3);
+    await settle();
+
+    assert.deepEqual(started.map((request) => request.audioTrackId), ["fr", undefined], `visit ${visit}`);
+    assert.equal(states.at(-1)?.status, "playing", `visit ${visit}`);
+    assert.equal(playingAudio(states)?.refusedId, "fr", `visit ${visit}`);
+    session.close();
+  }
+  assert.deepEqual(cannotPlay, [{ versionId: "version", trackId: "fr" }]);
+}));
+
+test("a subtitle pick refused beside the saved sound is the one marked refused, and the sound goes on without a third Play", withTimers(async () => {
+  const subtitleRefused = (request: PlayRequest): CatalogResult<Playback> | undefined =>
+    request.subtitleTrackId === undefined ? undefined : { kind: "refused", reason: "track-unavailable", action: "choose-another" };
+  const { server, started } = fakeServer({ languages: frenchSaved, picks: hintsTaken, refuseRequest: subtitleRefused });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film", audioOf: [englishThenFrench], subtitleTrackId: "sdh" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+
+  assert.deepEqual(started.map((request) => [request.audioTrackId, request.subtitleTrackId]), [["fr", "sdh"], ["fr", undefined]]);
+  assert.equal(states.at(-1)?.status, "playing");
+  assert.equal(playingAudio(states)?.refusedId, undefined);
+  assert.equal(refusedSubtitles(states), "sdh");
   session.close();
 }));
 
