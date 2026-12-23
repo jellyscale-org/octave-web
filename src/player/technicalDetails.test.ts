@@ -99,6 +99,13 @@ test("a picture sent as it is arrives in the film's range, whichever one the scr
   assert.deepEqual(rowOf(details(shownStandard), "Video")?.delivered, plain("HEVC · 3840 × 2160", "HDR10 · as it is"));
 });
 
+test("another track sent as it is in place of a sound that didn't start isn't shown as the original", () => {
+  const replaced: How = { ...direct, why: ["sound-did-not-start"] };
+  assert.deepEqual(rowOf(details(replaced, { sound: atmos }), "Audio"), {
+    part: "Audio", original: [], delivered: plain("Dolby TrueHD Atmos", `${isolate("truehd")} · 8 channels (7.1) · as it is`),
+  });
+});
+
 test("a film whose HDR layers are lost under the same range name leaves the original's range out", () => {
   const baseLayer: How = { ...direct, picture: { ...direct.picture, rangePreservation: "base-layer-preservation" } };
   assert.deepEqual(rowOf(details(baseLayer), "Video"), { part: "Video", original: ["HEVC · 3840 × 2160"], delivered: plain("HEVC · 3840 × 2160", "HDR10 · as it is") });
