@@ -87,6 +87,7 @@ export interface TrackMarks {
   readonly forced?: boolean;
   readonly forDeaf?: boolean;
   readonly audioDescription?: boolean;
+  readonly commentary?: boolean;
 }
 
 export interface TrackPurposes {
@@ -114,6 +115,7 @@ export function subtitlePurposes(language: string, marks: TrackMarks): string {
     marks.forced ? words["tracks.purposeForced"]() : undefined,
     marks.audioDescription ? words["tracks.purposeAudioDescription"]() : undefined,
     marks.forDeaf ? words["tracks.purposeForDeaf"]() : undefined,
+    marks.commentary ? words["tracks.purposeCommentary"]() : undefined,
   ].filter((purpose) => purpose !== undefined);
   const list = purposes.join(", ");
   if (list === "") return language;
@@ -126,9 +128,12 @@ function purposeRank(marks: TrackMarks): number {
 }
 
 // Languages in alphabetical order, each language's subtitles by purpose; equal ones keep the order the server sent.
-export function sortSubtitles<T>(items: readonly T[], marksOf: (item: T) => TrackMarks): T[] {
+export function sortSubtitles<T>(
+  items: readonly T[],
+  marksOf: (item: T) => TrackMarks,
+  languages = languageNames(items.map((item) => marksOf(item).language)),
+): T[] {
   const marks = items.map(marksOf);
-  const languages = languageNames(marks.map((mark) => mark.language));
   const ranked = items.map((item, index) => ({ item, language: languages[index] ?? "", rank: purposeRank(marks[index] ?? {}) }));
   ranked.sort((first, second) => collator.compare(first.language, second.language) || first.rank - second.rank);
   return ranked.map((entry) => entry.item);

@@ -1,6 +1,7 @@
 import type { Episode, Picture, Season, Track, Version } from "../contract/models.ts";
-import { interfaceLanguage, interfaceLanguageFirst, languageName, languageNames, numberLabels, sortSubtitles, subtitlePurposes, withPurposes, type TrackMarks } from "../player/labels.ts";
+import { interfaceLanguage, languageName, languageNames, numberLabels, withPurposes } from "../player/labels.ts";
 import { words } from "../words.ts";
+import { inSubtitleOrder, subtitleRows } from "./subtitleNames.ts";
 import { cleanName, isolate, untrusted } from "./untrusted.ts";
 
 // How a title's details are named on its page: versions by their picture, tracks as the player names them, and
@@ -92,13 +93,9 @@ export function channelWords(channels: number): string {
 
 // The language, the channels of an audio track, then every applicable mark.
 function composeTrackName(track: Track, language: string): string {
-  const base = track.kind === "audio" && track.channels !== null && track.channels > 0
+  const base = track.channels !== null && track.channels > 0
     ? words["tracks.withChannels"]({ language, channels: channelWords(track.channels) })
     : language;
-  if (track.kind !== "audio") {
-    const marked = subtitlePurposes(base, { forced: track.forced, audioDescription: track.audioDescription, forDeaf: track.hearingImpaired });
-    return withPurposes(marked, { commentary: track.commentary });
-  }
   return withPurposes(base, {
     audioDescription: track.audioDescription,
     forHardOfHearing: track.hearingImpaired,
@@ -106,15 +103,11 @@ function composeTrackName(track: Track, language: string): string {
   });
 }
 
-function subtitleMarks(track: Track): TrackMarks {
-  return { language: track.language ?? undefined, forced: track.forced, audioDescription: track.audioDescription, forDeaf: track.hearingImpaired };
-}
-
 export function trackName(track: Track): string {
   return composeTrackName(track, languageName(track.language));
 }
 
-// Tracks named alike take the file's own title where it differs, before numbering in the shown order.
+// Sounds named alike take the file's own title where it differs, before numbering in the shown order.
 function baseTrackNames(tracks: readonly Track[]): string[] {
   const languages = languageNames(tracks.map((track) => track.language));
   const names = tracks.map((track, index) => composeTrackName(track, languages[index] ?? languageName(track.language)));
@@ -134,11 +127,6 @@ export interface NamedTrack {
   name: string;
 }
 
-function inSubtitleOrder(entries: readonly NamedTrack[], interfaceCode: string | undefined): NamedTrack[] {
-  const sorted = sortSubtitles(entries, (entry) => subtitleMarks(entry.track));
-  return interfaceLanguageFirst(sorted, (entry) => entry.track.language, interfaceCode);
-}
-
 // A version's list with a track only another version has, placed as the list orders its own: subtitles by their names,
 // audio where its own file has it.
 export function withTrack(listed: readonly NamedTrack[], added: NamedTrack, at: number, interfaceCode = interfaceLanguage()): NamedTrack[] {
@@ -146,13 +134,34 @@ export function withTrack(listed: readonly NamedTrack[], added: NamedTrack, at: 
   return [...listed.slice(0, at), added, ...listed.slice(at)];
 }
 
-export function namedTracks(version: Version | undefined, kind: "audio" | "subtitle", interfaceCode = interfaceLanguage()): NamedTrack[] {
-  const tracks = (version?.tracks ?? []).filter((track) => track.kind === kind);
-  const names = baseTrackNames(tracks);
-  const entries = tracks.map((track, index) => ({ track, name: names[index] ?? trackName(track) }));
-  const ordered = kind === "subtitle" ? inSubtitleOrder(entries, interfaceCode) : entries;
-  const labels = numberLabels(ordered.map((entry) => entry.name));
-  return ordered.map((entry, index) => ({ track: entry.track, name: labels[index] ?? entry.name }));
+function tracksOfKind(version: Version | undefined, kind: "audio" | "subtitle"): Track[] {
+  return (version?.tracks ?? []).filter((track) => track.kind === kind);
+}
+
+// Of tracks that read alike in every way one row is listed: the first, or the one of them in use, by the order inUse gives.
+function inUseOr(tracks: readonly [Track, ...Track[]], inUse: readonly (string | undefined)[]): Track {
+  const held = inUse.find((id) => tracks.some((track) => track.id === id));
+  return tracks.find((track) => track.id === held) ?? tracks[0];
+}
+
+// The rows of one kind. A subtitle that is showing, kept or named by the Play answer is named in inUse, so it has a row.
+export function namedTracks(
+  version: Version | undefined,
+  kind: "audio" | "subtitle",
+  interfaceCode = interfaceLanguage(),
+  inUse: readonly (string | undefined)[] = [],
+): NamedTrack[] {
+  const tracks = tracksOfKind(version, kind);
+  if (kind === "subtitle") {
+    return subtitleRows(tracks, interfaceCode).map((row) => ({ track: inUseOr(row.tracks, inUse), name: row.name }));
+  }
+  const names = numberLabels(baseTrackNames(tracks));
+  return tracks.map((track, index) => ({ track, name: names[index] ?? trackName(track) }));
+}
+
+// Every subtitle with the name its row reads, a hidden one too, since a Play answer may name any of them.
+export function everySubtitle(version: Version | undefined, interfaceCode = interfaceLanguage()): NamedTrack[] {
+  return subtitleRows(tracksOfKind(version, "subtitle"), interfaceCode).flatMap((row) => row.tracks.map((track) => ({ track, name: row.name })));
 }
 
 // ---------- Episodes and seasons ----------

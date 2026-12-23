@@ -24,13 +24,15 @@ export function choosablePick(versions: readonly Version[], trackId: string | un
 }
 
 // How it plays says why for each track of pictures, by its own label, and that a text copy is there where one was read
-// from it.
+// from it. Every track is given, so those reading alike are said once and a copy of any of them counts.
 export function pictureSubtitleLines(subtitles: readonly NamedTrack[]): string[] {
-  return subtitles
+  const lines = subtitles
     .filter(({ track }) => track.image && !track.text)
-    .map(({ track, name }) => {
+    .map(({ name }) => {
+      const alike = subtitles.filter((other) => other.name === name).map((other) => other.track.id);
       const line = words["info.picturesNotShown"]({ name });
-      const copied = subtitles.some((other) => other.track.derivedFrom === track.id);
+      const copied = subtitles.some(({ track }) => track.derivedFrom !== undefined && alike.includes(track.derivedFrom));
       return copied ? `${line} ${words["info.textCopyInList"]()}` : line;
     });
+  return [...new Set(lines)];
 }

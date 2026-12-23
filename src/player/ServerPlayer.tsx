@@ -4,7 +4,7 @@ import { TitleColor } from "../components/useTitleColor.ts";
 import { posterArt, wideArt } from "../data/posters.ts";
 import { choosablePick, pictureSubtitleLines } from "../data/subtitleRule.ts";
 import type { EpisodeDetails, FilmDetails } from "../contract/models.ts";
-import { episodeNumbers, episodeTitle, namedTracks, readyVersions, seasonSlug } from "../data/titleDetails.ts";
+import { episodeNumbers, episodeTitle, everySubtitle, readyVersions, seasonSlug } from "../data/titleDetails.ts";
 import { useTitle } from "../data/titles.ts";
 import { untrusted } from "../data/untrusted.ts";
 import { useViewer } from "../data/viewer.tsx";
@@ -89,7 +89,7 @@ function Starting() {
 function Playback({ details, versionId, resumeAt, picks }: { details: Playable; versionId?: string; resumeAt?: number; picks: Picks }) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const subtitles = details.versions.flatMap((version) =>
-    namedTracks(version, "subtitle").map((named) => ({ trackId: named.track.id, language: named.track.language ?? "", label: named.name })),
+    everySubtitle(version).map((named) => ({ trackId: named.track.id, language: named.track.language ?? "", label: named.name })),
   );
   const ready = readyVersions(details.versions);
   // A show keeps one choice for all its episodes.
@@ -145,8 +145,8 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const playingSound = tracks.find((track) => track.id === soundId);
   const asked = details.versions.find((version) => version.id === state.source.chosen?.asked);
   const version = versionPlaying(state.source.chosen, asked?.picture, playing?.picture);
-  const pictureSubtitles = pictureSubtitleLines(namedTracks(playing, "subtitle"));
-  const subtitleColumn = subtitleChoice(playing, state.subtitles, playback.chooseSubtitles, playback.clearSubtitlePick);
+  const pictureSubtitles = pictureSubtitleLines(everySubtitle(playing));
+  const subtitleColumn = subtitleChoice(playing, { ...state.subtitles, keptId: state.kept.subtitles }, playback.chooseSubtitles, playback.clearSubtitlePick);
   const unmet = unmetNotes(state.hinted, playing?.tracks ?? [], kind);
   return (
     <>

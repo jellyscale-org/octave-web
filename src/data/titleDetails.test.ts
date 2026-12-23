@@ -38,6 +38,10 @@ function version(width: number, hdr = "sdr"): Version {
   return { id: `v${width}`, state: "ready", lengthMs: 6_000_000, chapters: [], tracks: [], picture: { codec: "hevc", width, height: 0, hdr } };
 }
 
+function subtitleNames(...tracks: Track[]): string[] {
+  return namedTracks({ ...version(1920), tracks }, "subtitle", "und").map((named) => named.name);
+}
+
 function episode(fields: Partial<Episode>): Episode {
   return {
     id: "episode", number: 1, lastNumber: null, name: null, ready: true, seasonName: null, seasonNumber: 1,
@@ -81,16 +85,16 @@ test("tracks named alike take the file's own title, and are numbered only when s
     "English 5.1", "\u2068Director’s commentary\u2069", "English 5.1 (2)", "Unknown language mono",
     "French stereo, audio description", "Spanish stereo, commentary",
   ]);
-  assert.deepEqual(trackNames([track({ kind: "subtitle", channels: null, forced: true })]), ["English · Signs & foreign"]);
+  assert.deepEqual(subtitleNames(track({ kind: "subtitle", channels: null, forced: true })), ["English · Signs & foreign"]);
 });
 
 test("subtitle marks compose in order and one mark or none keeps its label", () => {
-  assert.deepEqual(trackNames([
+  assert.deepEqual(subtitleNames(
     track({ kind: "subtitle", channels: null }),
     track({ kind: "subtitle", channels: null, forced: true }),
     track({ kind: "subtitle", channels: null, hearingImpaired: true }),
     track({ kind: "subtitle", channels: null, forced: true, hearingImpaired: true }),
-  ]), [
+  ), [
     "English",
     "English · Signs & foreign",
     "English · Deaf & hard of hearing",
@@ -120,10 +124,10 @@ test("a lone region reads plainly, a differing variant tells tracks apart, and a
     track({ language: "por-BR", channels: null }),
     track({ language: "por-PT", channels: null }),
   ]), ["Brazilian Portuguese", "European Portuguese"]);
-  assert.deepEqual(trackNames([
+  assert.deepEqual(subtitleNames(
     track({ kind: "subtitle", channels: null, language: "zho-Hant" }),
     track({ kind: "subtitle", channels: null, language: "zho-Hans" }),
-  ]), ["Traditional Chinese", "Simplified Chinese"]);
+  ), ["Chinese (Simplified)", "Chinese (Traditional)"]);
   assert.deepEqual(trackNames([
     track({ language: "por-BR", channels: null }),
     track({ language: "por-BR", channels: null, title: " Director’s notes " }),
@@ -152,7 +156,7 @@ test("subtitles sort by the name shown, while audio keeps the server's order", (
     tracks: [
       track({ kind: "subtitle", channels: null, language: "spa" }),
       track({ kind: "subtitle", channels: null, language: "eng" }),
-      track({ kind: "subtitle", channels: null, language: "eng" }),
+      track({ kind: "subtitle", channels: null, language: "eng", codec: "ass" }),
     ],
   };
   assert.deepEqual(namedTracks(alike, "subtitle").map((named) => named.name), ["English", "English (2)", "Spanish"]);
@@ -165,7 +169,7 @@ test("subtitles sort by the name shown, while audio keeps the server's order", (
     ],
   };
   assert.deepEqual(namedTracks(variants, "subtitle").map((named) => named.name), [
-    "Brazilian Portuguese", "European Portuguese",
+    "Portuguese (Brazil)", "Portuguese (Portugal)",
   ]);
 });
 

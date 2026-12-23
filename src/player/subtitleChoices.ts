@@ -61,18 +61,20 @@ function rowOf(track: Track, label: string): PlayerTrack {
 // Play; that stays with the entry too.
 export function subtitleChoice(
   version: Version | undefined,
-  subtitles: SessionSubtitles,
+  // keptId is the subtitle kept for the film or show, which has a row and its note even while another reads the same.
+  subtitles: SessionSubtitles & { readonly keptId?: string },
   play: (id: string, thisPlayOnly?: boolean) => Promise<SubtitleOutcome>,
   clearPick: (thisPlayOnly?: boolean) => void,
   interfaceCode = interfaceLanguage(),
 ): SubtitleChoice | undefined {
-  const rows = namedTracks(version, "subtitle", interfaceCode).map((named) => rowOf(named.track, named.name));
+  const { pickedId, pendingId, joinedId, keptId } = subtitles;
+  const rows = namedTracks(version, "subtitle", interfaceCode, [pickedId, joinedId, pendingId, keptId]).map((named) => rowOf(named.track, named.name));
   if (!subtitles.picks || rows.length === 0) return undefined;
-  const { pickedId, pendingId, joinedId } = subtitles;
   const choose = (id: string | undefined, turnOff: () => void, thisPlayOnly?: boolean) => {
     // Already on its way: no second Play.
     if (id !== undefined && id === pendingId) return true;
-    if (id === undefined || !rows.some((row) => row.id === id)) {
+    // One that reads like another may have no row of its own, so the version's tracks say which ids play.
+    if (id === undefined || !version?.tracks?.some((track) => track.kind === "subtitle" && track.id === id)) {
       clearPick(thisPlayOnly);
       keepSubtitles(id === undefined ? { subtitlesOff: true } : {});
       return false;

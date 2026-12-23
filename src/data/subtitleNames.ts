@@ -1,0 +1,175 @@
+import type { Track } from "../contract/models.ts";
+import { interfaceLanguageFirst, knownLanguage, languageName, numberLabels, sortSubtitles, subtitlePurposes, type TrackMarks } from "../player/labels.ts";
+import { words } from "../words.ts";
+import { cleanName } from "./untrusted.ts";
+
+// How subtitle tracks are named and listed, the same on the title page and in the player. A track's own title is never
+// shown: it is read only for the words here. The language code and the track's own flags are used before it.
+
+// What tells tracks of one language apart, in the order the brackets give it.
+interface Variants {
+  readonly spoken?: string;
+  readonly written?: string;
+  readonly region?: string;
+}
+
+const dimensions = ["spoken", "written", "region"] as const;
+
+const regionClues: Readonly<Record<string, readonly string[]>> = {
+  ES: ["castilian", "castellano", "spain"],
+  "419": ["latin american", "latino", "latin america", "latam"],
+  BR: ["brazilian", "brazil"],
+  PT: ["portugal"],
+  CA: ["canadian", "canada"],
+  FR: ["parisian", "france"],
+  US: ["united states"],
+  GB: ["united kingdom"],
+};
+const chineseRegionClues: Readonly<Record<string, readonly string[]>> = { HK: ["hong kong"], TW: ["taiwan"] };
+// "European" names a place only on these languages.
+const europeanRegions: Readonly<Record<string, string>> = { es: "ES", pt: "PT" };
+
+const spokenForms = { cantonese: words["tracks.formCantonese"], mandarin: words["tracks.formMandarin"] };
+const writtenForms = { simplified: words["tracks.formSimplified"], traditional: words["tracks.formTraditional"] };
+const scriptForms: Readonly<Record<string, () => string>> = { Hans: writtenForms.simplified, Hant: writtenForms.traditional };
+
+const regions = new Intl.DisplayNames("en", { type: "region", fallback: "none" });
+// The long name of Hong Kong adds its status; the short style has the plain name, but shortens other places too.
+const shortRegions = new Intl.DisplayNames("en", { type: "region", style: "short", fallback: "none" });
+const scripts = new Intl.DisplayNames("en", { type: "script", fallback: "none" });
+
+function regionName(region: string | undefined): string | undefined {
+  // The platform names ZZ "Unknown Region".
+  if (region === undefined || region === "ZZ") return undefined;
+  return (region === "HK" ? shortRegions : regions).of(region);
+}
+
+function scriptName(script: string | undefined): string | undefined {
+  if (script === undefined) return undefined;
+  return scriptForms[script]?.() ?? scripts.of(script);
+}
+
+// Nothing for a language with no name, whose code or title then says nothing about a variant of it.
+function localeOf(code: string | null): Intl.Locale | undefined {
+  if (!code || knownLanguage(code) === undefined) return undefined;
+  try {
+    return new Intl.Locale(code);
+  } catch {
+    return undefined;
+  }
+}
+
+function codeVariants({ language: code }: Track): Variants {
+  const locale = localeOf(code);
+  if (!locale) return {};
+  // The platform reads Mandarin's own code as Chinese, so it is taken from the code as sent.
+  const mandarin = code?.split("-")[0]?.toLowerCase() === "cmn";
+  return { spoken: mandarin ? spokenForms.mandarin() : undefined, written: scriptName(locale.script), region: regionName(locale.region) };
+}
+
+// A title's words between spaces, so a clue is found only as whole words.
+function titleWords(title: string | null): string {
+  return ` ${cleanName(title ?? "").toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).join(" ")} `;
+}
+
+function says(text: string, ...clues: readonly string[]): boolean {
+  return clues.some((clue) => text.includes(` ${clue} `));
+}
+
+// A title naming two places names neither.
+function titleRegion(text: string, language: string): string | undefined {
+  const clues = language === "zh" ? { ...regionClues, ...chineseRegionClues } : regionClues;
+  const found = new Set(Object.entries(clues).filter(([, phrases]) => says(text, ...phrases)).map(([region]) => region));
+  const european = europeanRegions[language];
+  if (european && says(text, "european")) found.add(european);
+  return found.size === 1 ? [...found][0] : undefined;
+}
+
+function titleForm(text: string, forms: Readonly<Record<string, () => string>>): string | undefined {
+  const found = Object.keys(forms).filter((form) => says(text, form));
+  return found.length === 1 ? forms[found[0] ?? ""]?.() : undefined;
+}
+
+function variantsOf(track: Track): Variants {
+  const fromCode = codeVariants(track);
+  const language = localeOf(track.language)?.language;
+  if (language === undefined) return fromCode;
+  const text = titleWords(track.title);
+  const chinese = language === "zh";
+  return {
+    spoken: fromCode.spoken ?? (chinese ? titleForm(text, spokenForms) : undefined),
+    written: fromCode.written ?? (chinese ? titleForm(text, writtenForms) : undefined),
+    region: fromCode.region ?? regionName(titleRegion(text, language)),
+  };
+}
+
+function marksOf({ title, forced, audioDescription, hearingImpaired, commentary }: Track): TrackMarks {
+  const text = titleWords(title);
+  return {
+    forced: forced || says(text, "forced", "signs", "songs"),
+    audioDescription,
+    forDeaf: hearingImpaired || says(text, "sdh", "cc", "hi"),
+    commentary: commentary || says(text, "commentary"),
+  };
+}
+
+// "Spanish (Spain)": each variant shows only where the tracks of its language differ in it, one without it included.
+function qualifiedNames(tracks: readonly Track[], variants: readonly Variants[]): string[] {
+  const languages = tracks.map((track) => languageName(track.language));
+  return languages.map((language, index) => {
+    const alike = variants.filter((_, other) => languages[other] === language);
+    const shown = dimensions.flatMap((dimension) => {
+      const value = variants[index]?.[dimension];
+      const differ = new Set(alike.map((one) => one[dimension])).size > 1;
+      return differ && value !== undefined ? [value] : [];
+    });
+    return shown.length === 0 ? language : words["tracks.withVariant"]({ language, variant: shown.join(", ") });
+  });
+}
+
+// Rows sort by the name the language codes and flags alone give: a title changes a label, never which row comes first.
+export function inSubtitleOrder<T extends { readonly track: Track }>(entries: readonly T[], interfaceCode: string | undefined): T[] {
+  const tracks = entries.map((entry) => entry.track);
+  const flags = ({ track }: T): TrackMarks => ({ forced: track.forced, audioDescription: track.audioDescription, forDeaf: track.hearingImpaired });
+  const sorted = sortSubtitles(entries, flags, qualifiedNames(tracks, tracks.map(codeVariants)));
+  return interfaceLanguageFirst(sorted, (entry) => entry.track.language, interfaceCode);
+}
+
+// Everything that could tell two tracks apart; a text copy by the track it was read from, too.
+function identity(track: Track, source: Track | undefined): string {
+  return JSON.stringify([
+    track.language?.toLowerCase(), track.codec, cleanName(track.title ?? ""), track.default, track.forced, track.hearingImpaired,
+    track.audioDescription, track.commentary, track.beside, track.text, track.image, track.derived === true,
+    source && identity(source, undefined),
+  ]);
+}
+
+export interface SubtitleRow {
+  // The first of them is listed; the rest read the same in every way.
+  readonly tracks: readonly [Track, ...Track[]];
+  readonly name: string;
+}
+
+export function subtitleRows(tracks: readonly Track[], interfaceCode: string | undefined): SubtitleRow[] {
+  const sourceOf = (track: Track) => tracks.find((other) => other.id === track.derivedFrom);
+  const twins = new Map<string, [Track, ...Track[]]>();
+  for (const track of tracks) {
+    const key = identity(track, sourceOf(track));
+    const alike = twins.get(key);
+    if (alike) alike.push(track);
+    else twins.set(key, [track]);
+  }
+  const rows = [...twins.values()].map((alike) => ({ tracks: alike, track: alike[0] }));
+
+  // A text copy reads as the picture track it was read from.
+  const read = rows.map(({ track }) => sourceOf(track) ?? track);
+  const languages = qualifiedNames(read, read.map(variantsOf));
+  const named = rows.map((row, index) => {
+    const name = subtitlePurposes(languages[index] ?? "", marksOf(read[index] ?? row.track));
+    return { ...row, name: row.track.derived === true ? words["tracks.textCopy"]({ name }) : name };
+  });
+
+  const ordered = inSubtitleOrder(named, interfaceCode);
+  const labels = numberLabels(ordered.map((row) => row.name));
+  return ordered.map((row, index) => ({ tracks: row.tracks, name: labels[index] ?? row.name }));
+}

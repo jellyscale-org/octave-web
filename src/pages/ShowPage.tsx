@@ -11,7 +11,6 @@ import {
   episodeNotReady,
   episodeNumbers,
   lengthMinutes,
-  namedTracks,
   orderedEpisodes,
   orderedSeasons,
   readyVersions,
@@ -167,8 +166,8 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   // Kept for the whole show, and shown as the episode Play starts has it.
   const picked = { audio: chosenAudio, subtitle: chosenSubtitles };
   const kept = useKeptTitle(sample ? undefined : details.id, playVersions, chosenVersion, picked);
-  const audio = kept.rows("audio", namedTracks(playVersion, "audio"));
-  const subtitles = kept.rows("subtitle", namedTracks(playVersion, "subtitle"));
+  const audio = kept.rows("audio", playVersion);
+  const subtitles = kept.rows("subtitle", playVersion);
   // Audio and subtitles come with the episode's own answer, after the show's; until then their room is kept.
   const tracksPending = Boolean(toPlay?.episode.ready) && !answered.has(toPlay?.episode.id ?? "");
   // An episode's running time, too: until then its card keeps room for it.
