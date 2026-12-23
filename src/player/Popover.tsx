@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
 import { breakpoints } from "../breakpoints.generated.ts";
+import { markEdges, rowScroll } from "../components/menuPlacement.ts";
 import { words } from "../words.ts";
 import { IconButton } from "./IconButton.tsx";
 
@@ -121,15 +122,14 @@ function useCaptionsAbove(panel: RefObject<HTMLElement | null>, active: boolean,
   }, [panel, active, raise]);
 }
 
-// Scrolls the panel, and nothing around it, just enough to show the control in focus whole.
+// Scrolls the panel, and nothing around it, just enough to show the control in focus whole, clear of a fade at its edge.
 function showFocused(box: HTMLElement) {
   const focused = document.activeElement;
   if (!(focused instanceof HTMLElement) || focused === box || !box.contains(focused)) return;
-  const room = box.getBoundingClientRect();
-  const place = focused.getBoundingClientRect();
-  // Whole pixels, rounded away from the edge, so a fraction of the row is never left out.
-  if (place.top < room.top) return box.scrollBy({ top: Math.floor(place.top - room.top) });
-  if (place.bottom > room.bottom) box.scrollBy({ top: Math.ceil(place.bottom - room.bottom) });
+  // Only a panel whose edges fade keeps this room at its foot (howItPlays.css).
+  const edge = parseFloat(getComputedStyle(box).scrollPaddingBlockEnd) || 0;
+  const by = rowScroll(box.getBoundingClientRect(), focused.getBoundingClientRect(), edge, false);
+  if (by !== 0) box.scrollBy({ top: by });
 }
 
 // A menu's sheet head: a handle, the heading and a round Close. Beside its button the menu draws none of it, but its
@@ -183,17 +183,23 @@ export function Popover({ name, label, onClose, onEscape = onClose, children, in
   }, [shape, initialFocus]);
 
   // However the window reshapes the panel, the control in focus stays in view; and the panel says whether it scrolls,
-  // where Subtitles' Off, kept at the top, is set apart from the tracks under it (tracks.css).
+  // where Subtitles' Off, kept at the top, is set apart from the tracks under it (tracks.css), and past which edges
+  // more is hidden, where How it plays fades (howItPlays.css).
   useEffect(() => {
     const box = panel.current;
     if (!box) return;
     const observer = new ResizeObserver(() => {
-      box.toggleAttribute("data-scrolls", box.scrollHeight - box.clientHeight > 1);
+      markEdges(box, box);
       showFocused(box);
     });
     observer.observe(box);
     return () => observer.disconnect();
   }, []);
+
+  // What it holds can change while its own size stays the same.
+  useEffect(() => {
+    if (panel.current) markEdges(panel.current, panel.current);
+  });
 
   useEffect(() => {
     const opener = document.activeElement;
@@ -219,6 +225,7 @@ export function Popover({ name, label, onClose, onEscape = onClose, children, in
         // A panel with no row to focus is a stop of its own, so the keyboard can scroll facts that take no focus.
         tabIndex={initialFocus ? -1 : 0}
         data-own-arrows=""
+        onScroll={(event) => markEdges(event.currentTarget, event.currentTarget)}
         onKeyDown={(event) => {
           if (event.key !== "Escape" && event.key !== "Tab") return;
           event.preventDefault();

@@ -57,6 +57,12 @@ async function arrowDownTo(page: Page, target: Locator) {
   }).toBe(1);
 }
 
+// The menu marks each edge that facts are hidden past.
+async function expectHidden(menu: Locator, { above, below }: { above: boolean; below: boolean }) {
+  await expect(menu.and(menu.page().locator("[data-more-above]"))).toHaveCount(above ? 1 : 0);
+  await expect(menu.and(menu.page().locator("[data-more-below]"))).toHaveCount(below ? 1 : 0);
+}
+
 test("beside its button How it plays sets the film beside this device, each reason under the row it explains", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const menu = await openHowItPlays(page, "picture-and-sound");
@@ -113,6 +119,7 @@ test("on a short screen the keyboard scrolls How it plays' facts into view, thou
   await expect(menu).toBeFocused();
   expect(await menu.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
   await expect(subtitles).not.toBeInViewport({ ratio: 1 });
+  await expectHidden(menu, { above: false, below: true });
   await arrowDownTo(page, subtitles);
   await expect(subtitles).toBeInViewport({ ratio: 1 });
   await expect(menu).toBeFocused();
@@ -120,11 +127,20 @@ test("on a short screen the keyboard scrolls How it plays' facts into view, thou
 
   // Technical details scrolls the same way, with the keyboard on its back row.
   await page.keyboard.press("Tab");
+  await expect(technicalRow(page)).toBeFocused();
+  await expectHidden(menu, { above: true, below: false });
   await page.keyboard.press("Enter");
   await expect(technicalBack(page)).toBeFocused();
   await expect(subtitles).not.toBeInViewport({ ratio: 1 });
+  await expectHidden(menu, { above: false, below: true });
   await arrowDownTo(page, subtitles);
   await expect(technicalBack(page)).toBeFocused();
+
+  // A window that gets shorter still keeps the row in focus clear of the edge.
+  await page.keyboard.press("Escape");
+  await expect(technicalRow(page)).toBeFocused();
+  await page.setViewportSize({ width: 844, height: 340 });
+  await expectHidden(menu, { above: true, below: false });
 });
 
 test("a reason about the file sits under the summary, and the summary names what the server converts", async ({ page }) => {
@@ -220,7 +236,7 @@ test("on the narrowest screen Technical details stacks in the sheet, which keeps
   await expect(sheet.getByRole("table")).toHaveCount(0);
   await expect(sheet.getByRole("term")).toHaveText([words["info.delivery"](), words["info.video"](), words["heading.audio"](), words["heading.subtitles"]()]);
   await expect(sheet.getByRole("definition")).toHaveText([
-    "HLS streamContainer repackagedOriginal: Original file",
+    "HLS streamContainer repackaged",
     "H.264 · 3840 × 2160Standard range · re-encodedOriginal: HEVC · 3840 × 2160 · HDR10",
     "Dolby Digital Plus · 5.1eac3 · 6 channels (5.1) · convertedOriginal: Dolby TrueHD Atmos · truehd · 8 channels (7.1)",
     words["tracks.off"](),

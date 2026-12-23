@@ -76,8 +76,7 @@ function menuList(menu: HTMLElement): HTMLElement | null {
 }
 
 // Marks the menu where its list scrolls and where rows are hidden past an edge, which fades there (menu.css).
-export function markEdges(menu: HTMLElement): void {
-  const list = menuList(menu);
+export function markEdges(menu: HTMLElement, list = menuList(menu)): void {
   const edges = list ? scrollEdges(list) : { scrolls: false, above: false, below: false };
   menu.toggleAttribute("data-scrolls", edges.scrolls);
   menu.toggleAttribute("data-more-above", edges.above);

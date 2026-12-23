@@ -32,6 +32,12 @@ function Table({ rows }: { rows: readonly DetailRow[] }) {
   );
 }
 
+// The original, under what arrives. Delivery has none to say: an original file is always a file.
+function originalLine({ part, original }: DetailRow): string | undefined {
+  if (part === words["info.delivery"]() || original.length === 0) return undefined;
+  return words["info.originalValue"]({ value: original.join(" · ") });
+}
+
 // In the sheet each row stacks as How it plays's do: the part, what arrives, then the original.
 function Stacked({ rows }: { rows: readonly DetailRow[] }) {
   return (
@@ -41,7 +47,7 @@ function Stacked({ rows }: { rows: readonly DetailRow[] }) {
           <dt>{row.part}</dt>
           <dd>
             <Delivered lines={row.delivered} />
-            {row.original.length > 0 && <span className="player-how__film">{words["info.originalValue"]({ value: row.original.join(" · ") })}</span>}
+            {originalLine(row) && <span className="player-how__film">{originalLine(row)}</span>}
           </dd>
         </div>
       ))}
