@@ -1,7 +1,11 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import { Icon } from "../components/Icons.tsx";
 import type { How, Track } from "../contract/models.ts";
 import { words } from "../words.ts";
+import type { PlayerSource } from "./engine.ts";
 import { howItPlays, type HowRow } from "./howItPlays.ts";
 import { Popover, useSheet } from "./Popover.tsx";
+import { TechnicalDetails } from "./TechnicalDetails.tsx";
 
 // A value that differs from the film's is SemiBold, its reason beneath; one that matches is regular weight.
 function Here({ row }: { row: HowRow }) {
@@ -55,24 +59,65 @@ function Stacked({ rows }: { rows: readonly HowRow[] }) {
   );
 }
 
-// The film beside this device. Its facts are read only and take no focus; the panel itself holds the keyboard.
-export function HowItPlays({ how, sound, subtitles, pictureSubtitles, version, onClose }: {
+// The film beside this device. Its facts are read only and take no focus; the panel itself holds the keyboard. Its one
+// row, where the server's answer gives the facts, opens Technical details in the facts' place; that view's own row, or
+// Escape, comes back to it.
+export function HowItPlays({ how, kind, sound, subtitles, showing, tracks, pictureSubtitles, version, onClose }: {
   how: How | undefined;
+  kind: PlayerSource["kind"];
   sound: Track | undefined;
+  // The subtitle showing, by its name and by its id.
   subtitles: string | undefined;
+  showing: string | undefined;
+  // The tracks of the version playing, as the title lists them.
+  tracks: readonly Track[];
   pictureSubtitles: readonly string[];
   version: string | undefined;
   onClose: () => void;
 }) {
   const sheet = useSheet();
+  const [technical, setTechnical] = useState(false);
+  const row = useRef<HTMLButtonElement>(null);
+  const drawn = useRef(technical);
+
+  // The row pressed goes with its view, so the keyboard moves to the other view's row. Technical details starts at its
+  // top, however far the facts were scrolled.
+  useLayoutEffect(() => {
+    if (drawn.current === technical) return;
+    drawn.current = technical;
+    row.current?.focus();
+    if (technical) row.current?.closest("[role=dialog]")?.scrollTo(0, 0);
+  }, [technical]);
+
+  const label = words["heading.howItPlays"]();
+  if (how && technical) {
+    const back = () => setTechnical(false);
+    return (
+      <Popover name="info" label={label} onClose={onClose} onEscape={back}>
+        <button ref={row} className="player-choice player-how__back" type="button" aria-label={words["info.technicalDetailsBack"]()} data-tab-stop="" onClick={back}>
+          <Icon name="caret-left" />
+          {words["info.technicalDetails"]()}
+        </button>
+        <TechnicalDetails facts={{ how, kind, sound, showing, tracks }} />
+      </Popover>
+    );
+  }
   const view = howItPlays({ how, sound, subtitles, pictureSubtitles, version });
   return (
-    <Popover name="info" label={words["heading.howItPlays"]()} onClose={onClose}>
+    <Popover name="info" label={label} onClose={onClose}>
       <div className="player-how">
         {view.summary && <p className="player-how__summary">{view.summary}</p>}
         {view.notes.map((note) => <p key={note} className="player-how__note">{note}</p>)}
         {sheet ? <Stacked rows={view.rows} /> : <Table rows={view.rows} />}
       </div>
+      {how && (
+        <div className="player-how__foot">
+          <button ref={row} className="player-choice" type="button" data-tab-stop="" onClick={() => setTechnical(true)}>
+            {words["info.technicalDetails"]()}
+            <Icon name="caret-right" />
+          </button>
+        </div>
+      )}
     </Popover>
   );
 }

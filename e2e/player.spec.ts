@@ -630,6 +630,7 @@ test("an original file plays with WebVTT subtitles and the keyboard", async ({ p
   await expect(facts.getByRole("row")).toHaveCount(2);
   await expect(facts.getByRole("row", { name: new RegExp(`^${words["heading.subtitles"]()}`) })).toContainText("English");
   await expect(facts).not.toContainText(words["info.asItIs"]());
+  await expect(facts.getByRole("button", { name: words["info.technicalDetails"]() })).toHaveCount(0);
   expect(await violations()).toEqual([]);
 });
 

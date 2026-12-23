@@ -15,6 +15,10 @@ const quietCoast = "5eb97db7-0e14-4f7e-a883-38f7173f875f";
 const failedVersion = "c4e6a8b0-2d4f-4a6c-8e0a-2c4e6a8b0d1f";
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
+const wide = { width: 1440, height: 1000 };
+const technicalRow = (page: Page) => panel(page).getByRole("button", { name: words["info.technicalDetails"](), exact: true });
+const technicalBack = (page: Page) => panel(page).getByRole("button", { name: words["info.technicalDetailsBack"](), exact: true });
+
 const opener = (page: Page) => page.getByRole("button", { name: words["action.howItPlays"]() });
 const panel = (page: Page) => page.getByRole("dialog", { name: words["heading.howItPlays"]() });
 
@@ -135,4 +139,102 @@ test("where the server plays another version than the one asked for, How it play
   const menu = await openHowItPlays(page, undefined, failedVersion);
 
   await expect(menu.locator("p")).toHaveText([words["info.convertsSound"](), words["info.containerNotPlayed"](), words["info.anotherVersion"]()]);
+});
+
+test("with the keyboard alone, Technical details opens in place, and Escape goes back to it before it closes the menu", async ({ page }) => {
+  await page.setViewportSize(wide);
+  const menu = await openHowItPlays(page, "picture-and-sound");
+  await expect(menu).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(technicalRow(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(technicalBack(page)).toBeFocused();
+  await expect(technicalRow(page)).toHaveCount(0);
+  await expect(menu.locator("p")).toHaveCount(0);
+  await expect(menu.getByRole("columnheader")).toHaveText([words["info.original"](), words["info.delivered"]()]);
+  await expect(row(page, words["info.delivery"]()).getByRole("cell")).toHaveText(["Original file", "HLS streamContainer repackaged"]);
+  await expect(row(page, words["info.video"]()).getByRole("cell")).toHaveText(["HEVC · 3840 × 2160HDR10", "H.264 · 3840 × 2160Standard range · re-encoded"]);
+  await expect(row(page, words["heading.audio"]()).getByRole("cell")).toHaveText([
+    "Dolby TrueHD Atmostruehd · 8 channels (7.1)",
+    "Dolby Digital Plus · 5.1eac3 · 6 channels (5.1) · converted",
+  ]);
+  await expect(row(page, words["heading.subtitles"]()).getByRole("cell")).toHaveText(["", words["tracks.off"]()]);
+  await expectNoSeriousFinding(page);
+
+  await page.keyboard.press("Escape");
+  await expect(technicalRow(page)).toBeFocused();
+  await expect(menu.getByRole("columnheader")).toHaveText([words["info.theFilm"](), words["info.onThisDevice"]()]);
+  // Space opens it as Enter does, and its back row goes back as Escape does.
+  await page.keyboard.press("Space");
+  await expect(technicalBack(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(technicalRow(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(opener(page)).toBeFocused();
+});
+
+test("beside its button, Tab past Technical details closes How it plays, and Shift+Tab goes back to its facts", async ({ page }) => {
+  await page.setViewportSize(wide);
+  const menu = await openHowItPlays(page, "picture-and-sound");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(menu).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(technicalRow(page)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(menu).toBeHidden();
+  await expect(opener(page)).toBeFocused();
+});
+
+test("on the narrowest screen Technical details stacks in the sheet, which keeps the keyboard inside", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const sheet = await openHowItPlays(page, "picture-and-sound");
+  const close = sheet.getByRole("button", { name: words["action.close"]() });
+  await page.keyboard.press("Tab");
+  await expect(technicalRow(page)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(sheet).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(close).toBeFocused();
+
+  await technicalRow(page).click();
+  await expect(technicalBack(page)).toBeFocused();
+  // The row pressed was at the sheet's foot; the view it opens starts at its top, with Close in sight.
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await expect(sheet.getByRole("table")).toHaveCount(0);
+  await expect(sheet.getByRole("term")).toHaveText([words["info.delivery"](), words["info.video"](), words["heading.audio"](), words["heading.subtitles"]()]);
+  await expect(sheet.getByRole("definition")).toHaveText([
+    "HLS streamContainer repackagedOriginal: Original file",
+    "H.264 · 3840 × 2160Standard range · re-encodedOriginal: HEVC · 3840 × 2160 · HDR10",
+    "Dolby Digital Plus · 5.1eac3 · 6 channels (5.1) · convertedOriginal: Dolby TrueHD Atmos · truehd · 8 channels (7.1)",
+    words["tracks.off"](),
+  ]);
+  // Nothing runs past the sheet's sides.
+  expect(await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await expectNoSeriousFinding(page);
+
+  await technicalBack(page).click();
+  await expect(technicalRow(page)).toBeFocused();
+});
+
+test("Technical details names the subtitle showing by its format and place in the film, beside how it arrives", async ({ page }) => {
+  await page.setViewportSize(wide);
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}#/watch/film-reels`);
+  await filmOpened(page);
+  await showTheBand(page);
+  await page.getByRole("button", { name: words["action.subtitlesAndAudio"](), exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "French", exact: true }).click();
+  await expect(page.getByRole("menuitemradio", { name: "French", exact: true, checked: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await showTheBand(page);
+  await opener(page).click();
+  await expect(row(page, words["heading.subtitles"]()).getByRole("cell").last()).toContainText("French");
+  await technicalRow(page).click();
+  await expect(row(page, words["info.delivery"]()).getByRole("cell")).toHaveText(["Original file", "Direct file"]);
+  await expect(row(page, words["heading.subtitles"]()).getByRole("cell")).toHaveText(["SubRip (SRT)In file", "WebVTT"]);
 });

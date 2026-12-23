@@ -9,13 +9,22 @@ interface TabPlace {
   initialFocus: string | undefined;
 }
 
-// A sheet keeps focus inside: Tab goes round between the choices and Close instead of leaving. Where Close is not
-// drawn, beside the button, Tab closes the menu.
-function tabTarget({ panel, done, initialFocus }: TabPlace): HTMLElement | null {
-  const choice = (initialFocus ? panel?.querySelector<HTMLElement>(initialFocus) : null) ?? panel;
-  if (document.activeElement === done) return choice;
-  if (!done || done.getClientRects().length === 0) return null;
-  return done;
+// Where Tab stops: the choices, or the panel itself where it has none, then each row marked as a stop, then Close.
+function tabStops({ panel, done, initialFocus }: TabPlace): HTMLElement[] {
+  if (!panel) return [];
+  const choice = (initialFocus ? panel.querySelector<HTMLElement>(initialFocus) : null) ?? panel;
+  const rows = panel.querySelectorAll<HTMLElement>("[data-tab-stop]");
+  const drawn = done !== null && done.getClientRects().length > 0;
+  return [choice, ...rows, ...(drawn ? [done] : [])];
+}
+
+// A sheet keeps focus inside: Tab goes round its stops instead of leaving. Where Close is not drawn, beside the
+// button, Tab past either end closes the menu. Focus on anything else counts as on the choices.
+function tabTarget(place: TabPlace, step: 1 | -1): HTMLElement | undefined {
+  const stops = tabStops(place);
+  const next = Math.max(0, stops.findIndex((stop) => stop === document.activeElement)) + step;
+  const goesRound = place.done !== null && stops.includes(place.done);
+  return stops[goesRound ? (next + stops.length) % stops.length : next];
 }
 
 // Under 320 px tall the menu would show one row and lose its headings, so it is a sheet the window's whole height,
@@ -139,10 +148,12 @@ function SheetHead({ id, label, done, onClose }: { id: string; label: string; do
 // It takes focus when it opens; Close, Escape, Tab past its end or a click anywhere outside closes it, and focus returns
 // to the button. The click outside lands on a catcher over the picture, so it never also plays or pauses. Arrow keys
 // inside it are its own.
-export function Popover({ name, label, onClose, children, initialFocus, description }: {
+export function Popover({ name, label, onClose, onEscape = onClose, children, initialFocus, description }: {
   name: "tracks" | "info";
   label: string;
   onClose: () => void;
+  // Escape, where it goes back a level instead of closing.
+  onEscape?: () => void;
   children: ReactNode;
   initialFocus?: string;
   // One quiet line above the content, which screen readers hear as the panel's description.
@@ -212,8 +223,9 @@ export function Popover({ name, label, onClose, children, initialFocus, descript
           if (event.key !== "Escape" && event.key !== "Tab") return;
           event.preventDefault();
           event.stopPropagation();
+          if (event.key === "Escape") return onEscape();
           const place = { panel: panel.current, done: done.current, initialFocus };
-          const next = event.key === "Tab" ? tabTarget(place) : null;
+          const next = tabTarget(place, event.shiftKey ? -1 : 1);
           if (next) next.focus();
           else onClose();
         }}

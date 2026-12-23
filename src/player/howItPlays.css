@@ -1,5 +1,5 @@
 /* How it plays: a 620 wide menu above its button, the film beside this device in a table; under 600 px wide the
-   bottom sheet, each row stacked. Its facts are read only: nothing in it takes focus or answers a pointer. */
+   bottom sheet, each row stacked. Its facts are read only: only the row to and from Technical details takes focus. */
 
 .player-menu--info {
   inline-size: 620px;
@@ -56,6 +56,8 @@
   font-size: 0.8125rem;
   font-weight: var(--ref-font-weight-semibold);
   line-height: 1.6;
+  /* A part's name is ours and short: at large text its column widens before the word breaks. */
+  overflow-wrap: normal;
 }
 
 .player-how__table tbody td:first-of-type {
@@ -80,6 +82,18 @@
   line-height: 1.35;
 }
 
+/* Technical details: the row that opens it, under the facts, and the row back, at its top. */
+.player-how__foot {
+  margin-block-start: var(--ref-space-4);
+  padding-block-start: var(--ref-space-4);
+  border-block-start: var(--ref-border-hairline) solid #2e2e2e;
+}
+
+.player-how__back {
+  justify-content: flex-start;
+  font-weight: var(--ref-font-weight-semibold);
+}
+
 /* ---------- Under 600 px wide or 320 px tall: the bottom sheet, each row stacked ---------- */
 
 @media (max-width: @breakpoint(ref.breakpoint.width.menu-sheet-max)), (height < 320px) {
@@ -98,8 +112,13 @@
   }
 
   .player-how__list {
-    margin-block-start: var(--ref-space-4);
+    margin-block: var(--ref-space-4) 0;
     overflow-wrap: anywhere;
+  }
+
+  /* Room for the ring under the sheet's heading and Close. */
+  .player-how__back {
+    margin-block-start: var(--ref-space-8);
   }
 
   .player-how__row {

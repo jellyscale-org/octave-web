@@ -34,7 +34,7 @@ interface Reason {
 }
 
 // Any value but as-it-is is shown as converted, as the contract asks of a value it doesn't know.
-const asItIs = (sent: string) => sent === "as-it-is";
+export const asItIs = (sent: string) => sent === "as-it-is";
 
 const ranges: Readonly<Record<string, () => string>> = {
   sdr: words["info.standardRange"],
@@ -45,7 +45,7 @@ const ranges: Readonly<Record<string, () => string>> = {
 };
 
 // None for a range the design doesn't name, so no code shows raw.
-function rangeName(range: string): string | undefined {
+export function rangeName(range: string): string | undefined {
   return Object.hasOwn(ranges, range) ? ranges[range]?.() : undefined;
 }
 
@@ -145,7 +145,7 @@ function losesRangeUnnamed(how: How): boolean {
   return how.picture.rangePreservation === "base-layer-preservation" && how.picture.shown === how.picture.hdr;
 }
 
-function filmRange(how: How): string | undefined {
+export function filmRange(how: How): string | undefined {
   return losesRangeUnnamed(how) ? undefined : rangeName(how.picture.hdr);
 }
 
@@ -162,7 +162,7 @@ function summary(how: How): string {
   return words["info.asItIs"]();
 }
 
-function capitalized(text: string): string {
+export function capitalized(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
