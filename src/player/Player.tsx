@@ -6,7 +6,7 @@ import { useGoBack } from "../components/goBack.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { opened, pressed, startedByItself, startsByItself, tookNextEpisode } from "./autoPlay.ts";
 import type { AudioChoice, RefusedSound } from "./audioChoices.ts";
-import { PlayerControls, type PlayerMenu } from "./Controls.tsx";
+import { PlayerControls, useLayout, type PlayerMenu } from "./Controls.tsx";
 import { useFootCues } from "./cuesAbove.ts";
 import { useTopCues } from "./topCues.ts";
 import { CantPlay } from "./CantPlay.tsx";
@@ -260,7 +260,10 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   // The bar stays hidden as the film starts: paused only while it waits to open doesn't hold it, unless the start
   // itself waits paused.
   const band = useBand((state.paused && (!starting || pausedStart)) || menu !== undefined || bandHeld || counting || asking);
-  const notice = useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, opened: !starting, menuOpen: menu !== undefined, bandShown: band.shown });
+  const menuOpen = menu !== undefined;
+  // On a short screen an open menu reaches up over the notice's place.
+  const covered = useLayout() === "short" && menuOpen;
+  const notice = useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, opened: !starting, menuOpen, covered, bandShown: band.shown });
   usePanelSize(panelBox, container, video);
   useTopCues(container, video);
   useFootCues(container, video);

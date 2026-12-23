@@ -13,29 +13,37 @@ export interface NoticeHandle {
 }
 
 // Which notice shows. The warning shows once on its own, then beside the bar while it lasts, and on its own again only
-// when it comes anew (forecasts). A sound that failed shows once, unless the open menu's row or the warning is there.
-export function useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, opened, menuOpen, bandShown }: {
+// when it comes anew (forecasts). A menu that covers the place hides it: one already shown comes back beside the bar, and
+// one that came meanwhile waits for the menu to close. A sound that failed shows once, unless the open menu's row or the
+// warning is there.
+export function useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, opened, menuOpen, covered, bandShown }: {
   endsSoon: boolean;
   forecasts: number;
   refusedSound: RefusedSound | undefined;
   onSoundTold: ((id: string) => void) | undefined;
   opened: boolean;
   menuOpen: boolean;
+  covered: boolean;
   bandShown: boolean;
 }): NoticeHandle {
   const [told, setTold] = useState(0);
   // A pointer on its way to Close shows the bar, so Close holds until the bar next hides.
   const [closed, setClosed] = useState(false);
+  const [wasCovered, setWasCovered] = useState(covered);
   if (!endsSoon && told !== forecasts) setTold(forecasts);
+  if (covered !== wasCovered) {
+    setWasCovered(covered);
+    if (covered) setTold(forecasts);
+  }
   if (closed && (!endsSoon || !bandShown)) setClosed(false);
 
   const alone = endsSoon && told !== forecasts;
   const warning = alone || (endsSoon && bandShown && !closed);
   useEffect(() => {
-    if (!alone) return;
+    if (!alone || covered) return;
     const timer = window.setTimeout(() => setTold(forecasts), endsSoonMs);
     return () => window.clearTimeout(timer);
-  }, [alone, forecasts]);
+  }, [alone, covered, forecasts]);
 
   const soundId = refusedSound?.id;
   const overruled = menuOpen || warning;
@@ -53,6 +61,7 @@ export function useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, open
   }, [forecasts]);
 
   const sound = soundId !== undefined && opened && !overruled;
+  if (covered) return { showing: undefined, besideBar: endsSoon && !alone, close };
   if (warning) return { showing: "endsSoon", besideBar: !alone, close };
   return { showing: sound ? "refusedSound" : undefined, besideBar: endsSoon && !sound, close };
 }
