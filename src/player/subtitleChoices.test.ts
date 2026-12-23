@@ -49,3 +49,29 @@ test("a subtitle of pictures can't be shown here, and one from a file beside the
     { id: "pictures", note: "Not supported", disabled: true },
   ]);
 });
+
+const twins: Version = {
+  ...version,
+  tracks: [subtitle("first", "eng"), subtitle("second", "eng"), subtitle("french", "fre")],
+};
+
+test("of two tracks alike the one showing, on its way or kept has the one row", () => {
+  const ids = (subtitles: Parameters<typeof subtitleChoice>[1]) =>
+    subtitleChoice(twins, subtitles, async () => "playing", () => undefined, "en-US")?.rows.map((row) => row.id);
+  assert.deepEqual(ids({ picks: true }), ["first", "french"]);
+  for (const held of ["pickedId", "joinedId", "pendingId", "keptId"]) {
+    assert.deepEqual(ids({ picks: true, [held]: "second" }), ["second", "french"], held);
+  }
+  assert.deepEqual(ids({ picks: true, pickedId: "second", keptId: "first" }), ["second", "french"]);
+});
+
+test("a track that shares another's row still plays when it is chosen again", () => {
+  const played: string[] = [];
+  const play = async (id: string) => {
+    played.push(id);
+    return "overtaken" as const;
+  };
+  const choice = subtitleChoice(twins, { picks: true }, play, () => assert.fail("the pick was cleared"), "en-US");
+  assert.equal(choice?.choose("second", () => undefined), true);
+  assert.deepEqual(played, ["second"]);
+});

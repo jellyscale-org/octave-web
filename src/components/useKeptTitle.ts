@@ -41,9 +41,10 @@ function willAsk({ takes, kept, languages }: PlayFacts, versions: readonly Versi
 
 // The rows a page offers of one kind: the shown version's, and the track Play asks for where only another version has
 // it, so the choice in use can always be seen and picked again.
-function offered(versions: readonly Version[], kind: TrackKind, shown: readonly NamedTrack[], asked: string | undefined) {
+function offered(versions: readonly Version[], version: Version | undefined, kind: TrackKind, asked: string | undefined) {
+  const shown = namedTracks(version, kind, undefined, [asked]);
   if (asked === undefined || shown.some((entry) => entry.track.id === asked)) return shown;
-  const own = namedTracks(versions.find((version) => version.tracks?.some((track) => track.id === asked)), kind);
+  const own = namedTracks(versions.find((other) => other.tracks?.some((track) => track.id === asked)), kind, undefined, [asked]);
   const at = own.findIndex((entry) => entry.track.id === asked);
   const added = own[at];
   if (!added) return shown;
@@ -78,6 +79,6 @@ export function useKeptTitle(titleId: string | undefined, versions: readonly Ver
 
   const known = facts === undefined || facts === "unread" ? undefined : willAsk(facts, versions, versionId, picked);
   const asked = { audio: known?.audio, subtitle: known?.subtitles };
-  const rows = (kind: TrackKind, shown: readonly NamedTrack[]) => offered(versions, kind, shown, asked[kind]);
+  const rows = (kind: TrackKind, shown: Version | undefined) => offered(versions, shown, kind, asked[kind]);
   return { pending: titleId !== undefined && facts === undefined, audio: known?.audio, subtitles: known?.subtitles, rows, keep };
 }

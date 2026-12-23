@@ -816,6 +816,24 @@ titleDetails.set("film-lines", film("film-lines", "Lines", 2018, [
     track("lines-copy", "subtitle", "fra", { derived: true, derivedFrom: "lines-pictures" }),
   ]),
 ]));
+// A film whose subtitle tracks are told apart only by their files' titles, with two English tracks alike in every way,
+// and a second version whose two French tracks are alike too.
+titleDetails.set("film-accents", film("film-accents", "Accents", 2017, [
+  ready("accents-version", 90, 1920, "sdr", [
+    track("accents-audio", "audio", "eng", { default: true, codec: "aac" }),
+    track("accents-english", "subtitle", "eng"),
+    track("accents-deaf", "subtitle", "eng", { title: "English SDH", hearingImpaired: true }),
+    track("accents-deaf-again", "subtitle", "eng", { title: "English SDH", hearingImpaired: true }),
+    track("accents-castilian", "subtitle", "spa", { title: "Castilian" }),
+    track("accents-latin", "subtitle", "spa", { title: "Latin American" }),
+    track("accents-latin-talk", "subtitle", "spa", { title: "Latin American (Commentary)", commentary: true }),
+  ]),
+  ready("accents-small", 90, 1280, "sdr", [
+    track("accents-small-audio", "audio", "eng", { default: true, codec: "aac" }),
+    track("accents-french", "subtitle", "fra"),
+    track("accents-french-again", "subtitle", "fra"),
+  ]),
+]));
 // Thirty subtitles, so every Subtitles menu is longer than the window.
 const voices = ["afr", "ara", "bul", "ces", "dan", "deu", "ell", "eng", "est", "fin", "fra", "heb", "hin", "hrv", "hun", "ind", "ita", "jpn", "kor", "lav", "lit", "nld", "nor", "pol", "por", "ron", "spa", "swe", "tur", "ukr"];
 titleDetails.set("film-voices", film("film-voices", "Thirty Voices", 2021, [

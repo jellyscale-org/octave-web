@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Track, Version } from "../contract/models.ts";
 import { choosablePick, pictureSubtitleLines, subtitleNote } from "./subtitleRule.ts";
-import { namedTracks } from "./titleDetails.ts";
+import { everySubtitle, namedTracks } from "./titleDetails.ts";
 
 function subtitle(id: string, language: string, marks: Partial<Track> = {}): Track {
   return {
@@ -44,6 +44,20 @@ test("How it plays says why for each subtitle of pictures by its own label, and 
   assert.deepEqual(pictureSubtitleLines(namedTracks(version, "subtitle", "en-US")), [
     "English subtitles are pictures, which browsers can’t show.",
     "English · Signs & foreign subtitles are pictures, which browsers can’t show.",
+    "French subtitles are pictures, which browsers can’t show. A text copy is in the list.",
+  ]);
+});
+
+test("two tracks of pictures alike are said once, with a text copy read from either", () => {
+  const version: Version = {
+    id: "version", state: "ready", lengthMs: null, picture: null, chapters: null,
+    tracks: [
+      subtitle("first", "fra", pictures),
+      subtitle("second", "fra", pictures),
+      subtitle("copy", "fra", { derived: true, derivedFrom: "second" }),
+    ],
+  };
+  assert.deepEqual(pictureSubtitleLines(everySubtitle(version, "en-US")), [
     "French subtitles are pictures, which browsers can’t show. A text copy is in the list.",
   ]);
 });
