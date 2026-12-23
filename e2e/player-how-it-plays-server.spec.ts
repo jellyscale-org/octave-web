@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
@@ -41,6 +41,20 @@ async function expectNoSeriousFinding(page: Page) {
 
 function row(page: Page, part: string) {
   return panel(page).getByRole("row", { name: new RegExp(`^${part}`) });
+}
+
+// Each press scrolls the menu a step; the row comes whole into view, clipped by nothing.
+async function arrowDownTo(page: Page, target: Locator) {
+  await expect.poll(async () => {
+    await page.keyboard.press("ArrowDown");
+    return target.evaluate((element) => new Promise<number>((resolve) => {
+      const watch = new IntersectionObserver(([entry]) => {
+        watch.disconnect();
+        resolve(entry?.intersectionRatio ?? 0);
+      });
+      watch.observe(element);
+    }));
+  }).toBe(1);
 }
 
 test("beside its button How it plays sets the film beside this device, each reason under the row it explains", async ({ page }) => {
@@ -99,20 +113,18 @@ test("on a short screen the keyboard scrolls How it plays' facts into view, thou
   await expect(menu).toBeFocused();
   expect(await menu.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
   await expect(subtitles).not.toBeInViewport({ ratio: 1 });
-  // Each press scrolls the menu a step; the row comes whole into view, clipped by nothing.
-  await expect.poll(async () => {
-    await page.keyboard.press("ArrowDown");
-    return subtitles.evaluate((element) => new Promise<number>((resolve) => {
-      const watch = new IntersectionObserver(([entry]) => {
-        watch.disconnect();
-        resolve(entry?.intersectionRatio ?? 0);
-      });
-      watch.observe(element);
-    }));
-  }).toBe(1);
+  await arrowDownTo(page, subtitles);
   await expect(subtitles).toBeInViewport({ ratio: 1 });
   await expect(menu).toBeFocused();
   await expectNoSeriousFinding(page);
+
+  // Technical details scrolls the same way, with the keyboard on its back row.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(technicalBack(page)).toBeFocused();
+  await expect(subtitles).not.toBeInViewport({ ratio: 1 });
+  await arrowDownTo(page, subtitles);
+  await expect(technicalBack(page)).toBeFocused();
 });
 
 test("a reason about the file sits under the summary, and the summary names what the server converts", async ({ page }) => {
