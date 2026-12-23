@@ -2,7 +2,7 @@ import type { Track, Version } from "../contract/models.ts";
 import type { Languages } from "../data/languagePreferences.ts";
 import { canChoose } from "../data/subtitleRule.ts";
 import { words } from "../words.ts";
-import { languageName, primaryLanguage } from "./labels.ts";
+import { knownLanguage, primaryLanguage } from "./labels.ts";
 
 // The profile's languages as soft hints on Play. A hint is never a pick: the server says what plays, and an explicit
 // pick, or the viewer's own Off, always wins.
@@ -148,14 +148,16 @@ export function unmetNotes(hinted: Hints, tracks: readonly Track[], kind: string
   const subtitleLanguage = hinted.subtitles;
   const noSound = soundLanguage !== undefined && !sounds.some((track) => sameLanguage(track.language, soundLanguage));
   const noSubtitles = subtitleLanguage !== undefined && !subtitles.some((track) => sameLanguage(track.language, subtitleLanguage));
+  // The profile may keep a language this browser has no name for; there is nothing to say about one that can't be named.
+  const soundName = knownLanguage(soundLanguage);
+  const subtitleName = knownLanguage(subtitleLanguage);
   return {
-    ...(noSound ? { audio: words["tracks.noAudioInLanguage"]({ language: languageName(soundLanguage), kind }) } : {}),
-    ...(noSubtitles ? { subtitles: subtitlesNote(subtitleLanguage, showable) } : {}),
+    ...(noSound && soundName ? { audio: words["tracks.noAudioInLanguage"]({ language: soundName, kind }) } : {}),
+    ...(noSubtitles && subtitleName ? { subtitles: subtitlesNote(subtitleLanguage, subtitleName, showable) } : {}),
   };
 }
 
-function subtitlesNote(language: string, showable: readonly Track[]): string {
-  const name = languageName(language);
+function subtitlesNote(language: string, name: string, showable: readonly Track[]): string {
   const copied = showable.some((track) => track.derived === true && sameLanguage(track.language, language));
   return copied ? words["tracks.subtitlesTextCopy"]({ language: name }) : words["tracks.noSubtitlesInLanguage"]({ language: name });
 }

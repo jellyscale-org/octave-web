@@ -1,7 +1,7 @@
 import type { How, Track } from "../contract/models.ts";
 import { dotted } from "../data/display.ts";
-import { channelLayout, channelWords } from "../data/titleDetails.ts";
-import { cleanName } from "../data/untrusted.ts";
+import { channelLayout } from "../data/titleDetails.ts";
+import { isolate, shortName } from "../data/untrusted.ts";
 import { words } from "../words.ts";
 import { formatName, formatOf } from "./audioChoices.ts";
 import type { PlayerSource } from "./engine.ts";
@@ -107,12 +107,8 @@ function soundFacts({ codec, channels }: Sound): string | undefined {
   const count = channels && channels > 0 ? words["info.channelCount"]({ count: channels }) : undefined;
   const layout = channels ? channelLayout(channels) : undefined;
   const laidOut = count && layout ? words["info.channelLayout"]({ channels: count, layout }) : count;
-  return joined(cleanName(codec ?? ""), laidOut);
-}
-
-// "AAC · Stereo".
-function soundName({ format, channels }: Sound): string | undefined {
-  return joined(format, channels && channels > 0 ? capitalized(channelWords(channels)) : undefined);
+  const name = shortName(codec);
+  return joined(name === null ? undefined : isolate(name), laidOut);
 }
 
 function audioRow({ sound }: How, track: Track | undefined): DetailRow {
@@ -123,9 +119,8 @@ function audioRow({ sound }: How, track: Track | undefined): DetailRow {
   const state = stateOf(sound.sent);
   const part = words["heading.audio"]();
   const original = known([film.format, facts]);
-  if (asItIs(sound.sent)) return { part, original, delivered: known([delivered(film.format, film.format), delivered(facts, facts, state)]) };
-  const here: Sound = { format: formatName(sound.codec), codec: sound.codec, channels: sound.channels };
-  return { part, original, delivered: known([delivered(soundName(here), soundName(film)), delivered(soundFacts(here), facts, state)]) };
+  const here: Sound = asItIs(sound.sent) ? film : { format: formatName(sound.codec), codec: sound.codec, channels: sound.channels };
+  return { part, original, delivered: known([delivered(here.format, film.format), delivered(soundFacts(here), facts, state)]) };
 }
 
 // This player shows every subtitle as WebVTT, from its own link or from the stream. A text copy read from pictures is

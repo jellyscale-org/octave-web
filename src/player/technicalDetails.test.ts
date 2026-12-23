@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { How, Track } from "../contract/models.ts";
+import { isolate } from "../data/untrusted.ts";
 import { technicalDetails, type DetailRow } from "./technicalDetails.ts";
 
 function track(codec: string, marks: Partial<Track> = {}): Track {
@@ -40,7 +41,7 @@ test("a film sent as it is gives the same facts on both sides, each ending as it
   assert.deepEqual(details(direct, { sound: atmos, showing: "words", tracks: [subRip] }), [
     { part: "Delivery", original: ["Original file"], delivered: plain("Direct file") },
     { part: "Video", original: ["HEVC · 3840 × 2160", "HDR10"], delivered: plain("HEVC · 3840 × 2160", "HDR10 · as it is") },
-    { part: "Audio", original: ["Dolby TrueHD Atmos", "truehd · 8 channels (7.1)"], delivered: plain("Dolby TrueHD Atmos", "truehd · 8 channels (7.1) · as it is") },
+    { part: "Audio", original: ["Dolby TrueHD Atmos", `${isolate("truehd")} · 8 channels (7.1)`], delivered: plain("Dolby TrueHD Atmos", `${isolate("truehd")} · 8 channels (7.1) · as it is`) },
     { part: "Subtitles", original: ["SubRip (SRT)", "In file"], delivered: bold("WebVTT") },
   ]);
 });
@@ -49,7 +50,7 @@ test("a converted film sets the original's exact facts beside what arrives, and 
   assert.deepEqual(details(converted, { sound: atmos }), [
     { part: "Delivery", original: ["Original file"], delivered: [...bold("HLS stream"), ...plain("Container repackaged")] },
     { part: "Video", original: ["HEVC · 3840 × 2160", "HDR10"], delivered: bold("H.264 · 1920 × 1080", "Standard range · re-encoded") },
-    { part: "Audio", original: ["Dolby TrueHD Atmos", "truehd · 8 channels (7.1)"], delivered: bold("AAC · Stereo", "aac · 2 channels · converted") },
+    { part: "Audio", original: ["Dolby TrueHD Atmos", `${isolate("truehd")} · 8 channels (7.1)`], delivered: bold("AAC", `${isolate("aac")} · 2 channels · converted`) },
     { part: "Subtitles", original: [], delivered: plain("Off") },
   ]);
 });
@@ -58,7 +59,11 @@ test("a line whose facts stay the same isn't marked, though the picture or the s
   const sameSize: How = { ...converted, picture: { ...converted.picture, codec: "hevc", width: 3840, height: 2160, shown: "hdr10" } };
   assert.deepEqual(rowOf(details(sameSize), "Video")?.delivered, plain("HEVC · 3840 × 2160", "HDR10 · re-encoded"));
   const sameSound: How = { ...converted, sound: { sent: "converted", codec: "aac", channels: 2, filmCodec: "aac", filmChannels: 2 } };
-  assert.deepEqual(rowOf(details(sameSound, { sound: track("aac", { channels: 2 }) }), "Audio")?.delivered, plain("AAC · Stereo", "aac · 2 channels · converted"));
+  assert.deepEqual(rowOf(details(sameSound, { sound: track("aac", { channels: 2 }) }), "Audio")?.delivered, plain("AAC", `${isolate("aac")} · 2 channels · converted`));
+  // Fewer channels in the same format: only the line that gives the channels differs.
+  const fewer = rowOf(details(sameSound, { sound: track("aac", { channels: 6 }) }), "Audio");
+  assert.deepEqual(fewer?.original, ["AAC", `${isolate("aac")} · 6 channels (5.1)`]);
+  assert.deepEqual(fewer?.delivered, [...plain("AAC"), ...bold(`${isolate("aac")} · 2 channels · converted`)]);
 });
 
 test("a fact the answer doesn't give is left out, and an original not known marks nothing", () => {
@@ -77,9 +82,21 @@ test("a fact the answer doesn't give is left out, and an original not known mark
 
 test("a sound names its codec raw, where the default view leaves an unnamed one out", () => {
   const rare = track("made-up-codec", { channels: 1 });
-  assert.deepEqual(rowOf(details(direct, { sound: rare }), "Audio")?.original, ["made-up-codec · 1 channel"]);
+  assert.deepEqual(rowOf(details(direct, { sound: rare }), "Audio")?.original, [`${isolate("made-up-codec")} · 1 channel`]);
   // The film's track isn't known: what the answer says of it stands in.
-  assert.deepEqual(rowOf(details(converted), "Audio")?.original, ["Dolby TrueHD", "truehd · 8 channels (7.1)"]);
+  assert.deepEqual(rowOf(details(converted), "Audio")?.original, ["Dolby TrueHD", `${isolate("truehd")} · 8 channels (7.1)`]);
+});
+
+test("a codec name from the server is cleaned, cut short, and kept from reordering the words around it", () => {
+  const original = (codec: string) => rowOf(details(direct, { sound: track(codec, { channels: 6 }) }), "Audio")?.original;
+  assert.deepEqual(original("made\u202e-\u200bup\n"), [`${isolate("made-up")} · 6 channels (5.1)`]);
+  assert.deepEqual(original("x".repeat(40)), [`${isolate(`${"x".repeat(30)}…`)} · 6 channels (5.1)`]);
+  assert.deepEqual(original("\u200b"), ["6 channels (5.1)"]);
+});
+
+test("a picture sent as it is arrives in the film's range, whichever one the screen shows it in", () => {
+  const shownStandard: How = { ...direct, picture: { ...direct.picture, shown: "sdr" } };
+  assert.deepEqual(rowOf(details(shownStandard), "Video")?.delivered, plain("HEVC · 3840 × 2160", "HDR10 · as it is"));
 });
 
 test("a film whose HDR layers are lost under the same range name leaves the original's range out", () => {
