@@ -17,6 +17,8 @@ export interface SessionAudio {
   readonly picks: boolean;
   // The track last picked, when the server refused it.
   readonly refusedId?: string;
+  // The film is starting again and the new Play has not answered, so which track plays isn't known yet.
+  readonly asking?: boolean;
 }
 
 export interface AudioRow {
@@ -127,8 +129,8 @@ export function convertedNote(how: How, track: Track | undefined): string | unde
 // fewer channels than the track has loses those, and Atmos with them. A track the server converts for any other reason
 // loses nothing the note can name.
 function noteFor(track: Track, audio: SessionAudio, playingId: string | undefined): string | undefined {
-  if (track.id === audio.refusedId) return words["tracks.soundNotPlayed"]();
   if (track.id === playingId) return convertedNote(audio.how, track);
+  if (track.id === audio.refusedId) return words["tracks.soundNotPlayed"]();
   const capability = audio.plays.find((sound) => sound.codec === track.codec);
   if (!capability) return lossNote(undefined, hasAtmos(track));
   const lost = channelsLost(track.channels, capability.maxChannels);
@@ -153,15 +155,15 @@ function labelOf(name: string, track: Track): string {
   });
 }
 
-export function audioChoice(tracks: readonly Track[], audio: SessionAudio, choose: (id: string) => void): AudioChoice {
+function namedSounds(tracks: readonly Track[]): { track: Track; label: string }[] {
   const sounds = tracks.filter((track) => track.kind === "audio");
   const names = trackNames(sounds.map(withoutPurpose));
+  return sounds.map((track, index) => ({ track, label: labelOf(names[index] ?? trackName(track), track) }));
+}
+
+export function audioChoice(tracks: readonly Track[], audio: SessionAudio, choose: (id: string) => void): AudioChoice {
   const playingId = playingTrack(audio.tracks);
-  const rows = sounds.map((track, index) => ({
-    id: track.id,
-    label: labelOf(names[index] ?? trackName(track), track),
-    note: noteFor(track, audio, playingId),
-  }));
+  const rows = namedSounds(tracks).map(({ track, label }) => ({ id: track.id, label, note: noteFor(track, audio, playingId) }));
   // The track already playing is no new pick.
   const pick = (id: string) => {
     if (id !== playingId) choose(id);
@@ -174,10 +176,17 @@ export interface RefusedSound {
   readonly id: string;
   readonly picked: string;
   readonly previous?: string;
+  // The one playing instead isn't known yet.
+  readonly asking: boolean;
 }
 
-export function refusedSoundOf(audio: AudioChoice | undefined): RefusedSound | undefined {
-  const refused = audio?.rows.find((row) => row.id === audio.refusedId);
-  if (!refused) return undefined;
-  return { id: refused.id, picked: refused.label, previous: audio?.rows.find((row) => row.id === audio.playingId)?.label };
+// The film may play on in another version, which doesn't list the sound that failed: it is named from the one that does.
+// Nothing failed where that sound, or one of the same name, is what plays.
+export function refusedSoundOf(versions: readonly (readonly Track[])[], playing: readonly Track[], audio: SessionAudio): RefusedSound | undefined {
+  const labelIn = (tracks: readonly Track[], id: string | undefined) => namedSounds(tracks).find(({ track }) => track.id === id)?.label;
+  const { refusedId } = audio;
+  const picked = [playing, ...versions].map((tracks) => labelIn(tracks, refusedId)).find((label) => label !== undefined);
+  const previous = labelIn(playing, playingTrack(audio.tracks));
+  if (refusedId === undefined || picked === undefined || picked === previous) return undefined;
+  return { id: refusedId, picked, previous, asking: audio.asking === true };
 }

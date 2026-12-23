@@ -228,15 +228,15 @@
   border-radius: 50%;
 }
 
-/* Back's ring sits over the picture, where rose alone is under 3:1 on a bright frame; a band of the title's
+/* The ring of Back, and of a notice's Close, sits over the picture, where rose alone is under 3:1 on a bright frame; a band of the title's
    ground outside the ring gives it a surface it meets 3:1 against. */
-.player-icon--back:focus-visible {
+:is(.player-icon--back, .player-notice__close):focus-visible {
   box-shadow: 0 0 0 calc(var(--sys-focus-ring-offset) + var(--sys-focus-ring-width) + 3px)
     color-mix(in srgb, var(--player-ground) 94%, transparent);
 }
 
-/* Back's name hangs below it, where there is room; above it would leave the window. */
-.player-icon--back > .player-tip {
+/* The name hangs below, where there is room: Back's would leave the window above it, and Close's lie under the top band. */
+:is(.player-icon--back, .player-notice__close) > .player-tip {
   inset-block-end: auto;
   inset-block-start: calc(100% + var(--sys-space-s));
 }

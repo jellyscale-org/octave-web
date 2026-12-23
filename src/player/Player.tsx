@@ -6,7 +6,7 @@ import { useGoBack } from "../components/goBack.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { opened, pressed, startedByItself, startsByItself, tookNextEpisode } from "./autoPlay.ts";
 import type { AudioChoice, RefusedSound } from "./audioChoices.ts";
-import { PlayerControls, useLayout, type PlayerMenu } from "./Controls.tsx";
+import { PlayerControls, type PlayerMenu } from "./Controls.tsx";
 import { useFootCues } from "./cuesAbove.ts";
 import { useTopCues } from "./topCues.ts";
 import { CantPlay } from "./CantPlay.tsx";
@@ -31,7 +31,6 @@ import { useVideoState } from "./useVideoState.ts";
 import { useWatchdog } from "./useWatchdog.ts";
 import { Loader } from "./Loader.tsx";
 import { Notice } from "./Notice.tsx";
-import { useSheet } from "./Popover.tsx";
 import { placeLoader } from "./placeLoader.ts";
 import { useOpening, type OpeningPhase } from "./useOpening.ts";
 import { withTitleSubtitles, type SubtitleChoice } from "./subtitleChoices.ts";
@@ -261,12 +260,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   // The bar stays hidden as the film starts: paused only while it waits to open doesn't hold it, unless the start
   // itself waits paused.
   const band = useBand((state.paused && (!starting || pausedStart)) || menu !== undefined || bandHeld || counting || asking);
-  const menuOpen = menu !== undefined;
-  // A bottom sheet, or a menu on a short screen, reaches up over the notice's place.
-  const short = useLayout() === "short";
-  const sheet = useSheet();
-  const covered = menuOpen && (short || sheet);
-  const notice = useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, opened: !starting, menuOpen, covered, bandShown: band.shown });
+  const notice = useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, opened: !starting, menuOpen: menu !== undefined, bandShown: band.shown });
   usePanelSize(panelBox, container, video);
   useTopCues(container, video);
   useFootCues(container, video);
@@ -436,7 +430,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
       {!starting && buffering && !engine.failed && <Loader step="mid" />}
       {engine.failed && <CantPlay kind={kind} {...failureNames} back={back} stop={engine.stop} onRetry={onRetry ?? engine.retry} />}
       {!engine.failed && (
-        <Notice notice={notice} kind={kind} refusedSound={refusedSound} onFocusHeld={setBandHeld} onFocusLost={() => pause.current?.focus()} />
+        <Notice notice={notice} kind={kind} onHeld={setBandHeld} onFocusLost={() => pause.current?.focus()} />
       )}
       {!engine.failed && (
         <div

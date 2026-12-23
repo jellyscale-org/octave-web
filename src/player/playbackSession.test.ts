@@ -1602,6 +1602,22 @@ test("a saved sound the browser can't play starts the film again in its own soun
   session.close();
 }));
 
+test("a sound that failed is marked as waiting for the new Play until that answers, so nothing is told half", withTimers(async () => {
+  const { server } = fakeServer({ languages: frenchSaved, picks: hintsTaken, answer: streaming("flac", "as-it-is", "fr"), typePlays: flacRefused });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film", audioOf: [englishThenFrench] }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  await session.videoFailed(3);
+  await settle();
+
+  const told = states.flatMap((state) => (state.status === "playing" && state.audio.refusedId === "fr" ? [state.audio.asking === true] : []));
+  assert.deepEqual([told[0], told.at(-1)], [true, false]);
+  assert.equal(states.some((state) => state.status === "playing" && state.audio.refusedId === "fr" && state.audio.tracks.length === 0 && !state.audio.asking), false);
+  session.close();
+}));
+
 test("a saved sound whose failure no check pins on it is dropped after one failure too, and the film plays on in its own", withTimers(async () => {
   for (const typePlays of [() => true, () => false, () => { throw new Error("no answer"); }]) {
     const cannotPlay: CannotPlay[] = [];

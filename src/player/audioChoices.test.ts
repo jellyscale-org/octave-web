@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { How, Track, TrackDelivery } from "../contract/models.ts";
-import { audioChoice, convertedNote, type SessionAudio } from "./audioChoices.ts";
+import { audioChoice, convertedNote, refusedSoundOf, type SessionAudio } from "./audioChoices.ts";
 
 function track(id: string, codec: string, channels: number, marks: Partial<Track> = {}): Track {
   return {
@@ -146,4 +146,31 @@ test("every audio purpose shows in order after the format", () => {
   assert.equal(labelOf(track("l", "ac3", 2, { audioDescription: true, hearingImpaired: true })), "English stereo, Dolby Digital, audio description, for hard of hearing");
   assert.equal(labelOf(track("m", "ac3", 2, { default: true, audioDescription: true, hearingImpaired: true, commentary: true })), "English stereo, Dolby Digital, original, audio description, for hard of hearing, commentary");
   assert.equal(labelOf(track("n", "ac3", 2, { commentary: true, hearingImpaired: true })), "English stereo, Dolby Digital, for hard of hearing, commentary");
+});
+
+test("a sound that couldn't play is told with the one playing instead, where the answer names it", () => {
+  const sounds = [track("en", "aac", 6, { default: true }), track("fr", "opus", 6, { language: "fra" })];
+  const sent = (trackId: string): TrackDelivery[] => [{ trackId, delivery: "in-stream", fileOrder: 0, reason: null }];
+  const refused = (audio: SessionAudio) => refusedSoundOf([sounds], sounds, audio);
+
+  assert.deepEqual(refused(sessionAudio(sent("en"), asItIs, "fr")), { id: "fr", picked: "French 5.1, Opus", previous: "English 5.1, AAC, original", asking: false });
+  assert.deepEqual(refused(sessionAudio([], asItIs, "fr")), { id: "fr", picked: "French 5.1, Opus", previous: undefined, asking: false });
+  assert.equal(refused({ ...sessionAudio([], asItIs, "fr"), asking: true })?.asking, true);
+  assert.equal(refused(sessionAudio(sent("en"), asItIs)), undefined);
+});
+
+test("a sound that plays after all is not said to have failed, by a notice or by its row", () => {
+  const sent: TrackDelivery[] = [{ trackId: "fr", delivery: "in-stream", fileOrder: 0, reason: null }];
+  const sounds = [track("fr", "opus", 6, { language: "fra" })];
+  const audio = sessionAudio(sent, asItIs, "fr");
+  assert.equal(refusedSoundOf([sounds], sounds, audio), undefined);
+  assert.equal(audioChoice(sounds, audio, () => undefined).rows[0]?.note, undefined);
+});
+
+test("a sound that failed is named from its own version when the film plays on in another, unless that plays one of the same name", () => {
+  const first = [track("en", "aac", 6, { default: true }), track("fr", "opus", 6, { language: "fra" })];
+  const other = [track("other-en", "aac", 6, { default: true })];
+  const sent: TrackDelivery[] = [{ trackId: "other-en", delivery: "in-stream", fileOrder: 0, reason: null }];
+  assert.deepEqual(refusedSoundOf([first, other], other, sessionAudio(sent, asItIs, "fr")), { id: "fr", picked: "French 5.1, Opus", previous: "English 5.1, AAC, original", asking: false });
+  assert.equal(refusedSoundOf([first, other], other, sessionAudio(sent, asItIs, "en")), undefined);
 });

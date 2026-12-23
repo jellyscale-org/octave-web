@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
@@ -41,6 +41,55 @@ async function signedInKeeping(page: Page, language: string | null): Promise<str
   return seed.key;
 }
 
+const picks = `${fakeServerAddress}api/v1/titles/film-rooms/track-picks`;
+const keptFrench = { audioTrackId: "rooms-fr", subtitleTrackId: null };
+
+async function keepsFrench(page: Page) {
+  const headers = { "jellyscale-page-key": await signedInKeeping(page, null) };
+  expect((await page.request.put(picks, { headers, data: keptFrench })).ok()).toBe(true);
+  return headers;
+}
+
+// The film plays in the kept French, and then this browser fails on it.
+async function failsInFrench(page: Page) {
+  await keepsFrench(page);
+  await page.context().clearCookies({ name: "fake-pick" });
+  const asked = page.waitForRequest(isPlay);
+  await page.goto(watchRooms);
+  expect(((await asked).postDataJSON() as { audioTrackId?: string }).audioTrackId).toBe("rooms-fr");
+  await playing(page);
+  return () => page.locator("video").evaluate((element: HTMLVideoElement) => {
+    Object.defineProperty(element, "error", { value: { code: 4 }, configurable: true });
+    element.dispatchEvent(new Event("error"));
+  });
+}
+
+// Every wording the notice shows from now on, however briefly.
+async function noticesSeen(page: Page): Promise<() => Promise<string[]>> {
+  const seen = await page.evaluateHandle(() => {
+    const words: string[] = [];
+    new MutationObserver(() => {
+      const shown = document.querySelector(".player-notice__panel")?.textContent;
+      if (shown && shown !== words.at(-1)) words.push(shown);
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    return words;
+  });
+  return () => seen.jsonValue();
+}
+
+// Keeps the next Play waiting until the function it gives is called.
+async function holdPlay(page: Page, answer: (route: Route) => Promise<void>): Promise<() => void> {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/playbacks", async (route) => {
+    await held;
+    await answer(route);
+  });
+  return () => release();
+}
+
 async function playing(page: Page) {
   await filmOpened(page);
   const video = page.locator("video");
@@ -77,10 +126,7 @@ test("a film that can't start in the profile's saved language says so at the top
 });
 
 test("the sound kept for this film that can't play is told by the notice, isn't said to be in use, and stays kept", async ({ page }) => {
-  const headers = { "jellyscale-page-key": await signedInKeeping(page, null) };
-  const picks = `${fakeServerAddress}api/v1/titles/film-rooms/track-picks`;
-  const kept = { audioTrackId: "rooms-fr", subtitleTrackId: null };
-  expect((await page.request.put(picks, { headers, data: kept })).ok()).toBe(true);
+  const headers = await keepsFrench(page);
   await page.goto(watchRooms);
   await expect(refusal(page)).toBeVisible({ timeout: 20_000 });
   await expect(refusal(page).locator("p")).toHaveText([failedLine, playingLine]);
@@ -90,7 +136,40 @@ test("the sound kept for this film that can't play is told by the notice, isn't 
   await expect(french(page)).toHaveAccessibleDescription(rowNote);
   await expect(page.getByText(/^Kept for /)).toHaveCount(0);
   await expect(refusal(page)).toHaveCount(0);
-  expect(await (await page.request.get(picks, { headers })).json()).toEqual(kept);
+  expect(await (await page.request.get(picks, { headers })).json()).toEqual(keptFrench);
+});
+
+test("a sound that fails while the film plays is told once the film has its new sound, whole and in one go", async ({ page }) => {
+  const fail = await failsInFrench(page);
+  const seen = await noticesSeen(page);
+  const answerPlay = await holdPlay(page, (route) => route.continue());
+  const again = page.waitForRequest(isPlay);
+  await fail();
+  await again;
+  await page.waitForTimeout(1_000);
+  expect(await seen()).toEqual([]);
+  const region = page.locator(".player-notice").getByRole("status");
+  await expect(region).toHaveAttribute("aria-live", "polite");
+  await expect(region).toBeEmpty();
+  answerPlay();
+  // The server starts the film again in its other version, which has no French: the notice names it all the same.
+  const otherLine = "Playing English 5.1, Dolby Digital Plus, original.";
+  await expect(refusal(page).locator("p")).toHaveText([failedLine, otherLine], { timeout: patienceMs });
+  await expect(refusal(page)).toHaveCount(0, { timeout: patienceMs });
+  expect(await seen()).toEqual([failedLine + otherLine]);
+});
+
+test("where the film can't start again after its sound failed, its own screen says so and no notice does", async ({ page }) => {
+  const fail = await failsInFrench(page);
+  const seen = await noticesSeen(page);
+  const answerPlay = await holdPlay(page, (route) => route.fulfill({ status: 500, body: "" }));
+  const again = page.waitForRequest(isPlay);
+  await fail();
+  await again;
+  await page.waitForTimeout(1_000);
+  answerPlay();
+  await expect(page.getByRole("alert")).toBeVisible({ timeout: patienceMs });
+  expect(await seen()).toEqual([]);
 });
 
 test("at 320 wide the notice about the sound stays inside the window", async ({ page }) => {
@@ -134,14 +213,7 @@ test("a sound picked in the menu that fails after the menu has closed is told by
   await signedInKeeping(page, null);
   await page.goto(watchRooms);
   await playing(page);
-  let answerPick = () => {};
-  const held = new Promise<void>((resolve) => {
-    answerPick = resolve;
-  });
-  await page.route("**/api/v1/playbacks", async (route) => {
-    await held;
-    await route.continue();
-  });
+  const answerPick = await holdPlay(page, (route) => route.continue());
   await showTheBand(page);
   await tracksButton(page).click();
   const asked = page.waitForRequest(isPlay);

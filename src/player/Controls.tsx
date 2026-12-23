@@ -91,7 +91,7 @@ function subscribeToLayout(change: () => void): () => void {
   };
 }
 
-export function useLayout(): Layout {
+function useLayout(): Layout {
   return useSyncExternalStore(subscribeToLayout, currentLayout);
 }
 

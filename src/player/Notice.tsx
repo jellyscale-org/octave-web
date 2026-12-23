@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Icon } from "../components/Icons.tsx";
 import { words } from "../words.ts";
-import type { RefusedSound } from "./audioChoices.ts";
 import { IconButton } from "./IconButton.tsx";
 import { serverAddress } from "./tooSlow.ts";
 import type { NoticeHandle } from "./useNotice.ts";
@@ -16,58 +15,63 @@ function Panel({ name, icon, title, body }: { name: string; icon: ReactNode; tit
   );
 }
 
-// However the notice goes, a keyboard on its Close is handed on rather than lost.
-function Close({ onPress, onFocusLost }: { onPress: () => void; onFocusLost: () => void }) {
+// However the notice goes, a keyboard on its Close is handed on rather than lost, and a pointer on it, which a browser
+// may never say has left, lets the bar go.
+function Close({ onPress, onHeld, onFocusLost }: { onPress: () => void; onHeld: (held: boolean) => void; onFocusLost: () => void }) {
   const button = useRef<HTMLButtonElement>(null);
-  const handOn = useRef(onFocusLost);
-  handOn.current = onFocusLost;
+  const letGo = useRef({ onHeld, onFocusLost });
+  letGo.current = { onHeld, onFocusLost };
   useLayoutEffect(() => {
     const drawn = button.current;
     return () => {
-      if (drawn !== null && document.activeElement === drawn) handOn.current();
+      if (drawn?.matches(":hover")) letGo.current.onHeld(false);
+      if (drawn !== null && document.activeElement === drawn) letGo.current.onFocusLost();
     };
   }, []);
   return <IconButton className="player-notice__close" icon="close" label={words["action.closeNotice"]()} onPress={onPress} ref={button} />;
 }
 
 // The one place for a quiet note over the film: that it may stop soon, or that a chosen sound couldn't play. It takes no
-// focus by itself and never touches the picture. Its region is always there, empty, so screen readers announce the
-// words once, politely, as they arrive; Close sits outside it, so it is never read as part of them.
-export function Notice({ notice, kind, refusedSound, onFocusHeld, onFocusLost }: {
+// focus by itself and never touches the picture. Its region is always there and polite, so screen readers announce the
+// words once, as they arrive. The warning's copy beside the bar sits outside it, to be read and not announced again, as
+// does Close, so it is never read as part of the words. Close holds the bar as the bar's own controls do.
+export function Notice({ notice, kind, onHeld, onFocusLost }: {
   notice: NoticeHandle;
   kind: string;
-  refusedSound: RefusedSound | undefined;
-  onFocusHeld: (held: boolean) => void;
+  onHeld: (held: boolean) => void;
   onFocusLost: () => void;
 }) {
-  const { showing, besideBar, close } = notice;
-  const previous = refusedSound?.previous;
+  const { showing, besideBar, sound, close } = notice;
+  const warning = showing === "endsSoon" && (
+    <Panel
+      name="ends-soon"
+      icon={<Icon name="clock" />}
+      title={words["player.endsSoon.title"]()}
+      body={words["player.endsSoon.body"]({ kind, ...serverAddress(window.location.host) })}
+    />
+  );
   return (
     <div
       className="player-notice"
-      onFocus={(event) => onFocusHeld(event.target.matches(":focus-visible"))}
-      onBlur={() => onFocusHeld(false)}
+      onPointerEnter={() => onHeld(true)}
+      onPointerLeave={() => onHeld(false)}
+      onFocus={(event) => onHeld(event.target.matches(":focus-visible"))}
+      onBlur={() => onHeld(false)}
     >
-      <div className="player-notice__box">
-        <div role="status" aria-live={besideBar ? "off" : "polite"}>
-          {showing === "endsSoon" && (
-            <Panel
-              name="ends-soon"
-              icon={<Icon name="clock" />}
-              title={words["player.endsSoon.title"]()}
-              body={words["player.endsSoon.body"]({ kind, ...serverAddress(window.location.host) })}
-            />
-          )}
-          {showing === "refusedSound" && refusedSound && (
+      <div className={showing ? "player-notice__box player-notice__box--shown" : "player-notice__box"}>
+        <div role="status" aria-live="polite">
+          {!besideBar && warning}
+          {showing === "refusedSound" && sound && (
             <Panel
               name="refused-sound"
               icon={<span className="player-icon__glyph player-icon__glyph--info" aria-hidden="true" />}
-              title={words["player.refusedSound.picked"]({ picked: refusedSound.picked })}
-              body={previous === undefined ? undefined : words["player.refusedSound.playing"]({ previous })}
+              title={words["player.refusedSound.picked"]({ picked: sound.picked })}
+              body={sound.previous === undefined ? undefined : words["player.refusedSound.playing"]({ previous: sound.previous })}
             />
           )}
         </div>
-        {showing === "endsSoon" && <Close onPress={close} onFocusLost={onFocusLost} />}
+        {besideBar && warning}
+        {warning && <Close onPress={close} onHeld={onHeld} onFocusLost={onFocusLost} />}
       </div>
     </div>
   );
