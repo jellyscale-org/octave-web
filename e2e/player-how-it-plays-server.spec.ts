@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { isolate } from "../src/data/untrusted.ts";
 import { words } from "../src/words.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
@@ -184,8 +185,8 @@ test("with the keyboard alone, Technical details opens in place, and Escape goes
   await expect(row(page, words["info.delivery"]()).getByRole("cell")).toHaveText(["Original file", "HLS streamContainer repackaged"]);
   await expect(row(page, words["info.video"]()).getByRole("cell")).toHaveText(["HEVC · 3840 × 2160HDR10", "H.264 · 3840 × 2160Standard range · re-encoded"]);
   await expect(row(page, words["heading.audio"]()).getByRole("cell")).toHaveText([
-    "Dolby TrueHD Atmostruehd · 8 channels (7.1)",
-    "Dolby Digital Plus · 5.1eac3 · 6 channels (5.1) · converted",
+    `Dolby TrueHD Atmos${isolate("truehd")} · 8 channels (7.1)`,
+    `Dolby Digital Plus${isolate("eac3")} · 6 channels (5.1) · converted`,
   ]);
   await expect(row(page, words["heading.subtitles"]()).getByRole("cell")).toHaveText(["", words["tracks.off"]()]);
   await expectNoSeriousFinding(page);
@@ -238,7 +239,7 @@ test("on the narrowest screen Technical details stacks in the sheet, which keeps
   await expect(sheet.getByRole("definition")).toHaveText([
     "HLS streamContainer repackaged",
     "H.264 · 3840 × 2160Standard range · re-encodedOriginal: HEVC · 3840 × 2160 · HDR10",
-    "Dolby Digital Plus · 5.1eac3 · 6 channels (5.1) · convertedOriginal: Dolby TrueHD Atmos · truehd · 8 channels (7.1)",
+    `Dolby Digital Plus${isolate("eac3")} · 6 channels (5.1) · convertedOriginal: Dolby TrueHD Atmos · ${isolate("truehd")} · 8 channels (7.1)`,
     words["tracks.off"](),
   ]);
   // Nothing runs past the sheet's sides.

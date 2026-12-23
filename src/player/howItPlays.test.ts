@@ -11,8 +11,12 @@ function track(codec: string, channels: number | null, marks: Partial<Track> = {
 }
 
 const fourK = { sent: "as-it-is", codec: "hevc", width: 3840, height: 2160, hdr: "hdr10", shown: "hdr10" };
-const asItIs: How = { as: "as-it-is", picture: fourK, sound: { sent: "as-it-is" }, container: { sent: "as-it-is" }, why: [] };
+const kept = { ...fourK, rangePreservation: "full-preservation" };
+const asItIs: How = { as: "as-it-is", picture: kept, sound: { sent: "as-it-is" }, container: { sent: "as-it-is" }, why: [] };
 const atmos = track("truehd", 8, { atmos: true });
+
+// Both parts converted, for the reasons that say so.
+const bothConverted: Pick<How, "picture" | "sound"> = { picture: { ...fourK, sent: "re-encoded" }, sound: { sent: "converted" } };
 
 function how(changes: Partial<How>): How {
   return { ...asItIs, as: "converted", container: { sent: "converted" }, ...changes };
@@ -144,7 +148,7 @@ test("every reason the contract publishes has words of its own, or shows in the 
     "machines-too-slow", "sound-did-not-start", "sound-not-played",
   ];
   const said = (code: string) => {
-    const shown = view(how({ why: [code] }));
+    const shown = view(how({ ...bothConverted, why: [code] }));
     return [...shown.notes, ...shown.rows.flatMap((row) => row.why ?? [])];
   };
   for (const code of published) {
@@ -158,7 +162,7 @@ test("every reason the contract publishes has words of its own, or shows in the 
 });
 
 test("a picture chosen, a conversion too slow for HDR and a sound that didn't start each say so in place of the vaguer reason", () => {
-  const why = (codes: string[], part: string) => rowOf(view(how({ why: codes })).rows, part)?.why;
+  const why = (codes: string[], part: string) => rowOf(view(how({ ...bothConverted, why: codes })).rows, part)?.why;
   assert.equal(why(["rendition-chosen", "fewer-lines"], "Picture"), "Converted to the picture chosen for this film.");
   assert.equal(why(["standard-range", "machines-too-slow"], "Range"), "This film’s HDR can’t be converted fast enough, so it plays in standard range.");
   assert.equal(why(["sound-did-not-start", "sound-not-played"], "Sound"), "The sound didn’t start on this device, so it’s converted.");
@@ -166,12 +170,64 @@ test("a picture chosen, a conversion too slow for HDR and a sound that didn't st
 
 test("a film whose HDR layers are lost under the same range name never claims nothing is lost, nor names the film's own range", () => {
   const baseLayer = view({ ...asItIs, picture: { ...fourK, rangePreservation: "base-layer-preservation" } });
-  assert.equal(baseLayer.summary, "Sent as it is. This device changes the range.");
+  assert.equal(baseLayer.summary, "Sent without part of the film’s HDR. Nothing is converted.");
   assert.deepEqual(rowOf(baseLayer.rows, "Range"), { part: "Range", film: undefined, here: "HDR10", differs: false });
   // Where the names already differ, both are known.
   const plus = view({ ...asItIs, picture: { ...fourK, hdr: "hdr10-plus", rangePreservation: "base-layer-preservation" } });
   assert.deepEqual(rowOf(plus.rows, "Range"), { part: "Range", film: "HDR10+", here: "HDR10", differs: true });
-  assert.equal(view({ ...asItIs, picture: { ...fourK, rangePreservation: "unknown" } }).summary, "Playing as it is: nothing converted, nothing lost.");
+});
+
+test("a picture sent as it is without its Dolby Vision layers is never said to be converted, nor blamed on the device", () => {
+  const withoutLayers = { ...fourK, rangePreservation: "base-layer-preservation" };
+  const leftOut = "This device doesn’t support all of this film’s HDR, so part of it is left out.";
+  for (const why of [["range-not-played"], ["picture-not-played", "range-not-played"]]) {
+    const direct = view({ ...asItIs, picture: withoutLayers, why });
+    assert.equal(direct.summary, "Sent without part of the film’s HDR. Nothing is converted.");
+    assert.deepEqual(direct.notes, []);
+    assert.deepEqual(rowOf(direct.rows, "Picture"), { part: "Picture", film: "4K", here: "4K", differs: false });
+    assert.deepEqual(rowOf(direct.rows, "Range"), { part: "Range", film: undefined, here: "HDR10", differs: false, why: leftOut });
+  }
+  // Named as Dolby Vision, the film's range shows beside what plays here.
+  const named = view({ ...asItIs, picture: { ...withoutLayers, hdr: "dolby-vision" }, why: ["range-not-played"] });
+  assert.equal(named.summary, "Sent without part of the film’s HDR. Nothing is converted.");
+  assert.deepEqual(rowOf(named.rows, "Range"), { part: "Range", film: "Dolby Vision", here: "HDR10", differs: true, why: leftOut });
+  // Repackaged as well, the summary says that, and Range still says what is left out.
+  const repackaged = view(how({ picture: withoutLayers, why: ["range-not-played", "container-not-played"] }));
+  assert.equal(repackaged.summary, "Repackaged for this device. Picture and sound play as they are.");
+  assert.equal(rowOf(repackaged.rows, "Range")?.why, leftOut);
+  // Re-encoded to the same base layer, the range this device does play isn't called unsupported.
+  const reEncoded = view(how({ picture: { ...withoutLayers, sent: "re-encoded" }, why: ["picture-not-played", "range-not-played"] }));
+  assert.equal(rowOf(reEncoded.rows, "Picture")?.why, "This device doesn’t support this film’s picture, so it’s converted.");
+  assert.equal(rowOf(reEncoded.rows, "Range")?.why, undefined);
+});
+
+test("nothing is said to be lost only where the server says the range is kept, or the film is in standard range", () => {
+  const summaryOf = (changes: Partial<How["picture"]>) => view({ ...asItIs, picture: { ...fourK, ...changes } }).summary;
+  assert.equal(summaryOf({ rangePreservation: "full-preservation" }), "Playing as it is: nothing converted, nothing lost.");
+  assert.equal(summaryOf({ hdr: "sdr", shown: "sdr" }), "Playing as it is: nothing converted, nothing lost.");
+  for (const rangePreservation of [undefined, "unknown", "made-up", ""]) {
+    assert.equal(summaryOf({ rangePreservation }), "Playing as it is: nothing converted.", rangePreservation);
+  }
+  // The server says the range was converted, whatever the names say.
+  assert.equal(summaryOf({ rangePreservation: "range-conversion" }), "Converted to play on this device.");
+});
+
+test("a reason never says a part is converted where that part is sent as it is", () => {
+  const picture = [
+    "rendition-chosen", "picture-not-played", "size-not-played", "interlaced-not-played", "frame-rate-not-played", "failed-on-device",
+    "picture-not-kept", "standard-range", "machines-too-slow",
+  ];
+  for (const code of [...picture, "sound-not-played"]) {
+    const shown = view({ ...asItIs, why: [code] });
+    assert.equal(shown.summary, "Converted to play on this device.", code);
+    assert.deepEqual([...shown.notes, ...shown.rows.flatMap((row) => row.why ?? [])], [], code);
+  }
+});
+
+test("another track sent as it is in place of a sound that didn't start isn't called converted", () => {
+  const replaced = view({ ...asItIs, why: ["sound-did-not-start"] });
+  assert.equal(replaced.summary, "Playing as it is: nothing converted.");
+  assert.equal(rowOf(replaced.rows, "Sound")?.why, "The sound didn’t start on this device, so another track plays.");
 });
 
 test("an answer that gives reasons yet names no part converted never says nothing is converted", () => {
@@ -195,9 +251,9 @@ test("a sound with no language known is named by its channels and format alone",
 });
 
 test("a way the picture didn't play, sent without its parent, still says which way", () => {
-  assert.equal(rowOf(view(how({ why: ["interlaced-not-played"] })).rows, "Picture")?.why, "This device doesn’t support interlaced pictures, so the picture is converted.");
+  assert.equal(rowOf(view(how({ ...bothConverted, why: ["interlaced-not-played"] })).rows, "Picture")?.why, "This device doesn’t support interlaced pictures, so the picture is converted.");
   // A range reason for a film in standard range has no HDR to name, so the picture's general reason stands in.
-  const standard = view(how({ picture: { ...fourK, hdr: "sdr", shown: "sdr" }, why: ["picture-not-played", "range-not-played"] }));
+  const standard = view(how({ picture: { ...bothConverted.picture, hdr: "sdr", shown: "sdr" }, why: ["picture-not-played", "range-not-played"] }));
   assert.equal(rowOf(standard.rows, "Picture")?.why, "This device doesn’t support this film’s picture, so it’s converted.");
   assert.equal(rowOf(standard.rows, "Range")?.why, undefined);
 });
@@ -224,6 +280,9 @@ test("the Sound row names what plays here by what the server did to the film's t
   });
   // No delivered channels: the value here is left out, and nothing is judged.
   assert.deepEqual(sound({ sent: "converted" }, atmos, []), { part: "Sound", film: "English 7.1, Dolby TrueHD Atmos", here: undefined, differs: false });
+  for (const channels of [0, -1]) {
+    assert.equal(sound({ sent: "converted", codec: "aac", channels, filmCodec: "truehd", filmChannels: 8 }, atmos, [])?.here, undefined);
+  }
 });
 
 test("an HDR film the device shows in standard range says so under Range; a change between HDR formats has no sentence", () => {

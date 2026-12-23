@@ -60,6 +60,17 @@ function size(width: number | undefined): string | undefined {
 // Which way the device couldn't play the picture; any one of them says it, so picture-not-played adds nothing.
 const pictureWays = new Set(["size-not-played", "interlaced-not-played", "range-not-played", "frame-rate-not-played", "failed-on-device"]);
 
+// The reasons whose words say the picture was converted.
+const saysPictureConverted = new Set([
+  "rendition-chosen", "picture-not-played", "size-not-played", "interlaced-not-played", "frame-rate-not-played", "failed-on-device",
+  "picture-not-kept", "standard-range", "machines-too-slow",
+]);
+
+// A part sent as it is wasn't converted, whatever the reason beside it says.
+function saysWrongPart(code: string, how: How): boolean {
+  return (saysPictureConverted.has(code) && asItIs(how.picture.sent)) || (code === "sound-not-played" && asItIs(how.sound.sent));
+}
+
 function pictureNotPlayed(): Reason {
   return { place: "picture", text: words["info.pictureNotPlayed"]() };
 }
@@ -93,7 +104,8 @@ function reasonFor(code: string, how: How, track: Track | undefined): Reason | u
     case "interlaced-not-played":
       return { place: "picture", text: words["info.interlacedNotPlayed"]() };
     case "range-not-played": {
-      const range = hdrName(how.picture.hdr);
+      if (asItIs(how.picture.sent)) return { place: "range", text: words["info.rangeLeftOut"]() };
+      const range = losesRangeUnnamed(how.picture) ? undefined : hdrName(how.picture.hdr);
       return range ? { place: "range", text: words["info.rangeNotPlayed"]({ range }) } : pictureNotPlayed();
     }
     case "frame-rate-not-played":
@@ -112,7 +124,7 @@ function reasonFor(code: string, how: How, track: Track | undefined): Reason | u
     case "sound-not-played":
       return how.why.includes("sound-did-not-start") ? undefined : soundReason(how, track);
     case "sound-did-not-start":
-      return { place: "sound", text: words["info.soundDidNotStart"]() };
+      return { place: "sound", text: words[asItIs(how.sound.sent) ? "info.soundReplaced" : "info.soundDidNotStart"]() };
     // The values show these: 1080p against 4K, stereo against 7.1.
     case "fewer-lines":
     case "fewer-channels":
@@ -132,6 +144,7 @@ function reasonFor(code: string, how: How, track: Track | undefined): Reason | u
 function reasons(how: How, track: Track | undefined): Record<Place, string[]> {
   const placed: Record<Place, string[]> = { picture: [], range: [], sound: [], file: [] };
   for (const code of how.why) {
+    if (saysWrongPart(code, how)) continue;
     const reason = reasonFor(code, how, track);
     if (reason && !placed[reason.place].includes(reason.text)) placed[reason.place].push(reason.text);
   }
@@ -141,12 +154,19 @@ function reasons(how: How, track: Track | undefined): Record<Place, string[]> {
 }
 
 // The film's HDR layers above its base are lost while the answer names one range for both, which is the base's.
-function losesRangeUnnamed(how: How): boolean {
-  return how.picture.rangePreservation === "base-layer-preservation" && how.picture.shown === how.picture.hdr;
+function losesRangeUnnamed(picture: How["picture"]): boolean {
+  return picture.rangePreservation === "base-layer-preservation" && picture.shown === picture.hdr;
 }
 
 export function filmRange(how: How): string | undefined {
-  return losesRangeUnnamed(how) ? undefined : rangeName(how.picture.hdr);
+  return losesRangeUnnamed(how.picture) ? undefined : rangeName(how.picture.hdr);
+}
+
+// Whether a reason means something was converted. HDR layers left out and another track in the sound's place leave every
+// part as it is; picture-not-played beside range-not-played only names the same thing less exactly.
+function reasonsConvert({ why }: How): boolean {
+  const leftOut = why.includes("range-not-played");
+  return why.some((code) => code !== "range-not-played" && code !== "sound-did-not-start" && !(leftOut && code === "picture-not-played"));
 }
 
 function summary(how: How): string {
@@ -156,10 +176,17 @@ function summary(how: How): string {
   if (picture) return words["info.convertsPicture"]();
   if (sound) return words["info.convertsSound"]();
   if (!asItIs(how.container.sent)) return words["info.repackages"]();
-  // A reason is only given where something is converted, whatever the parts say.
-  if (!asItIs(how.as) || how.why.length > 0) return words["info.convertedToPlay"]();
-  if (how.picture.shown !== how.picture.hdr || losesRangeUnnamed(how)) return words["info.deviceChangesRange"]();
-  return words["info.asItIs"]();
+  if (!asItIs(how.as) || reasonsConvert(how)) return words["info.convertedToPlay"]();
+  return sentAsItIs(how);
+}
+
+// Every part sent as it is: "nothing lost" only where the server says so or the film has no HDR to lose.
+function sentAsItIs({ picture, why }: How): string {
+  if (why.includes("range-not-played") || losesRangeUnnamed(picture)) return words["info.withoutPartOfHdr"]();
+  if (picture.shown !== picture.hdr) return words["info.deviceChangesRange"]();
+  if (picture.rangePreservation === "range-conversion") return words["info.convertedToPlay"]();
+  const nothingLost = why.length === 0 && (picture.rangePreservation === "full-preservation" || picture.hdr === "sdr");
+  return words[nothingLost ? "info.asItIs" : "info.asItIsRangeUnsure"]();
 }
 
 export function capitalized(text: string): string {
@@ -189,7 +216,7 @@ function filmSound(track: Track): string | undefined {
 function soundHere(how: How, track: Track): string | undefined {
   if (asItIs(how.sound.sent)) return filmSound(track);
   const channels = how.sound.channels;
-  if (channels === undefined) return undefined;
+  if (channels === undefined || channels <= 0) return undefined;
   const delivered = soundName(track, channels);
   const sameFormat = how.sound.codec !== undefined && how.sound.codec === (how.sound.filmCodec ?? track.codec);
   if (!sameFormat) return delivered;

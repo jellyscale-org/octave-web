@@ -29,6 +29,8 @@ test("a hint is unmet only where the film has no sound or no subtitle in that la
   const met = unmetNotes({ audio: "eng", subtitles: "en" }, tracks, "film");
   assert.deepEqual(met, {});
   assert.deepEqual(unmetNotes({}, tracks, "film"), {});
+  // Another app may keep a language this browser has no name for: no note, never one about an unknown language.
+  assert.deepEqual(unmetNotes({ audio: "qaa", subtitles: "qaa" }, tracks, "film"), {});
 });
 
 const tracksFrenchSecond = [track("sound-en", "audio", "eng", { default: true }), track("sound-fr", "audio", "fra")];
