@@ -78,7 +78,7 @@ test("tracks named alike take the file's own title, and are numbered only when s
     track({ language: "spa", commentary: true }),
   ]);
   assert.deepEqual(names, [
-    "English 5.1", "\u2068Director’s commentary\u2069", "English 5.1 (2)", "Undetermined language mono",
+    "English 5.1", "\u2068Director’s commentary\u2069", "English 5.1 (2)", "Unknown language mono",
     "French stereo, audio description", "Spanish stereo, commentary",
   ]);
   assert.deepEqual(trackNames([track({ kind: "subtitle", channels: null, forced: true })]), ["English · Signs & foreign"]);

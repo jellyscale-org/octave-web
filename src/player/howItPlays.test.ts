@@ -41,10 +41,10 @@ test("a film sent as it is says nothing is converted and shows each part the sam
 test("the summary names what the server converts, and what it sends as it is where that fits", () => {
   const reEncoded = { ...fourK, sent: "re-encoded" };
   const convertedSound = { sent: "converted", codec: "aac", channels: 2, filmCodec: "truehd", filmChannels: 8 };
-  assert.equal(view(how({ picture: reEncoded })).summary, "The server converts the picture for this device. The sound is sent as it is.");
-  assert.equal(view(how({ sound: convertedSound })).summary, "The server converts the sound for this device. The picture is sent as it is.");
-  assert.equal(view(how({ picture: reEncoded, sound: convertedSound })).summary, "The server converts the picture and sound for this device.");
-  assert.equal(view(how({})).summary, "The server repackages the file for this device. Picture and sound are sent as they are.");
+  assert.equal(view(how({ picture: reEncoded })).summary, "Picture converted for this device. Sound plays as it is.");
+  assert.equal(view(how({ sound: convertedSound })).summary, "Sound converted for this device. Picture plays as it is.");
+  assert.equal(view(how({ picture: reEncoded, sound: convertedSound })).summary, "Picture and sound are converted for this device.");
+  assert.equal(view(how({})).summary, "Repackaged for this device. Picture and sound play as they are.");
   assert.equal(view({ ...asItIs, picture: { ...fourK, hdr: "hdr10-plus" } }).summary, "Sent as it is. This device changes the range.");
 });
 
@@ -56,9 +56,9 @@ test("values the contract may add later count as converted, and nothing raw is s
     container: { sent: "made-up" },
     why: ["made-up-reason", "another-made-up-reason"],
   });
-  assert.equal(future.summary, "The server converts the picture and sound for this device.");
+  assert.equal(future.summary, "Picture and sound are converted for this device.");
   // Unknown codes say one general sentence, once, under the summary.
-  assert.deepEqual(future.notes, ["Converted by the server."]);
+  assert.deepEqual(future.notes, ["Converted to play on this device."]);
   // The film's size and range aren't known, and the sound sent has no channels: each is left out, never "Unknown".
   assert.deepEqual(rowOf(future.rows, "Picture"), { part: "Picture", film: undefined, here: "4K", differs: false });
   assert.deepEqual(rowOf(future.rows, "Range"), { part: "Range", film: undefined, here: "Standard range", differs: false });
@@ -66,7 +66,9 @@ test("values the contract may add later count as converted, and nothing raw is s
   assert.equal(JSON.stringify(future).includes("made-up"), false);
   assert.equal(JSON.stringify(future).includes("Unknown"), false);
   // Converted as a whole, with each part named as sent as it is.
-  assert.equal(view({ ...asItIs, as: "made-up" }).summary, "Converted by the server.");
+  assert.equal(view({ ...asItIs, as: "made-up" }).summary, "Converted to play on this device.");
+  // The summary's sentence isn't said again as the reason.
+  assert.deepEqual(view({ ...asItIs, as: "made-up", why: ["made-up-reason"] }).notes, []);
 });
 
 test("with no answer from the server only the subtitles show, with no summary and no verdict", () => {
@@ -82,7 +84,7 @@ test("a sound whose track isn't known leaves the Sound row out unless a reason e
   assert.equal(rowOf(unknownTrack(asItIs), "Sound"), undefined);
   const converted = how({ sound: { sent: "converted", codec: "aac", channels: 2, filmCodec: "dts", filmChannels: 6 }, why: ["sound-not-played"] });
   assert.deepEqual(rowOf(unknownTrack(converted), "Sound"), {
-    part: "Sound", film: undefined, here: undefined, differs: false, why: "This device doesn’t support DTS, so the server converts the sound.",
+    part: "Sound", film: undefined, here: undefined, differs: false, why: "This device doesn’t support DTS, so the sound is converted.",
   });
 });
 
@@ -92,15 +94,15 @@ test("the board's case: HDR10 converted to standard range and TrueHD Atmos conve
     sound: { sent: "converted", codec: "eac3", channels: 6, filmCodec: "truehd", filmChannels: 8 },
     why: ["picture-not-played", "range-not-played", "standard-range", "sound-not-played", "fewer-channels"],
   }));
-  assert.equal(shown.summary, "The server converts the picture and sound for this device.");
+  assert.equal(shown.summary, "Picture and sound are converted for this device.");
   assert.deepEqual(shown.notes, []);
   assert.deepEqual(shown.rows, [
     { part: "Picture", film: "4K", here: "4K", differs: false },
     {
       part: "Range", film: "HDR10", here: "Standard range", differs: true,
-      why: "This device doesn’t support HDR10, so the server converts the picture. Converted to standard range, with colors adjusted to look right on any screen.",
+      why: "This device doesn’t support HDR10, so the picture is converted. Converted to standard range, with colors adjusted to look right on any screen.",
     },
-    { part: "Sound", film: "English 7.1, Dolby TrueHD Atmos", here: "English 5.1", differs: true, why: "This device doesn’t support Dolby TrueHD, so the server converts the sound." },
+    { part: "Sound", film: "English 7.1, Dolby TrueHD Atmos", here: "English 5.1", differs: true, why: "This device doesn’t support Dolby TrueHD, so the sound is converted." },
     { part: "Subtitles", film: "English", here: "English", differs: false },
   ]);
 });
@@ -108,37 +110,95 @@ test("the board's case: HDR10 converted to standard range and TrueHD Atmos conve
 test("every published reason says its sentence once, in the server's order, under the row it explains", () => {
   const reEncoded = { ...fourK, sent: "re-encoded", width: 1920, height: 1080, filmWidth: 3840, filmHeight: 2160 };
   const say = (why: string[], picture = reEncoded) => view(how({ picture, why }));
-  assert.equal(rowOf(say(["data-cap", "fewer-lines"]).rows, "Picture")?.why, "A data limit is set for this play, so the server converts the picture and sound to stay under it.");
-  assert.equal(rowOf(say(["picture-not-played", "size-not-played", "fewer-lines"]).rows, "Picture")?.why, "This device plays up to 1080p, so the server converts the picture.");
-  assert.equal(rowOf(say(["picture-not-played", "interlaced-not-played"]).rows, "Picture")?.why, "This device doesn’t support interlaced pictures, so the server converts the picture.");
-  assert.equal(rowOf(say(["picture-not-played", "frame-rate-not-played"]).rows, "Picture")?.why, "This device doesn’t support this frame rate, so the server converts the picture.");
-  assert.equal(rowOf(say(["picture-not-played", "failed-on-device"]).rows, "Picture")?.why, "The picture didn’t play on this device, so the server converts it.");
-  assert.equal(rowOf(say(["picture-not-played"]).rows, "Picture")?.why, "This device doesn’t support this film’s picture, so the server converts it.");
-  assert.equal(rowOf(say(["picture-not-kept"]).rows, "Picture")?.why, "The server can’t send this file’s picture as it is, so it converts it.");
-  assert.equal(rowOf(say(["range-not-converted"]).rows, "Range")?.why, "This film is Dolby Vision only, which the server can’t convert to standard range yet.");
+  assert.equal(rowOf(say(["data-cap", "fewer-lines"]).rows, "Picture")?.why, "A data limit is set for this play, so picture and sound are converted to stay under it.");
+  assert.equal(rowOf(say(["picture-not-played", "size-not-played", "fewer-lines"]).rows, "Picture")?.why, "This device plays up to 1080p, so the picture is converted.");
+  assert.equal(rowOf(say(["picture-not-played", "interlaced-not-played"]).rows, "Picture")?.why, "This device doesn’t support interlaced pictures, so the picture is converted.");
+  assert.equal(rowOf(say(["picture-not-played", "frame-rate-not-played"]).rows, "Picture")?.why, "This device doesn’t support this frame rate, so the picture is converted.");
+  assert.equal(rowOf(say(["picture-not-played", "failed-on-device"]).rows, "Picture")?.why, "The picture didn’t play on this device, so it’s converted.");
+  assert.equal(rowOf(say(["picture-not-played"]).rows, "Picture")?.why, "This device doesn’t support this film’s picture, so it’s converted.");
+  assert.equal(rowOf(say(["picture-not-kept"]).rows, "Picture")?.why, "This file’s picture can’t play as it is, so it’s converted.");
+  assert.equal(rowOf(say(["range-not-converted"]).rows, "Range")?.why, "This film is Dolby Vision only, which can’t be converted to standard range yet.");
   assert.equal(rowOf(say(["standard-range"]).rows, "Range")?.why, "Converted to standard range, with colors adjusted to look right on any screen.");
   // Two ways the picture didn't play: both are said, each under its own row, and the picture's own reason first.
   const both = say(["picture-not-played", "size-not-played", "range-not-played", "fewer-lines", "standard-range"]);
-  assert.equal(rowOf(both.rows, "Picture")?.why, "This device plays up to 1080p, so the server converts the picture.");
-  assert.equal(rowOf(both.rows, "Range")?.why, "This device doesn’t support HDR10, so the server converts the picture. Converted to standard range, with colors adjusted to look right on any screen.");
+  assert.equal(rowOf(both.rows, "Picture")?.why, "This device plays up to 1080p, so the picture is converted.");
+  assert.equal(rowOf(both.rows, "Range")?.why, "This device doesn’t support HDR10, so the picture is converted. Converted to standard range, with colors adjusted to look right on any screen.");
   // Fewer lines has no sentence: the values show it, and differ.
   assert.deepEqual(rowOf(say(["fewer-lines"]).rows, "Picture"), { part: "Picture", film: "4K", here: "1080p", differs: true });
   // A reason about the file sits under the summary, in the server's order, with unknown codes said once.
   const file = say(["player-misreads-file", "made-up-reason", "container-not-played", "another-made-up-reason"]);
   assert.deepEqual(file.notes, [
-    "This device reads this file’s timing wrong, so the server repackages it as it plays.",
-    "Converted by the server.",
-    "This device can’t open this kind of file, so the server repackages it as it plays.",
+    "This device reads this file’s timing wrong, so it’s repackaged as it plays.",
+    "Converted to play on this device.",
+    "This device can’t open this kind of file, so it’s repackaged as it plays.",
   ]);
   // The same reason twice is said once.
-  assert.equal(rowOf(say(["data-cap", "data-cap"]).rows, "Picture")?.why, "A data limit is set for this play, so the server converts the picture and sound to stay under it.");
+  assert.equal(rowOf(say(["data-cap", "data-cap"]).rows, "Picture")?.why, "A data limit is set for this play, so picture and sound are converted to stay under it.");
+});
+
+test("every reason the contract publishes has words of its own, or shows in the values", () => {
+  const general = "Converted to play on this device.";
+  const published = [
+    "data-cap", "rendition-chosen", "picture-not-played", "size-not-played", "interlaced-not-played", "range-not-played", "frame-rate-not-played",
+    "failed-on-device", "picture-not-kept", "range-not-converted", "container-not-played", "player-misreads-file", "standard-range",
+    "machines-too-slow", "sound-did-not-start", "sound-not-played",
+  ];
+  const said = (code: string) => {
+    const shown = view(how({ why: [code] }));
+    return [...shown.notes, ...shown.rows.flatMap((row) => row.why ?? [])];
+  };
+  for (const code of published) {
+    assert.equal(said(code).length, 1, code);
+    assert.notEqual(said(code)[0], general, code);
+  }
+  assert.deepEqual(said("fewer-lines"), []);
+  assert.deepEqual(said("fewer-channels"), []);
+  assert.deepEqual(said("made-up-reason"), [general]);
+  assert.deepEqual(said(""), [general]);
+});
+
+test("a picture chosen, a conversion too slow for HDR and a sound that didn't start each say so in place of the vaguer reason", () => {
+  const why = (codes: string[], part: string) => rowOf(view(how({ why: codes })).rows, part)?.why;
+  assert.equal(why(["rendition-chosen", "fewer-lines"], "Picture"), "Converted to the picture chosen for this film.");
+  assert.equal(why(["standard-range", "machines-too-slow"], "Range"), "This film’s HDR can’t be converted fast enough, so it plays in standard range.");
+  assert.equal(why(["sound-did-not-start", "sound-not-played"], "Sound"), "The sound didn’t start on this device, so it’s converted.");
+});
+
+test("a film whose HDR layers are lost under the same range name never claims nothing is lost, nor names the film's own range", () => {
+  const baseLayer = view({ ...asItIs, picture: { ...fourK, rangePreservation: "base-layer-preservation" } });
+  assert.equal(baseLayer.summary, "Sent as it is. This device changes the range.");
+  assert.deepEqual(rowOf(baseLayer.rows, "Range"), { part: "Range", film: undefined, here: "HDR10", differs: false });
+  // Where the names already differ, both are known.
+  const plus = view({ ...asItIs, picture: { ...fourK, hdr: "hdr10-plus", rangePreservation: "base-layer-preservation" } });
+  assert.deepEqual(rowOf(plus.rows, "Range"), { part: "Range", film: "HDR10+", here: "HDR10", differs: true });
+  assert.equal(view({ ...asItIs, picture: { ...fourK, rangePreservation: "unknown" } }).summary, "Playing as it is: nothing converted, nothing lost.");
+});
+
+test("an answer that gives reasons yet names no part converted never says nothing is converted", () => {
+  const shown = view({ ...asItIs, why: ["container-not-played"] });
+  assert.equal(shown.summary, "Converted to play on this device.");
+  assert.deepEqual(shown.notes, ["This device can’t open this kind of file, so it’s repackaged as it plays."]);
+});
+
+test("empty names and sizes of nothing are left out, never shown", () => {
+  const picture = { sent: "re-encoded", codec: "", width: 0, height: 0, hdr: "", shown: "", filmCodec: "", filmWidth: -1, filmHeight: 0 };
+  const silent = track("", 0, { language: null });
+  const shown = view(how({ picture, sound: { sent: "converted", codec: "", channels: 0, filmCodec: "", filmChannels: 0 } }), silent);
+  assert.deepEqual(shown.rows, [{ part: "Subtitles", film: "English", here: "English", differs: false }]);
+});
+
+test("a sound with no language known is named by its channels and format alone", () => {
+  const named = (film: Track) => rowOf(view(asItIs, film).rows, "Sound")?.here;
+  assert.equal(named(track("dts", 6, { language: null })), "5.1, DTS");
+  assert.equal(named(track("aac", 2, { language: "und" })), "Stereo, AAC");
+  assert.equal(named(track("aac", null, { language: null })), "AAC");
 });
 
 test("a way the picture didn't play, sent without its parent, still says which way", () => {
-  assert.equal(rowOf(view(how({ why: ["interlaced-not-played"] })).rows, "Picture")?.why, "This device doesn’t support interlaced pictures, so the server converts the picture.");
+  assert.equal(rowOf(view(how({ why: ["interlaced-not-played"] })).rows, "Picture")?.why, "This device doesn’t support interlaced pictures, so the picture is converted.");
   // A range reason for a film in standard range has no HDR to name, so the picture's general reason stands in.
   const standard = view(how({ picture: { ...fourK, hdr: "sdr", shown: "sdr" }, why: ["picture-not-played", "range-not-played"] }));
-  assert.equal(rowOf(standard.rows, "Picture")?.why, "This device doesn’t support this film’s picture, so the server converts it.");
+  assert.equal(rowOf(standard.rows, "Picture")?.why, "This device doesn’t support this film’s picture, so it’s converted.");
   assert.equal(rowOf(standard.rows, "Range")?.why, undefined);
 });
 
@@ -146,7 +206,7 @@ test("the Sound row names what plays here by what the server did to the film's t
   const sound = (changes: How["sound"], film: Track, why = ["sound-not-played"]) => rowOf(view(how({ sound: changes, why }), film).rows, "Sound");
   // Another format: the language and the channels delivered, never the format it becomes.
   assert.deepEqual(sound({ sent: "converted", codec: "aac", channels: 2, filmCodec: "dts", filmChannels: 8 }, track("dts", 8, { profile: "DTS-HD MA + DTS:X" })), {
-    part: "Sound", film: "English 7.1, DTS:X", here: "English stereo", differs: true, why: "This device doesn’t support DTS:X, so the server converts the sound.",
+    part: "Sound", film: "English 7.1, DTS:X", here: "English stereo", differs: true, why: "This device doesn’t support DTS:X, so the sound is converted.",
   });
   // The same format with fewer channels: the values show it, with no sentence.
   assert.deepEqual(sound({ sent: "converted", codec: "eac3", channels: 2, filmCodec: "eac3", filmChannels: 6 }, track("eac3", 6), ["sound-not-played", "fewer-channels"]), {
@@ -155,12 +215,12 @@ test("the Sound row names what plays here by what the server did to the film's t
   // Only Atmos lost.
   assert.deepEqual(sound({ sent: "converted", codec: "truehd", channels: 8, filmCodec: "truehd", filmChannels: 8 }, atmos), {
     part: "Sound", film: "English 7.1, Dolby TrueHD Atmos", here: "English 7.1, Dolby TrueHD, without Atmos", differs: true,
-    why: "This device doesn’t support Atmos, so you’ll hear this track without Atmos.",
+    why: "This device doesn’t support Atmos, so it plays without Atmos.",
   });
   // A format the design doesn't name: no codec shows raw, and the reason says this track's format.
   assert.deepEqual(sound({ sent: "converted", codec: "aac", channels: 6, filmCodec: "made-up", filmChannels: 6 }, track("made-up", 6, { language: null })), {
-    part: "Sound", film: "Undetermined language 5.1", here: "Undetermined language 5.1", differs: false,
-    why: "This device doesn’t support this track’s format, so the server converts it.",
+    part: "Sound", film: "5.1", here: "5.1", differs: false,
+    why: "This device doesn’t support this track’s format, so the sound is converted.",
   });
   // No delivered channels: the value here is left out, and nothing is judged.
   assert.deepEqual(sound({ sent: "converted" }, atmos, []), { part: "Sound", film: "English 7.1, Dolby TrueHD Atmos", here: undefined, differs: false });
@@ -184,7 +244,7 @@ test("another version says why where the server says it wasn't ready, and that a
   assert.equal(versionPlaying(null, fourKPicture, hd), undefined);
   // It shows under the summary, after any reason about the file.
   const shown = view(how({ why: ["container-not-played"] }), atmos, "Playing another version of this film.");
-  assert.deepEqual(shown.notes, ["This device can’t open this kind of file, so the server repackages it as it plays.", "Playing another version of this film."]);
+  assert.deepEqual(shown.notes, ["This device can’t open this kind of file, so it’s repackaged as it plays.", "Playing another version of this film."]);
 });
 
 test("each subtitle of pictures this browser can't show says why under Subtitles, with the usual value kept, even with the answer missing", () => {

@@ -124,7 +124,7 @@ test("a reason about the file sits under the summary, and the summary names what
 test("values and reasons no release knows yet say the general sentence, never a code, and leave out what isn't known", async ({ page }) => {
   const menu = await openHowItPlays(page, "future");
 
-  await expect(menu.locator("p")).toHaveText([words["info.convertsPictureAndSound"](), words["info.convertedByServer"](), words["info.containerNotPlayed"]()]);
+  await expect(menu.locator("p")).toHaveText([words["info.convertsPictureAndSound"](), words["info.convertedToPlay"](), words["info.containerNotPlayed"]()]);
   // The range shown here has no name yet, and the sound sent no channels: each is left out.
   await expect(row(page, words["info.range"]()).getByRole("cell")).toHaveText([words["info.standardRange"](), ""]);
   await expect(row(page, words["info.sound"]()).getByRole("cell")).toHaveText(["English 7.1, Dolby TrueHD Atmos", ""]);

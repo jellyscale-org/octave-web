@@ -13,7 +13,7 @@ test("a region or script names a track only where another track of that language
 
 test("an unknown or missing code keeps its name and never crashes", () => {
   assert.deepEqual(languageNames([null, "und", "not-a-code"]), [
-    "Undetermined language", "Undetermined language", "Undetermined language",
+    "Unknown language", "Unknown language", "Unknown language",
   ]);
 });
 

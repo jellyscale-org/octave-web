@@ -2,7 +2,7 @@ import type { Chosen, How, Picture, Track } from "../contract/models.ts";
 import { channelWords, sizeName } from "../data/titleDetails.ts";
 import { words } from "../words.ts";
 import { formatName, formatOf, hasAtmos } from "./audioChoices.ts";
-import { languageName } from "./labels.ts";
+import { knownLanguage } from "./labels.ts";
 
 // How it plays: the film beside this device, from the Play answer's how. A fact the answer doesn't give is left out,
 // never said as unknown, and nothing is judged from a fact that is missing.
@@ -82,6 +82,8 @@ function reasonFor(code: string, how: How, track: Track | undefined): Reason | u
   switch (code) {
     case "data-cap":
       return { place: "picture", text: words["info.dataCap"]() };
+    case "rendition-chosen":
+      return { place: "picture", text: words["info.renditionChosen"]() };
     case "picture-not-played":
       return how.why.some((other) => pictureWays.has(other)) ? undefined : pictureNotPlayed();
     case "size-not-played": {
@@ -102,10 +104,15 @@ function reasonFor(code: string, how: How, track: Track | undefined): Reason | u
       return { place: "picture", text: words["info.pictureNotKept"]() };
     case "range-not-converted":
       return { place: "range", text: words["info.rangeNotConverted"]() };
+    // Each of the next two pairs comes together, and the more exact reason stands for both.
     case "standard-range":
-      return { place: "range", text: words["info.standardRangeMade"]() };
+      return how.why.includes("machines-too-slow") ? undefined : { place: "range", text: words["info.standardRangeMade"]() };
+    case "machines-too-slow":
+      return { place: "range", text: words["info.machinesTooSlow"]() };
     case "sound-not-played":
-      return soundReason(how, track);
+      return how.why.includes("sound-did-not-start") ? undefined : soundReason(how, track);
+    case "sound-did-not-start":
+      return { place: "sound", text: words["info.soundDidNotStart"]() };
     // The values show these: 1080p against 4K, stereo against 7.1.
     case "fewer-lines":
     case "fewer-channels":
@@ -114,8 +121,9 @@ function reasonFor(code: string, how: How, track: Track | undefined): Reason | u
       return { place: "file", text: words["info.containerNotPlayed"]() };
     case "player-misreads-file":
       return { place: "file", text: words["info.playerMisreadsFile"]() };
+    // A reason this release doesn't know: one general sentence, never its code.
     default:
-      return { place: "file", text: words["info.convertedByServer"]() };
+      return { place: "file", text: words["info.convertedToPlay"]() };
   }
 }
 
@@ -132,6 +140,15 @@ function reasons(how: How, track: Track | undefined): Record<Place, string[]> {
   return placed;
 }
 
+// The film's HDR layers above its base are lost while the answer names one range for both, which is the base's.
+function losesRangeUnnamed(how: How): boolean {
+  return how.picture.rangePreservation === "base-layer-preservation" && how.picture.shown === how.picture.hdr;
+}
+
+function filmRange(how: How): string | undefined {
+  return losesRangeUnnamed(how) ? undefined : rangeName(how.picture.hdr);
+}
+
 function summary(how: How): string {
   const picture = !asItIs(how.picture.sent);
   const sound = !asItIs(how.sound.sent);
@@ -139,23 +156,30 @@ function summary(how: How): string {
   if (picture) return words["info.convertsPicture"]();
   if (sound) return words["info.convertsSound"]();
   if (!asItIs(how.container.sent)) return words["info.repackages"]();
-  if (!asItIs(how.as)) return words["info.convertedByServer"]();
-  if (how.picture.shown !== how.picture.hdr) return words["info.deviceChangesRange"]();
+  // A reason is only given where something is converted, whatever the parts say.
+  if (!asItIs(how.as) || how.why.length > 0) return words["info.convertedToPlay"]();
+  if (how.picture.shown !== how.picture.hdr || losesRangeUnnamed(how)) return words["info.deviceChangesRange"]();
   return words["info.asItIs"]();
 }
 
-function soundName(track: Track, channels: number | null | undefined): string {
-  const language = languageName(track.language);
+function capitalized(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+// Language and channels, each only where it is known.
+function soundName(track: Track, channels: number | null | undefined): string | undefined {
+  const language = knownLanguage(track.language);
   if (channels === null || channels === undefined || channels <= 0) return language;
+  if (!language) return capitalized(channelWords(channels));
   return words["tracks.withChannels"]({ language, channels: channelWords(channels) });
 }
 
-function withFormat(name: string, format: string | undefined): string {
-  return format ? words["tracks.withFormat"]({ name, format }) : name;
+function withFormat(name: string | undefined, format: string | undefined): string | undefined {
+  return name && format ? words["tracks.withFormat"]({ name, format }) : name ?? format;
 }
 
 // Language, channels and format, as the Audio column names the track.
-function filmSound(track: Track): string {
+function filmSound(track: Track): string | undefined {
   return withFormat(soundName(track, track.channels), formatOf(track));
 }
 
@@ -171,8 +195,8 @@ function soundHere(how: How, track: Track): string | undefined {
   if (!sameFormat) return delivered;
   const format = formatName(track.codec, track.profile);
   const sameChannels = channels === (how.sound.filmChannels ?? track.channels);
-  if (sameChannels && hasAtmos(track)) return words["info.withoutAtmos"]({ sound: withFormat(delivered, format) });
-  return withFormat(delivered, format);
+  const sound = withFormat(delivered, format);
+  return sound && sameChannels && hasAtmos(track) ? words["info.withoutAtmos"]({ sound }) : sound;
 }
 
 function row(part: string, film: string | undefined, here: string | undefined, why: readonly string[] = [], facts: readonly string[] = []): HowRow {
@@ -207,13 +231,14 @@ export function howItPlays({ how, sound, subtitles, pictureSubtitles = [], versi
   const film = asItIs(how.picture.sent) ? here : size(how.picture.filmWidth);
   const rows = [
     row(words["info.picture"](), film, here, placed.picture),
-    row(words["info.range"](), rangeName(how.picture.hdr), rangeName(how.picture.shown), placed.range),
+    row(words["info.range"](), filmRange(how), rangeName(how.picture.shown), placed.range),
     row(words["info.sound"](), sound && filmSound(sound), sound && soundHere(how, sound), placed.sound),
     subtitleRow,
   ];
+  const said = summary(how);
   return {
-    summary: summary(how),
-    notes: [...placed.file, ...(version ? [version] : [])],
+    summary: said,
+    notes: [...placed.file.filter((reason) => reason !== said), ...(version ? [version] : [])],
     rows: rows.filter(known),
   };
 }
