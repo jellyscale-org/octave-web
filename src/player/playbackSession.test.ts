@@ -77,7 +77,7 @@ interface FakeOptions {
 }
 
 // Identity names none of the language hints, so no Play carries one.
-const noHints = { audioHint: false, subtitleHint: false, keepsLanguages: false, keepsTrackPicks: false };
+const noHints = { audioHint: false, subtitleHint: false, keepsLanguages: false };
 
 function fakeServer(options: FakeOptions = {}) {
   const started: PlayRequest[] = [];
@@ -1209,7 +1209,7 @@ test("the first Play waits for the server to say which picks and hints it takes"
 }));
 
 const french = { audio: "fra", subtitles: "when-needed", subtitleLanguage: "eng" } as const;
-const hintsTaken = { audio: true, subtitles: true, streamLists: false, cannotPlayPicture: false, audioHint: true, subtitleHint: true, keepsLanguages: true, keepsTrackPicks: false };
+const hintsTaken = { audio: true, subtitles: true, streamLists: false, cannotPlayPicture: false, audioHint: true, subtitleHint: true, keepsLanguages: true };
 
 async function firstPlay(languages: Languages | undefined, picks: PlayPicks, target: Partial<Parameters<typeof createSession>[0]> = {}) {
   const { server, started } = fakeServer({ languages, picks });
@@ -1274,7 +1274,7 @@ test("a Play still starts when identity or the languages don't answer, and the n
   await settle();
   assert.equal(started[2]?.preferredAudioLanguage, "fra");
   assert.equal(started[2]?.preferredSubtitleLanguage, "eng");
-  assert.deepEqual(readAsked, { picks: 2, languages: 2, kept: 0 });
+  assert.deepEqual(readAsked, { picks: 2, languages: 2, kept: 1 });
   session.close();
 }));
 
@@ -1583,10 +1583,9 @@ test("a subtitle pick refused beside the saved sound is the one marked refused, 
   session.close();
 }));
 
-const keptPicks = { ...hintsTaken, keepsTrackPicks: true };
 
 test("the kept sound for the title comes before the saved language, and goes out though it is the film's own", withTimers(async () => {
-  const { server, started } = fakeServer({ languages: frenchSaved, picks: keptPicks, keptSound: "en" });
+  const { server, started } = fakeServer({ languages: frenchSaved, picks: hintsTaken, keptSound: "en" });
   const session = createSession({ titleId: "film", audioOf: [englishThenFrench] }, server, () => undefined, [], origin);
   session.attach(new FakeVideo());
   session.open();
@@ -1596,27 +1595,18 @@ test("the kept sound for the title comes before the saved language, and goes out
   session.close();
 }));
 
-test("a kept sound the film doesn't list, or a server that keeps none, leaves the saved language to decide", withTimers(async () => {
-  const unlisted = fakeServer({ languages: frenchSaved, picks: keptPicks, keptSound: "gone" });
+test("a kept sound the film doesn't list leaves the saved language to decide", withTimers(async () => {
+  const unlisted = fakeServer({ languages: frenchSaved, picks: hintsTaken, keptSound: "gone" });
   const first = createSession({ titleId: "film", audioOf: [englishThenFrench] }, unlisted.server, () => undefined, [], origin);
   first.attach(new FakeVideo());
   first.open();
   await settle();
   assert.equal(unlisted.started[0]?.audioTrackId, "fr");
   first.close();
-
-  const unkept = fakeServer({ languages: frenchSaved, picks: hintsTaken, keptSound: "en" });
-  const second = createSession({ titleId: "film", audioOf: [englishThenFrench] }, unkept.server, () => undefined, [], origin);
-  second.attach(new FakeVideo());
-  second.open();
-  await settle();
-  assert.equal(unkept.started[0]?.audioTrackId, "fr");
-  assert.equal(unkept.readAsked.kept, 0);
-  second.close();
 }));
 
 test("a sound the viewer picked comes before the kept one", withTimers(async () => {
-  const { server, started } = fakeServer({ languages: frenchSaved, picks: keptPicks, keptSound: "fr" });
+  const { server, started } = fakeServer({ languages: frenchSaved, picks: hintsTaken, keptSound: "fr" });
   const session = createSession({ titleId: "film", audioOf: [englishThenFrench], audioTrackId: "en" }, server, () => undefined, [], origin);
   session.attach(new FakeVideo());
   session.open();
@@ -1626,7 +1616,7 @@ test("a sound the viewer picked comes before the kept one", withTimers(async () 
 }));
 
 test("a kept sound the server won't send leaves the film playing in its own and stays kept for Try again", withTimers(async () => {
-  const { server, started } = fakeServer({ picks: keptPicks, keptSound: "fr", startRefusal: (count) => (count === 0 ? { kind: "refused", reason: "track-unavailable", action: "retry" } : undefined) });
+  const { server, started } = fakeServer({ picks: hintsTaken, keptSound: "fr", startRefusal: (count) => (count === 0 ? { kind: "refused", reason: "track-unavailable", action: "retry" } : undefined) });
   const states: SessionState[] = [];
   const session = createSession({ titleId: "film", audioOf: [englishThenFrench] }, server, (state) => states.push(state), [], origin);
   session.attach(new FakeVideo());
@@ -3596,7 +3586,7 @@ const showKept = { audio: { trackId: "e1-fr", like: likeTrack("fra") }, subtitle
 const episode = { titleId: "episode", picksTitleId: "show", audioOf: [episodeSounds], subtitlesOf: [episodeTexts] };
 
 async function episodeOpen(options: FakeOptions = {}, target: Partial<Parameters<typeof createSession>[0]> = {}) {
-  const fake = fakeServer({ picks: keptPicks, kept: showKept, ...options });
+  const fake = fakeServer({ picks: hintsTaken, kept: showKept, ...options });
   const states: SessionState[] = [];
   const session = createSession({ ...episode, ...target }, fake.server, (state) => states.push(state), [], origin);
   session.attach(new FakeVideo());
@@ -3673,5 +3663,52 @@ test("a choice for this play only, and a pick that doesn't play, leave what is k
   await settle();
   assert.equal(await session.chooseSubtitles("e2-sub"), "off");
   assert.deepEqual(keeps, []);
+  session.close();
+}));
+
+const notThatSound = (sound: string) => (request: PlayRequest) =>
+  request.audioTrackId === sound ? ({ kind: "refused", reason: "track-unavailable", action: "retry" } as const) : undefined;
+
+test("a sound of the viewer's refused beside a kept subtitle leaves that subtitle to the next Play", withTimers(async () => {
+  const { session, started, states } = await episodeOpen({ refuseRequest: notThatSound("e2-en") }, { audioTrackId: "e2-en" });
+  assert.deepEqual(asks(started), [["e2-en", "e2-sub"], ["e2-en", undefined], ["e2-fr", "e2-sub"]]);
+  assert.equal(playingAudio(states)?.refusedId, "e2-en");
+  assert.equal(refusedSubtitles(states), undefined);
+  session.close();
+}));
+
+test("a kept sound refused beside a kept subtitle leaves that subtitle to the next Play", withTimers(async () => {
+  const { session, started } = await episodeOpen({ refuseRequest: notThatSound("e2-fr") });
+  assert.deepEqual(asks(started), [["e2-fr", "e2-sub"], ["e2-fr", undefined], [undefined, "e2-sub"]]);
+  session.close();
+}));
+
+// A film in two versions, each naming its own tracks: only the second has French, and each has English subtitles.
+const version = (versionId: string, listed: readonly [string, string][]) => ({ ...sounds(listed), versionId });
+const textsOf = (versionId: string, id: string) => ({ ...episodeTexts, versionId, tracks: episodeTexts.tracks.map((text) => ({ ...text, id })) });
+const twoVersions = {
+  titleId: "film",
+  audioOf: [version("first", [["first-en", "eng"]]), version("second", [["second-en", "eng"], ["second-fr", "fra"]])],
+  subtitlesOf: [textsOf("first", "first-sub"), textsOf("second", "second-sub")],
+};
+
+async function twoVersionsOpen(options: FakeOptions) {
+  const fake = fakeServer({ picks: hintsTaken, ...options });
+  const session = createSession(twoVersions, fake.server, () => undefined, [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  return { ...fake, session };
+}
+
+test("a kept subtitle comes from the version the profile's saved language takes the sound from", withTimers(async () => {
+  const { session, started } = await twoVersionsOpen({ languages: frenchSaved, kept: { subtitles: showKept.subtitles } });
+  assert.deepEqual(asks(started), [["second-fr", "second-sub"]]);
+  session.close();
+}));
+
+test("a kept subtitle leaves the version of a kept sound the server won't send", withTimers(async () => {
+  const { session, started } = await twoVersionsOpen({ kept: showKept, refuseRequest: notThatSound("second-fr") });
+  assert.deepEqual(asks(started), [["second-fr", "second-sub"], ["second-fr", undefined], [undefined, "first-sub"]]);
   session.close();
 }));

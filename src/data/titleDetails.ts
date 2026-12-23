@@ -130,12 +130,23 @@ export interface NamedTrack {
   name: string;
 }
 
+function inSubtitleOrder(entries: readonly NamedTrack[], interfaceCode: string | undefined): NamedTrack[] {
+  const sorted = sortSubtitles(entries, (entry) => subtitleMarks(entry.track));
+  return interfaceLanguageFirst(sorted, (entry) => entry.track.language, interfaceCode);
+}
+
+// A version's list with a track only another version has, placed as the list orders its own: subtitles by their names,
+// audio where its own file has it.
+export function withTrack(listed: readonly NamedTrack[], added: NamedTrack, at: number, interfaceCode = interfaceLanguage()): NamedTrack[] {
+  if (added.track.kind === "subtitle") return inSubtitleOrder([...listed, added], interfaceCode);
+  return [...listed.slice(0, at), added, ...listed.slice(at)];
+}
+
 export function namedTracks(version: Version | undefined, kind: "audio" | "subtitle", interfaceCode = interfaceLanguage()): NamedTrack[] {
   const tracks = (version?.tracks ?? []).filter((track) => track.kind === kind);
   const names = baseTrackNames(tracks);
   const entries = tracks.map((track, index) => ({ track, name: names[index] ?? trackName(track) }));
-  const sorted = kind === "subtitle" ? sortSubtitles(entries, (entry) => subtitleMarks(entry.track)) : entries;
-  const ordered = kind === "subtitle" ? interfaceLanguageFirst(sorted, (entry) => entry.track.language, interfaceCode) : sorted;
+  const ordered = kind === "subtitle" ? inSubtitleOrder(entries, interfaceCode) : entries;
   const labels = numberLabels(ordered.map((entry) => entry.name));
   return ordered.map((entry, index) => ({ track: entry.track, name: labels[index] ?? entry.name }));
 }

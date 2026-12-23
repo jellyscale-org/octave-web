@@ -236,19 +236,22 @@ export function saveKeptTraits(profile: string | null, titleId: string, kind: Tr
   const tracks: { -readonly [Kind in keyof Remembered]: Remembered[Kind] } = { ...before };
   delete tracks[kind];
   if (next) tracks[kind] = next;
+  if (Object.keys(tracks).length === 0) return attemptWrite(keptTracksKey, others);
   return attemptWrite(keptTracksKey, [...others, [key, titleId, tracks]].slice(-keptTitlesAtMost));
 }
 
-let cleared = 0;
+let keeping = new AbortController();
 
-// How many times that has happened here: a write begun before the latest must remember nothing.
-export function keptTracksClears(): number {
-  return cleared;
+// Aborted once this browser signs out or switches profile: what was begun before must then be neither sent nor
+// remembered.
+export function keptTracksSignal(): AbortSignal {
+  return keeping.signal;
 }
 
 // Signing out or switching profile ends what this browser knows of the tracks anyone keeps.
 export function clearKeptTracks(): void {
-  cleared += 1;
+  keeping.abort();
+  keeping = new AbortController();
   try {
     localStorage.removeItem(keptTracksKey);
   } catch {

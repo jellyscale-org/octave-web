@@ -85,7 +85,8 @@ test("a title asked for ahead opens with its details drawn at once, then asks fo
   await expect(page.getByText("Film · 2004 · 1 h 52 min", { exact: true })).toBeVisible();
   await expect(page.getByText("Loading…")).toHaveCount(0);
   release();
-  await expect.poll(() => titlesAsked(sent)).toEqual(["/api/v1/titles/film-rooms", "/api/v1/titles/film-rooms"]);
+  // The page also reads the tracks kept for the film, alongside its details and in either order.
+  await expect.poll(() => titlesAsked(sent).sort()).toEqual(["/api/v1/titles/film-rooms", "/api/v1/titles/film-rooms", "/api/v1/titles/film-rooms/track-picks"]);
 });
 
 test("a pointer sweeping across cards asks for none of them; only the card it rests on is asked for", async ({ page }) => {

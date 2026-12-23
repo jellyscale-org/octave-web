@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import type { Track } from "../contract/models.ts";
-import { keepPick, loadKeptPicks } from "./keptPicks.ts";
+import { keepPick, keptWaitMs, loadKeptPicks } from "./keptPicks.ts";
+import { dropSwitch, selectProfile } from "../signIn/profiles.ts";
 import { clearKeptTracks } from "./preferences.ts";
 
 const stored = new Map<string, string>();
-const bothOperations = ["getTrackPicks", "setTrackPicks"];
-
-let operations = bothOperations;
 let pair: Record<string, unknown> = { audioTrackId: null, subtitleTrackId: null };
 let failing = new Set<string>();
 let onWrite = () => {};
+let onRead = () => {};
+// Requests the server never answers, each as its method and title.
+let unanswered = new Set<string>();
 let sent: string[] = [];
 
 function json(status: number, body: unknown): Response {
@@ -19,10 +20,12 @@ function json(status: number, body: unknown): Response {
 
 // A server keeping one title's pair as the contract says: a write replaces both kinds, an omitted one with none.
 function answer(address: URL, init: RequestInit): Response {
-  if (address.pathname === "/api") return json(200, { service: "jellyscale", release: "1.0.0", versions: [{ version: "v1", operations }] });
-  const method = init.method ?? "GET";
+  // Identity names no operation at all: nothing here may depend on what it says.
+  const method = address.pathname === "/api" ? "identity" : init.method ?? "GET";
   sent.push(method);
+  if (method === "identity") return json(200, { service: "jellyscale", release: "1.0.0", versions: [{ version: "v1", operations: [] }] });
   if (failing.has(method)) return json(503, { service: "jellyscale", reason: "unavailable", action: "retry" });
+  if (method === "GET") onRead();
   if (method === "PUT") {
     onWrite();
     const body = JSON.parse(String(init.body)) as Record<string, unknown>;
@@ -38,17 +41,26 @@ Object.assign(globalThis, {
     setItem: (key: string, value: string) => stored.set(key, value),
     removeItem: (key: string) => stored.delete(key),
   },
-  fetch: (address: URL, init: RequestInit) => Promise.resolve(answer(address, init)),
+  fetch: (address: URL, init: RequestInit) => send(address, init),
 });
 
 beforeEach(() => {
   stored.clear();
-  operations = bothOperations;
   pair = { audioTrackId: null, subtitleTrackId: null };
   failing = new Set();
   sent = [];
   onWrite = () => {};
+  onRead = () => {};
+  unanswered = new Set();
 });
+
+// A request left unanswered ends only when whoever sent it gives it up.
+function send(address: URL, init: RequestInit): Promise<Response> {
+  const title = address.pathname.split("/").at(-2) ?? "";
+  if (!unanswered.has(`${init.method ?? "GET"} ${title}`)) return Promise.resolve(answer(address, init));
+  sent.push(init.method ?? "GET");
+  return new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(new Error("given up"))));
+}
 
 function track(id: string, kind: "audio" | "subtitle", language: string): Track {
   const marks = { default: false, forced: false, hearingImpaired: false, commentary: false, audioDescription: false };
@@ -80,10 +92,9 @@ test("two picks made one after the other are both kept, and a read waits for the
   assert.deepEqual(await Promise.all([audio, subtitles]), [true, true]);
 });
 
-test("a server that doesn't name both operations is asked neither", async () => {
-  operations = ["getTrackPicks"];
-  assert.equal(await keepPick("title", "audio", track("fra", "audio", "fr")), false);
-  assert.deepEqual(sent, []);
+test("a choice is kept without first asking what the server offers", async () => {
+  assert.equal(await keepPick("title", "audio", track("fra", "audio", "fr")), true);
+  assert.deepEqual(sent, ["GET", "PUT"]);
 });
 
 test("a pair that can't be read is not written over, and nothing is remembered", async () => {
@@ -118,4 +129,49 @@ test("a pick still waiting its turn when the profile switches is sent for no one
   clearKeptTracks();
   assert.equal(await written, false);
   assert.deepEqual(sent, []);
+});
+
+// What the promise answers, unless it takes longer than this.
+const within = <Result>(answered: Promise<Result>, ms: number) =>
+  Promise.race([answered, new Promise<"late">((resolve) => setTimeout(resolve, ms, "late"))]);
+
+test("a switch while the pair is being read sends no write", async () => {
+  onRead = () => clearKeptTracks();
+  assert.equal(await keepPick("title", "audio", track("fra", "audio", "fr")), false);
+  assert.deepEqual(sent, ["GET"]);
+});
+
+test("a save already on its way is given up when this browser signs out or switches profile", async () => {
+  unanswered = new Set(["PUT leaving"]);
+  const written = keepPick("leaving", "audio", track("fra", "audio", "fr"));
+  await within(written, 50);
+  clearKeptTracks();
+  assert.equal(await within(written, 50), false);
+});
+
+test("a save that never answers holds up no other title, and its own no longer than the wait allows", async () => {
+  unanswered = new Set(["PUT stuck"]);
+  void keepPick("stuck", "audio", track("fra", "audio", "fr"));
+  pair = { audioTrackId: "spa", subtitleTrackId: null };
+  const other = await within(loadKeptPicks("other", new AbortController().signal), keptWaitMs / 2);
+  assert.deepEqual(other, { audio: { trackId: "spa" } });
+  const stuck = await within(loadKeptPicks("stuck", new AbortController().signal), keptWaitMs * 2);
+  assert.deepEqual(stuck, {});
+});
+
+test("a read that never answers is given up after the wait, and at once by whoever no longer wants it", async () => {
+  unanswered = new Set(["GET mute"]);
+  assert.deepEqual(await within(loadKeptPicks("mute", new AbortController().signal), keptWaitMs * 2), {});
+  const leaving = new AbortController();
+  const asked = loadKeptPicks("mute", leaving.signal);
+  leaving.abort();
+  assert.deepEqual(await within(asked, keptWaitMs / 2), {});
+});
+
+test("no save goes out while a switch of profile is on its way, which may already have been taken", async () => {
+  unanswered = new Set(["PUT profiles"]);
+  void selectProfile({ id: "sam" });
+  assert.equal(await keepPick("title", "audio", track("fra", "audio", "fr")), false);
+  assert.deepEqual(sent, ["PUT"]);
+  dropSwitch();
 });

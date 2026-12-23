@@ -444,14 +444,13 @@ function subtitleLanguage(choice: string | undefined): string | undefined {
 // `fake-identity`: "old" offers no web sign-in and takes nothing optional on Play; "no-prove-for" offers it without proving
 // who approves a TV in it; "no-audio-pick" takes no exact track on Play either; "no-stream-lists" takes no stream lists of
 // a device's own on Play; "no-language-hints" takes no language as a hint on Play; "no-languages" keeps no languages for a
-// profile; "no-track-picks-write" names no way to keep a title's track choice.
+// profile.
 function identity(request: IncomingMessage, response: ServerResponse) {
   const offered = cookies(request).get("fake-identity");
   const old = offered === "old";
   const withoutSignIn = old ? ["webSignIn", "finishWebSignIn"] : [];
   const withoutLanguages = offered === "no-languages" ? ["getLanguagePreferences", "setLanguagePreferences"] : [];
-  const withoutPicksWrite = offered === "no-track-picks-write" ? ["setTrackPicks"] : [];
-  const operations = operationIds.filter((name) => ![...withoutSignIn, ...withoutLanguages, ...withoutPicksWrite].includes(name));
+  const operations = operationIds.filter((name) => ![...withoutSignIn, ...withoutLanguages].includes(name));
   const picks = offered === "no-audio-pick" || old ? [] : ["audioTrackId", "subtitleTrackId"];
   const streamLists = offered === "no-stream-lists" || old ? [] : ["device.hls"];
   const hints = offered === "no-language-hints" || old ? [] : ["preferredAudioLanguage", "preferredSubtitleLanguage"];

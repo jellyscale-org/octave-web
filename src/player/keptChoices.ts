@@ -26,14 +26,19 @@ export function keptChoices(target: PlaybackTarget, server: PlaybackServer, sign
 
   return {
     ids: () => ids,
-    // The tracks of this film the profile keeps, of each kind Play takes an exact track of.
-    async find(takes: PlayPicks, versionId: string | undefined, pickedSound: string | undefined): Promise<KeptIds> {
-      if (!takes.keepsTrackPicks || (!takes.audio && !takes.subtitles)) return {};
-      const kept = await ask();
+    // The tracks of this film the profile keeps, of each kind Play takes an exact track of. The subtitle is looked for
+    // once the sound Play sends is settled, in the version holding it.
+    async find(takes: PlayPicks, versionId: string | undefined) {
+      const kept: KeptPicks = takes.audio || takes.subtitles ? await ask() : {};
       const audio = takes.audio ? keptMatch(kept.audio, tracksOfVersions(target.audioOf, versionId)) : undefined;
-      const subtitles = takes.subtitles ? keptMatch(kept.subtitles, subtitleTracks(versionId, pickedSound ?? audio)) : undefined;
-      ids = { audio, subtitles };
-      return ids;
+      return {
+        audio,
+        subtitlesFor(sound: string | undefined): string | undefined {
+          const subtitles = takes.subtitles ? keptMatch(kept.subtitles, subtitleTracks(versionId, sound)) : undefined;
+          ids = { audio, subtitles };
+          return subtitles;
+        },
+      };
     },
     // Keeps the viewer's choice, or with null keeps no subtitle. A track the title doesn't list can't be kept.
     async keep(kind: keyof KeptIds, trackId: string | null): Promise<void> {
