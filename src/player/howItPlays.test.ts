@@ -227,7 +227,11 @@ test("a reason never says a part is converted where that part is sent as it is",
 test("another track sent as it is in place of a sound that didn't start isn't called converted", () => {
   const replaced = view({ ...asItIs, why: ["sound-did-not-start"] });
   assert.equal(replaced.summary, "Playing as it is: nothing converted.");
-  assert.equal(rowOf(replaced.rows, "Sound")?.why, "The sound didn’t start on this device, so another track plays.");
+  // The answer names only the track that plays, never the one that didn't start, so the film's side stays empty.
+  assert.deepEqual(rowOf(replaced.rows, "Sound"), {
+    part: "Sound", film: undefined, here: "English 7.1, Dolby TrueHD Atmos", differs: false,
+    why: "The sound didn’t start on this device, so another track plays.",
+  });
 });
 
 test("an answer that gives reasons yet names no part converted never says nothing is converted", () => {

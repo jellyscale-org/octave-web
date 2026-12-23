@@ -71,6 +71,11 @@ function saysWrongPart(code: string, how: How): boolean {
   return (saysPictureConverted.has(code) && asItIs(how.picture.sent)) || (code === "sound-not-played" && asItIs(how.sound.sent));
 }
 
+// Another track, sent as it is, plays in place of the one that didn't start, which the answer doesn't name.
+function soundReplaced(how: How): boolean {
+  return asItIs(how.sound.sent) && how.why.includes("sound-did-not-start");
+}
+
 function pictureNotPlayed(): Reason {
   return { place: "picture", text: words["info.pictureNotPlayed"]() };
 }
@@ -124,7 +129,7 @@ function reasonFor(code: string, how: How, track: Track | undefined): Reason | u
     case "sound-not-played":
       return how.why.includes("sound-did-not-start") ? undefined : soundReason(how, track);
     case "sound-did-not-start":
-      return { place: "sound", text: words[asItIs(how.sound.sent) ? "info.soundReplaced" : "info.soundDidNotStart"]() };
+      return { place: "sound", text: words[soundReplaced(how) ? "info.soundReplaced" : "info.soundDidNotStart"]() };
     // The values show these: 1080p against 4K, stereo against 7.1.
     case "fewer-lines":
     case "fewer-channels":
@@ -259,7 +264,7 @@ export function howItPlays({ how, sound, subtitles, pictureSubtitles = [], versi
   const rows = [
     row(words["info.picture"](), film, here, placed.picture),
     row(words["info.range"](), filmRange(how), rangeName(how.picture.shown), placed.range),
-    row(words["info.sound"](), sound && filmSound(sound), sound && soundHere(how, sound), placed.sound),
+    row(words["info.sound"](), sound && !soundReplaced(how) ? filmSound(sound) : undefined, sound && soundHere(how, sound), placed.sound),
     subtitleRow,
   ];
   const said = summary(how);
