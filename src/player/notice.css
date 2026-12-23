@@ -15,6 +15,11 @@
   min-inline-size: 0;
 }
 
+/* The box appears, not the panel, so a warning that moves out of the announced region doesn't appear twice. */
+.player-notice__box--shown {
+  animation: player-appear var(--sys-motion-duration-enter) var(--sys-motion-easing-enter);
+}
+
 .player-notice__panel {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -26,7 +31,6 @@
   border-radius: var(--ref-radius-row);
   font-size: var(--sys-type-meta-font-size);
   line-height: var(--sys-type-note-line-height);
-  animation: player-appear var(--sys-motion-duration-enter) var(--sys-motion-easing-enter);
 }
 
 /* These limits stay free of percentages: with one, the box around the panel ignores the limit, and Close leaves the

@@ -138,7 +138,8 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const tracks = playing?.tracks ?? [];
   const audio = state.audio.picks ? audioChoice(tracks, state.audio, playback.chooseAudio) : undefined;
   if (soundTold !== undefined && state.audio.refusedId === undefined) setSoundTold(undefined);
-  const refusedSound = state.audio.refusedId === soundTold ? undefined : refusedSoundOf(audio);
+  const mayTell = audio !== undefined && state.audio.refusedId !== soundTold;
+  const refusedSound = mayTell ? refusedSoundOf(details.versions.map((version) => version.tracks ?? []), tracks, state.audio) : undefined;
   // The track the answer says plays, whether or not the viewer may pick one.
   const soundId = playingTrack(state.audio.tracks);
   const playingSound = tracks.find((track) => track.id === soundId);

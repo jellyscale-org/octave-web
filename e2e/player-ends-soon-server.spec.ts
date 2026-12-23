@@ -25,7 +25,10 @@ const film = untrusted("The Quiet Coast") ?? "";
 const show = untrusted("The Harbour") ?? "";
 
 const video = (page: Page) => page.locator("video");
-const notice = (page: Page) => page.getByRole("status").filter({ hasText: noticeTitle });
+const notice = (page: Page) => page.locator(".player-notice__panel").filter({ hasText: noticeTitle });
+// The words where screen readers announce them; the copy beside the bar is only there to read.
+const announced = (page: Page) => page.getByRole("status").filter({ hasText: noticeTitle });
+const region = (page: Page) => page.locator(".player-notice").getByRole("status");
 const close = (page: Page) => page.getByRole("button", { name: "Close notice", exact: true });
 const transport = (page: Page) => page.getByRole("button", { name: "Pause", exact: true });
 const playFrom = (page: Page) => page.getByRole("button", { name: /^Play from \d/ });
@@ -116,7 +119,7 @@ test("a forecast that the conversion may stop shows over the film with the bar s
   await showTheBand(page);
   await expect(notice(page)).toBeVisible();
   const back = await page.getByRole("link", { name: /^Back to / }).boundingBox();
-  const panel = await notice(page).locator("div").first().boundingBox();
+  const panel = await notice(page).boundingBox();
   expect(panel?.y ?? 0).toBeGreaterThanOrEqual((back?.y ?? 0) + (back?.height ?? 0));
   await expectNoSeriousFinding(page);
 
@@ -143,8 +146,10 @@ test("the notice goes by itself after about 10 s, then comes and goes with the b
 
   await showTheBand(page);
   await expect(notice(page)).toBeVisible();
-  // Beside the bar it is there to read, and not announced again.
-  await expect(notice(page)).toHaveAttribute("aria-live", "off");
+  // Beside the bar it is there to read, and not announced again; the place for the next announcement waits, empty.
+  await expect(announced(page)).toHaveCount(0);
+  await expect(region(page)).toHaveAttribute("aria-live", "polite");
+  await expect(region(page)).toBeEmpty();
   await bandHides(page);
   await expect(notice(page)).toHaveCount(0);
 
@@ -152,7 +157,7 @@ test("the notice goes by itself after about 10 s, then comes and goes with the b
   await afterReports(page, 2);
   await cookie(page, "fake-ends-soon", "conversion-stopped");
   await expect(notice(page)).toBeVisible();
-  await expect(notice(page)).toHaveAttribute("aria-live", "polite");
+  await expect(announced(page)).toHaveCount(1);
   await expect(page.locator(".player")).toHaveAttribute("data-band", "hidden");
 });
 
@@ -233,14 +238,37 @@ test("a film that plays again by itself while the notice shows is not warned abo
   await expect(notice(page)).toBeVisible();
 });
 
-test("with a menu open a press on Close's place only closes the menu, and the notice stays", async ({ page }) => {
+test("the notice stays, with the bar, for as long as the pointer rests on Close", async ({ page }) => {
+  test.setTimeout(60_000);
+  await warned(page);
+  await close(page).hover();
+  await page.waitForTimeout(12_000);
+  await expect(close(page)).toBeVisible();
+  await expect(page.locator(".player")).toHaveAttribute("data-band", "shown");
+  await page.mouse.move(400, 300);
+  await bandHides(page);
+  await expect(notice(page)).toHaveCount(0);
+});
+
+test("on a short screen the name of Close shows clear of the top band", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await warned(page);
+  await close(page).hover();
+  const name = close(page).getByText("Close notice", { exact: true });
+  await expect(name).toBeVisible();
+  const band = await page.locator(".player-top").boundingBox();
+  expect((await name.boundingBox())?.y ?? 0).toBeGreaterThanOrEqual((band?.y ?? 0) + (band?.height ?? 0));
+});
+
+test("an open menu takes the notice away, so a press on Close's place only closes the menu, and the notice comes back", async ({ page }) => {
   await warned(page);
   await showTheBand(page);
+  const box = await close(page).boundingBox();
   const tracks = page.getByRole("button", { name: "Subtitles and audio", exact: true });
   await tracks.click();
   await expect(tracks).toHaveAttribute("aria-expanded", "true");
-  await expect(notice(page)).toBeVisible();
-  const box = await close(page).boundingBox();
+  await expect(notice(page)).toHaveCount(0);
+  await expect(close(page)).toHaveCount(0);
   await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2);
   await expect(tracks).toHaveAttribute("aria-expanded", "false");
   await expect(notice(page)).toBeVisible();
@@ -258,12 +286,12 @@ test("on a phone the menu's sheet takes the notice away, and closing the sheet g
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   await expect(notice(page)).toBeVisible();
-  await expect(notice(page)).toHaveAttribute("aria-live", "off");
+  await expect(announced(page)).toHaveCount(0);
   await close(page).click();
   await expect(notice(page)).toHaveCount(0);
 });
 
-test("on a short screen, where an open menu would cover it, the notice hides until the menu closes and then lasts only as long as the bar", async ({ page }) => {
+test("on a short screen the notice hides until an open menu closes and then lasts only as long as the bar", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await warned(page);
   await showTheBand(page);
@@ -277,7 +305,9 @@ test("on a short screen, where an open menu would cover it, the notice hides unt
   await expect(tracks).toHaveAttribute("aria-expanded", "false");
   await expect(notice(page)).toBeVisible();
   // It was announced as it came, and isn't again.
-  await expect(notice(page)).toHaveAttribute("aria-live", "off");
+  await expect(announced(page)).toHaveCount(0);
+  // Escape leaves the keyboard on the button, which holds the bar until the pointer has crossed the bar and left it.
+  await tracks.hover();
   await page.mouse.move(1, 1);
   await bandHides(page);
   await expect(notice(page)).toHaveCount(0);
@@ -297,7 +327,7 @@ test("on a short screen a forecast that comes while a menu is open is told once 
 
   await page.keyboard.press("Escape");
   await expect(notice(page)).toBeVisible();
-  await expect(notice(page)).toHaveAttribute("aria-live", "polite");
+  await expect(announced(page)).toHaveCount(1);
 });
 
 test("a header with a value the app does not know or cannot read shows nothing", async ({ page }) => {
@@ -316,7 +346,7 @@ test("at 320 wide the notice fits beside the way back", async ({ page }) => {
   await startPlaying(page);
   await cookie(page, "fake-ends-soon", "conversion-stopped");
   await expect(notice(page)).toContainText(noticeBody("the film"));
-  const panel = notice(page).locator("div").first();
+  const panel = notice(page);
   await expectInsideWindow(panel);
   await expectInsideWindow(close(page));
   // The words keep clear of Close.
@@ -341,7 +371,7 @@ test("on a short, narrow screen the notice sits below the top band, which wraps"
   await expect(notice(page)).toContainText(noticeBody("the episode"));
   await showTheBand(page);
   const top = await page.locator(".player-top").boundingBox();
-  const panel = await notice(page).locator("div").first().boundingBox();
+  const panel = await notice(page).boundingBox();
   expect(panel?.y ?? 0).toBeGreaterThanOrEqual((top?.y ?? 0) + (top?.height ?? 0));
 });
 

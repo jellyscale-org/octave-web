@@ -664,7 +664,7 @@ export function createSession(
     // The notice belonged to the playback that ended.
     endsSoon = false;
     // No track is known to play until the new answer says which.
-    if (shown) shown = { ...shown, audio: { ...shown.audio, tracks: [] } };
+    if (shown) shown = { ...shown, audio: { ...shown.audio, tracks: [], asking: true } };
     showPlaying();
     void begin(from, paused);
   }
