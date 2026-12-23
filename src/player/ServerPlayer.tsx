@@ -156,6 +156,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
         source={state.source}
         audio={audio}
         playingSound={playingSound}
+        versionTracks={tracks}
         version={version}
         subtitles={subtitleColumn}
         kept={{ title, sound: soundId !== undefined && state.kept.audio === soundId, subtitleId: state.kept.subtitles }}

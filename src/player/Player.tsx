@@ -50,6 +50,8 @@ export interface PlayerProps {
   audio?: AudioChoice;
   // The film's track playing, for How it plays's Sound row.
   playingSound?: Track;
+  // The tracks of the version playing, as the title lists them, for Technical details.
+  versionTracks?: readonly Track[];
   // Which version plays, when the server chose another, for How it plays.
   version?: string;
   // How it plays says why for each subtitle of pictures this browser can't show.
@@ -170,7 +172,7 @@ function keptLine(kept: PlayerProps["kept"], tracks: Tracks): string | undefined
   return words["tracks.keptFor"]({ title: kept.title });
 }
 
-export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, version, pictureSubtitles, subtitles, kept, subtitlesOff, refusedSubtitle, unmet, endsSoon, next, id, onVideo, takeError, onRetry, failureNames }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, versionTracks, version, pictureSubtitles, subtitles, kept, subtitlesOff, refusedSubtitle, unmet, endsSoon, next, id, onVideo, takeError, onRetry, failureNames }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -441,6 +443,8 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
             refusedSubtitle={refusedSubtitle}
             unmet={unmet}
             how={source.how}
+            sourceKind={source.kind}
+            versionTracks={versionTracks}
             version={version}
             pictureSubtitles={pictureSubtitles}
             menu={menu}

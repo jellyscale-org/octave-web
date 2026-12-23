@@ -80,6 +80,10 @@ export function lengthMinutes(version: Version | undefined): number | undefined 
 
 const channelLayouts: Record<number, string> = { 6: "5.1", 7: "6.1", 8: "7.1" };
 
+export function channelLayout(channels: number): string | undefined {
+  return channelLayouts[channels];
+}
+
 export function channelWords(channels: number): string {
   if (channels === 1) return words["tracks.mono"]();
   if (channels === 2) return words["tracks.stereo"]();

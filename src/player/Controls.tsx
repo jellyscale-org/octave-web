@@ -5,7 +5,7 @@ import { tabBehind } from "../components/goBack.ts";
 import { endsAt, useMinuteClock } from "../components/useClock.ts";
 import { words } from "../words.ts";
 import type { AudioChoice } from "./audioChoices.ts";
-import type { Tracks } from "./engine.ts";
+import type { PlayerSource, Tracks } from "./engine.ts";
 import { HowItPlays } from "./HowItPlays.tsx";
 import { IconButton, IconLink } from "./IconButton.tsx";
 import { touchScreen } from "./sideways.ts";
@@ -37,6 +37,9 @@ export interface ControlsProps {
   refusedSubtitle?: boolean;
   unmet?: UnmetNotes;
   how: How | undefined;
+  sourceKind: PlayerSource["kind"];
+  // The tracks of the version playing, as the title lists them, for Technical details.
+  versionTracks?: readonly Track[];
   // Which version plays, when the server chose another.
   version?: string;
   pictureSubtitles?: readonly string[];
@@ -232,8 +235,11 @@ export function PlayerControls(props: ControlsProps) {
               {menu === "info" && (
                 <HowItPlays
                   how={props.how}
+                  kind={props.sourceKind}
                   sound={props.playingSound}
                   subtitles={subtitlesShowing(props.tracks)}
+                  showing={props.tracks.subtitleId}
+                  tracks={props.versionTracks ?? []}
                   version={props.version}
                   pictureSubtitles={props.pictureSubtitles ?? []}
                   onClose={close}
