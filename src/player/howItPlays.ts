@@ -72,7 +72,7 @@ function saysWrongPart(code: string, how: How): boolean {
 }
 
 // Another track, sent as it is, plays in place of the one that didn't start, which the answer doesn't name.
-function soundReplaced(how: How): boolean {
+export function soundReplaced(how: How): boolean {
   return asItIs(how.sound.sent) && how.why.includes("sound-did-not-start");
 }
 
