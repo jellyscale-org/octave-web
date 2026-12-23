@@ -57,15 +57,14 @@ export function useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, open
   const overruled = menuOpen || warning;
   const sound = soundToTell(telling, opened ? refusedSound : undefined);
   if (sound !== telling) setTelling(sound);
-  const refusedId = refusedSound?.id;
   const soundId = sound?.id;
+  // Overruled or not, a sound counts as told only once there is one to tell, never while its new Play is awaited.
   useEffect(() => {
-    if (refusedId === undefined) return;
-    if (overruled) return onSoundTold?.(refusedId);
     if (soundId === undefined) return;
+    if (overruled) return onSoundTold?.(soundId);
     const timer = window.setTimeout(() => onSoundTold?.(soundId), refusedSoundMs);
     return () => window.clearTimeout(timer);
-  }, [refusedId, soundId, overruled, onSoundTold]);
+  }, [soundId, overruled, onSoundTold]);
 
   const close = useCallback(() => {
     setTold(forecasts);

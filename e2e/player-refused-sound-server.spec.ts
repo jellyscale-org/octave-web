@@ -159,6 +159,22 @@ test("a sound that fails while the film plays is told once the film has its new 
   expect(await seen()).toEqual([failedLine + otherLine]);
 });
 
+test("a sound that failed is still told after a look at How it plays while the film waits for its new sound", async ({ page }) => {
+  const fail = await failsInFrench(page);
+  const answerPlay = await holdPlay(page, (route) => route.continue());
+  const again = page.waitForRequest(isPlay);
+  await fail();
+  await again;
+  await showTheBand(page);
+  const how = page.getByRole("button", { name: "How it plays", exact: true });
+  await how.click();
+  await expect(how).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(how).toHaveAttribute("aria-expanded", "false");
+  answerPlay();
+  await expect(refusal(page)).toBeVisible({ timeout: patienceMs });
+});
+
 test("where the film can't start again after its sound failed, its own screen says so and no notice does", async ({ page }) => {
   const fail = await failsInFrench(page);
   const seen = await noticesSeen(page);
