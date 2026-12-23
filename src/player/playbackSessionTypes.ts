@@ -58,8 +58,9 @@ export interface KeptIds {
 
 export type SessionState =
   | { status: "starting" }
-  // endsSoon: the last report was told the conversion may stop soon. hinted: the languages the playing Play asked for.
-  | { status: "playing"; source: PlayerSource; audio: SessionAudio; subtitles: SessionSubtitles; endsSoon: boolean; hinted: Hints; kept: KeptIds }
+  // endsSoon: the last report was told the conversion may stop soon. forecasts: how many times that has come anew, after a
+  // report without it. hinted: the languages the playing Play asked for.
+  | { status: "playing"; source: PlayerSource; audio: SessionAudio; subtitles: SessionSubtitles; endsSoon: boolean; forecasts: number; hinted: Hints; kept: KeptIds }
   // placeSeconds: where the film stopped, for a refusal that offers to play again from there.
   | { status: "refused"; reason: string; action: Action; versionId?: string; placeSeconds?: number }
   // A Play that failed, or a film that couldn't go on; stop says which bound the player gave up at, where it did.

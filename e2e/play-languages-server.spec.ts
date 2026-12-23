@@ -173,7 +173,7 @@ test("a saved audio language the server can't send now leaves the film playing i
   expect(bodies.map((body) => body.audioTrackId)).toEqual(["rooms-fr", undefined]);
   await openTracks(page);
   const french = audioGroup(page).getByRole("menuitemradio", { name: "French 5.1, Opus", exact: true });
-  await expect(french).toHaveAccessibleDescription(words["tracks.unavailable"]());
+  await expect(french).toHaveAccessibleDescription(words["tracks.soundNotPlayed"]());
   expect(await checkedRows(audioGroup(page))).toEqual(["English 5.1, AAC, original"]);
   // The film has French, so the heading says nothing; the row says all there is to say.
   await expect(audioGroup(page).getByText(/^No French /)).toHaveCount(0);

@@ -5,13 +5,12 @@ import type { Track } from "../contract/models.ts";
 import { useGoBack } from "../components/goBack.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { opened, pressed, startedByItself, startsByItself, tookNextEpisode } from "./autoPlay.ts";
-import type { AudioChoice } from "./audioChoices.ts";
+import type { AudioChoice, RefusedSound } from "./audioChoices.ts";
 import { PlayerControls, type PlayerMenu } from "./Controls.tsx";
 import { useFootCues } from "./cuesAbove.ts";
 import { useTopCues } from "./topCues.ts";
 import { CantPlay } from "./CantPlay.tsx";
 import { Countdown } from "./Countdown.tsx";
-import { EndsSoon } from "./EndsSoon.tsx";
 import type { PlayerSource, Tracks } from "./engine.ts";
 import { filmTime } from "./filmClock.ts";
 import { forgetPlayerStart, onPageLeft } from "./playerStart.ts";
@@ -25,11 +24,13 @@ import { useControls, type Controls } from "./useControls.ts";
 import { countdownLeft, opensBeforeEndSeconds } from "./useCountdown.ts";
 import { useEngine, type ErrorTaker } from "./useEngine.ts";
 import { useHoldForMenu } from "./useHoldForMenu.ts";
+import { useNotice } from "./useNotice.ts";
 import { useMediaSession } from "./useMediaSession.ts";
 import { watchFirstFrame } from "./playMarks.ts";
 import { useVideoState } from "./useVideoState.ts";
 import { useWatchdog } from "./useWatchdog.ts";
 import { Loader } from "./Loader.tsx";
+import { Notice } from "./Notice.tsx";
 import { placeLoader } from "./placeLoader.ts";
 import { useOpening, type OpeningPhase } from "./useOpening.ts";
 import { withTitleSubtitles, type SubtitleChoice } from "./subtitleChoices.ts";
@@ -69,6 +70,11 @@ export interface PlayerProps {
   unmet?: UnmetNotes;
   // The conversion may stop soon: a note says so over the film, which plays on.
   endsSoon?: boolean;
+  // How many times that has come anew; each is said once on its own.
+  forecasts?: number;
+  // A chosen sound that couldn't play, until the viewer has been told.
+  refusedSound?: RefusedSound;
+  onSoundTold?: (id: string) => void;
   // The episode that follows this one, and where playing it goes; episodes only.
   next?: NextUp & { to: string };
   // The page's own address, so a page that starts by itself is told apart from one the viewer opened.
@@ -172,7 +178,7 @@ function keptLine(kept: PlayerProps["kept"], tracks: Tracks): string | undefined
   return words["tracks.keptFor"]({ title: kept.title });
 }
 
-export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, versionTracks, version, pictureSubtitles, subtitles, kept, subtitlesOff, refusedSubtitle, unmet, endsSoon, next, id, onVideo, takeError, onRetry, failureNames }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, versionTracks, version, pictureSubtitles, subtitles, kept, subtitlesOff, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, next, id, onVideo, takeError, onRetry, failureNames }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -254,6 +260,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   // The bar stays hidden as the film starts: paused only while it waits to open doesn't hold it, unless the start
   // itself waits paused.
   const band = useBand((state.paused && (!starting || pausedStart)) || menu !== undefined || bandHeld || counting || asking);
+  const notice = useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, opened: !starting, menuOpen: menu !== undefined, bandShown: band.shown });
   usePanelSize(panelBox, container, video);
   useTopCues(container, video);
   useFootCues(container, video);
@@ -264,7 +271,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   useEffect(() => {
     if (!buffering) return;
     const focused = document.activeElement;
-    if (focused instanceof HTMLElement && focused.closest(".player__controls") && focused.matches(":focus-visible")) return;
+    if (focused instanceof HTMLElement && focused.closest(".player__controls, .player-notice") && focused.matches(":focus-visible")) return;
     setBandHeld(false);
     hideBand();
   }, [buffering, hideBand]);
@@ -342,12 +349,12 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
         if (event.key === "Escape") setMenu(undefined);
         return;
       }
-      // Tab onto the hidden bar shows it and enters it at its first control, or at its last going back, as the
+      // Tab onto the hidden bar shows it and enters it at a notice's Close or its first control, or at its last going back, as the
       // browser would skip controls it can't see.
       if (event.key === "Tab" && !band.shown && container) {
         event.preventDefault();
         flushSync(band.show);
-        const stops = [...container.querySelectorAll<HTMLElement>(".player__controls :is(a[href], button, input)")];
+        const stops = [...container.querySelectorAll<HTMLElement>(".player-notice button, .player__controls :is(a[href], button, input)")];
         (event.shiftKey ? stops.at(-1) : stops[0])?.focus();
         return;
       }
@@ -422,7 +429,9 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
       {step && <Loader step={step} />}
       {!starting && buffering && !engine.failed && <Loader step="mid" />}
       {engine.failed && <CantPlay kind={kind} {...failureNames} back={back} stop={engine.stop} onRetry={onRetry ?? engine.retry} />}
-      {!engine.failed && <EndsSoon shown={endsSoon === true} kind={kind} />}
+      {!engine.failed && (
+        <Notice notice={notice} kind={kind} refusedSound={refusedSound} onFocusHeld={setBandHeld} onFocusLost={() => pause.current?.focus()} />
+      )}
       {!engine.failed && (
         <div
           className="player__controls"

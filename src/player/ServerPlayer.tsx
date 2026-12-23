@@ -9,7 +9,7 @@ import { useTitle } from "../data/titles.ts";
 import { untrusted } from "../data/untrusted.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
-import { audioChoice, playingTrack } from "./audioChoices.ts";
+import { audioChoice, playingTrack, refusedSoundOf } from "./audioChoices.ts";
 import { versionPlaying } from "./howItPlays.ts";
 import { tracksByVersion, unmetNotes } from "./languageHints.ts";
 import { CantPlay } from "./CantPlay.tsx";
@@ -96,6 +96,8 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const picksTitleId = details.kind === "episode" ? details.showId : details.id;
   const playback = usePlayback({ titleId: details.id, versionId, resumeAt, audioTrackId: picks.audioTrackId, subtitleTrackId: choosablePick(details.versions, picks.subtitleTrackId), subtitlesOff: picks.subtitlesOff, subtitles, audioOf: tracksByVersion(ready, "audio"), subtitlesOf: tracksByVersion(ready, "subtitle"), picksTitleId }, video);
   const { state } = playback;
+  // The sound whose failure the viewer has been told of, kept here so Play from a stop doesn't tell it again.
+  const [soundTold, setSoundTold] = useState<string>();
   const back = backFrom(details);
   const kind = details.kind;
   const next = useNextUp(details.kind === "episode" ? details.showId : undefined, details.id);
@@ -135,6 +137,8 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const playing = details.versions.find((version) => version.id === state.audio.versionId);
   const tracks = playing?.tracks ?? [];
   const audio = state.audio.picks ? audioChoice(tracks, state.audio, playback.chooseAudio) : undefined;
+  if (soundTold !== undefined && state.audio.refusedId === undefined) setSoundTold(undefined);
+  const refusedSound = state.audio.refusedId === soundTold ? undefined : refusedSoundOf(audio);
   // The track the answer says plays, whether or not the viewer may pick one.
   const soundId = playingTrack(state.audio.tracks);
   const playingSound = tracks.find((track) => track.id === soundId);
@@ -165,6 +169,9 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
         subtitlesOff={picks.subtitlesOff}
         refusedSubtitle={state.subtitles.refusedId !== undefined}
         endsSoon={state.endsSoon}
+        forecasts={state.forecasts}
+        refusedSound={refusedSound}
+        onSoundTold={setSoundTold}
         next={next && { ...next, to: `/watch/${next.id}` }}
         onVideo={setVideo}
         takeError={playback.takeError}

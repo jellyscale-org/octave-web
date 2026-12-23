@@ -1,6 +1,5 @@
-/* The conversion's notice: at the top right over the film, below Back and the top band, on the raised tone. It takes
-   no presses, so a click on it plays or pauses the picture as one beside it does, and it stays whether the bar shows
-   or hides. */
+/* The one place for a notice: at the top right over the film, below Back and the top band, on the raised tone. Only its
+   Close takes presses, so a click elsewhere on it plays or pauses the picture as one beside it does. */
 .player-notice {
   position: absolute;
   z-index: 2;
@@ -11,12 +10,16 @@
   pointer-events: none;
 }
 
+.player-notice__box {
+  position: relative;
+  min-inline-size: 0;
+}
+
 .player-notice__panel {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: var(--sys-space-m);
   min-inline-size: 0;
-  max-inline-size: min(424px, 100%);
   padding: var(--sys-space-m);
   color: var(--sys-color-player-text-secondary);
   background: var(--sys-color-surface-raised);
@@ -26,7 +29,26 @@
   animation: player-appear var(--sys-motion-duration-enter) var(--sys-motion-easing-enter);
 }
 
-.player-notice__panel .icon {
+/* The words keep clear of Close. */
+.player-notice__panel--ends-soon {
+  max-inline-size: min(424px, 100%);
+  padding-inline-end: calc(44px + var(--sys-space-xs));
+}
+
+.player-notice__panel--refused-sound {
+  max-inline-size: min(784px, 100%);
+}
+
+/* The same size on every screen, whatever the controls take. */
+.player-notice__close {
+  --target: 44px;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  pointer-events: auto;
+}
+
+.player-notice__panel :is(.icon, .player-icon__glyph) {
   grid-row: 1 / span 2;
   margin-block-start: 2px;
   color: var(--sys-color-player-text-primary);

@@ -81,7 +81,7 @@ test("the column marks only the one track the answer sends, and notes every othe
   assert.deepEqual(choice.rows.map((row) => row.label), ["English 5.1, Dolby Digital Plus, original", "French 5.1, Opus", "English stereo, DTS, commentary"]);
   const atmos = audioChoice([track("t", "truehd", 8, { profile: "Dolby TrueHD + Dolby Atmos", atmos: true })], sessionAudio([], asItIs), () => undefined);
   assert.equal(atmos.rows[0]?.label, "English 7.1, Dolby TrueHD Atmos");
-  assert.deepEqual(choice.rows.map((row) => row.note), [undefined, "Not available right now", undefined]);
+  assert.deepEqual(choice.rows.map((row) => row.note), [undefined, "Couldn’t play on this device", undefined]);
 
   const picks: string[] = [];
   const picking = audioChoice([english, french, commentary], sessionAudio(sent, asItIs), (id) => picks.push(id));

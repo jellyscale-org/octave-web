@@ -148,7 +148,7 @@ test("a title page's pick the server refuses keeps the film playing, its row say
 
   await showTheBand(page);
   await page.getByRole("button", { name: words["action.subtitlesAndAudio"](), exact: true }).click();
-  await expect(audioRow(page, "French 5.1, Opus")).toHaveAccessibleDescription(words["tracks.unavailable"]());
+  await expect(audioRow(page, "French 5.1, Opus")).toHaveAccessibleDescription(words["tracks.soundNotPlayed"]());
   await expect(audioRow(page, "English 5.1, AAC, original")).toHaveAttribute("aria-checked", "true");
 });
 
