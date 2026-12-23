@@ -2,7 +2,40 @@
    bottom sheet, each row stacked. Its facts are read only: only the row to and from Technical details takes focus. */
 
 .player-menu--info {
+  --menu-fade: 24px;
   inline-size: 620px;
+  /* A row taking focus scrolls clear of the fades, focus ring and all. */
+  scroll-padding-block: calc(var(--menu-fade) + var(--sys-focus-ring-width) + var(--sys-focus-ring-offset));
+}
+
+/* Where facts are hidden past an edge, that edge fades out in the menu's own tone, as the app's other menus do. Each
+   fade lies over the menu's own padding there and takes no room. */
+.player-menu--info::before,
+.player-menu--info::after {
+  content: "";
+  position: sticky;
+  z-index: 1;
+  display: block;
+  block-size: var(--menu-fade);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.player-menu--info::before {
+  inset-block-start: calc(var(--sys-space-s) * -1);
+  margin-block: calc(var(--sys-space-s) * -1) calc(var(--sys-space-s) - var(--menu-fade));
+  background: linear-gradient(to bottom, var(--sys-color-surface-raised), transparent);
+}
+
+.player-menu--info::after {
+  inset-block-end: calc(var(--menu-foot) * -1);
+  margin-block: calc(var(--menu-foot) - var(--menu-fade)) calc(var(--menu-foot) * -1);
+  background: linear-gradient(to top, var(--sys-color-surface-raised), transparent);
+}
+
+.player-menu--info[data-more-above]::before,
+.player-menu--info[data-more-below]::after {
+  visibility: visible;
 }
 
 /* The summary, then the reasons about the file and which version plays, directly under it in the same style. */
@@ -166,5 +199,13 @@
   .player-how__row dt,
   .player-how__film {
     color: var(--sys-color-player-text-primary);
+  }
+}
+
+/* The fades would be dark bands over the system's colors; the scrollbar says there is more. */
+@media (forced-colors: active) {
+  .player-menu--info::before,
+  .player-menu--info::after {
+    display: none;
   }
 }
