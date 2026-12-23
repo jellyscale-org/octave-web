@@ -223,7 +223,8 @@ test("another profile has its own choices, and switching forgets what this brows
   await play(page, episode(1));
   await openTracks(page);
   await chooseAndKeep(page, audioRow(page, /^French/));
-  expect(await page.evaluate((name) => localStorage.getItem(name), keptStorage)).not.toBeNull();
+  // What the track is like is remembered once the server has answered the save, not with the request.
+  await expect.poll(() => page.evaluate((name) => localStorage.getItem(name), keptStorage)).not.toBeNull();
 
   await page.goto(`${fakeServerAddress}#/`);
   await screenReady(page, "Home");
@@ -254,25 +255,145 @@ test("signing out leaves nothing of the kept tracks in this browser", async ({ p
   expect(await page.evaluate((name) => localStorage.getItem(name), keptStorage)).toBeNull();
 });
 
-test("a server that can't keep a choice is sent none, and the choice still plays", async ({ page }) => {
-  const writes: string[] = [];
-  page.on("request", (request) => {
-    if (new URL(request.url()).pathname.endsWith("/track-picks")) writes.push(request.method());
-  });
+// The server answers every save with a failure, and still answers reads.
+const refuseSaves = (page: Page) => page.context().route(/\/track-picks$/, (route) =>
+  route.request().method() === "PUT" ? route.fulfill({ status: 503, json: { service: "jellyscale", reason: "unavailable", action: "retry" } }) : route.continue());
+
+test("a save the server doesn't take keeps nothing and says nothing, and the choice still plays", async ({ page }) => {
   const bodies = playBodies(page);
-  const key = await signedIn(page, { "fake-identity": "no-track-picks-write" });
+  const key = await signedIn(page);
+  await refuseSaves(page);
   await play(page, episode(1));
   await openTracks(page);
   const asked = page.waitForRequest(isPlay);
-  await audioRow(page, /^French/).click();
+  await chooseAndKeep(page, audioRow(page, /^French/));
   await asked;
   await expect(audioRow(page, /^French/)).toHaveAttribute("aria-checked", "true");
   await expect(keptLine(page)).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
   await page.goto(`${fakeServerAddress}#/title/show-saltmarsh`);
   await expect(page.getByRole("button", { name: /^Audio English/ })).toBeVisible();
-  expect(writes).toEqual([]);
   expect(sent(bodies)).toEqual(["salt1-fr", undefined]);
   expect(await keptOnServer(page, key, "show-saltmarsh")).toEqual(nothingKept);
+});
+
+// 12 Rooms answered with the versions a server with two files of the film would list.
+const roomsVersions = (page: Page, versions: (first: Record<string, unknown> & { tracks: { id: string }[] }) => unknown[]) =>
+  page.route("**/api/v1/titles/film-rooms", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({ status: 200, json: { ...body, versions: versions(body.versions[0]) } });
+  });
+
+const smallerCopy = (first: Record<string, unknown>) => ({ ...first, id: "rooms-small", picture: { ...(first["picture"] as object), width: 1280, height: 720 } });
+
+async function chooseSmallerVersion(page: Page) {
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Version 4K" }).click();
+  await page.getByRole("menuitemradio", { name: "720p" }).click();
+}
+
+// What the title page's Play asks for.
+async function playAsked(page: Page): Promise<PlayBody> {
+  const asked = page.waitForRequest(isPlay);
+  await page.getByRole("button", { name: /^12 Rooms, Play(,|$)/ }).click();
+  return (await asked).postDataJSON() as PlayBody;
+}
+
+// French kept, then the commentary picked on the same page, and another version chosen.
+async function pickCommentaryThenVersion(page: Page, beforeCommentary: () => Promise<unknown> = async () => undefined) {
+  await signedIn(page);
+  await roomsVersions(page, (first) => [first, smallerCopy(first)]);
+  await page.goto(`${fakeServerAddress}#/title/film-rooms`);
+  await page.getByRole("button", { name: "Audio English 5.1", exact: true }).click();
+  await chooseAndKeep(page, page.getByRole("menuitemradio", { name: /^French/ }));
+  await beforeCommentary();
+  await page.getByRole("button", { name: /^Audio French/ }).click();
+  await chooseAndKeep(page, page.getByRole("menuitemradio", { name: /commentary/ }));
+  await chooseSmallerVersion(page);
+}
+
+test("after a pick and another version, a title page shows the pick just kept, which Play asks for", async ({ page }) => {
+  await pickCommentaryThenVersion(page);
+  await expect(page.getByRole("button", { name: /^Audio .*commentary/ })).toBeVisible();
+  expect((await playAsked(page)).audioTrackId).toBe("rooms-commentary");
+});
+
+test("after a pick that wasn't kept and another version, a title page shows what is still kept, which Play asks for", async ({ page }) => {
+  await pickCommentaryThenVersion(page, () => refuseSaves(page));
+  await expect(page.getByRole("button", { name: /^Audio French/ })).toBeVisible();
+  expect((await playAsked(page)).audioTrackId).toBe("rooms-fr");
+});
+
+// 12 Rooms as two versions, the later one the only one with French.
+type Listed = Record<string, unknown> & { tracks: { id: string }[] };
+const frenchOnTheSmallerCopy = (first: Listed, onlyThere: readonly string[] = []) => [
+  { ...first, tracks: first.tracks.filter((track) => track.id !== "rooms-fr" && !onlyThere.includes(track.id)) },
+  { ...smallerCopy(first), tracks: first.tracks.filter((track) => track.id === "rooms-fr" || onlyThere.includes(track.id)) },
+];
+
+async function keptFrenchAndEnglishText(page: Page, onlyOnTheSmallerCopy: readonly string[] = []) {
+  const key = await signedIn(page);
+  await roomsVersions(page, (first) => frenchOnTheSmallerCopy(first, onlyOnTheSmallerCopy));
+  const saved = await page.request.put(`${fakeServerAddress}api/v1/titles/film-rooms/track-picks`, {
+    headers: { "jellyscale-page-key": key },
+    data: { audioTrackId: "rooms-fr", subtitleTrackId: "rooms-en-sub" },
+  });
+  expect(saved.ok()).toBe(true);
+  await page.goto(`${fakeServerAddress}#/title/film-rooms`);
+  return key;
+}
+
+const audioPill = (page: Page) => page.getByRole("button", { name: /^Audio / });
+const subtitlePill = (page: Page) => page.getByRole("button", { name: /^Subtitles / });
+const rows = (page: Page) => page.getByRole("menuitemradio");
+const checkedRows = (page: Page) => page.getByRole("menuitemradio", { checked: true });
+
+test("a title page names and marks the kept sound only another version has, and no kept subtitle that version lacks", async ({ page }) => {
+  const key = await keptFrenchAndEnglishText(page);
+  await expect(audioPill(page)).toHaveText(/French/);
+  await expect(page.getByRole("button", { name: "Subtitles Off", exact: true })).toBeVisible();
+  await audioPill(page).click();
+  await expect(rows(page)).toHaveText([/^French/, /^English 5\.1/, /commentary/, /^German/, /^Spanish/]);
+  await expect(checkedRows(page)).toHaveText(/^French/);
+  // Choosing the added row keeps that sound, as choosing any other does.
+  await chooseAndKeep(page, checkedRows(page));
+  expect(await keptOnServer(page, key, "film-rooms")).toMatchObject({ audioTrackId: "rooms-fr" });
+  expect((await playAsked(page)).audioTrackId).toBe("rooms-fr");
+});
+
+test("a title page names and marks the kept subtitle only another version has, beside its sound", async ({ page }) => {
+  await keptFrenchAndEnglishText(page, ["rooms-en-sub"]);
+  await expect(audioPill(page)).toHaveText(/French/);
+  await expect(subtitlePill(page)).toHaveText(/English/);
+  await subtitlePill(page).click();
+  await expect(checkedRows(page)).toHaveText(/^English/);
+  await expect(rows(page).filter({ hasText: /^English$/ })).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  const body = await playAsked(page);
+  expect([body.audioTrackId, body.subtitleTrackId]).toEqual(["rooms-fr", "rooms-en-sub"]);
+});
+
+test("a sound picked from the list takes the place of the kept one only another version has", async ({ page }) => {
+  await keptFrenchAndEnglishText(page);
+  await audioPill(page).click();
+  await chooseAndKeep(page, page.getByRole("menuitemradio", { name: /^German/ }));
+  await expect(audioPill(page)).toHaveText(/German/);
+  await audioPill(page).click();
+  await expect(rows(page).filter({ hasText: /^French/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  expect((await playAsked(page)).audioTrackId).toBe("rooms-dts");
+});
+
+test("a picked sound the server doesn't keep still decides which subtitle is named", async ({ page }) => {
+  await keptFrenchAndEnglishText(page, ["rooms-en-sub"]);
+  await expect(subtitlePill(page)).toHaveText(/English/);
+  await refuseSaves(page);
+  await audioPill(page).click();
+  await chooseAndKeep(page, page.getByRole("menuitemradio", { name: /^German/ }));
+  await expect(page.getByRole("button", { name: "Subtitles Off", exact: true })).toBeVisible();
+  const body = await playAsked(page);
+  expect([body.audioTrackId, body.subtitleTrackId]).toEqual(["rooms-dts", undefined]);
 });
 
 test("in the sheet the line sits directly under its heading", async ({ page }) => {

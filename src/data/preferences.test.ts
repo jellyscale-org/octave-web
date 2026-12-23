@@ -244,3 +244,9 @@ test("only the most recently kept titles stay, and clearing forgets them all", (
   clearKeptTracks();
   assert.equal(loadKeptTraits("robin", "title-1", "audio", "a"), undefined);
 });
+
+test("a title with nothing kept any more holds no place among the kept ones", () => {
+  saveKeptTraits("robin", "show-1", "audio", { trackId: "a", like: spanish });
+  saveKeptTraits("robin", "show-1", "audio", null);
+  assert.deepEqual(JSON.parse(stored.get("octave.web.kept-tracks.1") ?? ""), []);
+});

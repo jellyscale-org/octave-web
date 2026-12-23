@@ -50,9 +50,10 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
   const names = versionNames(ready, showsHdr);
   const version = ready.find((item) => item.id === chosenVersion) ?? ready[0];
   const minutes = lengthMinutes(version);
-  const audio = namedTracks(version, "audio");
-  const subtitles = namedTracks(version, "subtitle");
-  const kept = useKeptTitle(sample ? undefined : details.id, ready, chosenVersion);
+  const picked = { audio: chosenAudio, subtitle: chosenSubtitles };
+  const kept = useKeptTitle(sample ? undefined : details.id, ready, chosenVersion, picked);
+  const audio = kept.rows("audio", namedTracks(version, "audio"));
+  const subtitles = kept.rows("subtitle", namedTracks(version, "subtitle"));
   const facts = factLine({ kind: "film", year: details.year, extent: minutes === undefined ? undefined : durationWord(minutes) });
   const enriched = titleFacts(details);
   const phoneFacts = phoneFactLine({ genres: enriched.genres, year: details.year });

@@ -339,7 +339,7 @@ export function createSession(
     return enqueuePlay(() => beginBody(asked, fromMs, paused));
   }
 
-  async function beginBody(asked: number, fromMs: number | undefined, paused: boolean) {
+  async function beginBody(asked: number, fromMs: number | undefined, paused: boolean, withoutKeptSubtitle = false) {
     if (asked !== generation) return;
     const mayPick = askPicks();
     const statement = await server.statement(cannotPlay);
@@ -351,15 +351,16 @@ export function createSession(
     const device = forServer(statement, takesPicks.streamLists, takesPicks.cannotPlayPicture);
     const pickedAudio = takesPicks.audio ? pick : undefined;
     const pickedSubtitle = takesPicks.subtitles ? subtitlePick : undefined;
-    const found = await kept.find(takesPicks, versionId, pickedAudio);
+    const found = await kept.find(takesPicks, versionId);
     if (asked !== generation) return;
     // What the profile keeps comes after the viewer's own pick or Off, and isn't asked again once it couldn't play.
     const keptSound = refusedProfileSound === undefined ? found.audio : undefined;
-    const keptSubtitle = pickedSubtitle === undefined && !subtitlesChosen && !refusedKeptSubtitle ? found.subtitles : undefined;
-    const subtitleTrackId = pickedSubtitle ?? keptSubtitle;
-    const languages = await languagesFor(takesPicks, pickedAudio ?? keptSound, subtitleTrackId);
+    const languages = await languagesFor(takesPicks, pickedAudio ?? keptSound, pickedSubtitle);
     if (asked !== generation) return;
     const audioTrackId = soundFor(takesPicks, keptSound, languages, pickedAudio);
+    const listedSubtitle = found.subtitlesFor(audioTrackId);
+    const keptSubtitle = pickedSubtitle === undefined && !subtitlesChosen && !refusedKeptSubtitle && !withoutKeptSubtitle ? listedSubtitle : undefined;
+    const subtitleTrackId = pickedSubtitle ?? keptSubtitle;
     const hints = hintsAt(languages, takesPicks, device, audioTrackId, subtitleTrackId);
     // The applying pick's playback is superseded by this Play: end it now, but ask at once without waiting for
     // ends or leaves to land. With no account limit the film starts; at the limit the refusal below waits for
@@ -379,13 +380,11 @@ export function createSession(
       if (answer.kind === "ok") await endPlayback(answer.value.id);
       return;
     }
-    // The kept subtitle the server won't send, or a refusal that may be about it: the viewer chose nothing just now, so
-    // the film is asked again without it, and no row says anything.
+    // A refusal that may be the kept subtitle's, which the viewer didn't just choose: ask without it, saying nothing.
     if (keptSubtitle !== undefined && unavailable(answer)) {
-      refusedKeptSubtitle = true;
       generation += 1;
       beginAsked = generation;
-      return beginBody(generation, fromMs, paused);
+      return beginBody(generation, fromMs, paused, true);
     }
     // The profile's sound the server won't send: the viewer didn't choose it just now, so the film plays with its own
     // sound, and that sound's row says so. Any other refusal or failure is the film's, and stands.
@@ -424,6 +423,7 @@ export function createSession(
       return set(read);
     }
     profileSound = audioTrackId === pickedAudio ? undefined : audioTrackId;
+    refusedKeptSubtitle ||= withoutKeptSubtitle;
     // The kept subtitle goes with this visit's later Plays, as a pick does, unless Off was chosen meanwhile.
     if (!subtitlesChosen) subtitlePick ??= keptSubtitle;
     const resuming = fromMs === undefined && target.resumeAt !== undefined;

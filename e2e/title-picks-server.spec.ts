@@ -272,8 +272,9 @@ test("the next episode starts with none of the picks the one before carried", as
 });
 
 test("a player address opened on its own carries no pick from another visit", async ({ page, context }) => {
-  // On a server that keeps nothing, so only what one screen hands the next could carry the pick over.
-  await context.addCookies([{ name: "fake-identity", value: "no-track-picks-write", url: fakeServerAddress }]);
+  // No save is taken, so only what one screen hands the next could carry the pick over.
+  await context.route(/\/track-picks$/, (route) =>
+    route.request().method() === "PUT" ? route.fulfill({ status: 503, json: { service: "jellyscale", reason: "unavailable", action: "retry" } }) : route.continue());
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
   await pick(page, "Audio English 5.1", "French 5.1");

@@ -2,7 +2,6 @@ import { decodeIdentity, decodePlayback, nextAction } from "../contract/answers.
 import type { Action, PlayRequest, Playback, PlaybackReport } from "../contract/models.ts";
 import { callServer } from "../signIn/client.ts";
 import { loadLanguages } from "../signIn/languages.ts";
-import { namesTrackPicks } from "../signIn/trackPicks.ts";
 import { decoded, type CatalogResult } from "./catalog.ts";
 import { playbackLanding } from "./continueWatching.ts";
 import { forecastsStop } from "./endsSoon.ts";
@@ -60,8 +59,6 @@ export interface PlayPicks {
   readonly audioHint: boolean;
   readonly subtitleHint: boolean;
   readonly keepsLanguages: boolean;
-  // Whether this server keeps each profile's audio and subtitle choice for a title.
-  readonly keepsTrackPicks: boolean;
 }
 
 // What identity says Play takes. A server that doesn't answer, or answers what this release can't read, is an error,
@@ -79,7 +76,6 @@ export async function playTakesPicks(signal: AbortSignal): Promise<PlayPicks> {
     audioHint: fields.includes("preferredAudioLanguage"),
     subtitleHint: fields.includes("preferredSubtitleLanguage"),
     keepsLanguages: served?.operations.includes("getLanguagePreferences") === true,
-    keepsTrackPicks: namesTrackPicks(served?.operations ?? []),
   };
 }
 
