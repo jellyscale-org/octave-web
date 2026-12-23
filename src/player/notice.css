@@ -51,6 +51,8 @@
 
 .player-notice__panel :is(.icon, .player-icon__glyph) {
   grid-row: 1 / span 2;
+  inline-size: var(--sys-size-icon);
+  block-size: var(--sys-size-icon);
   margin-block-start: 2px;
   color: var(--sys-color-player-text-primary);
 }

@@ -263,6 +263,43 @@ test("on a phone the menu's sheet keeps the keyboard from Close, and closing the
   await expect(notice(page)).toHaveCount(0);
 });
 
+test("on a short screen, where an open menu would cover it, the notice hides until the menu closes and then lasts only as long as the bar", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await warned(page);
+  await showTheBand(page);
+  const tracks = page.getByRole("button", { name: "Subtitles and audio", exact: true });
+  await tracks.click();
+  await expect(tracks).toHaveAttribute("aria-expanded", "true");
+  await expect(notice(page)).toHaveCount(0);
+  await expect(close(page)).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
+  await expect(tracks).toHaveAttribute("aria-expanded", "false");
+  await expect(notice(page)).toBeVisible();
+  // It was announced as it came, and isn't again.
+  await expect(notice(page)).toHaveAttribute("aria-live", "off");
+  await page.mouse.move(1, 1);
+  await bandHides(page);
+  await expect(notice(page)).toHaveCount(0);
+});
+
+test("on a short screen a forecast that comes while a menu is open is told once the menu closes", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openFilm(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+  await showTheBand(page);
+  const tracks = page.getByRole("button", { name: "Subtitles and audio", exact: true });
+  await tracks.click();
+  await expect(tracks).toHaveAttribute("aria-expanded", "true");
+  await cookie(page, "fake-ends-soon", "conversion-stopped");
+  await afterReports(page, 3);
+  await expect(notice(page)).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
+  await expect(notice(page)).toBeVisible();
+  await expect(notice(page)).toHaveAttribute("aria-live", "polite");
+});
+
 test("a header with a value the app does not know or cannot read shows nothing", async ({ page }) => {
   await openFilm(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   await startPlaying(page);
