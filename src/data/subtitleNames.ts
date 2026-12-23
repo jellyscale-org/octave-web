@@ -32,6 +32,8 @@ const europeanRegions: Readonly<Record<string, string>> = { es: "ES", pt: "PT" }
 const spokenForms = { cantonese: words["tracks.formCantonese"], mandarin: words["tracks.formMandarin"] };
 const writtenForms = { simplified: words["tracks.formSimplified"], traditional: words["tracks.formTraditional"] };
 const scriptForms: Readonly<Record<string, () => string>> = { Hans: writtenForms.simplified, Hant: writtenForms.traditional };
+// Language codes that are themselves a spoken form of Chinese, which their label then always says.
+const spokenCodes: Readonly<Record<string, () => string>> = { yue: spokenForms.cantonese, cmn: spokenForms.mandarin };
 
 const regions = new Intl.DisplayNames("en", { type: "region", fallback: "none" });
 // The long name of Hong Kong adds its status; the short style has the plain name, but shortens other places too.
@@ -59,12 +61,14 @@ function localeOf(code: string | null): Intl.Locale | undefined {
   }
 }
 
-function codeVariants({ language: code }: Track): Variants {
-  const locale = localeOf(code);
+function spokenByCode({ language }: Track): string | undefined {
+  return spokenCodes[language?.split("-")[0]?.toLowerCase() ?? ""]?.();
+}
+
+function codeVariants(track: Track): Variants {
+  const locale = localeOf(track.language);
   if (!locale) return {};
-  // The platform reads Mandarin's own code as Chinese, so it is taken from the code as sent.
-  const mandarin = code?.split("-")[0]?.toLowerCase() === "cmn";
-  return { spoken: mandarin ? spokenForms.mandarin() : undefined, written: scriptName(locale.script), region: regionName(locale.region) };
+  return { spoken: spokenByCode(track), written: scriptName(locale.script), region: regionName(locale.region) };
 }
 
 // A title's words between spaces, so a clue is found only as whole words.
@@ -92,10 +96,11 @@ function titleForm(text: string, forms: Readonly<Record<string, () => string>>):
 
 function variantsOf(track: Track): Variants {
   const fromCode = codeVariants(track);
-  const language = localeOf(track.language)?.language;
-  if (language === undefined) return fromCode;
+  const locale = localeOf(track.language);
+  if (!locale) return fromCode;
   const text = titleWords(track.title);
-  const chinese = language === "zh";
+  const chinese = locale.language === "zh" || fromCode.spoken !== undefined;
+  const language = chinese ? "zh" : locale.language;
   return {
     spoken: fromCode.spoken ?? (chinese ? titleForm(text, spokenForms) : undefined),
     written: fromCode.written ?? (chinese ? titleForm(text, writtenForms) : undefined),
@@ -113,15 +118,16 @@ function marksOf({ title, forced, audioDescription, hearingImpaired, commentary 
   };
 }
 
-// "Spanish (Spain)": each variant shows only where the tracks of its language differ in it, one without it included.
-function qualifiedNames(tracks: readonly Track[], variants: readonly Variants[]): string[] {
-  const languages = tracks.map((track) => languageName(track.language));
+// "Spanish (Spain)": each variant shows only where the tracks of its language differ in it, one without it included,
+// except a spoken form in the languages given as always saying it.
+function qualifiedNames(languages: readonly string[], variants: readonly Variants[], sayingSpoken: readonly string[] = []): string[] {
   return languages.map((language, index) => {
     const alike = variants.filter((_, other) => languages[other] === language);
     const shown = dimensions.flatMap((dimension) => {
       const value = variants[index]?.[dimension];
       const differ = new Set(alike.map((one) => one[dimension])).size > 1;
-      return differ && value !== undefined ? [value] : [];
+      const said = differ || (dimension === "spoken" && sayingSpoken.includes(language));
+      return said && value !== undefined ? [value] : [];
     });
     return shown.length === 0 ? language : words["tracks.withVariant"]({ language, variant: shown.join(", ") });
   });
@@ -131,7 +137,7 @@ function qualifiedNames(tracks: readonly Track[], variants: readonly Variants[])
 export function inSubtitleOrder<T extends { readonly track: Track }>(entries: readonly T[], interfaceCode: string | undefined): T[] {
   const tracks = entries.map((entry) => entry.track);
   const flags = ({ track }: T): TrackMarks => ({ forced: track.forced, audioDescription: track.audioDescription, forDeaf: track.hearingImpaired });
-  const sorted = sortSubtitles(entries, flags, qualifiedNames(tracks, tracks.map(codeVariants)));
+  const sorted = sortSubtitles(entries, flags, qualifiedNames(tracks.map((track) => languageName(track.language)), tracks.map(codeVariants)));
   return interfaceLanguageFirst(sorted, (entry) => entry.track.language, interfaceCode);
 }
 
@@ -163,7 +169,9 @@ export function subtitleRows(tracks: readonly Track[], interfaceCode: string | u
 
   // A text copy reads as the picture track it was read from.
   const read = rows.map(({ track }) => sourceOf(track) ?? track);
-  const languages = qualifiedNames(read, read.map(variantsOf));
+  // A code of its own for a spoken form of Chinese reads as Chinese.
+  const bare = read.map((track) => languageName(spokenByCode(track) ? "zho" : track.language));
+  const languages = qualifiedNames(bare, read.map(variantsOf), bare.filter((_, index) => read[index] && spokenByCode(read[index])));
   const named = rows.map((row, index) => {
     const name = subtitlePurposes(languages[index] ?? "", marksOf(read[index] ?? row.track));
     return { ...row, name: row.track.derived === true ? words["tracks.textCopy"]({ name }) : name };

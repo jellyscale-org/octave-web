@@ -139,6 +139,19 @@ test("Chinese tracks show the form or region that tells them apart", () => {
   assert.deepEqual(names(subtitle("english", "eng", "Mandarin Taiwan"), subtitle("plain", "eng", "Retimed")), ["English", "English (2)"]);
 });
 
+test("a code that names a spoken form of Chinese always says it, and keeps the row where its code puts it", () => {
+  assert.deepEqual(names(subtitle("one", "yue")), ["Chinese (Cantonese)"]);
+  assert.deepEqual(names(subtitle("one", "cmn")), ["Chinese (Mandarin)"]);
+  // The row stays where "Cantonese" sorts, ahead of the other Chinese ones.
+  assert.deepEqual(names(subtitle("czech", "ces"), subtitle("plain", "zho"), subtitle("yue", "yue-Hant"), subtitle("simple", "zho-Hans")), [
+    "Chinese (Cantonese, Traditional)", "Chinese", "Chinese (Simplified)", "Czech",
+  ]);
+  assert.deepEqual(names(subtitle("yue", "yue", "Traditional"), subtitle("simple", "zho-Hans")), [
+    "Chinese (Cantonese, Traditional)", "Chinese (Simplified)",
+  ]);
+  assert.deepEqual(names(subtitle("code", "cmn"), subtitle("title", "zho", "Mandarin")), ["Chinese (Mandarin)", "Chinese (Mandarin) (2)"]);
+});
+
 test("a text copy takes its picture track's name and says it is one", () => {
   const pictures = { codec: "hdmv_pgs_subtitle", image: true, text: false };
   assert.deepEqual(names(
