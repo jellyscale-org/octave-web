@@ -25,6 +25,7 @@ import { useEpisodeDetails } from "../data/titles.ts";
 import { isolate } from "../data/untrusted.ts";
 import { posterAddress } from "../signIn/client.ts";
 import { useViewer } from "../data/viewer.tsx";
+import { useKeptTitle } from "../components/useKeptTitle.ts";
 import { words } from "../words.ts";
 import { EpisodeCard, EpisodeRow } from "../components/EpisodeCard.tsx";
 import { PlayButton } from "../components/PlayButton.tsx";
@@ -165,6 +166,8 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   const minutesOf = (id: string) => (id === toPlay?.episode.id ? lengthMinutes(playVersion) : firstMinutesOf(id));
   const audio = namedTracks(playVersion, "audio");
   const subtitles = namedTracks(playVersion, "subtitle");
+  // Kept for the whole show, and shown as the episode Play starts has it.
+  const kept = useKeptTitle(sample ? undefined : details.id, playVersions, chosenVersion);
   // Audio and subtitles come with the episode's own answer, after the show's; until then their room is kept.
   const tracksPending = Boolean(toPlay?.episode.ready) && !answered.has(toPlay?.episode.id ?? "");
   // An episode's running time, too: until then its card keeps room for it.
@@ -283,10 +286,16 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
       <TrackRows
         audio={audio}
         subtitles={subtitles}
-        chosenAudio={chosenTrack(audio, chosenAudio)?.track.id}
-        chosenSubtitles={chosenSubtitle(subtitles, chosenSubtitles)}
-        onAudio={setChosenAudio}
-        onSubtitles={setChosenSubtitles}
+        chosenAudio={chosenTrack(audio, chosenAudio ?? kept.audio)?.track.id}
+        chosenSubtitles={chosenSubtitle(subtitles, chosenSubtitles ?? kept.subtitles)}
+        onAudio={(id) => {
+          setChosenAudio(id);
+          kept.keep("audio", audio, id);
+        }}
+        onSubtitles={(id) => {
+          setChosenSubtitles(id);
+          kept.keep("subtitle", subtitles, id);
+        }}
         Row={CardChoice}
       />
     </div>
@@ -316,7 +325,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
     if (document.activeElement !== document.body) return;
     document.querySelector<HTMLElement>('[data-focus-key="title/primary"]')?.focus();
   }, [tracksMissing]);
-  const choices = tracksPending ? <TrackChoicesWaiting /> : tracksProblem || tracks || undefined;
+  const choices = tracksPending || (tracks && kept.pending) ? <TrackChoicesWaiting /> : tracksProblem || tracks || undefined;
 
   return (
     <article className="title-page title-page--card">

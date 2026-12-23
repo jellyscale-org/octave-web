@@ -43,6 +43,8 @@ export interface ControlsProps {
   menu: PlayerMenu;
   onMenu: (menu: PlayerMenu) => void;
   onSubtitles: (id: string | undefined) => void;
+  // The tracks menu's line saying a kept choice plays.
+  keptLine?: string;
   onAudio: (id: string) => void;
   // The episode that follows, played at once by its button in the row; episodes only.
   onNext?: () => void;
@@ -217,7 +219,7 @@ export function PlayerControls(props: ControlsProps) {
             <span className="player-row__spacer" aria-hidden="true" />
             <div className="player-row__group">
               {offersTracks && menuButton("tracks", "subtitles-and-audio", words["action.subtitlesAndAudio"](), tracksKey)}
-              {offersTracks && menu === "tracks" && <TracksMenu tracks={props.tracks} audio={props.audio} refusedSubtitle={props.refusedSubtitle} unmet={props.unmet} onSubtitles={props.onSubtitles} onAudio={props.onAudio} onClose={close} />}
+              {offersTracks && menu === "tracks" && <TracksMenu tracks={props.tracks} audio={props.audio} refusedSubtitle={props.refusedSubtitle} unmet={props.unmet} keptLine={props.keptLine} onSubtitles={props.onSubtitles} onAudio={props.onAudio} onClose={close} />}
               {props.onNext && offersNext && (
                 <IconButton
                   icon="skip-forward"

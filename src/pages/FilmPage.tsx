@@ -12,12 +12,13 @@ import { PlayButton } from "../components/PlayButton.tsx";
 import { playDetail, resumeDetail, startDetail } from "../components/playDetail.ts";
 import { useTabBar } from "../components/TabBar.tsx";
 import { chosenSubtitle, subtitlesOff } from "../components/subtitleChoices.ts";
-import { chosenTrack, TrackRows, useDisplayShowsHdr } from "../components/TrackChoices.tsx";
+import { chosenTrack, TrackChoicesWaiting, TrackRows, useDisplayShowsHdr } from "../components/TrackChoices.tsx";
 import { TitleMore } from "../components/TitleMore.tsx";
 import { CardChoice, TitleCard } from "../components/TitleCard.tsx";
 import { TitleCredits } from "../components/TitleFacts.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import { useMinuteClock } from "../components/useClock.ts";
+import { useKeptTitle } from "../components/useKeptTitle.ts";
 import type { Picks } from "../player/picks.ts";
 import { untriedVersion } from "../player/tooSlow.ts";
 
@@ -51,6 +52,7 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
   const minutes = lengthMinutes(version);
   const audio = namedTracks(version, "audio");
   const subtitles = namedTracks(version, "subtitle");
+  const kept = useKeptTitle(sample ? undefined : details.id, ready, chosenVersion);
   const facts = factLine({ kind: "film", year: details.year, extent: minutes === undefined ? undefined : durationWord(minutes) });
   const enriched = titleFacts(details);
   const phoneFacts = phoneFactLine({ genres: enriched.genres, year: details.year });
@@ -88,19 +90,26 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
     />
   );
   const notReady = <p className="title-page__not-ready" role="status">{words["title.notReady"]()}</p>;
-  const choices = ready.length > 0 && (
+  const rows = (
     <div className="card-choices">
       <TrackRows
         audio={audio}
         subtitles={subtitles}
-        chosenAudio={chosenTrack(audio, chosenAudio)?.track.id}
-        chosenSubtitles={chosenSubtitle(subtitles, chosenSubtitles)}
-        onAudio={setChosenAudio}
-        onSubtitles={setChosenSubtitles}
+        chosenAudio={chosenTrack(audio, chosenAudio ?? kept.audio)?.track.id}
+        chosenSubtitles={chosenSubtitle(subtitles, chosenSubtitles ?? kept.subtitles)}
+        onAudio={(id) => {
+          setChosenAudio(id);
+          kept.keep("audio", audio, id);
+        }}
+        onSubtitles={(id) => {
+          setChosenSubtitles(id);
+          kept.keep("subtitle", subtitles, id);
+        }}
         Row={CardChoice}
       />
     </div>
   );
+  const choices = ready.length > 0 && (kept.pending ? <TrackChoicesWaiting /> : rows);
   // Version is chosen in More, and only where there is another to choose.
   const more = ready.length > 1 && (
     <TitleMore

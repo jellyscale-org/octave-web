@@ -1,4 +1,4 @@
-import type { Track } from "../contract/models.ts";
+import type { Track, Version } from "../contract/models.ts";
 import type { Languages } from "../data/languagePreferences.ts";
 import { canChoose } from "../data/subtitleRule.ts";
 import { words } from "../words.ts";
@@ -31,13 +31,18 @@ export interface HintFacts {
   readonly audioTracks: readonly (readonly Track[])[];
 }
 
-export interface VersionAudio {
+export interface VersionTracks {
   readonly versionId: string;
   readonly tracks: readonly Track[];
 }
 
-// The audio tracks of each version that might play: the one asked for, or else each the server may choose.
-export function audioOfVersions(versions: readonly VersionAudio[] | undefined, versionId: string | undefined): readonly (readonly Track[])[] {
+// Each version's tracks of one kind.
+export function tracksByVersion(versions: readonly Version[], kind: Track["kind"]): VersionTracks[] {
+  return versions.map((version) => ({ versionId: version.id, tracks: (version.tracks ?? []).filter((track) => track.kind === kind) }));
+}
+
+// The tracks, of one kind, of each version that might play: the one asked for, or else each the server may choose.
+export function tracksOfVersions(versions: readonly VersionTracks[] | undefined, versionId: string | undefined): readonly (readonly Track[])[] {
   const asked = versions?.find((version) => version.versionId === versionId);
   if (asked !== undefined) return [asked.tracks];
   return (versions ?? []).map((version) => version.tracks);

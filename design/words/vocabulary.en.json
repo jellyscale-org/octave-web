@@ -357,6 +357,7 @@
     "shortcut.singleKeyNoteLead": "Single-key shortcuts can be turned off in",
 
     "tracks.off": "Off",
+    "tracks.keptFor": "Kept for {title}",
     "tracks.notLoadedKeep": "{choice} didn’t load, so {current} plays on. Try again or choose another.",
     "tracks.notLoadedOff": "{choice} didn’t load, so subtitles stay off. Try again or choose another.",
     "tracks.unavailable": "Not available right now",

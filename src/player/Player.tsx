@@ -56,6 +56,8 @@ export interface PlayerProps {
   pictureSubtitles?: readonly string[];
   // The title's subtitles, where the server takes a pick of one.
   subtitles?: SubtitleChoice;
+  // What the profile keeps for this film or show: whether the sound playing is it, and the subtitle it keeps.
+  kept?: { title: string; sound: boolean; subtitleId?: string };
   // The viewer chose Off in the title page's Subtitles pill: the film starts with subtitles off, whatever the stream
   // offers. A choice made in the menu after it stands.
   subtitlesOff?: boolean;
@@ -160,7 +162,15 @@ function stepOf(opening: OpeningPhase): "waiting" | Opening["name"] | undefined 
   return opening.name;
 }
 
-export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, version, pictureSubtitles, subtitles, subtitlesOff, refusedSubtitle, unmet, endsSoon, next, id, onVideo, takeError, onRetry, failureNames }: PlayerProps) {
+// Said while the sound playing or the subtitle showing is the one the profile keeps.
+function keptLine(kept: PlayerProps["kept"], tracks: Tracks): string | undefined {
+  if (!kept?.title) return undefined;
+  const subtitleShows = kept.subtitleId !== undefined && kept.subtitleId === tracks.subtitleId;
+  if (!kept.sound && !subtitleShows) return undefined;
+  return words["tracks.keptFor"]({ title: kept.title });
+}
+
+export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, version, pictureSubtitles, subtitles, kept, subtitlesOff, refusedSubtitle, unmet, endsSoon, next, id, onVideo, takeError, onRetry, failureNames }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -203,10 +213,10 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   };
   // The row already checked is no new choice; any other row acts, the one showing included while another is on its way.
   // The title's own play in a new Play, the stream's and Off switch at once.
-  const chooseSubtitles = (id: string | undefined) => {
+  const chooseSubtitles = (id: string | undefined, thisPlayOnly?: boolean) => {
     if (id !== undefined && id === (tracks.joinedSubtitleId ?? tracks.subtitleId)) return;
     holdOff.current = id === undefined;
-    if (subtitles?.choose(id, turnSubtitlesOff)) return;
+    if (subtitles?.choose(id, turnSubtitlesOff, thisPlayOnly)) return;
     engine.chooseSubtitles(id);
   };
   const offAppliedTo = useRef<string>(undefined);
@@ -357,7 +367,8 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
         shortcutOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         return setShortcuts(true);
       }
-      if (action === "subtitles") return toggleSubtitles(tracks, chooseSubtitles, lastSubtitle.current);
+      // The key is for this play: it neither keeps a subtitle nor forgets the kept one.
+      if (action === "subtitles") return toggleSubtitles(tracks, (id) => chooseSubtitles(id, true), lastSubtitle.current);
       if (action === "nextEpisode") return playNext();
       perform(action, controls);
     };
@@ -435,6 +446,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
             menu={menu}
             onMenu={setMenu}
             onSubtitles={chooseSubtitles}
+            keptLine={keptLine(kept, tracks)}
             onAudio={engine.chooseAudio}
             onNext={next ? playNext : undefined}
             singleKeys={singleKeys}

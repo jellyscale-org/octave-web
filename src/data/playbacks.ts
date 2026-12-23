@@ -2,6 +2,7 @@ import { decodeIdentity, decodePlayback, nextAction } from "../contract/answers.
 import type { Action, PlayRequest, Playback, PlaybackReport } from "../contract/models.ts";
 import { callServer } from "../signIn/client.ts";
 import { loadLanguages } from "../signIn/languages.ts";
+import { namesTrackPicks } from "../signIn/trackPicks.ts";
 import { decoded, type CatalogResult } from "./catalog.ts";
 import { playbackLanding } from "./continueWatching.ts";
 import { forecastsStop } from "./endsSoon.ts";
@@ -78,7 +79,7 @@ export async function playTakesPicks(signal: AbortSignal): Promise<PlayPicks> {
     audioHint: fields.includes("preferredAudioLanguage"),
     subtitleHint: fields.includes("preferredSubtitleLanguage"),
     keepsLanguages: served?.operations.includes("getLanguagePreferences") === true,
-    keepsTrackPicks: served?.operations.includes("getTrackPicks") === true,
+    keepsTrackPicks: namesTrackPicks(served?.operations ?? []),
   };
 }
 

@@ -5,14 +5,15 @@ import type { PlayPicks } from "../data/playbacks.ts";
 import { forServer } from "./deviceStatement.ts";
 import { failedEntry, forgetTracks, isNamed } from "./failedEntry.ts";
 import type { PlayerSource, PlayerStart } from "./engine.ts";
-import { audioOfVersions, hintsFor, savedSound, type Hints } from "./languageHints.ts";
+import { keptChoices } from "./keptChoices.ts";
+import { tracksOfVersions, hintsFor, savedSound, type Hints } from "./languageHints.ts";
 import { soundNotSent, atAccountLimit, interrupts, leavesFilmPlaying, playable, readAnswer, sourceOf, startOf, unavailable, type Refused } from "./playbackAnswer.ts";
 import { createReporting } from "./playbackReports.ts";
 import { takesNone } from "./takesNone.ts";
 import type { PlaybackServer, PlaybackTarget, Session, SessionState, SessionSubtitles, SessionVideo, SubtitleOutcome } from "./playbackSessionTypes.ts";
 import type { Stop } from "./watchdog.ts";
 
-export type { PlaybackServer, PlaybackTarget, Session, SessionState, SessionSubtitles, SessionVideo, SubtitleOutcome } from "./playbackSessionTypes.ts";
+export type { KeptIds, PlaybackServer, PlaybackTarget, Session, SessionState, SessionSubtitles, SessionVideo, SubtitleOutcome } from "./playbackSessionTypes.ts";
 
 // Ends, leaves and unanswered Plays sessions on one server started and have not yet seen land, shared by
 // every session on that server: a Play in a new session that the account limit refuses for one of them
@@ -106,6 +107,8 @@ export function createSession(
   // never changes the sound.
   let profileSound: string | undefined;
   let refusedSubtitlePick: string | undefined;
+  // The kept subtitle wasn't sent: no later Play of this visit asks for it again, unless by Try again.
+  let refusedKeptSubtitle = false;
   // The picks a new Play is on its way with, while that Play is still the latest thing asked: a pick made meanwhile
   // asks one Play for both.
   // joined: the subtitle that shares its Play with a pick of sound, whose row is checked before the Play lands.
@@ -117,7 +120,7 @@ export function createSession(
   let takes: PlayPicks = takesNone;
   // The profile's languages, read once a visit where a Play carries a hint for them, and again after a read that failed.
   let askedLanguages: Promise<Languages | undefined> | undefined;
-  let askedKept: Promise<string | undefined> | undefined;
+  const kept = keptChoices(target, server, leaving.signal, () => showPlaying());
   // The viewer turned subtitles off, or chose a subtitle the stream carries: no language is hinted for them again.
   let subtitlesChosen = target.subtitlesOff === true;
   // The languages the latest Play asked for.
@@ -249,23 +252,6 @@ export function createSession(
     return askedLanguages;
   }
 
-  function askKept(): Promise<string | undefined> {
-    askedKept ??= server.keptSound(target.titleId, leaving.signal).catch(() => {
-      askedKept = undefined;
-      return undefined;
-    });
-    return askedKept;
-  }
-
-  // The audio track the profile keeps for this title, where this Play takes an exact sound, the viewer hasn't picked
-  // one, and the film lists that track. Not asked again once the server or browser couldn't play the profile's sound.
-  async function keptFor(takesPicks: PlayPicks, audioTrackId: string | undefined): Promise<string | undefined> {
-    if (!takesPicks.keepsTrackPicks || !takesPicks.audio || audioTrackId !== undefined || refusedProfileSound !== undefined) return undefined;
-    const kept = await askKept();
-    const listed = audioOfVersions(target.audioOf, versionId).some((tracks) => tracks.some((track) => track.id === kept));
-    return listed ? kept : undefined;
-  }
-
   // The profile's languages, asked only where this Play would carry a hint for them: a pick of each kind, or the
   // viewer's own Off, already settles it.
   function languagesFor(takesPicks: PlayPicks, audioTrackId: string | undefined, subtitleTrackId: string | undefined): Promise<Languages | undefined> {
@@ -279,9 +265,11 @@ export function createSession(
   // The sound a Play asks for: the viewer's own pick, else the title's kept choice, else the profile's saved language
   // where the film has it as another track. A browser's player can't choose a sound inside a file, so the server is
   // asked for it as an exact pick.
-  function soundFor(takesPicks: PlayPicks, kept: string | undefined, languages: Languages | undefined, audioTrackId: string | undefined): string | undefined {
+  function soundFor(takesPicks: PlayPicks, keptSound: string | undefined, languages: Languages | undefined, audioTrackId: string | undefined): string | undefined {
     if (audioTrackId !== undefined || !takesPicks.audio || refusedProfileSound !== undefined) return audioTrackId;
-    return kept ?? savedSound(languages?.audio, audioOfVersions(target.audioOf, versionId));
+    const sound = keptSound ?? savedSound(languages?.audio, tracksOfVersions(target.audioOf, versionId));
+    // The viewer's refused pick may be the very sound the profile keeps: it isn't asked for twice.
+    return sound === refusedPick ? undefined : sound;
   }
 
   function hintsAt(languages: Languages | undefined, takesPicks: PlayPicks, device: DeviceStatement, audioTrackId: string | undefined, subtitleTrackId: string | undefined): Hints {
@@ -292,7 +280,7 @@ export function createSession(
       subtitlePick: subtitleTrackId,
       subtitlesChosen,
       audioHintTakesEffect: device.file?.choosesAudio === true,
-      audioTracks: audioOfVersions(target.audioOf, versionId),
+      audioTracks: tracksOfVersions(target.audioOf, versionId),
     });
   }
 
@@ -326,7 +314,7 @@ export function createSession(
     if (closed || endedCurrent) return;
     if (shown && playing) {
       const audio = { ...shown.audio, picks: takes.audio, refusedId: refusedPick };
-      set({ status: "playing", source: shown.source, audio, subtitles: subtitlesNow(), endsSoon, hinted });
+      set({ status: "playing", source: shown.source, audio, subtitles: subtitlesNow(), endsSoon, hinted, kept: kept.ids() });
     }
   }
 
@@ -341,7 +329,7 @@ export function createSession(
     const plays = device.audio ?? [];
     const audio = { versionId: playback.versionId, tracks: playback.audio, how: playback.how, plays, picks: takes.audio };
     shown = { source, audio, pickedId: playback.selectedSubtitleTrackId };
-    set({ status: "playing", source: shown.source, audio: { ...audio, refusedId: refusedPick }, subtitles: subtitlesNow(), endsSoon, hinted });
+    set({ status: "playing", source: shown.source, audio: { ...audio, refusedId: refusedPick }, subtitles: subtitlesNow(), endsSoon, hinted, kept: kept.ids() });
   }
 
   function begin(fromMs: number | undefined, paused: boolean) {
@@ -362,12 +350,16 @@ export function createSession(
     if (asked !== generation) return;
     const device = forServer(statement, takesPicks.streamLists, takesPicks.cannotPlayPicture);
     const pickedAudio = takesPicks.audio ? pick : undefined;
-    const subtitleTrackId = takesPicks.subtitles ? subtitlePick : undefined;
-    const kept = await keptFor(takesPicks, pickedAudio);
+    const pickedSubtitle = takesPicks.subtitles ? subtitlePick : undefined;
+    const found = await kept.find(takesPicks, versionId, pickedAudio);
     if (asked !== generation) return;
-    const languages = await languagesFor(takesPicks, pickedAudio ?? kept, subtitleTrackId);
+    // What the profile keeps comes after the viewer's own pick or Off, and isn't asked again once it couldn't play.
+    const keptSound = refusedProfileSound === undefined ? found.audio : undefined;
+    const keptSubtitle = pickedSubtitle === undefined && !subtitlesChosen && !refusedKeptSubtitle ? found.subtitles : undefined;
+    const subtitleTrackId = pickedSubtitle ?? keptSubtitle;
+    const languages = await languagesFor(takesPicks, pickedAudio ?? keptSound, subtitleTrackId);
     if (asked !== generation) return;
-    const audioTrackId = soundFor(takesPicks, kept, languages, pickedAudio);
+    const audioTrackId = soundFor(takesPicks, keptSound, languages, pickedAudio);
     const hints = hintsAt(languages, takesPicks, device, audioTrackId, subtitleTrackId);
     // The applying pick's playback is superseded by this Play: end it now, but ask at once without waiting for
     // ends or leaves to land. With no account limit the film starts; at the limit the refusal below waits for
@@ -386,6 +378,14 @@ export function createSession(
     if (asked !== generation) {
       if (answer.kind === "ok") await endPlayback(answer.value.id);
       return;
+    }
+    // The kept subtitle the server won't send, or a refusal that may be about it: the viewer chose nothing just now, so
+    // the film is asked again without it, and no row says anything.
+    if (keptSubtitle !== undefined && unavailable(answer)) {
+      refusedKeptSubtitle = true;
+      generation += 1;
+      beginAsked = generation;
+      return beginBody(generation, fromMs, paused);
     }
     // The profile's sound the server won't send: the viewer didn't choose it just now, so the film plays with its own
     // sound, and that sound's row says so. Any other refusal or failure is the film's, and stands.
@@ -424,6 +424,8 @@ export function createSession(
       return set(read);
     }
     profileSound = audioTrackId === pickedAudio ? undefined : audioTrackId;
+    // The kept subtitle goes with this visit's later Plays, as a pick does, unless Off was chosen meanwhile.
+    if (!subtitlesChosen) subtitlePick ??= keptSubtitle;
     const resuming = fromMs === undefined && target.resumeAt !== undefined;
     const start = resuming ? { at: target.resumeAt ?? 0, paused: true } : startOf(playback, paused);
     play(playback, sourceOf(playback, read.kind, read.link, start, origin, target.subtitles), device, hints);
@@ -592,6 +594,7 @@ export function createSession(
     // A track failed on stays named while it is the choice; another choice may play as it is.
     if (wanted.audio !== undefined) forgetTracks(cannotPlay, answer.value.versionId);
     if (wanted.audio !== undefined) profileSound = undefined;
+    if (wanted.audio !== undefined) void kept.keep("audio", wanted.audio);
     keepPicks(audioTrackId, subtitleTrackId);
     // A pick refused alongside this one keeps saying so.
     if (wanted.audio !== undefined) refusedPick = undefined;
@@ -757,6 +760,7 @@ export function createSession(
       // The viewer asks afresh, so the profile's sound is tried again.
       if (refusedPick === refusedProfileSound) refusedPick = undefined;
       refusedProfileSound = undefined;
+      refusedKeptSubtitle = false;
       // Tracks belong to a version, so a pick goes with it.
       if (outOfDate) {
         versionId = undefined;
@@ -767,8 +771,13 @@ export function createSession(
     },
     videoFailed,
     chooseAudio: (trackId) => void repick("audio", trackId),
-    chooseSubtitles: (trackId) => repick("subtitles", trackId),
-    clearSubtitlePick: () => {
+    chooseSubtitles: async (trackId, thisPlayOnly = false) => {
+      const outcome = await repick("subtitles", trackId);
+      if (outcome === "playing" && !thisPlayOnly) void kept.keep("subtitles", trackId);
+      return outcome;
+    },
+    clearSubtitlePick: (thisPlayOnly = false) => {
+      if (!thisPlayOnly) void kept.keep("subtitles", null);
       // A subtitle pick still on its way is dropped, and its playback ended if the server answers it; an audio pick
       // it travels with is asked again alone.
       const before = inFlight();

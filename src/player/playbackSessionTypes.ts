@@ -1,10 +1,12 @@
 import type { Action, CannotPlay, DeviceStatement, PlayRequest, Playback, PlaybackReport } from "../contract/models.ts";
 import type { SessionAudio } from "./audioChoices.ts";
+import type { Track } from "../contract/models.ts";
+import type { KeptPicks } from "../data/keptPicks.ts";
 import type { CatalogResult } from "../data/catalog.ts";
 import type { Languages } from "../data/languagePreferences.ts";
 import type { ReportResult, PlayPicks } from "../data/playbacks.ts";
 import type { PlayerSource, SubtitleName } from "./engine.ts";
-import type { Hints, VersionAudio } from "./languageHints.ts";
+import type { Hints, VersionTracks } from "./languageHints.ts";
 import type { Stop } from "./watchdog.ts";
 
 // One title played from the server: Play, reports while it plays and while paused, Play again after any end,
@@ -24,8 +26,11 @@ export interface PlaybackServer {
   picks(signal: AbortSignal): Promise<PlayPicks>;
   // The profile's languages, for the hints Play takes; none when they can't be read.
   languages(signal: AbortSignal): Promise<Languages | undefined>;
-  // The audio track the profile keeps for this title, which comes before its languages; none when nothing is kept.
-  keptSound(titleId: string, signal: AbortSignal): Promise<string | undefined>;
+  // The tracks the profile keeps for a film or a show, which come before its languages; none of a kind where nothing
+  // is kept or it can't be read.
+  keptPicks(titleId: string, signal: AbortSignal): Promise<KeptPicks>;
+  // Keeps the track as the profile's choice of its kind for a film or a show, or with null none; false where it wasn't.
+  keepPick(titleId: string, kind: "audio" | "subtitle", track: Track | null): Promise<boolean>;
   // A subtitle's WebVTT at a link inside the media link, asked without any credential; none if it doesn't load.
   subtitleText(mediaLink: string, link: string, signal: AbortSignal): Promise<string | undefined>;
 }
@@ -45,10 +50,16 @@ export interface SessionSubtitles {
 // overtaken by another choice.
 export type SubtitleOutcome = "playing" | "off" | "overtaken";
 
+// The ids, in the film playing, of the tracks the profile keeps.
+export interface KeptIds {
+  readonly audio?: string;
+  readonly subtitles?: string;
+}
+
 export type SessionState =
   | { status: "starting" }
   // endsSoon: the last report was told the conversion may stop soon. hinted: the languages the playing Play asked for.
-  | { status: "playing"; source: PlayerSource; audio: SessionAudio; subtitles: SessionSubtitles; endsSoon: boolean; hinted: Hints }
+  | { status: "playing"; source: PlayerSource; audio: SessionAudio; subtitles: SessionSubtitles; endsSoon: boolean; hinted: Hints; kept: KeptIds }
   // placeSeconds: where the film stopped, for a refusal that offers to play again from there.
   | { status: "refused"; reason: string; action: Action; versionId?: string; placeSeconds?: number }
   // A Play that failed, or a film that couldn't go on; stop says which bound the player gave up at, where it did.
@@ -58,6 +69,8 @@ export type SessionState =
 
 export interface PlaybackTarget {
   titleId: string;
+  // What the profile's picks are kept for where that isn't the title played: an episode's show.
+  picksTitleId?: string;
   versionId?: string;
   // Seconds into the film where it paused as the page was left: the page drawn again waits there, paused.
   resumeAt?: number;
@@ -69,7 +82,9 @@ export interface PlaybackTarget {
   // The title's subtitle tracks under their own names, for the selected one's WebVTT link.
   subtitles?: readonly SubtitleName[];
   // The audio tracks of each version, to tell whether the sound will already be in the subtitle language.
-  audioOf?: readonly VersionAudio[];
+  audioOf?: readonly VersionTracks[];
+  // The subtitle tracks of each version, to keep a choice of one and find it again.
+  subtitlesOf?: readonly VersionTracks[];
 }
 
 export type SessionVideo = Pick<HTMLVideoElement, "currentTime" | "paused" | "readyState" | "addEventListener" | "removeEventListener">;
@@ -81,13 +96,13 @@ export interface Session {
   attach(video: SessionVideo | null): () => void;
   retry(paused: boolean): void;
   videoFailed(code: number | undefined, stop?: Stop): Promise<void>;
-  // The viewer picked this audio track, for this visit to the player only.
+  // The viewer picked this audio track: once it plays, it is the profile's choice for the film or show.
   chooseAudio(trackId: string): void;
-  // The viewer picked one of the title's subtitles, which plays in a new Play.
-  chooseSubtitles(trackId: string): Promise<SubtitleOutcome>;
+  // The viewer picked one of the title's subtitles, which plays in a new Play. thisPlayOnly keeps nothing.
+  chooseSubtitles(trackId: string, thisPlayOnly?: boolean): Promise<SubtitleOutcome>;
   // The viewer turned subtitles off, or chose one the stream carries: the player switches at once, with no Play, and
-  // no later Play carries a subtitle pick.
-  clearSubtitlePick(): void;
+  // no later Play carries a subtitle pick. Unless for this play only, the profile then keeps no subtitle choice.
+  clearSubtitlePick(thisPlayOnly?: boolean): void;
   // The page hidden or shown again.
   visibilityChanged(hidden: boolean): void;
 }

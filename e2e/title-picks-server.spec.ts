@@ -152,7 +152,7 @@ test("a title page's pick the server refuses keeps the film playing, its row say
   await expect(audioRow(page, "English 5.1, AAC, original")).toHaveAttribute("aria-checked", "true");
 });
 
-test("a reload of the player keeps the pick, and the next Play from the title page starts with none", async ({ page }) => {
+test("a reload of the player keeps the pick, and the next Play from the title page asks for the kept sound", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
   await pick(page, "Audio English 5.1", "French 5.1");
@@ -163,9 +163,10 @@ test("a reload of the player keeps the pick, and the next Play from the title pa
   await page.reload();
   expect(((await again).postDataJSON() as PlayBody).audioTrackId).toBe("rooms-fr");
 
-  // Opened afresh from the title page, the pills show what the version holds and Play sends no pick.
+  // Opened afresh from the title page, the pill shows the kept sound and Play asks for it.
   await page.goto(titleRooms);
-  expect((await playFromTitle(page)).audioTrackId).toBeUndefined();
+  await expect(page.getByRole("button", { name: "Audio French 5.1", exact: true })).toBeVisible();
+  expect((await playFromTitle(page)).audioTrackId).toBe("rooms-fr");
 });
 
 test("an Off chosen in the title page's Subtitles pill starts the film with subtitles off, though the stream offers one", async ({ page }) => {
@@ -271,6 +272,8 @@ test("the next episode starts with none of the picks the one before carried", as
 });
 
 test("a player address opened on its own carries no pick from another visit", async ({ page, context }) => {
+  // On a server that keeps nothing, so only what one screen hands the next could carry the pick over.
+  await context.addCookies([{ name: "fake-identity", value: "no-track-picks-write", url: fakeServerAddress }]);
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
   await pick(page, "Audio English 5.1", "French 5.1");

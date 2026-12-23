@@ -93,7 +93,7 @@ test("with no pick, Play sends no audio track; the column marks the file's own t
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 });
 
-test("a pick from the keyboard plays converted from where the film is, marked from the stream with its note, and the next Play sends no pick", async ({ page }) => {
+test("a pick from the keyboard plays converted from where the film is, marked from the stream with its note, and the next Play asks for the kept sound", async ({ page }) => {
   const streams: string[] = [];
   page.on("request", (request) => {
     if (path(request).endsWith(".m3u8")) streams.push(path(request));
@@ -131,11 +131,11 @@ test("a pick from the keyboard plays converted from where the film is, marked fr
   await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState), { timeout: 15_000 }).toBeGreaterThan(1);
   await expect.poll(async () => Math.abs((await currentTime(page)) + streamStartSeconds - before), { timeout: 15_000 }).toBeLessThan(0.5);
 
-  // Opened again, the player starts on the server's own choice.
+  // Opened again, the player starts on the sound the film keeps.
   await page.goto(`${fakeServerAddress}#/title/${rooms}`);
   const again = page.waitForRequest(isPlay);
   await page.goto(watchRooms);
-  expect(((await again).postDataJSON() as PlayBody).audioTrackId).toBeUndefined();
+  expect(((await again).postDataJSON() as PlayBody).audioTrackId).toBe("rooms-fr");
 });
 
 test("a refused pick keeps the track playing, and its row says the pick isn't available", async ({ page }) => {

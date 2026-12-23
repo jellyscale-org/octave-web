@@ -144,9 +144,12 @@ test("a show lists its episodes as the server does, asking once for each running
     "Episode 8, \u2068Unfinished\u2069, Not ready yet", "\u2068Pilot\u2069, 49 min", "Unnumbered episode, 49 min",
   ]);
   await expect(page.getByText("Audio", { exact: true })).toBeVisible();
+  // Eight for the details, and one for what the profile keeps, asked of the show and of no episode. That one comes
+  // last, and the waiting placeholder already reads "Audio".
+  await expect.poll(() => titleRequests(sent)).toHaveLength(9);
   const asked = titleRequests(sent);
   expect(asked.filter((path, index) => asked.indexOf(path) !== index)).toEqual([]);
-  expect(asked).toHaveLength(8);
+  expect(asked.filter((path) => path.endsWith("/track-picks"))).toEqual([`/api/v1/titles/${harbour}/track-picks`]);
 
   await page.getByRole("tab", { name: "Specials" }).click();
   await expect(page).toHaveURL(new RegExp(`#/title/${harbour}/season/specials$`));
@@ -293,7 +296,7 @@ test("a title opened again shows at once, and asks for itself again", async ({ p
   await expect(page.locator(".title-card__facts")).toHaveText("2004");
   await expect(page.getByRole("button", { name: /^12 Rooms, Play, 1 hour, 52 minutes, ends at / })).toBeVisible();
   release();
-  await expect.poll(() => titleRequests(sent)).toEqual(["/api/v1/titles/film-rooms"]);
+  await expect.poll(() => titleRequests(sent).sort()).toEqual(["/api/v1/titles/film-rooms", "/api/v1/titles/film-rooms/track-picks"]);
   await expect(heading).toBeVisible();
 });
 

@@ -36,6 +36,7 @@ const operations = {
   selectProfile: { method: "PUT", path: "/api/v1/profiles/selected" },
   renameProfile: { method: "PUT", path: "/api/v1/profiles/{profileId}/name" },
   getTrackPicks: { method: "GET", path: "/api/v1/titles/{titleId}/track-picks" },
+  setTrackPicks: { method: "PUT", path: "/api/v1/titles/{titleId}/track-picks" },
   getLanguagePreferences: { method: "GET", path: "/api/v1/preferences/languages" },
   setLanguagePreferences: { method: "PUT", path: "/api/v1/preferences/languages" },
 } as const;

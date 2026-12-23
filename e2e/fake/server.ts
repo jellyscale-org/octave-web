@@ -251,7 +251,7 @@ async function languageRoutes(request: IncomingMessage, response: ServerResponse
 // What each profile of each session keeps as its audio and subtitle choice for a title; a title with none reads null.
 const keptPicks = new Map<string, { audioTrackId: string | null; subtitleTrackId: string | null }>();
 
-// The kept choices of the signed-in profile for one title: read them, or keep the fields a write names.
+// The kept choices of the signed-in profile for one title: read them, or replace the pair, a kind left out with none.
 async function trackPickRoutes(request: IncomingMessage, response: ServerResponse, address: URL): Promise<boolean> {
   const titleId = /^\/api\/v1\/titles\/([^/]+)\/track-picks$/.exec(address.pathname)?.[1];
   if (titleId === undefined) return false;
@@ -268,11 +268,8 @@ async function trackPickRoutes(request: IncomingMessage, response: ServerRespons
   }
   if (request.method !== "PUT") return false;
   const body = await readBody(request) as Record<string, unknown> | null;
-  const text = (value: unknown, before: string | null) => {
-    if (typeof value === "string" || value === null) return value;
-    return before;
-  };
-  const next = { audioTrackId: text(body?.audioTrackId, kept.audioTrackId), subtitleTrackId: text(body?.subtitleTrackId, kept.subtitleTrackId) };
+  const text = (value: unknown) => (typeof value === "string" ? value : null);
+  const next = { audioTrackId: text(body?.audioTrackId), subtitleTrackId: text(body?.subtitleTrackId) };
   keptPicks.set(key, next);
   json(response, 200, next);
   return true;
@@ -447,13 +444,14 @@ function subtitleLanguage(choice: string | undefined): string | undefined {
 // `fake-identity`: "old" offers no web sign-in and takes nothing optional on Play; "no-prove-for" offers it without proving
 // who approves a TV in it; "no-audio-pick" takes no exact track on Play either; "no-stream-lists" takes no stream lists of
 // a device's own on Play; "no-language-hints" takes no language as a hint on Play; "no-languages" keeps no languages for a
-// profile.
+// profile; "no-track-picks-write" names no way to keep a title's track choice.
 function identity(request: IncomingMessage, response: ServerResponse) {
   const offered = cookies(request).get("fake-identity");
   const old = offered === "old";
   const withoutSignIn = old ? ["webSignIn", "finishWebSignIn"] : [];
   const withoutLanguages = offered === "no-languages" ? ["getLanguagePreferences", "setLanguagePreferences"] : [];
-  const operations = operationIds.filter((name) => ![...withoutSignIn, ...withoutLanguages].includes(name));
+  const withoutPicksWrite = offered === "no-track-picks-write" ? ["setTrackPicks"] : [];
+  const operations = operationIds.filter((name) => ![...withoutSignIn, ...withoutLanguages, ...withoutPicksWrite].includes(name));
   const picks = offered === "no-audio-pick" || old ? [] : ["audioTrackId", "subtitleTrackId"];
   const streamLists = offered === "no-stream-lists" || old ? [] : ["device.hls"];
   const hints = offered === "no-language-hints" || old ? [] : ["preferredAudioLanguage", "preferredSubtitleLanguage"];
@@ -730,6 +728,8 @@ interface EpisodeDraft {
   // Given by the episode's own details only: the season's list carries neither.
   still?: string;
   description?: string;
+  // Given by the episode's own details only.
+  tracks?: Shaped[];
 }
 
 interface SeasonDraft {
@@ -757,7 +757,8 @@ function addShow(id: string, name: string, year: number | null, seasons: SeasonD
     titleDetails.set(season.id, { kind: "season", ...season, showId: id, showName: name });
     for (const episode of season.episodes) {
       const length = 40 + (episode.number ?? 9);
-      const versions = episode.ready ? [ready(`${episode.id}-version`, length, 1920, "sdr", plainTracks)] : [notReady(`${episode.id}-version`, "waiting")];
+      const tracks = drafts.get(episode.id)?.tracks ?? plainTracks;
+      const versions = episode.ready ? [ready(`${episode.id}-version`, length, 1920, "sdr", tracks)] : [notReady(`${episode.id}-version`, "waiting")];
       const { still, description } = drafts.get(episode.id) ?? {};
       const enriched = { ...(still ? { still } : {}), ...(description ? { description } : {}) };
       titleDetails.set(episode.id, { kind: "episode", ...episode, seasonId: season.id, showId: id, versions, ...enriched });
@@ -842,6 +843,21 @@ addShow("0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4e11", "The Harbour", 2012, [
     ],
   },
   { id: "harbour-2", number: 2, name: "The Last Winter", episodes: [{ id: "harbour-2-1", number: 1, name: "First Frost" }] },
+]);
+// A show whose episodes name their tracks apart, as each file does: the first two hold the same sounds and subtitles,
+// the third other sounds, neither French, and no subtitle.
+const saltmarshTracks = (episode: string) => [
+  track(`${episode}-en`, "audio", "eng", { default: true, codec: "aac" }),
+  track(`${episode}-fr`, "audio", "fra", { codec: "opus" }),
+  track(`${episode}-sub-en`, "subtitle", "eng"),
+  track(`${episode}-sub-fr`, "subtitle", "fra"),
+];
+addShow("show-saltmarsh", "Saltmarsh Radio", 2023, [
+  { id: "saltmarsh-1", number: 1, episodes: [
+    { id: "saltmarsh-1-1", number: 1, name: "Low Water", tracks: saltmarshTracks("salt1") },
+    { id: "saltmarsh-1-2", number: 2, name: "Storm Signal", tracks: saltmarshTracks("salt2") },
+    { id: "saltmarsh-1-3", number: 3, name: "Dead Air", tracks: [track("salt3-en", "audio", "eng", { default: true, codec: "aac" }), track("salt3-es", "audio", "spa", { codec: "opus" })] },
+  ] },
 ]);
 addShow("show-atlas", "Atlas", 2019, Array.from({ length: 6 }, (_, index) => ({
   id: `atlas-${index + 1}`, number: index + 1, episodes: [{ id: `atlas-${index + 1}-1`, number: 1 }],

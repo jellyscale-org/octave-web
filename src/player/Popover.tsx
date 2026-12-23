@@ -139,16 +139,19 @@ function SheetHead({ id, label, done, onClose }: { id: string; label: string; do
 // It takes focus when it opens; Close, Escape, Tab past its end or a click anywhere outside closes it, and focus returns
 // to the button. The click outside lands on a catcher over the picture, so it never also plays or pauses. Arrow keys
 // inside it are its own.
-export function Popover({ name, label, onClose, children, initialFocus }: {
+export function Popover({ name, label, onClose, children, initialFocus, description }: {
   name: "tracks" | "info";
   label: string;
   onClose: () => void;
   children: ReactNode;
   initialFocus?: string;
+  // One quiet line above the content, which screen readers hear as the panel's description.
+  description?: string;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const done = useRef<HTMLButtonElement>(null);
   const heading = useId();
+  const described = useId();
   const sheet = useSheet();
   const fullHeight = useMedia(fullHeightQuery);
   const raise = useClearOfTitle(panel, !sheet);
@@ -198,6 +201,7 @@ export function Popover({ name, label, onClose, children, initialFocus }: {
         className={`player-menu player-menu--${name}`}
         role="dialog"
         aria-labelledby={heading}
+        aria-describedby={description ? described : undefined}
         aria-modal={sheet ? true : undefined}
         data-raised={raise === undefined ? undefined : ""}
         style={raise === undefined ? undefined : { "--names-block-size": `${raise}px` } as CSSProperties}
@@ -215,6 +219,7 @@ export function Popover({ name, label, onClose, children, initialFocus }: {
         }}
       >
         <SheetHead id={heading} label={label} done={done} onClose={onClose} />
+        {description && <p className="player-menu__kept" id={described}>{description}</p>}
         {children}
       </div>
     </>

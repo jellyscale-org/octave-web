@@ -138,7 +138,8 @@ test("a sound picked on the title page, even the film's own, wins over the saved
   const bodies = playBodies(page);
   await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "fra", subtitleMode: "off", preferredSubtitleLanguage: null });
   await page.goto(`${fakeServerAddress}#/title/film-rooms`);
-  await page.getByRole("button", { name: "Audio English 5.1", exact: true }).click();
+  // The pill opens on what Play would use, so the film's own sound is the change here.
+  await page.getByRole("button", { name: "Audio French 5.1", exact: true }).click();
   await page.getByRole("menuitemradio", { name: /^English 5\.1/ }).click();
   await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
   await startPlaying(page);
