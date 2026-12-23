@@ -387,6 +387,82 @@ test("a forecast that the conversion may stop shows while the film plays, clears
   session.close();
 }));
 
+function forecastsOf(states: SessionState[]) {
+  const last = states.at(-1);
+  return last?.status === "playing" ? last.forecasts : undefined;
+}
+
+test("a forecast is a new one only after a report without it, whatever plays again or fails in between", withTimers(async () => {
+  const answers: ReportResult[] = [forecast, forecast, { kind: "failed" }, playAgain, forecast, noForecast, forecast];
+  const { server, started } = fakeServer({
+    answer: (answer) => ({ ...answer, reportEveryMs: 10_000 }),
+    reportAnswer: (count) => answers[count] ?? forecast,
+  });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  assert.equal(forecastsOf(states), 0);
+
+  await passSeconds(30);
+  assert.equal(endsSoonOf(states), true);
+  assert.equal(forecastsOf(states), 1);
+
+  // The server ends the playback and the film plays again: no report has come without the forecast.
+  await passSeconds(10);
+  assert.equal(started.length, 2);
+  assert.equal(endsSoonOf(states), false);
+  await passSeconds(10);
+  assert.equal(endsSoonOf(states), true);
+  assert.equal(forecastsOf(states), 1);
+
+  await passSeconds(10);
+  assert.equal(endsSoonOf(states), false);
+  await passSeconds(10);
+  assert.equal(endsSoonOf(states), true);
+  assert.equal(forecastsOf(states), 2);
+  session.close();
+}));
+
+test("a report without the forecast in a new playback makes the next forecast a new one", withTimers(async () => {
+  const answers: ReportResult[] = [forecast, playAgain, noForecast, forecast];
+  const { server } = fakeServer({
+    answer: (answer) => ({ ...answer, reportEveryMs: 10_000 }),
+    reportAnswer: (count) => answers[count] ?? forecast,
+  });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  await passSeconds(40);
+  assert.equal(endsSoonOf(states), true);
+  assert.equal(forecastsOf(states), 2);
+  session.close();
+}));
+
+test("after a stop, the film the viewer plays again is warned about anew", withTimers(async () => {
+  const answers: ReportResult[] = [forecast, conversionStopped];
+  const { server } = fakeServer({
+    answer: (answer) => ({ ...answer, reportEveryMs: 10_000 }),
+    reportAnswer: (count) => answers[count] ?? forecast,
+  });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  await passSeconds(20);
+  assert.equal(states.at(-1)?.status, "refused");
+  session.retry(false);
+  await settle();
+  await passSeconds(10);
+  assert.equal(endsSoonOf(states), true);
+  assert.equal(forecastsOf(states), 2);
+  session.close();
+}));
+
 test("a report that fails leaves the forecast as it was", withTimers(async () => {
   const answers: ReportResult[] = [forecast, { kind: "failed" }];
   const { server } = fakeServer({

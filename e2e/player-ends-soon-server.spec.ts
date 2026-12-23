@@ -26,6 +26,8 @@ const show = untrusted("The Harbour") ?? "";
 
 const video = (page: Page) => page.locator("video");
 const notice = (page: Page) => page.getByRole("status").filter({ hasText: noticeTitle });
+const close = (page: Page) => page.getByRole("button", { name: "Close notice", exact: true });
+const transport = (page: Page) => page.getByRole("button", { name: "Pause", exact: true });
 const playFrom = (page: Page) => page.getByRole("button", { name: /^Play from \d/ });
 
 function isPlay(request: Request): boolean {
@@ -63,6 +65,25 @@ async function startPlaying(page: Page) {
   if (await video(page).evaluate((element: HTMLVideoElement) => element.paused)) await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: patienceMs }).toBeGreaterThan(0.5);
 }
+
+async function bandHides(page: Page) {
+  await expect(page.locator(".player")).toHaveAttribute("data-band", "hidden", { timeout: patienceMs });
+}
+
+// The film playing with the bar hidden and the notice just come, on its own.
+async function warned(page: Page, address = `${fakeServerAddress}#/watch/${quietCoast}`): Promise<string> {
+  await cookie(page, "fake-report-every", "1000");
+  await cookie(page, "fake-silence", "60000");
+  const { session } = await seedSignIn(page, page.request);
+  await page.goto(address);
+  await startPlaying(page);
+  await bandHides(page);
+  await cookie(page, "fake-ends-soon", "conversion-stopped");
+  await expect(notice(page)).toBeVisible();
+  return session;
+}
+
+const paused = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.paused);
 
 async function expectInsideWindow(panel: Locator) {
   const box = await panel.boundingBox();
@@ -107,6 +128,137 @@ test("a forecast that the conversion may stop shows over the film with the bar s
   expect(await video(page).evaluate((element: HTMLVideoElement) => element.paused)).toBe(false);
 });
 
+test("the notice goes by itself after about 10 s, then comes and goes with the bar, and shows on its own again only once a report has come without the forecast", async ({ page }) => {
+  test.setTimeout(90_000);
+  await warned(page);
+  const cameAt = Date.now();
+  await expect(notice(page)).toHaveCount(0, { timeout: patienceMs });
+  expect(Date.now() - cameAt).toBeGreaterThan(8_000);
+  expect(Date.now() - cameAt).toBeLessThan(12_000);
+  // Nothing is left over the film, whatever the reports go on saying.
+  await afterReports(page, 2);
+  await expect(page.locator(".player")).toHaveAttribute("data-band", "hidden");
+  await expect(page.locator(".player-notice__panel")).toHaveCount(0);
+  await expect(close(page)).toHaveCount(0);
+
+  await showTheBand(page);
+  await expect(notice(page)).toBeVisible();
+  // Beside the bar it is there to read, and not announced again.
+  await expect(notice(page)).toHaveAttribute("aria-live", "off");
+  await bandHides(page);
+  await expect(notice(page)).toHaveCount(0);
+
+  await dropCookie(page, "fake-ends-soon");
+  await afterReports(page, 2);
+  await cookie(page, "fake-ends-soon", "conversion-stopped");
+  await expect(notice(page)).toBeVisible();
+  await expect(notice(page)).toHaveAttribute("aria-live", "polite");
+  await expect(page.locator(".player")).toHaveAttribute("data-band", "hidden");
+});
+
+test("Close ends the notice at once, though the pointer has shown the bar, and it comes back the next time the bar does", async ({ page }) => {
+  test.setTimeout(60_000);
+  await warned(page);
+  // It takes no focus by itself.
+  await expect(page.locator("body")).toBeFocused();
+  const box = await close(page).boundingBox();
+  expect(box?.width).toBeGreaterThanOrEqual(44);
+  expect(box?.height).toBeGreaterThanOrEqual(44);
+  await close(page).click();
+  await expect(page.locator(".player")).toHaveAttribute("data-band", "shown");
+  await expect(notice(page)).toHaveCount(0);
+  // The press was Close's own: it never reached the picture.
+  expect(await paused(page)).toBe(false);
+  await afterReports(page, 2);
+  await expect(notice(page)).toHaveCount(0);
+
+  await bandHides(page);
+  await expect(notice(page)).toHaveCount(0);
+  await showTheBand(page);
+  await expect(notice(page)).toBeVisible();
+  await close(page).click();
+  await expect(notice(page)).toHaveCount(0);
+});
+
+test("the keyboard reaches Close first, goes on to the controls and back, and closing leaves it on the transport", async ({ page }) => {
+  test.setTimeout(60_000);
+  await warned(page);
+  await page.keyboard.press("Tab");
+  await expect(close(page)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: /^Back to / })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(close(page)).toBeFocused();
+  // The bar and the notice stay for as long as the keyboard is on Close.
+  await page.waitForTimeout(11_000);
+  await expect(close(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(notice(page)).toHaveCount(0);
+  await expect(transport(page)).toBeFocused();
+  expect(await paused(page)).toBe(false);
+});
+
+test("a notice that clears or gives way to the stop with the keyboard on Close never loses the keyboard", async ({ page }) => {
+  test.setTimeout(60_000);
+  await warned(page);
+  await page.keyboard.press("Tab");
+  await expect(close(page)).toBeFocused();
+  await dropCookie(page, "fake-ends-soon");
+  await expect(notice(page)).toHaveCount(0);
+  await expect(transport(page)).toBeFocused();
+
+  await cookie(page, "fake-ends-soon", "conversion-stopped");
+  await expect(notice(page)).toBeVisible();
+  await close(page).focus();
+  await cookie(page, "fake-report-refusal", "conversion-stopped");
+  await expect(playFrom(page)).toBeFocused();
+  await expect(close(page)).toHaveCount(0);
+});
+
+test("a film that plays again by itself while the notice shows is not warned about on its own a second time", async ({ page }) => {
+  test.setTimeout(60_000);
+  const session = await warned(page);
+  const again = page.waitForRequest(isPlay);
+  await page.request.post(`${fakeServerAddress}fake/end-playbacks?session=${session}`);
+  await again;
+  await expect(notice(page)).toHaveCount(0);
+  await afterReports(page, 3);
+  await bandHides(page);
+  await expect(notice(page)).toHaveCount(0);
+  await showTheBand(page);
+  await expect(notice(page)).toBeVisible();
+});
+
+test("with a menu open a press on Close's place only closes the menu, and the notice stays", async ({ page }) => {
+  await warned(page);
+  await showTheBand(page);
+  const tracks = page.getByRole("button", { name: "Subtitles and audio", exact: true });
+  await tracks.click();
+  await expect(tracks).toHaveAttribute("aria-expanded", "true");
+  await expect(notice(page)).toBeVisible();
+  const box = await close(page).boundingBox();
+  await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2);
+  await expect(tracks).toHaveAttribute("aria-expanded", "false");
+  await expect(notice(page)).toBeVisible();
+});
+
+test("on a phone the menu's sheet keeps the keyboard from Close, and closing the sheet gives Close back", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await warned(page);
+  await showTheBand(page);
+  await page.getByRole("button", { name: "Subtitles and audio", exact: true }).click();
+  const sheet = page.locator("[aria-modal=true]");
+  await expect(sheet).toBeVisible();
+  for (let press = 0; press < 4; press += 1) {
+    await page.keyboard.press("Tab");
+    await expect(close(page)).not.toBeFocused();
+  }
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await close(page).click();
+  await expect(notice(page)).toHaveCount(0);
+});
+
 test("a header with a value the app does not know or cannot read shows nothing", async ({ page }) => {
   await openFilm(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   await startPlaying(page);
@@ -125,6 +277,11 @@ test("at 320 wide the notice fits beside the way back", async ({ page }) => {
   await expect(notice(page)).toContainText(noticeBody("the film"));
   const panel = notice(page).locator("div").first();
   await expectInsideWindow(panel);
+  await expectInsideWindow(close(page));
+  // The words keep clear of Close.
+  const words = await page.locator(".player-notice__title").boundingBox();
+  const button = await close(page).boundingBox();
+  expect((words?.x ?? 0) + (words?.width ?? 0)).toBeLessThanOrEqual(button?.x ?? 0);
   // An address with no place to break the line still stays inside the window.
   await page.locator(".player-notice__body").evaluate((element) => {
     element.textContent = `jellyscale.${"a".repeat(80)}.example:8096 may be busy.`;

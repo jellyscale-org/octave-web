@@ -150,7 +150,7 @@ test("an audio pick the server refuses, made before a subtitle pick lands, says 
   await subtitleRow(page, deaf).click();
   release();
 
-  await expect(audioRow(page, french)).toHaveAccessibleDescription(words["tracks.unavailable"]());
+  await expect(audioRow(page, french)).toHaveAccessibleDescription(words["tracks.soundNotPlayed"]());
   await expect(audioRow(page, english)).toHaveAttribute("aria-checked", "true");
   await expect(subtitleRow(page, deaf)).toHaveAttribute("aria-checked", "true");
   // Both together, the audio alone, then the subtitle alone, which plays.

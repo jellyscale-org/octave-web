@@ -127,7 +127,7 @@ export function convertedNote(how: How, track: Track | undefined): string | unde
 // fewer channels than the track has loses those, and Atmos with them. A track the server converts for any other reason
 // loses nothing the note can name.
 function noteFor(track: Track, audio: SessionAudio, playingId: string | undefined): string | undefined {
-  if (track.id === audio.refusedId) return words["tracks.unavailable"]();
+  if (track.id === audio.refusedId) return words["tracks.soundNotPlayed"]();
   if (track.id === playingId) return convertedNote(audio.how, track);
   const capability = audio.plays.find((sound) => sound.codec === track.codec);
   if (!capability) return lossNote(undefined, hasAtmos(track));
@@ -167,4 +167,17 @@ export function audioChoice(tracks: readonly Track[], audio: SessionAudio, choos
     if (id !== playingId) choose(id);
   };
   return { rows, playingId, refusedId: audio.refusedId, choose: pick };
+}
+
+// A chosen sound that couldn't play, and the one playing instead where that is known, named as their rows are.
+export interface RefusedSound {
+  readonly id: string;
+  readonly picked: string;
+  readonly previous?: string;
+}
+
+export function refusedSoundOf(audio: AudioChoice | undefined): RefusedSound | undefined {
+  const refused = audio?.rows.find((row) => row.id === audio.refusedId);
+  if (!refused) return undefined;
+  return { id: refused.id, picked: refused.label, previous: audio?.rows.find((row) => row.id === audio.playingId)?.label };
 }

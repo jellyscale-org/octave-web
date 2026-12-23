@@ -153,10 +153,10 @@ test("a refused pick keeps the track playing, and its row says the pick isn't av
   await row(page, "French 5.1, Opus").click();
   expect((await refused).ok()).toBe(false);
 
-  await expect(row(page, "French 5.1, Opus")).toHaveAccessibleDescription(words["tracks.unavailable"]());
+  await expect(row(page, "French 5.1, Opus")).toHaveAccessibleDescription(words["tracks.soundNotPlayed"]());
   await expect(row(page, "English 5.1, AAC, original")).toHaveAttribute("aria-checked", "true");
   await expect(row(page, "French 5.1, Opus")).toHaveAttribute("aria-checked", "false");
-  await expect(page.locator("[aria-live=polite]").filter({ hasText: words["tracks.unavailable"]() })).toHaveCount(1);
+  await expect(page.locator("[aria-live=polite]").filter({ hasText: words["tracks.soundNotPlayed"]() })).toHaveCount(1);
   const before = await currentTime(page);
   await expect.poll(() => currentTime(page)).toBeGreaterThan(before + 0.5);
   expect(ends).toHaveLength(0);
@@ -178,7 +178,7 @@ for (const [refusal, name] of [["audio-too-slow", "too slow to convert"], ["audi
     await row(page, "French 5.1, Opus").click();
     expect((await refused).ok()).toBe(false);
 
-    await expect(row(page, "French 5.1, Opus")).toHaveAccessibleDescription(words["tracks.unavailable"]());
+    await expect(row(page, "French 5.1, Opus")).toHaveAccessibleDescription(words["tracks.soundNotPlayed"]());
     await expect(row(page, "English 5.1, AAC, original")).toHaveAttribute("aria-checked", "true");
     await expect(page.getByRole("alert")).toHaveCount(0);
     const before = await currentTime(page);
@@ -204,7 +204,7 @@ test("a pick the server refuses when it plays again by itself gives way to the s
   expect(bodies[3]?.audioTrackId).toBeUndefined();
 
   await expect(row(page, "English 5.1, AAC, original")).toHaveAttribute("aria-checked", "true");
-  await expect(row(page, "French 5.1, Opus")).toHaveAccessibleDescription(words["tracks.unavailable"]());
+  await expect(row(page, "French 5.1, Opus")).toHaveAccessibleDescription(words["tracks.soundNotPlayed"]());
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 

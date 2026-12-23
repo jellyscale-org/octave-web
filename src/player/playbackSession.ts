@@ -131,6 +131,10 @@ export function createSession(
   let endedCurrent = false;
   // The latest report's answer forecast a stop: the player shows a notice while it holds, for this playback only.
   let endsSoon = false;
+  // How many times a forecast has come anew: only a report without one, or a stop, ends the last. A silent restart
+  // clears the notice but not this, so the forecast it meets again is not a new one.
+  let forecasts = 0;
+  let warned = false;
   // Ends this session started and has not yet seen land, and every playback it has already ended: an end is
   // asked once only. A replacement Play the account limit refuses waits for these and the shared pending
   // ends before asking again, so it is not shown refused for our own place still held.
@@ -184,6 +188,8 @@ export function createSession(
     },
     ended: () => endedCurrent,
     endsSoon: (soon) => {
+      if (soon && !warned) forecasts += 1;
+      warned = soon;
       if (soon === endsSoon) return;
       endsSoon = soon;
       showPlaying();
@@ -314,7 +320,7 @@ export function createSession(
     if (closed || endedCurrent) return;
     if (shown && playing) {
       const audio = { ...shown.audio, picks: takes.audio, refusedId: refusedPick };
-      set({ status: "playing", source: shown.source, audio, subtitles: subtitlesNow(), endsSoon, hinted, kept: kept.ids() });
+      set({ status: "playing", source: shown.source, audio, subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids() });
     }
   }
 
@@ -329,7 +335,7 @@ export function createSession(
     const plays = device.audio ?? [];
     const audio = { versionId: playback.versionId, tracks: playback.audio, how: playback.how, plays, picks: takes.audio };
     shown = { source, audio, pickedId: playback.selectedSubtitleTrackId };
-    set({ status: "playing", source: shown.source, audio: { ...audio, refusedId: refusedPick }, subtitles: subtitlesNow(), endsSoon, hinted, kept: kept.ids() });
+    set({ status: "playing", source: shown.source, audio: { ...audio, refusedId: refusedPick }, subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids() });
   }
 
   function begin(fromMs: number | undefined, paused: boolean) {
@@ -651,7 +657,10 @@ export function createSession(
     const old = reports.current;
     reports.stop();
     if (old && !endedCurrent) void endPlayback(old.id);
-    if (!playing) set({ status: "starting" });
+    if (!playing) {
+      warned = false;
+      set({ status: "starting" });
+    }
     // The notice belonged to the playback that ended.
     endsSoon = false;
     // No track is known to play until the new answer says which.
