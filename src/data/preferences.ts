@@ -1,4 +1,5 @@
 import { isProfileKey, profileKey, profilesKeptAtMost } from "./profileKey.ts";
+import type { KeptChoice, TrackTraits } from "./trackTraits.ts";
 
 export const sortIds = ["titleAsc", "titleDesc", "newest", "oldest"] as const;
 export type SortId = (typeof sortIds)[number];
@@ -164,6 +165,92 @@ export function saveBrowseChoices(profile: string | null, choices: Readonly<Brow
 export function clearBrowseChoices(): void {
   try {
     localStorage.removeItem(choicesKey);
+  } catch {
+    // Storage that can't be reached holds nothing to clear.
+  }
+}
+
+// What the tracks a profile keeps for a title are: an id names a track in one file only, so the next episode needs its
+// language and kind. Kept here only until the server says them itself.
+const keptTracksKey = "octave.web.kept-tracks.1";
+export const keptTitlesAtMost = 200;
+
+export type TrackKind = "audio" | "subtitle";
+type Remembered = Partial<Record<TrackKind, Required<KeptChoice>>>;
+
+// An id as the server gives one, and a language tag: never free text.
+const idPattern = /^[^\s\p{Cc}]{1,256}$/u;
+const languagePattern = /^[A-Za-z0-9-]{1,35}$/;
+const purposes = ["default", "commentary", "audioDescription", "forced", "hearingImpaired"] as const;
+
+function isId(value: unknown): value is string {
+  return typeof value === "string" && idPattern.test(value);
+}
+
+// The traits and nothing else of what was stored or handed in; none where any of them is not what it should be.
+function traitsOr(value: unknown): TrackTraits | undefined {
+  if (!isRecord(value) || !purposes.every((purpose) => typeof value[purpose] === "boolean")) return undefined;
+  const language = value["language"];
+  if (language !== null && !(typeof language === "string" && languagePattern.test(language))) return undefined;
+  return { language, ...Object.fromEntries(purposes.map((purpose) => [purpose, value[purpose]])) } as TrackTraits;
+}
+
+function pickOr(value: unknown): Required<KeptChoice> | undefined {
+  if (!isRecord(value) || !isId(value["trackId"])) return undefined;
+  const like = traitsOr(value["like"]);
+  return like && { trackId: value["trackId"], like };
+}
+
+function rememberedOr(value: Record<string, unknown>): Remembered {
+  const audio = pickOr(value["audio"]);
+  const subtitle = pickOr(value["subtitle"]);
+  return { ...(audio && { audio }), ...(subtitle && { subtitle }) };
+}
+
+function isKeptTitle(entry: unknown): entry is [string, string, Record<string, unknown>] {
+  return Array.isArray(entry) && entry.length === 3 && typeof entry[0] === "string" && isProfileKey(entry[0]) && isId(entry[1]) && isRecord(entry[2]);
+}
+
+// Least recently kept first.
+function storedTracks(): [string, string, Remembered][] {
+  const stored = parseStored(keptTracksKey);
+  if (!Array.isArray(stored)) return [];
+  return stored.filter(isKeptTitle).slice(-keptTitlesAtMost).map(([profile, title, tracks]) => [profile, title, rememberedOr(tracks)]);
+}
+
+// What the profile's kept track of a title is, only while the track remembered is the one the server still keeps.
+export function loadKeptTraits(profile: string | null, titleId: string, kind: TrackKind, trackId: string): TrackTraits | undefined {
+  const own = storedTracks().find(([key, title]) => key === profileKey(profile) && title === titleId);
+  const pick = own?.[2][kind];
+  return pick?.trackId === trackId ? pick.like : undefined;
+}
+
+// Null forgets that kind. Refuses, without writing, anything that is not an id and a track's traits.
+export function saveKeptTraits(profile: string | null, titleId: string, kind: TrackKind, pick: Required<KeptChoice> | null): boolean {
+  const next = pick === null ? undefined : pickOr(pick);
+  if (!isId(titleId) || (pick !== null && !next)) return false;
+  const key = profileKey(profile);
+  const all = storedTracks();
+  const before = all.find(([owner, title]) => owner === key && title === titleId)?.[2];
+  const others = all.filter(([owner, title]) => owner !== key || title !== titleId);
+  const tracks: { -readonly [Kind in keyof Remembered]: Remembered[Kind] } = { ...before };
+  delete tracks[kind];
+  if (next) tracks[kind] = next;
+  return attemptWrite(keptTracksKey, [...others, [key, titleId, tracks]].slice(-keptTitlesAtMost));
+}
+
+let cleared = 0;
+
+// How many times that has happened here: a write begun before the latest must remember nothing.
+export function keptTracksClears(): number {
+  return cleared;
+}
+
+// Signing out or switching profile ends what this browser knows of the tracks anyone keeps.
+export function clearKeptTracks(): void {
+  cleared += 1;
+  try {
+    localStorage.removeItem(keptTracksKey);
   } catch {
     // Storage that can't be reached holds nothing to clear.
   }

@@ -11,7 +11,7 @@ import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 import { audioChoice, playingTrack } from "./audioChoices.ts";
 import { versionPlaying } from "./howItPlays.ts";
-import { unmetNotes } from "./languageHints.ts";
+import { tracksByVersion, unmetNotes } from "./languageHints.ts";
 import { CantPlay } from "./CantPlay.tsx";
 import { Loader } from "./Loader.tsx";
 import type { Picks } from "./picks.ts";
@@ -91,8 +91,10 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const subtitles = details.versions.flatMap((version) =>
     namedTracks(version, "subtitle").map((named) => ({ trackId: named.track.id, language: named.track.language ?? "", label: named.name })),
   );
-  const audioOf = readyVersions(details.versions).map((version) => ({ versionId: version.id, tracks: (version.tracks ?? []).filter((track) => track.kind === "audio") }));
-  const playback = usePlayback({ titleId: details.id, versionId, resumeAt, audioTrackId: picks.audioTrackId, subtitleTrackId: choosablePick(details.versions, picks.subtitleTrackId), subtitlesOff: picks.subtitlesOff, subtitles, audioOf }, video);
+  const ready = readyVersions(details.versions);
+  // A show keeps one choice for all its episodes.
+  const picksTitleId = details.kind === "episode" ? details.showId : details.id;
+  const playback = usePlayback({ titleId: details.id, versionId, resumeAt, audioTrackId: picks.audioTrackId, subtitleTrackId: choosablePick(details.versions, picks.subtitleTrackId), subtitlesOff: picks.subtitlesOff, subtitles, audioOf: tracksByVersion(ready, "audio"), subtitlesOf: tracksByVersion(ready, "subtitle"), picksTitleId }, video);
   const { state } = playback;
   const back = backFrom(details);
   const kind = details.kind;
@@ -156,6 +158,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
         playingSound={playingSound}
         version={version}
         subtitles={subtitleColumn}
+        kept={{ title, sound: soundId !== undefined && state.kept.audio === soundId, subtitleId: state.kept.subtitles }}
         unmet={unmet}
         pictureSubtitles={pictureSubtitles}
         subtitlesOff={picks.subtitlesOff}

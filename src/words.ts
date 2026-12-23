@@ -332,6 +332,7 @@ export const words = {
   "shortcut.inPlayer": () => `In the player`,
   "shortcut.singleKeyNoteLead": () => `Single-key shortcuts can be turned off in`,
   "tracks.off": () => `Off`,
+  "tracks.keptFor": ({ title }: { title: string | number }) => `Kept for ${title}`,
   "tracks.notLoadedKeep": ({ choice, current }: { choice: string | number; current: string | number }) => `${choice} didn’t load, so ${current} plays on. Try again or choose another.`,
   "tracks.notLoadedOff": ({ choice }: { choice: string | number }) => `${choice} didn’t load, so subtitles stay off. Try again or choose another.`,
   "tracks.unavailable": () => `Not available right now`,

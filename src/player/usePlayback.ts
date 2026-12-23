@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { CannotPlay } from "../contract/models.ts";
-import { loadKeptAudio } from "../signIn/trackPicks.ts";
+import { keepPick, loadKeptPicks } from "../data/keptPicks.ts";
 import { endPlayback, playLanguages, playTakesPicks, reportPlayback, startPlayback } from "../data/playbacks.ts";
 import { deviceStatement } from "./deviceStatement.ts";
 import { mediaSourcePlays } from "./engine.ts";
@@ -24,7 +24,8 @@ const server: PlaybackServer = {
   typePlays: mediaSourcePlays,
   picks: playTakesPicks,
   languages: playLanguages,
-  keptSound: loadKeptAudio,
+  keptPicks: loadKeptPicks,
+  keepPick,
   linkAnswers: async (link, kind) => {
     const scope = mediaScope(link);
     return scope ? linkAnswers(scope, kind === "stream" ? "GET" : "HEAD") : false;
@@ -51,8 +52,8 @@ export interface PlaybackHandle {
   state: SessionState;
   retry: () => void;
   chooseAudio: (trackId: string) => void;
-  chooseSubtitles: (trackId: string) => Promise<SubtitleOutcome>;
-  clearSubtitlePick: () => void;
+  chooseSubtitles: (trackId: string, thisPlayOnly?: boolean) => Promise<SubtitleOutcome>;
+  clearSubtitlePick: (thisPlayOnly?: boolean) => void;
   // Takes every media error, so the session decides what the viewer sees.
   takeError: (code: number | undefined, stop?: Stop) => boolean;
 }

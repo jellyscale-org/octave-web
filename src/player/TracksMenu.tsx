@@ -104,13 +104,14 @@ function notLoadedNote(tracks: Tracks): string | undefined {
   return words["tracks.notLoadedKeep"]({ choice: failed.choice, current });
 }
 
-export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, onSubtitles, onAudio, onClose }: {
+export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, keptLine, onSubtitles, onAudio, onClose }: {
   tracks: Tracks;
   // The server's tracks, where it takes a pick, in place of the stream's own.
   audio: AudioChoice | undefined;
   // The server refused the subtitle last picked, on the title page or in the menu: the menu's one status says so.
   refusedSubtitle?: boolean;
   unmet?: UnmetNotes;
+  keptLine?: string;
   onSubtitles: (id: string | undefined) => void;
   onAudio: (id: string) => void;
   onClose: () => void;
@@ -140,7 +141,7 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, onSubtitles,
   // Said after a choice, which has the focus: it stays in view.
   useLayoutEffect(() => clearOfNote(document.activeElement), [note]);
   return (
-    <Popover name="tracks" label={words["heading.subtitlesAndAudio"]()} onClose={onClose} initialFocus={initialFocus}>
+    <Popover name="tracks" label={words["heading.subtitlesAndAudio"]()} onClose={onClose} initialFocus={initialFocus} description={keptLine}>
       <div
         className="player-tracks"
         role="menu"

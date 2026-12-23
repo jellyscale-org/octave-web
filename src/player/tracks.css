@@ -56,6 +56,15 @@
   display: none;
 }
 
+/* The choice kept for this film or show is in use: one quiet line, first in the menu. */
+.player-menu__kept {
+  margin: 0;
+  padding: var(--ref-space-12) var(--ref-space-12) var(--ref-space-6);
+  color: var(--sys-color-player-text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
 /* Subtitles 330 wide, then Audio as wide, so its notes wrap, where the film has a choice of sound; both give way in a
    window too narrow for them. */
 .player-tracks {
@@ -278,6 +287,11 @@
     block-size: var(--sys-size-icon);
   }
 
+  .player-menu__kept {
+    padding: var(--ref-space-8) 0 0;
+    font-size: 0.9375rem;
+  }
+
   .player-tracks {
     grid-auto-flow: row;
     grid-template-columns: minmax(0, 1fr);
@@ -354,7 +368,8 @@
   .player-choices__heading,
   .player-choices__unmet,
   .player-choice__note,
-  .player-tracks__note {
+  .player-tracks__note,
+  .player-menu__kept {
     color: var(--sys-color-player-text-primary);
   }
 }

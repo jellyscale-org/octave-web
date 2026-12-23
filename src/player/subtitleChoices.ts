@@ -20,7 +20,8 @@ export interface SubtitleChoice {
   readonly joinedId?: string;
   // Plays the choice in a new Play where it needs one: true when it does, so the player's own tracks are left alone.
   // turnOff is called when that Play doesn't play: the film plays on with subtitles off.
-  choose(id: string | undefined, turnOff: () => void): boolean;
+  // A choice for this play only neither keeps a subtitle for the film or show nor forgets the kept one.
+  choose(id: string | undefined, turnOff: () => void, thisPlayOnly?: boolean): boolean;
 }
 
 // What the player's subtitle id stands for: one of the stream's own, or the pick it shows from the server's link.
@@ -61,22 +62,22 @@ function rowOf(track: Track, label: string): PlayerTrack {
 export function subtitleChoice(
   version: Version | undefined,
   subtitles: SessionSubtitles,
-  play: (id: string) => Promise<SubtitleOutcome>,
-  clearPick: () => void,
+  play: (id: string, thisPlayOnly?: boolean) => Promise<SubtitleOutcome>,
+  clearPick: (thisPlayOnly?: boolean) => void,
   interfaceCode = interfaceLanguage(),
 ): SubtitleChoice | undefined {
   const rows = namedTracks(version, "subtitle", interfaceCode).map((named) => rowOf(named.track, named.name));
   if (!subtitles.picks || rows.length === 0) return undefined;
   const { pickedId, pendingId, joinedId } = subtitles;
-  const choose = (id: string | undefined, turnOff: () => void) => {
+  const choose = (id: string | undefined, turnOff: () => void, thisPlayOnly?: boolean) => {
     // Already on its way: no second Play.
     if (id !== undefined && id === pendingId) return true;
     if (id === undefined || !rows.some((row) => row.id === id)) {
-      clearPick();
+      clearPick(thisPlayOnly);
       keepSubtitles(id === undefined ? { subtitlesOff: true } : {});
       return false;
     }
-    void play(id).then((outcome) => {
+    void play(id, thisPlayOnly).then((outcome) => {
       if (outcome === "playing") keepSubtitles({ subtitleTrackId: id });
       if (outcome !== "off") return;
       keepSubtitles({ subtitlesOff: true });

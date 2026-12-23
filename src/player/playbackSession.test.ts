@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import type { CannotPlay, DeviceStatement, PlayRequest, Playback, PlaybackReport } from "../contract/models.ts";
 import type { CatalogResult } from "../data/catalog.ts";
+import type { KeptPicks } from "../data/keptPicks.ts";
 import type { Languages } from "../data/languagePreferences.ts";
 import type { ReportResult, PlayPicks } from "../data/playbacks.ts";
 import { answerWait } from "../signIn/client.ts";
@@ -66,8 +67,9 @@ interface FakeOptions {
   // Whether identity's answer, or the languages', by its count from 0, fails to come.
   failPicks?: (count: number) => boolean;
   failLanguages?: (count: number) => boolean;
-  // The audio track the profile keeps for the title.
+  // The audio track the profile keeps for the title, or all it keeps.
   keptSound?: string;
+  kept?: KeptPicks;
   // What an end waits for before its playback stops counting live, as a real end request lands late.
   holdEnd?: () => Promise<void> | undefined;
   // Whether an end, by its count from 0, never lands at all.
@@ -89,6 +91,9 @@ function fakeServer(options: FakeOptions = {}) {
   let inFlight = 0;
   const live = new Set<string>();
   const readAsked = { picks: 0, languages: 0, kept: 0 };
+  // The titles whose kept picks were read, and every choice kept since.
+  const keptOf: string[] = [];
+  const keeps: [string, string, string | null][] = [];
   const server: PlaybackServer = {
     start: async (request) => {
       started.push(request);
@@ -137,9 +142,14 @@ function fakeServer(options: FakeOptions = {}) {
       readAsked.languages += 1;
       return options.failLanguages?.(readAsked.languages - 1) ? undefined : options.languages;
     },
-    keptSound: async () => {
+    keptPicks: async (titleId) => {
       readAsked.kept += 1;
-      return options.keptSound;
+      keptOf.push(titleId);
+      return options.kept ?? (options.keptSound === undefined ? {} : { audio: { trackId: options.keptSound } });
+    },
+    keepPick: async (titleId, kind, track) => {
+      keeps.push([titleId, kind, track?.id ?? null]);
+      return true;
     },
     linkAnswers: async (_link, kind) => {
       asked.push(kind);
@@ -149,7 +159,7 @@ function fakeServer(options: FakeOptions = {}) {
   };
   // The server stops counting a playback live for its silence, as it does after the silence window.
   const silence = (id: string) => live.delete(id);
-  return { server, started, reports, ended, calls, most, asked, silence, readAsked };
+  return { server, started, reports, ended, calls, most, asked, silence, readAsked, keptOf, keeps };
 }
 
 const playAgain: ReportResult = { kind: "refused", reason: "playback-ended", action: "play-again" };
@@ -1605,14 +1615,13 @@ test("a kept sound the film doesn't list, or a server that keeps none, leaves th
   second.close();
 }));
 
-test("a sound the viewer picked comes before the kept one, which isn't even asked", withTimers(async () => {
-  const { server, started, readAsked } = fakeServer({ languages: frenchSaved, picks: keptPicks, keptSound: "fr" });
+test("a sound the viewer picked comes before the kept one", withTimers(async () => {
+  const { server, started } = fakeServer({ languages: frenchSaved, picks: keptPicks, keptSound: "fr" });
   const session = createSession({ titleId: "film", audioOf: [englishThenFrench], audioTrackId: "en" }, server, () => undefined, [], origin);
   session.attach(new FakeVideo());
   session.open();
   await settle();
   assert.equal(started[0]?.audioTrackId, "en");
-  assert.equal(readAsked.kept, 0);
   session.close();
 }));
 
@@ -3574,4 +3583,95 @@ test("at the account limit a subtitle joining an audio pick never stops the film
     assert.equal(playingAudio(states)?.refusedId, one.refusedAudio, one.name);
     session.close();
   }
+}));
+
+// An episode's own tracks, under ids the show's kept picks don't name.
+const episodeSounds = sounds([["e2-en", "eng"], ["e2-fr", "fra"]]);
+const episodeTexts = {
+  versionId: "version",
+  tracks: sounds([["e2-sub", "eng"]]).tracks.map((sound) => ({ ...sound, kind: "subtitle", default: false, channels: null, codec: "subrip", text: true })),
+};
+const likeTrack = (language: string) => ({ language, default: false, commentary: false, audioDescription: false, forced: false, hearingImpaired: false });
+const showKept = { audio: { trackId: "e1-fr", like: likeTrack("fra") }, subtitles: { trackId: "e1-sub", like: likeTrack("eng") } };
+const episode = { titleId: "episode", picksTitleId: "show", audioOf: [episodeSounds], subtitlesOf: [episodeTexts] };
+
+async function episodeOpen(options: FakeOptions = {}, target: Partial<Parameters<typeof createSession>[0]> = {}) {
+  const fake = fakeServer({ picks: keptPicks, kept: showKept, ...options });
+  const states: SessionState[] = [];
+  const session = createSession({ ...episode, ...target }, fake.server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  const kept = () => {
+    const state = states.at(-1);
+    return state?.status === "playing" ? state.kept : undefined;
+  };
+  return { ...fake, session, states, kept };
+}
+
+const asks = (started: readonly PlayRequest[]) => started.map((request) => [request.audioTrackId, request.subtitleTrackId]);
+
+test("an episode plays with what the profile keeps for its show, found by language and kind", withTimers(async () => {
+  const { session, started, keptOf, keeps, kept } = await episodeOpen();
+  assert.deepEqual(asks(started), [["e2-fr", "e2-sub"]]);
+  assert.deepEqual(keptOf, ["show"]);
+  assert.deepEqual(kept(), { audio: "e2-fr", subtitles: "e2-sub" });
+  assert.deepEqual(keeps, []);
+  session.close();
+}));
+
+test("the viewer's own Off leaves a kept subtitle out", withTimers(async () => {
+  const { session, started } = await episodeOpen({}, { subtitlesOff: true });
+  assert.deepEqual(asks(started), [["e2-fr", undefined]]);
+  session.close();
+}));
+
+test("a kept subtitle the server won't send is left out without a word, and asked again by Try again", withTimers(async () => {
+  const unavailable = { kind: "refused", reason: "track-unavailable", action: "retry" } as const;
+  const { session, started, states } = await episodeOpen({ startRefusal: (count) => (count === 0 ? unavailable : undefined) });
+  assert.deepEqual(asks(started), [["e2-fr", "e2-sub"], ["e2-fr", undefined]]);
+  assert.equal(refusedSubtitles(states), undefined);
+  assert.equal(playingAudio(states)?.refusedId, undefined);
+
+  session.retry(false);
+  await settle();
+  assert.deepEqual(asks(started).at(-1), ["e2-fr", "e2-sub"]);
+  session.close();
+}));
+
+test("a later pick of sound carries the kept subtitle", withTimers(async () => {
+  const { session, started } = await episodeOpen();
+  session.chooseAudio("e2-en");
+  await settle();
+  assert.deepEqual(asks(started).at(-1), ["e2-en", "e2-sub"]);
+  session.close();
+}));
+
+test("a pick is kept for the show once it plays, and Off keeps no subtitle", withTimers(async () => {
+  const { session, keeps, kept } = await episodeOpen({ kept: {} });
+  session.chooseAudio("e2-en");
+  await settle();
+  assert.equal(await session.chooseSubtitles("e2-sub"), "playing");
+  await settle();
+  assert.deepEqual(keeps, [["show", "audio", "e2-en"], ["show", "subtitle", "e2-sub"]]);
+  assert.deepEqual(kept(), { audio: "e2-en", subtitles: "e2-sub" });
+
+  session.clearSubtitlePick();
+  await settle();
+  assert.deepEqual(keeps.at(-1), ["show", "subtitle", null]);
+  assert.deepEqual(kept(), { audio: "e2-en", subtitles: undefined });
+  session.close();
+}));
+
+test("a choice for this play only, and a pick that doesn't play, leave what is kept as it was", withTimers(async () => {
+  let refusing = false;
+  const { session, keeps } = await episodeOpen({ kept: {}, refusePick: () => refusing });
+  assert.equal(await session.chooseSubtitles("e2-sub", true), "playing");
+  session.clearSubtitlePick(true);
+  refusing = true;
+  session.chooseAudio("e2-en");
+  await settle();
+  assert.equal(await session.chooseSubtitles("e2-sub"), "off");
+  assert.deepEqual(keeps, []);
+  session.close();
 }));

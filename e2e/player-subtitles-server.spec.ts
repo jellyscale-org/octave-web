@@ -171,7 +171,7 @@ test("on a converted stream the viewer turns subtitles on and changes them from 
   expect(ends).toHaveLength(2);
 });
 
-test("a reload keeps the subtitle chosen in the player, and Off too; a fresh play of this title or another starts with none", async ({ page }) => {
+test("a reload keeps the subtitle chosen in the player, and Off too; a fresh play of this title starts with the kept one, another title with none", async ({ page }) => {
   await cookie(page, "fake-film", "converted");
   const bodies = playBodies(page);
   await seedSignIn(page, page.request);
@@ -196,13 +196,13 @@ test("a reload keeps the subtitle chosen in the player, and Off too; a fresh pla
   await openTracks(page);
   await expect(row(page, off())).toHaveAttribute("aria-checked", "true");
 
-  // Chosen once more, then the viewer leaves for the title page and plays it from there: no pick goes with it.
+  // Chosen once more, then the viewer leaves for the title page and plays it from there: the film keeps it.
   expect((await choose(page, english)).subtitleTrackId).toBe("rooms-en-sub");
   await expect(row(page, english)).toHaveAttribute("aria-checked", "true");
   await page.goto(titleRooms);
   const fresh = page.waitForRequest(isPlay);
   await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
-  expect(((await fresh).postDataJSON() as PlayBody).subtitleTrackId).toBeUndefined();
+  expect(((await fresh).postDataJSON() as PlayBody).subtitleTrackId).toBe("rooms-en-sub");
 
   // Nor to another title.
   const other = page.waitForRequest((request) => isPlay(request) && (request.postDataJSON() as PlayBody).titleId === "film-229");

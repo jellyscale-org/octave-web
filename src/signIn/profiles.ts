@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { decodeProfile, decodeProfileList } from "../contract/answers.ts";
 import type { Profile, ProfileList } from "../contract/models.ts";
 import { clearKeptColors } from "../data/keptColors.ts";
+import { clearKeptTracks } from "../data/preferences.ts";
 import { callServer, type Answer } from "./client.ts";
 
 // The profiles of the account this browser is signed in to, as the server lists them, oldest first. The server keeps
@@ -84,9 +85,10 @@ export function forgetProfiles(): void {
 }
 
 // Home, drawn afresh as the profile now acted as: nothing the page holds in memory of the one before survives, nor
-// the poster colors that show what it browsed.
+// the poster colors that show what it browsed and the tracks it keeps.
 function openHomeAfresh() {
   clearKeptColors();
+  clearKeptTracks();
   window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#/`);
   window.location.reload();
 }

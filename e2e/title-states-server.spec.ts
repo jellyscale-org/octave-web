@@ -240,7 +240,8 @@ test("a slow title answer leaves focus on the header control the viewer moved to
 });
 
 const playEpisode = "/api/v1/titles/9a1c2e4f-6b7d-4c88-9d3e-2f4a6b8c0d12";
-const isEpisode = (address: URL) => address.pathname.startsWith("/api/v1/titles/") && !address.pathname.endsWith(harbour);
+// Neither the show's own details nor what the profile keeps for it is an episode.
+const isEpisode = (address: URL) => address.pathname.startsWith("/api/v1/titles/") && !address.pathname.endsWith(harbour) && !address.pathname.endsWith("/track-picks");
 
 test("a refusal for the episode that feeds Audio and Subtitles says so in their place, with the refusal's next step", async ({ page }) => {
   await page.route((address) => address.pathname === playEpisode, (route: Route) =>
