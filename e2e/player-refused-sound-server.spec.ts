@@ -30,7 +30,7 @@ async function cookies(page: Page, values: Record<string, string>) {
   await page.context().addCookies(Object.entries(values).map(([name, value]) => ({ name, value, url: fakeServerAddress })));
 }
 
-async function signedInKeeping(page: Page, language: string | null) {
+async function signedInKeeping(page: Page, language: string | null): Promise<string> {
   await cookies(page, { "fake-pick": "audio-too-slow", "fake-report-every": "1000", "fake-silence": "60000" });
   const seed = await seedSignIn(page, page.request);
   const saved = await page.request.put(`${fakeServerAddress}api/v1/preferences/languages`, {
@@ -38,6 +38,7 @@ async function signedInKeeping(page: Page, language: string | null) {
     data: { audioMode: language === null ? "original" : "preferred", preferredAudioLanguage: language, subtitleMode: "off", preferredSubtitleLanguage: null },
   });
   expect(saved.ok()).toBe(true);
+  return seed.key;
 }
 
 async function playing(page: Page) {
@@ -73,6 +74,23 @@ test("a film that can't start in the profile's saved language says so at the top
   await expect(refusal(page)).toHaveCount(0);
   await tracksButton(page).click();
   await expect(french(page)).toHaveAccessibleDescription(rowNote);
+});
+
+test("the sound kept for this film that can't play is told by the notice, isn't said to be in use, and stays kept", async ({ page }) => {
+  const headers = { "jellyscale-page-key": await signedInKeeping(page, null) };
+  const picks = `${fakeServerAddress}api/v1/titles/film-rooms/track-picks`;
+  const kept = { audioTrackId: "rooms-fr", subtitleTrackId: null };
+  expect((await page.request.put(picks, { headers, data: kept })).ok()).toBe(true);
+  await page.goto(watchRooms);
+  await expect(refusal(page)).toBeVisible({ timeout: 20_000 });
+  await expect(refusal(page).locator("p")).toHaveText([failedLine, playingLine]);
+
+  await showTheBand(page);
+  await tracksButton(page).click();
+  await expect(french(page)).toHaveAccessibleDescription(rowNote);
+  await expect(page.getByText(/^Kept for /)).toHaveCount(0);
+  await expect(refusal(page)).toHaveCount(0);
+  expect(await (await page.request.get(picks, { headers })).json()).toEqual(kept);
 });
 
 test("at 320 wide the notice about the sound stays inside the window", async ({ page }) => {
