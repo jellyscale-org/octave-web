@@ -46,7 +46,10 @@ function offered(versions: readonly Version[], kind: TrackKind, shown: readonly 
   const own = namedTracks(versions.find((version) => version.tracks?.some((track) => track.id === asked)), kind);
   const at = own.findIndex((entry) => entry.track.id === asked);
   const added = own[at];
-  return added ? withTrack(shown, added, at) : shown;
+  if (!added) return shown;
+  // Each file names its own tracks, so a row here may already read the same: it then stands for the one Play asks for.
+  if (shown.some((entry) => entry.name === added.name)) return shown.map((entry) => (entry.name === added.name ? added : entry));
+  return withTrack(shown, added, at);
 }
 
 // What a title page shows and keeps of a film's or a show's tracks. No titleId, as for a sample, reads and keeps
