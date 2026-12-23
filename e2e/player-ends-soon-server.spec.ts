@@ -164,6 +164,10 @@ test("Close ends the notice at once, though the pointer has shown the bar, and i
   const box = await close(page).boundingBox();
   expect(box?.width).toBeGreaterThanOrEqual(44);
   expect(box?.height).toBeGreaterThanOrEqual(44);
+  // It sits on the notice it closes, however wide the window is.
+  const panel = await page.locator(".player-notice__panel").boundingBox();
+  expect(box?.x ?? 0).toBeGreaterThanOrEqual(panel?.x ?? Infinity);
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual((panel?.x ?? 0) + (panel?.width ?? 0));
   await close(page).click();
   await expect(page.locator(".player")).toHaveAttribute("data-band", "shown");
   await expect(notice(page)).toHaveCount(0);

@@ -29,14 +29,15 @@
   animation: player-appear var(--sys-motion-duration-enter) var(--sys-motion-easing-enter);
 }
 
-/* The words keep clear of Close. */
+/* These limits stay free of percentages: with one, the box around the panel ignores the limit, and Close leaves the
+   panel for the box's far corner. The words keep clear of Close. */
 .player-notice__panel--ends-soon {
-  max-inline-size: min(424px, 100%);
+  max-inline-size: 424px;
   padding-inline-end: calc(44px + var(--sys-space-xs));
 }
 
 .player-notice__panel--refused-sound {
-  max-inline-size: min(784px, 100%);
+  max-inline-size: 784px;
 }
 
 /* The same size on every screen, whatever the controls take. */
