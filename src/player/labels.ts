@@ -3,16 +3,24 @@ import { words } from "../words.ts";
 const names = new Intl.DisplayNames("en", { type: "language", fallback: "none" });
 const collator = new Intl.Collator("en", { sensitivity: "accent" });
 
-function named(code: string | undefined | null): string {
-  if (!code || code.toLowerCase() === "und") return words["tracks.undetermined"]();
+function nameOf(code: string | undefined | null): string | undefined {
+  if (!code || code.toLowerCase() === "und") return undefined;
   try {
-    return names.of(code) ?? words["tracks.undetermined"]();
+    return names.of(code);
   } catch {
-    return words["tracks.undetermined"]();
+    return undefined;
   }
 }
 
-// The plain language in the app's language, without a region or a script the file gave.
+function named(code: string | undefined | null): string {
+  return nameOf(code) ?? words["tracks.undetermined"]();
+}
+
+// The plain language in the app's language, without a region or a script the file gave; none where it isn't known.
+export function knownLanguage(code: string | undefined | null): string | undefined {
+  return nameOf(code?.split("-")[0]);
+}
+
 export function languageName(code: string | undefined | null): string {
   return named(code?.split("-")[0]);
 }
