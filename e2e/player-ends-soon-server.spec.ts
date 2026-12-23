@@ -246,19 +246,19 @@ test("with a menu open a press on Close's place only closes the menu, and the no
   await expect(notice(page)).toBeVisible();
 });
 
-test("on a phone the menu's sheet keeps the keyboard from Close, and closing the sheet gives Close back", async ({ page }) => {
+test("on a phone the menu's sheet takes the notice away, and closing the sheet gives it back with its Close", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await warned(page);
   await showTheBand(page);
   await page.getByRole("button", { name: "Subtitles and audio", exact: true }).click();
   const sheet = page.locator("[aria-modal=true]");
   await expect(sheet).toBeVisible();
-  for (let press = 0; press < 4; press += 1) {
-    await page.keyboard.press("Tab");
-    await expect(close(page)).not.toBeFocused();
-  }
+  await expect(notice(page)).toHaveCount(0);
+  await expect(close(page)).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
+  await expect(notice(page)).toBeVisible();
+  await expect(notice(page)).toHaveAttribute("aria-live", "off");
   await close(page).click();
   await expect(notice(page)).toHaveCount(0);
 });
