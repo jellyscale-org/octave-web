@@ -36,6 +36,8 @@ interface Seed {
 // A browser that signed in earlier: the server's session cookie, and the page key with its times.
 export async function seedSignIn(page: Page, request: APIRequestContext, options: { cookie?: boolean; signedInDaysAgo?: number; usedDaysAgo?: number } = {}): Promise<Seed> {
   const seed: Seed = await (await request.post(`${fakeServerAddress}fake/session`)).json();
+  // An app still open leaves first: asking with its old key beside the new cookie would end the sign-in.
+  await page.goto(`${fakeServerAddress}fake/blank`);
   if (options.cookie !== false) {
     await page.context().addCookies([{ name: "jellyscale", value: seed.session, url: fakeServerAddress, httpOnly: true, sameSite: "Strict" }]);
   }
@@ -45,7 +47,6 @@ export async function seedSignIn(page: Page, request: APIRequestContext, options
     signedInAt: now - (options.signedInDaysAgo ?? 0) * day,
     lastAcceptedAt: now - (options.usedDaysAgo ?? 0) * day,
   };
-  await page.goto(`${fakeServerAddress}fake/blank`);
   await page.evaluate(([signInName, signIn]) => localStorage.setItem(signInName, signIn), [signInKey, JSON.stringify(stored)] as const);
   return seed;
 }
