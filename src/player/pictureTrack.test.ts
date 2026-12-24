@@ -176,3 +176,16 @@ test("after closing, an answer on its way changes nothing and nothing more is as
   assert.deepEqual(track.shows(1_000), []);
   assert.deepEqual([asked, failures], [["manifest.json", "windows/0.pack"], []]);
 });
+
+test("a picture whose own header is not the listed size is left out before anything decodes it", async (context) => {
+  const pack = Buffer.from(file("bitmap/hd/windows/0.pack"));
+  // The first object of the two-picture cue: claim a huge width in the PNG's header.
+  pack.writeUInt32BE(100_000, 1981 + 16);
+  const { track } = await play(context, "hd", (name, response) => {
+    if (name !== "windows/0.pack") return false;
+    response.end(pack);
+    return true;
+  });
+  await watch(track, 16_000, () => track.shows(16_000).length > 0);
+  assert.deepEqual(offsets(track, 16_000), [2538]);
+});

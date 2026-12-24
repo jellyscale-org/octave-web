@@ -1,4 +1,4 @@
-import type { BitmapCanvas, BitmapCueManifest } from "../contract/models.ts";
+import type { BitmapCanvas, BitmapCueManifest, BitmapObject } from "../contract/models.ts";
 import { cuesAt, wantedWindows } from "./bitmapManifest.ts";
 import type { MediaScope } from "./linkGuard.ts";
 import { fetchManifest, fetchPack, PicturesFailed } from "./pictureFetch.ts";
@@ -17,6 +17,14 @@ export interface Picture {
   readonly width: number;
   readonly height: number;
   readonly png: Uint8Array<ArrayBuffer>;
+}
+
+// Whether the bytes open as a PNG of the listed size: a header claiming another would be decoded at that size.
+function isPictureOfItsSize(png: Uint8Array, object: BitmapObject): boolean {
+  if (png.length < 24) return false;
+  const header = new DataView(png.buffer, png.byteOffset, 24);
+  if (header.getUint32(0) !== 0x89504e47 || header.getUint32(12) !== 0x49484452) return false;
+  return header.getUint32(16) === object.width && header.getUint32(20) === object.height;
 }
 
 export interface PictureTrack {
@@ -132,8 +140,9 @@ export function openPictureTrack(scope: MediaScope, link: string, failed: (why: 
       const pack = packs.get(cue.window);
       if (!pack) return [];
       return cue.objects
-        .filter((object) => object.off + object.len <= pack.length)
-        .map(({ x, y, width, height, off, len }) => ({ x, y, width, height, png: pack.subarray(off, off + len) }));
+        .map((object) => ({ object, png: pack.subarray(object.off, object.off + object.len) }))
+        .filter(({ object, png }) => png.length === object.len && isPictureOfItsSize(png, object))
+        .map(({ object: { x, y, width, height }, png }) => ({ x, y, width, height, png }));
     });
   }
 
