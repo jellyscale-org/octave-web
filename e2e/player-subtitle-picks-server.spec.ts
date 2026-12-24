@@ -292,18 +292,19 @@ test("a second C while a subtitle's Play is on its way turns subtitles off, and 
   await expect.poll(() => shownCue(page)).toBe("");
 });
 
-test("at 320 wide a subtitle with a long unbroken name wraps inside the sheet", async ({ page }) => {
-  const longName = "AVeryLongSubtitleNameWithoutAnySpacesOrBreaksAndMoreWordsToFillTheWholeRowAndMore";
+test("at 320 wide a sound with a long unbroken name wraps inside the sheet", async ({ page }) => {
+  const longName = "AVeryLongSoundNameWithoutAnySpacesOrBreaksAndMoreWordsToFillTheWholeRowAndMore";
   await page.setViewportSize({ width: 320, height: 700 });
   await page.route("**/api/v1/titles/film-rooms", async (route) => {
     const response = await route.fetch();
-    const body = (await response.json()) as { versions: { tracks: { id: string; title: string | null; hearingImpaired: boolean }[] | null }[] };
+    const body = (await response.json()) as { versions: { tracks: { id: string; title: string | null; commentary: boolean; channels: number | null }[] | null }[] };
     const tracks = body.versions.flatMap((version) => version.tracks ?? []);
-    const track = tracks.find((candidate) => candidate.id === "rooms-en-sub");
-    const alike = tracks.find((candidate) => candidate.id === "rooms-sdh");
-    if (!track || !alike) throw new Error("12 Rooms has no English subtitles");
-    // A name of its own shows only beside another track of the same language and purpose.
-    alike.hearingImpaired = false;
+    const track = tracks.find((candidate) => candidate.id === "rooms-en");
+    const alike = tracks.find((candidate) => candidate.id === "rooms-commentary");
+    if (!track || !alike) throw new Error("12 Rooms has no English sounds");
+    // A sound's own name shows only beside another sound that would read the same.
+    alike.commentary = false;
+    alike.channels = track.channels;
     track.title = longName;
     await route.fulfill({ response, body: JSON.stringify(body) });
   });
@@ -311,7 +312,7 @@ test("at 320 wide a subtitle with a long unbroken name wraps inside the sheet", 
   await page.goto(watchRooms);
   await startPlaying(page);
   await openTracks(page);
-  const longRow = subtitleColumn(page).getByRole("menuitemradio", { name: new RegExp(longName) });
+  const longRow = page.getByRole("group", { name: words["heading.audio"]() }).getByRole("menuitemradio", { name: new RegExp(longName) });
   await longRow.focus();
   await expect(longRow).toBeFocused();
   await expect(longRow).toBeInViewport();
