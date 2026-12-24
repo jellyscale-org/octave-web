@@ -136,10 +136,14 @@ export async function startEngine(
     listener.failed();
     return idle;
   }
-  if (source.kind === "stream") {
+  const start = async (heard: EngineListener) => {
+    if (source.kind === "file") return startFile(video, source, scope, startAt, heard, signal);
     const { startStream } = await import("./streamEngine.ts");
     if (signal.aborted) return idle;
-    return startStream(video, scope, startAt, listener, source.streamStart ?? 0, source.subtitles);
-  }
-  return startFile(video, source, scope, startAt, listener, signal);
+    return startStream(video, scope, startAt, heard, source.streamStart ?? 0, source.subtitles);
+  };
+  if (!source.pictures) return start(listener);
+  const { withPictures } = await import("./pictureEngine.ts");
+  if (signal.aborted) return idle;
+  return withPictures(video, scope, source.pictures, listener, start);
 }

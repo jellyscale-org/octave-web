@@ -1,0 +1,121 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { words } from "../src/words.ts";
+import { filmOpened, showTheBand } from "./ready.ts";
+import { emptyBrowser, fakeServerAddress } from "./servers.ts";
+import { seedSignIn } from "./signIn.ts";
+
+// A release build signed in to the local fake of jellyscale, which delivers 12 Rooms' subtitle of pictures with a
+// published set of cues and picks it itself. The film is 30 s long; in the set "hd", cues made for a 1920×1038 canvas
+// show at 0–2 s, 3–8 s, 10–12 s, 15–18 s (one line at the top and one at the foot), 20–26 s (two cues overlapping
+// from 22 to 24) and nowhere else.
+test.use({ storageState: emptyBrowser });
+
+const watchRooms = `${fakeServerAddress}#/watch/film-rooms`;
+// Where each line of the set sits down the picture, as a part of the canvas height.
+const top = { from: 60 / 1038, to: 128 / 1038 };
+const middle = { from: 485 / 1038, to: 553 / 1038 };
+const foot = { from: 850 / 1038, to: 918 / 1038 };
+
+const video = (page: Page) => page.locator("video");
+const overlay = (page: Page) => page.locator("canvas.player__subtitle-pictures");
+
+async function cookie(page: Page, name: string, value: string) {
+  await page.context().addCookies([{ name, value, url: fakeServerAddress }]);
+}
+
+async function watchPaused(page: Page) {
+  await seedSignIn(page, page.request);
+  await page.goto(watchRooms);
+  await filmOpened(page);
+  if (await video(page).evaluate((element: HTMLVideoElement) => !element.paused)) {
+    await showTheBand(page);
+    await page.getByRole("button", { name: words["action.pause"](), exact: true }).click();
+  }
+}
+
+// A click on the timeline at a place in the film, as a viewer makes it.
+async function clickTimeline(page: Page, seconds: number) {
+  await showTheBand(page);
+  const box = await page.getByRole("slider", { name: words["player.timeline"]() }).boundingBox();
+  if (!box) throw new Error("The timeline has no box");
+  await page.mouse.click(box.x + (box.width * seconds) / 30, box.y + box.height / 2);
+}
+
+// Which of the set's three lines are drawn; "elsewhere" for a picture anywhere a line of the set is not.
+function drawnLines(page: Page): Promise<string[]> {
+  return overlay(page).evaluate((canvas: HTMLCanvasElement, places) => {
+    const context = canvas.getContext("2d");
+    if (!context || canvas.width === 0 || canvas.height === 0) return [];
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    const found = new Set<string>();
+    for (let row = 0; row < canvas.height; row += 1) {
+      const from = row * canvas.width * 4;
+      if (!data.subarray(from, from + canvas.width * 4).some((value, index) => index % 4 === 3 && value > 0)) continue;
+      const height = (row + 0.5) / canvas.height;
+      const place = Object.entries(places).find(([, span]) => height >= span.from - 0.002 && height <= span.to + 0.002);
+      found.add(place?.[0] ?? "elsewhere");
+    }
+    return [...found];
+  }, { top, middle, foot });
+}
+
+async function showsLines(page: Page, seconds: number, lines: string[]) {
+  await clickTimeline(page, seconds);
+  await expect.poll(() => drawnLines(page), { message: `at ${seconds} s` }).toEqual(lines);
+}
+
+for (const film of ["film", "converted", "late"]) {
+  test(`pictures show at the film's own time on the ${film} film, where they were made, through seeks back and forth`, async ({ page }) => {
+    await cookie(page, "fake-pictures", "hd");
+    await cookie(page, "fake-film", film);
+    await watchPaused(page);
+
+    await showsLines(page, 4, ["foot"]);
+    await showsLines(page, 9, []);
+    await showsLines(page, 16.5, ["top", "foot"]);
+    await showsLines(page, 23, ["top", "middle", "foot"]);
+    await showsLines(page, 11, ["foot"]);
+    await showsLines(page, 28, []);
+    await showsLines(page, 16.5, ["top", "foot"]);
+  });
+}
+
+test("the pictures keep to the picture's box on a window of another shape", async ({ page }) => {
+  await cookie(page, "fake-pictures", "hd");
+  await watchPaused(page);
+  await showsLines(page, 4, ["foot"]);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await overlay(page).boundingBox()).toEqual(await video(page).boundingBox());
+  await expect.poll(() => drawnLines(page)).toEqual(["foot"]);
+});
+
+test("a picture that can't be read is left out and the ones beside it still show", async ({ page }) => {
+  await cookie(page, "fake-pictures", "hd");
+  const pack = readFileSync(new URL("../spec/contract/fixtures/subtitles/bitmap/hd/windows/0.pack", import.meta.url));
+  // The first line of the cue with two: its header is left whole and everything after it is wiped.
+  pack.fill(0, 1981 + 24, 2538);
+  await page.route("**/bitmap/windows/0.pack", (route) => route.fulfill({ body: pack, contentType: "application/octet-stream" }));
+  await watchPaused(page);
+
+  await showsLines(page, 16.5, ["foot"]);
+  await showsLines(page, 4, ["foot"]);
+});
+
+test("while the film plays in the small window no picture is left on the page, and it returns with the film", async ({ page, browserName }) => {
+  test.skip(browserName === "firefox", "Firefox gives a page no picture-in-picture of its own");
+  await cookie(page, "fake-pictures", "hd");
+  await watchPaused(page);
+  await showsLines(page, 4, ["foot"]);
+
+  const button = page.getByRole("button", { name: words["action.pictureInPicture"]() });
+  await showTheBand(page);
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => drawnLines(page)).toEqual([]);
+
+  await showTheBand(page);
+  await button.click();
+  await expect.poll(() => drawnLines(page)).toEqual(["foot"]);
+});
