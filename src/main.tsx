@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app.tsx";
 import { revealKeyboardFocus } from "./components/revealFocus.ts";
+import { isClaimed } from "./components/reload.ts";
 import "./tokens.css";
 import "./fonts.css";
 import "./app.css";
@@ -54,10 +55,14 @@ window.addEventListener("pageshow", () => (leaving = false));
 
 // A page left open across a new release asks for code by names the release no longer has, and asks for them again each
 // time: only the page loaded again learns the new names. Without a connection, loading it again would lose the app
-// itself, so the failure shows with its Try again.
-window.addEventListener("vite:preloadError", () => {
-  if (leaving || !navigator.onLine || justReloaded()) return;
-  window.location.reload();
+// itself, so the failure shows with its Try again. Code fetched ahead of need claims its failure just after this event,
+// and loads nothing again.
+window.addEventListener("vite:preloadError", (event) => {
+  const reloaded = justReloaded();
+  setTimeout(() => {
+    if (isClaimed(event.payload) || leaving || !navigator.onLine || reloaded) return;
+    window.location.reload();
+  });
 });
 
 const container = document.getElementById("root");

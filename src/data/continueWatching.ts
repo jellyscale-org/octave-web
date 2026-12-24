@@ -6,7 +6,7 @@ import { decoded } from "./catalog.ts";
 import { placeOf, type DisplayTitle, type ResumeEpisode } from "./display.ts";
 import { answersEra, keptAnswers, leavesKept } from "./keptAnswers.ts";
 import { displayed, problemOf, type ListProblem } from "./serverLists.ts";
-import { episodeNumbers, episodeTitle, resumeAction, spansNumbers } from "./titleDetails.ts";
+import { episodeNumbers, episodeTitle, resumeAction, spansNumbers } from "./episodeWords.ts";
 import { words } from "../words.ts";
 
 // Continue watching from the server: films, each show at its next or part-way episode, and part-way specials,

@@ -1,5 +1,6 @@
 import type { Episode, Season } from "../contract/models.ts";
-import { episodeTitle, orderedEpisodes, orderedSeasons } from "../data/titleDetails.ts";
+import { episodeTitle } from "../data/episodeWords.ts";
+import { orderedEpisodes, orderedSeasons } from "../data/titleDetails.ts";
 import { untrusted } from "../data/untrusted.ts";
 import { words } from "../words.ts";
 

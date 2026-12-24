@@ -2,17 +2,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Episode, FilmDetails, Season, Track, Version } from "../contract/models.ts";
+import { episodeAction, episodeTitle, resumeAction } from "./episodeWords.ts";
 import {
-  episodeAction,
   episodeNotReady,
-  episodeTitle,
   lengthMinutes,
   namedTracks,
   notReadyVersions,
   orderedEpisodes,
   orderedSeasons,
   readyVersions,
-  resumeAction,
   seasonAt,
   seasonLabel,
   trackNames,
