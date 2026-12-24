@@ -36,6 +36,8 @@ async function openHowItPlays(page: Page, how?: string, version?: string) {
 }
 
 async function expectNoSeriousFinding(page: Page) {
+  // A tooltip or a panel scanned while it fades reads as faint text, so the scan waits for every fade to end.
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation instanceof CSSTransition).length)).toBe(0);
   const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 }
