@@ -40,13 +40,13 @@ test("the player's subtitle rows put English first by language code, never by fi
   assert.deepEqual(fallback?.rows.map((track) => track.id), ["albanian", "arabic", "english", "french"]);
 });
 
-test("a subtitle of pictures can't be shown here, and one from a file beside the film isn't available yet; neither can be chosen", () => {
+test("a subtitle of pictures can be chosen; one from a file beside the film isn't available yet and can't be", () => {
   const sidecar: Version = { ...version, tracks: (version.tracks ?? []).map((track) => (track.id === "beside" ? { ...track, beside: true } : track)) };
   const choice = subtitleChoice(sidecar, { picks: true }, async () => "playing", () => undefined);
   assert.deepEqual(choice?.rows.map(({ id, note, disabled }) => ({ id, note, disabled })), [
     { id: "english", note: undefined, disabled: undefined },
     { id: "beside", note: "Not available yet", disabled: true },
-    { id: "pictures", note: "Not supported", disabled: true },
+    { id: "pictures", note: undefined, disabled: undefined },
   ]);
 });
 

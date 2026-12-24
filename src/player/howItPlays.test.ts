@@ -309,10 +309,3 @@ test("another version says why where the server says it wasn't ready, and that a
   const shown = view(how({ why: ["container-not-played"] }), atmos, "Playing another version of this film.");
   assert.deepEqual(shown.notes, ["This device can’t open this kind of file, so it’s repackaged as it plays.", "Playing another version of this film."]);
 });
-
-test("each subtitle of pictures this browser can't show says why under Subtitles, with the usual value kept, even with the answer missing", () => {
-  const lines = ["English subtitles are pictures, which browsers can’t show.", "French subtitles are pictures, which browsers can’t show."];
-  const shown = howItPlays({ how: undefined, sound: undefined, subtitles: "Off", pictureSubtitles: lines });
-  assert.deepEqual(shown.rows, [{ part: "Subtitles", film: "Off", here: "Off", differs: false, facts: lines }]);
-  assert.equal(rowOf(howItPlays({ how: asItIs, sound: atmos, subtitles: "English", pictureSubtitles: lines }).rows, "Subtitles")?.facts, lines);
-});

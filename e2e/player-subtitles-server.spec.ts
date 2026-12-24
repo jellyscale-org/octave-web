@@ -6,7 +6,7 @@ import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 
 // A release build signed in to the local fake of jellyscale. 12 Rooms' 4K version has four subtitles: English, English
-// for deaf and hard of hearing, a forced French one, and a Japanese one of pictures, which the server sends no browser.
+// for deaf and hard of hearing, a forced French one, and a Japanese one of pictures.
 // The fake sends a picked subtitle as WebVTT at its own link, beside a file or a converted stream, and its cues are on
 // the film's own clock.
 test.use({ storageState: emptyBrowser });
@@ -121,19 +121,13 @@ test("on a converted stream the viewer turns subtitles on and changes them from 
   await expect(row(page, english)).toHaveAttribute("aria-checked", "false");
   await expect(row(page, deaf)).toHaveAttribute("aria-checked", "false");
   await expect(row(page, forced)).toHaveAttribute("aria-checked", "false");
-  // The subtitle of pictures is listed, with why it can't be chosen, and choosing it asks for nothing.
-  await expect(row(page, pictures)).toHaveAttribute("aria-disabled", "true");
-  await expect(row(page, pictures)).toHaveAccessibleDescription(words["tracks.subtitlesNotSupported"]());
-  await expect(row(page, pictures).getByText(words["tracks.subtitlesNotSupported"]())).toBeVisible();
+  // The subtitle of pictures is a row like the others, described for a screen reader.
+  await expect(row(page, pictures)).not.toHaveAttribute("aria-disabled", "true");
+  await expect(row(page, pictures)).toHaveAccessibleDescription(words["tracks.subtitlesAsPictures"]());
   let plays = 0;
   page.on("request", (request) => {
     if (isPlay(request)) plays += 1;
   });
-  await row(page, pictures).focus();
-  await page.keyboard.press("Enter");
-  await expect(row(page, pictures)).toHaveAttribute("aria-checked", "false");
-  await expect(row(page, off())).toHaveAttribute("aria-checked", "true");
-  expect(plays).toBe(0);
   const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 

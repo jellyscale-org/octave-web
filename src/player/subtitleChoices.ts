@@ -1,5 +1,5 @@
 import type { Track, Version } from "../contract/models.ts";
-import { subtitleNote } from "../data/subtitleRule.ts";
+import { subtitleDescription, subtitleNote } from "../data/subtitleRule.ts";
 import { namedTracks } from "../data/titleDetails.ts";
 import { words } from "../words.ts";
 import type { PlayerTrack, Tracks } from "./engine.ts";
@@ -51,7 +51,7 @@ export function withTitleSubtitles(tracks: Tracks, choice: SubtitleChoice | unde
 
 // A track that can't be chosen is listed with its note.
 function rowOf(track: Track, label: string): PlayerTrack {
-  const row = { id: track.id, label, language: track.language ?? undefined };
+  const row = { id: track.id, label, language: track.language ?? undefined, description: subtitleDescription(track) };
   const note = subtitleNote(track);
   return note === undefined ? row : { ...row, note, disabled: true };
 }

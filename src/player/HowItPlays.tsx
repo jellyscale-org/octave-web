@@ -13,7 +13,6 @@ function Here({ row }: { row: HowRow }) {
     <>
       {row.here && <span className={row.differs ? "player-how__value player-how__value--differs" : "player-how__value"}>{row.here}</span>}
       {row.why && <span className="player-how__why">{row.why}</span>}
-      {row.facts?.map((fact) => <span key={fact} className="player-how__why">{fact}</span>)}
     </>
   );
 }
@@ -62,7 +61,7 @@ function Stacked({ rows }: { rows: readonly HowRow[] }) {
 // The film beside this device. Its facts are read only and take no focus; the panel itself holds the keyboard. Its one
 // row, where the server's answer gives the facts, opens Technical details in the facts' place; that view's own row, or
 // Escape, comes back to it.
-export function HowItPlays({ how, kind, sound, subtitles, showing, tracks, pictureSubtitles, version, onClose }: {
+export function HowItPlays({ how, kind, sound, subtitles, showing, tracks, version, onClose }: {
   how: How | undefined;
   kind: PlayerSource["kind"];
   sound: Track | undefined;
@@ -71,7 +70,6 @@ export function HowItPlays({ how, kind, sound, subtitles, showing, tracks, pictu
   showing: string | undefined;
   // The tracks of the version playing, as the title lists them.
   tracks: readonly Track[];
-  pictureSubtitles: readonly string[];
   version: string | undefined;
   onClose: () => void;
 }) {
@@ -102,7 +100,7 @@ export function HowItPlays({ how, kind, sound, subtitles, showing, tracks, pictu
       </Popover>
     );
   }
-  const view = howItPlays({ how, sound, subtitles, pictureSubtitles, version });
+  const view = howItPlays({ how, sound, subtitles, version });
   return (
     <Popover name="info" label={label} onClose={onClose}>
       <div className="player-how">

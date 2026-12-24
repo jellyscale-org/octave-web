@@ -136,6 +136,19 @@ test("a lone region reads plainly, a differing variant tells tracks apart, and a
   ]), ["Portuguese", "Portuguese (2)"]);
 });
 
+test("in one language and purpose a subtitle of text is listed before one of pictures, whose text copy stays under it", () => {
+  const drawn = { kind: "subtitle", channels: null, codec: "hdmv_pgs_subtitle", text: false, image: true } as const;
+  const listed = namedTracks({
+    ...version(1920), tracks: [
+      track({ ...drawn, id: "drawn" }),
+      track({ ...drawn, id: "signs", forced: true }),
+      track({ id: "written", kind: "subtitle", codec: "subrip", channels: null, text: true }),
+      track({ id: "copy", kind: "subtitle", codec: "subrip", channels: null, text: true, derived: true, derivedFrom: "drawn" }),
+    ],
+  }, "subtitle", "und");
+  assert.deepEqual(listed.map((named) => named.track.id), ["written", "drawn", "copy", "signs"]);
+});
+
 test("subtitles sort by the name shown, while audio keeps the server's order", () => {
   const versionWithTracks = {
     ...version(1920),

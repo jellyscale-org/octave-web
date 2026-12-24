@@ -135,9 +135,12 @@ function qualifiedNames(languages: readonly string[], variants: readonly Variant
 
 // Rows sort by the name the language codes and flags alone give: a title changes a label, never which row comes first.
 export function inSubtitleOrder<T extends { readonly track: Track }>(entries: readonly T[], interfaceCode: string | undefined): T[] {
-  const tracks = entries.map((entry) => entry.track);
   const flags = ({ track }: T): TrackMarks => ({ forced: track.forced, audioDescription: track.audioDescription, forDeaf: track.hearingImpaired });
-  const sorted = sortSubtitles(entries, flags, qualifiedNames(tracks.map((track) => languageName(track.language)), tracks.map(codeVariants)));
+  // Of one language and purpose, text comes first; a text copy stays with the pictures it was read from.
+  const drawn = ({ track }: T) => Number(!track.text || track.derived === true);
+  const textFirst = [...entries].sort((first, second) => drawn(first) - drawn(second));
+  const names = qualifiedNames(textFirst.map(({ track }) => languageName(track.language)), textFirst.map(({ track }) => codeVariants(track)));
+  const sorted = sortSubtitles(textFirst, flags, names);
   return interfaceLanguageFirst(sorted, (entry) => entry.track.language, interfaceCode);
 }
 

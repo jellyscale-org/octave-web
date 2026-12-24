@@ -39,10 +39,19 @@ test("among tracks of the same language and kind, the exact language comes befor
 
 test("a kept choice never lands on a text copy or on a subtitle this browser can't show", () => {
   const copy = track("copy", "subtitle", "eng", { derived: true });
-  const pictures = track("pgs", "subtitle", "eng", { text: false, image: true });
+  const beside = track("beside", "subtitle", "eng", { beside: true });
   assert.equal(keptMatch({ trackId: "copy" }, [[copy]]), undefined);
-  assert.equal(keptMatch({ trackId: "pgs" }, [[pictures]]), undefined);
-  assert.equal(keptMatch(kept(track("one.3", "subtitle", "eng")), [[copy, pictures]]), undefined);
+  assert.equal(keptMatch({ trackId: "beside" }, [[beside]]), undefined);
+  assert.equal(keptMatch(kept(track("one.3", "subtitle", "eng")), [[copy, beside]]), undefined);
+});
+
+test("a choice carried to another file takes a subtitle of text before one of pictures, and a hand pick stays as picked", () => {
+  const drawn = track("two.0", "subtitle", "eng", { text: false, image: true });
+  const written = track("two.1", "subtitle", "eng");
+  const like = kept(track("one.0", "subtitle", "eng"));
+  assert.equal(keptMatch(like, [[drawn, written]]), "two.1");
+  assert.equal(keptMatch(like, [[drawn]]), "two.0");
+  assert.equal(keptMatch({ trackId: "two.0" }, [[drawn, written]]), "two.0");
 });
 
 test("nothing is matched for a track of unknown language, or with nothing kept or remembered", () => {

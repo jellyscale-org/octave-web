@@ -780,7 +780,7 @@ titleDetails.set("film-rooms", film("film-rooms", "12 Rooms", 2004, [
     track("rooms-en-sub", "subtitle", "eng"),
     track("rooms-sdh", "subtitle", "eng", { hearingImpaired: true }),
     track("rooms-forced", "subtitle", "fre", { forced: true }),
-    // A subtitle of pictures, which the server sends no browser.
+    // A subtitle of pictures.
     track("rooms-pictures", "subtitle", "jpn", { codec: "hdmv_pgs_subtitle", text: false, image: true }),
   ]),
   ready("rooms-1080", 110, 1920, "sdr", [track("rooms-1080-en", "audio", "eng", { default: true })]),
@@ -807,12 +807,13 @@ titleDetails.set("film-reels", film("film-reels", "Reels", 2019, [
     track("reels-french", "subtitle", "fra"),
   ]),
 ]));
-// A film whose French subtitle is pictures, with the text copy the server made of them, and no French sound.
+// A film whose French subtitle is a file of pictures beside it, which the server can't send yet, with the text copy the
+// server made of them, and no French sound.
 titleDetails.set("film-lines", film("film-lines", "Lines", 2018, [
   ready("lines-version", 90, 1920, "sdr", [
     track("lines-audio", "audio", "eng", { default: true, codec: "aac" }),
     track("lines-english", "subtitle", "eng"),
-    track("lines-pictures", "subtitle", "fra", { codec: "hdmv_pgs_subtitle", text: false, image: true }),
+    track("lines-pictures", "subtitle", "fra", { codec: "hdmv_pgs_subtitle", text: false, image: true, beside: true }),
     track("lines-copy", "subtitle", "fra", { derived: true, derivedFrom: "lines-pictures" }),
   ]),
 ]));
@@ -1020,8 +1021,7 @@ interface FakePlayback {
   vttOutcome: string | undefined;
   // `fake-subtitle-links=unselected`: every text subtitle carries the WebVTT link, though none is selected.
   linksOnUnselected: boolean;
-  // `fake-pictures`: the published picture-subtitle set the film's picture track is delivered with. With no other
-  // pick, the server picks that track itself.
+  // `fake-pictures`: the published picture-subtitle set a picked picture track is delivered with.
   pictureSet: string | undefined;
 }
 
@@ -1199,8 +1199,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     ? undefined
     : (list(version.tracks) as Shaped[]).find((track) => track.kind === "subtitle" && track.id === body.subtitleTrackId);
   const pictureSet = pictureSetOf(request);
-  const ownPictures = pictureSet === undefined ? undefined : (list(version.tracks) as Shaped[]).find((track) => track.kind === "subtitle" && track.image === true);
-  const pickedSubtitle = body.subtitleTrackId === undefined ? ownPictures ?? hintedSubtitle(version, body.preferredSubtitleLanguage) : explicitSubtitle;
+  const pickedSubtitle = body.subtitleTrackId === undefined ? hintedSubtitle(version, body.preferredSubtitleLanguage) : explicitSubtitle;
   if (body.subtitleTrackId !== undefined && !pickedSubtitle) return refuse(response, "track-not-found");
   if (explicitSubtitle && pickRefusal && !audioOnly) return refuse(response, pickRefusal === "refused" ? "track-unavailable" : pickRefusal);
   const file = picked && !picked.default ? "converted" : filmFile(request);

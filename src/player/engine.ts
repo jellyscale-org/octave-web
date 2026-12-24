@@ -62,6 +62,8 @@ export interface PlayerTrack {
   readonly outside?: boolean;
   // Said under its name, as an audio row's note is.
   readonly note?: string;
+  // Said only to a screen reader.
+  readonly description?: string;
   // A subtitle this device can't show: listed, never chosen.
   readonly disabled?: boolean;
 }

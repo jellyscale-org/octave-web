@@ -22,7 +22,10 @@ function closest(tracks: readonly Track[], like: TrackTraits): Track | undefined
   const alike = tracks.filter((track) => primaryLanguage(track.language) === language && samePurpose(track, like));
   const exact = alike.filter((track) => track.language?.toLowerCase() === like.language?.toLowerCase());
   const nearest = exact.length > 0 ? exact : alike;
-  return nearest.find((track) => track.default === like.default) ?? nearest[0];
+  // A subtitle of text follows the viewer's caption style, so it is taken before one of pictures.
+  const written = nearest.filter((track) => track.text);
+  const preferred = written.length > 0 ? written : nearest;
+  return preferred.find((track) => track.default === like.default) ?? preferred[0];
 }
 
 // The kept track's id where a version lists it, else the first version's track of the same language and purpose.

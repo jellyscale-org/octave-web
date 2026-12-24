@@ -7,6 +7,8 @@ export interface Choice {
   label: string;
   // Said after the label in secondary text, such as a season's state.
   detail?: string;
+  // Said only to a screen reader.
+  description?: string;
   selected?: boolean;
   disabled?: boolean;
   // Stays at the top while the rest scroll under it, as Subtitles' Off does.
@@ -49,6 +51,8 @@ interface ChoiceMenuProps {
 
 function MenuChoice({ choice, onChoose }: { choice: Choice; onChoose: (id: string) => void }) {
   const id = useId();
+  const detail = choice.detail ? `${id}-detail` : undefined;
+  const about = choice.description ? `${id}-about` : undefined;
   return (
     <li role="none">
       <button
@@ -57,16 +61,17 @@ function MenuChoice({ choice, onChoose }: { choice: Choice; onChoose: (id: strin
         role="menuitemradio"
         aria-checked={choice.selected ?? false}
         aria-disabled={choice.disabled ?? false}
-        // A detail describes its row, so the row's name stays its label.
-        aria-labelledby={choice.detail ? `${id}-name` : undefined}
-        aria-describedby={choice.detail ? `${id}-detail` : undefined}
+        // A detail or a description describes its row, so the row's name stays its label.
+        aria-labelledby={detail ? `${id}-name` : undefined}
+        aria-describedby={[detail, about].filter(Boolean).join(" ") || undefined}
         onClick={() => {
           if (!choice.disabled) onChoose(choice.id);
         }}
       >
         <span id={`${id}-name`}>{choice.label}</span>
-        {choice.detail && <span className="menu__detail" id={`${id}-detail`}>{choice.detail}</span>}
+        {choice.detail && <span className="menu__detail" id={detail}>{choice.detail}</span>}
       </button>
+      {about && <span id={about} hidden>{choice.description}</span>}
     </li>
   );
 }

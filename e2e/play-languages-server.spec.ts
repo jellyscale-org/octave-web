@@ -15,7 +15,7 @@ const watchRooms = `${fakeServerAddress}#/watch/film-rooms`;
 const watchLines = `${fakeServerAddress}#/watch/film-lines`;
 const noFrenchAudio = "No French audio for this film.";
 const frenchTextCopy = "French subtitles here are a text copy.";
-const noJapaneseSubtitles = "No Japanese subtitles this device can show.";
+const noGermanSubtitles = "No German subtitles this device can show.";
 
 interface PlayBody {
   audioTrackId?: string;
@@ -230,12 +230,21 @@ test("a hint never lands on a picture or a text copy of one: no row is checked, 
 });
 
 test("with no text copy at all, the line says no subtitle can be shown, and nothing is checked but Off", async ({ page }) => {
+  await signedInWith(page, { ...original, subtitleMode: "always", preferredSubtitleLanguage: "deu" });
+  await page.goto(watchRooms);
+  await startPlaying(page);
+  await openTracks(page);
+  await expect(subtitleGroup(page).getByText(/subtitles (here|this)/)).toHaveText(noGermanSubtitles);
+  expect(await checkedRows(subtitleGroup(page))).toEqual([words["tracks.off"]()]);
+});
+
+test("a language the film has only as pictures has a row to choose, so nothing is said against it", async ({ page }) => {
   await signedInWith(page, { ...original, subtitleMode: "always", preferredSubtitleLanguage: "jpn" });
   await page.goto(watchRooms);
   await startPlaying(page);
   await openTracks(page);
-  await expect(subtitleGroup(page).getByText(/subtitles (here|this)/)).toHaveText(noJapaneseSubtitles);
-  expect(await checkedRows(subtitleGroup(page))).toEqual([words["tracks.off"]()]);
+  await expect(subtitleGroup(page).getByRole("menuitemradio", { name: "Japanese", exact: true })).toBeVisible();
+  await expect(subtitleGroup(page).getByText(/subtitles (here|this)/)).toHaveCount(0);
 });
 
 test("only the list with a line to say is drawn when the other has nothing to choose, and the film's default plays", async ({ page }) => {

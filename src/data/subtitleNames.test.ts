@@ -158,7 +158,7 @@ test("a text copy takes its picture track's name and says it is one", () => {
     subtitle("pictures", "spa", "Latin American", pictures),
     subtitle("copy", "spa", null, { codec: "webvtt", derived: true, derivedFrom: "pictures" }),
     subtitle("spain", "spa", "European"),
-  ), ["Spanish (Latin America)", "Spanish (Latin America) · Text copy", "Spanish (Spain)"]);
+  ), ["Spanish (Spain)", "Spanish (Latin America)", "Spanish (Latin America) · Text copy"]);
 });
 
 const secondPicture = subtitle("second", "spa", null, { codec: "dvd_subtitle", image: true, text: false });
