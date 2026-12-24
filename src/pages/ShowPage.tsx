@@ -6,15 +6,13 @@ import { dotted, durationWord, factLine, phoneFactLine } from "../data/display.t
 import { displayed } from "../data/serverLists.ts";
 import { sampleEpisodes, sampleFacts } from "../data/sampleDetails.ts";
 import { cleanedFact, showsFacts, titleFacts } from "../data/titleFacts.ts";
+import { episodeAction, episodeNumbers, resumeAction } from "../data/episodeWords.ts";
 import {
-  episodeAction,
   episodeNotReady,
-  episodeNumbers,
   lengthMinutes,
   orderedEpisodes,
   orderedSeasons,
   readyVersions,
-  resumeAction,
   seasonAt,
   seasonLabel,
   seasonSlug,
