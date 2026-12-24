@@ -120,6 +120,13 @@
   margin-inline: var(--page-inset);
 }
 
+/* Under the tab bar, the foot is the bar's: no wordmark behind it. */
+@media (max-width: @breakpoint(ref.breakpoint.width.tab-bar-max)) {
+  .main > .sign-in__main--error > .faint-wordmark {
+    display: none;
+  }
+}
+
 .sign-in__error {
   display: grid;
   gap: 0;
