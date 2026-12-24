@@ -64,3 +64,19 @@ export async function expectOnFirstScreen(page: Page, title: Locator, play: Loca
   await expect(play).toBeInViewport({ ratio: 1 });
   await expectNoSidewaysScroll(page);
 }
+
+// The poster beside the words, whole between the bar and the window's foot, inside the page's margin, and clear of the
+// words and of what follows the stage.
+export async function expectPosterWhole(page: Page) {
+  const bar = await boxOf(page.getByRole("banner"));
+  const poster = await boxOf(page.locator(".title-card__poster .picture"));
+  const words = await boxOf(page.locator(".title-card__body"));
+  const stage = await boxOf(page.locator(".title-card"));
+  const window = page.viewportSize() ?? { width: 0, height: 0 };
+  expect(poster.y - (bar.y + bar.height)).toBeGreaterThanOrEqual(8);
+  expect(window.height - (poster.y + poster.height)).toBeGreaterThanOrEqual(8);
+  expect(stage.y + stage.height - (poster.y + poster.height)).toBeGreaterThanOrEqual(8);
+  expect(window.width - (poster.x + poster.width)).toBeGreaterThanOrEqual(16);
+  expect(poster.x - (words.x + words.width)).toBeGreaterThanOrEqual(16);
+  expect(poster.width / poster.height).toBeCloseTo(2 / 3, 1);
+}

@@ -4,6 +4,8 @@ import { notePosterColor } from "./pictureColor.ts";
 import { Picture } from "./Picture.tsx";
 import { StagePresenceContext } from "./Shell.tsx";
 import { usePictureSource } from "./usePictureSource.ts";
+import { usePosterFit } from "./usePosterFit.ts";
+import { useSideways } from "./useSideways.ts";
 import { useStage, type StageForm } from "./stage/useStage.ts";
 
 // While a stage is mounted the shell's bar rides over it; without one the bar stays in flow.
@@ -39,6 +41,7 @@ export function Stage({ title, compact = false, children }: StageProps) {
   useStagePresent(title.kind);
   const form = stageForm(title);
   const { stage, body, scrim, picture } = useStage(form);
+  usePosterFit(stage, useSideways() && form === "poster", title.name);
   const wide = title.art?.wide;
   const wideSource = usePictureSource(title.id, wide);
   const showing = wideSource.source.status === "showing" ? wideSource.source : undefined;
