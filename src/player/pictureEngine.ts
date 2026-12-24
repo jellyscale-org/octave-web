@@ -1,0 +1,71 @@
+import { noTracks, type Engine, type EngineListener, type PictureSubtitle, type Tracks } from "./engine.ts";
+import { languageName } from "./labels.ts";
+import type { MediaScope } from "./linkGuard.ts";
+import { drawPictures, type PictureDrawing } from "./pictureOverlay.ts";
+import { openPictureTrack } from "./pictureTrack.ts";
+
+const rowId = "pictures";
+
+// The film's engine with the picked subtitle of pictures beside its own: one more row among the subtitles, drawn while
+// it is chosen. One that fails goes off, the film plays on, and choosing its row tries again.
+export async function withPictures(
+  video: HTMLVideoElement,
+  scope: MediaScope,
+  pictures: PictureSubtitle,
+  listener: EngineListener,
+  start: (listener: EngineListener) => Promise<Engine>,
+): Promise<Engine> {
+  const row = { id: rowId, label: pictures.label ?? languageName(pictures.language || undefined), language: pictures.language || undefined, outside: true };
+  let film: Tracks = noTracks;
+  let drawing: PictureDrawing | undefined;
+  let notLoaded: Tracks["notLoaded"];
+
+  const report = () =>
+    listener.tracks({
+      ...film,
+      subtitles: [...film.subtitles, row],
+      subtitleId: drawing ? row.id : film.subtitleId,
+      notLoaded: notLoaded ?? film.notLoaded,
+    });
+
+  const hide = () => {
+    drawing?.remove();
+    drawing = undefined;
+  };
+
+  const lose = () => {
+    hide();
+    notLoaded = { kind: "subtitles", choice: row.label };
+    report();
+  };
+
+  const show = () => {
+    if (pictures.link === undefined) return lose();
+    drawing = drawPictures(video, openPictureTrack(scope, pictures.link, lose));
+  };
+
+  const engine = await start({
+    failed: listener.failed,
+    tracks: (tracks) => {
+      film = tracks;
+      report();
+    },
+  });
+  show();
+  report();
+
+  return {
+    ...engine,
+    chooseSubtitles: (id) => {
+      hide();
+      notLoaded = undefined;
+      engine.chooseSubtitles(id === row.id ? undefined : id);
+      if (id === row.id) show();
+      report();
+    },
+    destroy: () => {
+      hide();
+      engine.destroy();
+    },
+  };
+}

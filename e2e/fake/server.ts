@@ -1020,6 +1020,9 @@ interface FakePlayback {
   vttOutcome: string | undefined;
   // `fake-subtitle-links=unselected`: every text subtitle carries the WebVTT link, though none is selected.
   linksOnUnselected: boolean;
+  // `fake-pictures`: the published picture-subtitle set the film's picture track is delivered with. With no other
+  // pick, the server picks that track itself.
+  pictureSet: string | undefined;
 }
 
 const playbacks = new Map<string, FakePlayback>();
@@ -1035,6 +1038,8 @@ const brokenFilm = Buffer.alloc(64 * 1024, 7);
 const filmLengthMs = 30_000;
 const lateStartMs = 2_000;
 const convertedFolder = fileURLToPath(new URL("../films/out/converted/", import.meta.url));
+const picturesFolder = fileURLToPath(new URL("../../spec/contract/fixtures/subtitles/bitmap/", import.meta.url));
+const pictureSets = ["hd", "sd", "gap", "tv-small-memory"];
 // Where the converted stream's position 0 is on the film's own clock: its first key frame after 2 s.
 const streamStartMs = 2_000;
 
@@ -1089,6 +1094,17 @@ function plays(file: FilmFile, device: Statement): boolean {
 
 function versionsOf(details: Shaped): Shaped[] {
   return list(details.versions) as Shaped[];
+}
+
+function pictureSetOf(request: IncomingMessage): string | undefined {
+  const asked = cookies(request).get("fake-pictures");
+  return pictureSets.find((set) => set === asked);
+}
+
+// The picked picture track as its list of cues, where a set of pictures is served.
+function asPictures(deliveries: { trackId: unknown }[], picked: Shaped | undefined, link: string | undefined) {
+  if (picked?.image !== true || link === undefined) return deliveries;
+  return deliveries.map((entry) => entry.trackId === picked.id ? { trackId: picked.id, delivery: "bitmap-cues", fileOrder: null, reason: null, link } : entry);
 }
 
 // A subtitle at its WebVTT link; with no link the entry carries none, as the contract allows.
@@ -1182,7 +1198,9 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   const explicitSubtitle = body.subtitleTrackId === undefined
     ? undefined
     : (list(version.tracks) as Shaped[]).find((track) => track.kind === "subtitle" && track.id === body.subtitleTrackId);
-  const pickedSubtitle = body.subtitleTrackId === undefined ? hintedSubtitle(version, body.preferredSubtitleLanguage) : explicitSubtitle;
+  const pictureSet = pictureSetOf(request);
+  const ownPictures = pictureSet === undefined ? undefined : (list(version.tracks) as Shaped[]).find((track) => track.kind === "subtitle" && track.image === true);
+  const pickedSubtitle = body.subtitleTrackId === undefined ? ownPictures ?? hintedSubtitle(version, body.preferredSubtitleLanguage) : explicitSubtitle;
   if (body.subtitleTrackId !== undefined && !pickedSubtitle) return refuse(response, "track-not-found");
   if (explicitSubtitle && pickRefusal && !audioOnly) return refuse(response, pickRefusal === "refused" ? "track-unavailable" : pickRefusal);
   const file = picked && !picked.default ? "converted" : filmFile(request);
@@ -1207,12 +1225,14 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     pickedSubtitleId: pickedSubtitle ? String(pickedSubtitle.id) : undefined,
     vttOutcome: cookies(request).get("fake-vtt"),
     linksOnUnselected: cookies(request).get("fake-subtitle-links") === "unselected",
+    pictureSet,
   };
   const secret = random();
   playbacks.set(playback.id, playback);
   playbackLinks.set(secret, playback);
   // `fake-vtt=no-link`: the picked subtitle is named, as WebVTT, with no link to ask for.
   const subtitleLink = playback.vttOutcome === "no-link" ? undefined : `/api/stream/v1/playbacks/${secret}/subtitles/selected.vtt`;
+  const pictureLink = pictureSet === undefined ? undefined : `/api/stream/v1/playbacks/${secret}/subtitles/${String(pickedSubtitle?.id)}/bitmap/manifest.json`;
   const picture = { sent: "as-it-is", codec: "vp9", width: 320, height: 180, hdr: "sdr", shown: "sdr" };
   const common = {
     id: playback.id,
@@ -1236,7 +1256,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
       streamStartMs,
       how: convertedHow(request, picture, source),
       audio: streamDeliveries(version, "audio", picked),
-      subtitles: streamDeliveries(version, "subtitle", pickedSubtitle, subtitleLink, playback.linksOnUnselected),
+      subtitles: asPictures(streamDeliveries(version, "subtitle", pickedSubtitle, subtitleLink, playback.linksOnUnselected), pickedSubtitle, pictureLink),
     });
   }
   json(response, 201, {
@@ -1245,7 +1265,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     mimeType: file === "late" ? "video/webm" : "video/mp4",
     how: { as: "as-it-is", picture, sound: { sent: "as-it-is" }, container: { sent: "as-it-is" }, why: [] },
     audio: trackDeliveries(version, "audio"),
-    subtitles: trackDeliveries(version, "subtitle", pickedSubtitle, subtitleLink, playback.linksOnUnselected),
+    subtitles: asPictures(trackDeliveries(version, "subtitle", pickedSubtitle, subtitleLink, playback.linksOnUnselected), pickedSubtitle, pictureLink),
   });
 }
 
@@ -1388,6 +1408,16 @@ function sendPickedSubtitle(response: ServerResponse, secret: string) {
   response.end(pickedCues);
 }
 
+function sendPictures(response: ServerResponse, secret: string, name: string) {
+  const playback = playbackLinks.get(secret);
+  if (!playback || playback.ended || playback.pictureSet === undefined) return refuse(response, "playback-ended");
+  const path = join(picturesFolder, playback.pictureSet, name);
+  if (!existsSync(path)) return refuse(response, "not-offered");
+  const type = name.endsWith(".json") ? "application/json" : "application/octet-stream";
+  response.writeHead(200, { ...mediaHeaders, "Content-Type": type });
+  response.end(readFileSync(path));
+}
+
 function sendSubtitle(response: ServerResponse, secret: string, name: string) {
   const playback = playbackLinks.get(secret);
   if (!playback || playback.ended || playback.subtitleLanguage === undefined) return refuse(response, "playback-ended");
@@ -1464,6 +1494,11 @@ async function playbackRoutes(request: IncomingMessage, response: ServerResponse
   const picked = /^\/api\/stream\/v1\/playbacks\/([A-Za-z0-9_-]{43})\/subtitles\/selected\.vtt$/.exec(address.pathname);
   if (request.method === "GET" && picked?.[1]) {
     sendPickedSubtitle(response, picked[1]);
+    return true;
+  }
+  const pictures = /^\/api\/stream\/v1\/playbacks\/([A-Za-z0-9_-]{43})\/subtitles\/[^/]+\/bitmap\/(manifest\.json|windows\/\d+\.pack)$/.exec(address.pathname);
+  if (request.method === "GET" && pictures?.[1] && pictures[2]) {
+    sendPictures(response, pictures[1], pictures[2]);
     return true;
   }
   const subtitle = /^\/api\/stream\/v1\/playbacks\/([A-Za-z0-9_-]{43})\/subs\/([^/]+)$/.exec(address.pathname);

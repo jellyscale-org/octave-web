@@ -37,6 +37,22 @@
   object-fit: contain;
 }
 
+/* A subtitle of pictures: the canvas has the film's own shape, so it is fitted onto the picture as the film is. Its
+   pictures stay where they were made, the bar shown or not. */
+.player__subtitle-pictures {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.player__picture[hidden] + .player__subtitle-pictures {
+  display: none;
+}
+
 /* Subtitles take Octave's look: the text tone in a heavier weight, edged dark and with no box. A caption style the
    viewer has set on their device is applied by the browser over these rules, property by property: a property the
    viewer left on its default keeps the value here. The edge is a ring of shadows, as browsers allow no outline
