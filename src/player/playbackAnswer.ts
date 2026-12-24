@@ -1,7 +1,7 @@
 import type { Playback } from "../contract/models.ts";
 import type { CatalogResult } from "../data/catalog.ts";
 import type { ReportResult } from "../data/playbacks.ts";
-import type { PlayerSource, PlayerStart, SubtitleLink, SubtitleName } from "./engine.ts";
+import type { PictureSubtitle, PlayerSource, PlayerStart, SubtitleLink, SubtitleName } from "./engine.ts";
 
 // What the player takes from a Play answer: how often to report, the link it may play, and where it starts.
 
@@ -120,6 +120,15 @@ function webvttSubtitles(
   return subtitles;
 }
 
+// With no selection nothing is drawn, whatever tracks of pictures are offered.
+function pictureSubtitle(playback: Playback, origin: string, names: readonly SubtitleName[]): { pictures?: PictureSubtitle } {
+  const entry = playback.subtitles.find((candidate) => candidate.delivery === "bitmap-cues" && candidate.trackId === playback.selectedSubtitleTrackId);
+  if (!entry) return {};
+  const link = entry.link === undefined ? undefined : mediaLink(entry.link, origin);
+  const named = names.find((candidate) => candidate.trackId === entry.trackId);
+  return { pictures: { link, language: named?.language ?? "", ...(named ? { label: named.label } : {}) } };
+}
+
 export function sourceOf(
   playback: Playback,
   kind: PlayerSource["kind"],
@@ -129,7 +138,8 @@ export function sourceOf(
   names: readonly SubtitleName[] = [],
 ): PlayerSource {
   const chosen = playback.chosen ? { chosen: playback.chosen } : {};
-  const source = { link, kind, how: playback.how, ...chosen, subtitles: webvttSubtitles(playback, kind, origin, names), start, lengthMs: playback.lengthMs };
+  const subtitles = { subtitles: webvttSubtitles(playback, kind, origin, names), ...pictureSubtitle(playback, origin, names) };
+  const source = { link, kind, how: playback.how, ...chosen, ...subtitles, start, lengthMs: playback.lengthMs };
   if (kind === "file") return source;
   return { ...source, streamStart: streamStartOf(playback) };
 }

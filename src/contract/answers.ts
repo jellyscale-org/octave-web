@@ -1,13 +1,13 @@
 import { actions, service, type Action, type Chapter, type Chosen, type ContinueWatching, type ContinueWatchingEntry, type Device, type DeviceList, type Episode, type EpisodeDetails, type Film, type FilmDetails, type FilmList, type How, type HowPicture, type HowSound, type Identity, type IdentityVersion, type LanguagePreferences, type LetterList, type LetterListLetter, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type Playback, type Profile, type ProfileList, type Refusal, type Rendition, type RenditionPicture, type SearchEntry, type SearchResults, type Season, type SeasonDetails, type Show, type ShowDetails, type ShowList, type SignedInDevice, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WebDevice, type WidePicture } from "./models.ts";
 
-function object(value: unknown, name: string): Record<string, unknown> {
+export function object(value: unknown, name: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new Error(`${name} is not an object`);
   }
   return value as Record<string, unknown>;
 }
 
-function array(value: unknown, name: string): unknown[] {
+export function array(value: unknown, name: string): unknown[] {
   if (!Array.isArray(value)) throw new Error(`${name} is not an array`);
   return value;
 }
@@ -17,12 +17,12 @@ function text(value: unknown, name: string): string {
   return value;
 }
 
-function bool(value: unknown, name: string): boolean {
+export function bool(value: unknown, name: string): boolean {
   if (typeof value !== "boolean") throw new Error(`${name} is not a boolean`);
   return value;
 }
 
-function wholeNumber(value: unknown, name: string): number {
+export function wholeNumber(value: unknown, name: string): number {
   if (typeof value !== "number" || !Number.isInteger(value)) throw new Error(`${name} is not a whole number`);
   return value;
 }
@@ -33,7 +33,7 @@ function numberValue(value: unknown, name: string): number {
 }
 
 // The contract matches body field names in any capitals. Two matches are ambiguous, so neither is trusted.
-function field(entry: Record<string, unknown>, name: string): unknown {
+export function field(entry: Record<string, unknown>, name: string): unknown {
   const matches = Object.entries(entry).filter(([key]) => key.toLowerCase() === name.toLowerCase());
   if (matches.length > 1) throw new Error(`${name} appears more than once in different capitals`);
   return matches[0]?.[1];
