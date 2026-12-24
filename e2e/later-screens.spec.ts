@@ -18,9 +18,15 @@ const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const titleCode = /\/assets\/TitlePage-[^/]+\.js$/;
 const settingsCode = /\/assets\/Settings-[^/]+\.js$/;
 const playerCode = /\/assets\/PlayerPage-[^/]+\.js$/;
+// What Try again asks before loading the page again, and what a page asks as it starts, to check the sign-in.
+const identity = /\/api$/;
+const signInCheck = /\/api\/v1\/me$/;
 
 const missing = (route: Route) => route.fulfill({ status: 404, contentType: "text/html", body: "" });
 const cut = (route: Route) => route.abort("connectionfailed");
+const badGateway = (route: Route) => route.fulfill({ status: 502, contentType: "text/html", body: "<title>Bad gateway</title>" });
+const notSignedIn = (route: Route) =>
+  route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ service: "jellyscale", reason: "not-signed-in", action: "sign-in" }) });
 
 // Each time the app's page itself is loaded.
 function countPageLoads(page: Page) {
@@ -145,12 +151,18 @@ test("a title page whose code fails to load offers Try again, which opens it, an
 test("a tab left open across a new release opens the title by loading the page again, keeping where it was", async ({ page }) => {
   const loads = countPageLoads(page);
   // The old page's file is gone until the page is loaded again.
-  await page.route(titleCode, (route) => (loads.count < 2 ? missing(route) : route.continue()));
+  await page.route(titleCode, (route) => (loads.count === 1 || loads.count === 3 ? missing(route) : route.continue()));
   await openSignedIn(page, films);
   await filmCard(page).click();
 
   await expect(filmHeading(page)).toBeVisible();
   expect(loads.count).toBe(2);
+
+  // Once the title has loaded, the same place may load itself again after the next release.
+  await page.reload();
+  await expect.poll(() => loads.count).toBe(4);
+  await expect(filmHeading(page)).toBeVisible();
+
   await page.goBack();
   await expect(filmCard(page)).toBeFocused();
 });
@@ -215,6 +227,17 @@ test("a player whose code fails to load offers Try again, and Back to the title 
   await expect(tryAgain(page)).toBeFocused();
   expect(await seriousFindings(page)).toEqual([]);
 
+  // The page loaded itself again on the way, and has not shown the title's name since.
+  await page.getByRole("main").getByRole("link", { name: words["action.backToDetails"](), exact: true }).click();
+  await expect(filmHeading(page)).toBeVisible();
+
+  await playButton(page).click();
+  await expect(failureHeading(page, "error.loadPlayer")).toBeVisible();
+  await backLink(page, untrusted(filmName) ?? "").click();
+  await expect(filmHeading(page)).toBeVisible();
+
+  await playButton(page).click();
+  await expect(failureHeading(page, "error.loadPlayer")).toBeVisible();
   await page.unroute(playerCode);
   await tryAgain(page).click();
   await expect(page.locator("video")).toBeVisible();
@@ -264,4 +287,112 @@ test("a title page opened directly draws once its code is here, with no screen i
 
   await Promise.all(held.map((route) => route.continue()));
   await expect(filmHeading(page)).toBeVisible();
+});
+
+test("leaving while the server is asked loads no page again, after a failure and after Try again", async ({ page }) => {
+  const loads = countPageLoads(page);
+  const asked: Route[] = [];
+  await page.route(titleCode, missing);
+  await openSignedIn(page, films);
+  await expect(filmCard(page)).toBeVisible();
+  await page.route(identity, (route) => void asked.push(route));
+
+  await filmCard(page).click();
+  await expect.poll(() => asked.length).toBe(1);
+  await page.goBack();
+  await expect(page).toHaveURL(`${fakeServerAddress}${films}`);
+  await asked[0]?.continue();
+  await page.waitForTimeout(1_000);
+  await expect(filmCard(page)).toBeVisible();
+  expect(loads.count).toBe(1);
+
+  // Opened again, it says it couldn't load.
+  await filmCard(page).click();
+  await expect(failureHeading(page, "error.loadTitle")).toBeVisible();
+  await tryAgain(page).click();
+  await expect.poll(() => asked.length).toBe(2);
+  await page.goBack();
+  await expect(filmCard(page)).toBeVisible();
+  await asked[1]?.continue();
+  await page.waitForTimeout(1_000);
+  await expect(filmCard(page)).toBeVisible();
+  expect(loads.count).toBe(1);
+});
+
+test("a server that answers with an error keeps the failure screen, with no page loaded again", async ({ page }) => {
+  const loads = countPageLoads(page);
+  let asked = 0;
+  let reply = badGateway;
+  await page.route(titleCode, missing);
+  await openSignedIn(page, films);
+  await expect(filmCard(page)).toBeVisible();
+  await page.route(identity, (route) => {
+    asked += 1;
+    return reply(route);
+  });
+  await filmCard(page).click();
+  await expect(failureHeading(page, "error.loadTitle")).toBeVisible();
+
+  const check = page.getByRole("alert").getByText(words["error.checkOnline"]());
+  reply = cut;
+  await tryAgain(page).click();
+  await expect(check).toBeVisible();
+  // An answer, even an error, shows the device is online.
+  reply = badGateway;
+  await tryAgain(page).click();
+  await expect.poll(() => asked).toBe(3);
+  await expect(check).toHaveCount(0);
+  await page.waitForTimeout(1_000);
+  await expect(failureHeading(page, "error.loadTitle")).toBeVisible();
+  expect(loads.count).toBe(1);
+});
+
+test("a sign-in found ended while asking the server goes to signing in", async ({ page }) => {
+  await page.route(titleCode, missing);
+  await openSignedIn(page, films);
+  await expect(filmCard(page)).toBeVisible();
+  await page.route(identity, notSignedIn);
+  await filmCard(page).click();
+
+  await expect(signInButton(page)).toBeVisible();
+});
+
+test("a file missing from the release loads the page again once, however slow the sign-in check is", async ({ page }) => {
+  const loads = countPageLoads(page);
+  await page.clock.install();
+  await page.route(titleCode, missing);
+  // Each page's sign-in check takes longer than ten seconds.
+  await page.route(signInCheck, async (route) => {
+    await page.clock.fastForward(11_000);
+    await route.continue();
+  });
+  await openSignedIn(page, `#/title/${quietCoast}`);
+
+  await expect(failureHeading(page, "error.loadTitle")).toBeVisible();
+  await page.waitForTimeout(2_000);
+  expect(loads.count).toBe(2);
+});
+
+test("the failure screen starts at its top, and Back returns to the place in the list", async ({ page }) => {
+  // A short window where the failure screen can scroll, yet shows Try again from its top.
+  await page.setViewportSize({ width: 320, height: 430 });
+  await page.route(titleCode, missing);
+  await openSignedIn(page, films);
+  await expect(filmCard(page)).toBeVisible();
+  // A card well down the list, so the list is scrolled as it is opened.
+  const card = page.getByRole("grid").getByRole("link").nth(5);
+  await card.scrollIntoViewIfNeeded();
+  const address = (await card.getAttribute("href")) ?? "";
+  // No answer from the server: the failure shows in place of the scrolled list, with no page loaded again.
+  await page.route(identity, cut);
+  await card.click();
+
+  await expect(failureHeading(page, "error.loadTitle")).toBeInViewport();
+  await expect(tryAgain(page)).toBeFocused();
+  await expect(tryAgain(page)).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.getByRole("main").getByRole("link", { name: words["action.backToTitle"]({ title: words["nav.films"]() }), exact: true }).last().click();
+  const opened = page.getByRole("grid").locator(`a[href="${address}"]`);
+  await expect(opened).toBeFocused();
+  await expect(opened).toBeInViewport();
 });
