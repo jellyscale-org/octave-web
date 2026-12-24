@@ -10,7 +10,8 @@ function runsPast(heading: HTMLElement): boolean {
 function widestLine(heading: HTMLElement): number {
   const text = document.createRange();
   text.selectNodeContents(heading);
-  return Math.max(...[...text.getClientRects()].map((line) => line.width));
+  // Every line starts at the same edge, so the box around them all is as wide as the widest.
+  return text.getBoundingClientRect().width;
 }
 
 // On a phone held sideways the poster is as tall as the first screen allows, unless that gives a title of two lines a

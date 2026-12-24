@@ -170,9 +170,11 @@ for (const size of sidewaysPhones) {
       await screenReady(page, "Amber 1");
       await wordsInFont(page);
       const waiting = await heading(page).boundingBox();
+      const waitingPlay = await page.locator(".title-card .placeholder--play").boundingBox();
       release();
       await expect(page.locator(".title-card__description")).toBeVisible();
       expect((await heading(page).boundingBox())?.y).toBeCloseTo(waiting?.y ?? Number.NaN, 0);
+      expect((await play(page).boundingBox())?.y).toBeCloseTo(waitingPlay?.y ?? Number.NaN, 0);
       await expectOnFirstScreen(page, heading(page), play(page));
     });
   });
@@ -203,6 +205,15 @@ test("beside a very long title, and in the narrowest sideways window, the poster
     await expectPosterWhole(page);
     await expectNoSidewaysScroll(page);
   }
+});
+
+test("a title of two lines that mixes writing directions keeps to two beside a poster", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  const mixedName = "The Lighthouse אור at the End of Long and Bitter אור Northern Winter";
+  await changeTitle(page, harbour, { name: mixedName });
+  await openTitle(page, harbour, mixedName);
+  expect(await lineCount(heading(page))).toBe(2);
+  await expectPosterWhole(page);
 });
 
 test("a title that needs three lines beside any poster gets the smallest one, half the height of the largest", async ({ page }) => {

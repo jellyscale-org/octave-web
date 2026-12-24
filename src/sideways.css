@@ -90,13 +90,14 @@
   }
 
   .title-page .title-card__actions {
-    margin-block-start: var(--sys-space-m);
+    margin-block-start: var(--ref-space-16);
   }
 
   .title-card__details {
-    margin-block-start: var(--sys-space-xl);
+    margin-block-start: var(--ref-space-40);
   }
 
+  .title-page .title-card__actions:empty,
   .title-card__details:empty {
     display: none;
   }
