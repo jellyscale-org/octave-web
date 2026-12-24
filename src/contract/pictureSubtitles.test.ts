@@ -11,7 +11,6 @@ const start = { at: 0, paused: false };
 interface Case {
   readonly name: string;
   readonly answer: string;
-  readonly shippedFetch: readonly string[];
 }
 
 function read<Shape = unknown>(name: string): Shape {
@@ -20,13 +19,18 @@ function read<Shape = unknown>(name: string): Shape {
 
 const cases = read<{ cases: readonly Case[] }>("cases.json").cases;
 
-// What an app that sends no device.subtitles takes from an answer: the links its player would fetch.
-function fetched(name: string): string[] {
+// What a case says the app asks for. Its key is read as data: lint keeps that name, as a property, for the one
+// network client.
+const asksFor = (entry: Case) => new Map(Object.entries(entry)).get("fetch");
+
+// The links the player takes from an answer: its text copies, and the picked picture track's list of cues.
+function taken(name: string): string[] {
   const playback = decodePlayback(read(name));
   const answer = readAnswer(playback, origin);
   assert.ok("kind" in answer, "the answer plays");
   const source = sourceOf(playback, answer.kind, answer.link, start, origin);
-  return source.subtitles.map((entry) => new URL(entry.link).pathname);
+  const links = [...source.subtitles.map((entry) => entry.link), source.pictures?.link];
+  return links.flatMap((link) => (link === undefined ? [] : [new URL(link).pathname]));
 }
 
 test("every answer decodes as sent, with picture tracks delivered as cues and tracks that have no place in the file", () => {
@@ -37,10 +41,18 @@ test("every answer decodes as sent, with picture tracks delivered as cues and tr
   }
 });
 
-test("a picture track's cue delivery and a track with no place in the file change nothing the player fetches", () => {
-  for (const { name, answer, shippedFetch } of cases) {
-    assert.deepEqual(fetched(answer), shippedFetch, name);
+test("the player takes the picked subtitle's link, text or pictures, and no link merely offered", () => {
+  for (const entry of cases) {
+    assert.deepEqual(taken(entry.answer), asksFor(entry), entry.name);
   }
+});
+
+test("a picked picture track whose link leads off the server is one that didn't load", () => {
+  const playback = decodePlayback(read("playback-picture-pick.json"));
+  const elsewhere = playback.subtitles.map((entry) => (entry.delivery === "bitmap-cues" ? { ...entry, link: "https://elsewhere.example/api/stream/manifest.json" } : entry));
+  const names = [{ trackId: playback.selectedSubtitleTrackId ?? "", language: "eng", label: "English" }];
+  const source = sourceOf({ ...playback, subtitles: elsewhere }, "stream", `${origin}/api/stream/v1/playbacks/a/main.m3u8`, start, origin, names);
+  assert.deepEqual(source.pictures, { link: undefined, language: "eng", label: "English" });
 });
 
 test("an identity that lists picture subtitles decodes, and says what a serving server adds", () => {

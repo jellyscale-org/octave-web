@@ -28,6 +28,13 @@ export interface PlayerStart {
   readonly paused: boolean;
 }
 
+// The picked subtitle of pictures, drawn over the film; no link where the answer's can't be used.
+export interface PictureSubtitle {
+  readonly link: string | undefined;
+  readonly language: string;
+  readonly label?: string;
+}
+
 // What to play. Every link is secret: never logged, stored, shown or put in an address.
 export interface PlayerSource {
   readonly link: string;
@@ -39,6 +46,7 @@ export interface PlayerSource {
   // A stream's position 0, in seconds into the film.
   readonly streamStart?: number;
   readonly subtitles: readonly SubtitleLink[];
+  readonly pictures?: PictureSubtitle;
   // From the beginning, playing, unless it says otherwise.
   readonly start?: PlayerStart;
   // The film's length as the server knows it; without it, as the browser reports it.
