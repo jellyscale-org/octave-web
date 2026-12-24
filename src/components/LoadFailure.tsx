@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { knownCard } from "../data/serverLists.ts";
 import { untrusted } from "../data/untrusted.ts";
@@ -21,14 +21,19 @@ function LoadFailure({ heading, back, onBack }: LoadFailureProps) {
   const [asking, setAsking] = useState(false);
   const [unanswered, setUnanswered] = useState(0);
   const retry = useRef<HTMLButtonElement>(null);
-  useEffect(() => retry.current?.focus(), []);
+  // It starts at its top, wherever the screen before it was scrolled to.
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    retry.current?.focus({ preventScroll: true });
+  }, []);
 
   async function tryAgain() {
     setAsking(true);
-    // Back pressed while this asks leaves the screen: the page it goes to is not loaded again.
-    if (await reloadIfServerAnswers(() => retry.current !== null)) return;
+    const outcome = await reloadIfServerAnswers();
+    if (outcome === "reloading") return;
     setAsking(false);
-    setUnanswered((count) => count + 1);
+    // A server that answered, if only with an error, shows this device is online.
+    setUnanswered((count) => (outcome === "no-answer" ? count + 1 : 0));
   }
 
   // Drawn anew for each try without an answer, so it is announced each time.
