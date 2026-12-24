@@ -68,7 +68,8 @@ export function subtitleChoice(
   interfaceCode = interfaceLanguage(),
 ): SubtitleChoice | undefined {
   const { pickedId, pendingId, joinedId, keptId } = subtitles;
-  const rows = namedTracks(version, "subtitle", interfaceCode, [pickedId, joinedId, pendingId, keptId]).map((named) => rowOf(named.track, named.name));
+  // Of tracks that read alike the first of these has the row, in the order the menu checks them.
+  const rows = namedTracks(version, "subtitle", interfaceCode, [joinedId, pickedId, pendingId, keptId]).map((named) => rowOf(named.track, named.name));
   if (!subtitles.picks || rows.length === 0) return undefined;
   const choose = (id: string | undefined, turnOff: () => void, thisPlayOnly?: boolean) => {
     // Already on its way: no second Play.

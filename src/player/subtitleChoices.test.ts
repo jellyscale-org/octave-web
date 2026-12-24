@@ -63,6 +63,8 @@ test("of two tracks alike the one showing, on its way or kept has the one row", 
     assert.deepEqual(ids({ picks: true, [held]: "second" }), ["second", "french"], held);
   }
   assert.deepEqual(ids({ picks: true, pickedId: "second", keptId: "first" }), ["second", "french"]);
+  // The menu checks the one joined to a pick of sound before the one showing, so that one has the row.
+  assert.deepEqual(ids({ picks: true, pickedId: "first", joinedId: "second" }), ["second", "french"]);
 });
 
 test("a track that shares another's row still plays when it is chosen again", () => {
