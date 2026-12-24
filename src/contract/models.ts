@@ -5,6 +5,38 @@ export interface AudioCapability {
   maxChannels: number;
 }
 
+export interface BitmapCanvas {
+  height: number;
+  width: number;
+}
+
+export interface BitmapCue {
+  endMs: number;
+  forced: boolean;
+  objects: readonly BitmapObject[];
+  startMs: number;
+  window: number;
+}
+
+export interface BitmapCueManifest {
+  canvas: BitmapCanvas;
+  complete: boolean;
+  cues: readonly BitmapCue[];
+  forced: boolean;
+  readyWindows: readonly number[];
+  windowCount: number;
+  windowMs: number;
+}
+
+export interface BitmapObject {
+  height: number;
+  len: number;
+  off: number;
+  width: number;
+  x: number;
+  y: number;
+}
+
 export interface CannotPlay {
   picture?: string;
   reason?: string;
