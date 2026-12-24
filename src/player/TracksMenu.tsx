@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useState, type KeyboardEvent } from "react";
 import { words } from "../words.ts";
 import type { AudioChoice, AudioRow } from "./audioChoices.ts";
 import type { Tracks } from "./engine.ts";
@@ -12,7 +12,7 @@ function Choices({ name, heading, unmet, options, chosen, onChoose }: {
   heading: string;
   // What the profile's language asked for that the film can't give, said under the heading.
   unmet?: string;
-  options: readonly AudioRow[];
+  options: readonly (AudioRow & { readonly description?: string })[];
   chosen: string;
   onChoose: (id: string) => void;
 }) {
@@ -23,30 +23,36 @@ function Choices({ name, heading, unmet, options, chosen, onChoose }: {
       {/* A menu allows no status inside it, so the line is plain text the group describes, and the menu's live note
           below says it once when it comes. */}
       {unmet && <p className="player-choices__unmet" id={`${ids}-unmet`}>{unmet}</p>}
-      {options.map((option, index) => (
-        <button
-          key={option.id}
-          className="player-choice"
-          type="button"
-          role="menuitemradio"
-          aria-checked={option.id === chosen}
-          aria-disabled={option.disabled || undefined}
-          // A note describes its row, so the row's name stays the track's.
-          aria-labelledby={option.note ? `${ids}-${index}-name` : undefined}
-          aria-describedby={option.note ? `${ids}-${index}-note` : undefined}
-          tabIndex={-1}
-          onClick={() => {
-            if (!option.disabled) onChoose(option.id);
-          }}
-        >
-          {option.note ? (
-            <span className="player-choice__words">
-              <span id={`${ids}-${index}-name`}>{option.label}</span>
-              <small className="player-choice__note" id={`${ids}-${index}-note`}>{option.note}</small>
-            </span>
-          ) : option.label}
-        </button>
-      ))}
+      {options.map((option, index) => {
+        const note = option.note ? `${ids}-${index}-note` : undefined;
+        const about = option.description ? `${ids}-${index}-about` : undefined;
+        return (
+          <Fragment key={option.id}>
+            <button
+              className="player-choice"
+              type="button"
+              role="menuitemradio"
+              aria-checked={option.id === chosen}
+              aria-disabled={option.disabled || undefined}
+              // A note or a description describes its row, so the row's name stays the track's.
+              aria-labelledby={note ? `${ids}-${index}-name` : undefined}
+              aria-describedby={[note, about].filter(Boolean).join(" ") || undefined}
+              tabIndex={-1}
+              onClick={() => {
+                if (!option.disabled) onChoose(option.id);
+              }}
+            >
+              {option.note ? (
+                <span className="player-choice__words">
+                  <span id={`${ids}-${index}-name`}>{option.label}</span>
+                  <small className="player-choice__note" id={note}>{option.note}</small>
+                </span>
+              ) : option.label}
+            </button>
+            {about && <span id={about} hidden>{option.description}</span>}
+          </Fragment>
+        );
+      })}
     </div>
   );
 }

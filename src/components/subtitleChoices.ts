@@ -1,4 +1,4 @@
-import { canChoose, subtitleNote } from "../data/subtitleRule.ts";
+import { canChoose, subtitleDescription, subtitleNote } from "../data/subtitleRule.ts";
 import type { NamedTrack } from "../data/titleDetails.ts";
 import type { Choice } from "./ChoiceMenu.tsx";
 
@@ -14,7 +14,8 @@ export function chosenSubtitle(tracks: readonly NamedTrack[], chosen: string | u
 // A track that can't be chosen is listed with its note, as the player lists it.
 function choiceOf(named: NamedTrack, chosen: string): Choice {
   const note = subtitleNote(named.track);
-  return { id: named.track.id, label: named.name, selected: named.track.id === chosen, ...(note === undefined ? {} : { detail: note, disabled: true }) };
+  const row = { id: named.track.id, label: named.name, selected: named.track.id === chosen, description: subtitleDescription(named.track) };
+  return note === undefined ? row : { ...row, detail: note, disabled: true };
 }
 
 // The Subtitles choices: Off first, kept at the top however far the tracks scroll, then the tracks as named, marked

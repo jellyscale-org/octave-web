@@ -1,3 +1,4 @@
+import { words } from "../words.ts";
 import { noTracks, type Engine, type EngineListener, type PictureSubtitle, type Tracks } from "./engine.ts";
 import { languageName } from "./labels.ts";
 import type { MediaScope } from "./linkGuard.ts";
@@ -15,7 +16,13 @@ export async function withPictures(
   listener: EngineListener,
   start: (listener: EngineListener) => Promise<Engine>,
 ): Promise<Engine> {
-  const row = { id: rowId, label: pictures.label ?? languageName(pictures.language || undefined), language: pictures.language || undefined, outside: true };
+  const row = {
+    id: rowId,
+    label: pictures.label ?? languageName(pictures.language || undefined),
+    language: pictures.language || undefined,
+    outside: true,
+    description: words["tracks.subtitlesAsPictures"](),
+  };
   let film: Tracks = noTracks;
   let drawing: PictureDrawing | undefined;
   let notLoaded: Tracks["notLoaded"];

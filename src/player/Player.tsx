@@ -56,7 +56,6 @@ export interface PlayerProps {
   // Which version plays, when the server chose another, for How it plays.
   version?: string;
   // How it plays says why for each subtitle of pictures this browser can't show.
-  pictureSubtitles?: readonly string[];
   // The title's subtitles, where the server takes a pick of one.
   subtitles?: SubtitleChoice;
   // What the profile keeps for this film or show: whether the sound playing is it, and the subtitle it keeps.
@@ -178,7 +177,7 @@ function keptLine(kept: PlayerProps["kept"], tracks: Tracks): string | undefined
   return words["tracks.keptFor"]({ title: kept.title });
 }
 
-export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, versionTracks, version, pictureSubtitles, subtitles, kept, subtitlesOff, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, next, id, onVideo, takeError, onRetry, failureNames }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, versionTracks, version, subtitles, kept, subtitlesOff, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, next, id, onVideo, takeError, onRetry, failureNames }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -455,7 +454,6 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
             sourceKind={source.kind}
             versionTracks={versionTracks}
             version={version}
-            pictureSubtitles={pictureSubtitles}
             menu={menu}
             onMenu={setMenu}
             onSubtitles={chooseSubtitles}

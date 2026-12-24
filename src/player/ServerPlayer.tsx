@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useBackToTitle } from "../components/goBack.ts";
 import { TitleColor } from "../components/useTitleColor.ts";
 import { posterArt, wideArt } from "../data/posters.ts";
-import { choosablePick, pictureSubtitleLines } from "../data/subtitleRule.ts";
+import { choosablePick } from "../data/subtitleRule.ts";
 import type { EpisodeDetails, FilmDetails } from "../contract/models.ts";
 import { episodeNumbers, episodeTitle } from "../data/episodeWords.ts";
 import { everySubtitle, readyVersions, seasonSlug } from "../data/titleDetails.ts";
@@ -146,7 +146,6 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const playingSound = tracks.find((track) => track.id === soundId);
   const asked = details.versions.find((version) => version.id === state.source.chosen?.asked);
   const version = versionPlaying(state.source.chosen, asked?.picture, playing?.picture);
-  const pictureSubtitles = pictureSubtitleLines(everySubtitle(playing));
   const subtitleColumn = subtitleChoice(playing, { ...state.subtitles, keptId: state.kept.subtitles }, playback.chooseSubtitles, playback.clearSubtitlePick);
   const unmet = unmetNotes(state.hinted, playing?.tracks ?? [], kind);
   return (
@@ -167,7 +166,6 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
         subtitles={subtitleColumn}
         kept={{ title, sound: soundId !== undefined && state.kept.audio === soundId, subtitleId: state.kept.subtitles }}
         unmet={unmet}
-        pictureSubtitles={pictureSubtitles}
         subtitlesOff={picks.subtitlesOff}
         refusedSubtitle={state.subtitles.refusedId !== undefined}
         endsSoon={state.endsSoon}

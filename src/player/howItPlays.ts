@@ -15,8 +15,6 @@ export interface HowRow {
   readonly differs: boolean;
   // The reasons for this row, in the server's order, as one paragraph.
   readonly why?: string;
-  // Facts about the row's part, each on a line of its own beneath it.
-  readonly facts?: readonly string[];
 }
 
 export interface HowItPlaysView {
@@ -231,32 +229,29 @@ function soundHere(how: How, track: Track): string | undefined {
   return sound && sameChannels && hasAtmos(track) ? words["info.withoutAtmos"]({ sound }) : sound;
 }
 
-function row(part: string, film: string | undefined, here: string | undefined, why: readonly string[] = [], facts: readonly string[] = []): HowRow {
+function row(part: string, film: string | undefined, here: string | undefined, why: readonly string[] = []): HowRow {
   return {
     part,
     film,
     here,
     differs: film !== undefined && here !== undefined && film !== here,
     ...(why.length > 0 ? { why: why.join(" ") } : {}),
-    ...(facts.length > 0 ? { facts } : {}),
   };
 }
 
 // A row with nothing known is left out.
-const known = (entry: HowRow) => entry.film !== undefined || entry.here !== undefined || entry.why !== undefined || entry.facts !== undefined;
+const known = (entry: HowRow) => entry.film !== undefined || entry.here !== undefined || entry.why !== undefined;
 
-export function howItPlays({ how, sound, subtitles, pictureSubtitles = [], version }: {
+export function howItPlays({ how, sound, subtitles, version }: {
   how: How | undefined;
   // The film's track that plays, where the answer names it.
   sound: Track | undefined;
   // The subtitles showing, or Off; none where the one showing has no name.
   subtitles: string | undefined;
-  // Why each subtitle of pictures this browser can't show isn't shown: under Subtitles, whether or not any shows.
-  pictureSubtitles?: readonly string[];
   // Which version plays, when the server chose another.
   version?: string;
 }): HowItPlaysView {
-  const subtitleRow = row(words["heading.subtitles"](), subtitles, subtitles, [], pictureSubtitles);
+  const subtitleRow = row(words["heading.subtitles"](), subtitles, subtitles);
   if (!how) return { notes: version ? [version] : [], rows: [subtitleRow].filter(known) };
   const placed = reasons(how, sound);
   const here = size(how.picture.width);

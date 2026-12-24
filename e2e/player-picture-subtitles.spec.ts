@@ -5,8 +5,8 @@ import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 
-// A release build signed in to the local fake of jellyscale, which delivers 12 Rooms' subtitle of pictures with a
-// published set of cues and picks it itself. The film is 30 s long; in the set "hd", cues made for a 1920×1038 canvas
+// A release build signed in to the local fake of jellyscale, which delivers 12 Rooms' Japanese subtitle of pictures
+// with a published set of cues. The film is 30 s long; in the set "hd", cues made for a 1920×1038 canvas
 // show at 0–2 s, 3–8 s, 10–12 s, 15–18 s (one line at the top and one at the foot), 20–26 s (two cues overlapping
 // from 22 to 24) and nowhere else.
 test.use({ storageState: emptyBrowser });
@@ -32,6 +32,23 @@ async function watchPaused(page: Page) {
     await showTheBand(page);
     await page.getByRole("button", { name: words["action.pause"](), exact: true }).click();
   }
+}
+
+const subtitleRow = (page: Page, name: string) =>
+  page.getByRole("group", { name: words["heading.subtitles"]() }).getByRole("menuitemradio", { name, exact: true });
+
+async function openTracks(page: Page) {
+  await showTheBand(page);
+  await page.getByRole("button", { name: words["action.subtitlesAndAudio"](), exact: true }).click();
+}
+
+// The viewer picks the subtitle of pictures, and the menu is closed again.
+async function watchPictures(page: Page) {
+  await watchPaused(page);
+  await openTracks(page);
+  await subtitleRow(page, "Japanese").click();
+  await expect(subtitleRow(page, "Japanese")).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
 }
 
 // A click on the timeline at a place in the film, as a viewer makes it.
@@ -69,7 +86,7 @@ for (const film of ["film", "converted", "late"]) {
   test(`pictures show at the film's own time on the ${film} film, where they were made, through seeks back and forth`, async ({ page }) => {
     await cookie(page, "fake-pictures", "hd");
     await cookie(page, "fake-film", film);
-    await watchPaused(page);
+    await watchPictures(page);
 
     await showsLines(page, 4, ["foot"]);
     await showsLines(page, 9, []);
@@ -83,7 +100,7 @@ for (const film of ["film", "converted", "late"]) {
 
 test("the pictures keep to the picture's box on a window of another shape", async ({ page }) => {
   await cookie(page, "fake-pictures", "hd");
-  await watchPaused(page);
+  await watchPictures(page);
   await showsLines(page, 4, ["foot"]);
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -97,7 +114,7 @@ test("a picture that can't be read is left out and the ones beside it still show
   // The first line of the cue with two: its header is left whole and everything after it is wiped.
   pack.fill(0, 1981 + 24, 2538);
   await page.route("**/bitmap/windows/0.pack", (route) => route.fulfill({ body: pack, contentType: "application/octet-stream" }));
-  await watchPaused(page);
+  await watchPictures(page);
 
   await showsLines(page, 16.5, ["foot"]);
   await showsLines(page, 4, ["foot"]);
@@ -106,7 +123,7 @@ test("a picture that can't be read is left out and the ones beside it still show
 test("while the film plays in the small window no picture is left on the page, and it returns with the film", async ({ page, browserName }) => {
   test.skip(browserName === "firefox", "Firefox gives a page no picture-in-picture of its own");
   await cookie(page, "fake-pictures", "hd");
-  await watchPaused(page);
+  await watchPictures(page);
   await showsLines(page, 4, ["foot"]);
 
   const button = page.getByRole("button", { name: words["action.pictureInPicture"]() });
@@ -118,4 +135,21 @@ test("while the film plays in the small window no picture is left on the page, a
   await showTheBand(page);
   await button.click();
   await expect.poll(() => drawnLines(page)).toEqual(["foot"]);
+});
+
+test("the track of pictures is a row like any other, described as one caption settings don't change", async ({ page }) => {
+  await cookie(page, "fake-pictures", "hd");
+  await watchPaused(page);
+  await openTracks(page);
+
+  const japanese = subtitleRow(page, "Japanese");
+  await expect(japanese).not.toHaveAttribute("aria-disabled", "true");
+  await expect(japanese).toHaveAccessibleDescription(words["tracks.subtitlesAsPictures"]());
+  await japanese.focus();
+  const asked = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/api/v1/playbacks"));
+  await page.keyboard.press("Enter");
+  expect(((await asked).postDataJSON() as { subtitleTrackId?: string }).subtitleTrackId).toBe("rooms-pictures");
+  await expect(japanese).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await showsLines(page, 4, ["foot"]);
 });

@@ -53,20 +53,20 @@ const withPictures: Version = {
   ],
 };
 
-test("a subtitle of pictures or from a file beside the film is listed with its note and can't be chosen", () => {
+test("a subtitle of pictures can be chosen; one from a file beside the film is listed with its note and can't be", () => {
   const tracks = namedTracks(withPictures, "subtitle", "en-US");
   const rows = subtitleChoices(tracks, subtitlesOff, "Off").map(({ id, detail, disabled }) => ({ id, detail, disabled }));
   assert.deepEqual(rows, [
     { id: "off", detail: undefined, disabled: undefined },
     { id: "english", detail: undefined, disabled: undefined },
-    { id: "pictures", detail: "Not supported", disabled: true },
+    { id: "pictures", detail: undefined, disabled: undefined },
     { id: "beside", detail: "Not available yet", disabled: true },
   ]);
 });
 
-test("a file's default subtitle of pictures is never the one shown as chosen", () => {
+test("a file's default subtitle of pictures is shown as chosen, and a pick that can't be chosen is not", () => {
   const tracks = namedTracks(withPictures, "subtitle", "en-US");
-  assert.equal(chosenSubtitle(tracks, undefined), subtitlesOff);
-  assert.equal(chosenSubtitle(tracks, "pictures"), subtitlesOff);
+  assert.equal(chosenSubtitle(tracks, undefined), "pictures");
+  assert.equal(chosenSubtitle(tracks, "beside"), "pictures");
   assert.equal(chosenSubtitle(tracks, "english"), "english");
 });
