@@ -9,6 +9,7 @@ import { Stage } from "./Stage.tsx";
 import { GenreChips, RatingBadge } from "./TitleFacts.tsx";
 import { useTabBar } from "./TabBar.tsx";
 import { useNameFit } from "./useNameFit.ts";
+import { useSideways } from "./useSideways.ts";
 
 // A quiet choice on the card: what it chooses in secondary text, the value in use, a chevron. With nothing else to
 // choose it is only words.
@@ -73,32 +74,18 @@ interface TitleCardProps {
   hold?: "note" | "keep";
 }
 
-interface WordsProps {
-  name: string;
-  headingRef: Ref<HTMLHeadingElement>;
+interface DetailsProps {
   label?: string;
-  facts: string;
   phoneFacts: string;
   enriched?: TitleCardProps["enriched"];
   narrow: boolean;
 }
 
-// The title's words. In a window at least 600 px wide: the facts and score, the title, its genres and description.
-// Under 600 px: the title, one plain line, and a teaser of the description, which is read in full below the stage. The
-// two are one tree, so the title stays the same heading, and keeps the viewer's focus, as the window crosses 600 px.
-function Words({ name, headingRef, label, facts, phoneFacts, enriched, narrow }: WordsProps) {
-  const rating = enriched?.rating;
+// The words that only tell of the title: nothing here takes focus, so they can change places as the window does.
+function Details({ label, phoneFacts, enriched, narrow }: DetailsProps) {
   const description = enriched?.description;
-  const wideMeta = !narrow && Boolean(facts || rating);
   return (
     <>
-      {wideMeta && (
-        <div className="title-card__meta">
-          {facts && <p className="title-card__facts">{facts}</p>}
-          {rating && <RatingBadge rating={rating} />}
-        </div>
-      )}
-      <h1 className="title-card__name" tabIndex={-1} ref={headingRef}>{name}</h1>
       {label && <p className="title-card__label">{label}</p>}
       {narrow && phoneFacts && <p className="title-card__facts">{phoneFacts}</p>}
       {!narrow && <GenreChips genres={enriched?.genres ?? []} />}
@@ -107,18 +94,33 @@ function Words({ name, headingRef, label, facts, phoneFacts, enriched, narrow }:
   );
 }
 
-// A film's or show's page on its stage: the title and its facts, then Play and the choices; in a wide window also the
-// score, genres and description.
+// A film's or show's page on its stage. In a window at least 600 px wide: the facts and score, the title, its genres and
+// description, then Play and the choices. Under 600 px: the title, one plain line, and a teaser of the description,
+// which is read in full below the stage. On a phone held sideways Play comes straight after the title, and the genres
+// and description after Play. They are one tree: the title, Play and the choices never move in it, so they keep the
+// viewer's focus and an open menu as the window changes.
 export function TitleCard({ name, headingRef, title, label, facts, phoneFacts, enriched, actions, choices, hold }: TitleCardProps) {
   const narrow = useTabBar();
+  const sideways = useSideways();
   const intro = useHeldWords(title.id, hold);
   useNameFit(intro, narrow, name);
+  const rating = enriched?.rating;
+  const wideMeta = !narrow && Boolean(facts || rating);
+  const details = <Details label={label} phoneFacts={phoneFacts} enriched={enriched} narrow={narrow} />;
   return (
     <Stage title={title}>
       <div className="title-card__intro" ref={intro}>
-        <Words name={name} headingRef={headingRef} label={label} facts={facts} phoneFacts={phoneFacts} enriched={enriched} narrow={narrow} />
+        {wideMeta && (
+          <div className="title-card__meta">
+            {facts && <p className="title-card__facts">{facts}</p>}
+            {rating && <RatingBadge rating={rating} />}
+          </div>
+        )}
+        <h1 className="title-card__name" tabIndex={-1} ref={headingRef}>{name}</h1>
+        {!sideways && details}
       </div>
       <div className="title-card__actions">{actions}</div>
+      {sideways && <div className="title-card__details">{details}</div>}
       {choices}
     </Stage>
   );

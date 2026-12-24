@@ -1,0 +1,65 @@
+/*
+ * A phone held sideways, at least 600 px wide and under 500 px tall: Home's lead and a title's page fit the title and
+ * Play on the first screen. The words start below the top bar, and words too tall for the stage grow it downward.
+ */
+
+@media (min-width: calc(@breakpoint(ref.breakpoint.width.tab-bar-max) + 1px)) and (max-height: @breakpoint(ref.breakpoint.height.player-short-max)) {
+  .title-card {
+    --stage-height: calc(100svh - var(--header-block-size));
+    padding-block: calc(var(--header-block-size) + var(--sys-space-s)) var(--sys-space-m);
+  }
+
+  .title-card .title-card__name,
+  .title-page .title-card__name {
+    font-size: 2.5rem;
+    line-height: 1.05;
+  }
+
+  .placeholder--name {
+    block-size: calc(2.5rem * 1.05);
+  }
+
+  /* ---------- Home: the title, its line, then Play ---------- */
+
+  .lead .title-card__facts {
+    margin-block-end: 0;
+  }
+
+  .lead .title-card__name:last-child {
+    margin-block-end: 0;
+  }
+
+  .lead .title-card__actions {
+    margin-block-start: var(--ref-space-12);
+  }
+
+  /* ---------- A title's page: the title, Play, then the rest of its words (TitleCard.tsx) ---------- */
+
+  /* The words stand at the top, so Play keeps its place on the first screen however much comes after it. */
+  .title-page .title-card {
+    min-block-size: var(--stage-height);
+    align-items: flex-start;
+    /* The rating's shape hangs 2 px over its line. */
+    padding-block: calc(var(--header-block-size) + var(--sys-space-s) + var(--sys-space-xs) / 2) var(--sys-space-xl);
+  }
+
+  .title-page .title-card__meta {
+    margin-block-end: var(--sys-space-xs);
+  }
+
+  .title-page .title-card__actions {
+    margin-block-start: var(--sys-space-m);
+  }
+
+  .title-card__details {
+    margin-block-start: var(--sys-space-xl);
+  }
+
+  .title-card__details:empty {
+    display: none;
+  }
+
+  .title-card__details > :first-child {
+    margin-block-start: 0;
+  }
+}
