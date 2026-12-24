@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { screenReady, wordsInFont } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import {
-  changeTitle, doubleText, expectNoSidewaysScroll, expectOnFirstScreen, lineCount, openTitle, sidewaysPhones, twoLineName, widePicture, wordsBelowBar,
+  changeTitle, doubleText, expectNoSidewaysScroll, expectOnFirstScreen, expectPosterWhole, lineCount, openTitle, sidewaysPhones, twoLineName, widePicture, wordsBelowBar,
 } from "./sideways.ts";
 import { seedSignIn } from "./signIn.ts";
 
@@ -87,6 +87,16 @@ for (const size of sidewaysPhones) {
         expect(await lineCount(heading(page))).toBe(2);
         await expectOnFirstScreen(page, heading(page), play(page));
       }
+    });
+
+    test("with only a poster, it stands whole beside the words, and a title of two lines keeps to two", async ({ page }) => {
+      await openTitle(page, harbour, "The Harbour");
+      await expectPosterWhole(page);
+      await changeTitle(page, harbour, { name: twoLineName });
+      await openTitle(page, harbour, twoLineName);
+      expect(await lineCount(heading(page))).toBe(2);
+      await expectPosterWhole(page);
+      await expectOnFirstScreen(page, heading(page), play(page));
     });
 
     test("with no picture, and with nothing known but its name and year, the title and Play are whole on the first screen", async ({ page }) => {
@@ -182,6 +192,16 @@ test("only a window at least 600 px wide and under 500 px tall puts Play before 
   ] as const) {
     await page.setViewportSize({ width, height });
     await expect.poll(() => partsInOrder(page), `${width}x${height}`).toEqual(order);
+  }
+});
+
+test("beside a very long title, and in the narrowest sideways window, the poster is whole and clear of the words", async ({ page }) => {
+  await changeTitle(page, harbour, { name: `${twoLineName}, and What the Keeper Found There When the Sea at Last Went Quiet` });
+  for (const size of [{ width: 782, height: 269 }, { width: 600, height: 499 }, { width: 600, height: 300 }]) {
+    await page.setViewportSize(size);
+    await openTitle(page, harbour, `${twoLineName}, and What the Keeper Found There When the Sea at Last Went Quiet`);
+    await expectPosterWhole(page);
+    await expectNoSidewaysScroll(page);
   }
 });
 

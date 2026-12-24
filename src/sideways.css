@@ -6,6 +6,8 @@
 @media (min-width: calc(@breakpoint(ref.breakpoint.width.tab-bar-max) + 1px)) and (max-height: @breakpoint(ref.breakpoint.height.player-short-max)) {
   .title-card {
     --stage-height: calc(100svh - var(--header-block-size));
+    /* It holds its poster, where it has one, so what follows starts below that. */
+    min-block-size: max(var(--stage-height), calc(var(--header-block-size) + var(--place-height, 0px) + 2 * var(--sys-space-s)));
     padding-block: calc(var(--header-block-size) + var(--sys-space-s)) var(--sys-space-m);
   }
 
@@ -17,6 +19,41 @@
 
   .placeholder--name {
     block-size: calc(2.5rem * 1.05);
+  }
+
+  /* ---------- Only a poster: whole on the first screen, clear of the bar, the page's margin and the words ---------- */
+
+  .title-card--poster {
+    --place-most: calc(var(--stage-height) - 2 * var(--sys-space-s));
+    --place-height: clamp(
+      calc(var(--place-most) / 2),
+      calc((100cqi - 2 * var(--stage-inset) - var(--gutter) - var(--stage-words-min)) * 1.5),
+      var(--place-most)
+    );
+  }
+
+  .title-card--poster .title-card__body {
+    inline-size: calc(100cqi - 2 * var(--stage-inset) - var(--gutter) - var(--place-height) * 2 / 3);
+  }
+
+  .title-card__poster {
+    inset-block-start: calc(var(--header-block-size) + var(--sys-space-s));
+    inset-inline-end: var(--stage-inset);
+  }
+
+  .title-card__poster .picture {
+    border-radius: var(--ref-radius-row);
+  }
+
+  /* At larger text a title's page puts the poster behind its words (title.css), edge to edge. */
+  @container page (max-width: @breakpoint-rem(ref.breakpoint.width.lead-stacked-max)) {
+    .title-page .title-card__poster {
+      inset: 0;
+    }
+
+    .title-page .title-card__poster .picture {
+      border-radius: 0;
+    }
   }
 
   /* ---------- Home: the title, its line, then Play ---------- */
@@ -37,7 +74,6 @@
 
   /* The words stand at the top, so Play keeps its place on the first screen however much comes after it. */
   .title-page .title-card {
-    min-block-size: var(--stage-height);
     align-items: flex-start;
     /* The rating's shape hangs 2 px over its line. */
     padding-block: calc(var(--header-block-size) + var(--sys-space-s) + var(--sys-space-xs) / 2) var(--sys-space-xl);

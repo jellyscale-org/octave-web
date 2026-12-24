@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { wordsInFont } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
-import { doubleText, expectNoSidewaysScroll, expectOnFirstScreen, lineCount, sidewaysPhones, twoLineName, wordsBelowBar } from "./sideways.ts";
+import { doubleText, expectNoSidewaysScroll, expectOnFirstScreen, expectPosterWhole, lineCount, sidewaysPhones, twoLineName, wordsBelowBar } from "./sideways.ts";
 import { seedSignIn } from "./signIn.ts";
 
 // Home on a phone held sideways, against the local fake of jellyscale: at least 600 px wide and under 500 px tall, the
@@ -41,22 +41,31 @@ for (const size of sidewaysPhones) {
       });
     }
 
-    test("a title to continue, on two lines, and its Resume are whole on the first screen", async ({ page }) => {
-      // The poster beside the words leaves them a narrower column than a wide picture does.
-      const name = "The Lighthouse at the End of the Long Winter";
+    test("a title to continue, on one line beside its poster, and its Resume are whole on the first screen", async ({ page }) => {
+      await page.context().addCookies([{ name: "fake-continue", value: "yes", url: fakeServerAddress }]);
+      await seedSignIn(page, page.request);
+      await page.goto(fakeServerAddress);
+      await expect(play(page)).toHaveAccessibleName(/^Resume/);
+      await wordsInFont(page);
+      await expectOnFirstScreen(page, title(page), play(page));
+      await expectPosterWhole(page);
+    });
+
+    test("a title to continue, on two lines beside its poster, and its Resume are whole on the first screen", async ({ page }) => {
       await page.context().addCookies([{ name: "fake-continue", value: "yes", url: fakeServerAddress }]);
       await page.route((address) => address.pathname === "/api/v1/continue-watching", async (route) => {
         const body = await (await route.fetch()).json() as { entries: { show: Record<string, unknown> }[] };
         const [first, ...rest] = body.entries;
-        await route.fulfill({ status: 200, json: { ...body, entries: [{ ...first, show: { ...first?.show, name } }, ...rest] } });
+        await route.fulfill({ status: 200, json: { ...body, entries: [{ ...first, show: { ...first?.show, name: twoLineName } }, ...rest] } });
       });
       await seedSignIn(page, page.request);
       await page.goto(fakeServerAddress);
-      await expect(title(page)).toHaveText(name);
+      await expect(title(page)).toHaveText(twoLineName);
       await expect(play(page)).toHaveAccessibleName(/^Resume/);
       await wordsInFont(page);
       expect(await lineCount(title(page))).toBe(2);
       await expectOnFirstScreen(page, title(page), play(page));
+      await expectPosterWhole(page);
     });
 
     test("a very long title, and twice the text size, start below the bar and keep to the window's width", async ({ page }) => {
