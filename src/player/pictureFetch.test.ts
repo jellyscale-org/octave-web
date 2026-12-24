@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createServer, type RequestListener } from "node:http";
+import type { AddressInfo } from "node:net";
+import { test, type TestContext } from "node:test";
+import { mediaScope, type MediaScope } from "./linkGuard.ts";
+import { fetchManifest, fetchPack, PicturesFailed } from "./pictureFetch.ts";
+
+const folder = new URL("../../spec/contract/fixtures/subtitles/", import.meta.url);
+const file = (name: string) => readFileSync(new URL(name, folder));
+const listPath = "/api/stream/v1/playbacks/a/subtitles/t.4/bitmap/manifest.json";
+
+async function serve(context: TestContext, answer: RequestListener): Promise<{ scope: MediaScope; link: string; asked: string[] }> {
+  const asked: string[] = [];
+  const server = createServer((request, response) => {
+    asked.push(request.url ?? "");
+    answer(request, response);
+  });
+  context.after(() => server.close());
+  await new Promise<void>((listening) => server.listen(0, "127.0.0.1", listening));
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const scope = mediaScope(`${origin}/api/stream/v1/playbacks/a/main.m3u8`);
+  assert.ok(scope);
+  return { scope, link: `${origin}${listPath}`, asked };
+}
+
+const within = (ms = 5_000) => AbortSignal.timeout(ms);
+const saysWhy = (why: PicturesFailed["why"]) => (error: unknown) => error instanceof PicturesFailed && error.why === why;
+
+test("the list of cues is read at its link, and a window's pictures beside it", async (context) => {
+  const { scope, link, asked } = await serve(context, (request, response) => {
+    response.end(file(request.url?.endsWith(".pack") ? "bitmap/hd/windows/1.pack" : "bitmap/hd/manifest.json"));
+  });
+  assert.equal((await fetchManifest(scope, link, within())).cues.length, 13);
+  assert.deepEqual(Buffer.from(await fetchPack(scope, link, 1, within())), file("bitmap/hd/windows/1.pack"));
+  assert.deepEqual(asked, [listPath, listPath.replace("manifest.json", "windows/1.pack")]);
+});
+
+test("a window with no picture is an empty answer, not a failure", async (context) => {
+  const { scope, link } = await serve(context, (_, response) => response.end());
+  assert.equal((await fetchPack(scope, link, 1, within())).length, 0);
+});
+
+test("a server still reading is asked again after the time it says", async (context) => {
+  let times = 0;
+  const { scope, link, asked } = await serve(context, (_, response) => {
+    times += 1;
+    if (times === 1) return void response.writeHead(503, { "Retry-After": "1" }).end(file("refusal-window-not-ready.json"));
+    response.end("pictures");
+  });
+  const began = Date.now();
+  assert.equal(Buffer.from(await fetchPack(scope, link, 0, within())).toString(), "pictures");
+  assert.ok(Date.now() - began >= 950, "not before the time the server gave");
+  assert.equal(asked.length, 2);
+});
+
+test("a time to wait longer than the whole limit ends at the limit, without asking again", async (context) => {
+  const { scope, link, asked } = await serve(context, (_, response) => response.writeHead(503, { "Retry-After": "60" }).end());
+  await assert.rejects(fetchPack(scope, link, 0, within(300)));
+  assert.equal(asked.length, 1);
+});
+
+test("a refusal that will not pass is not asked again, and says whether the track can be had", async (context) => {
+  let status = 422;
+  const { scope, link, asked } = await serve(context, (_, response) => {
+    const body = status === 422 ? "refusal-bitmap-track-unavailable.json" : "refusal-playback-ended.json";
+    response.writeHead(status).end(JSON.stringify(JSON.parse(file(body).toString()).body));
+  });
+  await assert.rejects(fetchManifest(scope, link, within()), saysWhy("unavailable"));
+  status = 410;
+  await assert.rejects(fetchManifest(scope, link, within()), saysWhy("failed"));
+  assert.equal(asked.length, 2);
+});
+
+test("a redirect is not followed", async (context) => {
+  const { scope, link, asked } = await serve(context, (_, response) => response.writeHead(302, { Location: "/api/stream/v1/playbacks/a/elsewhere" }).end());
+  await assert.rejects(fetchManifest(scope, link, within(500)));
+  assert.ok(asked.every((path) => path === listPath));
+});
+
+test("an address outside the play's own folder is never asked for", async (context) => {
+  const { scope, asked } = await serve(context, (_, response) => response.end());
+  await assert.rejects(fetchManifest(scope, "/api/stream/v1/playbacks/another/manifest.json", within()), saysWhy("failed"));
+  await assert.rejects(fetchPack(scope, "https://elsewhere.example/api/stream/v1/playbacks/a/manifest.json", 0, within()), saysWhy("failed"));
+  assert.deepEqual(asked, []);
+});
+
+test("an answer too large, or not a list of cues, is refused", async (context) => {
+  let body: Buffer = Buffer.alloc(9 * 1024 * 1024, " ");
+  const { scope, link } = await serve(context, (_, response) => response.end(body));
+  await assert.rejects(fetchManifest(scope, link, within()), saysWhy("failed"));
+  body = Buffer.from("{}");
+  await assert.rejects(fetchManifest(scope, link, within()), saysWhy("failed"));
+});
