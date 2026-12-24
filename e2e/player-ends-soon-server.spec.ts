@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import { untrusted } from "../src/data/untrusted.ts";
 import { clock } from "../src/player/time.ts";
-import { filmOpened, showTheBand } from "./ready.ts";
+import { fadesEnded, filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 
@@ -96,6 +96,7 @@ async function expectInsideWindow(panel: Locator) {
 }
 
 async function expectNoSeriousFinding(page: Page) {
+  await fadesEnded(page);
   const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 }

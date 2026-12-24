@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { isolate } from "../src/data/untrusted.ts";
 import { words } from "../src/words.ts";
-import { filmOpened, showTheBand } from "./ready.ts";
+import { fadesEnded, filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 
@@ -36,8 +36,7 @@ async function openHowItPlays(page: Page, how?: string, version?: string) {
 }
 
 async function expectNoSeriousFinding(page: Page) {
-  // A tooltip or a panel scanned while it fades reads as faint text, so the scan waits for every fade to end.
-  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation instanceof CSSTransition).length)).toBe(0);
+  await fadesEnded(page);
   const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 }

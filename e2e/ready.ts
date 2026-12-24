@@ -7,6 +7,14 @@ export async function screenReady(page: Page, heading?: string) {
   await expect(screen).toBeVisible();
 }
 
+// A tooltip, panel or notice scanned while it fades reads as faint text, so a scan waits until nothing is still fading.
+// An animation with no end, such as a loader's turn, is not waited for.
+export async function fadesEnded(page: Page) {
+  await expect.poll(() => page.evaluate(() => document.getAnimations()
+    .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime))
+    .length)).toBe(0);
+}
+
 export async function initialScreenReady(page: Page, heading?: string) {
   await screenReady(page, heading);
   await expect(page.locator("body")).toBeFocused();
