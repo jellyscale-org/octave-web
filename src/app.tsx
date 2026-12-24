@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { HashRouter, Navigate, Route, Routes, useMatch, useNavigationType, useParams } from "react-router";
 import { ViewerProvider } from "./data/viewer.tsx";
 import { returnedTo } from "./components/goBack.ts";
@@ -13,21 +13,22 @@ import { Person } from "./pages/Person.tsx";
 import { WhosWatching } from "./pages/WhosWatching.tsx";
 import { useProfiles } from "./signIn/profiles.ts";
 import { laterScreen } from "./components/laterScreen.tsx";
+import { PlayerLoadFailure, SettingsLoadFailure, TitleLoadFailure } from "./components/LoadFailure.tsx";
 
 // Title pages and Settings load apart from the first load. They are fetched once the first screen is drawn, so opening
 // one waits for nothing.
-const TitlePage = laterScreen(async () => (await import("./pages/TitlePage.tsx")).TitlePage);
-const Settings = laterScreen(async () => (await import("./pages/Settings.tsx")).Settings);
+const TitlePage = laterScreen(async () => (await import("./pages/TitlePage.tsx")).TitlePage, TitleLoadFailure);
+const Settings = laterScreen(async () => (await import("./pages/Settings.tsx")).Settings, SettingsLoadFailure);
 
 // Player code, hls.js included, loads only when a title is opened.
-const PlayerPage = lazy(() => import("./player/PlayerPage.tsx"));
+const PlayerPage = laterScreen(async () => (await import("./player/PlayerPage.tsx")).default, PlayerLoadFailure);
 
 // Back and Forward never land in a film: a player left behind opens its title's page instead, ready to play.
 function PlayerRoute() {
   const { titleId = "" } = useParams();
   const left = useNavigationType() === "POP" && returnedTo();
   if (left) return <Navigate to={`/title/${titleId}`} replace />;
-  return <Suspense><PlayerPage /></Suspense>;
+  return <Suspense><PlayerPage.Screen /></Suspense>;
 }
 
 function Screens() {

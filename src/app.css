@@ -524,10 +524,6 @@ a {
   mask: var(--icon-source) center / contain no-repeat;
 }
 
-.icon--back {
-  --icon-source: url("../public/icons/back.svg");
-}
-
 .icon--caret-left {
   --icon-source: url("../public/icons/caret-left.svg");
 }
@@ -577,7 +573,7 @@ a {
 }
 
 /* Drawn in the page by Icon, so it shows with no connection: no mask to fetch. */
-.icon--alert {
+.icon--drawn {
   background: none;
   -webkit-mask: none;
   mask: none;

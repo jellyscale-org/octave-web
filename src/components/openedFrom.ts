@@ -2,6 +2,14 @@
 
 export type Tab = "home" | "films" | "shows" | "account";
 
+// Where a title's page goes back to when the viewer arrived directly: the list its kind belongs to, or Home when the
+// kind is not known.
+export function parentOf(kind: string | undefined): Tab {
+  if (kind === "film") return "films";
+  if (kind === "show" || kind === "season" || kind === "episode") return "shows";
+  return "home";
+}
+
 // The route an address is about: its own part after the hash, without the query. The first address of a tab has no
 // route yet: Home.
 export function routeOf(address: string): string {
