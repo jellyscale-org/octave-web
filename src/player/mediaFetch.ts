@@ -47,14 +47,19 @@ export async function linkAnswers(scope: MediaScope, method: "HEAD" | "GET" = "H
   }
 }
 
-// The body as text, or undefined when the server answers without it. Rejects on a refused address,
-// a redirect, an abort or a lost connection; the error never carries the address.
-export async function fetchMediaText(scope: MediaScope, address: string, signal?: AbortSignal): Promise<string | undefined> {
+// The server's answer, whatever its status. Rejects on a refused address, a redirect, an abort or a lost
+// connection; the error never carries the address.
+export async function fetchMedia(scope: MediaScope, address: string, signal?: AbortSignal): Promise<Response> {
   const request = mediaRequest(scope, address, signal ? { signal } : {});
   if (!request) throw new Error("refused");
-  const response = await fetch(request).catch(() => {
+  return fetch(request).catch(() => {
     throw new Error("failed");
   });
+}
+
+// The body as text, or undefined when the server answers without it. Rejects as fetchMedia does.
+export async function fetchMediaText(scope: MediaScope, address: string, signal?: AbortSignal): Promise<string | undefined> {
+  const response = await fetchMedia(scope, address, signal);
   if (!response.ok) return undefined;
   return response.text().catch(() => {
     throw new Error("failed");
