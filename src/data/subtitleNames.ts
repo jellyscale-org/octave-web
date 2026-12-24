@@ -36,18 +36,18 @@ const scriptForms: Readonly<Record<string, () => string>> = { Hans: writtenForms
 const spokenCodes: Readonly<Record<string, () => string>> = { yue: spokenForms.cantonese, cmn: spokenForms.mandarin };
 
 const regions = new Intl.DisplayNames("en", { type: "region", fallback: "none" });
-// The long name of Hong Kong adds its status; the short style has the plain name, but shortens other places too.
+// The long names of Hong Kong and Macao add their status; the short style has the plain names, but shortens other places too.
 const shortRegions = new Intl.DisplayNames("en", { type: "region", style: "short", fallback: "none" });
 const scripts = new Intl.DisplayNames("en", { type: "script", fallback: "none" });
 
 function regionName(region: string | undefined): string | undefined {
   // The platform names ZZ "Unknown Region".
   if (region === undefined || region === "ZZ") return undefined;
-  return (region === "HK" ? shortRegions : regions).of(region);
+  return (region === "HK" || region === "MO" ? shortRegions : regions).of(region);
 }
 
 function scriptName(script: string | undefined): string | undefined {
-  if (script === undefined) return undefined;
+  if (script === undefined || script === "Zzzz") return undefined;
   return scriptForms[script]?.() ?? scripts.of(script);
 }
 
@@ -172,12 +172,16 @@ export function subtitleRows(tracks: readonly Track[], interfaceCode: string | u
   // A code of its own for a spoken form of Chinese reads as Chinese.
   const bare = read.map((track) => languageName(spokenByCode(track) ? "zho" : track.language));
   const languages = qualifiedNames(bare, read.map(variantsOf), bare.filter((_, index) => read[index] && spokenByCode(read[index])));
-  const named = rows.map((row, index) => {
-    const name = subtitlePurposes(languages[index] ?? "", marksOf(read[index] ?? row.track));
-    return { ...row, name: row.track.derived === true ? words["tracks.textCopy"]({ name }) : name };
-  });
+  const named = rows.map((row, index) => ({ ...row, name: subtitlePurposes(languages[index] ?? "", marksOf(read[index] ?? row.track)) }));
 
   const ordered = inSubtitleOrder(named, interfaceCode);
-  const labels = numberLabels(ordered.map((row) => row.name));
+  // The tracks read are numbered first, so a copy takes its original's number; then copies alike are numbered.
+  const originals = ordered.filter(({ track }) => track.derived !== true);
+  const numbered = numberLabels(originals.map((row) => row.name));
+  const labels = numberLabels(ordered.map((row) => {
+    if (row.track.derived !== true) return numbered[originals.indexOf(row)] ?? row.name;
+    const original = originals.findIndex((other) => other.tracks.some((track) => track.id === row.track.derivedFrom));
+    return words["tracks.textCopy"]({ name: numbered[original] ?? row.name });
+  }));
   return ordered.map((row, index) => ({ tracks: row.tracks, name: labels[index] ?? row.name }));
 }

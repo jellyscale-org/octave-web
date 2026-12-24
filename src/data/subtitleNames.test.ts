@@ -161,6 +161,36 @@ test("a text copy takes its picture track's name and says it is one", () => {
   ), ["Spanish (Latin America)", "Spanish (Latin America) · Text copy", "Spanish (Spain)"]);
 });
 
+const secondPicture = subtitle("second", "spa", null, { codec: "dvd_subtitle", image: true, text: false });
+const spanishPictures = [subtitle("first", "spa", null, { codec: "hdmv_pgs_subtitle", image: true, text: false }), secondPicture];
+const copyOf = (derivedFrom: string, id = `copy-of-${derivedFrom}`) => subtitle(id, "spa", null, { codec: "webvtt", derived: true, derivedFrom });
+
+test("a text copy takes its own picture track's number, whatever order the copies come in", () => {
+  assert.deepEqual(names(...spanishPictures, copyOf("second")), ["Spanish", "Spanish (2)", "Spanish (2) · Text copy"]);
+  assert.deepEqual(listed([...spanishPictures, copyOf("second"), copyOf("first")]), [
+    ["first", "Spanish"], ["second", "Spanish (2)"],
+    ["copy-of-second", "Spanish (2) · Text copy"], ["copy-of-first", "Spanish · Text copy"],
+  ]);
+});
+
+test("a copy of a hidden duplicate is named for the duplicate's row, and copies are numbered only where they read the same", () => {
+  const twin = { ...secondPicture, id: "second-twin" };
+  assert.deepEqual(names(...spanishPictures, twin, copyOf("second-twin")), ["Spanish", "Spanish (2)", "Spanish (2) · Text copy"]);
+  assert.deepEqual(names(...spanishPictures, copyOf("second"), { ...copyOf("second", "other-format"), codec: "subrip" }), [
+    "Spanish", "Spanish (2)", "Spanish (2) · Text copy", "Spanish (2) · Text copy (2)",
+  ]);
+});
+
+test("a text copy whose picture track is missing is named from its own facts", () => {
+  assert.deepEqual(names(subtitle("plain", "spa"), copyOf("gone")), ["Spanish", "Spanish · Text copy"]);
+  assert.deepEqual(names(copyOf("gone"), { ...copyOf("lost"), codec: "subrip" }), ["Spanish · Text copy", "Spanish · Text copy (2)"]);
+});
+
+test("a script or region the platform only calls unknown is left out, and Macao is named as shortly as Hong Kong", () => {
+  assert.deepEqual(names(subtitle("unknown", "zho-Zzzz"), subtitle("simple", "zho-Hans")), ["Chinese", "Chinese (Simplified)"]);
+  assert.deepEqual(names(subtitle("macao", "zho-MO"), subtitle("hong-kong", "zho-HK")), ["Chinese (Hong Kong)", "Chinese (Macao)"]);
+});
+
 test("a clue read from a title never moves a row, and a track with no language still says its purpose", () => {
   assert.deepEqual(listed([subtitle("sdh", "eng", "SDH"), subtitle("plain", "eng")]).map(([id]) => id), ["sdh", "plain"]);
   // A region the title shares with another track's code leaves the label, but the row stays where the codes put it.
