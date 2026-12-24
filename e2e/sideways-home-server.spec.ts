@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { wordsInFont } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
-import { doubleText, expectNoSidewaysScroll, expectOnFirstScreen, expectPosterWhole, lineCount, sidewaysPhones, twoLineName, wordsBelowBar } from "./sideways.ts";
+import { doubleText, expectNoSidewaysScroll, expectOnFirstScreen, expectPosterWhole, footOf, lineCount, sidewaysPhones, twoLineName, widePicture, wordsBelowBar } from "./sideways.ts";
 import { seedSignIn } from "./signIn.ts";
 
 // Home on a phone held sideways, against the local fake of jellyscale: at least 600 px wide and under 500 px tall, the
@@ -49,6 +49,26 @@ for (const size of sidewaysPhones) {
       await wordsInFont(page);
       await expectOnFirstScreen(page, title(page), play(page));
       await expectPosterWhole(page);
+      expect(await footOf(page.locator(".title-card__poster .picture"))).toBeCloseTo(await footOf(play(page)), 0);
+    });
+
+    test("the next row stands in the same place beside a poster as under a wide picture", async ({ page }) => {
+      await page.context().addCookies([{ name: "fake-continue", value: "yes", url: fakeServerAddress }]);
+      await seedSignIn(page, page.request);
+      await page.goto(fakeServerAddress);
+      const row = page.getByRole("heading", { name: "Continue watching" });
+      await expect(page.locator(".title-card__poster")).toBeVisible();
+      await wordsInFont(page);
+      await expect(row).toBeInViewport({ ratio: 1 });
+      const besidePoster = await footOf(row);
+      await page.route((address) => address.pathname === "/api/v1/continue-watching", async (route) => {
+        const answer = await (await route.fetch()).text();
+        await route.fulfill({ status: 200, contentType: "application/json", body: answer.replaceAll('"widePicture":null', `"widePicture":${JSON.stringify(widePicture)}`) });
+      });
+      await page.reload();
+      await expect(page.locator(".title-card__art")).toBeVisible();
+      await wordsInFont(page);
+      expect(await footOf(row)).toBeCloseTo(besidePoster, 0);
     });
 
     test("a title to continue, on two lines beside its poster, and its Resume are whole on the first screen", async ({ page }) => {

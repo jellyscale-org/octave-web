@@ -41,6 +41,11 @@ async function boxOf(part: Locator) {
   return box;
 }
 
+export async function footOf(part: Locator): Promise<number> {
+  const box = await boxOf(part);
+  return box.y + box.height;
+}
+
 // How far under the top bar the stage's first words start, the rating's own shape included.
 export async function wordsBelowBar(page: Page): Promise<number> {
   const bar = await boxOf(page.getByRole("banner"));

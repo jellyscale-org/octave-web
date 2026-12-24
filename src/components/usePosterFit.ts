@@ -15,7 +15,7 @@ function widestLine(heading: HTMLElement): number {
 
 // On a phone held sideways the poster is as tall as the first screen allows, unless that gives a title of two lines a
 // third, which would push Play down: then the words get the width two lines need, and the poster what is left. A title
-// that takes three lines beside even the smallest poster leaves it at its largest.
+// that takes three lines beside even the smallest poster gets that one, and so the most room.
 export function usePosterFit(stage: RefObject<HTMLElement | null>, active: boolean, name: string) {
   useLayoutEffect(() => {
     const outer = stage.current;
@@ -25,8 +25,8 @@ export function usePosterFit(stage: RefObject<HTMLElement | null>, active: boole
       outer.style.removeProperty(wordsLeast);
       if (!runsPast(heading)) return;
       outer.style.setProperty(wordsLeast, "100vw");
-      if (runsPast(heading)) outer.style.removeProperty(wordsLeast);
-      else outer.style.setProperty(wordsLeast, `${Math.ceil(widestLine(heading)) + 1}px`);
+      if (runsPast(heading)) return;
+      outer.style.setProperty(wordsLeast, `${Math.ceil(widestLine(heading)) + 1}px`);
     };
     let current = true;
     fit();

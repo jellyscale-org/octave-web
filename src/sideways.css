@@ -6,8 +6,6 @@
 @media (min-width: calc(@breakpoint(ref.breakpoint.width.tab-bar-max) + 1px)) and (max-height: @breakpoint(ref.breakpoint.height.player-short-max)) {
   .title-card {
     --stage-height: calc(100svh - var(--header-block-size));
-    /* It holds its poster, where it has one, so what follows starts below that. */
-    min-block-size: max(var(--stage-height), calc(var(--header-block-size) + var(--place-height, 0px) + 2 * var(--sys-space-s)));
     padding-block: calc(var(--header-block-size) + var(--sys-space-s)) var(--sys-space-m);
   }
 
@@ -30,6 +28,12 @@
       calc((100cqi - 2 * var(--stage-inset) - var(--gutter) - var(--stage-words-min)) * 1.5),
       var(--place-most)
     );
+  }
+
+  /* Home's poster ends level with the foot of Play, so the row beneath stands where it does under a wide picture. At
+     larger text the words grow the stage, and the poster is then as tall as a title of one line and its Play. */
+  .lead .title-card--poster {
+    --place-most: max(7rem, calc(var(--stage-height) - var(--header-block-size) - var(--sys-space-s) - var(--sys-space-m)));
   }
 
   .title-card--poster .title-card__body {
@@ -74,6 +78,8 @@
 
   /* The words stand at the top, so Play keeps its place on the first screen however much comes after it. */
   .title-page .title-card {
+    /* It holds its poster, where it has one, so what follows starts below that. */
+    min-block-size: max(var(--stage-height), calc(var(--header-block-size) + var(--place-height, 0px) + 2 * var(--sys-space-s)));
     align-items: flex-start;
     /* The rating's shape hangs 2 px over its line. */
     padding-block: calc(var(--header-block-size) + var(--sys-space-s) + var(--sys-space-xs) / 2) var(--sys-space-xl);

@@ -205,6 +205,19 @@ test("beside a very long title, and in the narrowest sideways window, the poster
   }
 });
 
+test("a title that needs three lines beside any poster gets the smallest one, half the height of the largest", async ({ page }) => {
+  await page.setViewportSize({ width: 782, height: 269 });
+  const posterHeight = async () => (await page.locator(".title-card__poster .picture").boundingBox())?.height ?? 0;
+  await openTitle(page, harbour, "The Harbour");
+  const largest = await posterHeight();
+  const longName = `${twoLineName}, and What the Keeper Found There`;
+  await changeTitle(page, harbour, { name: longName });
+  await openTitle(page, harbour, longName);
+  expect(await lineCount(heading(page))).toBe(3);
+  expect(await posterHeight()).toBeCloseTo(largest / 2, 0);
+  await expectPosterWhole(page);
+});
+
 // Turned: an upright phone to a sideways one and back.
 const upright = { width: 390, height: 844 };
 const onSide = { width: 844, height: 390 };
