@@ -1,6 +1,8 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { untrusted } from "../src/data/untrusted.ts";
 import { words } from "../src/words.ts";
-import { screenReady } from "./ready.ts";
+import { fadesEnded, screenReady } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn, signInButton } from "./signIn.ts";
 
@@ -12,8 +14,10 @@ const quietCoast = "5eb97db7-0e14-4f7e-a883-38f7173f875f";
 const filmName = "The Quiet Coast";
 // Oldest first, the film's card is drawn at the top of the list.
 const films = "#/films?sort=oldest";
+const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const titleCode = /\/assets\/TitlePage-[^/]+\.js$/;
 const settingsCode = /\/assets\/Settings-[^/]+\.js$/;
+const playerCode = /\/assets\/PlayerPage-[^/]+\.js$/;
 
 const missing = (route: Route) => route.fulfill({ status: 404, contentType: "text/html", body: "" });
 const cut = (route: Route) => route.abort("connectionfailed");
@@ -38,6 +42,29 @@ function filmCard(page: Page) {
 
 function filmHeading(page: Page) {
   return page.getByRole("heading", { level: 1, name: filmName });
+}
+
+// The title page's Play names the film, what it does and when it ends.
+function playButton(page: Page) {
+  return page.getByRole("button", { name: `${filmName}, ${words["action.play"]()},` });
+}
+
+function failureHeading(page: Page, word: "error.loadTitle" | "error.loadPlayer" | "error.loadSettings") {
+  return page.getByRole("heading", { level: 1, name: words[word](), exact: true });
+}
+
+function tryAgain(page: Page) {
+  return page.getByRole("button", { name: words["action.tryAgain"](), exact: true });
+}
+
+function backLink(page: Page, title: string) {
+  return page.getByRole("main").getByRole("link", { name: words["action.backToTitle"]({ title }), exact: true });
+}
+
+async function seriousFindings(page: Page) {
+  await fadesEnded(page);
+  const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+  return results.violations.filter(({ impact }) => impact === "serious" || impact === "critical");
 }
 
 test("a title page and Settings open with no new request once the first screen is drawn", async ({ page }) => {
@@ -91,6 +118,30 @@ test("the signed-out page asks for no title page or Settings code", async ({ pag
   expect(asked.filter((url) => titleCode.test(url) || settingsCode.test(url))).toEqual([]);
 });
 
+test("a title page whose code fails to load offers Try again, which opens it, and Back", async ({ page }) => {
+  const loads = countPageLoads(page);
+  await page.route(titleCode, missing);
+  await openSignedIn(page, `#/title/${quietCoast}`);
+
+  // Missing from the release itself: the page loads once more, then settles on the failure.
+  await expect(failureHeading(page, "error.loadTitle")).toBeVisible();
+  await expect(tryAgain(page)).toBeFocused();
+  await expect(page.getByRole("main").getByRole("link")).toHaveCount(1);
+  await page.waitForTimeout(2_000);
+  expect(loads.count).toBe(2);
+  expect(await seriousFindings(page)).toEqual([]);
+
+  // Still missing: Try again loads the page and shows the failure again.
+  await tryAgain(page).press("Enter");
+  await expect.poll(() => loads.count).toBe(3);
+  await expect(failureHeading(page, "error.loadTitle")).toBeVisible();
+
+  await page.unroute(titleCode);
+  await tryAgain(page).click();
+  await expect(filmHeading(page)).toBeVisible();
+  expect(page.url()).toBe(`${fakeServerAddress}#/title/${quietCoast}`);
+});
+
 test("a tab left open across a new release opens the title by loading the page again, keeping where it was", async ({ page }) => {
   const loads = countPageLoads(page);
   // The old page's file is gone until the page is loaded again.
@@ -102,6 +153,86 @@ test("a tab left open across a new release opens the title by loading the page a
   expect(loads.count).toBe(2);
   await page.goBack();
   await expect(filmCard(page)).toBeFocused();
+});
+
+test("with no connection, Try again keeps the screen, says to check, and works once the device is back online", async ({ page }) => {
+  // A phone's width, where the title page also has Back at its top left.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const loads = countPageLoads(page);
+  await page.route(titleCode, cut);
+  await openSignedIn(page, films);
+  await expect(filmCard(page)).toBeVisible();
+  await page.context().setOffline(true);
+  await filmCard(page).click();
+
+  await expect(failureHeading(page, "error.loadTitle")).toBeVisible();
+  // The way back is drawn in the page: what is first shown with no connection cannot be fetched.
+  await expect(page.locator(".title-page__back svg")).toHaveCount(1);
+  const check = page.getByRole("alert").getByText(words["error.checkOnline"]());
+  await expect(check).toHaveCount(0);
+
+  await tryAgain(page).click();
+  await expect(check).toBeVisible();
+  const said = await check.elementHandle();
+  await tryAgain(page).click();
+  // The line is drawn anew, so the same words are announced again.
+  await expect.poll(() => said?.evaluate((element) => element.isConnected)).toBe(false);
+  await expect(check).toBeVisible();
+  await expect(tryAgain(page)).toBeFocused();
+  expect(loads.count).toBe(1);
+
+  await page.context().setOffline(false);
+  await page.unroute(titleCode);
+  await tryAgain(page).click();
+  await expect(filmHeading(page)).toBeVisible();
+});
+
+test("Settings whose code fails to load offers Try again, and Back, by keyboard on a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.route(settingsCode, missing);
+  await openSignedIn(page, "#/settings");
+
+  await expect(failureHeading(page, "error.loadSettings")).toBeVisible();
+  await expect(tryAgain(page)).toBeFocused();
+  await expect(tryAgain(page)).toBeInViewport();
+  expect(await seriousFindings(page)).toEqual([]);
+
+  await page.keyboard.press("Tab");
+  const back = page.getByRole("main").getByRole("link");
+  await expect(back).toBeFocused();
+  await expect(back).toBeInViewport();
+  await back.press("Enter");
+  await expect(page).toHaveURL(`${fakeServerAddress}#/account`);
+});
+
+test("a player whose code fails to load offers Try again, and Back to the title it was opened from", async ({ page }) => {
+  await page.route(playerCode, missing);
+  await openSignedIn(page, `#/title/${quietCoast}`);
+  await expect(filmHeading(page)).toBeVisible();
+  await playButton(page).click();
+
+  await expect(failureHeading(page, "error.loadPlayer")).toBeVisible();
+  await expect(tryAgain(page)).toBeFocused();
+  expect(await seriousFindings(page)).toEqual([]);
+
+  await page.unroute(playerCode);
+  await tryAgain(page).click();
+  await expect(page.locator("video")).toBeVisible();
+});
+
+test("Back from a player that didn't load goes to the title, named where it is known", async ({ page }) => {
+  await page.route(playerCode, missing);
+  await openSignedIn(page, `#/watch/${quietCoast}`);
+  await expect(failureHeading(page, "error.loadPlayer")).toBeVisible();
+
+  // Opened directly, nothing has named the title yet.
+  await page.getByRole("link", { name: words["action.backToDetails"](), exact: true }).click();
+  await expect(filmHeading(page)).toBeVisible();
+
+  await playButton(page).click();
+  await expect(failureHeading(page, "error.loadPlayer")).toBeVisible();
+  await backLink(page, untrusted(filmName) ?? "").click();
+  await expect(filmHeading(page)).toBeVisible();
 });
 
 test("a slow title page keeps the screen it was opened from, and Back during it stays there", async ({ page }) => {

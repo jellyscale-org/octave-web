@@ -93,6 +93,28 @@
   margin-inline: 0;
 }
 
+/* ---------- Can't play: the whole-screen error on black ---------- */
+
+/* Over everything the player holds, with the words at the page's own edge; it scrolls where they run long. */
+.player__cant-play {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  overflow: auto;
+  padding-block-end: var(--sys-space-xl);
+  background: var(--ref-color-black);
+}
+
+.player__cant-play > .sign-in__main--error {
+  margin-inline: var(--page-edge);
+}
+
+/* A player that didn't load has no frame around it: it fills the window itself. */
+.main > .player__cant-play {
+  position: fixed;
+  margin: 0;
+}
+
 /* Inside the app's page, as for a title that couldn't load, it keeps the page's own edge. */
 .main > .sign-in__main--error {
   margin-inline: var(--page-inset);

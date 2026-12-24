@@ -57,7 +57,7 @@ export function rememberTitle(name: string): void {
 }
 
 // The title the entry before this one shows, when it is a title's page the viewer has been on.
-function titlePageBehind(): string | undefined {
+export function titlePageBehind(): string | undefined {
   const from = openedFrom();
   return from === undefined ? undefined : titleNames.get(routeOf(from));
 }

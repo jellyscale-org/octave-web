@@ -1,4 +1,27 @@
-// Failures of code fetched ahead of need, which stay silent: the page-wide handler leaves them alone.
+import { callServer } from "../signIn/client.ts";
+
+// Code that didn't arrive is asked for again by loading the page again: React keeps a lazy screen's failure, some
+// browsers keep a failed import, and only a page loaded again learns a new release's file names.
+
+// A page that came from a reload this recently fails the same way again: it shows the failure, so code truly missing
+// never loads the page forever.
+const settleMs = 10_000;
+
+export function justReloaded(): boolean {
+  const [navigation] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+  return navigation?.type === "reload" && performance.now() < settleMs;
+}
+
+// A page on its way somewhere else has its code loads stopped by the browser: loading it again would undo that going.
+let leaving = false;
+window.addEventListener("beforeunload", () => (leaving = true));
+window.addEventListener("pageshow", () => (leaving = false));
+
+export function isLeaving(): boolean {
+  return leaving;
+}
+
+// Failures a screen's own loader shows, so the page-wide handler leaves them alone.
 const claimed = new WeakSet<object>();
 
 export function claim(error: unknown): void {
@@ -7,4 +30,12 @@ export function claim(error: unknown): void {
 
 export function isClaimed(error: Error): boolean {
   return claimed.has(error);
+}
+
+// Loads the page again only once the server answers: without it, loading again would lose the app itself.
+export async function reloadIfServerAnswers(stillWanted: () => boolean = () => true): Promise<boolean> {
+  const answer = await callServer("identity");
+  if (answer.kind === "no-answer" || leaving || !stillWanted()) return false;
+  window.location.reload();
+  return true;
 }

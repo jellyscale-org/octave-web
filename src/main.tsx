@@ -4,7 +4,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app.tsx";
 import { revealKeyboardFocus } from "./components/revealFocus.ts";
-import { isClaimed } from "./components/reload.ts";
+import { isClaimed, isLeaving, justReloaded } from "./components/reload.ts";
 import "./tokens.css";
 import "./fonts.css";
 import "./app.css";
@@ -39,28 +39,14 @@ import "./tabBar.css";
 
 revealKeyboardFocus();
 
-// A page that came from a reload this recently fails the same way again: it shows the failure, so code truly missing
-// never loads the page forever.
-const settleMs = 10_000;
-
-function justReloaded(): boolean {
-  const [navigation] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-  return navigation?.type === "reload" && performance.now() < settleMs;
-}
-
-// A page on its way somewhere else has its code loads stopped by the browser: loading it again would undo that going.
-let leaving = false;
-window.addEventListener("beforeunload", () => (leaving = true));
-window.addEventListener("pageshow", () => (leaving = false));
-
 // A page left open across a new release asks for code by names the release no longer has, and asks for them again each
 // time: only the page loaded again learns the new names. Without a connection, loading it again would lose the app
-// itself, so the failure shows with its Try again. Code fetched ahead of need claims its failure just after this event,
-// and loads nothing again.
+// itself, so the failure shows with its Try again. A screen's own loader claims its failure just after this event and
+// decides for itself.
 window.addEventListener("vite:preloadError", (event) => {
   const reloaded = justReloaded();
   setTimeout(() => {
-    if (isClaimed(event.payload) || leaving || !navigator.onLine || reloaded) return;
+    if (isClaimed(event.payload) || isLeaving() || !navigator.onLine || reloaded) return;
     window.location.reload();
   });
 });

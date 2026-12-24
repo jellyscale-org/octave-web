@@ -3,7 +3,7 @@ import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import { backWord, rememberTitle, tabAddress, useGoBack } from "../components/goBack.ts";
 import { TitleBack } from "../components/TitleBack.tsx";
-import type { Tab } from "../components/openedFrom.ts";
+import { parentOf, type Tab } from "../components/openedFrom.ts";
 import { refusalWords } from "../components/ListStates.tsx";
 import { FaintWordmark, WholeScreenError } from "../components/States.tsx";
 import { TitleColor } from "../components/useTitleColor.ts";
@@ -19,14 +19,6 @@ import { words } from "../words.ts";
 import { FilmPage } from "./FilmPage.tsx";
 import { ShowPage } from "./ShowPage.tsx";
 import { TitleWaiting, type TitleProblemState } from "./TitleWaiting.tsx";
-
-// Where a title's page goes back to when the viewer arrived directly: the list its kind belongs to, or Home when the
-// kind is not known.
-function parentOf(kind: TitleDetails["kind"] | undefined): Tab {
-  if (kind === "film") return "films";
-  if (kind === "show" || kind === "season" || kind === "episode") return "shows";
-  return "home";
-}
 
 // Where a season's or an episode's id leads: its show's page, at its season.
 function showAddress(details: TitleDetails): string | undefined {  if (details.kind === "season") return `/title/${details.showId}/season/${seasonSlug(details)}`;

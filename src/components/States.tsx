@@ -56,7 +56,7 @@ interface WholeScreenErrorProps {
   // Where what failed sits, in a small line above the heading, such as an episode's show and place.
   context?: string;
   // What may be wrong or what Octave does next, where the heading alone doesn't say it.
-  body?: string;
+  body?: ReactNode;
   // The heading, where the screen moves focus to it.
   headingRef?: Ref<HTMLHeadingElement>;
   // The ways forward, the first of them the primary.
