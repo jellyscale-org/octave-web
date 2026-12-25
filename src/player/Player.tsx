@@ -239,25 +239,21 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
     if (subtitles?.choose(id, turnSubtitlesOff, thisPlayOnly)) return;
     engine.chooseSubtitles(id);
   };
-  // A subtitle a Play was to bring and didn't leaves subtitles off, as the notice over the film says, the stream's
-  // default too.
-  const notBrought = subtitles?.undeliverable ?? subtitles?.missed;
+  // A subtitle a Play was refused leaves subtitles off, as the notice over the film says, the stream's default too.
+  const undeliverable = subtitles?.undeliverable;
   useEffect(() => {
-    if (notBrought) holdOff.current = true;
-  }, [notBrought]);
-  // Signs a later Play does bring show again: after the viewer's own Off, no Play asks for them.
-  const brought = subtitles?.pickedId;
-  useEffect(() => {
-    if (brought !== undefined) holdOff.current = false;
-  }, [brought]);
+    if (undeliverable) holdOff.current = true;
+  }, [undeliverable]);
+  // Signs a Play didn't bring leave them off the same way, only until a later Play brings them.
+  const missed = subtitles?.missed !== undefined;
   const offAppliedTo = useRef<string>(undefined);
   const subtitleTracks = engine.tracks.subtitles.length;
   useEffect(() => {
     // Only once the engine is there to be told: a file lists its subtitles as it starts.
-    if (!holdOff.current || !engine.started || subtitleTracks === 0 || offAppliedTo.current === source.link) return;
+    if (!(holdOff.current || missed) || !engine.started || subtitleTracks === 0 || offAppliedTo.current === source.link) return;
     offAppliedTo.current = source.link;
     engine.chooseSubtitles(undefined);
-  }, [subtitleTracks, engine, source.link]);
+  }, [subtitleTracks, engine, source.link, missed]);
   const { phase: opening, resumed, askPaused } = useOpening(video, engine.started, engine.failed, (openedPartway) => {
     if (openedPartway) band.show();
     // A page the countdown or Next episode took the viewer to gives the keyboard to its transport once it has opened.
