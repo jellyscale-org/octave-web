@@ -3,8 +3,9 @@ import type { Engine, EngineListener, SubtitleLink, TrackKind, Tracks } from "./
 import { forgetFilmStart, noteStreamStart } from "./filmClock.ts";
 import { languageName, sortedChoices, trackLabels, type TrackMarks } from "./labels.ts";
 import type { MediaScope } from "./linkGuard.ts";
-import { fetchMediaText, mediaRequest } from "./mediaFetch.ts";
+import { mediaRequest } from "./mediaFetch.ts";
 import { parseCues, SubtitleCues } from "./subtitleCues.ts";
+import { openTextSubtitle, type TextSubtitle } from "./textSubtitle.ts";
 
 const forDeaf = "public.accessibility.describes-music-and-sound";
 const describesVideo = "public.accessibility.describes-video";
@@ -47,9 +48,6 @@ const retryRequest = 5;
 // hls.js's stream states while a segment is on its way or waiting to be asked for again; hls.js does not export them.
 const fetchingStates: ReadonlySet<string> = new Set(["FRAG_LOADING", "FRAG_LOADING_WAITING_RETRY"]);
 
-// How long a WebVTT link may take to answer before the subtitle is left off, as the file player's links are bounded.
-const subtitleTimeoutMs = 10_000;
-
 // Which choice a non-fatal error belongs to: a track's playlist or one of its segments.
 function errorKind(details: string, fragmentType: string | undefined): TrackKind | undefined {
   if (details === Hls.ErrorDetails.AUDIO_TRACK_LOAD_ERROR || details === Hls.ErrorDetails.AUDIO_TRACK_LOAD_TIMEOUT) return "audio";
@@ -71,12 +69,14 @@ function saysNotReady(details: string, code: number | undefined, response: unkno
   return response instanceof Response && response.headers.has("Retry-After");
 }
 
-// A subtitle sent outside the stream at its own link: loading until its cues are in, or left off if they never come.
+// A subtitle sent outside the stream at its own link: waited for while it is chosen, until its cues are in, or left
+// off if they never come.
 interface ExternalChoice {
   readonly id: string;
   readonly label: string;
   readonly language?: string;
-  state: "loading" | "ready" | "failed";
+  readonly text: TextSubtitle;
+  ready: boolean;
   shown: boolean;
 }
 
@@ -145,51 +145,51 @@ export function startStream(
   const cues = new SubtitleCues(video);
   const pending: Partial<Record<TrackKind, Pending>> = {};
   let notLoaded: Tracks["notLoaded"];
-  const externals: ExternalChoice[] = subtitles.map((subtitle, index) => ({
-    id: `external-${index}`,
-    label: subtitle.label ?? languageName(subtitle.language || undefined),
-    language: subtitle.language || undefined,
-    state: "loading",
-    shown: true,
-  }));
-  const shownExternal = () => externals.find((choice) => choice.shown);
-  const subtitleFetch = new AbortController();
-  const subtitleTimer = window.setTimeout(() => subtitleFetch.abort(), subtitleTimeoutMs);
   // A link that has expired or a WebVTT that fails: the film plays on with subtitles off, and the menu says so.
-  const leaveExternalOff = (choice: ExternalChoice) => {
+  const leaveExternalOff = (choice: ExternalChoice, unavailable: boolean) => {
     const wasShown = choice.shown;
-    choice.state = "failed";
     choice.shown = false;
     // A subtitle the viewer has since left says nothing about itself.
     if (!wasShown) return;
-    notLoaded = { kind: "subtitles", choice: choice.label };
+    notLoaded = { kind: "subtitles", choice: choice.label, unavailable };
     report();
   };
-  subtitles.forEach((subtitle, index) => {
-    const choice = externals[index];
-    if (!choice) return;
-    const text = subtitle.fetched ? Promise.resolve(subtitle.fetched.text) : fetchMediaText(scope, subtitle.link, subtitleFetch.signal);
-    text.then(
-      (text) => {
-        if (destroyed) return;
-        if (text === undefined) return leaveExternalOff(choice);
-        // The offset is fixed at Play from the file and stream starts, never from where the viewer seeks.
-        const offset = subtitle.offset ?? 0;
-        const vttCues = parseCues(text).flatMap((cue) => {
-          const endTime = cue.endTime + offset;
-          if (endTime <= 0) return [];
-          return [new VTTCue(Math.max(0, cue.startTime + offset), endTime, cue.body)];
-        });
-        choice.state = "ready";
-        cues.add(choice.id, choice.label, subtitle.language, vttCues);
-        if (choice.shown) cues.show(choice.id);
-        report();
-      },
-      () => {
-        if (!destroyed) leaveExternalOff(choice);
-      },
-    );
+  // The cues may come long after the film started, or after a seek: each is placed on the film's own clock.
+  const addExternal = (choice: ExternalChoice, subtitle: SubtitleLink, text: string) => {
+    // The offset is fixed at Play from the file and stream starts, never from where the viewer seeks.
+    const offset = subtitle.offset ?? 0;
+    const vttCues = parseCues(text).flatMap((cue) => {
+      const endTime = cue.endTime + offset;
+      if (endTime <= 0) return [];
+      return [new VTTCue(Math.max(0, cue.startTime + offset), endTime, cue.body)];
+    });
+    choice.ready = true;
+    cues.add(choice.id, choice.label, subtitle.language, vttCues);
+    if (choice.shown) cues.show(choice.id);
+    report();
+  };
+  const externals = subtitles.map((subtitle, index) => {
+    const choice: ExternalChoice = {
+      id: `external-${index}`,
+      label: subtitle.label ?? languageName(subtitle.language || undefined),
+      language: subtitle.language || undefined,
+      text: openTextSubtitle(scope, subtitle, {
+        text: (text) => addExternal(choice, subtitle, text),
+        failed: (unavailable) => leaveExternalOff(choice, unavailable),
+        late: () => report(),
+      }),
+      ready: false,
+      shown: true,
+    };
+    return choice;
   });
+  const shownExternal = () => externals.find((choice) => choice.shown);
+  // Only the chosen one shows, and the wait for any other ends.
+  const showOnly = (chosen?: ExternalChoice) => externals.forEach((choice) => {
+    choice.shown = choice === chosen;
+    if (!choice.shown) choice.text.drop();
+  });
+  externals.forEach((choice) => choice.text.ask());
 
   // What plays: a choice still on its way shows the track before it.
   const playing = (kind: TrackKind) => {
@@ -199,7 +199,7 @@ export function startStream(
 
   const report = () => {
     const external = shownExternal();
-    const pendingExternal = external?.state === "loading" ? external.id : undefined;
+    const late = external?.text.late();
     listener.tracks({
       audio: asTracks(hls.audioTracks),
       audioId: playing("audio"),
@@ -207,8 +207,10 @@ export function startStream(
         ...asSubtitleTracks(hls.subtitleTracks),
         ...externals.map((choice) => ({ id: choice.id, label: choice.label, outside: true, language: choice.language })),
       ],
-      subtitleId: external?.state === "ready" ? external.id : playing("subtitles"),
-      pendingSubtitleId: pendingExternal ?? (pending.subtitles === undefined ? undefined : String(pending.subtitles.id)),
+      // Checked from the moment it is chosen, its row saying it is loading where that takes long.
+      subtitleId: external?.id ?? playing("subtitles"),
+      pendingSubtitleId: pending.subtitles === undefined ? undefined : String(pending.subtitles.id),
+      late: external && late && { id: external.id, slow: late === "slow" },
       notLoaded,
     });
   };
@@ -226,7 +228,7 @@ export function startStream(
 
   const choose = (kind: TrackKind, index: number) => {
     notLoaded = undefined;
-    if (kind === "subtitles") externals.forEach((choice) => (choice.shown = false));
+    if (kind === "subtitles") showOnly();
     const before = pending[kind]?.before ?? (kind === "audio" ? hls.audioTrack : hls.subtitleTrack);
     delete pending[kind];
     // Off, the track already playing, or subtitles already loaded once need nothing to arrive.
@@ -242,10 +244,10 @@ export function startStream(
   const chooseExternal = (choice: ExternalChoice) => {
     notLoaded = undefined;
     delete pending.subtitles;
-    externals.forEach((other) => (other.shown = other === choice));
+    showOnly(choice);
     hls.subtitleTrack = -1;
-    if (choice.state === "ready") cues.show(choice.id);
-    else cues.show(undefined);
+    cues.show(choice.ready ? choice.id : undefined);
+    if (!choice.ready) choice.text.ask();
     report();
   };
 
@@ -273,8 +275,7 @@ export function startStream(
   const stop = () => {
     if (destroyed) return;
     destroyed = true;
-    window.clearTimeout(subtitleTimer);
-    subtitleFetch.abort();
+    showOnly();
     hls.destroy();
   };
 

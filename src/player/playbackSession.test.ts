@@ -2133,6 +2133,24 @@ test("a picked subtitle's playback takes over only once its WebVTT is in, at the
   session.close();
 }));
 
+test("a picked subtitle whose WebVTT has yet to come takes over without it, saying how long it has been waited for", withTimers(async () => {
+  let release: (text: string | undefined) => void = () => undefined;
+  const { server } = fakeServer({ subtitleText: () => new Promise((resolve) => (release = resolve)) });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+
+  const outcome = session.chooseSubtitles("sdh");
+  await settle();
+  mock.timers.tick(1_800);
+  release(undefined);
+  assert.equal(await outcome, "playing");
+  assert.deepEqual(playingSource(states)?.subtitles.map(({ selected, fetched, waitedMs }) => ({ selected, fetched, waitedMs })), [{ selected: true, fetched: undefined, waitedMs: 1_800 }]);
+  session.close();
+}));
+
 test("closing the player while a picked subtitle's WebVTT is applying cancels the fetch, ends its Play, and changes no state", withTimers(async () => {
   let aborted = false;
   const { server, started, ended } = fakeServer({

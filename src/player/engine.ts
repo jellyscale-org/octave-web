@@ -13,6 +13,8 @@ export interface SubtitleLink {
   readonly selected?: boolean;
   // Its WebVTT, loaded already while the film before it played on: no text where it didn't load.
   readonly fetched?: { readonly text: string | undefined };
+  // How long the pick was waited for before this Play took over, where its WebVTT had yet to come.
+  readonly waitedMs?: number;
 }
 
 // A subtitle track as the title names it, so a link the Play answer carries can be shown under its own name.
