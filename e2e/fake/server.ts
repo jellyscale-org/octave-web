@@ -1152,12 +1152,13 @@ function hintedSubtitle(version: Shaped, hint: unknown): Shaped | undefined {
   return matches.find((track) => !track.forced && !track.hearingImpaired) ?? matches[0];
 }
 
-// As jellyscale has it: with no pick, the track marked original plays in place of the default, unless the film has the
-// hinted language.
+// As jellyscale has it: with no pick and no sound in the hinted language, a track marked original plays in place of the
+// default, unless the default is marked original itself.
 function originalSound(version: Shaped, hint: unknown): Shaped | undefined {
   const sounds = (list(version.tracks) as Shaped[]).filter((track) => track.kind === "audio" && !track.commentary && !track.audioDescription);
   const hinted = typeof hint === "string" && sounds.some((track) => language(track.language).split("-")[0] === language(hint).split("-")[0]);
-  return hinted ? undefined : sounds.find((track) => track.original === true && !track.default);
+  const originals = sounds.filter((track) => track.original === true);
+  return hinted || originals.some((track) => track.default) ? undefined : originals[0];
 }
 
 // A picked subtitle the player cannot be shown from inside the file rides outside it at its WebVTT link, as with
