@@ -78,7 +78,7 @@ test("with no pick, Play sends no audio track; the column marks the file's own t
   await openAudio(page);
   const rows = audioColumn(page).getByRole("menuitemradio");
   await expect(rows).toHaveCount(5);
-  // The file's own main track is the title's original, and no track says it plays as it is on the web.
+  // The file's own main track plays unasked, and no track says it plays as it is on the web.
   await expect(row(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "true");
   await expect(rows.filter({ hasText: /^Auto/ })).toHaveCount(0);
   await expect(row(page, "French 5.1, Opus")).toHaveAttribute("aria-checked", "false");

@@ -168,7 +168,8 @@ test("two ordinary original sounds both say so", () => {
 test("an original sound says nothing where there is no other language to tell it from", () => {
   const english = track("en", "aac", 6, { language: "eng-US", original: true });
   assert.deepEqual(labelsOf(english), ["English 5.1, AAC"]);
-  // A region is the same language, and a track with no language may be it too.
+  // A region is the same language, and a track with no language or an undetermined one may be it too.
+  assert.equal(labelsOf(english, track("und", "aac", 2, { language: "und" }))[0], "English 5.1, AAC");
   assert.deepEqual(labelsOf(english, track("gb", "aac", 2, { language: "eng-GB" })), ["American English 5.1, AAC", "British English stereo, AAC"]);
   assert.deepEqual(labelsOf(english, track("none", "aac", 2, { language: null })), ["English 5.1, AAC", "Unknown language stereo, AAC"]);
 });
