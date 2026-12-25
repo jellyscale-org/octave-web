@@ -65,7 +65,7 @@ function sessionAudio(tracks: TrackDelivery[], how: How, refusedId?: string): Se
   return { versionId: "version", tracks, how, plays: [{ codec: "aac", maxChannels: 2 }, { codec: "opus", maxChannels: 8 }], picks: true, refusedId };
 }
 
-const english = track("en", "eac3", 6, { default: true });
+const english = track("en", "eac3", 6, { default: true, original: true });
 const french = track("fr", "opus", 6, { language: "fre" });
 const commentary = track("dts", "dts", 2, { commentary: true });
 
@@ -134,8 +134,6 @@ test("a label names the format by its codec and profile, and adds Atmos only whe
   assert.equal(labelOf(track("future", "mpegh_3d_audio", 6, { language: "ger" })), "German 5.1");
   // A profile the design doesn't name, and a title that says Atmos, add nothing.
   assert.equal(labelOf(track("g", "dts", 6, { profile: "DTS 96/24", title: "English Atmos" })), "English 5.1, DTS");
-  // The file's own main track is the title's original sound, and says so after its format.
-  assert.equal(labelOf(track("h", "aac", 6, { default: true })), "English 5.1, AAC, original");
   // A track's purpose follows its format.
   assert.equal(labelOf(track("i", "ac3", 2, { commentary: true })), "English stereo, Dolby Digital, commentary");
   assert.equal(labelOf(track("j", "ac3", 2, { audioDescription: true })), "English stereo, Dolby Digital, audio description");
@@ -144,12 +142,64 @@ test("a label names the format by its codec and profile, and adds Atmos only whe
 
 test("every audio purpose shows in order after the format", () => {
   assert.equal(labelOf(track("l", "ac3", 2, { audioDescription: true, hearingImpaired: true })), "English stereo, Dolby Digital, audio description, for hard of hearing");
-  assert.equal(labelOf(track("m", "ac3", 2, { default: true, audioDescription: true, hearingImpaired: true, commentary: true })), "English stereo, Dolby Digital, original, audio description, for hard of hearing, commentary");
+  assert.equal(labelOf(track("m", "ac3", 2, { default: true, audioDescription: true, hearingImpaired: true, commentary: true })), "English stereo, Dolby Digital, audio description, for hard of hearing, commentary");
   assert.equal(labelOf(track("n", "ac3", 2, { commentary: true, hearingImpaired: true })), "English stereo, Dolby Digital, for hard of hearing, commentary");
 });
 
+function labelsOf(...tracks: Track[]): string[] {
+  return audioChoice(tracks, sessionAudio([], asItIs), () => undefined).rows.map((row) => row.label);
+}
+
+const frenchDub = track("fr", "opus", 6, { language: "fra" });
+
+test("a sound is called original only where the server says it is, never for being the file's default", () => {
+  const dub = track("en", "aac", 6, { default: true });
+  const japanese = track("ja", "aac", 6, { language: "jpn", original: true });
+  assert.deepEqual(labelsOf(dub, japanese), ["English 5.1, AAC", "Japanese 5.1, AAC, original"]);
+  assert.deepEqual(labelsOf({ ...dub, original: false }, frenchDub), ["English 5.1, AAC", "French 5.1, Opus"]);
+});
+
+test("two ordinary original sounds both say so", () => {
+  const sevenOne = track("a", "truehd", 8, { original: true });
+  const stereo = track("b", "ac3", 2, { original: true });
+  assert.deepEqual(labelsOf(sevenOne, stereo, frenchDub), ["English 7.1, Dolby TrueHD, original", "English stereo, Dolby Digital, original", "French 5.1, Opus"]);
+});
+
+test("an original sound says nothing where there is no other language to tell it from", () => {
+  const english = track("en", "aac", 6, { language: "eng-US", original: true });
+  assert.deepEqual(labelsOf(english), ["English 5.1, AAC"]);
+  // A region is the same language, and a track with no language may be it too.
+  assert.deepEqual(labelsOf(english, track("gb", "aac", 2, { language: "eng-GB" })), ["American English 5.1, AAC", "British English stereo, AAC"]);
+  assert.deepEqual(labelsOf(english, track("none", "aac", 2, { language: null })), ["English 5.1, AAC", "Unknown language stereo, AAC"]);
+});
+
+test("a commentary, description or hard of hearing sound in another language is no dub to tell the original from", () => {
+  for (const purpose of [{ commentary: true }, { audioDescription: true }, { hearingImpaired: true }]) {
+    const japanese = track("ja", "aac", 6, { language: "jpn", original: true });
+    assert.equal(labelsOf(japanese, track("en", "aac", 2, purpose))[0], "Japanese 5.1, AAC");
+  }
+});
+
+test("a commentary, description or hard of hearing sound keeps its own word, even when the server says original", () => {
+  for (const purpose of [{ commentary: true }, { audioDescription: true }, { hearingImpaired: true }]) {
+    const labels = labelsOf(track("en", "aac", 2, { original: true, ...purpose }), frenchDub);
+    assert.equal(labels[0]?.includes("original"), false, labels[0]);
+  }
+});
+
+test("sounds named alike are still told apart where neither is called original", () => {
+  assert.deepEqual(labelsOf(track("a", "aac", 6, { default: true }), track("b", "aac", 6), frenchDub), ["English 5.1, AAC", "English 5.1 (2), AAC", "French 5.1, Opus"]);
+});
+
+test("a sound is not said to have failed when one of the same name plays, though only its own version calls it original", () => {
+  const first = [track("en", "aac", 6, { original: true }), frenchDub];
+  const other = [track("other-en", "aac", 6, { original: true })];
+  const sent: TrackDelivery[] = [{ trackId: "other-en", delivery: "in-stream", fileOrder: 0, reason: null }];
+  assert.equal(refusedSoundOf([first, other], other, sessionAudio(sent, asItIs, "en")), undefined);
+});
+
 test("a sound that couldn't play is told with the one playing instead, where the answer names it", () => {
-  const sounds = [track("en", "aac", 6, { default: true }), track("fr", "opus", 6, { language: "fra" })];
+  const sounds = [track("en", "aac", 6, { default: true, original: true }), track("fr", "opus", 6, { language: "fra" })];
   const sent = (trackId: string): TrackDelivery[] => [{ trackId, delivery: "in-stream", fileOrder: 0, reason: null }];
   const refused = (audio: SessionAudio) => refusedSoundOf([sounds], sounds, audio);
 
@@ -168,9 +218,9 @@ test("a sound that plays after all is not said to have failed, by a notice or by
 });
 
 test("a sound that failed is named from its own version when the film plays on in another, unless that plays one of the same name", () => {
-  const first = [track("en", "aac", 6, { default: true }), track("fr", "opus", 6, { language: "fra" })];
-  const other = [track("other-en", "aac", 6, { default: true })];
+  const first = [track("en", "aac", 6, { default: true, original: true }), track("fr", "opus", 6, { language: "fra" })];
+  const other = [track("other-en", "aac", 6, { default: true, original: true })];
   const sent: TrackDelivery[] = [{ trackId: "other-en", delivery: "in-stream", fileOrder: 0, reason: null }];
-  assert.deepEqual(refusedSoundOf([first, other], other, sessionAudio(sent, asItIs, "fr")), { id: "fr", picked: "French 5.1, Opus", previous: "English 5.1, AAC, original", asking: false });
+  assert.deepEqual(refusedSoundOf([first, other], other, sessionAudio(sent, asItIs, "fr")), { id: "fr", picked: "French 5.1, Opus", previous: "English 5.1, AAC", asking: false });
   assert.equal(refusedSoundOf([first, other], other, sessionAudio(sent, asItIs, "en")), undefined);
 });

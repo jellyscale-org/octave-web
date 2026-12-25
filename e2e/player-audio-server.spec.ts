@@ -79,14 +79,14 @@ test("with no pick, Play sends no audio track; the column marks the file's own t
   const rows = audioColumn(page).getByRole("menuitemradio");
   await expect(rows).toHaveCount(5);
   // The file's own main track is the title's original, and no track says it plays as it is on the web.
-  await expect(row(page, "English 5.1, AAC, original")).toHaveAttribute("aria-checked", "true");
+  await expect(row(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "true");
   await expect(rows.filter({ hasText: /^Auto/ })).toHaveCount(0);
   await expect(row(page, "French 5.1, Opus")).toHaveAttribute("aria-checked", "false");
   // A track the server converts without losing channels or Atmos has no note, and a track whose label shows Atmos says
   // Atmos is lost.
   await expect(row(page, "French 5.1, Opus")).toHaveAccessibleDescription("");
   await expect(row(page, "English stereo, Dolby Digital Plus, commentary")).toHaveAccessibleDescription("");
-  await expect(row(page, "English 5.1, AAC, original")).toHaveAccessibleDescription("");
+  await expect(row(page, "English 5.1, AAC")).toHaveAccessibleDescription("");
   await expect(row(page, "German 7.1, DTS-HD MA")).toHaveAccessibleDescription("");
   await expect(row(page, "Spanish 7.1, Dolby TrueHD Atmos")).toHaveAccessibleDescription(words["tracks.playsWithoutAtmos"]());
   const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
@@ -108,7 +108,7 @@ test("a pick from the keyboard plays converted from where the film is, marked fr
   const before = await currentTime(page);
   await openAudio(page);
 
-  await row(page, "English 5.1, AAC, original").focus();
+  await row(page, "English 5.1, AAC").focus();
   const asked = page.waitForRequest(isPlay);
   const ended = page.waitForRequest(isEnd);
   await page.keyboard.press("ArrowDown");
@@ -122,7 +122,7 @@ test("a pick from the keyboard plays converted from where the film is, marked fr
   await ended;
 
   await expect(row(page, "French 5.1, Opus")).toHaveAttribute("aria-checked", "true");
-  await expect(row(page, "English 5.1, AAC, original")).toHaveAttribute("aria-checked", "false");
+  await expect(row(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "false");
   // The server keeps the format and sends fewer channels, so the note names the channels alone.
   await expect(row(page, "French 5.1, Opus")).toHaveAccessibleDescription(words["tracks.playsInChannels"]({ channels: words["tracks.stereo"]() }));
   await expect(row(page, "French 5.1, Opus")).toBeFocused();
@@ -154,7 +154,7 @@ test("a refused pick keeps the track playing, and its row says the pick isn't av
   expect((await refused).ok()).toBe(false);
 
   await expect(row(page, "French 5.1, Opus")).toHaveAccessibleDescription(words["tracks.soundNotPlayed"]());
-  await expect(row(page, "English 5.1, AAC, original")).toHaveAttribute("aria-checked", "true");
+  await expect(row(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "true");
   await expect(row(page, "French 5.1, Opus")).toHaveAttribute("aria-checked", "false");
   await expect(page.locator("[aria-live=polite]").filter({ hasText: words["tracks.soundNotPlayed"]() })).toHaveCount(1);
   const before = await currentTime(page);
@@ -179,7 +179,7 @@ for (const [refusal, name] of [["audio-too-slow", "too slow to convert"], ["audi
     expect((await refused).ok()).toBe(false);
 
     await expect(row(page, "French 5.1, Opus")).toHaveAccessibleDescription(words["tracks.soundNotPlayed"]());
-    await expect(row(page, "English 5.1, AAC, original")).toHaveAttribute("aria-checked", "true");
+    await expect(row(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "true");
     await expect(page.getByRole("alert")).toHaveCount(0);
     const before = await currentTime(page);
     await expect.poll(() => currentTime(page)).toBeGreaterThan(before + 0.5);
@@ -203,7 +203,7 @@ test("a pick the server refuses when it plays again by itself gives way to the s
   expect(bodies[2]?.audioTrackId).toBe("rooms-fr");
   expect(bodies[3]?.audioTrackId).toBeUndefined();
 
-  await expect(row(page, "English 5.1, AAC, original")).toHaveAttribute("aria-checked", "true");
+  await expect(row(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "true");
   await expect(row(page, "French 5.1, Opus")).toHaveAccessibleDescription(words["tracks.soundNotPlayed"]());
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
@@ -217,10 +217,10 @@ test("a film the server converts with no pick marks the stream's track, with how
   expect(bodies[0]?.audioTrackId).toBeUndefined();
   await openAudio(page);
 
-  await expect(row(page, "English 5.1, AAC, original")).toHaveAttribute("aria-checked", "true");
+  await expect(row(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "true");
   const converted = words["tracks.playsInChannels"]({ channels: words["tracks.stereo"]() });
-  await expect(row(page, "English 5.1, AAC, original")).toHaveAccessibleDescription(converted);
-  await expect(row(page, "English 5.1, AAC, original").getByText(converted)).toBeVisible();
+  await expect(row(page, "English 5.1, AAC")).toHaveAccessibleDescription(converted);
+  await expect(row(page, "English 5.1, AAC").getByText(converted)).toBeVisible();
 });
 
 test("a picked track with Atmos, converted without it, says what was lost", async ({ page }) => {
@@ -256,7 +256,7 @@ test("at 390 wide the sheet shows every track with its note, each reachable from
   const sheet = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
   await expect(sheet).toBeVisible();
 
-  await row(page, "English 5.1, AAC, original").focus();
+  await row(page, "English 5.1, AAC").focus();
   for (const name of ["French 5.1, Opus", "English stereo, Dolby Digital Plus, commentary", "German 7.1, DTS-HD MA", "Spanish 7.1, Dolby TrueHD Atmos"]) {
     await page.keyboard.press("ArrowDown");
     await expect(row(page, name)).toBeFocused();

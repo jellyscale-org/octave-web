@@ -105,6 +105,20 @@ test("a saved language the film lacks leaves Subtitles Off and Audio on the serv
   await expect(pill(page, "subtitles", words["tracks.off"]())).toBeVisible();
 });
 
+test("the Audio pill and its menu call the marked Japanese sound original, not the default English dub, on a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signedInWith(page, none);
+  await page.goto(titleOf("film-dubbed"));
+  const audio = pill(page, "audio", "Japanese 5.1, original");
+  await audio.focus();
+  await page.keyboard.press("Enter");
+  await expect(choice(page, "Japanese 5.1, original")).toHaveAttribute("aria-checked", "true");
+  await expect(choice(page, "English 5.1")).toHaveAttribute("aria-checked", "false");
+  await page.keyboard.press("Escape");
+  await expect(audio).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test("subtitles for when needed follow the sound on the page, as it is changed there", async ({ page }) => {
   await signedInWith(page, whenNeeded("eng"));
   await page.goto(titleOf("film-dubbed"));

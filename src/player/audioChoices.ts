@@ -1,5 +1,5 @@
 import type { AudioCapability, How, Track, TrackDelivery } from "../contract/models.ts";
-import { channelWords, trackName, trackNames } from "../data/titleDetails.ts";
+import { channelWords, sayingOriginal, trackName, trackNames } from "../data/titleDetails.ts";
 import { words } from "../words.ts";
 import { withPurposes } from "./labels.ts";
 
@@ -142,23 +142,25 @@ function withoutPurpose(track: Track): Track {
   return { ...track, forced: false, hearingImpaired: false, audioDescription: false, commentary: false };
 }
 
-// The title page's name for the track, its format, then every purpose in the design's order. The file's own main
-// track is the title's original sound: "English 5.1, AAC, original".
+// The title page's name for the track, its format, then every purpose in the design's order.
 function labelOf(name: string, track: Track): string {
   const format = formatOf(track);
   const named = format ? words["tracks.withFormat"]({ name, format }) : name;
   return withPurposes(named, {
-    original: track.default,
     audioDescription: track.audioDescription,
     forHardOfHearing: track.hearingImpaired,
     commentary: track.commentary,
   });
 }
 
-function namedSounds(tracks: readonly Track[]): { track: Track; label: string }[] {
+// Each sound's label, and the name that says it is the same sound in another version's list.
+function namedSounds(tracks: readonly Track[]): { track: Track; name: string; label: string }[] {
   const sounds = tracks.filter((track) => track.kind === "audio");
   const names = trackNames(sounds.map(withoutPurpose));
-  return sounds.map((track, index) => ({ track, label: labelOf(names[index] ?? trackName(track), track) }));
+  return sounds.map((track, index) => {
+    const name = labelOf(names[index] ?? trackName(track), track);
+    return { track, name, label: sayingOriginal(name, track, sounds) };
+  });
 }
 
 export function audioChoice(tracks: readonly Track[], audio: SessionAudio, choose: (id: string) => void): AudioChoice {
@@ -183,10 +185,10 @@ export interface RefusedSound {
 // The film may play on in another version, which doesn't list the sound that failed: it is named from the one that does.
 // Nothing failed where that sound, or one of the same name, is what plays.
 export function refusedSoundOf(versions: readonly (readonly Track[])[], playing: readonly Track[], audio: SessionAudio): RefusedSound | undefined {
-  const labelIn = (tracks: readonly Track[], id: string | undefined) => namedSounds(tracks).find(({ track }) => track.id === id)?.label;
+  const soundIn = (tracks: readonly Track[], id: string | undefined) => namedSounds(tracks).find(({ track }) => track.id === id);
   const { refusedId } = audio;
-  const picked = [playing, ...versions].map((tracks) => labelIn(tracks, refusedId)).find((label) => label !== undefined);
-  const previous = labelIn(playing, playingTrack(audio.tracks));
-  if (refusedId === undefined || picked === undefined || picked === previous) return undefined;
-  return { id: refusedId, picked, previous, asking: audio.asking === true };
+  const picked = [playing, ...versions].map((tracks) => soundIn(tracks, refusedId)).find((sound) => sound !== undefined);
+  const previous = soundIn(playing, playingTrack(audio.tracks));
+  if (refusedId === undefined || picked === undefined || picked.name === previous?.name) return undefined;
+  return { id: refusedId, picked: picked.label, previous: previous?.label, asking: audio.asking === true };
 }

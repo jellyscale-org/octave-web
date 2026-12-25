@@ -94,7 +94,7 @@ test("Play carries the saved subtitle language as a hint and the saved audio lan
   await openTracks(page);
   expect(await checkedRows(subtitleGroup(page))).toEqual(["English"]);
   await expect(audioGroup(page).getByRole("menuitemradio", { name: "French 5.1, Opus", exact: true })).toHaveAttribute("aria-checked", "true");
-  await expect(audioGroup(page).getByRole("menuitemradio", { name: "English 5.1, AAC, original", exact: true })).toHaveAttribute("aria-checked", "false");
+  await expect(audioGroup(page).getByRole("menuitemradio", { name: "English 5.1, AAC", exact: true })).toHaveAttribute("aria-checked", "false");
   // A viewer whose languages were met sees no line.
   await expect(subtitleGroup(page).getByText(/subtitles (here|this)/)).toHaveCount(0);
 });
@@ -111,7 +111,7 @@ test("a film the profile's audio already speaks gets no subtitle hint for when-n
   expect(bodies[0]?.preferredSubtitleLanguage).toBeUndefined();
   await openTracks(page);
   expect(await checkedRows(subtitleGroup(page))).toEqual([words["tracks.off"]()]);
-  expect(await checkedRows(audioGroup(page))).toEqual(["English 5.1, AAC, original"]);
+  expect(await checkedRows(audioGroup(page))).toEqual(["English 5.1, AAC"]);
 });
 
 test("a saved audio language the film doesn't have sends no sound, the film plays its own, and the menu says the film has none", async ({ page }) => {
@@ -122,7 +122,7 @@ test("a saved audio language the film doesn't have sends no sound, the film play
   await openTracks(page);
   expect(bodies[0]?.audioTrackId).toBeUndefined();
   await expect(audioGroup(page).getByText(/^No Japanese /)).toHaveText("No Japanese audio for this film.");
-  expect(await checkedRows(audioGroup(page))).toEqual(["English 5.1, AAC, original"]);
+  expect(await checkedRows(audioGroup(page))).toEqual(["English 5.1, AAC"]);
 });
 
 test("a saved audio language the film already plays by default is no pick, so the film goes out as it is", async ({ page }) => {
@@ -147,7 +147,7 @@ test("a sound picked on the title page, even the film's own, wins over the saved
   expect(bodies).toHaveLength(1);
   expect(bodies[0]?.audioTrackId).toBe("rooms-en");
   await openTracks(page);
-  expect(await checkedRows(audioGroup(page))).toEqual(["English 5.1, AAC, original"]);
+  expect(await checkedRows(audioGroup(page))).toEqual(["English 5.1, AAC"]);
 });
 
 test("the sound the profile keeps for the title comes before its saved language", async ({ page }) => {
@@ -161,7 +161,7 @@ test("the sound the profile keeps for the title comes before its saved language"
   expect(bodies).toHaveLength(1);
   expect(bodies[0]?.audioTrackId).toBe("rooms-en");
   await openTracks(page);
-  expect(await checkedRows(audioGroup(page))).toEqual(["English 5.1, AAC, original"]);
+  expect(await checkedRows(audioGroup(page))).toEqual(["English 5.1, AAC"]);
 });
 
 test("a saved audio language the server can't send now leaves the film playing in its own sound, and the French row says so", async ({ page }) => {
@@ -174,7 +174,7 @@ test("a saved audio language the server can't send now leaves the film playing i
   await openTracks(page);
   const french = audioGroup(page).getByRole("menuitemradio", { name: "French 5.1, Opus", exact: true });
   await expect(french).toHaveAccessibleDescription(words["tracks.soundNotPlayed"]());
-  expect(await checkedRows(audioGroup(page))).toEqual(["English 5.1, AAC, original"]);
+  expect(await checkedRows(audioGroup(page))).toEqual(["English 5.1, AAC"]);
   // The film has French, so the heading says nothing; the row says all there is to say.
   await expect(audioGroup(page).getByText(/^No French /)).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -302,8 +302,8 @@ for (const width of [390, 412, 599]) {
 // Paper Lanterns has an English dub as its default and the original in Japanese, which the server plays unasked.
 const watchDubbed = `${fakeServerAddress}#/watch/film-dubbed`;
 const titleDubbed = `${fakeServerAddress}#/title/film-dubbed`;
-const japanese = "Japanese 5.1, AAC\nPlays in stereo";
-const english = "English 5.1, AAC, original";
+const japanese = "Japanese 5.1, AAC, original\nPlays in stereo";
+const english = "English 5.1, AAC";
 
 test("subtitles for when needed follow a foreign original that plays over the default dub, and the title page names it", async ({ page }) => {
   const bodies = playBodies(page);
