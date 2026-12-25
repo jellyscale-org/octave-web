@@ -464,11 +464,14 @@ export function createSession(
   }
 
   // The picked subtitle's WebVTT, loaded while the film before it plays on, so its picture and subtitle stay until the
-  // new one's cues are in. One that doesn't load goes as not loaded, and its row says so.
+  // new one's cues are in. One still on its way by then goes without it, for the player to wait out: nothing is held
+  // for it, neither the new Play nor another pick.
   async function withPickedText(source: PlayerSource, signal: AbortSignal): Promise<PlayerSource> {
     const subtitles = await Promise.all(source.subtitles.map(async (subtitle) => {
       if (!subtitle.selected || subtitle.fetched) return subtitle;
-      return { ...subtitle, fetched: { text: await server.subtitleText(source.link, subtitle.link, signal) } };
+      const asked = Date.now();
+      const text = await server.subtitleText(source.link, subtitle.link, signal);
+      return text === undefined ? { ...subtitle, waitedMs: Date.now() - asked } : { ...subtitle, fetched: { text } };
     }));
     return { ...source, subtitles };
   }

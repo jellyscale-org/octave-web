@@ -362,6 +362,9 @@ test("a picked subtitle is shown at the film's place after a reload resumes wher
   await expect.poll(() => shownCue(page)).toBe("Chosen subtitle two");
 });
 
+// A subtitle that fails in a way that may pass is asked for again for ten seconds before it is given up.
+const givenUpWithin = 20_000;
+
 for (const outcome of ["expired", "failed"] as const) {
   test(`a picked subtitle whose WebVTT link has ${outcome === "expired" ? "expired" : "failed to load"} leaves the film playing with subtitles off, and its row says so`, async ({ page }) => {
     await cookies(page, [
@@ -380,7 +383,7 @@ for (const outcome of ["expired", "failed"] as const) {
     await openTracks(page);
     // The check moves to Off, as nothing shows, and the picked row says why.
     const picked = subtitleRow(page, "English · Deaf & hard of hearing");
-    await expect(picked).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"]());
+    await expect(picked).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"](), { timeout: givenUpWithin });
     await expect(picked.getByText(words["tracks.subtitlesNotLoaded"]())).toBeVisible();
     await expect(picked).toHaveAttribute("aria-checked", "false");
     await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
@@ -432,7 +435,7 @@ test("a picked subtitle on a file play whose WebVTT fails leaves the film playin
   await expect.poll(() => shownCue(page)).toBe("");
   await openTracks(page);
   const picked = subtitleRow(page, "English · Deaf & hard of hearing");
-  await expect(picked).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"]());
+  await expect(picked).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"](), { timeout: givenUpWithin });
   await expect(picked).toHaveAttribute("aria-checked", "false");
   await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
 });
@@ -475,7 +478,7 @@ test("choosing Off after a picked subtitle didn't load takes its note away", asy
   await playWithPickedSubtitle(page);
   await openTracks(page);
   const picked = subtitleRow(page, deaf);
-  await expect(picked).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"]());
+  await expect(picked).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"](), { timeout: givenUpWithin });
 
   await subtitleRow(page, words["tracks.off"]()).click();
   await expect(picked).toHaveAccessibleDescription("");
@@ -486,7 +489,7 @@ test("a later subtitle the server can't deliver says so on its own row, not with
   await cookies(page, [{ name: "fake-vtt", value: "failed" }]);
   await playWithPickedSubtitle(page);
   await openTracks(page);
-  await expect(subtitleRow(page, deaf)).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"]());
+  await expect(subtitleRow(page, deaf)).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"](), { timeout: givenUpWithin });
 
   await cookies(page, [{ name: "fake-pick", value: "refused" }]);
   await subtitleRow(page, "English").click();
@@ -507,7 +510,7 @@ test("the subtitle that has just failed is the one read out, though one above it
 
   await cookies(page, [{ name: "fake-pick", value: "" }]);
   await subtitleRow(page, deaf).click();
-  await expect(said).toHaveText(words["tracks.subtitlesNotLoaded"]());
+  await expect(said).toHaveText(words["tracks.subtitlesNotLoaded"](), { timeout: givenUpWithin });
 
   // A second one the server can't deliver says the same words, and is still heard again.
   await cookies(page, [{ name: "fake-pick", value: "refused" }]);
@@ -530,6 +533,8 @@ test("the subtitle that has just failed is the one read out, though one above it
 test("a subtitle that didn't load is read out as the menu opens, put in after the menu is there", async ({ page }) => {
   await cookies(page, [{ name: "fake-vtt", value: "failed" }]);
   await playWithPickedSubtitle(page);
+  // It has failed before the menu is opened.
+  await expect(page.locator(".player-notice").getByRole("status")).toContainText(words["player.lostSubtitles.title"]({ track: deaf }), { timeout: givenUpWithin });
   await page.evaluate(() => {
     const spoken: string[] = [];
     Object.assign(window, { spoken });

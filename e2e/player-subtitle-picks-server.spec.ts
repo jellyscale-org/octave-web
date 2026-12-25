@@ -230,7 +230,8 @@ test("a subtitle chosen in the player whose WebVTT doesn't load leaves the film 
   await cookie(page, "fake-vtt", "failed");
 
   expect((await choose(page, deaf)).subtitleTrackId).toBe("rooms-sdh");
-  await expect(row(page, deaf)).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"]());
+  // A failure that may pass is asked about again for ten seconds before the subtitle is given up.
+  await expect(row(page, deaf)).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"](), { timeout: 20_000 });
   await expect(row(page, deaf)).toHaveAttribute("aria-checked", "false");
   await expect(row(page, off())).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -348,5 +349,5 @@ test("a subtitle turned on with the key whose WebVTT doesn't load is said over t
 
   await page.keyboard.press("c");
   const said = `${words["player.lostSubtitles.title"]({ track: "English" })}${words["player.lostSubtitles.body"]()}`;
-  await expect(page.locator(".player-notice").getByRole("status")).toHaveText(said);
+  await expect(page.locator(".player-notice").getByRole("status")).toHaveText(said, { timeout: 20_000 });
 });

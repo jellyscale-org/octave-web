@@ -9,8 +9,8 @@ import { fetchMediaText, linkAnswers, withTimeout } from "./mediaFetch.ts";
 import { createSession, type PlaybackServer, type PlaybackTarget, type SessionState, type SubtitleOutcome } from "./playbackSession.ts";
 import { offlineStop, type Stop } from "./watchdog.ts";
 
-// How long a picked subtitle's WebVTT may take to load before the new Play goes on without it, as the players' own are.
-const subtitleTimeoutMs = 10_000;
+// How long a picked subtitle's WebVTT holds back its Play. The new Play's player waits out the rest.
+const subtitleHoldMs = 2_000;
 
 // shortcut: kept for the open app only, so a reload asks the server for a failed version once more; keep it per
 // device once a stored list is approved.
@@ -33,7 +33,7 @@ const server: PlaybackServer = {
   subtitleText: async (mediaLink, link, signal) => {
     const scope = mediaScope(mediaLink);
     if (!scope) return undefined;
-    const pending = withTimeout(signal, subtitleTimeoutMs);
+    const pending = withTimeout(signal, subtitleHoldMs);
     try {
       return await fetchMediaText(scope, link, pending.signal).catch(() => undefined);
     } finally {
