@@ -35,6 +35,7 @@ import { placeLoader } from "./placeLoader.ts";
 import { useOpening, type OpeningPhase } from "./useOpening.ts";
 import { useResumedAt } from "./useResumedAt.ts";
 import type { SubtitleChoice } from "./subtitleChoices.ts";
+import { subtitleForC } from "./forcedSubtitles.ts";
 import { useLostSubtitles } from "./useLostSubtitles.ts";
 import { subtitleFoot } from "./subtitleFoot.ts";
 import type { UnmetNotes } from "./languageHints.ts";
@@ -94,11 +95,11 @@ export interface PlayerProps {
   failureNames?: { title?: string; context?: string };
 }
 
-// C turns subtitles off, a subtitle on its way included, or turns on the one that last played.
-function toggleSubtitles(tracks: Tracks, choose: (id: string | undefined) => void, lastPlayed: string | undefined) {
+// C turns subtitles off, a subtitle on its way included, or turns one on.
+function toggleSubtitles(tracks: Tracks, choose: (id: string | undefined) => void, lastPlayed: string | undefined, handPicked: ReadonlySet<string>, sound: string | undefined) {
   if (tracks.subtitleId !== undefined || tracks.pendingSubtitleId !== undefined) return choose(undefined);
-  const playable = tracks.subtitles.filter((track) => !track.disabled);
-  choose((playable.find((track) => track.id === lastPlayed) ?? playable[0])?.id);
+  const id = subtitleForC(tracks.subtitles, lastPlayed, handPicked, sound);
+  if (id !== undefined) choose(id);
 }
 
 function perform(action: PlayerAction, controls: Controls) {
@@ -222,6 +223,8 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   const holdOff = useRef(subtitlesOff === true);
   // The subtitle the viewer chose, on the title page or here; any other showing came by itself.
   const chosenSubtitle = useRef(pickedSubtitle);
+  // Every subtitle the viewer has chosen, which C may turn back on even where it is signs.
+  const handPicked = useRef(new Set(pickedSubtitle === undefined ? [] : [pickedSubtitle]));
   const turnSubtitlesOff = () => {
     holdOff.current = true;
     engine.chooseSubtitles(undefined);
@@ -232,6 +235,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
     if (id !== undefined && id === (tracks.joinedSubtitleId ?? tracks.subtitleId)) return;
     holdOff.current = id === undefined;
     chosenSubtitle.current = id;
+    if (id !== undefined) handPicked.current.add(id);
     if (subtitles?.choose(id, turnSubtitlesOff, thisPlayOnly)) return;
     engine.chooseSubtitles(id);
   };
@@ -397,7 +401,11 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
         return setShortcuts(true);
       }
       // The key is for this play: it neither keeps a subtitle nor forgets the kept one.
-      if (action === "subtitles") return toggleSubtitles(tracks, (id) => chooseSubtitles(id, true), lastSubtitle.current);
+      if (action === "subtitles") {
+        // A kept subtitle is one the viewer chose, on an earlier visit.
+        const chosen = kept?.subtitleId === undefined ? handPicked.current : new Set([...handPicked.current, kept.subtitleId]);
+        return toggleSubtitles(tracks, (id) => chooseSubtitles(id, true), lastSubtitle.current, chosen, playingSound?.language ?? undefined);
+      }
       if (action === "nextEpisode") return playNext();
       perform(action, controls);
     };

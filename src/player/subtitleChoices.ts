@@ -58,7 +58,7 @@ export function withTitleSubtitles(tracks: Tracks, choice: SubtitleChoice | unde
 
 // A track that can't be chosen is listed with its note.
 function rowOf(track: Track, label: string): PlayerTrack {
-  const row = { id: track.id, label, language: track.language ?? undefined, description: subtitleDescription(track), forced: track.forced };
+  const row = { id: track.id, label, language: track.language ?? undefined, description: subtitleDescription(track), forced: track.forced, textCopy: track.derived === true };
   const note = subtitleNote(track);
   return note === undefined ? row : { ...row, note, disabled: true };
 }

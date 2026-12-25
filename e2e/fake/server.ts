@@ -817,6 +817,29 @@ titleDetails.set("film-reels", film("film-reels", "Reels", 2019, [
     track("reels-french", "subtitle", "fra"),
   ]),
 ]));
+// Films with signs and foreign words tracks: in text beside both of the film's sounds, in pictures, and in one of two
+// versions.
+const signsSounds = [track("signs-audio", "audio", "eng", { default: true, codec: "aac" })];
+titleDetails.set("film-signs", film("film-signs", "Signposts", 2015, [
+  ready("signs-version", 90, 1920, "sdr", [
+    ...signsSounds,
+    track("signs-audio-french", "audio", "fre", { codec: "opus" }),
+    track("signs-full", "subtitle", "eng"),
+    track("signs-english", "subtitle", "eng", { forced: true }),
+    track("signs-french", "subtitle", "fra", { forced: true }),
+  ]),
+]));
+titleDetails.set("film-signs-pictures", film("film-signs-pictures", "Billboards", 2014, [
+  ready("billboards-version", 90, 1920, "sdr", [
+    ...signsSounds,
+    track("billboards-signs", "subtitle", "eng", { codec: "hdmv_pgs_subtitle", text: false, image: true, forced: true }),
+    track("billboards-full", "subtitle", "eng"),
+  ]),
+]));
+titleDetails.set("film-signs-versions", film("film-signs-versions", "Waymarks", 2013, [
+  ready("waymarks-4k", 90, 3840, "sdr", [...signsSounds, track("waymarks-signs", "subtitle", "eng", { forced: true })]),
+  ready("waymarks-1080", 90, 1920, "sdr", signsSounds),
+]));
 // A film with a subtitle of pictures and one of text alike in each language, the pictures declared first in English and
 // the text first in French.
 titleDetails.set("film-discs", film("film-discs", "Discs", 2016, [

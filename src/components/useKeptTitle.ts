@@ -5,6 +5,7 @@ import type { Languages } from "../data/languagePreferences.ts";
 import { playLanguages, playTakesPicks, type PlayPicks } from "../data/playbacks.ts";
 import type { TrackKind } from "../data/preferences.ts";
 import { namedTracks, sayingOriginal, withTrack, type NamedTrack } from "../data/titleDetails.ts";
+import { forcedAhead } from "../player/forcedSubtitles.ts";
 import { keptMatch } from "../player/keptMatch.ts";
 import { foreseenSubtitle, originalSound, savedSound, tracksByVersion, tracksOfVersions } from "../player/languageHints.ts";
 import { subtitlesOff } from "./subtitleChoices.ts";
@@ -30,7 +31,7 @@ interface Picked {
 }
 
 // What a Play of this page would start, decided as the player decides it: the pick made here, then the kept choice,
-// then the profile's languages.
+// then the profile's languages, then the signs of the sound.
 function willAsk({ takes, kept, languages }: PlayFacts, versions: readonly Version[], versionId: string | undefined, picked: Picked) {
   const tracksOf = (kind: Track["kind"], of = versionId) => tracksOfVersions(tracksByVersion(versions, kind), of);
   const audio = takes.audio ? picked.audio ?? keptMatch(kept.audio, tracksOf("audio")) ?? savedSound(languages?.audio, tracksOf("audio")) : undefined;
@@ -51,7 +52,9 @@ function willAsk({ takes, kept, languages }: PlayFacts, versions: readonly Versi
     },
     expected?.tracks ?? [],
   );
-  return { audio, subtitles: hinted };
+  if (hinted !== undefined || !takes.subtitles) return { audio, subtitles: hinted };
+  const title = { audioOf: tracksByVersion(versions, "audio"), subtitlesOf: tracksByVersion(versions, "subtitle") };
+  return { audio, subtitles: forcedAhead(title, expected?.id, audio, languages?.audio ?? undefined) };
 }
 
 // The rows a page offers of one kind: the shown version's, and the track Play asks for where only another version has
@@ -107,7 +110,7 @@ export function useKeptTitle(titleId: string | undefined, versions: readonly Ver
   const saved = facts === undefined || facts === "unread" ? undefined : facts.languages?.audio;
   // The sound Play starts with in the version shown: the one asked for, else one the server prefers to the default.
   const plays = (shown: Version | undefined) => known?.audio ?? originalSound(saved, shown?.tracks?.filter((track) => track.kind === "audio") ?? []);
-  // A server's Play starts no subtitle it wasn't asked or hinted for, so none is Off; a sample keeps the file's default.
+  // Play starts no subtitle but these, so none is Off; a sample keeps the file's default.
   const subtitles = titleId === undefined ? undefined : known?.subtitles ?? subtitlesOff;
   return { pending: titleId !== undefined && facts === undefined, plays, subtitles, rows, keep };
 }
