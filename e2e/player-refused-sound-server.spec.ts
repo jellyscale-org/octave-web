@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Request, type Route } from "@playwright/test";
-import { filmOpened, showTheBand } from "./ready.ts";
+import { fadesEnded, filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 
@@ -112,6 +112,7 @@ test("a film that can't start in the profile's saved language says so at the top
   const panel = await page.locator(".player-notice__panel").boundingBox();
   expect((panel?.x ?? 0) + (panel?.width ?? 0)).toBeGreaterThan(1440 - 48);
   expect(panel?.y ?? 900).toBeLessThan(200);
+  await fadesEnded(page);
   const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 
