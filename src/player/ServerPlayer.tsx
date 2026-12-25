@@ -177,7 +177,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
         onSoundTold={setSoundTold}
         next={next && { ...next, to: `/watch/${next.id}` }}
         onVideo={setVideo}
-        onOpened={playback.filmOpened}
+        onHeld={playback.filmHeld}
         takeError={playback.takeError}
         onRetry={playback.retry}
       />

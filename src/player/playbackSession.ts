@@ -91,8 +91,8 @@ export function createSession(
   // Played with no picture in yet, as a browser that loads nothing until play() is: it says paused until the
   // picture moves.
   let awaitingPicture = false;
-  // The film waits, paused, for the O to open onto it: nobody paused it, so what takes its place plays.
-  let heldToOpen = false;
+  // While the film is held, paused, for the O to open onto it: whether it is to wait paused after, as the player tells.
+  let waitsPaused: boolean | undefined;
   let playing = false;
   let quickRestarts = 0;
   // After a refusal saying what the app holds is out of date, Try again lets the server choose the version.
@@ -210,7 +210,7 @@ export function createSession(
     onState(refused);
   };
 
-  const viewerPaused = () => (video?.paused ?? false) && !heldToOpen;
+  const viewerPaused = () => waitsPaused ?? video?.paused ?? false;
 
   // Where the film was, in the player's own seconds, as the server stopped converting it.
   function stoppedAt(): number | undefined {
@@ -338,7 +338,7 @@ export function createSession(
     reports.start(playback);
     currentLink = source.link;
     currentKind = source.kind;
-    heldToOpen = source.start?.paused === false;
+    waitsPaused = source.start?.paused ?? false;
     versionId = playback.versionId;
     const plays = device.audio ?? [];
     const audio = { versionId: playback.versionId, tracks: playback.audio, how: playback.how, plays, picks: takes.audio };
@@ -444,7 +444,7 @@ export function createSession(
     // The kept subtitle goes with this visit's later Plays, as a pick does, unless Off was chosen meanwhile.
     if (!subtitlesChosen) subtitlePick ??= keptSubtitle;
     const resuming = fromMs === undefined && target.resumeAt !== undefined;
-    const start = resuming ? { at: target.resumeAt ?? 0, paused: true } : startOf(playback, paused);
+    const start = resuming ? { at: target.resumeAt ?? 0, paused: true } : startOf(playback, waitsPaused ?? paused);
     play(playback, sourceOf(playback, read.kind, read.link, start, origin, target.subtitles), device, hints);
   }
 
@@ -665,6 +665,8 @@ export function createSession(
 
   // After any end, Play again from where the viewer was, saying nothing unless Play is refused.
   function restart(paused: boolean) {
+    // The viewer may still ask otherwise before the server answers.
+    if (waitsPaused !== undefined) waitsPaused = paused;
     const from = reports.position();
     const old = reports.current;
     reports.stop();
@@ -713,7 +715,7 @@ export function createSession(
       if (playback !== reports.current || endedCurrent) return;
       if (!named) cannotPlay.push(entry);
       if (profileSound !== undefined) refuseProfileSound(profileSound);
-      return restart(false);
+      return restart(waitsPaused ?? false);
     }
     if (playback !== reports.current || endedCurrent) return;
     reports.stop();
@@ -758,7 +760,6 @@ export function createSession(
       let playedFrom = element.currentTime;
       const onPlay = () => {
         awaitingPicture = element.readyState < haveCurrentData;
-        if (!awaitingPicture) heldToOpen = false;
         playedFrom = element.currentTime;
         onChange();
       };
@@ -792,8 +793,8 @@ export function createSession(
       }
       restart(paused);
     },
-    filmOpened: () => {
-      heldToOpen = false;
+    filmHeld: (paused) => {
+      waitsPaused = paused;
     },
     videoFailed,
     chooseAudio: (trackId) => void repick("audio", trackId),

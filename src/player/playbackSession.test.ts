@@ -1183,73 +1183,67 @@ test("an audio pick plays beside the playback it replaces, from where the film i
   session.close();
 }));
 
-// A film held on its first frame until it has opened is paused, but nobody paused it.
-function heldForItsOpening(video: FakeVideo) {
-  video.paused = true;
-}
-
-function setPlaying(video: FakeVideo, playing: boolean) {
-  video.paused = !playing;
-  video.dispatchEvent(new Event(playing ? "play" : "pause"));
-}
-
 const startsPaused = (state: SessionState | undefined) => (state?.status === "playing" ? state.source.start?.paused : undefined);
 
-test("a sound picked while the film is still held to open plays, and one picked once the viewer paused it waits paused", withTimers(async () => {
-  const { server } = fakeServer();
+// A film held on its first frame for the O to open: it is paused, whatever the viewer wants.
+async function heldFilm(options: FakeOptions = {}) {
+  const fake = fakeServer(options);
   const states: SessionState[] = [];
   const video = new FakeVideo();
-  heldForItsOpening(video);
-  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  video.paused = true;
+  const session = createSession({ titleId: "film" }, fake.server, (state) => states.push(state), [], origin);
   session.attach(video);
   session.open();
   await settle();
+  return { ...fake, states, video, session };
+}
 
-  session.chooseAudio("french");
-  await settle();
-  assert.equal(startsPaused(states.at(-1)), false);
+// What takes a held film's place, by what asked for it.
+const replacements: [string, FakeOptions, (session: Session) => Promise<void>][] = [
+  ["another sound", {}, async (session) => session.chooseAudio("french")],
+  ["the server ending the playback", { reportAnswer: (count) => (count === 0 ? playAgain : { kind: "live", endsSoon: false }) }, () => passSeconds(10)],
+  ["a film this browser can't play", { linkAnswers: true }, (session) => session.videoFailed(3)],
+];
 
-  // The new film is held in its turn, then plays, and the viewer pauses it.
-  setPlaying(video, true);
-  setPlaying(video, false);
-  session.chooseAudio("german");
-  await settle();
-  assert.equal(startsPaused(states.at(-1)), true);
-  session.close();
-}));
+for (const [name, options, replace] of replacements) {
+  test(`${name}, while the film is held to open, plays unless the viewer last asked for Pause`, withTimers(async () => {
+    for (const asked of [undefined, false, true]) {
+      const { started, states, session } = await heldFilm(options);
+      if (asked !== undefined) session.filmHeld(asked);
+      await replace(session);
+      await settle();
+      assert.equal(started.length, 2);
+      assert.equal(startsPaused(states.at(-1)), asked ?? false);
+      session.close();
+    }
+  }));
+}
 
-test("a sound picked once the film has opened, the browser having refused to play it, waits paused", withTimers(async () => {
-  const { server } = fakeServer();
-  const states: SessionState[] = [];
-  const video = new FakeVideo();
-  heldForItsOpening(video);
-  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
-  session.attach(video);
-  session.open();
-  await settle();
-  session.filmOpened();
-
-  session.chooseAudio("french");
-  await settle();
-  assert.equal(startsPaused(states.at(-1)), true);
-  session.close();
-}));
-
-test("a playback the server ends while the film is still held to open plays again by itself", withTimers(async () => {
-  const ended: ReportResult = { kind: "refused", reason: "playback-ended", action: "play-again" };
-  const { server, started } = fakeServer({ reportAnswer: (count) => (count === 0 ? ended : { kind: "live", endsSoon: false }) });
-  const states: SessionState[] = [];
-  const video = new FakeVideo();
-  heldForItsOpening(video);
-  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
-  session.attach(video);
-  session.open();
-  await settle();
-
+test("Pause asked while the server is yet to answer the Play that replaces a held film is heeded", withTimers(async () => {
+  const options: FakeOptions = { reportAnswer: (count) => (count === 0 ? playAgain : { kind: "live", endsSoon: false }) };
+  const { started, states, session, video } = await heldFilm(options);
+  let answer = () => {};
+  options.holdPlay = new Promise((resolve) => { answer = resolve; });
   await passSeconds(10);
   assert.equal(started.length, 2);
-  assert.equal(startsPaused(states.at(-1)), false);
+  session.filmHeld(true);
+  answer();
+  await settle();
+  assert.equal(startsPaused(states.at(-1)), true);
+  assert.equal(video.paused, true);
   session.close();
+}));
+
+test("once the film is let go, a sound picked waits paused where the film itself is paused", withTimers(async () => {
+  for (const paused of [false, true]) {
+    const { states, video, session } = await heldFilm();
+    session.filmHeld(undefined);
+    video.paused = paused;
+    session.chooseAudio("french");
+    await settle();
+    assert.equal(startsPaused(states.at(-1)), paused);
+    session.close();
+  }
 }));
 
 test("a refused audio pick keeps the playback playing, its source unchanged, and names the refused track", withTimers(async () => {
@@ -2145,8 +2139,8 @@ test("at the account playback limit an audio pick ends the playback it replaces 
     session.open();
     await settle();
     video.currentTime = 12;
-    setPlaying(video, true);
-    if (paused) setPlaying(video, false);
+    session.filmHeld(undefined);
+    video.paused = paused;
     session.chooseAudio("french");
     await settle();
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PlayerStart } from "./engine.ts";
 import { openingFor, openingSteps, type Opening, type OpeningStep } from "./opening.ts";
 
@@ -19,84 +19,94 @@ function play(video: HTMLVideoElement) {
 // Holds the film on its first frame until the O opens onto it, and only then plays it, so the first playing report comes
 // as the picture moves. The film starts once: another playback of one that has opened, as a change of sound brings, only
 // fades in, unless the film failed in between. One that waits paused fades in without playing.
-export function useOpening(video: HTMLVideoElement | null, start: PlayerStart | undefined, failed: boolean, onOpened: (resumed: boolean) => void) {
+// Held, the film is paused whatever the viewer wants, so what they last asked is kept here and told to onHeld: whether
+// the film is to wait paused. It is told undefined once the film is let go, and says by itself whether it is paused.
+export function useOpening(video: HTMLVideoElement | null, start: PlayerStart | undefined, failed: boolean, onOpened: (resumed: boolean) => void, onHeld?: (waitsPaused: boolean | undefined) => void) {
   const [run, setRun] = useState<{ start: PlayerStart; phase: Opening | "done" }>();
   // The start that began partway through the film, for the bar to say where.
   const [resumed, setResumed] = useState<PlayerStart>();
   const hasOpened = useRef(false);
   const opened = useRef(onOpened);
   opened.current = onOpened;
+  const told = useRef(onHeld);
+  told.current = onHeld;
+  const held = useRef(true);
+  const askedPaused = useRef<boolean>(undefined);
+  const askPaused = useCallback((paused: boolean) => {
+    if (!held.current) return;
+    askedPaused.current = paused;
+    told.current?.(paused);
+  }, []);
 
   useEffect(() => {
-    if (failed) hasOpened.current = false;
+    if (!failed) return;
+    hasOpened.current = false;
+    askedPaused.current = undefined;
   }, [failed]);
 
   useEffect(() => {
+    held.current = true;
     if (!video || !start) return;
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const isStart = !hasOpened.current && !start.paused;
     const opening = openingFor(reducedMotion, isStart);
     // Under a second in reads 0:00, which is the beginning.
     const isResumed = isStart && start.at >= 1;
-    if (isStart) setResumed(isResumed ? start : undefined);
+    if (!hasOpened.current) setResumed(isResumed ? start : undefined);
     const timers: number[] = [];
     const later = (milliseconds: number, then: () => void) => timers.push(window.setTimeout(then, milliseconds));
+    const letGo = () => {
+      held.current = false;
+      askedPaused.current = undefined;
+      told.current?.(undefined);
+    };
     const finish = () => {
+      letGo();
       hasOpened.current = true;
       setRun({ start, phase: "done" });
       opened.current(isResumed);
     };
-    // Played before its first frame is in, the film still opens in full, then does what the viewer last asked.
-    let played = false;
-    const notePlay = () => {
-      if (!video.paused) played = true;
-    };
-    const waitsPaused = () => (played ? video.paused : start.paused);
-    // A film the viewer plays while the O opens is theirs: the O still finishes, but never plays it again.
-    let viewerTook = false;
+    const waitsPaused = () => askedPaused.current ?? start.paused;
+    // A film the viewer plays while the O opens is theirs: the O still finishes, but never plays it again. A play from
+    // before the hold may be told only now, with the film paused.
     const viewerTakes = () => {
-      viewerTook = true;
-    };
-    const hold = () => {
-      video.removeEventListener("play", notePlay);
-      video.removeEventListener("play", viewerTakes);
+      if (!video.paused) letGo();
     };
     const open = () => {
       if (video.readyState < haveCurrentData || video.seeking) return;
       stop();
-      const paused = waitsPaused();
       // Played early, by the viewer or for a browser that wouldn't fetch otherwise: the first frame still holds until
-      // the O opens.
+      // the O opens, and then the film plays.
+      if (!video.paused) askPaused(false);
       video.pause();
       setRun({ start, phase: opening });
       video.addEventListener("play", viewerTakes);
       const playNow = () => {
-        hold();
-        play(video);
+        video.removeEventListener("play", viewerTakes);
+        if (!waitsPaused()) play(video);
       };
       // The film is said to play a moment after it is played, so the O waits for that: the bar, held while the film
       // is paused, never shows between the two. A browser that refuses the play leaves the film paused at once, and
       // never says it plays; nor does a film the viewer already played, playing or paused since.
       const playAndOpen = () => {
-        hold();
-        if (viewerTook || !video.paused) return finish();
+        video.removeEventListener("play", viewerTakes);
+        if (!held.current || waitsPaused() || !video.paused) return finish();
         play(video);
         if (video.paused) return finish();
         video.addEventListener("play", finish, { once: true });
       };
       const doing: Record<OpeningStep["does"], () => void> = { play: playNow, opened: finish, "play and open": playAndOpen };
-      for (const step of openingSteps(opening, paused)) later(step.atMs, doing[step.does]);
+      for (const step of openingSteps(opening, waitsPaused())) later(step.atMs, doing[step.does]);
     };
     function stop() {
       timers.forEach((timer) => window.clearTimeout(timer));
       timers.length = 0;
-      hold();
+      video?.removeEventListener("play", viewerTakes);
       video?.removeEventListener("play", finish);
       video?.removeEventListener("loadeddata", open);
       video?.removeEventListener("seeked", open);
     }
 
-    video.addEventListener("play", notePlay);
     video.addEventListener("loadeddata", open);
     video.addEventListener("seeked", open);
     // A browser that has stopped fetching with no frame in (an iPhone may, unverified) shows none until the film
@@ -111,8 +121,8 @@ export function useOpening(video: HTMLVideoElement | null, start: PlayerStart | 
     later(firstFrameWaitMs, playIfIdle);
     open();
     return stop;
-  }, [video, start]);
+  }, [video, start, askPaused]);
 
   const phase: OpeningPhase = !start || run?.start !== start ? "waiting" : run.phase;
-  return { phase, resumed };
+  return { phase, resumed, askPaused };
 }

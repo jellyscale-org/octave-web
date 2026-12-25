@@ -38,8 +38,9 @@ function canPictureInPicture(): boolean {
   return false;
 }
 
-// skipSeconds is the viewer's stored skip step; length is the film's, in seconds, 0 while unknown.
-export function useControls(video: HTMLVideoElement | null, container: HTMLElement | null, skipSeconds: number, length: number): Controls {
+// skipSeconds is the viewer's stored skip step; length is the film's, in seconds, 0 while unknown. askPaused is told
+// what the viewer asks by each Play and Pause, at once.
+export function useControls(video: HTMLVideoElement | null, container: HTMLElement | null, skipSeconds: number, length: number, askPaused: (paused: boolean) => void): Controls {
   // The page may already be in full screen, from Play on a phone; the button leaves it either way.
   const [fullScreen, setFullScreen] = useState(() => document.fullscreenElement !== null);
   const [pictureInPicture, setPictureInPicture] = useState(false);
@@ -70,8 +71,10 @@ export function useControls(video: HTMLVideoElement | null, container: HTMLEleme
     playPause: () => {
       // Before the engine gives the element its source, play() would leave it stuck at the start.
       if (!video?.src) return;
-      if (video.paused) play(video);
-      else video.pause();
+      const pauses = !video.paused;
+      if (pauses) video.pause();
+      else play(video);
+      askPaused(pauses);
     },
     skip: (direction) => {
       if (!video) return;
@@ -107,5 +110,5 @@ export function useControls(video: HTMLVideoElement | null, container: HTMLEleme
       if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => undefined);
       else video.requestPictureInPicture().catch(() => undefined);
     },
-  }), [video, container, fullScreen, pictureInPicture, skipSeconds, length]);
+  }), [video, container, fullScreen, pictureInPicture, skipSeconds, length, askPaused]);
 }

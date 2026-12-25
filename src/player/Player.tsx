@@ -84,8 +84,8 @@ export interface PlayerProps {
   id: string;
   // Told of the <video> once it is there, for a caller that reports on it.
   onVideo?: (video: HTMLVideoElement | null) => void;
-  // The O has opened onto the film, playing or not.
-  onOpened?: () => void;
+  // While the film is held for the O to open, whether it is to wait paused after; undefined once it is let go.
+  onHeld?: (waitsPaused: boolean | undefined) => void;
   // Takes a media error first; see useEngine.
   takeError?: ErrorTaker;
   // Try again, when the caller starts the source again itself.
@@ -184,7 +184,7 @@ function keptLine(kept: PlayerProps["kept"], tracks: Tracks): string | undefined
   return words["tracks.keptFor"]({ title: kept.title });
 }
 
-export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, versionTracks, version, subtitles, kept, subtitlesOff, pickedSubtitle, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, next, id, onVideo, onOpened, takeError, onRetry, failureNames }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, versionTracks, version, subtitles, kept, subtitlesOff, pickedSubtitle, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, next, id, onVideo, onHeld, takeError, onRetry, failureNames }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -215,7 +215,6 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
 
   const shown = useVideoState(video);
   const state = { ...shown, duration: filmLength(shown.duration, source) };
-  const controls = useControls(video, container, skipStep, state.duration);
   const engine = useEngine(video, source, takeError);
   const { tracks, lost } = useLostSubtitles(engine.tracks, subtitles);
   // Off, from the title page or the menu, holds for every source this visit plays until the viewer chooses a subtitle:
@@ -248,15 +247,15 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
     offAppliedTo.current = source.link;
     engine.chooseSubtitles(undefined);
   }, [subtitleTracks, engine, source.link]);
-  const { phase: opening, resumed } = useOpening(video, engine.started, engine.failed, (openedPartway) => {
-    onOpened?.();
+  const { phase: opening, resumed, askPaused } = useOpening(video, engine.started, engine.failed, (openedPartway) => {
     if (openedPartway) band.show();
     // A page the countdown or Next episode took the viewer to gives the keyboard to its transport once it has opened.
     if (!arriving.current) return;
     arriving.current = false;
     flushSync(band.show);
     pause.current?.focus();
-  });
+  }, onHeld);
+  const controls = useControls(video, container, skipStep, state.duration, askPaused);
   const step = engine.failed ? undefined : stepOf(opening);
   const starting = step !== undefined;
   // A start that waits paused, where a page left behind it stopped, keeps its Play and waits as long as the viewer does; only
