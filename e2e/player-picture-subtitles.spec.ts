@@ -319,3 +319,103 @@ test.describe("the small window", () => {
     await expect(notice(page)).toHaveText(small);
   });
 });
+
+const slow = `${words["player.slowSubtitles.title"]({ track: "Japanese" })}${words["player.slowSubtitles.body"]()}`;
+const loading = new RegExp(words["player.loading"]());
+
+// The server answers that it is still reading until the test lets it.
+async function holdReading(page: Page): Promise<() => void> {
+  let reading = true;
+  await page.route("**/bitmap/**", (route) => (reading ? route.fulfill({ status: 503, headers: { "Retry-After": "1" }, json: {} }) : route.continue()));
+  return () => {
+    reading = false;
+  };
+}
+
+test("a first pick the server is still reading says so on its row, then over the film, and shows once read", async ({ page }) => {
+  await cookie(page, "fake-pictures", "hd");
+  const read = await holdReading(page);
+  await watchPictures(page);
+
+  await openTracks(page);
+  const japanese = subtitleRow(page, "Japanese");
+  await expect(japanese).toHaveAccessibleDescription(loading);
+  await expect(japanese).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await expect(notice(page)).toHaveText("");
+  await expect(notice(page)).toHaveText(slow, { timeout: 12_000 });
+  await expect(notice(page)).toHaveText("", { timeout: 8_000 });
+
+  read();
+  await showsLines(page, 4, ["foot"]);
+  await openTracks(page);
+  await expect(japanese).not.toHaveAccessibleDescription(loading);
+});
+
+test("with the menu open when ten seconds pass nothing is said over the film, and the row keeps its line", async ({ page }) => {
+  await cookie(page, "fake-pictures", "hd");
+  const read = await holdReading(page);
+  await watchPictures(page);
+  await openTracks(page);
+  const japanese = subtitleRow(page, "Japanese");
+  await expect(japanese).toHaveAccessibleDescription(loading);
+  await page.waitForTimeout(10_500);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
+  await expect(notice(page)).toHaveText("");
+
+  await openTracks(page);
+  const held = await japanese.boundingBox();
+  read();
+  await expect(japanese).not.toHaveAccessibleDescription(loading);
+  expect(await japanese.boundingBox()).toEqual(held);
+});
+
+test("signs and foreign speech that shows by itself says nothing while it is read, and does once chosen by hand", async ({ page }) => {
+  // The server chooses the track; the app sent no pick of it.
+  await page.route("**/api/v1/playbacks", (route) =>
+    route.continue({ postData: { ...(route.request().postDataJSON() as object), subtitleTrackId: "reels-forced-pictures" } }));
+  await holdReading(page);
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}#/watch/film-reels`);
+  await filmOpened(page);
+  const name = "French · Signs & foreign";
+  await openTracks(page);
+  await expect(subtitleRow(page, name)).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(11_000);
+  await expect(notice(page)).toHaveText("");
+
+  await page.unroute("**/api/v1/playbacks");
+  await openTracks(page);
+  await subtitleRow(page, words["tracks.off"]()).click();
+  await subtitleRow(page, name).click();
+  await expect(subtitleRow(page, name)).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await expect(notice(page)).toHaveText(words["player.slowSubtitles.title"]({ track: name }) + words["player.slowSubtitles.body"](), { timeout: 12_000 });
+});
+
+test("turning them off while they are read ends the asking, and picking them again waits for them anew", async ({ page }) => {
+  await cookie(page, "fake-pictures", "hd");
+  const read = await holdReading(page);
+  let asked = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/bitmap/")) asked += 1;
+  });
+  await watchPictures(page);
+  await openTracks(page);
+  const japanese = subtitleRow(page, "Japanese");
+  await expect(japanese).toHaveAccessibleDescription(loading);
+
+  await subtitleRow(page, words["tracks.off"]()).click();
+  await expect(japanese).not.toHaveAccessibleDescription(loading);
+  const before = asked;
+  await page.waitForTimeout(2_500);
+  expect(asked).toBe(before);
+
+  await japanese.click();
+  await expect(japanese).toHaveAccessibleDescription(loading);
+  await page.keyboard.press("Escape");
+  read();
+  await showsLines(page, 4, ["foot"]);
+});

@@ -34,7 +34,7 @@ function Close({ onPress, onHeld, onFocusLost }: { onPress: () => void; onHeld: 
 const info = <span className="player-icon__glyph player-icon__glyph--info" aria-hidden="true" />;
 
 // The one place for a quiet note over the film: that it may stop soon, that a chosen sound couldn't play, or that
-// subtitles can't show. It takes no focus by itself and never touches the picture. Its region is always there and
+// subtitles can't show or are still on their way. It takes no focus by itself and never touches the picture. Its region is always there and
 // polite, so screen readers announce the words once, as they arrive. The warning's copy beside the bar sits outside it,
 // to be read and not announced again, as does Close, so it is never read as part of the words. Close holds the bar as
 // the bar's own controls do.
@@ -44,7 +44,7 @@ export function Notice({ notice, kind, onHeld, onFocusLost }: {
   onHeld: (held: boolean) => void;
   onFocusLost: () => void;
 }) {
-  const { showing, besideBar, sound, lostTrack, close } = notice;
+  const { showing, besideBar, sound, lostTrack, slowTrack, close } = notice;
   const warning = showing === "endsSoon" && (
     <Panel
       name="ends-soon"
@@ -74,6 +74,9 @@ export function Notice({ notice, kind, onHeld, onFocusLost }: {
           )}
           {showing === "lostSubtitles" && lostTrack !== undefined && (
             <Panel name="note" icon={info} title={words["player.lostSubtitles.title"]({ track: lostTrack })} body={words["player.lostSubtitles.body"]()} />
+          )}
+          {showing === "slowSubtitles" && slowTrack !== undefined && (
+            <Panel name="note" icon={info} title={words["player.slowSubtitles.title"]({ track: slowTrack })} body={words["player.slowSubtitles.body"]()} />
           )}
           {showing === "smallWindow" && (
             <Panel name="note" icon={info} title={words["player.smallWindow.title"]()} body={words["player.smallWindow.body"]()} />

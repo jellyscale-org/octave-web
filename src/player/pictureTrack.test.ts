@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { test, type TestContext } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { mediaScope } from "./linkGuard.ts";
-import { openPictureTrack, type PictureTrack } from "./pictureTrack.ts";
+import { openPictureTrack, type Lateness, type PictureLimits, type PictureTrack } from "./pictureTrack.ts";
 
 const folder = new URL("../../spec/contract/fixtures/subtitles/", import.meta.url);
 const file = (name: string) => readFileSync(new URL(name, folder));
@@ -13,7 +13,10 @@ const file = (name: string) => readFileSync(new URL(name, folder));
 // Answers one address its own way, or nothing to serve it from the published set.
 type Instead = (name: string, response: ServerResponse) => boolean;
 
-async function play(context: TestContext, set: string, instead: Instead = () => false, waitMs = 2_000) {
+// Short waits, so a test takes a moment rather than a minute.
+const briefly: PictureLimits = { quietMs: 2_000, readingMs: 2_000, loadingAfterMs: 2_000, slowAfterMs: 10_000 };
+
+async function play(context: TestContext, set: string, instead: Instead = () => false, limits: Partial<PictureLimits> = {}) {
   const asked: string[] = [];
   const server = createServer((request, response) => {
     const name = request.url?.split("/bitmap/")[1] ?? "";
@@ -26,13 +29,19 @@ async function play(context: TestContext, set: string, instead: Instead = () => 
   const scope = mediaScope(`${origin}/api/stream/v1/playbacks/a/main.m3u8`);
   assert.ok(scope);
   const failures: string[] = [];
-  const track = openPictureTrack(scope, `${origin}/api/stream/v1/playbacks/a/subtitles/t.4/bitmap/manifest.json`, (why) => failures.push(why), waitMs);
+  const lateness: (Lateness | undefined)[] = [];
+  const track = openPictureTrack(
+    scope,
+    `${origin}/api/stream/v1/playbacks/a/subtitles/t.4/bitmap/manifest.json`,
+    { failed: (why) => failures.push(why), late: (how) => lateness.push(how) },
+    { ...briefly, ...limits },
+  );
   context.after(() => {
     track.close();
     server.close();
     server.closeAllConnections();
   });
-  return { track, asked, failures };
+  return { track, asked, failures, lateness };
 }
 
 // Plays on at one time, frame by frame, until the condition holds.
@@ -98,7 +107,7 @@ test("pictures that never come fail the track once, after the whole wait", async
     if (name !== "windows/0.pack") return false;
     response.writeHead(503, { "Retry-After": "60" }).end();
     return true;
-  }, 300);
+  }, { quietMs: 300, readingMs: 300 });
   const began = Date.now();
   await watch(track, 1_000, () => failures.length > 0);
   assert.ok(Date.now() - began >= 250);
@@ -112,7 +121,7 @@ test("one lost window followed by a working one is not a failure", async (contex
     if (name !== "windows/1.pack") return false;
     response.writeHead(500).end();
     return true;
-  }, 300);
+  }, { quietMs: 300, readingMs: 300 });
   await watch(track, 1_000, () => track.shows(1_000).length > 0);
   await watch(track, 450_000, () => asked.includes("windows/2.pack"));
   await watch(track, 650_000, () => track.shows(650_000).length > 0);
@@ -124,7 +133,7 @@ test("two windows lost in a row fail the track", async (context) => {
     if (name !== "windows/1.pack" && name !== "windows/2.pack") return false;
     response.writeHead(500).end();
     return true;
-  }, 300);
+  }, { quietMs: 300, readingMs: 300 });
   await watch(track, 1_000, () => track.shows(1_000).length > 0);
   await watch(track, 450_000, () => failures.length > 0);
 });
@@ -137,7 +146,7 @@ test("a last window lost while fetched ahead fails the track once the film reach
     else if (name === "manifest.json") response.end(JSON.stringify(manifest));
     else return false;
     return true;
-  }, 300);
+  }, { quietMs: 300, readingMs: 300 });
   await watch(track, 1_000, () => track.shows(1_000).length > 0);
   const lost = Date.now() + 500;
   await watch(track, 299_500, () => Date.now() > lost);
@@ -173,13 +182,16 @@ test("a picture that lies outside its pack is left out, and the rest draw", asyn
 
 test("an empty list of cues, or a film with no length, shows nothing and fails nothing", async (context) => {
   const empty = { canvas: { width: 1920, height: 1080 }, windowMs: 300_000, windowCount: 0, complete: true, readyWindows: [], forced: false, cues: [] };
-  const { track, asked, failures } = await play(context, "hd", (_, response) => {
-    response.end(JSON.stringify(empty));
+  const { track, asked, failures } = await play(context, "hd", (name, response) => {
+    if (name === "manifest.json") response.end(JSON.stringify(empty));
+    else response.writeHead(400).end();
     return true;
   });
   await watch(track, 1_000, () => track.canvas() !== undefined);
+  await sleep(50);
   assert.deepEqual(track.shows(1_000), []);
-  assert.deepEqual([asked, failures], [["manifest.json"], []]);
+  // The viewer's window may have been asked for before the list said the film has none.
+  assert.deepEqual([asked.filter((name) => name !== "windows/0.pack"), failures], [["manifest.json"], []]);
 });
 
 test("after closing, an answer on its way changes nothing and nothing more is asked", async (context) => {
@@ -194,7 +206,8 @@ test("after closing, an answer on its way changes nothing and nothing more is as
   answer?.();
   await sleep(50);
   assert.deepEqual(track.shows(1_000), []);
-  assert.deepEqual([asked, failures], [["manifest.json", "windows/0.pack"], []]);
+  // The viewer's window may have been asked for before the list said the film has none.
+  assert.deepEqual([asked.filter((name) => name !== "windows/0.pack"), failures], [["manifest.json"], []]);
 });
 
 test("a picture whose own header is not the listed size is left out before anything decodes it", async (context) => {
@@ -208,4 +221,171 @@ test("a picture whose own header is not the listed size is left out before anyth
   });
   await watch(track, 16_000, () => track.shows(16_000).length > 0);
   assert.deepEqual(offsets(track, 16_000), [2538]);
+});
+
+// The server's answer while it is still reading; the fraction of a second keeps the tests short.
+const stillReading = (response: ServerResponse) => void response.writeHead(503, { "Retry-After": "0.05" }).end();
+
+// The published list as it is while only some windows have been read.
+function listOf(ready: number[]): string {
+  const manifest = JSON.parse(file("bitmap/hd/manifest.json").toString());
+  const cues = manifest.cues.filter((cue: { window: number }) => ready.includes(cue.window));
+  return JSON.stringify({ ...manifest, complete: false, readyWindows: ready, cues });
+}
+
+test("a server still reading is waited for past the limit for no answer", async (context) => {
+  const ready = Date.now() + 800;
+  const { track, failures } = await play(context, "hd", (name, response) => {
+    if (Date.now() >= ready) return false;
+    stillReading(response);
+    return name !== "";
+  }, { quietMs: 300 });
+  await watch(track, 1_000, () => track.shows(1_000).length > 0);
+  assert.deepEqual(failures, []);
+});
+
+test("each window newly listed starts the wait again, though none is the viewer's", async (context) => {
+  const began = Date.now();
+  // Window 0, then window 1 after 500 ms, then the viewer's after 1000 ms.
+  const readyNow = () => [0, 1, 2].slice(0, 1 + Math.floor((Date.now() - began) / 500));
+  const { track, failures } = await play(context, "hd", (name, response) => {
+    if (name === "manifest.json") response.end(listOf(readyNow()));
+    else if (name === "windows/2.pack" && !readyNow().includes(2)) stillReading(response);
+    else return false;
+    return true;
+  }, { quietMs: 300, readingMs: 800 });
+  await watch(track, 650_000, () => track.shows(650_000).length > 0);
+  assert.deepEqual(failures, []);
+});
+
+test("a list that never gains a window fails the track once the reading limit passes", async (context) => {
+  const { track, failures } = await play(context, "hd", (name, response) => {
+    if (name === "manifest.json") response.end(listOf([0]));
+    else stillReading(response);
+    return true;
+  }, { quietMs: 200, readingMs: 800 });
+  const began = Date.now();
+  await watch(track, 450_000, () => failures.length > 0);
+  assert.ok(Date.now() - began >= 700, "not at the limit for no answer");
+  assert.deepEqual(failures, ["failed"]);
+});
+
+test("a part not read yet, sought to after pictures have shown, has the same limit and fails the track", async (context) => {
+  const { track, failures } = await play(context, "hd", (name, response) => {
+    if (name === "manifest.json") response.end(listOf([0]));
+    else if (name !== "windows/0.pack") stillReading(response);
+    else return false;
+    return true;
+  }, { quietMs: 200, readingMs: 800 });
+  await watch(track, 1_000, () => track.shows(1_000).length > 0);
+  const began = Date.now();
+  await watch(track, 450_000, () => failures.length > 0);
+  assert.ok(Date.now() - began >= 700 && Date.now() - began < 1_500, "at the limit for a server still reading");
+});
+
+test("a server that says it is still reading and then stops answering fails soon after it stopped", async (context) => {
+  const stops = Date.now() + 500;
+  const { track, failures } = await play(context, "hd", (_, response) => {
+    if (Date.now() < stops) stillReading(response);
+    return true;
+  }, { quietMs: 300, readingMs: 30_000 });
+  await watch(track, 1_000, () => failures.length > 0);
+  assert.ok(Date.now() >= stops + 250);
+  assert.ok(Date.now() < stops + 1_500);
+  assert.deepEqual(failures, ["failed"]);
+});
+
+test("an answer that doesn't say when to ask again has the limit for no answer", async (context) => {
+  const { track, failures } = await play(context, "hd", (_, response) => {
+    response.writeHead(503).end();
+    return true;
+  }, { quietMs: 300, readingMs: 30_000 });
+  const began = Date.now();
+  await watch(track, 1_000, () => failures.length > 0);
+  assert.ok(Date.now() - began < 1_500);
+});
+
+test("the viewer's window is asked for before the list is there, and dropped by a seek to another", async (context) => {
+  let dropped = false;
+  const { track, asked, failures } = await play(context, "hd", (name, response) => {
+    if (name === "windows/2.pack") response.on("close", () => (dropped = true));
+    else stillReading(response);
+    return true;
+  });
+  await watch(track, 650_000, () => asked.includes("windows/2.pack"));
+  await watch(track, 450_000, () => asked.includes("windows/1.pack") && dropped);
+  assert.deepEqual(failures, []);
+});
+
+test("a window refused before the list is there is left for the list to judge", async (context) => {
+  const listed = Date.now() + 300;
+  const { track, failures } = await play(context, "hd", (name, response) => {
+    if (Date.now() >= listed) return false;
+    if (name === "manifest.json") stillReading(response);
+    else response.writeHead(400).end();
+    return true;
+  });
+  await watch(track, 1_000, () => track.shows(1_000).length > 0);
+  assert.deepEqual(failures, []);
+});
+
+test("pictures that are late say so, then that it has been long, and nothing once they come", async (context) => {
+  let ready = false;
+  const { track, lateness } = await play(context, "hd", (_, response) => {
+    if (ready) return false;
+    stillReading(response);
+    return true;
+  }, { loadingAfterMs: 100, slowAfterMs: 300 });
+  await watch(track, 1_000, () => lateness.length === 2);
+  assert.deepEqual(lateness, ["loading", "slow"]);
+  ready = true;
+  await watch(track, 1_000, () => lateness.length === 3);
+  assert.deepEqual(lateness, ["loading", "slow", undefined]);
+});
+
+test("a part that has been read and has no lines now is not late", async (context) => {
+  const { track, lateness } = await play(context, "hd", (name, response) => {
+    if (name !== "windows/0.pack") return false;
+    stillReading(response);
+    return true;
+  }, { loadingAfterMs: 50 });
+  await watch(track, 9_000, () => track.canvas() !== undefined);
+  const until = Date.now() + 300;
+  await watch(track, 9_000, () => Date.now() > until);
+  assert.deepEqual(lateness, []);
+  // A line is up here, and its pictures aren't.
+  await watch(track, 4_000, () => lateness.length > 0);
+  assert.deepEqual(lateness, ["loading"]);
+});
+
+test("seeking back and forth across parts not read yet fails nothing, and the one stayed at shows once read", async (context) => {
+  let ready = false;
+  const { track, failures } = await play(context, "hd", (name, response) => {
+    if (ready) return false;
+    if (name === "manifest.json") response.end(listOf([0]));
+    else if (name === "windows/0.pack") return false;
+    else stillReading(response);
+    return true;
+  }, { quietMs: 200, readingMs: 600 });
+  await watch(track, 1_000, () => track.shows(1_000).length > 0);
+  for (const cueMs of [450_000, 650_000, 450_000, 650_000, 450_000]) {
+    const until = Date.now() + 200;
+    await watch(track, cueMs, () => Date.now() > until);
+  }
+  ready = true;
+  await watch(track, 450_000, () => track.shows(450_000).length > 0);
+  assert.ok(track.shows(450_000).length > 0);
+  assert.deepEqual(failures, []);
+});
+
+test("windows newly listed that are never the viewer's end the wait once they stop coming", async (context) => {
+  const began = Date.now();
+  const { track, failures } = await play(context, "hd", (name, response) => {
+    if (name === "manifest.json") response.end(listOf(Date.now() - began < 500 ? [0] : [0, 1]));
+    else stillReading(response);
+    return true;
+  }, { quietMs: 200, readingMs: 800 });
+  await watch(track, 650_000, () => failures.length > 0);
+  assert.ok(Date.now() - began >= 1_200, "counted from the last window listed");
+  assert.deepEqual(failures, ["failed"]);
 });

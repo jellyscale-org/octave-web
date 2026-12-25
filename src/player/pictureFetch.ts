@@ -5,7 +5,7 @@ import { isInScope, type MediaScope } from "./linkGuard.ts";
 import { fetchMedia } from "./mediaFetch.ts";
 
 // Asking the server for a picture subtitle's list of cues and its pictures. The server answers at once while it is
-// still reading, so the wait is this player's: it asks again when the server says to, until its signal ends the wait.
+// still reading, so the wait is this player's: it asks again when the server says to, until its patience ends.
 
 const ownPauseMs = 2_000;
 // A timer asked to wait longer than this fires at once.
@@ -13,13 +13,22 @@ const longestPauseMs = 2 ** 31 - 1;
 const largestListBytes = 8 * 1024 * 1024;
 const largestPackBytes = 16 * 1024 * 1024;
 
-// Why no pictures will come: the server can't deliver this track, or anything else.
+// Why no pictures will come: the server can't deliver this track, it was still reading for too long, or anything else.
 export class PicturesFailed extends Error {
-  readonly why: "unavailable" | "failed";
-  constructor(why: "unavailable" | "failed") {
+  readonly why: "unavailable" | "stalled" | "failed";
+  constructor(why: PicturesFailed["why"]) {
     super(why);
     this.why = why;
   }
+}
+
+export interface Patience {
+  // Aborted once the answer is no longer wanted.
+  readonly signal: AbortSignal;
+  // How long no answer, or a failure that may pass, is borne.
+  readonly quietMs: number;
+  // Told each time the server says it is still reading; answers with the time to give up.
+  stillReading(pauseMs: number): number | Promise<number>;
 }
 
 function mayAnswerLater(status: number): boolean {
@@ -61,20 +70,33 @@ async function bodyUpTo(response: Response, limit: number): Promise<ArrayBuffer>
   return body;
 }
 
-async function ask(scope: MediaScope, address: string, limit: number, signal: AbortSignal): Promise<ArrayBuffer> {
+async function ask(scope: MediaScope, address: string, limit: number, patience: Patience): Promise<ArrayBuffer> {
+  const { signal, quietMs } = patience;
   if (!isInScope(scope, address)) throw new PicturesFailed("failed");
+  let failingSince: number | undefined;
   for (;;) {
     signal.throwIfAborted();
-    const response = await fetchMedia(scope, address, signal).catch(() => undefined);
+    const asked = Date.now();
+    // Never so short that a timer run late leaves no time to answer.
+    const left = failingSince === undefined ? quietMs : Math.max(failingSince + quietMs - asked, quietMs / 5);
+    const response = await fetchMedia(scope, address, AbortSignal.any([signal, AbortSignal.timeout(left)])).catch(() => undefined);
     if (response?.ok) return bodyUpTo(response, limit);
     if (response && !mayAnswerLater(response.status)) throw await refused(response);
     void response?.body?.cancel().catch(() => undefined);
-    await pause(pauseBefore(response), signal);
+    const pauseMs = pauseBefore(response);
+    const reading = response?.status === 503 && response.headers.has("Retry-After");
+    failingSince = reading ? undefined : (failingSince ?? asked);
+    const giveUpAt = failingSince === undefined ? await patience.stillReading(pauseMs) : failingSince + quietMs;
+    if (Date.now() + pauseMs >= giveUpAt) {
+      await pause(Math.max(giveUpAt - Date.now(), 0), signal);
+      throw new PicturesFailed(reading ? "stalled" : "failed");
+    }
+    await pause(pauseMs, signal);
   }
 }
 
-export async function fetchManifest(scope: MediaScope, link: string, signal: AbortSignal): Promise<BitmapCueManifest> {
-  const body = await ask(scope, link, largestListBytes, signal);
+export async function fetchManifest(scope: MediaScope, link: string, patience: Patience): Promise<BitmapCueManifest> {
+  const body = await ask(scope, link, largestListBytes, patience);
   try {
     return readManifest(JSON.parse(new TextDecoder().decode(body)));
   } catch {
@@ -83,7 +105,7 @@ export async function fetchManifest(scope: MediaScope, link: string, signal: Abo
 }
 
 // A window's pictures lie beside the list of cues.
-export async function fetchPack(scope: MediaScope, listLink: string, window: number, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
+export async function fetchPack(scope: MediaScope, listLink: string, window: number, patience: Patience): Promise<Uint8Array<ArrayBuffer>> {
   const address = new URL(`windows/${window}.pack`, new URL(listLink, scope.link)).href;
-  return new Uint8Array(await ask(scope, address, largestPackBytes, signal));
+  return new Uint8Array(await ask(scope, address, largestPackBytes, patience));
 }

@@ -57,6 +57,13 @@ function Choices({ name, heading, unmet, options, chosen, onChoose }: {
   );
 }
 
+// The row whose pictures are on their way says so. Once they come its line stays, empty, so no row moves under a
+// pointer or a finger until the menu closes.
+function withLoadingLine(row: PlayerTrack, lateId: string | undefined, heldId: string | undefined): PlayerTrack {
+  if (row.note !== undefined || row.id !== heldId) return row;
+  return { ...row, note: row.id === lateId ? words["player.loading"]() : "\u00a0" };
+}
+
 // Down and Up move in a list; Right reaches Audio and Left returns to Subtitles, on the track in use.
 function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
   const item = event.target instanceof HTMLElement ? event.target.closest("[role=menuitemradio]") : null;
@@ -131,7 +138,10 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, keptLine, on
   onAudio: (id: string) => void;
   onClose: () => void;
 }) {
-  const subtitles = [{ id: off, label: words["tracks.off"]() }, ...tracks.subtitles];
+  const lateId = tracks.late?.id;
+  const [heldId, setHeldId] = useState(lateId);
+  if (lateId !== undefined && lateId !== heldId) setHeldId(lateId);
+  const subtitles = [{ id: off, label: words["tracks.off"]() }, ...tracks.subtitles.map((row) => withLoadingLine(row, lateId, heldId))];
   const sounds = audio?.rows ?? tracks.audio;
   const playingSound = audio ? audio.playingId : tracks.audioId;
   const refused = audio?.rows.find((row) => row.id === audio.refusedId);
