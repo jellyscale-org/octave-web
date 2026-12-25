@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Track } from "../contract/models.ts";
 import type { Languages } from "../data/languagePreferences.ts";
-import { hintsFor, savedSound, unmetNotes, type HintFacts } from "./languageHints.ts";
+import { hintsFor, originalSound, savedSound, unmetNotes, type HintFacts } from "./languageHints.ts";
 
 function track(id: string, kind: string, language: string, marks: Partial<Track> = {}): Track {
   const text = kind === "subtitle";
@@ -40,15 +40,15 @@ const tracksFrenchSecond = [track("sound-en", "audio", "eng", { default: true })
 function facts(languages: Languages, marks: Partial<HintFacts> = {}): HintFacts {
   return {
     languages, fields: { audio: true, subtitles: true }, audioPick: undefined, subtitlePick: undefined,
-    subtitlesChosen: false, audioHintTakesEffect: false, audioTracks: [tracksFrenchSecond], ...marks,
+    subtitlesChosen: false, audioTracks: [tracksFrenchSecond], ...marks,
   };
 }
 
-test("a when-needed subtitle hint follows the sound this device will play, which the audio hint does not change here", () => {
+test("a when-needed subtitle hint is asked where any sound the film could play is another language", () => {
   const needed: Languages = { audio: "fra", subtitles: "when-needed", subtitleLanguage: "eng" };
-  assert.deepEqual(hintsFor(facts(needed)), { audio: "fra" });
-  assert.deepEqual(hintsFor(facts({ ...needed, subtitleLanguage: "fra" })), { audio: "fra", subtitles: "fra" });
-  assert.deepEqual(hintsFor(facts({ ...needed, subtitleLanguage: "fra" }, { audioHintTakesEffect: true })), { audio: "fra" });
+  assert.deepEqual(hintsFor(facts(needed)), { audio: "fra", subtitles: "eng" });
+  const english = [track("sound-en", "audio", "eng", { default: true }), track("sound-commentary", "audio", "en", { commentary: true })];
+  assert.deepEqual(hintsFor(facts(needed, { audioTracks: [english] })), { audio: "fra" });
   assert.deepEqual(hintsFor(facts({ ...needed, subtitleLanguage: "fra" }, { audioPick: "sound-fr" })), {});
 });
 
@@ -95,4 +95,19 @@ test("with several versions the one the server is expected to play, the first, d
   // Without the language in the first version, the version that plays it by default is asked for by its track.
   assert.equal(savedSound("fra", [noFrench, dubbed, inFrench]), "fr-only");
   assert.equal(savedSound("fra", [noFrench, dubbed]), "fr");
+});
+
+test("with no sound asked for, the one marked original plays, unless the film has the saved language", () => {
+  const dubbed = [
+    track("dub-en", "audio", "eng", { default: true }),
+    track("commentary-ja", "audio", "jpn", { original: true, commentary: true }),
+    track("beside-ja", "audio", "jpn", { original: true, beside: true }),
+    track("original-ja", "audio", "jpn", { original: true }),
+  ];
+  assert.equal(originalSound(null, dubbed), "original-ja");
+  assert.equal(originalSound("fra", dubbed), "original-ja");
+  assert.equal(originalSound("eng", dubbed), undefined);
+  assert.equal(originalSound(null, tracksFrenchSecond), undefined);
+  // Of two marked original, the default one.
+  assert.equal(originalSound(null, [track("a", "audio", "eng", { original: true }), track("b", "audio", "fra", { original: true, default: true })]), "b");
 });

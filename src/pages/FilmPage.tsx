@@ -96,7 +96,7 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
       <TrackRows
         audio={audio}
         subtitles={subtitles}
-        chosenAudio={chosenTrack(audio, chosenAudio ?? kept.audio)?.track.id}
+        chosenAudio={chosenTrack(audio, chosenAudio ?? kept.plays(version))?.track.id}
         chosenSubtitles={chosenSubtitle(subtitles, chosenSubtitles ?? kept.subtitles)}
         onAudio={(id) => {
           setChosenAudio(id);

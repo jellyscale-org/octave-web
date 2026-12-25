@@ -6,7 +6,7 @@ import { playLanguages, playTakesPicks, type PlayPicks } from "../data/playbacks
 import type { TrackKind } from "../data/preferences.ts";
 import { namedTracks, withTrack, type NamedTrack } from "../data/titleDetails.ts";
 import { keptMatch } from "../player/keptMatch.ts";
-import { savedSound, tracksByVersion, tracksOfVersions } from "../player/languageHints.ts";
+import { originalSound, savedSound, tracksByVersion, tracksOfVersions } from "../player/languageHints.ts";
 
 interface PlayFacts {
   takes: PlayPicks;
@@ -80,5 +80,8 @@ export function useKeptTitle(titleId: string | undefined, versions: readonly Ver
   const known = facts === undefined || facts === "unread" ? undefined : willAsk(facts, versions, versionId, picked);
   const asked = { audio: known?.audio, subtitle: known?.subtitles };
   const rows = (kind: TrackKind, shown: Version | undefined) => offered(versions, shown, kind, asked[kind]);
-  return { pending: titleId !== undefined && facts === undefined, audio: known?.audio, subtitles: known?.subtitles, rows, keep };
+  const saved = facts === undefined || facts === "unread" ? undefined : facts.languages?.audio;
+  // The sound Play starts with in the version shown: the one asked for, else one the server prefers to the default.
+  const plays = (shown: Version | undefined) => known?.audio ?? originalSound(saved, shown?.tracks?.filter((track) => track.kind === "audio") ?? []);
+  return { pending: titleId !== undefined && facts === undefined, plays, subtitles: known?.subtitles, rows, keep };
 }

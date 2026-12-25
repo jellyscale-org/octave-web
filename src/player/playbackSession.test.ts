@@ -43,7 +43,7 @@ interface FakeOptions {
   holdReport?: (count: number) => Promise<void> | undefined;
   fileStartMs?: number;
   // Play's answer as the server would change it, such as a converted stream.
-  answer?: (playback: Playback) => Playback;
+  answer?: (playback: Playback, request: PlayRequest) => Playback;
   // Whether the server refuses an exact track now.
   refusePick?: () => boolean;
   // The types the browser's Media Source Extensions take; all of them by default.
@@ -111,7 +111,7 @@ function fakeServer(options: FakeOptions = {}) {
       const plain = playback(id, request.startMs ?? 0, options.fileStartMs);
       const picked = { trackId: request.subtitleTrackId ?? "", delivery: "webvtt", fileOrder: null, reason: null, link: `/api/stream/v1/playbacks/${id.padEnd(43, "x")}/subtitles/selected.vtt` };
       const answer = request.subtitleTrackId === undefined ? plain : { ...plain, selectedSubtitleTrackId: request.subtitleTrackId, subtitles: [picked] };
-      return { kind: "ok", value: options.answer?.(answer) ?? answer };
+      return { kind: "ok", value: options.answer?.(answer, request) ?? answer };
     },
     report: async (id, report, keepalive = false) => {
       const count = reports.length;
@@ -1379,9 +1379,9 @@ test("a Play carries the profile's languages as hints where identity lists them,
   assert.equal("preferredSubtitleLanguage" in (kept ?? {}), false);
 }));
 
-test("subtitles for when the audio isn't in their language are hinted only when the sound will be another language", withTimers(async () => {
+test("subtitles for when the audio isn't in their language are hinted only where a sound that could play is another language", withTimers(async () => {
   const english = { audio: null, subtitles: "when-needed", subtitleLanguage: "eng" } as const;
-  const inEnglish = await firstPlay(english, hintsTaken, { audioOf: [sounds([["en", "eng"], ["fr", "fra"]])] });
+  const inEnglish = await firstPlay(english, hintsTaken, { audioOf: [sounds([["en", "eng"]])] });
   assert.equal("preferredSubtitleLanguage" in (inEnglish ?? {}), false);
 
   const inFrench = await firstPlay(english, hintsTaken, { audioOf: [sounds([["fr", "fra"], ["en", "eng"]])] });
@@ -1529,6 +1529,134 @@ test("a pick of the viewer's own, or Off, is never given way to by a hint", with
   const off = await firstPlay(hinted, hintsTaken, { subtitlesOff: true });
   assert.equal(off?.preferredAudioLanguage, "fra");
   assert.equal("preferredSubtitleLanguage" in (off ?? {}), false);
+}));
+
+// Answers as jellyscale does: it names the sound only where that isn't the file's default, repackaging the film to
+// send it, and picks a subtitle only where a language was hinted.
+function hearing(sound: string | undefined, delivery: "file" | "repackaged" | "converted" = "file") {
+  return (answer: Playback, request: PlayRequest): Playback => {
+    const link = `/api/stream/v1/playbacks/${answer.id.padEnd(43, "x")}/subtitles/selected.vtt`;
+    const streamed = delivery === "file" ? answer : converted(answer);
+    const sent = delivery === "repackaged" ? { ...streamed, how: { ...answer.how, container: { sent: "converted" }, why: [] } } : streamed;
+    const named = request.audioTrackId ?? sound;
+    return {
+      ...sent,
+      ...(named === undefined ? {} : { selectedAudioTrackId: named }),
+      ...(request.preferredSubtitleLanguage === undefined ? {} : { selectedSubtitleTrackId: "sub", subtitles: [{ trackId: "sub", delivery: "webvtt", fileOrder: null, reason: null, link }] }),
+    };
+  };
+}
+
+const whenNeeded = { audio: null, subtitles: "when-needed", subtitleLanguage: "eng" } as const;
+
+async function hear(answer: ReturnType<typeof hearing>, tracks: readonly [string, string][], options: FakeOptions = {}) {
+  const fetched: string[] = [];
+  const subtitleText = (link: string) => {
+    fetched.push(link);
+    return Promise.resolve("WEBVTT");
+  };
+  const fake = fakeServer({ languages: whenNeeded, picks: hintsTaken, answer, subtitleText, ...options });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film", audioOf: [sounds(tracks)] }, fake.server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  // What the viewer gets: whether a subtitle comes with the film, and what is said of one that was looked for.
+  const shown = () => ({ subtitle: (playingSource(states)?.subtitles?.length ?? 0) > 0, hinted: hintedNow(states)?.subtitles });
+  return { ...fake, session, states, shown, fetched };
+}
+
+const englishDefault: [string, string][] = [["en", "eng"], ["ja", "jpn"]];
+const japaneseDefault: [string, string][] = [["ja", "jpn"], ["en", "eng"]];
+const withSubtitles = { subtitle: true, hinted: "eng" };
+const withNone = { subtitle: false, hinted: undefined };
+
+test("subtitles when needed show where a foreign original plays over a default in the viewer's language, repackaged or converted", withTimers(async () => {
+  for (const delivery of ["repackaged", "converted"] as const) {
+    const { session, shown, started } = await hear(hearing("ja", delivery), englishDefault);
+    assert.deepEqual(shown(), withSubtitles, delivery);
+    assert.equal(started.length, 1);
+    session.close();
+  }
+}));
+
+test("subtitles when needed stay off where the original in the viewer's language plays over a foreign default", withTimers(async () => {
+  for (const delivery of ["repackaged", "converted"] as const) {
+    const { session, shown, started, fetched } = await hear(hearing("en", delivery), japaneseDefault);
+    assert.deepEqual(shown(), withNone, delivery);
+    assert.equal(started.length, 1);
+    assert.deepEqual(fetched, []);
+    session.close();
+  }
+}));
+
+test("where the answer names no other sound, the file's default decides whether subtitles are needed", withTimers(async () => {
+  const foreign = await hear(hearing(undefined), japaneseDefault);
+  assert.deepEqual(foreign.shown(), withSubtitles);
+  foreign.session.close();
+
+  const own = await hear(hearing(undefined), englishDefault);
+  assert.deepEqual(own.shown(), withNone);
+  own.session.close();
+}));
+
+test("a playing sound whose language isn't known counts as another language", withTimers(async () => {
+  const { session, shown } = await hear(hearing("unknown"), [["en", "eng"], ["unknown", "und"]]);
+  assert.deepEqual(shown(), withSubtitles);
+  session.close();
+}));
+
+test("subtitles set to always show whatever sound plays", withTimers(async () => {
+  const { session, shown } = await hear(hearing("en"), japaneseDefault, { languages: { ...whenNeeded, subtitles: "always" } });
+  assert.deepEqual(shown(), withSubtitles);
+  session.close();
+}));
+
+test("Off chosen while Play's answer is on its way wins over subtitles the sound would need", withTimers(async () => {
+  const answered = gate();
+  const { server, started } = fakeServer({ languages: whenNeeded, picks: hintsTaken, answer: hearing("ja"), holdPlay: answered.closed });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film", audioOf: [sounds(englishDefault)] }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  assert.equal(started.length, 1);
+  session.clearSubtitlePick();
+  answered.open();
+  await settle();
+  assert.deepEqual(playingSource(states)?.subtitles, []);
+  assert.equal(hintedNow(states)?.subtitles, undefined);
+  session.close();
+}));
+
+test("a server that plays another version than the one asked for still brings the subtitles its sound needs", withTimers(async () => {
+  const { server } = fakeServer({ languages: whenNeeded, picks: hintsTaken, answer: hearing(undefined) });
+  const states: SessionState[] = [];
+  const asked = { ...sounds([["en", "eng"]]), versionId: "asked" };
+  const session = createSession({ titleId: "film", versionId: "asked", audioOf: [asked, sounds(japaneseDefault)] }, server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  assert.equal(playingSource(states)?.subtitles?.length, 1);
+  session.close();
+}));
+
+test("changing the sound during the film, and trying again, decide the subtitles by the sound that then plays", withTimers(async () => {
+  const { session, shown } = await hear(hearing(undefined), englishDefault);
+  assert.deepEqual(shown(), withNone);
+
+  session.chooseAudio("ja");
+  await settle();
+  assert.deepEqual(shown(), withSubtitles);
+
+  session.retry(false);
+  await settle();
+  assert.deepEqual(shown(), withSubtitles);
+
+  session.chooseAudio("en");
+  await settle();
+  assert.deepEqual(shown(), withNone);
+  session.close();
 }));
 
 const frenchSaved = { audio: "fra", subtitles: "off", subtitleLanguage: null } as const;

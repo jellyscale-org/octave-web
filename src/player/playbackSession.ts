@@ -6,7 +6,7 @@ import { forServer } from "./deviceStatement.ts";
 import { failedEntry, forgetTracks, isNamed } from "./failedEntry.ts";
 import type { PlayerSource, PlayerStart } from "./engine.ts";
 import { keptChoices } from "./keptChoices.ts";
-import { tracksOfVersions, hintsFor, savedSound, type Hints } from "./languageHints.ts";
+import { tracksOfVersions, hintsFor, neededSubtitles, savedSound, type Hints } from "./languageHints.ts";
 import { soundNotSent, atAccountLimit, interrupts, leavesFilmPlaying, playable, readAnswer, sourceOf, startOf, unavailable, type Refused } from "./playbackAnswer.ts";
 import { createReporting } from "./playbackReports.ts";
 import { takesNone } from "./takesNone.ts";
@@ -284,7 +284,7 @@ export function createSession(
     return sound === refusedPick ? undefined : sound;
   }
 
-  function hintsAt(languages: Languages | undefined, takesPicks: PlayPicks, device: DeviceStatement, audioTrackId: string | undefined, subtitleTrackId: string | undefined, withoutKeptSubtitle = false): Hints {
+  function hintsAt(languages: Languages | undefined, takesPicks: PlayPicks, audioTrackId: string | undefined, subtitleTrackId: string | undefined, withoutKeptSubtitle = false): Hints {
     return hintsFor({
       languages,
       fields: { audio: takesPicks.audioHint, subtitles: takesPicks.subtitleHint },
@@ -292,8 +292,7 @@ export function createSession(
       subtitlePick: subtitleTrackId,
       // A kept subtitle that wasn't sent leaves subtitles off, so the viewer can be told they are.
       subtitlesChosen: subtitlesChosen || withoutKeptSubtitle || refusedKeptSubtitle,
-      audioHintTakesEffect: device.file?.choosesAudio === true,
-      audioTracks: tracksOfVersions(target.audioOf, versionId),
+      audioTracks: tracksOfVersions(target.audioOf, undefined),
     });
   }
 
@@ -375,7 +374,7 @@ export function createSession(
     const listedSubtitle = found.subtitlesFor(audioTrackId);
     const keptSubtitle = pickedSubtitle === undefined && !subtitlesChosen && !refusedKeptSubtitle && !withoutKeptSubtitle ? listedSubtitle : undefined;
     const subtitleTrackId = pickedSubtitle ?? keptSubtitle;
-    const hints = hintsAt(languages, takesPicks, device, audioTrackId, subtitleTrackId, withoutKeptSubtitle);
+    const hints = hintsAt(languages, takesPicks, audioTrackId, subtitleTrackId, withoutKeptSubtitle);
     // The applying pick's playback is superseded by this Play: end it now, but ask at once without waiting for
     // ends or leaves to land. With no account limit the film starts; at the limit the refusal below waits for
     // every such settlement and asks once more, so slow leave reporting never holds a start it need not hold.
@@ -445,7 +444,8 @@ export function createSession(
     if (!subtitlesChosen) subtitlePick ??= keptSubtitle;
     const resuming = fromMs === undefined && target.resumeAt !== undefined;
     const start = resuming ? { at: target.resumeAt ?? 0, paused: true } : startOf(playback, waitsPaused ?? paused);
-    play(playback, sourceOf(playback, read.kind, read.link, start, origin, target.subtitles), device, hints);
+    const needed = neededSubtitles(playback, hints, languages, target.audioOf, subtitlesChosen);
+    play(needed.playback, sourceOf(needed.playback, read.kind, read.link, start, origin, target.subtitles), device, needed.hints);
   }
 
   // A subtitle pick the server doesn't play, for any reason: the film plays on as it was, with subtitles off, and the
@@ -535,7 +535,7 @@ export function createSession(
     const askedSubtitles = takesPick.subtitles ? subtitleTrackId : undefined;
     const languages = await languagesFor(takesPick, askedAudio, askedSubtitles);
     if (asked !== generation) return "overtaken";
-    const hints = hintsAt(languages, takesPick, device, askedAudio, askedSubtitles);
+    const hints = hintsAt(languages, takesPick, askedAudio, askedSubtitles);
     let answer = await ask(device, reports.position(), askedAudio, askedSubtitles, hints);
     if (overtaken()) {
       if (answer.kind === "ok") await endPlayback(answer.value.id);
@@ -600,7 +600,8 @@ export function createSession(
     }
     const applying = answer.value.id;
     applyingPlays.add(applying);
-    const source = await withPickedText(sourceOf(answer.value, read.kind, read.link, startOf(answer.value, false), origin, target.subtitles), leaving.signal);
+    const needed = neededSubtitles(answer.value, hints, languages, target.audioOf, subtitlesChosen);
+    const source = await withPickedText(sourceOf(needed.playback, read.kind, read.link, startOf(answer.value, false), origin, target.subtitles), leaving.signal);
     applyingPlays.delete(applying);
     if (closed) return "overtaken";
     if (overtaken()) {
@@ -619,7 +620,7 @@ export function createSession(
     if (wanted.subtitles !== undefined) refusedSubtitlePick = undefined;
     reports.stop();
     void endPlayback(playback.id);
-    play(answer.value, { ...source, start }, device, hints);
+    play(needed.playback, { ...source, start }, device, needed.hints);
     return "playing";
   }
 

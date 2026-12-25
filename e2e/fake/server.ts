@@ -788,6 +788,15 @@ titleDetails.set("film-rooms", film("film-rooms", "12 Rooms", 2004, [
   notReady("rooms-waiting", "waiting"),
   notReady("rooms-folder", "unsupported"),
 ], "Director’s cut"));
+// A dub the file plays by default, ahead of the track marked original.
+titleDetails.set("film-dubbed", film("film-dubbed", "Paper Lanterns", 2012, [
+  ready("dubbed-version", 90, 1920, "sdr", [
+    track("dubbed-en", "audio", "eng", { default: true, codec: "aac" }),
+    track("dubbed-ja", "audio", "jpn", { original: true, codec: "aac" }),
+    track("dubbed-en-sub", "subtitle", "eng"),
+    track("dubbed-ja-sub", "subtitle", "jpn"),
+  ]),
+]));
 titleDetails.set("film-languages", film("film-languages", "Tongues", 2020, [
   ready("languages-version", 90, 1920, "sdr", [
     track("languages-audio", "audio", "eng", { default: true }),
@@ -1143,6 +1152,14 @@ function hintedSubtitle(version: Shaped, hint: unknown): Shaped | undefined {
   return matches.find((track) => !track.forced && !track.hearingImpaired) ?? matches[0];
 }
 
+// As jellyscale has it: with no pick, the track marked original plays in place of the default, unless the film has the
+// hinted language.
+function originalSound(version: Shaped, hint: unknown): Shaped | undefined {
+  const sounds = (list(version.tracks) as Shaped[]).filter((track) => track.kind === "audio" && !track.commentary && !track.audioDescription);
+  const hinted = typeof hint === "string" && sounds.some((track) => language(track.language).split("-")[0] === language(hint).split("-")[0]);
+  return hinted ? undefined : sounds.find((track) => track.original === true && !track.default);
+}
+
 // A picked subtitle the player cannot be shown from inside the file rides outside it at its WebVTT link, as with
 // a stream; every other subtitle is one the player cannot show from the file.
 function trackDeliveries(version: Shaped, kind: "audio" | "subtitle", picked?: Shaped, subtitleLink?: string, linkEveryText = false) {
@@ -1163,7 +1180,7 @@ function cookieNumber(request: IncomingMessage, name: string, fallback: number):
 async function startPlayback(request: IncomingMessage, response: ServerResponse) {
   const session = signedIn(request);
   if (!session) return refuse(response, "not-signed-in");
-  const body = await readBody(request) as { titleId?: unknown; versionId?: unknown; startMs?: unknown; audioTrackId?: unknown; subtitleTrackId?: unknown; preferredSubtitleLanguage?: unknown; device?: Statement } | null;
+  const body = await readBody(request) as { titleId?: unknown; versionId?: unknown; startMs?: unknown; audioTrackId?: unknown; subtitleTrackId?: unknown; preferredAudioLanguage?: unknown; preferredSubtitleLanguage?: unknown; device?: Statement } | null;
   if (!body || typeof body.titleId !== "string" || typeof body.device !== "object" || body.device === null) return refuse(response, "invalid-request");
   if (body.startMs !== undefined && (!Number.isInteger(body.startMs) || Number(body.startMs) < 0)) return refuse(response, "invalid-request");
   const outcome = cookies(request).get("fake-play");
@@ -1195,8 +1212,9 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   if (picked && (pickRefusal === "refused" || pickRefusal === "audio-refused")) return refuse(response, "track-unavailable");
   if (picked && pickRefusal === "audio-too-slow") return refuse(response, "machines-too-slow");
   if (picked && pickRefusal === "audio-fails") return refuse(response, "failed");
-  // With no pick the server converts the file's own main sound; a pick converts that track instead.
-  const source = picked ?? (list(version.tracks) as Shaped[]).find((track) => track.kind === "audio" && track.default);
+  // With no pick the server converts the original sound, else the file's own main one; a pick converts that track.
+  const heard = picked ?? originalSound(version, body.preferredAudioLanguage);
+  const source = heard ?? (list(version.tracks) as Shaped[]).find((track) => track.kind === "audio" && track.default);
   const explicitSubtitle = body.subtitleTrackId === undefined
     ? undefined
     : (list(version.tracks) as Shaped[]).find((track) => track.kind === "subtitle" && track.id === body.subtitleTrackId);
@@ -1210,7 +1228,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   if (explicitSubtitle && pickRefusal && !audioOnly) return refuse(response, pickRefusal === "refused" ? "track-unavailable" : pickRefusal);
   if (explicitSubtitle?.image === true && !draws) return refuse(response, "track-unavailable");
   if (explicitSubtitle?.text === true && beside !== undefined && !list(beside.externalText).includes("webvtt")) return refuse(response, "track-unavailable");
-  const file = picked && !picked.default ? "converted" : filmFile(request);
+  const file = heard && !heard.default ? "converted" : filmFile(request);
   if (!plays(file, body.device)) return refuse(response, picked ? "track-unavailable" : "device-cannot-play");
   const fileStartMs = file === "late" ? lateStartMs : 0;
   // Before the file's own start is taken as its start, past its end as its end, as the contract says.
@@ -1252,7 +1270,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     startMs,
     reportEveryMs: cookieNumber(request, "fake-report-every", 10_000),
     endsAfterSilenceMs: cookieNumber(request, "fake-silence", 120_000),
-    ...(picked ? { selectedAudioTrackId: picked.id } : {}),
+    ...(heard ? { selectedAudioTrackId: heard.id } : {}),
     ...(pickedSubtitle ? { selectedSubtitleTrackId: pickedSubtitle.id } : {}),
   };
   if (isConverted(file)) {
@@ -1262,7 +1280,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
       mimeType: "application/vnd.apple.mpegurl",
       streamStartMs,
       how: convertedHow(request, picture, source),
-      audio: streamDeliveries(version, "audio", picked),
+      audio: streamDeliveries(version, "audio", heard),
       subtitles: asPictures(streamDeliveries(version, "subtitle", pickedSubtitle, subtitleLink, playback.linksOnUnselected), pickedSubtitle, pictureLink),
     });
   }
