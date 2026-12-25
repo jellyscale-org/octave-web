@@ -14,12 +14,16 @@ export function clock(totalSeconds: number): string {
 }
 
 const spokenFormat = new Intl.DurationFormat(undefined, { style: "long" });
+// The format above says nothing at all for no time.
+const spokenNone = new Intl.DurationFormat(undefined, { style: "long", secondsDisplay: "always" });
 
 export function spoken(totalSeconds: number): string {
+  if (totalSeconds < 1) return spokenNone.format({ seconds: 0 });
   return spokenFormat.format(parts(totalSeconds));
 }
 
-// "12 minutes, 45 seconds of 51 minutes", the timeline's value for a screen reader.
+// "12 minutes, 45 seconds of 51 minutes", the timeline's value for a screen reader; the time alone until the length is known.
 export function spokenPlace(time: number, duration: number): string {
+  if (duration <= 0) return spoken(time);
   return words["player.timeOf"]({ elapsed: spoken(time), total: spoken(duration) });
 }
