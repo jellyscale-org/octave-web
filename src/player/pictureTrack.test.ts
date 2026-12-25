@@ -190,8 +190,9 @@ test("an empty list of cues, or a film with no length, shows nothing and fails n
   await watch(track, 1_000, () => track.canvas() !== undefined);
   await sleep(50);
   assert.deepEqual(track.shows(1_000), []);
-  // The viewer's window may have been asked for before the list said the film has none.
+  // The viewer's window is asked for at most once, before the list says the film has none.
   assert.deepEqual([asked.filter((name) => name !== "windows/0.pack"), failures], [["manifest.json"], []]);
+  assert.ok(asked.length <= 2, asked.join(", "));
 });
 
 test("after closing, an answer on its way changes nothing and nothing more is asked", async (context) => {
@@ -201,13 +202,13 @@ test("after closing, an answer on its way changes nothing and nothing more is as
     answer = () => response.writeHead(422).end();
     return true;
   });
-  await watch(track, 1_000, () => answer !== undefined);
+  await watch(track, 1_000, () => answer !== undefined && asked.includes("manifest.json"));
   track.close();
   answer?.();
   await sleep(50);
   assert.deepEqual(track.shows(1_000), []);
-  // The viewer's window may have been asked for before the list said the film has none.
-  assert.deepEqual([asked.filter((name) => name !== "windows/0.pack"), failures], [["manifest.json"], []]);
+  // The list and the viewer's window are asked for side by side, so either may arrive first.
+  assert.deepEqual([asked.toSorted(), failures], [["manifest.json", "windows/0.pack"], []]);
 });
 
 test("a picture whose own header is not the listed size is left out before anything decodes it", async (context) => {
