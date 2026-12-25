@@ -369,6 +369,8 @@ test("after signing out, a title opened before never shows from memory", async (
 
 test("a film's page works from the keyboard alone, and its choices close on Tab unchanged", async ({ page }) => {
   await openSignedIn(page, titleAddress("film-rooms"));
+  // The choices arrive after the rest of the page; a Tab pressed before then passes them by.
+  await expect(page.getByRole("button", { name: "Audio English 5.1" })).toBeVisible();
   await page.getByRole("heading", { level: 1, name: "12 Rooms" }).focus();
   for (const name of [/^12 Rooms, Play, 1 hour, 52 minutes, ends at /, "More", "Audio English 5.1", "Subtitles Off"]) {
     await page.keyboard.press("Tab");
