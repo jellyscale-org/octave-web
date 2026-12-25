@@ -23,7 +23,7 @@ export interface HintFacts {
   readonly fields: HintFields;
   readonly audioPick: string | undefined;
   readonly subtitlePick: string | undefined;
-  // The viewer turned subtitles off, or chose a subtitle the stream carries.
+  // The viewer turned subtitles off or chose a subtitle the stream carries, or one they picked was refused.
   readonly subtitlesChosen: boolean;
   // The audio tracks of each version that might play: every ready one, as the server may play another than asked.
   readonly audioTracks: readonly (readonly Track[])[];
@@ -56,6 +56,11 @@ function plainSounds(tracks: readonly Track[]): Track[] {
   return tracks.filter((track) => !track.commentary && !track.audioDescription);
 }
 
+// The film's own sounds inside the file, the only ones the server starts with unasked.
+function ownSounds(tracks: readonly Track[]): Track[] {
+  return plainSounds(tracks).filter((track) => !track.beside);
+}
+
 // The tracks of one version that are the saved language: an exact language before a shared base language, never a
 // commentary or description.
 function soundsIn(tracks: readonly Track[], language: string): Track[] {
@@ -64,9 +69,11 @@ function soundsIn(tracks: readonly Track[], language: string): Track[] {
   return exact.length > 0 ? exact : sounds.filter((track) => sameLanguage(track.language, language));
 }
 
-// The track a version plays by default: the one marked, else the first, whatever kind of sound it is.
+// The track a version plays by default: of those inside the file, the one marked, else the first, whatever kind of
+// sound it is.
 function defaultSound(tracks: readonly Track[]): Track | undefined {
-  return tracks.find((track) => track.default) ?? tracks[0];
+  const inside = tracks.filter((track) => !track.beside);
+  return inside.find((track) => track.default) ?? inside[0];
 }
 
 // The track a saved audio language asks for on a browser, which can't choose a sound inside a file, so the server must
@@ -89,7 +96,7 @@ export function savedSound(language: string | null | undefined, versions: readon
 // film has the saved language.
 // shortcut: the server keeps the default where it can't send the original, which only Play's answer can say.
 export function originalSound(saved: string | null | undefined, tracks: readonly Track[]): string | undefined {
-  const sounds = plainSounds(tracks).filter((track) => !track.beside);
+  const sounds = ownSounds(tracks);
   if (saved && sounds.some((track) => sameLanguage(track.language, saved))) return undefined;
   return defaultSound(sounds.filter((track) => track.original === true))?.id;
 }
@@ -103,11 +110,27 @@ function audioHint(facts: HintFacts): string | undefined {
   return facts.languages?.audio ?? undefined;
 }
 
-// No sound this Play could be answered with is another language: the one picked, else any the film has.
+// The sound a version is expected to start with when none is picked: the saved language's, else the original.
+function expectedSound(saved: string | undefined, tracks: readonly Track[]): Track | undefined {
+  const inSaved = saved ? soundsIn(ownSounds(tracks), saved)[0] : undefined;
+  const original = originalSound(saved, tracks);
+  return inSaved ?? tracks.find((track) => track.id === original);
+}
+
+// The sounds a Play could start with: the one picked, else for each version that might play, the one it is expected to
+// start with and its default, which the server keeps where it can't send the other. A further dub is neither.
+function startingSounds(facts: HintFacts): readonly (Track | undefined)[] {
+  if (facts.audioPick !== undefined) return [facts.audioTracks.flat().find((track) => track.id === facts.audioPick)];
+  return facts.audioTracks.flatMap((tracks) => {
+    const byDefault = defaultSound(tracks);
+    return [byDefault, expectedSound(audioHint(facts), tracks) ?? byDefault];
+  });
+}
+
+// No sound this Play could start with is another language. One that isn't known may be.
 function onlyHeardIn(facts: HintFacts, language: string): boolean {
-  const all = facts.audioTracks.flat();
-  const sounds = facts.audioPick === undefined ? all : all.filter((track) => track.id === facts.audioPick);
-  return sounds.length > 0 && sounds.every((track) => sameLanguage(track.language, language));
+  const sounds = startingSounds(facts);
+  return sounds.length > 0 && sounds.every((sound) => sameLanguage(sound?.language, language));
 }
 
 // Which sound plays is known only from Play's answer, so subtitles that may be needed are hinted before it and settled
@@ -136,8 +159,9 @@ function heardSound(playback: Playback, versions: readonly VersionTracks[] | und
   return named === undefined ? defaultSound(tracks) : tracks.find((track) => track.id === named);
 }
 
-// Play's answer with the hinted subtitle left off where it isn't wanted: the viewer has turned subtitles off since, or
-// wanted them only for another language and the sound is theirs. A sound whose language isn't known counts as another.
+// Play's answer with its subtitle left off where it isn't wanted: the viewer has turned subtitles off or chosen one the
+// stream carries since it was asked, or wanted the hinted one only for another language and the sound is theirs. A
+// sound whose language isn't known counts as another.
 export function neededSubtitles(
   playback: Playback,
   hints: Hints,
@@ -146,8 +170,7 @@ export function neededSubtitles(
   turnedOff: boolean,
 ): { readonly playback: Playback; readonly hints: Hints } {
   const hinted = hints.subtitles;
-  if (hinted === undefined) return { playback, hints };
-  const understood = languages?.subtitles === "when-needed" && sameLanguage(heardSound(playback, versions)?.language, hinted);
+  const understood = hinted !== undefined && languages?.subtitles === "when-needed" && sameLanguage(heardSound(playback, versions)?.language, hinted);
   if (!turnedOff && !understood) return { playback, hints };
   return { playback: { ...playback, selectedSubtitleTrackId: undefined }, hints: hints.audio === undefined ? {} : { audio: hints.audio } };
 }

@@ -44,12 +44,27 @@ function facts(languages: Languages, marks: Partial<HintFacts> = {}): HintFacts 
   };
 }
 
-test("a when-needed subtitle hint is asked where any sound the film could play is another language", () => {
+test("a when-needed subtitle hint is asked where a sound the film could start with is another language", () => {
   const needed: Languages = { audio: "fra", subtitles: "when-needed", subtitleLanguage: "eng" };
   assert.deepEqual(hintsFor(facts(needed)), { audio: "fra", subtitles: "eng" });
   const english = [track("sound-en", "audio", "eng", { default: true }), track("sound-commentary", "audio", "en", { commentary: true })];
   assert.deepEqual(hintsFor(facts(needed, { audioTracks: [english] })), { audio: "fra" });
   assert.deepEqual(hintsFor(facts({ ...needed, subtitleLanguage: "fra" }, { audioPick: "sound-fr" })), {});
+});
+
+test("a dub the film would not start with asks for no subtitle hint", () => {
+  const needed: Languages = { audio: null, subtitles: "when-needed", subtitleLanguage: "eng" };
+  const hinted = (...audioTracks: Track[][]) => hintsFor(facts(needed, { audioTracks })).subtitles;
+  const english = track("en", "audio", "eng", { default: true, original: true });
+  const french = track("fr", "audio", "fra");
+  assert.equal(hinted([english, french]), undefined);
+  // The original plays where it can be sent, else the default: either being foreign is enough.
+  assert.equal(hinted([track("en", "audio", "eng", { default: true }), track("ja", "audio", "jpn", { original: true })]), "eng");
+  assert.equal(hinted([track("ja", "audio", "jpn", { default: true }), track("en", "audio", "eng", { original: true })]), "eng");
+  // A track kept beside the film is never the one it starts with.
+  assert.equal(hinted([track("beside", "audio", "jpn", { default: true, beside: true }), english]), undefined);
+  // A version that lists no sound may start in any language.
+  assert.equal(hinted([english], []), "eng");
 });
 
 test("a when-needed subtitle hint weighs only the versions that have the picked sound", () => {

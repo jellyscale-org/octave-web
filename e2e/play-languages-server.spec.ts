@@ -99,7 +99,7 @@ test("Play carries the saved subtitle language as a hint and the saved audio lan
   await expect(subtitleGroup(page).getByText(/subtitles (here|this)/)).toHaveCount(0);
 });
 
-test("a film the profile's audio already speaks gets no subtitles for when-needed, and the default film gets no audio hint", async ({ page }) => {
+test("a film the profile's audio already speaks gets no subtitle hint for when-needed, and the default film gets no audio hint", async ({ page }) => {
   const bodies = playBodies(page);
   await signedInWith(page, { ...original, subtitleMode: "when-needed", preferredSubtitleLanguage: "eng" });
   await page.goto(watchRooms);
@@ -108,8 +108,7 @@ test("a film the profile's audio already speaks gets no subtitles for when-neede
   expect(bodies).toHaveLength(1);
   expect(bodies[0]?.audioTrackId).toBeUndefined();
   expect(bodies[0]?.preferredAudioLanguage).toBeUndefined();
-  // The film has French sound too, so the subtitle is asked for, and left off once the answer plays the English.
-  expect(bodies[0]?.preferredSubtitleLanguage).toBe("eng");
+  expect(bodies[0]?.preferredSubtitleLanguage).toBeUndefined();
   await openTracks(page);
   expect(await checkedRows(subtitleGroup(page))).toEqual([words["tracks.off"]()]);
   expect(await checkedRows(audioGroup(page))).toEqual(["English 5.1, AAC, original"]);
