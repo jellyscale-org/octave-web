@@ -166,16 +166,16 @@ function understood(sound: Track | undefined, languages: Languages | undefined, 
 }
 
 // The track a subtitle hint lands on, in the server's order: the language as saved before one sharing its base, then a
-// full track before a hearing-impaired one and a forced or signs one last, the first declared on a tie. Only a text
-// track inside the file: never a text copy.
-// shortcut: on a converted stream the server may land on a subtitle of pictures it has already read instead, which only
-// Play's answer says; name it once that can be known beforehand.
+// full track before a hearing-impaired one and a forced or signs one last, the first declared on a tie. Text and
+// pictures rank together, only among those this browser can show: never a text copy.
+// shortcut: on a direct file the server considers only text, so where a picture track is named here the text track after
+// it starts, or none; only Play's answer says how the file is sent, so tell them apart once that is known beforehand.
 function hintedSubtitle(hinted: string, tracks: readonly Track[]): Track | undefined {
   const base = (code: string) => code.split("-")[0];
   const signs = (title: string) => title.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((word) => word === "forced" || word === "signs");
   const rank = (track: Track) => (track.language === hinted ? 0 : 3) + (track.forced || signs(track.title ?? "") ? 2 : Number(track.hearingImpaired));
   return tracks
-    .filter((track) => track.kind === "subtitle" && track.text && !track.beside && !track.derived)
+    .filter((track) => track.kind === "subtitle" && canChoose(track) && !track.derived)
     .filter((track) => base(track.language ?? "") === base(hinted))
     .sort((first, second) => rank(first) - rank(second))[0];
 }

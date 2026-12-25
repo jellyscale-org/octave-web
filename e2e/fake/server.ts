@@ -817,6 +817,17 @@ titleDetails.set("film-reels", film("film-reels", "Reels", 2019, [
     track("reels-french", "subtitle", "fra"),
   ]),
 ]));
+// A film with a subtitle of pictures and one of text alike in each language, the pictures declared first in English and
+// the text first in French.
+titleDetails.set("film-discs", film("film-discs", "Discs", 2016, [
+  ready("discs-version", 90, 1920, "sdr", [
+    track("discs-audio", "audio", "eng", { default: true, codec: "aac" }),
+    track("discs-english-pictures", "subtitle", "eng", { codec: "hdmv_pgs_subtitle", text: false, image: true }),
+    track("discs-english", "subtitle", "eng"),
+    track("discs-french", "subtitle", "fra"),
+    track("discs-french-pictures", "subtitle", "fra", { codec: "hdmv_pgs_subtitle", text: false, image: true }),
+  ]),
+]));
 // A film whose French subtitle is a file of pictures beside it, which the server can't send yet, with the text copy the
 // server made of them, and no French sound.
 titleDetails.set("film-lines", film("film-lines", "Lines", 2018, [
@@ -1139,16 +1150,18 @@ function language(tag: unknown): string {
   return typeof tag === "string" ? tag.toLowerCase() : "";
 }
 
-// The subtitle a language hint lands on, as the contract has it: only a text track, never a derived one, its own language
-// before its base language, a full track before a forced or hearing-impaired one, the first declared on a tie. The
-// audio hint is not here: the contract ignores it for a device that can't choose its own audio, as every web statement says.
-function hintedSubtitle(version: Shaped, hint: unknown): Shaped | undefined {
+// The subtitle a language hint lands on, as jellyscale has it: a text track, and on a converted stream to a device that
+// draws cues a picture track inside the file too, never a derived one, its own language before its base language, a full
+// track before a forced or hearing-impaired one, the first declared on a tie. The audio hint is not here: the contract
+// ignores it for a device that can't choose its own audio, as every web statement says.
+function hintedSubtitle(version: Shaped, hint: unknown, pictures: boolean): Shaped | undefined {
   if (typeof hint !== "string") return undefined;
   const wanted = language(hint);
-  const text = (list(version.tracks) as Shaped[]).filter((track) => track.kind === "subtitle" && track.text === true && track.derived !== true);
+  const offered = (list(version.tracks) as Shaped[]).filter((track) =>
+    track.kind === "subtitle" && track.derived !== true && (track.text === true || (pictures && track.image === true && !track.beside)));
   const base = (tag: string) => tag.split("-")[0] ?? tag;
-  const exact = text.filter((track) => language(track.language) === wanted);
-  const matches = exact.length > 0 ? exact : text.filter((track) => base(language(track.language)) === base(wanted));
+  const exact = offered.filter((track) => language(track.language) === wanted);
+  const matches = exact.length > 0 ? exact : offered.filter((track) => base(language(track.language)) === base(wanted));
   return matches.find((track) => !track.forced && !track.hearingImpaired) ?? matches[0];
 }
 
@@ -1224,12 +1237,14 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   const beside = body.device.subtitles;
   const draws = list(beside?.externalBitmap).includes("bitmap-cues-png");
   const pictureSet = draws ? pictureSetOf(request) : undefined;
-  const pickedSubtitle = body.subtitleTrackId === undefined ? hintedSubtitle(version, body.preferredSubtitleLanguage) : explicitSubtitle;
+  const file = heard && !heard.default ? "converted" : filmFile(request);
+  const pickedSubtitle = body.subtitleTrackId === undefined
+    ? hintedSubtitle(version, body.preferredSubtitleLanguage, draws && isConverted(file))
+    : explicitSubtitle;
   if (body.subtitleTrackId !== undefined && !pickedSubtitle) return refuse(response, "track-not-found");
   if (explicitSubtitle && pickRefusal && !audioOnly) return refuse(response, pickRefusal === "refused" ? "track-unavailable" : pickRefusal);
   if (explicitSubtitle?.image === true && !draws) return refuse(response, "track-unavailable");
   if (explicitSubtitle?.text === true && beside !== undefined && !list(beside.externalText).includes("webvtt")) return refuse(response, "track-unavailable");
-  const file = heard && !heard.default ? "converted" : filmFile(request);
   if (!plays(file, body.device)) return refuse(response, picked ? "track-unavailable" : "device-cannot-play");
   const fileStartMs = file === "late" ? lateStartMs : 0;
   // Before the file's own start is taken as its start, past its end as its end, as the contract says.

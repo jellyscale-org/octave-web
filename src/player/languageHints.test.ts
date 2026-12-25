@@ -146,11 +146,22 @@ test("a page names the subtitle in the server's order: the saved language before
   assert.equal(named(track("fr", "subtitle", "fra")), undefined);
 });
 
-test("a page never names a text copy, a file beside the film or a subtitle of pictures for the saved language", () => {
+test("a page ranks a subtitle of pictures inside the file with the text ones, the first declared on a tie", () => {
+  const named = (...subtitles: Track[]) => foreseenSubtitle(facts(alwaysEnglish), [english, ...subtitles]);
+  const pictures = track("pictures", "subtitle", "eng", { text: false, image: true });
+  const text = track("text", "subtitle", "eng");
+  assert.equal(named(pictures), "pictures");
+  assert.equal(named(pictures, text), "pictures");
+  assert.equal(named(text, pictures), "text");
+  assert.equal(named(track("signs", "subtitle", "eng", { forced: true }), pictures), "pictures");
+  assert.equal(named(track("british", "subtitle", "eng-GB"), pictures), "pictures");
+});
+
+test("a page never names a text copy or a file beside the film for the saved language", () => {
   const unnamed = [
     track("copy", "subtitle", "eng", { derived: true, derivedFrom: "pictures" }),
     track("beside", "subtitle", "eng", { beside: true }),
-    track("pictures", "subtitle", "eng", { text: false, image: true }),
+    track("pictures-beside", "subtitle", "eng", { text: false, image: true, beside: true }),
   ];
   assert.equal(foreseenSubtitle(facts(alwaysEnglish), [english, ...unnamed]), undefined);
 });
