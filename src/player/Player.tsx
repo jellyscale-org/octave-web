@@ -228,6 +228,11 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
     if (subtitles?.choose(id, turnSubtitlesOff, thisPlayOnly)) return;
     engine.chooseSubtitles(id);
   };
+  // A subtitle a Play was refused leaves subtitles off, as the notice over the film says, the stream's default too.
+  const undeliverable = subtitles?.undeliverable;
+  useEffect(() => {
+    if (undeliverable) holdOff.current = true;
+  }, [undeliverable]);
   const offAppliedTo = useRef<string>(undefined);
   const subtitleTracks = engine.tracks.subtitles.length;
   useEffect(() => {

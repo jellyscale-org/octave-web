@@ -44,6 +44,8 @@ export interface SessionSubtitles {
   // The pending subtitle, once it joins a pick of sound on its way in the same Play: its check moves at once.
   readonly joinedId?: string;
   readonly refusedId?: string;
+  // The subtitle a Play was last refused as one the server can't deliver, a new record for each refusal.
+  readonly undeliverable?: { readonly id: string };
 }
 
 // How a subtitle pick ended: playing in a new Play; not played, so the film plays on as it was with subtitles off; or

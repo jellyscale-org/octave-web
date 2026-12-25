@@ -146,6 +146,8 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const playingSound = tracks.find((track) => track.id === soundId);
   const asked = details.versions.find((version) => version.id === state.source.chosen?.asked);
   const version = versionPlaying(state.source.chosen, asked?.picture, playing?.picture);
+  // A refused pick the server may take later says so in the menu's foot; one it can't deliver says so on its row.
+  const refusedForNow = state.subtitles.refusedId !== undefined && state.subtitles.refusedId !== state.subtitles.undeliverable?.id;
   const subtitleColumn = subtitleChoice(playing, { ...state.subtitles, keptId: state.kept.subtitles }, playback.chooseSubtitles, playback.clearSubtitlePick);
   const unmet = unmetNotes(state.hinted, playing?.tracks ?? [], kind);
   return (
@@ -167,7 +169,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
         kept={{ title, sound: soundId !== undefined && state.kept.audio === soundId, subtitleId: state.kept.subtitles }}
         unmet={unmet}
         subtitlesOff={picks.subtitlesOff}
-        refusedSubtitle={state.subtitles.refusedId !== undefined}
+        refusedSubtitle={refusedForNow}
         endsSoon={state.endsSoon}
         forecasts={state.forecasts}
         refusedSound={refusedSound}

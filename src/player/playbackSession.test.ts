@@ -3721,6 +3721,18 @@ test("a kept subtitle the server won't send is left out without a word, and aske
   session.close();
 }));
 
+test("after a kept subtitle the server won't send, no subtitle is hinted in its place", withTimers(async () => {
+  const unavailable = { kind: "refused", reason: "track-unavailable", action: "retry" } as const;
+  const languages = { audio: null, subtitles: "always", subtitleLanguage: "eng" } as const;
+  const { session, started } = await episodeOpen({ languages, startRefusal: (count) => (count === 0 ? unavailable : undefined) });
+  assert.equal("preferredSubtitleLanguage" in (started.at(-1) ?? {}), false);
+
+  session.chooseAudio("e2-en");
+  await settle();
+  assert.equal("preferredSubtitleLanguage" in (started.at(-1) ?? {}), false);
+  session.close();
+}));
+
 test("a later pick of sound carries the kept subtitle", withTimers(async () => {
   const { session, started } = await episodeOpen();
   session.chooseAudio("e2-en");

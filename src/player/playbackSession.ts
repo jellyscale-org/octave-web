@@ -107,6 +107,8 @@ export function createSession(
   // never changes the sound.
   let profileSound: string | undefined;
   let refusedSubtitlePick: string | undefined;
+  // The subtitle a Play was last refused as one the server can't deliver, a new record for each refusal.
+  let undeliverable: { readonly id: string } | undefined;
   // The kept subtitle wasn't sent: no later Play of this visit asks for it again, unless by Try again.
   let refusedKeptSubtitle = false;
   // The picks a new Play is on its way with, while that Play is still the latest thing asked: a pick made meanwhile
@@ -278,13 +280,14 @@ export function createSession(
     return sound === refusedPick ? undefined : sound;
   }
 
-  function hintsAt(languages: Languages | undefined, takesPicks: PlayPicks, device: DeviceStatement, audioTrackId: string | undefined, subtitleTrackId: string | undefined): Hints {
+  function hintsAt(languages: Languages | undefined, takesPicks: PlayPicks, device: DeviceStatement, audioTrackId: string | undefined, subtitleTrackId: string | undefined, withoutKeptSubtitle = false): Hints {
     return hintsFor({
       languages,
       fields: { audio: takesPicks.audioHint, subtitles: takesPicks.subtitleHint },
       audioPick: audioTrackId,
       subtitlePick: subtitleTrackId,
-      subtitlesChosen,
+      // A kept subtitle that wasn't sent leaves subtitles off, so the viewer can be told they are.
+      subtitlesChosen: subtitlesChosen || withoutKeptSubtitle || refusedKeptSubtitle,
       audioHintTakesEffect: device.file?.choosesAudio === true,
       audioTracks: tracksOfVersions(target.audioOf, versionId),
     });
@@ -313,7 +316,7 @@ export function createSession(
 
   function subtitlesNow(): SessionSubtitles {
     const wanted = inFlight();
-    return { picks: takes.subtitles, pickedId: shown?.pickedId, pendingId: wanted?.subtitles, joinedId: wanted?.joined, refusedId: refusedSubtitlePick };
+    return { picks: takes.subtitles, pickedId: shown?.pickedId, pendingId: wanted?.subtitles, joinedId: wanted?.joined, refusedId: refusedSubtitlePick, undeliverable };
   }
 
   function showPlaying() {
@@ -367,7 +370,7 @@ export function createSession(
     const listedSubtitle = found.subtitlesFor(audioTrackId);
     const keptSubtitle = pickedSubtitle === undefined && !subtitlesChosen && !refusedKeptSubtitle && !withoutKeptSubtitle ? listedSubtitle : undefined;
     const subtitleTrackId = pickedSubtitle ?? keptSubtitle;
-    const hints = hintsAt(languages, takesPicks, device, audioTrackId, subtitleTrackId);
+    const hints = hintsAt(languages, takesPicks, device, audioTrackId, subtitleTrackId, withoutKeptSubtitle);
     // The applying pick's playback is superseded by this Play: end it now, but ask at once without waiting for
     // ends or leaves to land. With no account limit the film starts; at the limit the refusal below waits for
     // every such settlement and asks once more, so slow leave reporting never holds a start it need not hold.
@@ -411,6 +414,7 @@ export function createSession(
       if (audioTrackId !== undefined && audioTrackId === pickedAudio) refusedPick = audioTrackId;
       if (subtitleTrackId !== undefined) {
         refusedSubtitlePick = subtitleTrackId;
+        undeliverable = { id: subtitleTrackId };
         // The viewer chose that subtitle, so the retry plays with none rather than one the profile's languages hint.
         subtitlesChosen = true;
       }
@@ -430,6 +434,8 @@ export function createSession(
     }
     profileSound = audioTrackId === pickedAudio ? undefined : audioTrackId;
     refusedKeptSubtitle ||= withoutKeptSubtitle;
+    // Only now that the film plays without it: a sound refused beside it may have been the cause.
+    if (withoutKeptSubtitle && listedSubtitle !== undefined) undeliverable = { id: listedSubtitle };
     // The kept subtitle goes with this visit's later Plays, as a pick does, unless Off was chosen meanwhile.
     if (!subtitlesChosen) subtitlePick ??= keptSubtitle;
     const resuming = fromMs === undefined && target.resumeAt !== undefined;
@@ -564,6 +570,7 @@ export function createSession(
         }
         return endFor(playback, { status: "failed" });
       }
+      if (unavailable(answer)) undeliverable = { id: trackId };
       return subtitleNotPlayed(trackId);
     }
     // A pick the server can't play now, or never answers, keeps the film playing and says so on its row, unless the
@@ -770,6 +777,7 @@ export function createSession(
       if (refusedPick === refusedProfileSound) refusedPick = undefined;
       refusedProfileSound = undefined;
       refusedKeptSubtitle = false;
+      undeliverable = undefined;
       // Tracks belong to a version, so a pick goes with it.
       if (outOfDate) {
         versionId = undefined;
