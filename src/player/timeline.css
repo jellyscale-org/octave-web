@@ -149,6 +149,10 @@
   text-align: end;
 }
 
+.timeline__remaining--unknown {
+  visibility: hidden;
+}
+
 /* The secondary tone on a title's ground. */
 .timeline__ends {
   color: #c9d2dd;

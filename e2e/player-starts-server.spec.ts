@@ -399,7 +399,7 @@ test("an episode resumed near its end opens before it offers the next one", asyn
   await expect(offer).toBeVisible();
 });
 
-test("until its length is known the timeline has no place and no fill", async ({ page }) => {
+test("until its length is known the timeline has no place and no fill, and claims no length", async ({ page }) => {
   await cookie(page, "fake-length", "0");
   await signInWithPlace(page, rooms, 0);
   let release = () => {};
@@ -416,7 +416,13 @@ test("until its length is known the timeline has no place and no fill", async ({
   const marks = page.locator(".timeline__fill, .timeline__knob");
   await expect(page.locator(".timeline__track")).toBeVisible();
   await expect(marks).toHaveCount(0);
+  const timeLeft = page.locator(".timeline__remaining");
+  const slider = page.locator(".timeline__slider");
+  await expect(timeLeft).toBeHidden();
+  await expect(slider).toHaveAttribute("aria-valuetext", "0 seconds");
 
   release();
   await expect(marks).toHaveCount(2, { timeout: 20_000 });
+  await expect(timeLeft).toBeVisible();
+  await expect(slider).toHaveAttribute("aria-valuetext", /^\d+ seconds? of 30 seconds$/);
 });
