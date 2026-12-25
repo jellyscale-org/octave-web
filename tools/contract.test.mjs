@@ -4,6 +4,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { decodeContinueWatching, decodeDevice, decodeDeviceList, decodeEpisodeDetails, decodeFilmDetails, decodeFilmList, decodeIdentity, decodeLanguagePreferences, decodeLetterList, decodeMe, decodePlayback, decodePlayabilityAnswer, decodeProfileList, decodeRefusal, decodeSearchResults, decodeSeasonDetails, decodeShowDetails, decodeShowList, decodeTrackPicks, decodeTvApproval, decodeTvSignIn, decodeTvSignInWaiting, decodeWebDevice, nextAction } from "../src/contract/answers.ts";
+import { readManifest } from "../src/player/bitmapManifest.ts";
 import { renderContractModels } from "./emit-contract.mjs";
 import { readJson, root } from "./token-source.mjs";
 
@@ -155,6 +156,8 @@ test("every published example answer decodes", () => {
       assert.deepEqual(decodeLanguagePreferences(example), example);
     } else if (schema === "#/components/schemas/PlayabilityAnswer") {
       assert.deepEqual(decodePlayabilityAnswer(example), example);
+    } else if (schema === "#/components/schemas/BitmapCueManifest") {
+      assert.deepEqual(readManifest(example), example);
     } else if (schema === "#/components/schemas/TrackPicks") {
       assert.deepEqual(decodeTrackPicks(example), example);
     } else {
