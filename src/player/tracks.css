@@ -1,8 +1,9 @@
 /* Subtitles and audio: a two-column menu above its button, and a bottom sheet with both lists stacked under 600 px. */
 
 /* The opening's O shares the controls' layer and comes later, so it would be drawn over a menu opened while it runs.
-   The controls make their own layer as they fade, so the menu rises with them, not alone. */
-.player__controls:has(.player-menu) {
+   The controls make their own layer as they fade, so the menu rises with them, not alone. Only while it runs: raised
+   controls take their foot scrim with them, which would hide a subtitle of pictures low on the picture. */
+.player:has(.loader) .player__controls:has(.player-menu) {
   z-index: 3;
 }
 

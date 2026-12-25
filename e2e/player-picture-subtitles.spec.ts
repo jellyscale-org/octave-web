@@ -98,6 +98,58 @@ for (const film of ["film", "converted", "late"]) {
   });
 }
 
+// A film left where a line shows is paused at its first frame there, so the picture can be looked at.
+const pauseAsItPlays = () => document.addEventListener("playing", (event) => (event.target as HTMLVideoElement).pause(), true);
+const source = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.currentSrc);
+
+test("after another sound starts the stream again, the pictures show the lines for the place the film is at", async ({ page }) => {
+  await cookie(page, "fake-pictures", "hd");
+  await watchPictures(page);
+  await showsLines(page, 16.5, ["top", "foot"]);
+  const before = await source(page);
+  await page.evaluate(pauseAsItPlays);
+
+  await openTracks(page);
+  const french = page.getByRole("group", { name: words["heading.audio"]() }).getByRole("menuitemradio", { name: "French 5.1, Opus", exact: true });
+  await french.click();
+  await expect.poll(() => source(page)).not.toBe(before);
+  await expect(french).toHaveAttribute("aria-checked", "true");
+  await expect(subtitleRow(page, "Japanese")).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await expect.poll(() => drawnLines(page)).toEqual(["top", "foot"]);
+});
+
+test("a film resumed after a reload shows the lines for the place it resumes at", async ({ page }) => {
+  await cookie(page, "fake-pictures", "hd");
+  await cookie(page, "fake-film", "converted");
+  await watchPictures(page);
+  const reported = page.waitForRequest((request) => /\/playbacks\/[^/]+\/reports$/.test(request.url())
+    && (request.postDataJSON() as { positionMs: number }).positionMs >= 16_000);
+  await showsLines(page, 16.5, ["top", "foot"]);
+  await reported;
+
+  await page.addInitScript(pauseAsItPlays);
+  await page.reload();
+  await filmOpened(page);
+  await expect.poll(() => drawnLines(page)).toEqual(["top", "foot"]);
+});
+
+for (const next of [words["tracks.off"](), "English"]) {
+  test(`choosing ${next} while the pictures load stops asking for them, and nothing of them shows`, async ({ page }) => {
+    await cookie(page, "fake-pictures", "hd");
+    await holdManifest(page);
+    const canceled = page.waitForEvent("requestfailed", (request) => request.url().endsWith("/bitmap/manifest.json"));
+    await watchPictures(page);
+
+    await openTracks(page);
+    await subtitleRow(page, next).click();
+    await canceled;
+    await expect(subtitleRow(page, next)).toHaveAttribute("aria-checked", "true");
+    await expect(overlay(page)).toHaveCount(0);
+    await expect(notice(page)).toHaveText("");
+  });
+}
+
 test("the pictures keep to the picture's box on a window of another shape", async ({ page }) => {
   await cookie(page, "fake-pictures", "hd");
   await watchPictures(page);
