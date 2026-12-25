@@ -239,7 +239,8 @@ test("a refused sound and a refused subtitle are each told over the film, one af
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
   await pick(page, "Audio English 5.1", "French 5.1");
-  await pick(page, "Subtitles Off", "English · Deaf & hard of hearing");
+  // The French sound brings the film's French signs, and the pill names them.
+  await pick(page, "Subtitles French · Signs & foreign", "English · Deaf & hard of hearing");
   await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
   await filmOpened(page);
   await expect(notice(page)).toContainText("French");

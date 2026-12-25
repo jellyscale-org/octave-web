@@ -153,9 +153,9 @@ test("an audio pick the server refuses, made before a subtitle pick lands, says 
   await expect(audioRow(page, french)).toHaveAccessibleDescription(words["tracks.soundNotPlayed"]());
   await expect(audioRow(page, english)).toHaveAttribute("aria-checked", "true");
   await expect(subtitleRow(page, deaf)).toHaveAttribute("aria-checked", "true");
-  // Both together, the audio alone, then the subtitle alone, which plays.
-  await expect.poll(() => bodies.length).toBe(5);
-  expect(bodies[4]).toEqual({ ...bodies[4], subtitleTrackId: "rooms-sdh", audioTrackId: undefined });
+  // Both together, the audio with its forced words, the audio alone, then the subtitle alone, which plays.
+  await expect.poll(() => bodies.length).toBe(6);
+  expect(bodies[5]).toEqual({ ...bodies[5], subtitleTrackId: "rooms-sdh", audioTrackId: undefined });
   expect((await mostChecked(page))).toEqual({ audio: 1, subtitles: 1 });
   await expect(page.getByRole("alert")).toHaveCount(0);
   await stillPlays(page);

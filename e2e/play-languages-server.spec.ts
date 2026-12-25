@@ -186,8 +186,10 @@ test("a server that lists no language hints is sent none", async ({ page }) => {
   await page.goto(watchRooms);
   await startPlaying(page);
 
-  expect(bodies).toHaveLength(1);
-  expect(Object.keys(bodies[0] ?? {}).filter((field) => field.startsWith("preferred"))).toEqual([]);
+  // The second Play asks the French signs by name, once the first says which version plays.
+  expect(bodies).toHaveLength(2);
+  expect(bodies[1]).toMatchObject({ subtitleTrackId: "rooms-forced" });
+  expect(bodies.flatMap((body) => Object.keys(body)).filter((field) => field.startsWith("preferred"))).toEqual([]);
 });
 
 test("a pick of the viewer's own wins over the hint, and the Play it starts sends the pick alone", async ({ page }) => {

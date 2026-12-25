@@ -199,9 +199,13 @@ test("a pick the server refuses when it plays again by itself gives way to the s
 
   await cookie(page, "fake-pick", "refused");
   await page.request.post(`${fakeServerAddress}fake/end-playbacks?session=${seed.session}`);
-  await expect.poll(() => bodies.length, { timeout: 15_000 }).toBe(4);
-  expect(bodies[2]?.audioTrackId).toBe("rooms-fr");
-  expect(bodies[3]?.audioTrackId).toBeUndefined();
+  // The French sound brings its forced words, and a refusal doesn't say which track it was about: the sound is asked
+  // once more without them before it is given up.
+  await expect.poll(() => bodies.length, { timeout: 15_000 }).toBe(5);
+  expect(bodies[2]).toMatchObject({ audioTrackId: "rooms-fr", subtitleTrackId: "rooms-forced" });
+  expect(bodies[3]?.audioTrackId).toBe("rooms-fr");
+  expect(bodies[3]).not.toHaveProperty("subtitleTrackId");
+  expect(bodies[4]?.audioTrackId).toBeUndefined();
 
   await expect(row(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "true");
   await expect(row(page, "French 5.1, Opus")).toHaveAccessibleDescription(words["tracks.soundNotPlayed"]());
