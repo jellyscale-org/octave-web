@@ -117,6 +117,8 @@ export function createSession(
   // The server refused the signs: they aren't asked for again until Try again.
   let forcedRefused = false;
   let missedSigns: { readonly id: string } | undefined;
+  // The signs said not to have come, by track, until they show: a notice tells each record once.
+  const toldSigns = new Map<string, { readonly id: string }>();
   // The picks a new Play is on its way with, while that Play is still the latest thing asked: a pick made meanwhile
   // asks one Play for both.
   // joined: the subtitle that shares its Play with a pick of sound, whose row is checked before the Play lands.
@@ -337,13 +339,19 @@ export function createSession(
     });
   }
 
+  function toldOf(id: string) {
+    const record = toldSigns.get(id) ?? { id };
+    toldSigns.set(id, record);
+    return record;
+  }
+
   // Signs the server refused aren't asked for again until Try again, and their row says so. Ones that only didn't come
   // are said to be missing, and the next Play asks for them again.
   function noteSigns(refused: string | undefined, missed: string | undefined) {
-    missedSigns = missed === undefined ? undefined : { id: missed };
+    missedSigns = missed === undefined ? undefined : toldOf(missed);
     if (refused === undefined) return;
     forcedRefused = true;
-    undeliverable = { id: refused };
+    undeliverable = toldOf(refused);
   }
 
   function inFlight() {
@@ -364,6 +372,8 @@ export function createSession(
   }
 
   function play(playback: Playback, source: PlayerSource, device: DeviceStatement, hints: Hints) {
+    // Signs that show are lost anew the next time they don't come.
+    if (playback.selectedSubtitleTrackId !== undefined) toldSigns.delete(playback.selectedSubtitleTrackId);
     hinted = hints;
     endedCurrent = false;
     endsSoon = false;
