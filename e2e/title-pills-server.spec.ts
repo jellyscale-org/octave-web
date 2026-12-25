@@ -112,7 +112,7 @@ test("the Audio pill and its menu call the marked Japanese sound original, not t
   const audio = pill(page, "audio", "Japanese 5.1, original");
   await audio.focus();
   await page.keyboard.press("Enter");
-  await expect(choice(page, "Japanese 5.1, original")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("menuitemradio", { checked: true })).toContainText("Japanese 5.1, original");
   await expect(choice(page, "English 5.1")).toHaveAttribute("aria-checked", "false");
   await page.keyboard.press("Escape");
   await expect(audio).toBeFocused();
