@@ -334,6 +334,8 @@
     "player.refusedSound.playing": "Playing {previous}.",
     "player.lostSubtitles.title": "Couldn’t load {track} subtitles.",
     "player.lostSubtitles.body": "Subtitles are off.",
+    "player.slowSubtitles.title": "{track} subtitles are still loading.",
+    "player.slowSubtitles.body": "They’ll show when they’re ready.",
     "player.smallWindow.title": "These subtitles can’t show in the small window.",
     "player.smallWindow.body": "They come back when the film does.",
     "player.cause.notReady":"The server is still getting it ready. Try again in a moment.",

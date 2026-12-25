@@ -68,6 +68,8 @@ export interface PlayerTrack {
   readonly description?: string;
   // A subtitle this device can't show: listed, never chosen.
   readonly disabled?: boolean;
+  // Signs and foreign speech, which the server may show without being asked.
+  readonly forced?: boolean;
 }
 
 export type TrackKind = "audio" | "subtitles";
@@ -82,6 +84,8 @@ export interface Tracks {
   readonly pendingSubtitleId?: string;
   // A subtitle chosen while a pick of sound is on its way: shown checked before either lands.
   readonly joinedSubtitleId?: string;
+  // The subtitle whose pictures for the time showing are on their way, and whether they have been for long.
+  readonly late?: { readonly id: string; readonly slow: boolean };
   // The last choice that didn't load, so the menu can say so where it was made.
   // Unavailable where the server said it can't deliver the track, so trying again is no use in this play.
   readonly notLoaded?: { readonly kind: TrackKind; readonly choice: string; readonly unavailable?: boolean };

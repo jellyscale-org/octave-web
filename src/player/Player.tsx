@@ -24,7 +24,7 @@ import { useControls, type Controls } from "./useControls.ts";
 import { countdownLeft, opensBeforeEndSeconds } from "./useCountdown.ts";
 import { useEngine, type ErrorTaker } from "./useEngine.ts";
 import { useHoldForMenu } from "./useHoldForMenu.ts";
-import { useNotice } from "./useNotice.ts";
+import { slowToTell, useNotice } from "./useNotice.ts";
 import { useMediaSession } from "./useMediaSession.ts";
 import { watchFirstFrame } from "./playMarks.ts";
 import { useVideoState } from "./useVideoState.ts";
@@ -64,6 +64,8 @@ export interface PlayerProps {
   // The viewer chose Off in the title page's Subtitles pill: the film starts with subtitles off, whatever the stream
   // offers. A choice made in the menu after it stands.
   subtitlesOff?: boolean;
+  // The subtitle picked on the title page.
+  pickedSubtitle?: string;
   // The server refused the subtitle last picked, on the title page or in the menu, and the film plays on.
   refusedSubtitle?: boolean;
   // What the profile's languages asked for that the film can't give, said under the list it belongs to.
@@ -179,7 +181,7 @@ function keptLine(kept: PlayerProps["kept"], tracks: Tracks): string | undefined
   return words["tracks.keptFor"]({ title: kept.title });
 }
 
-export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, versionTracks, version, subtitles, kept, subtitlesOff, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, next, id, onVideo, takeError, onRetry, failureNames }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, versionTracks, version, subtitles, kept, subtitlesOff, pickedSubtitle, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, next, id, onVideo, takeError, onRetry, failureNames }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -216,6 +218,8 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   // Off, from the title page or the menu, holds for every source this visit plays until the viewer chooses a subtitle:
   // each new source may carry a subtitle its stream marks as the default.
   const holdOff = useRef(subtitlesOff === true);
+  // The subtitle the viewer chose, on the title page or here; any other showing came by itself.
+  const chosenSubtitle = useRef(pickedSubtitle);
   const turnSubtitlesOff = () => {
     holdOff.current = true;
     engine.chooseSubtitles(undefined);
@@ -225,6 +229,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   const chooseSubtitles = (id: string | undefined, thisPlayOnly?: boolean) => {
     if (id !== undefined && id === (tracks.joinedSubtitleId ?? tracks.subtitleId)) return;
     holdOff.current = id === undefined;
+    chosenSubtitle.current = id;
     if (subtitles?.choose(id, turnSubtitlesOff, thisPlayOnly)) return;
     engine.chooseSubtitles(id);
   };
@@ -267,7 +272,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   // itself waits paused.
   const band = useBand((state.paused && (!starting || pausedStart)) || menu !== undefined || bandHeld || counting || asking);
   const smallWindow = controls.pictureInPicture && engine.tracks.subtitleId === pictureRowId;
-  const notice = useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, lost, smallWindow, opened: !starting, menuOpen: menu !== undefined, bandShown: band.shown });
+  const notice = useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, lost, slow: slowToTell(tracks, chosenSubtitle.current), smallWindow, opened: !starting, menuOpen: menu !== undefined, bandShown: band.shown });
   usePanelSize(panelBox, container, video);
   useTopCues(container, video);
   useFootCues(container, video);

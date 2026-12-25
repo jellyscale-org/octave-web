@@ -169,6 +169,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
         kept={{ title, sound: soundId !== undefined && state.kept.audio === soundId, subtitleId: state.kept.subtitles }}
         unmet={unmet}
         subtitlesOff={picks.subtitlesOff}
+        pickedSubtitle={picks.subtitleTrackId}
         refusedSubtitle={refusedForNow}
         endsSoon={state.endsSoon}
         forecasts={state.forecasts}
