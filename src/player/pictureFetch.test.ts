@@ -104,3 +104,65 @@ test("an answer too large, or not a list of cues, is refused", async (context) =
   body = Buffer.from("{}");
   await assert.rejects(fetchManifest(scope, link, within()), saysWhy("failed"));
 });
+
+// Stops the whole thread, as a browser stops a page it puts to sleep: no timer runs and nothing arrives meanwhile.
+const sleepFor = (ms: number) => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+test("a request dropped while the page slept is asked again, however long the sleep", async (context) => {
+  // Longer than the whole limit, and shorter than it.
+  for (const asleep of [1_500, 800]) {
+    let times = 0;
+    const { scope, link } = await serve(context, (request, response) => {
+      times += 1;
+      if (times > 1) return void response.end("pictures");
+      request.socket.destroy();
+      sleepFor(asleep);
+    });
+    assert.equal(Buffer.from(await fetchPack(scope, link, 0, within(1_000))).toString(), "pictures", `${asleep} ms`);
+  }
+});
+
+test("a sleep between two tries does not count, so one more failure after it is borne", async (context) => {
+  let times = 0;
+  const { scope, link } = await serve(context, (_, response) => {
+    times += 1;
+    if (times === 3) return void response.end("pictures");
+    // A failure that may pass, with its own short pause, which is where the first one is slept through.
+    response.writeHead(500, { "Retry-After": "0.05" }).end();
+    if (times === 1) setTimeout(() => sleepFor(1_500), 20);
+  });
+  assert.equal(Buffer.from(await fetchPack(scope, link, 0, within(1_000))).toString(), "pictures");
+});
+
+test("pictures cut off halfway by a sleep are asked for again", async (context) => {
+  let times = 0;
+  const { scope, link } = await serve(context, (_, response) => {
+    times += 1;
+    if (times > 1) return void response.end("pictures");
+    response.writeHead(200, { "Content-Length": "8" }).write("pict");
+    setTimeout(() => {
+      response.socket?.destroy();
+      sleepFor(1_500);
+    }, 50);
+  });
+  assert.equal(Buffer.from(await fetchPack(scope, link, 0, within(1_000))).toString(), "pictures");
+});
+
+test("after a sleep a server still reading is asked once more before giving up", async (context) => {
+  let times = 0;
+  const { scope, link, asked } = await serve(context, (_, response) => {
+    times += 1;
+    response.writeHead(503, { "Retry-After": "0.05" }).end();
+    if (times === 1) setTimeout(() => sleepFor(1_500), 20);
+  });
+  await assert.rejects(fetchPack(scope, link, 0, within(1_000)), saysWhy("stalled"));
+  assert.equal(asked.length, 2);
+});
+
+test("a request that only hangs fails at the limit, not after a second one", async (context) => {
+  const { scope, link, asked } = await serve(context, () => undefined);
+  const began = Date.now();
+  await assert.rejects(fetchPack(scope, link, 0, within(1_000)), saysWhy("failed"));
+  assert.ok(Date.now() - began >= 950 && Date.now() - began < 1_700);
+  assert.equal(asked.length, 1);
+});

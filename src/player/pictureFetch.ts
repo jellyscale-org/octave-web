@@ -59,6 +59,11 @@ async function refused(response: Response): Promise<PicturesFailed> {
   return new PicturesFailed(reason === "track-unavailable" ? "unavailable" : "failed");
 }
 
+function unlessTooLarge(error: unknown): undefined {
+  if (error instanceof PicturesFailed) throw error;
+  return undefined;
+}
+
 // shortcut: a body with no stated length is read whole before its size is checked; stream it if a server ever sends one.
 async function bodyUpTo(response: Response, limit: number): Promise<ArrayBuffer> {
   if (Number(response.headers.get("Content-Length")) > limit) {
@@ -70,19 +75,53 @@ async function bodyUpTo(response: Response, limit: number): Promise<ArrayBuffer>
   return body;
 }
 
-async function ask(scope: MediaScope, address: string, limit: number, patience: Patience): Promise<ArrayBuffer> {
+// Watches for the page being put to sleep: a beat that comes far late means it was not running.
+function watchForSleep(beatMs: number) {
+  // A shorter gap is a busy page, not a sleeping one.
+  const lateMs = Math.max(3 * beatMs, 500);
+  let last = Date.now();
+  let slept = false;
+  const beat = () => {
+    const now = Date.now();
+    slept ||= now - last > lateMs;
+    last = now;
+  };
+  const timer = setInterval(beat, beatMs);
+  return {
+    // Whether it slept since this was last asked.
+    slept() {
+      beat();
+      const was = slept;
+      slept = false;
+      return was;
+    },
+    stop: () => clearInterval(timer),
+  };
+}
+
+type SleepWatch = ReturnType<typeof watchForSleep>;
+
+// Asks until there is an answer or patience ends. Time the page slept is not the server's: a try or a pause it slept
+// through starts the wait for an answer again.
+async function askAwake(scope: MediaScope, address: string, limit: number, patience: Patience, page: SleepWatch): Promise<ArrayBuffer> {
   const { signal, quietMs } = patience;
-  if (!isInScope(scope, address)) throw new PicturesFailed("failed");
   let failingSince: number | undefined;
   for (;;) {
     signal.throwIfAborted();
+    if (page.slept()) failingSince = undefined;
     const asked = Date.now();
     // Never so short that a timer run late leaves no time to answer.
     const left = failingSince === undefined ? quietMs : Math.max(failingSince + quietMs - asked, quietMs / 5);
     const response = await fetchMedia(scope, address, AbortSignal.any([signal, AbortSignal.timeout(left)])).catch(() => undefined);
-    if (response?.ok) return bodyUpTo(response, limit);
-    if (response && !mayAnswerLater(response.status)) throw await refused(response);
+    if (response && !response.ok && !mayAnswerLater(response.status)) throw await refused(response);
+    // A body cut off is no answer either.
+    const body = response?.ok ? await bodyUpTo(response, limit).catch(unlessTooLarge) : undefined;
+    if (body) return body;
     void response?.body?.cancel().catch(() => undefined);
+    if (page.slept()) {
+      failingSince = undefined;
+      continue;
+    }
     const pauseMs = pauseBefore(response);
     const reading = response?.status === 503 && response.headers.has("Retry-After");
     failingSince = reading ? undefined : (failingSince ?? asked);
@@ -92,6 +131,16 @@ async function ask(scope: MediaScope, address: string, limit: number, patience: 
       throw new PicturesFailed(reading ? "stalled" : "failed");
     }
     await pause(pauseMs, signal);
+  }
+}
+
+async function ask(scope: MediaScope, address: string, limit: number, patience: Patience): Promise<ArrayBuffer> {
+  if (!isInScope(scope, address)) throw new PicturesFailed("failed");
+  const page = watchForSleep(patience.quietMs / 10);
+  try {
+    return await askAwake(scope, address, limit, patience, page);
+  } finally {
+    page.stop();
   }
 }
 
