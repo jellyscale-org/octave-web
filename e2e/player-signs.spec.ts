@@ -326,6 +326,48 @@ test("signs that didn't come at the start show once the stream is started again"
   await expectChecked(page, signs);
 });
 
+// Ends the playing stream, so the player starts another, and waits for that one to play.
+async function startAgain(page: Page, session: string) {
+  const link = () => video(page).evaluate((element: HTMLVideoElement) => element.currentSrc);
+  const before = await link();
+  await page.request.post(`${fakeServerAddress}fake/end-playbacks?session=${session}`);
+  await expect.poll(link, { timeout: 15_000 }).not.toBe(before);
+  await startPlaying(page);
+}
+
+// A converted film the server is too busy to send signs for, watched until that has been said once.
+async function toldOnceOfMissedSigns(page: Page) {
+  await cookie(page, "fake-film", "converted");
+  await cookie(page, "fake-report-every", "1000");
+  await cookie(page, "fake-pick", "machines-busy");
+  const seed = await watch(page, "film-signs-versions");
+  const notice = page.getByText(words["player.lostSubtitles.title"]({ track: signs }));
+  await expect(notice).toBeVisible();
+  await expect(notice).toBeHidden({ timeout: 15_000 });
+  return { seed, notice };
+}
+
+test("signs that don't come again are not told of again, their row still saying so", async ({ page }) => {
+  const { seed, notice } = await toldOnceOfMissedSigns(page);
+
+  await startAgain(page, seed.session);
+  await expect(notice).toBeHidden();
+  await openTracks(page);
+  await expect(row(page, signs)).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"]());
+});
+
+test("signs that don't come after they have shown are told of again", async ({ page }) => {
+  const { seed, notice } = await toldOnceOfMissedSigns(page);
+
+  await page.context().clearCookies({ name: "fake-pick" });
+  await startAgain(page, seed.session);
+  await expectChecked(page, signs);
+
+  await cookie(page, "fake-pick", "machines-busy");
+  await startAgain(page, seed.session);
+  await expect(notice).toBeVisible();
+});
+
 test("with no full track, C brings back the signs it turned off", async ({ page }) => {
   const saved = savedChoices(page);
   await watch(page, "film-signs-only");
