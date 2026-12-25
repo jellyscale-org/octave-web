@@ -29,7 +29,7 @@ test("the title page offers subtitles of pictures like any other, described for 
 
   await subtitlesPill(page, off).click();
   await expect(page.getByRole("menuitemradio")).toHaveText([words["tracks.off"](), english, "French", forced]);
-  // The profile wants no subtitles, so Off is checked whatever the file marks, and the checked row's name ends in its mark.
+  // The profile wants no subtitles, so Off is checked whatever the file marks.
   await expect(page.getByRole("menuitemradio", { name: new RegExp(`^${off}`) })).toHaveAttribute("aria-checked", "true");
   for (const row of [choice(page, english), choice(page, forced)]) {
     await expect(row).not.toHaveAttribute("aria-disabled", "true");

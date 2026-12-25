@@ -51,6 +51,28 @@ async function played(page: Page, title: string): Promise<PlayBody> {
   return (await asked).postDataJSON() as PlayBody;
 }
 
+const alike = [
+  { language: "eng", title: "Discs", saved: "English (2)", starts: "discs-english-pictures", pictures: true },
+  { language: "fra", title: "Discs", saved: "French", starts: "discs-french", pictures: false },
+  { language: "eng", title: "Reels", saved: "English", starts: "reels-pictures", pictures: true },
+];
+
+for (const { language, title, saved, starts, pictures } of alike) {
+  test(`${title} in ${saved}: the pill names the subtitle a converted Play starts, ${pictures ? "pictures" : "text"}`, async ({ page }) => {
+    await page.context().addCookies([{ name: "fake-film", value: "converted", url: fakeServerAddress }]);
+    await signedInWith(page, always(language));
+    await page.goto(titleOf(`film-${title.toLowerCase()}`));
+    await pill(page, "subtitles", saved).click();
+    const named = page.getByRole("menuitemradio", { checked: true });
+    await expect(named).toHaveAccessibleDescription(pictures ? words["tracks.subtitlesAsPictures"]() : "");
+    await page.keyboard.press("Escape");
+
+    const answered = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/v1/playbacks"));
+    expect((await played(page, title)).subtitleTrackId).toBeUndefined();
+    expect(((await (await answered).json()) as { selectedSubtitleTrackId?: string }).selectedSubtitleTrackId).toBe(starts);
+  });
+}
+
 test("Subtitles reads Off where the profile wants none, although the file marks a default, and Play picks nothing", async ({ page }) => {
   await signedInWith(page, none);
   await page.goto(titleOf("film-reels"));
