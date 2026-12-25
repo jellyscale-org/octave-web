@@ -54,6 +54,7 @@ export interface PlaybackHandle {
   chooseAudio: (trackId: string) => void;
   chooseSubtitles: (trackId: string, thisPlayOnly?: boolean) => Promise<SubtitleOutcome>;
   clearSubtitlePick: (thisPlayOnly?: boolean) => void;
+  filmOpened: () => void;
   // Takes every media error, so the session decides what the viewer sees.
   takeError: (code: number | undefined, stop?: Stop) => boolean;
 }
@@ -90,6 +91,7 @@ export function usePlayback(target: PlaybackTarget, video: HTMLVideoElement | nu
     chooseAudio: session.chooseAudio,
     chooseSubtitles: session.chooseSubtitles,
     clearSubtitlePick: session.clearSubtitlePick,
+    filmOpened: session.filmOpened,
     takeError: (code, stop) => {
       void session.videoFailed(code, stop);
       return true;

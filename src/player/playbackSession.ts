@@ -91,6 +91,8 @@ export function createSession(
   // Played with no picture in yet, as a browser that loads nothing until play() is: it says paused until the
   // picture moves.
   let awaitingPicture = false;
+  // The film waits, paused, for the O to open onto it: nobody paused it, so what takes its place plays.
+  let heldToOpen = false;
   let playing = false;
   let quickRestarts = 0;
   // After a refusal saying what the app holds is out of date, Try again lets the server choose the version.
@@ -208,6 +210,8 @@ export function createSession(
     onState(refused);
   };
 
+  const viewerPaused = () => (video?.paused ?? false) && !heldToOpen;
+
   // Where the film was, in the player's own seconds, as the server stopped converting it.
   function stoppedAt(): number | undefined {
     const playback = reports.current;
@@ -221,7 +225,7 @@ export function createSession(
     const stopped = refusal.reason === "conversion-stopped";
     if (refusal.action === "play-again" && !stopped && quickRestarts < quickRestartLimit) {
       quickRestarts += 1;
-      return restart(video?.paused ?? false);
+      return restart(viewerPaused());
     }
     const placeSeconds = stopped ? stoppedAt() : undefined;
     reports.stop();
@@ -334,6 +338,7 @@ export function createSession(
     reports.start(playback);
     currentLink = source.link;
     currentKind = source.kind;
+    heldToOpen = source.start?.paused === false;
     versionId = playback.versionId;
     const plays = device.audio ?? [];
     const audio = { versionId: playback.versionId, tracks: playback.audio, how: playback.how, plays, picks: takes.audio };
@@ -465,7 +470,7 @@ export function createSession(
 
   // Where the film is now, for a Play the server answered a while ago: the new one takes over at the same place.
   function startNow(playback: Playback): PlayerStart {
-    const paused = video?.paused ?? false;
+    const paused = viewerPaused();
     const at = reports.position();
     return startOf(at === undefined ? playback : { ...playback, startMs: at }, paused);
   }
@@ -478,7 +483,7 @@ export function createSession(
     if (pickAsked !== asked) return;
     if (beginAsked > asked) return;
     if (reports.current !== undefined && reports.current !== playback) return;
-    restart(video?.paused ?? false);
+    restart(viewerPaused());
   }
 
   // A pick plays from where the film is, in a playback of its own: the one playing goes on until the server answers
@@ -753,6 +758,7 @@ export function createSession(
       let playedFrom = element.currentTime;
       const onPlay = () => {
         awaitingPicture = element.readyState < haveCurrentData;
+        if (!awaitingPicture) heldToOpen = false;
         playedFrom = element.currentTime;
         onChange();
       };
@@ -785,6 +791,9 @@ export function createSession(
         subtitlePick = undefined;
       }
       restart(paused);
+    },
+    filmOpened: () => {
+      heldToOpen = false;
     },
     videoFailed,
     chooseAudio: (trackId) => void repick("audio", trackId),

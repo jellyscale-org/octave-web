@@ -211,13 +211,13 @@
   }
 }
 
-/* With reduced motion the start is a 200 ms crossfade from the O to the film; mid-film the lights only fade out
-   (150 ms), with no fill. */
-.player:is([data-opening="crossfade"], [data-opening="resume"]) .loader__o {
+/* With reduced motion the start is a 200 ms crossfade from the O to the film; a film that isn't starting only has its
+   lights fade out (150 ms), with no fill. */
+.player:is([data-opening="crossfade"], [data-opening="fade"]) .loader__o {
   animation-name: loader-fade-out;
 }
 
-.player:is([data-opening="crossfade"], [data-opening="resume"]) .player__picture {
+.player:is([data-opening="crossfade"], [data-opening="fade"]) .player__picture {
   animation-name: loader-fade-in;
 }
 

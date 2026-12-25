@@ -160,7 +160,7 @@ test("the player keeps a surface behind its words, a seek bar whose place can be
   // The seek bar: a CanvasText-outlined track, the played part in Highlight, the knob in CanvasText.
   const track = await styleOf(page, ".timeline__track");
   const fill = await styleOf(page, ".timeline__fill");
-  const knob = await styleOf(page, ".timeline__track", "::after");
+  const knob = await styleOf(page, ".timeline__knob");
   expect(track["border-top-width"]).toBe("1px");
   expect(track["border-top-style"]).toBe("solid");
   expect(fill["background-color"]).not.toBe(track["background-color"]);

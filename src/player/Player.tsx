@@ -33,6 +33,7 @@ import { Loader } from "./Loader.tsx";
 import { Notice } from "./Notice.tsx";
 import { placeLoader } from "./placeLoader.ts";
 import { useOpening, type OpeningPhase } from "./useOpening.ts";
+import { useResumedAt } from "./useResumedAt.ts";
 import type { SubtitleChoice } from "./subtitleChoices.ts";
 import { useLostSubtitles } from "./useLostSubtitles.ts";
 import { subtitleFoot } from "./subtitleFoot.ts";
@@ -83,6 +84,8 @@ export interface PlayerProps {
   id: string;
   // Told of the <video> once it is there, for a caller that reports on it.
   onVideo?: (video: HTMLVideoElement | null) => void;
+  // The O has opened onto the film, playing or not.
+  onOpened?: () => void;
   // Takes a media error first; see useEngine.
   takeError?: ErrorTaker;
   // Try again, when the caller starts the source again itself.
@@ -181,7 +184,7 @@ function keptLine(kept: PlayerProps["kept"], tracks: Tracks): string | undefined
   return words["tracks.keptFor"]({ title: kept.title });
 }
 
-export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, versionTracks, version, subtitles, kept, subtitlesOff, pickedSubtitle, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, next, id, onVideo, takeError, onRetry, failureNames }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, versionTracks, version, subtitles, kept, subtitlesOff, pickedSubtitle, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, next, id, onVideo, onOpened, takeError, onRetry, failureNames }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -245,7 +248,9 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
     offAppliedTo.current = source.link;
     engine.chooseSubtitles(undefined);
   }, [subtitleTracks, engine, source.link]);
-  const opening = useOpening(video, engine.started, () => {
+  const { phase: opening, resumed } = useOpening(video, engine.started, engine.failed, (openedPartway) => {
+    onOpened?.();
+    if (openedPartway) band.show();
     // A page the countdown or Next episode took the viewer to gives the keyboard to its transport once it has opened.
     if (!arriving.current) return;
     arriving.current = false;
@@ -263,7 +268,9 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   // jellyscale marks no credits for the web yet, so the end stands in for them.
   // The countdown is fixed in this release: the next episode is offered at the credits, with no setting.
   const atCredits = next !== undefined && state.duration > 0 && state.time >= state.duration - opensBeforeEndSeconds;
-  const counting = atCredits && !countdownStopped && !asking;
+  const offering = atCredits && !countdownStopped && !asking;
+  // The offer comes with the bar, so it waits until the film has opened.
+  const counting = offering && !starting;
   const left = counting ? countdownLeft(state.time, state.duration) : undefined;
   // An open menu sits above the offer and the offer waits: the picture holds, so the count and the end hold with it.
   const holding = counting && menu !== undefined;
@@ -271,6 +278,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   // The bar stays hidden as the film starts: paused only while it waits to open doesn't hold it, unless the start
   // itself waits paused.
   const band = useBand((state.paused && (!starting || pausedStart)) || menu !== undefined || bandHeld || counting || asking);
+  const resumedAt = useResumedAt(resumed, starting, band.shown);
   const smallWindow = controls.pictureInPicture && engine.tracks.subtitleId === pictureRowId;
   const notice = useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, lost, slow: slowToTell(tracks, chosenSubtitle.current), smallWindow, opened: !starting, menuOpen: menu !== undefined, bandShown: band.shown });
   usePanelSize(panelBox, container, video);
@@ -321,7 +329,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   // The episode's own end: with the offer on, the next one plays as its zero says; else the player closes, back to
   // where it was opened.
   function atTheEnd() {
-    if (counting) return startNext();
+    if (offering) return startNext();
     goBack();
   }
 
@@ -455,6 +463,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
           <PlayerControls
             title={title}
             episode={episode}
+            resumedAt={resumedAt}
             back={back}
             state={state}
             controls={controls}

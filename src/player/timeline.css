@@ -51,7 +51,7 @@
 }
 
 /* The knob is a round disc in the primary text, on touch as with a mouse. */
-.timeline__track::after {
+.timeline__knob {
   position: absolute;
   inset-block-start: 50%;
   inset-inline-start: var(--place);
@@ -59,7 +59,6 @@
   block-size: 16px;
   background: var(--sys-color-player-text-primary);
   border-radius: 50%;
-  content: "";
   translate: -50% -50%;
 }
 
@@ -174,7 +173,7 @@
     background-color: Highlight;
   }
 
-  .timeline__track::after {
+  .timeline__knob {
     background-color: CanvasText;
   }
 }

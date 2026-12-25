@@ -45,8 +45,14 @@ export function Timeline({ time, duration, buffered, ends, onSeek }: {
     <div className="timeline">
       <div className="timeline__bar" style={style} onPointerMove={point} onPointerLeave={() => setPointed(undefined)}>
         <div className="timeline__track" ref={track} aria-hidden="true">
-          <span className="timeline__buffered" />
-          <span className="timeline__fill" />
+          {/* Until the film's length is known no place on it is either, so the track stands alone. */}
+          {duration > 0 && (
+            <>
+              <span className="timeline__buffered" />
+              <span className="timeline__fill" />
+              <span className="timeline__knob" />
+            </>
+          )}
           {pointed !== undefined && (
             <span className="timeline__point" ref={pointedBox} style={{ "--point": percent(pointed) } as CSSProperties}>
               {clock(pointed * duration)}

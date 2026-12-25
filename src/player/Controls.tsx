@@ -10,6 +10,7 @@ import { HowItPlays } from "./HowItPlays.tsx";
 import { IconButton, IconLink } from "./IconButton.tsx";
 import { touchScreen } from "./sideways.ts";
 import type { UnmetNotes } from "./languageHints.ts";
+import { clock } from "./time.ts";
 import { Timeline } from "./Timeline.tsx";
 import { TracksMenu } from "./TracksMenu.tsx";
 import type { Controls } from "./useControls.ts";
@@ -26,6 +27,8 @@ function subtitlesShowing(tracks: Tracks): string | undefined {
 export interface ControlsProps {
   title: string;
   episode: string | undefined;
+  // Where the film resumed, in seconds, for as long as the bar says so.
+  resumedAt: number | undefined;
   back: { to: string; word: string; name?: string };
   state: VideoState;
   controls: Controls;
@@ -153,7 +156,14 @@ export function PlayerControls(props: ControlsProps) {
   const names = (
     <div className="player-panel__names">
       <h1 className="player-panel__title" tabIndex={-1}>{props.title}</h1>
-      {props.episode && <p className="player-panel__episode">{props.episode}</p>}
+      {(props.episode || props.resumedAt !== undefined) && (
+        <div className="player-panel__lines">
+          {props.episode && <p className="player-panel__episode">{props.episode}</p>}
+          {props.resumedAt !== undefined && (
+            <p className="player-panel__resumed">{words["player.resumedAt"]({ time: clock(props.resumedAt) })}</p>
+          )}
+        </div>
+      )}
     </div>
   );
 

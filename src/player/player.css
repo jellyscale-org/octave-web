@@ -408,6 +408,31 @@
   text-overflow: ellipsis;
 }
 
+/* The episode and where the film resumed, on one line where both fit. */
+.player-panel__lines {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--sys-space-m);
+  min-inline-size: 0;
+}
+
+/* The secondary tone on a title's ground. */
+.player-panel__resumed {
+  color: #c9d2dd;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+@media (prefers-contrast: more) {
+  .player-panel__resumed {
+    color: var(--sys-color-player-text-primary);
+  }
+}
+
 /* The timeline and the row of buttons: Subtitles and audio hangs from their top, beside the title. */
 .player-panel__foot {
   position: relative;
@@ -536,7 +561,7 @@
     padding-block: var(--loader-top, 0px) var(--loader-foot, 0px);
   }
 
-  .player[data-loader-tight]:has(.loader) .player-top .player-panel__episode {
+  .player[data-loader-tight]:has(.loader) .player-top .player-panel__lines {
     visibility: hidden;
   }
 }
