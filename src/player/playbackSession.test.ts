@@ -4367,6 +4367,55 @@ test("signs refused beside a sound pick don't keep the sound from playing", with
   session.close();
 }));
 
+test("Off chosen while a Play naming the signs is unanswered leaves nothing said of them", withTimers(async () => {
+  for (const reason of ["machines-busy", "track-unavailable"]) {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => { answer = resolve; });
+    const atStart = await opened(oneVersion, { refuseRequest: refusingNamed("signs", reason) }, holdingNamed(held));
+    atStart.session.clearSubtitlePick();
+    answer();
+    await settle();
+    assert.equal(atStart.subtitles()?.missed, undefined, `${reason} at the start`);
+    assert.equal(atStart.subtitles()?.undeliverable, undefined, `${reason} at the start`);
+    atStart.session.close();
+
+    let hold: ReturnType<typeof holdingPlay> | undefined;
+    const beside = await opened(twoLanguages, { answer: namingSound, refuseRequest: refusingNamed("signes", reason) }, (server) => (hold = holdingPlay(server, 2)).gated);
+    beside.session.chooseAudio("french");
+    await hold?.asked;
+    beside.session.clearSubtitlePick();
+    hold?.release();
+    await settle();
+    assert.equal(playingAudio(beside.states)?.refusedId, undefined, `${reason} beside a sound`);
+    assert.equal(beside.subtitles()?.missed, undefined, `${reason} beside a sound`);
+    assert.equal(beside.subtitles()?.undeliverable, undefined, `${reason} beside a sound`);
+    beside.session.close();
+  }
+}));
+
+test("Off chosen while the second Play is unanswered keeps the first playing and ends the second", withTimers(async () => {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  const { ended, session, subtitles, link } = await opened(versionsToChoose, {}, holdingNamed(held));
+  session.clearSubtitlePick();
+  answer();
+  await settle();
+  assert.deepEqual(endedIn(ended), ["p2"]);
+  assert.match(link() ?? "", /playbacks\/p1x/);
+  assert.equal(subtitles()?.missed, undefined);
+  session.close();
+}));
+
+test("once the saved sound is refused, its language no longer chooses the signs named ahead", withTimers(async () => {
+  const languages = { audio: "fra", subtitles: "off", subtitleLanguage: null } as const;
+  const refuseRequest = (request: PlayRequest): CatalogResult<Playback> | undefined =>
+    request.audioTrackId === "french" ? { kind: "refused", reason: "track-unavailable", action: "retry" } : undefined;
+  const { started, session, subtitles } = await opened(twoLanguages, { picks: hintsTaken, languages, refuseRequest });
+  assert.deepEqual(started.map((request) => [request.audioTrackId, request.subtitleTrackId]), [["french", "signes"], ["french", undefined], [undefined, "signs"]]);
+  assert.equal(subtitles()?.pickedId, "signs");
+  session.close();
+}));
+
 test("signs are never asked for while a subtitle the viewer picked is still to be played", withTimers(async () => {
   const target = { audioOf: [sounds([["en", "eng"], ["french", "fra"]])], subtitlesOf: [subtitleList([["sdh", "eng"], ["signes", "fra", { forced: true }]])] };
   for (const [order, pickBoth] of [["audio first", pickAudioThenSubtitles], ["subtitle first", pickSubtitlesThenAudio]] as const) {
