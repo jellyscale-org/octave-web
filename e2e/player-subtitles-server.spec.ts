@@ -254,7 +254,7 @@ test("C turns the chosen subtitle off at once with no Play, and back on by a new
   await expect(row(page, deaf)).toHaveAttribute("aria-checked", "true");
 });
 
-test("a subtitle pick the server doesn't play, for any reason, keeps the film playing with subtitles off; choosing it again asks again", async ({ page }) => {
+test("a subtitle pick the server doesn't play for now, whatever the reason, keeps the film playing with subtitles off; choosing it again asks again", async ({ page }) => {
   const ends: Request[] = [];
   page.on("request", (request) => {
     if (isEnd(request)) ends.push(request);
@@ -264,7 +264,7 @@ test("a subtitle pick the server doesn't play, for any reason, keeps the film pl
   await startPlaying(page);
   await pausePlayer(page);
 
-  for (const reason of ["refused", "failed", "too-busy", "unavailable", "a-reason-from-a-newer-server"]) {
+  for (const reason of ["failed", "too-busy", "unavailable", "a-reason-from-a-newer-server"]) {
     // English shows at 7 s, where the film waits.
     await cookie(page, "fake-pick", "");
     expect((await choose(page, english)).subtitleTrackId).toBe("rooms-en-sub");
@@ -311,11 +311,28 @@ for (const refusal of ["audio-refused", "audio-too-slow", "audio-fails"]) {
   });
 }
 
-test("a refusal's note goes once the viewer chooses Off", async ({ page }) => {
+test("a subtitle the server can't deliver is shut for the rest of the play, said on its row", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(watchRooms);
   await startPlaying(page);
   await cookie(page, "fake-pick", "refused");
+  await openTracks(page);
+  await row(page, deaf).click();
+
+  await expect(row(page, deaf)).toHaveAttribute("aria-disabled", "true");
+  await expect(row(page, deaf)).toHaveAccessibleDescription(words["tracks.unavailable"]());
+  await expect(row(page, off())).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator(".player-tracks__note")).toHaveText("");
+  // The menu was open, so nothing more is said over the film.
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".player-notice").getByRole("status")).toHaveText("");
+});
+
+test("a refusal's note goes once the viewer chooses Off", async ({ page }) => {
+  await seedSignIn(page, page.request);
+  await page.goto(watchRooms);
+  await startPlaying(page);
+  await cookie(page, "fake-pick", "failed");
   await openTracks(page);
   const refused = page.waitForResponse((response) => isPlay(response.request()));
   await row(page, deaf).click();

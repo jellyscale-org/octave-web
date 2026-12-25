@@ -41,7 +41,8 @@ export function useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, lost
   forecasts: number;
   refusedSound: RefusedSound | undefined;
   onSoundTold: ((id: string) => void) | undefined;
-  lost: LostSubtitles | undefined;
+  // Each set of subtitles that didn't load, told one at a time.
+  lost: readonly LostSubtitles[];
   // Picture subtitles are chosen and the film is in the small window, which can't draw them.
   smallWindow: boolean;
   opened: boolean;
@@ -53,7 +54,7 @@ export function useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, lost
   const [closed, setClosed] = useState(false);
   const [menuWasOpen, setMenuWasOpen] = useState(menuOpen);
   const [telling, setTelling] = useState<RefusedSound>();
-  const [toldLost, setToldLost] = useState<object>();
+  const [toldLost, setToldLost] = useState<ReadonlySet<object>>(new Set());
   const [smallNote, setSmallNote] = useState<"untold" | "up" | "told">("untold");
   if (!endsSoon && told !== forecasts) setTold(forecasts);
   if (menuOpen !== menuWasOpen) {
@@ -82,13 +83,18 @@ export function useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, lost
     return () => window.clearTimeout(timer);
   }, [soundId, overruled, onSoundTold]);
 
-  const failure = opened && lost?.failure !== toldLost ? lost?.failure : undefined;
+  const due = opened ? lost.find((one) => !toldLost.has(one.failure)) : undefined;
+  const failure = due?.failure;
+  // A note about a sound has the place first: this one's time starts once it can be seen.
+  const waiting = soundId !== undefined;
   useEffect(() => {
     if (failure === undefined) return;
-    if (overruled) return setToldLost(failure);
-    const timer = window.setTimeout(() => setToldLost(failure), noteMs);
+    const tell = () => setToldLost((told) => new Set(told).add(failure));
+    if (overruled) return tell();
+    if (waiting) return;
+    const timer = window.setTimeout(tell, noteMs);
     return () => window.clearTimeout(timer);
-  }, [failure, overruled]);
+  }, [failure, overruled, waiting]);
 
   const smallDue = opened && smallWindow && !overruled && !sound && !failure;
   if (smallDue && smallNote === "untold") setSmallNote("up");
@@ -103,7 +109,7 @@ export function useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, lost
     setClosed(true);
   }, [forecasts]);
 
-  const notice = { besideBar: !alone, sound, lostTrack: lost?.track, close };
+  const notice = { besideBar: !alone, sound, lostTrack: due?.track, close };
   if (menuOpen) return { ...notice, showing: undefined };
   if (warning) return { ...notice, showing: "endsSoon" };
   return { ...notice, showing: noteShowing(sound !== undefined, failure !== undefined, smallDue && smallNote === "up") };

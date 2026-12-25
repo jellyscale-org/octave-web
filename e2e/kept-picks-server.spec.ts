@@ -290,3 +290,21 @@ test("in the sheet the line sits directly under its heading", async ({ page }) =
   expect(line?.y ?? 0).toBeGreaterThanOrEqual((heading?.y ?? 0) + (heading?.height ?? 0));
   expect((line?.y ?? 0) + (line?.height ?? 0)).toBeLessThanOrEqual(subtitles?.y ?? 0);
 });
+
+test("a kept subtitle the server refuses is told over the film, and its row can't be chosen", async ({ page }) => {
+  const key = await signedIn(page);
+  const headers = { "jellyscale-page-key": key };
+  const data = { audioTrackId: null, subtitleTrackId: "salt1-sub-en" };
+  expect((await page.request.put(`${fakeServerAddress}api/v1/titles/show-saltmarsh/track-picks`, { headers, data })).ok()).toBe(true);
+  await page.context().addCookies([{ name: "fake-pick", value: "refused", url: fakeServerAddress }]);
+  const bodies = playBodies(page);
+  await play(page, episode(1));
+
+  const told = `${words["player.lostSubtitles.title"]({ track: "English" })}${words["player.lostSubtitles.body"]()}`;
+  await expect(page.locator(".player-notice").getByRole("status")).toHaveText(told);
+  expect(sent(bodies)).toEqual([undefined, undefined]);
+  await openTracks(page);
+  await expect(subtitleRow(page, "English")).toHaveAttribute("aria-disabled", "true");
+  await expect(subtitleRow(page, "English")).toHaveAccessibleDescription(words["tracks.unavailable"]());
+  await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
+});

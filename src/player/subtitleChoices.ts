@@ -18,6 +18,8 @@ export interface SubtitleChoice {
   readonly pendingId?: string;
   // The subtitle that joined a pick of sound on its way; its row is checked before the Play lands.
   readonly joinedId?: string;
+  // The subtitle a Play was last refused as one the server can't deliver.
+  readonly undeliverable?: { readonly id: string };
   // Plays the choice in a new Play where it needs one: true when it does, so the player's own tracks are left alone.
   // turnOff is called when that Play doesn't play: the film plays on with subtitles off.
   // A choice for this play only neither keeps a subtitle for the film or show nor forgets the kept one.
@@ -71,9 +73,9 @@ export function subtitleChoice(
   clearPick: (thisPlayOnly?: boolean) => void,
   interfaceCode = interfaceLanguage(),
 ): SubtitleChoice | undefined {
-  const { pickedId, pendingId, joinedId, keptId } = subtitles;
+  const { pickedId, pendingId, joinedId, keptId, undeliverable } = subtitles;
   // Of tracks that read alike the first of these has the row, in the order the menu checks them.
-  const rows = namedTracks(version, "subtitle", interfaceCode, [joinedId, pickedId, pendingId, keptId]).map((named) => rowOf(named.track, named.name));
+  const rows = namedTracks(version, "subtitle", interfaceCode, [joinedId, pickedId, pendingId, keptId, undeliverable?.id]).map((named) => rowOf(named.track, named.name));
   if (!subtitles.picks || rows.length === 0) return undefined;
   const choose = (id: string | undefined, turnOff: () => void, thisPlayOnly?: boolean) => {
     // Already on its way: no second Play.
@@ -92,5 +94,5 @@ export function subtitleChoice(
     });
     return true;
   };
-  return { rows, pickedId, pendingId, joinedId, choose };
+  return { rows, pickedId, pendingId, joinedId, undeliverable, choose };
 }
