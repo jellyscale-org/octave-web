@@ -72,6 +72,8 @@ export interface PlayerTrack {
   readonly disabled?: boolean;
   // Signs and foreign speech, which the server may show without being asked.
   readonly forced?: boolean;
+  // A copy of a picture track's words as text.
+  readonly textCopy?: boolean;
 }
 
 export type TrackKind = "audio" | "subtitles";

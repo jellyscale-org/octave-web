@@ -71,7 +71,7 @@ function soundsIn(tracks: readonly Track[], language: string): Track[] {
 
 // The track a version plays by default: of those inside the file, the one marked, else the first, whatever kind of
 // sound it is.
-function defaultSound(tracks: readonly Track[]): Track | undefined {
+export function defaultSound(tracks: readonly Track[]): Track | undefined {
   const inside = tracks.filter((track) => !track.beside);
   return inside.find((track) => track.default) ?? inside[0];
 }
@@ -111,7 +111,7 @@ function audioHint(facts: HintFacts): string | undefined {
 }
 
 // The sound a version is expected to start with when none is picked: the saved language's, else the original.
-function expectedSound(saved: string | undefined, tracks: readonly Track[]): Track | undefined {
+export function expectedSound(saved: string | undefined, tracks: readonly Track[]): Track | undefined {
   const inSaved = saved ? soundsIn(ownSounds(tracks), saved)[0] : undefined;
   const original = originalSound(saved, tracks);
   return inSaved ?? tracks.find((track) => track.id === original);
@@ -153,7 +153,7 @@ export function hintsFor(facts: HintFacts): Hints {
 }
 
 // The sound an answer plays: the one it names, else the version's default.
-function heardSound(playback: Playback, versions: readonly VersionTracks[] | undefined): Track | undefined {
+export function heardSound(playback: Playback, versions: readonly VersionTracks[] | undefined): Track | undefined {
   const tracks = versions?.find((version) => version.versionId === playback.versionId)?.tracks ?? [];
   const named = playback.selectedAudioTrackId;
   return named === undefined ? defaultSound(tracks) : tracks.find((track) => track.id === named);

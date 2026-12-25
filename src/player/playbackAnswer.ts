@@ -16,6 +16,11 @@ export function unavailable(answer: CatalogResult<Playback>): boolean {
   return answer.kind === "refused" && answer.reason === "track-unavailable";
 }
 
+// The refusals that are about a named track, not the film.
+export function trackRefused(answer: CatalogResult<Playback>): boolean {
+  return answer.kind === "refused" && (answer.reason === "track-unavailable" || answer.reason === "track-not-found");
+}
+
 // Refusals that say the server can't make this pick now, however the film itself is. Any other refusal is about the
 // film or the app, and reaches the viewer as it does for any Play.
 const capacityReasons: ReadonlySet<string> = new Set(["machines-too-slow", "machines-busy", "cannot-convert-now", "too-busy", "failed"]);
