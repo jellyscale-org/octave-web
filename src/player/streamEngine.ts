@@ -336,7 +336,13 @@ export function startStream(
     if (data.success) arrived("subtitles", data.frag.level);
     else if (pending.subtitles?.id === data.frag.level) refuse("subtitles");
   });
-  hls.on(Hls.Events.MANIFEST_PARSED, report);
+  hls.on(Hls.Events.MANIFEST_PARSED, () => {
+    // Play chose a subtitle outside the stream: the stream's own default stays off, whether or not that one arrives.
+    if (externals.length > 0) hls.subtitleTrack = -1;
+    report();
+  });
+  // The stream's subtitles are listed only after the manifest, and with none turned on no switch follows to tell of them.
+  hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, report);
   hls.on(Hls.Events.AUDIO_TRACK_SWITCHED, report);
   hls.on(Hls.Events.SUBTITLE_TRACK_SWITCH, report);
 

@@ -160,6 +160,16 @@ test("after a sleep a server still reading is asked once more before giving up",
   assert.equal(asked.length, 2);
 });
 
+// A tab long hidden has its timers run about once a minute, so the beat watching for sleep comes late every time.
+test("with timers slowed, a server that keeps failing is given up", { timeout: 10_000 }, async (context) => {
+  context.mock.timers.enable({ apis: ["setInterval"] });
+  const aborted = new AbortController();
+  context.after(() => aborted.abort());
+  // Its pause between tries is longer than a beat may be late.
+  const { scope, link } = await serve(context, (_, response) => void response.writeHead(500, { "Retry-After": "0.6" }).end());
+  await assert.rejects(fetchPack(scope, link, 0, { ...within(1_000), signal: aborted.signal }), saysWhy("failed"));
+});
+
 test("a request that only hangs fails at the limit, not after a second one", async (context) => {
   const { scope, link, asked } = await serve(context, () => undefined);
   const began = Date.now();

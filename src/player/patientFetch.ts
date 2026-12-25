@@ -119,8 +119,12 @@ type SleepWatch = ReturnType<typeof watchForSleep>;
 async function askAwake(scope: MediaScope, address: string, limit: number, patience: Patience, page: SleepWatch): Promise<ArrayBuffer> {
   const { signal, quietMs } = patience;
   let failingSince: number | undefined;
+  // Timers slowed, as in a tab long hidden, look like sleep at every beat, so a wait starts again only once.
+  // shortcut: a second sleep in the same wait counts against it; tell the two apart if viewers meet that.
+  let startedAgain = false;
   const slept = () => {
-    if (!page.slept()) return false;
+    if (!page.slept() || startedAgain) return false;
+    startedAgain = true;
     failingSince = undefined;
     patience.woke?.();
     return true;
@@ -128,7 +132,7 @@ async function askAwake(scope: MediaScope, address: string, limit: number, patie
   for (;;) {
     signal.throwIfAborted();
     slept();
-    const asked = Date.now();
+    let asked = Date.now();
     // Never so short that a timer run late leaves no time to answer.
     const left = failingSince === undefined ? quietMs : Math.max(failingSince + quietMs - asked, quietMs / 5);
     const response = await fetchMedia(scope, address, AbortSignal.any([signal, AbortSignal.timeout(left)])).catch(() => undefined);
@@ -137,7 +141,11 @@ async function askAwake(scope: MediaScope, address: string, limit: number, patie
     const body = response?.ok ? await bodyUpTo(response, limit).catch(unlessTooLarge) : undefined;
     if (body) return body;
     void response?.body?.cancel().catch(() => undefined);
-    if (slept()) continue;
+    if (slept()) {
+      // A server that said when to ask again is still waited for that long, its wait counted from now.
+      if (!response?.headers.has("Retry-After")) continue;
+      asked = Date.now();
+    }
     const pauseMs = pauseBefore(response);
     const reading = response?.status === 503 && response.headers.has("Retry-After");
     failingSince = reading ? undefined : (failingSince ?? asked);

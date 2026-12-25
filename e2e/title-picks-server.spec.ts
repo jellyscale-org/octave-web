@@ -383,7 +383,9 @@ for (const outcome of ["expired", "failed"] as const) {
     await openTracks(page);
     // The check moves to Off, as nothing shows, and the picked row says why.
     const picked = subtitleRow(page, "English · Deaf & hard of hearing");
-    await expect(picked).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"](), { timeout: givenUpWithin });
+    // An expired link is refused for good, so it is given up without the wait.
+    const given = outcome === "failed" ? { timeout: givenUpWithin } : undefined;
+    await expect(picked).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"](), given);
     await expect(picked.getByText(words["tracks.subtitlesNotLoaded"]())).toBeVisible();
     await expect(picked).toHaveAttribute("aria-checked", "false");
     await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
