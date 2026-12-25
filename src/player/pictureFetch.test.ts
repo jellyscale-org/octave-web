@@ -4,7 +4,8 @@ import { createServer, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test, type TestContext } from "node:test";
 import { mediaScope, type MediaScope } from "./linkGuard.ts";
-import { fetchManifest, fetchPack, PicturesFailed, type Patience } from "./pictureFetch.ts";
+import { SubtitlesFailed, type Patience } from "./patientFetch.ts";
+import { fetchManifest, fetchPack } from "./pictureFetch.ts";
 
 const folder = new URL("../../spec/contract/fixtures/subtitles/", import.meta.url);
 const file = (name: string) => readFileSync(new URL(name, folder));
@@ -29,7 +30,7 @@ function within(ms = 5_000): Patience {
   const until = Date.now() + ms;
   return { signal: new AbortController().signal, quietMs: ms, stillReading: () => until };
 }
-const saysWhy = (why: PicturesFailed["why"]) => (error: unknown) => error instanceof PicturesFailed && error.why === why;
+const saysWhy = (why: SubtitlesFailed["why"]) => (error: unknown) => error instanceof SubtitlesFailed && error.why === why;
 
 test("the list of cues is read at its link, and a window's pictures beside it", async (context) => {
   const { scope, link, asked } = await serve(context, (request, response) => {
