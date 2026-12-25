@@ -129,6 +129,26 @@ test("two windows lost in a row fail the track", async (context) => {
   await watch(track, 450_000, () => failures.length > 0);
 });
 
+test("a last window lost while fetched ahead fails the track once the film reaches it and nothing from before still shows", async (context) => {
+  const manifest = JSON.parse(file("bitmap/hd/manifest.json").toString());
+  Object.assign(manifest, { windowCount: 2, readyWindows: [0, 1], cues: manifest.cues.filter((cue: { window: number }) => cue.window < 2) });
+  const { track, failures } = await play(context, "hd", (name, response) => {
+    if (name === "windows/1.pack") response.writeHead(500).end();
+    else if (name === "manifest.json") response.end(JSON.stringify(manifest));
+    else return false;
+    return true;
+  }, 300);
+  await watch(track, 1_000, () => track.shows(1_000).length > 0);
+  const lost = Date.now() + 500;
+  await watch(track, 299_500, () => Date.now() > lost);
+  assert.deepEqual(failures, []);
+  // The film is in the lost window, and a cue from the one before is still up.
+  await watch(track, 300_500, () => track.shows(300_500).length === 1);
+  assert.deepEqual(failures, []);
+  await watch(track, 302_000, () => failures.length > 0);
+  assert.deepEqual(failures, ["failed"]);
+});
+
 test("a track the server can't deliver fails at once and says so", async (context) => {
   const { track, failures } = await play(context, "hd", (_, response) => {
     response.writeHead(422).end(JSON.stringify(JSON.parse(file("refusal-bitmap-track-unavailable.json").toString()).body));

@@ -42,7 +42,6 @@ export function openPictureTrack(scope: MediaScope, link: string, failed: (why: 
   // Windows given up on, for as long as they are wanted.
   const missed = new Set<number>();
   let missedInARow = 0;
-  let playing: number | undefined;
   let hadPictures = false;
   let firstWait: AbortSignal | undefined;
   let over = false;
@@ -88,8 +87,7 @@ export function openPictureTrack(scope: MediaScope, link: string, failed: (why: 
   function lose(window: number) {
     missed.add(window);
     missedInARow += 1;
-    const last = window === playing && window + 1 >= (manifest?.windowCount ?? 0);
-    if (!hadPictures || missedInARow > 1 || last) fail("failed");
+    if (!hadPictures || missedInARow > 1) fail("failed");
   }
 
   function start(window: number) {
@@ -111,9 +109,12 @@ export function openPictureTrack(scope: MediaScope, link: string, failed: (why: 
 
   function keep(cueMs: number, known: BitmapCueManifest) {
     const wanted = wantedWindows(known, cueMs);
-    playing = wanted[0];
+    const playing = wanted[0];
     const next = (playing ?? 0) + 1;
-    if (playing !== undefined && missed.has(playing) && next < known.windowCount && !wanted.includes(next)) wanted.push(next);
+    const lostPlaying = playing !== undefined && missed.has(playing);
+    // A lost window with none after it has nothing left to try, once the window before has nothing left to show.
+    if (lostPlaying && next >= known.windowCount && wanted.length === 1) return fail("failed");
+    if (lostPlaying && next < known.windowCount && !wanted.includes(next)) wanted.push(next);
     loading.forEach((cancel, window) => {
       if (wanted.includes(window)) return;
       cancel.abort();
