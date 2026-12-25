@@ -159,6 +159,39 @@ function heardSound(playback: Playback, versions: readonly VersionTracks[] | und
   return named === undefined ? defaultSound(tracks) : tracks.find((track) => track.id === named);
 }
 
+// For when needed, subtitles aren't wanted where the sound is already in their language. A sound whose language isn't
+// known counts as another.
+function understood(sound: Track | undefined, languages: Languages | undefined, hinted: string): boolean {
+  return languages?.subtitles === "when-needed" && sameLanguage(sound?.language, hinted);
+}
+
+// The track a subtitle hint lands on, in the server's order: the language as saved before one sharing its base, then a
+// full track before a hearing-impaired one and a forced or signs one last, the first declared on a tie. Only a text
+// track inside the file: never a text copy.
+// shortcut: on a converted stream the server may land on a subtitle of pictures it has already read instead, which only
+// Play's answer says; name it once that can be known beforehand.
+function hintedSubtitle(hinted: string, tracks: readonly Track[]): Track | undefined {
+  const base = (code: string) => code.split("-")[0];
+  const signs = (title: string) => title.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((word) => word === "forced" || word === "signs");
+  const rank = (track: Track) => (track.language === hinted ? 0 : 3) + (track.forced || signs(track.title ?? "") ? 2 : Number(track.hearingImpaired));
+  return tracks
+    .filter((track) => track.kind === "subtitle" && track.text && !track.beside && !track.derived)
+    .filter((track) => base(track.language ?? "") === base(hinted))
+    .sort((first, second) => rank(first) - rank(second))[0];
+}
+
+// The subtitle a Play is expected to start from the hint it would send; `version` holds the tracks of the version
+// expected to play.
+export function foreseenSubtitle(facts: HintFacts, version: readonly Track[]): string | undefined {
+  const hinted = hintsFor(facts).subtitles;
+  if (hinted === undefined) return undefined;
+  const sounds = version.filter((track) => track.kind === "audio");
+  const asked = facts.audioPick ?? originalSound(facts.languages?.audio, sounds);
+  const sound = sounds.find((track) => track.id === asked) ?? defaultSound(sounds);
+  if (understood(sound, facts.languages, hinted)) return undefined;
+  return hintedSubtitle(hinted, version)?.id;
+}
+
 // Play's answer with its subtitle left off where it isn't wanted: the viewer has turned subtitles off or chosen one the
 // stream carries since it was asked, or wanted the hinted one only for another language and the sound is theirs. A
 // sound whose language isn't known counts as another.
@@ -170,8 +203,8 @@ export function neededSubtitles(
   turnedOff: boolean,
 ): { readonly playback: Playback; readonly hints: Hints } {
   const hinted = hints.subtitles;
-  const understood = hinted !== undefined && languages?.subtitles === "when-needed" && sameLanguage(heardSound(playback, versions)?.language, hinted);
-  if (!turnedOff && !understood) return { playback, hints };
+  const unwanted = hinted !== undefined && understood(heardSound(playback, versions), languages, hinted);
+  if (!turnedOff && !unwanted) return { playback, hints };
   return { playback: { ...playback, selectedSubtitleTrackId: undefined }, hints: hints.audio === undefined ? {} : { audio: hints.audio } };
 }
 

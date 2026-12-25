@@ -12,6 +12,7 @@ test.use({ storageState: emptyBrowser, locale: "en-US" });
 const titleReels = `${fakeServerAddress}#/title/film-reels`;
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const english = "English";
+const off = words["tracks.off"]();
 const forced = "French · Signs & foreign";
 
 const subtitlesPill = (page: Page, value: string) => page.getByRole("button", { name: `${words["heading.subtitles"]()} ${value}`, exact: true });
@@ -26,12 +27,11 @@ test("the title page offers subtitles of pictures like any other, described for 
   await page.goto(titleReels);
   await expect(page.getByRole("heading", { level: 1, name: "Reels" })).toBeVisible();
 
-  await subtitlesPill(page, english).click();
+  await subtitlesPill(page, off).click();
   await expect(page.getByRole("menuitemradio")).toHaveText([words["tracks.off"](), english, "French", forced]);
-  // The file's default is shown as chosen, and the checked row's name ends in its mark.
-  const chosen = page.getByRole("menuitemradio", { name: new RegExp(`^${english}`) });
-  await expect(chosen).toHaveAttribute("aria-checked", "true");
-  for (const row of [chosen, choice(page, forced)]) {
+  // The profile wants no subtitles, so Off is checked whatever the file marks, and the checked row's name ends in its mark.
+  await expect(page.getByRole("menuitemradio", { name: new RegExp(`^${off}`) })).toHaveAttribute("aria-checked", "true");
+  for (const row of [choice(page, english), choice(page, forced)]) {
     await expect(row).not.toHaveAttribute("aria-disabled", "true");
     await expect(row).toHaveAccessibleDescription(words["tracks.subtitlesAsPictures"]());
   }
@@ -48,7 +48,7 @@ test("the title page offers subtitles of pictures like any other, described for 
 test("a text subtitle chosen on the title page still goes with the Play", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(titleReels);
-  await subtitlesPill(page, english).click();
+  await subtitlesPill(page, off).click();
   await page.getByRole("menuitemradio", { name: "French", exact: true }).click();
   const asked = page.waitForRequest(isPlay);
   await page.getByRole("button", { name: /^Reels, Play, Ends at / }).click();

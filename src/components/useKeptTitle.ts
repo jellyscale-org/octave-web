@@ -6,7 +6,8 @@ import { playLanguages, playTakesPicks, type PlayPicks } from "../data/playbacks
 import type { TrackKind } from "../data/preferences.ts";
 import { namedTracks, withTrack, type NamedTrack } from "../data/titleDetails.ts";
 import { keptMatch } from "../player/keptMatch.ts";
-import { originalSound, savedSound, tracksByVersion, tracksOfVersions } from "../player/languageHints.ts";
+import { foreseenSubtitle, originalSound, savedSound, tracksByVersion, tracksOfVersions } from "../player/languageHints.ts";
+import { subtitlesOff } from "./subtitleChoices.ts";
 
 interface PlayFacts {
   takes: PlayPicks;
@@ -18,7 +19,7 @@ async function playFacts(titleId: string, signal: AbortSignal): Promise<PlayFact
   const takes = await playTakesPicks(signal);
   const [kept, languages] = await Promise.all([
     loadKeptPicks(titleId, signal),
-    takes.audio && takes.keepsLanguages ? playLanguages(signal) : undefined,
+    takes.keepsLanguages ? playLanguages(signal) : undefined,
   ]);
   return { takes, kept, languages };
 }
@@ -28,15 +29,29 @@ interface Picked {
   subtitle: string | undefined;
 }
 
-// The tracks Play would ask for, as the player asks: the pick made here, then the kept choice, then for sound the
-// profile's language. A subtitle's language is only a hint the server may not meet, so none is foreseen from it.
+// What a Play of this page would start, decided as the player decides it: the pick made here, then the kept choice,
+// then the profile's languages.
 function willAsk({ takes, kept, languages }: PlayFacts, versions: readonly Version[], versionId: string | undefined, picked: Picked) {
   const tracksOf = (kind: Track["kind"], of = versionId) => tracksOfVersions(tracksByVersion(versions, kind), of);
   const audio = takes.audio ? picked.audio ?? keptMatch(kept.audio, tracksOf("audio")) ?? savedSound(languages?.audio, tracksOf("audio")) : undefined;
   // Play looks for the subtitle in the version holding the sound, so one that version lacks is not named.
   const holding = versionId ?? versions.find((version) => version.tracks?.some((track) => track.id === audio))?.id;
-  const keptSubtitle = takes.subtitles ? keptMatch(kept.subtitles, tracksOf("subtitle", holding)) : undefined;
-  return { audio, subtitles: picked.subtitle ?? keptSubtitle };
+  const chosen = picked.subtitle ?? (takes.subtitles ? keptMatch(kept.subtitles, tracksOf("subtitle", holding)) : undefined);
+  if (chosen !== undefined) return { audio, subtitles: chosen };
+  // Play doesn't say which version it would choose before it chooses, so the first listed stands for it.
+  const expected = versions.find((version) => version.id === holding) ?? versions[0];
+  const hinted = foreseenSubtitle(
+    {
+      languages,
+      fields: { audio: takes.audioHint, subtitles: takes.subtitleHint },
+      audioPick: audio,
+      subtitlePick: undefined,
+      subtitlesChosen: false,
+      audioTracks: tracksOfVersions(tracksByVersion(versions, "audio"), undefined),
+    },
+    expected?.tracks ?? [],
+  );
+  return { audio, subtitles: hinted };
 }
 
 // The rows a page offers of one kind: the shown version's, and the track Play asks for where only another version has
@@ -83,5 +98,7 @@ export function useKeptTitle(titleId: string | undefined, versions: readonly Ver
   const saved = facts === undefined || facts === "unread" ? undefined : facts.languages?.audio;
   // The sound Play starts with in the version shown: the one asked for, else one the server prefers to the default.
   const plays = (shown: Version | undefined) => known?.audio ?? originalSound(saved, shown?.tracks?.filter((track) => track.kind === "audio") ?? []);
-  return { pending: titleId !== undefined && facts === undefined, plays, subtitles: known?.subtitles, rows, keep };
+  // A server's Play starts no subtitle it wasn't asked or hinted for, so none is Off; a sample keeps the file's default.
+  const subtitles = titleId === undefined ? undefined : known?.subtitles ?? subtitlesOff;
+  return { pending: titleId !== undefined && facts === undefined, plays, subtitles, rows, keep };
 }
