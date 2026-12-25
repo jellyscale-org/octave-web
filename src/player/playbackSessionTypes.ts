@@ -98,8 +98,8 @@ export interface Session {
   close(pageLeaving?: boolean): void;
   attach(video: SessionVideo | null): () => void;
   retry(paused: boolean): void;
-  // The O has opened onto the film: from now on a paused film is one that waits to be played.
-  filmOpened(): void;
+  // While the film is held for the O to open, whether it is to wait paused after; undefined once it is let go.
+  filmHeld(waitsPaused: boolean | undefined): void;
   videoFailed(code: number | undefined, stop?: Stop): Promise<void>;
   // The viewer picked this audio track: once it plays, it is the profile's choice for the film or show.
   chooseAudio(trackId: string): void;
