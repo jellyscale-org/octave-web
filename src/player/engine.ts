@@ -86,7 +86,7 @@ export interface Tracks {
   readonly pendingSubtitleId?: string;
   // A subtitle chosen while a pick of sound is on its way: shown checked before either lands.
   readonly joinedSubtitleId?: string;
-  // The subtitle whose pictures for the time showing are on their way, and whether they have been for long.
+  // The subtitle that is on its way, its text or its pictures for the time showing, and whether it has been for long.
   readonly late?: { readonly id: string; readonly slow: boolean };
   // The last choice that didn't load, so the menu can say so where it was made.
   // Unavailable where the server said it can't deliver the track, so trying again is no use in this play.
