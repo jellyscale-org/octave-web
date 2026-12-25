@@ -4246,6 +4246,36 @@ test("signs refused as unavailable leave the film playing with none, their row s
   }
 }));
 
+const busyOrFailing = (trackId: string) => [
+  refusingNamed(trackId, "machines-busy"),
+  (request: PlayRequest): CatalogResult<Playback> | undefined => (request.subtitleTrackId === trackId ? { kind: "failed" } : undefined),
+];
+
+test("signs named in the one Play that the server can't send now don't keep the film from playing", withTimers(async () => {
+  for (const refuseRequest of busyOrFailing("signs")) {
+    const { started, session, subtitles, link } = await opened(oneVersion, { refuseRequest });
+    assert.deepEqual(named(started), ["signs", undefined]);
+    assert.notEqual(link(), undefined);
+    assert.deepEqual(subtitles()?.missed, { id: "signs" });
+    assert.equal(subtitles()?.undeliverable, undefined);
+    session.close();
+  }
+}));
+
+test("signs the server can't send now don't keep a picked sound from playing", withTimers(async () => {
+  for (const refuseRequest of busyOrFailing("signes")) {
+    const { started, session, states, subtitles } = await opened(twoLanguages, { answer: namingSound, refuseRequest });
+    session.chooseAudio("french");
+    await settle();
+    assert.deepEqual(named(started), ["signs", "signes", undefined]);
+    assert.equal(started[2]?.audioTrackId, "french");
+    assert.equal(playingAudio(states)?.refusedId, undefined);
+    assert.deepEqual(subtitles()?.missed, { id: "signes" });
+    assert.equal(subtitles()?.undeliverable, undefined);
+    session.close();
+  }
+}));
+
 test("the viewer's Off hides the signs through every later Play", withTimers(async () => {
   const { started, session, subtitles } = await opened(oneVersion);
   session.clearSubtitlePick();

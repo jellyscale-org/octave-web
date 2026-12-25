@@ -437,6 +437,15 @@ export function createSession(
       beginAsked = generation;
       return beginBody(generation, fromMs, paused, withoutKeptSubtitle, ahead);
     }
+    // Signs named ahead that the server can't send now: ask without them, so the film never waits on them.
+    const missedAhead = ahead !== undefined && leavesFilmPlaying(answer) ? ahead : undefined;
+    if (missedAhead !== undefined) {
+      answer = await ask(device, fromMs, audioTrackId, undefined, hints);
+      if (asked !== generation) {
+        if (answer.kind === "ok") await endPlayback(answer.value.id);
+        return;
+      }
+    }
     // A refusal that may be the kept subtitle's, which the viewer didn't just choose: ask without it, saying nothing.
     if (keptSubtitle !== undefined && unavailable(answer)) {
       generation += 1;
@@ -475,7 +484,7 @@ export function createSession(
     if (answer.kind === "refused") return set({ status: "refused", reason: answer.reason, action: answer.action });
     if (answer.kind === "failed") return set({ status: "failed" });
     let settled: Answered = neededSubtitles(answer.value, hints, languages, target.audioOf, false);
-    if (signsShow && !subtitlesChosen && playable(answer, origin)) {
+    if (signsShow && missedAhead === undefined && !subtitlesChosen && playable(answer, origin)) {
       applyingPlays.add(answer.value.id);
       settled = await showSigns(asked, device, audioTrackId, settled, ahead);
       applyingPlays.delete(answer.value.id);
@@ -487,7 +496,7 @@ export function createSession(
       void endPlayback(playback.id);
       return set(read);
     }
-    noteSigns(settled.refused ?? refusedSigns, settled.missed);
+    noteSigns(settled.refused ?? refusedSigns, settled.missed ?? missedAhead);
     profileSound = audioTrackId === pickedAudio ? undefined : audioTrackId;
     refusedKeptSubtitle ||= withoutKeptSubtitle;
     // Only now that the film plays without it: a sound refused beside it may have been the cause.
@@ -601,10 +610,13 @@ export function createSession(
     const signsShow = signsMayShow(takesPick, subtitleTrackId) && apart?.leftover === undefined;
     const ahead= signsShow && hints.subtitles === undefined ? forcedAhead(target, playback.versionId, askedAudio, hints.audio) : undefined;
     let named = askedSubtitles ?? ahead;
-    // Signs the server won't send never hold back the sound they were named beside.
+    // Signs the server won't send, or can't now, never hold back the sound they were named beside.
+    let missedAhead: string | undefined;
     const askPick = async () => {
       const answer = await ask(device, reports.position(), askedAudio, named, hints);
-      if (ahead === undefined || named === undefined || overtaken() || !trackRefused(answer)) return answer;
+      if (ahead === undefined || named === undefined || overtaken()) return answer;
+      if (!trackRefused(answer) && !leavesFilmPlaying(answer)) return answer;
+      if (!trackRefused(answer)) missedAhead = ahead;
       named = undefined;
       return ask(device, reports.position(), askedAudio, named, hints);
     };
@@ -664,9 +676,11 @@ export function createSession(
       keepPicks(audioTrackId, subtitleStillWanted());
       return endFor(playback, answer.kind === "refused" ? answer : { status: "failed" });
     }
-    const refusedAhead = named === undefined ? ahead : undefined;
+    // Signs named ahead and then left out: refused, unless they only didn't come.
+    const leftOut = named === undefined ? ahead : undefined;
+    const refusedAhead = missedAhead === undefined ? leftOut : undefined;
     let settled: Answered = { playback: answer.value, hints };
-    if (signsShow && refusedAhead === undefined && !turnedOff() && playable(answer, origin)) {
+    if (signsShow && leftOut === undefined && !turnedOff() && playable(answer, origin)) {
       applyingPlays.add(answer.value.id);
       settled = await showSigns(asked, device, askedAudio, neededSubtitles(answer.value, hints, languages, target.audioOf, false), ahead);
       applyingPlays.delete(answer.value.id);
@@ -702,7 +716,7 @@ export function createSession(
     // A pick refused alongside this one keeps saying so.
     if (wanted.audio !== undefined) refusedPick = undefined;
     if (wanted.subtitles !== undefined) refusedSubtitlePick = undefined;
-    noteSigns(settled.refused ?? refusedAhead, settled.missed);
+    noteSigns(settled.refused ?? refusedAhead, settled.missed ?? missedAhead);
     reports.stop();
     void endPlayback(playback.id);
     play(landed.playback, { ...source, start }, device, landed.hints);

@@ -292,22 +292,24 @@ test("with versions to choose between, one film plays with its signs after a sec
   await expectChecked(page, signs);
 });
 
-test("signs a busy server didn't send leave the film playing, saying so, and can still be chosen", async ({ page }) => {
-  await cookie(page, "fake-pick", "machines-busy");
-  await watch(page, "film-signs-versions");
+for (const [asked, film] of [["in a second Play", "film-signs-versions"], ["in the one Play", "film-signs"]] as const) {
+  test(`signs a busy server didn't send ${asked} leave the film playing, saying so, and can still be chosen`, async ({ page }) => {
+    await cookie(page, "fake-pick", "machines-busy");
+    await watch(page, film);
 
-  await expect(page.getByText(words["player.lostSubtitles.title"]({ track: signs }))).toBeVisible();
-  await expect(page.getByText(words["player.lostSubtitles.body"]())).toBeVisible();
-  await openTracks(page);
-  await expect(row(page, signs)).not.toHaveAttribute("aria-disabled", "true");
-  await expect(row(page, signs)).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"]());
-  await expect(offRow(page)).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByText(words["player.lostSubtitles.title"]({ track: signs }))).toBeVisible();
+    await expect(page.getByText(words["player.lostSubtitles.body"]())).toBeVisible();
+    await openTracks(page);
+    await expect(row(page, signs)).not.toHaveAttribute("aria-disabled", "true");
+    await expect(row(page, signs)).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"]());
+    await expect(offRow(page)).toHaveAttribute("aria-checked", "true");
 
-  await page.context().clearCookies({ name: "fake-pick" });
-  await row(page, signs).click();
-  await expect(row(page, signs)).toHaveAttribute("aria-checked", "true");
-  await expect(row(page, signs)).toHaveAccessibleDescription("");
-});
+    await page.context().clearCookies({ name: "fake-pick" });
+    await row(page, signs).click();
+    await expect(row(page, signs)).toHaveAttribute("aria-checked", "true");
+    await expect(row(page, signs)).toHaveAccessibleDescription("");
+  });
+}
 
 test("signs that didn't come at the start show once the stream is started again", async ({ page }) => {
   await cookie(page, "fake-film", "converted");
