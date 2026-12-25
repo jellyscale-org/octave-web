@@ -40,7 +40,7 @@
   padding-inline-end: calc(44px + var(--sys-space-xs));
 }
 
-.player-notice__panel--refused-sound {
+.player-notice__panel--note {
   max-inline-size: 784px;
 }
 

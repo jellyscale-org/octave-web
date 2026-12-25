@@ -339,3 +339,14 @@ test("at 390 wide the sheet lists every subtitle, each reachable from the keyboa
   }
   expect(await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 });
+
+test("a subtitle turned on with the key whose WebVTT doesn't load is said over the film, as no menu is there to say it", async ({ page }) => {
+  await seedSignIn(page, page.request);
+  await page.goto(watchRooms);
+  await startPlaying(page);
+  await cookie(page, "fake-vtt", "failed");
+
+  await page.keyboard.press("c");
+  const said = `${words["player.lostSubtitles.title"]({ track: "English" })}${words["player.lostSubtitles.body"]()}`;
+  await expect(page.locator(".player-notice").getByRole("status")).toHaveText(said);
+});

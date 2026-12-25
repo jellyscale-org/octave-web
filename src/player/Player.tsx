@@ -11,7 +11,7 @@ import { useFootCues } from "./cuesAbove.ts";
 import { useTopCues } from "./topCues.ts";
 import { CantPlay } from "./CantPlay.tsx";
 import { Countdown } from "./Countdown.tsx";
-import type { PlayerSource, Tracks } from "./engine.ts";
+import { pictureRowId, type PlayerSource, type Tracks } from "./engine.ts";
 import { filmTime } from "./filmClock.ts";
 import { forgetPlayerStart, onPageLeft } from "./playerStart.ts";
 import { actionFor, type PlayerAction } from "./keys.ts";
@@ -33,7 +33,8 @@ import { Loader } from "./Loader.tsx";
 import { Notice } from "./Notice.tsx";
 import { placeLoader } from "./placeLoader.ts";
 import { useOpening, type OpeningPhase } from "./useOpening.ts";
-import { withTitleSubtitles, type SubtitleChoice } from "./subtitleChoices.ts";
+import type { SubtitleChoice } from "./subtitleChoices.ts";
+import { useLostSubtitles } from "./useLostSubtitles.ts";
 import { subtitleFoot } from "./subtitleFoot.ts";
 import type { UnmetNotes } from "./languageHints.ts";
 import type { Opening } from "./opening.ts";
@@ -91,7 +92,8 @@ export interface PlayerProps {
 // C turns subtitles off, a subtitle on its way included, or turns on the one that last played.
 function toggleSubtitles(tracks: Tracks, choose: (id: string | undefined) => void, lastPlayed: string | undefined) {
   if (tracks.subtitleId !== undefined || tracks.pendingSubtitleId !== undefined) return choose(undefined);
-  choose(lastPlayed ?? tracks.subtitles.find((track) => !track.disabled)?.id);
+  const playable = tracks.subtitles.filter((track) => !track.disabled);
+  choose((playable.find((track) => track.id === lastPlayed) ?? playable[0])?.id);
 }
 
 function perform(action: PlayerAction, controls: Controls) {
@@ -210,7 +212,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   const state = { ...shown, duration: filmLength(shown.duration, source) };
   const controls = useControls(video, container, skipStep, state.duration);
   const engine = useEngine(video, source, takeError);
-  const tracks = withTitleSubtitles(engine.tracks, subtitles);
+  const { tracks, lost } = useLostSubtitles(engine.tracks, subtitles);
   // Off, from the title page or the menu, holds for every source this visit plays until the viewer chooses a subtitle:
   // each new source may carry a subtitle its stream marks as the default.
   const holdOff = useRef(subtitlesOff === true);
@@ -259,7 +261,8 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   // The bar stays hidden as the film starts: paused only while it waits to open doesn't hold it, unless the start
   // itself waits paused.
   const band = useBand((state.paused && (!starting || pausedStart)) || menu !== undefined || bandHeld || counting || asking);
-  const notice = useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, opened: !starting, menuOpen: menu !== undefined, bandShown: band.shown });
+  const smallWindow = controls.pictureInPicture && engine.tracks.subtitleId === pictureRowId;
+  const notice = useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, lost, smallWindow, opened: !starting, menuOpen: menu !== undefined, bandShown: band.shown });
   usePanelSize(panelBox, container, video);
   useTopCues(container, video);
   useFootCues(container, video);

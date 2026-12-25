@@ -127,7 +127,7 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, keptLine, on
   const playingSound = audio ? audio.playingId : tracks.audioId;
   const refused = audio?.rows.find((row) => row.id === audio.refusedId);
   // A picked subtitle that didn't load says so under its row, as a refused sound does.
-  const failedSubtitle = tracks.subtitles.find((row) => row.note !== undefined && !row.disabled);
+  const failedSubtitle = tracks.subtitles.find((row) => row.failed);
   // The full-height sheet opens on the subtitle in use (the first track marked, as Subtitles comes first); the menu
   // and the narrow sheet open on the first row. Read once: a resize or a track arriving while open leaves focus
   // where it is.

@@ -62,6 +62,8 @@ export interface PlayerTrack {
   readonly outside?: boolean;
   // Said under its name, as an audio row's note is.
   readonly note?: string;
+  // The note says this track failed, so the open menu announces it.
+  readonly failed?: boolean;
   // Said only to a screen reader.
   readonly description?: string;
   // A subtitle this device can't show: listed, never chosen.
@@ -81,7 +83,8 @@ export interface Tracks {
   // A subtitle chosen while a pick of sound is on its way: shown checked before either lands.
   readonly joinedSubtitleId?: string;
   // The last choice that didn't load, so the menu can say so where it was made.
-  readonly notLoaded?: { readonly kind: TrackKind; readonly choice: string };
+  // Unavailable where the server said it can't deliver the track, so trying again is no use in this play.
+  readonly notLoaded?: { readonly kind: TrackKind; readonly choice: string; readonly unavailable?: boolean };
 }
 
 export interface EngineListener {
@@ -99,6 +102,9 @@ export interface Engine {
   notReady?(): boolean;
   destroy(): void;
 }
+
+// The row of the subtitle of pictures, which the player draws itself.
+export const pictureRowId = "pictures";
 
 export const noTracks: Tracks = { audio: [], subtitles: [] };
 
