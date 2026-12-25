@@ -170,8 +170,8 @@
   margin-block-end: var(--sys-space-xs);
   color: var(--sys-color-text-secondary);
   font-family: var(--sys-type-meta-font-family);
-  font-size: 0.8125rem;
-  font-weight: var(--sys-type-label-font-weight);
+  font-size: var(--sys-type-meta-font-size);
+  font-weight: var(--sys-type-body-font-weight);
 }
 
 .title-details dd {
@@ -276,8 +276,6 @@
   .title-details dt {
     flex: none;
     margin-block-end: 0;
-    font-size: var(--sys-type-meta-font-size);
-    font-weight: var(--sys-type-body-font-weight);
   }
 
   .title-details dd {
