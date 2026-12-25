@@ -34,7 +34,7 @@ interface TitleTracks {
 }
 
 // The signs of the sound a Play's answer plays, in the version it plays.
-export function forcedFor(playback: Playback, { audioOf, subtitlesOf }: TitleTracks): string | undefined {
+function forcedFor(playback: Playback, { audioOf, subtitlesOf }: TitleTracks): string | undefined {
   return forcedSubtitle(heardSound(playback, audioOf), tracksOf(subtitlesOf, playback.versionId));
 }
 
@@ -76,7 +76,7 @@ export function subtitleForC(rows: readonly SubtitleRow[], lastPlayed: string | 
 }
 
 // The answer, or nothing once the wait is over.
-export function answeredWithin<Answer>(answer: Promise<Answer>, ms: number): Promise<Answer | undefined> {
+function answeredWithin<Answer>(answer: Promise<Answer>, ms: number): Promise<Answer | undefined> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => resolve(undefined), ms);
     void answer.then(resolve, reject).finally(() => clearTimeout(timer));

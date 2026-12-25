@@ -334,7 +334,7 @@ export function createSession(
     return withSigns(first, target, ahead, {
       ask: (answered, signs) => ask(device, answered.startMs, answered.selectedAudioTrackId ?? audioTrackId, signs, audioHint, answered.versionId),
       playable: (answer) => playable(answer, origin),
-      current: () => asked === generation,
+      current: () => asked === generation && !subtitlesChosen,
       end: (id) => void endPlayback(id),
     });
   }
@@ -348,6 +348,8 @@ export function createSession(
   // Signs the server refused aren't asked for again until Try again, and their row says so. Ones that only didn't come
   // are said to be missing, and the next Play asks for them again.
   function noteSigns(refused: string | undefined, missed: string | undefined) {
+    // Off, chosen while they were asked for, leaves nothing to say of them.
+    if (subtitlesChosen) return;
     missedSigns = missed === undefined ? undefined : toldOf(missed);
     if (refused === undefined) return;
     forcedRefused = true;
@@ -420,8 +422,10 @@ export function createSession(
     const subtitleTrackId = pickedSubtitle ?? keptSubtitle;
     const hints = hintsAt(languages, takesPicks, audioTrackId, subtitleTrackId, withoutKeptSubtitle);
     const signsShow = signsMayShow(takesPicks, subtitleTrackId) && !withoutKeptSubtitle && refusedSigns === undefined;
+    // Once the profile's sound was refused, its language no longer says which sound will play.
+    const spoken = refusedProfileSound === undefined ? hints.audio : undefined;
     // A hinted language and a named track are never sent together: the server takes the track.
-    const ahead = signsShow && hints.subtitles === undefined ? forcedAhead(target, versionId, audioTrackId, hints.audio) : undefined;
+    const ahead = signsShow && hints.subtitles === undefined ? forcedAhead(target, versionId, audioTrackId, spoken) : undefined;
     const named = subtitleTrackId ?? ahead;
     // The applying pick's playback is superseded by this Play: end it now, but ask at once without waiting for
     // ends or leaves to land. With no account limit the film starts; at the limit the refusal below waits for
@@ -618,7 +622,7 @@ export function createSession(
     const hints = hintsAt(languages, takesPick, askedAudio, askedSubtitles);
     // A sound asked by itself may have a picked subtitle still to be played after it.
     const signsShow = signsMayShow(takesPick, subtitleTrackId) && apart?.leftover === undefined;
-    const ahead= signsShow && hints.subtitles === undefined ? forcedAhead(target, playback.versionId, askedAudio, hints.audio) : undefined;
+    const ahead = signsShow && hints.subtitles === undefined ? forcedAhead(target, playback.versionId, askedAudio, hints.audio) : undefined;
     let named = askedSubtitles ?? ahead;
     // Signs the server won't send, or can't now, never hold back the sound they were named beside.
     let missedAhead: string | undefined;
