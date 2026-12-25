@@ -45,7 +45,8 @@ function row(page: Page, part: string) {
   return panel(page).getByRole("row", { name: new RegExp(`^${part}`) });
 }
 
-// Each press scrolls the menu a step; the row comes whole into view, clipped by nothing.
+// Each press scrolls the menu a step; the row comes whole into view, clipped by nothing. The presses keep a steady pace:
+// a poll's own waits grow to a second, which spends most of its time limit between presses.
 async function arrowDownTo(page: Page, target: Locator) {
   await expect.poll(async () => {
     await page.keyboard.press("ArrowDown");
@@ -56,7 +57,7 @@ async function arrowDownTo(page: Page, target: Locator) {
       });
       watch.observe(element);
     }));
-  }).toBe(1);
+  }, { intervals: [100] }).toBe(1);
 }
 
 // The menu marks each edge that facts are hidden past.
