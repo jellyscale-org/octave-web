@@ -80,8 +80,8 @@ function proofOf(sent: readonly Sent[]): string {
 }
 
 // A browser signed in here, at the question for a waiting device, after one trip to prove who the person is.
-async function atQuestion(page: Page, request: APIRequestContext, name?: string | null) {
-  const seed = await seedSignIn(page, request);
+async function atQuestion(page: Page, request: APIRequestContext, name?: string | null, signIn: { signedInDaysAgo?: number } = {}) {
+  const seed = await seedSignIn(page, request, signIn);
   const code = await waitingTv(request, name === undefined ? {} : { name });
   await page.goto(`${fakeServerAddress}tv#code=${code}`);
   await expect(approveQuestion(page)).toBeVisible();
@@ -89,6 +89,59 @@ async function atQuestion(page: Page, request: APIRequestContext, name?: string 
   expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("BODY");
   await expect(page.getByRole("status")).toHaveText("Approve this device?");
   return { seed, code };
+}
+
+// The last of the question's facts is the account the device will be signed in to.
+const accountFact = (page: Page) => page.getByRole("definition").last();
+const nameTheAccount = (context: BrowserContext, name: string) => steer(context, "fake-account-name", encodeURIComponent(name));
+const dayOf = (page: Page, daysAgo: number) =>
+  page.evaluate((days) => new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric" }).format(Date.now() - days * 24 * 60 * 60_000), daysAgo);
+
+test("an account with a name is shown by it, over the day this browser signed in", async ({ page, request, context }) => {
+  await nameTheAccount(context, "Maya André");
+  await atQuestion(page, request, undefined, { signedInDaysAgo: 22 });
+  await expect(accountFact(page).getByText("Maya André", { exact: true })).toBeVisible();
+  await expect(accountFact(page).getByText(`Signed in on ${await dayOf(page, 22)}`, { exact: true })).toBeVisible();
+  await expect(page.getByText("The one signed in on this browser")).toHaveCount(0);
+});
+
+test("a browser that wasn't signed in shows the name of the account it has just signed in to", async ({ page, request, context }) => {
+  await nameTheAccount(context, "Maya André");
+  const code = await waitingTv(request);
+  await page.goto(`${fakeServerAddress}tv#code=${code}`);
+  await expect(approveQuestion(page)).toBeVisible();
+  await expect(accountFact(page).getByText("Maya André", { exact: true })).toBeVisible();
+  await expect(accountFact(page).getByText(`Signed in on ${await dayOf(page, 0)}`, { exact: true })).toBeVisible();
+});
+
+test("with the day of signing in unknown, the account's name stands alone", async ({ page, request, context }) => {
+  await nameTheAccount(context, "Maya André");
+  // The browser forgets its sign-in while the device is being looked up.
+  await page.route("**/api/v1/tv-approvals/*", async (route) => {
+    await page.evaluate(() => localStorage.removeItem("octave.web.sign-in"));
+    await route.continue();
+  });
+  await atQuestion(page, request);
+  await expect(accountFact(page)).toHaveText("Maya André");
+});
+
+for (const { kind, name } of [
+  { kind: "128-character", name: "W".repeat(128) },
+  { kind: "right-to-left", name: "מאיה אנדרה" },
+]) {
+  test(`a ${kind} account name keeps its own direction and leaves Decline and Approve on a 320 px screen`, async ({ page, request, context }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await nameTheAccount(context, name);
+    await atQuestion(page, request);
+    await expect(accountFact(page).locator("bdi")).toHaveText(name);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await page.keyboard.press("Tab");
+    await expect(declineButton(page)).toBeFocused();
+    await expect(declineButton(page)).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Tab");
+    await expect(approveButton(page)).toBeFocused();
+    await expect(approveButton(page)).toBeInViewport({ ratio: 1 });
+  });
 }
 
 test("signed out, a device's link goes straight to the sign-in page, once, and Approve approves at once", async ({ page, request, context }) => {
