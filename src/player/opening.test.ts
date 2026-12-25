@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { openingFor, openingSteps } from "./opening.ts";
 
-test("from the start the O turns rose and opens onto the film in 1.8 s, holding the first frame throughout", () => {
+test("as a film starts the O turns rose and opens onto the film in 1.8 s, holding the first frame throughout", () => {
   assert.deepEqual(openingFor(false, true), { name: "rose", holdMs: 1800, totalMs: 1800 });
 });
 
@@ -10,9 +10,9 @@ test("with reduced motion the start is a 200 ms crossfade, and the film plays at
   assert.deepEqual(openingFor(true, true), { name: "crossfade", holdMs: 0, totalMs: 200 });
 });
 
-test("mid-film the lights only fade out, with no fill, whatever the motion", () => {
+test("a film that is not starting only has its lights fade out, with no fill, whatever the motion", () => {
   for (const reduced of [false, true]) {
-    assert.deepEqual(openingFor(reduced, false), { name: "resume", holdMs: 0, totalMs: 150 });
+    assert.deepEqual(openingFor(reduced, false), { name: "fade", holdMs: 0, totalMs: 150 });
   }
 });
 

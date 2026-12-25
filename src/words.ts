@@ -332,6 +332,7 @@ export const words = {
   "player.timeline": () => `Timeline`,
   "player.timeOf": ({ elapsed, total }: { elapsed: string | number; total: string | number }) => `${elapsed} of ${total}`,
   "player.endsAt": ({ time }: { time: string | number }) => `Ends at ${time}`,
+  "player.resumedAt": ({ time }: { time: string | number }) => `Resumed at ${time}`,
   "shortcut.volume": () => `Volume up or down`,
   "shortcut.mute": () => `Mute or unmute`,
   "shortcut.fullScreen": () => `Full screen on or off`,

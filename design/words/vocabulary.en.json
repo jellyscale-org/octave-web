@@ -356,6 +356,7 @@
     "player.timeline": "Timeline",
     "player.timeOf": "{elapsed} of {total}",
     "player.endsAt": "Ends at {time}",
+    "player.resumedAt": "Resumed at {time}",
     "shortcut.volume": "Volume up or down",
     "shortcut.mute": "Mute or unmute",
     "shortcut.fullScreen": "Full screen on or off",

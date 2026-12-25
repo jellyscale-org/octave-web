@@ -67,7 +67,7 @@
   line-height: 1.2;
 }
 
-.player-top--short .player-panel__episode {
+.player-top--short :is(.player-panel__episode, .player-panel__resumed) {
   font-size: var(--sys-type-meta-font-size);
   font-weight: var(--ref-font-weight-regular);
   line-height: 1.2;
@@ -141,7 +141,7 @@
   inset-block: calc(50% - 2px) auto;
 }
 
-.player-panel--short .timeline__track::after {
+.player-panel--short .timeline__knob {
   inline-size: 18px;
   block-size: 18px;
 }
