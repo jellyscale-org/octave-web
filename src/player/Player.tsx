@@ -245,6 +245,11 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   useEffect(() => {
     if (notBrought) holdOff.current = true;
   }, [notBrought]);
+  // Signs a later Play does bring show again: after the viewer's own Off, no Play asks for them.
+  const brought = subtitles?.pickedId;
+  useEffect(() => {
+    if (brought !== undefined) holdOff.current = false;
+  }, [brought]);
   const offAppliedTo = useRef<string>(undefined);
   const subtitleTracks = engine.tracks.subtitles.length;
   useEffect(() => {
