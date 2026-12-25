@@ -175,13 +175,50 @@ test("a start in the saved sound's language shows the signs of that language", a
   await expectChecked(page, frenchSigns);
 });
 
-test("subtitles the saved language always calls for come before the signs", async ({ page }) => {
-  const bodies = playBodies(page);
-  await watchWithSaved(page, { subtitleMode: "always", preferredSubtitleLanguage: "eng" }, "film-signs");
+const signsFilms = [
+  { kind: "text", id: "film-signs", name: "Signposts", full: "signs-full" },
+  { kind: "pictures", id: "film-signs-pictures", name: "Billboards", full: "billboards-full" },
+];
 
-  expect(bodies.map((body) => body.subtitleTrackId)).toEqual([undefined]);
-  await expectChecked(page, "English");
-});
+for (const film of ["file", "converted"]) {
+  const on = film === "file" ? "a file" : "a converted stream";
+  for (const { kind, id, name, full } of signsFilms) {
+    test(`the viewer's own pick comes before signs in ${kind} on ${on}`, async ({ page }) => {
+      await cookie(page, "fake-pictures", "hd");
+      if (film === "converted") await cookie(page, "fake-film", film);
+      const bodies = playBodies(page);
+      await seedSignIn(page, page.request);
+      await page.goto(`${fakeServerAddress}#/title/${id}`);
+      await page.getByRole("button", { name: new RegExp(`^${words["heading.subtitles"]()}`) }).click();
+      await page.getByRole("menuitemradio", { name: "English", exact: true }).click();
+      await page.getByRole("button", { name: `${name}, ${words["action.play"]()}` }).click();
+      await startPlaying(page);
+
+      expect(bodies.map((body) => body.subtitleTrackId)).toEqual([full]);
+      await expectChecked(page, "English");
+    });
+
+    test(`subtitles the saved language always calls for come before signs in ${kind} on ${on}`, async ({ page }) => {
+      await cookie(page, "fake-pictures", "hd");
+      if (film === "converted") await cookie(page, "fake-film", film);
+      const bodies = playBodies(page);
+      await watchWithSaved(page, { subtitleMode: "always", preferredSubtitleLanguage: "eng" }, id);
+
+      expect(bodies.map((body) => body.subtitleTrackId)).toEqual([undefined]);
+      await expectChecked(page, "English");
+    });
+  }
+
+  test(`signs this browser can't show, text or pictures, are not picked on ${on}, and nothing is said of them`, async ({ page }) => {
+    if (film === "converted") await cookie(page, "fake-film", film);
+    const bodies = playBodies(page);
+    await watch(page, "film-signs-beside");
+
+    expect(bodies.map((body) => body.subtitleTrackId)).toEqual([undefined]);
+    await expectOff(page);
+    await expect(page.getByText(words["player.lostSubtitles.body"]())).toHaveCount(0);
+  });
+}
 
 test("where the saved subtitles aren't needed for this sound, the signs show instead", async ({ page }) => {
   const bodies = playBodies(page);
@@ -189,15 +226,6 @@ test("where the saved subtitles aren't needed for this sound, the signs show ins
 
   expect(bodies.map((body) => body.subtitleTrackId)).toEqual(["signs-english"]);
   await expectChecked(page, signs);
-});
-
-test("signs this browser can't show are not picked, and nothing is said of them", async ({ page }) => {
-  const bodies = playBodies(page);
-  await watch(page, "film-signs-beside");
-
-  expect(bodies.map((body) => body.subtitleTrackId)).toEqual([undefined]);
-  await expectOff(page);
-  await expect(page.getByText(words["player.lostSubtitles.body"]())).toHaveCount(0);
 });
 
 test("another sound brings the signs of its language, and none after the viewer's Off", async ({ page }) => {
@@ -256,8 +284,10 @@ test("signs the server can't send leave the film playing, saying the subtitles a
   await startPlaying(page);
 
   await expect(page.getByText(words["player.lostSubtitles.title"]({ track: signs }))).toBeVisible();
+  await expect(page.getByText(words["player.lostSubtitles.body"]())).toBeVisible();
   await openTracks(page);
   await expect(row(page, signs)).toHaveAttribute("aria-disabled", "true");
+  await expect(row(page, signs)).toHaveAccessibleDescription(words["tracks.unavailable"]());
   await expect(offRow(page)).toHaveAttribute("aria-checked", "true");
 });
 

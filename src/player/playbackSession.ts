@@ -591,8 +591,9 @@ export function createSession(
     const languages = await languagesFor(takesPick, askedAudio, askedSubtitles);
     if (asked !== generation) return "overtaken";
     const hints = hintsAt(languages, takesPick, askedAudio, askedSubtitles);
-    const signsShow = signsMayShow(takesPick, subtitleTrackId);
-    const ahead = signsShow && hints.subtitles === undefined ? forcedAhead(target, playback.versionId, askedAudio, hints.audio) : undefined;
+    // A sound asked by itself may have a picked subtitle still to be played after it.
+    const signsShow = signsMayShow(takesPick, subtitleTrackId) && apart?.leftover === undefined;
+    const ahead= signsShow && hints.subtitles === undefined ? forcedAhead(target, playback.versionId, askedAudio, hints.audio) : undefined;
     let named = askedSubtitles ?? ahead;
     // Signs the server won't send never hold back the sound they were named beside.
     const askPick = async () => {

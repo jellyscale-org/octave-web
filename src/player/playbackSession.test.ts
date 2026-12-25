@@ -4207,6 +4207,23 @@ test("leaving while the second Play is unanswered ends both", withTimers(async (
   assert.deepEqual(endedIn(ended).sort(), ["p1", "p2"]);
 }));
 
+test("a new Play while the second Play is unanswered ends both, and only the new one plays", withTimers(async () => {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  const { started, ended, session, states, link } = await opened(versionsToChoose, {}, holdingNamed(held));
+  assert.equal(started.length, 2);
+  session.retry(false);
+  await settle();
+  answer();
+  await settle();
+
+  assert.equal(started.length, 4);
+  assert.deepEqual(endedIn(ended).sort(), ["p1", "p2", "p3"]);
+  assert.match(link() ?? "", /playbacks\/p4x/);
+  assert.deepEqual(states.map((state) => state.status).filter((status) => status === "playing"), ["playing"]);
+  session.close();
+}));
+
 test("signs refused as unavailable leave the film playing with none, their row saying so until Try again", withTimers(async () => {
   for (const target of [oneVersion, versionsToChoose]) {
     const { started, session, subtitles } = await opened(target, { refuseRequest: refusingNamed("signs", "track-unavailable") });
@@ -4310,6 +4327,31 @@ test("signs refused beside a sound pick don't keep the sound from playing", with
   assert.equal(playingAudio(states)?.refusedId, undefined);
   assert.deepEqual(subtitles()?.undeliverable, { id: "signes" });
   session.close();
+}));
+
+test("signs are never asked for while a subtitle the viewer picked is still to be played", withTimers(async () => {
+  const target = { audioOf: [sounds([["en", "eng"], ["french", "fra"]])], subtitlesOf: [subtitleList([["sdh", "eng"], ["signes", "fra", { forced: true }]])] };
+  for (const [order, pickBoth] of [["audio first", pickAudioThenSubtitles], ["subtitle first", pickSubtitlesThenAudio]] as const) {
+    const refuseRequest = refusingNamed("sdh", "track-unavailable");
+    const fake = fakeServer({ picks: bare, refuseRequest, answer: namingSound });
+    const { gated, asked, release } = holdingPlay(fake.server, 2);
+    const states: SessionState[] = [];
+    const session = createSession({ titleId: "film", ...target }, gated, (state) => states.push(state), [], origin);
+    session.attach(new FakeVideo());
+    session.open();
+    await settle();
+    const { subtitles } = await pickBoth(session, asked);
+    release();
+    await subtitles;
+    await settle();
+
+    // The held Play went before the second pick was made; nothing after it names the signs.
+    assert.ok(!named(fake.started.slice(2)).includes("signes"), order);
+    assert.equal(playingSubtitles(states)?.pickedId, undefined, order);
+    assert.equal(playingSubtitles(states)?.refusedId, "sdh", order);
+    assert.equal(playingAudio(states)?.refusedId, undefined, order);
+    session.close();
+  }
 }));
 
 test("a subtitle the viewer picked that wouldn't play is still their pick: another sound brings no signs", withTimers(async () => {

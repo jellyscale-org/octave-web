@@ -845,6 +845,7 @@ titleDetails.set("film-signs-beside", film("film-signs-beside", "Annexes", 2014,
   ready("annexes-version", 90, 1920, "sdr", [
     ...signsSounds,
     track("annexes-signs", "subtitle", "eng", { forced: true, beside: true }),
+    track("annexes-signs-pictures", "subtitle", "eng", { codec: "hdmv_pgs_subtitle", text: false, image: true, forced: true, beside: true }),
     track("annexes-full", "subtitle", "eng"),
   ]),
 ]));
