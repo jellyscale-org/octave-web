@@ -230,6 +230,10 @@ test("where the saved subtitles aren't needed for this sound, the signs show ins
 
 test("another sound brings the signs of its language, and none after the viewer's Off", async ({ page }) => {
   const bodies = playBodies(page);
+  const kept: unknown[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "PUT" && request.url().endsWith("/track-picks")) kept.push(request.postDataJSON());
+  });
   await watch(page, "film-signs");
   const pickSound = async (name: string) => {
     await openTracks(page);
@@ -242,6 +246,8 @@ test("another sound brings the signs of its language, and none after the viewer'
   await pickSound(french);
   await expectChecked(page, frenchSigns);
   expect(bodies.at(-1)?.subtitleTrackId).toBe("signs-french");
+  // The sound is the viewer's pick and is kept; the signs that came with it are not.
+  await expect.poll(() => kept).toEqual([expect.objectContaining({ subtitleTrackId: null })]);
 
   await pressC(page);
   await expectOff(page);
