@@ -292,6 +292,33 @@ test("with versions to choose between, one film plays with its signs after a sec
   await expectChecked(page, signs);
 });
 
+test("signs a busy server didn't send leave the film playing, saying so, and can still be chosen", async ({ page }) => {
+  await cookie(page, "fake-pick", "machines-busy");
+  await watch(page, "film-signs-versions");
+
+  await expect(page.getByText(words["player.lostSubtitles.title"]({ track: signs }))).toBeVisible();
+  await expect(page.getByText(words["player.lostSubtitles.body"]())).toBeVisible();
+  await openTracks(page);
+  await expect(row(page, signs)).not.toHaveAttribute("aria-disabled", "true");
+  await expect(row(page, signs)).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"]());
+  await expect(offRow(page)).toHaveAttribute("aria-checked", "true");
+
+  await page.context().clearCookies({ name: "fake-pick" });
+  await row(page, signs).click();
+  await expect(row(page, signs)).toHaveAttribute("aria-checked", "true");
+  await expect(row(page, signs)).toHaveAccessibleDescription("");
+});
+
+test("with no full track, C brings back the signs it turned off", async ({ page }) => {
+  await watch(page, "film-signs-only");
+  await expectChecked(page, signs);
+
+  await pressC(page);
+  await expectOff(page);
+  await pressC(page);
+  await expectChecked(page, signs);
+});
+
 test("signs the server can't send leave the film playing, saying the subtitles are off", async ({ page }) => {
   await cookie(page, "fake-pick", "refused");
   await seedSignIn(page, page.request);

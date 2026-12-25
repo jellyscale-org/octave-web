@@ -4169,14 +4169,21 @@ test("with versions to choose between, the signs are asked for in a second Play 
   session.close();
 }));
 
-test("a second Play the server refuses leaves the film playing from the first, without the signs and saying nothing", withTimers(async () => {
-  for (const reason of ["account-stream-limit", "machines-busy"]) {
-    const { started, ended, session, subtitles, link } = await opened(versionsToChoose, { refuseRequest: refusingNamed("signs", reason) });
-    assert.equal(started.length, 2, reason);
-    assert.deepEqual(ended, [], reason);
-    assert.match(link() ?? "", /playbacks\/p1x/, reason);
-    assert.equal(subtitles()?.pickedId, undefined, reason);
-    assert.equal(subtitles()?.undeliverable, undefined, reason);
+test("a second Play the server refuses or fails leaves the film playing from the first, the signs said to be missing", withTimers(async () => {
+  const failing = (request: PlayRequest): CatalogResult<Playback> | undefined => (request.subtitleTrackId === "signs" ? { kind: "failed" } : undefined);
+  for (const refuseRequest of [refusingNamed("signs", "account-stream-limit"), refusingNamed("signs", "machines-busy"), failing]) {
+    const { started, ended, session, subtitles, link } = await opened(versionsToChoose, { refuseRequest });
+    assert.equal(started.length, 2);
+    assert.deepEqual(ended, []);
+    assert.match(link() ?? "", /playbacks\/p1x/);
+    assert.equal(subtitles()?.pickedId, undefined);
+    assert.deepEqual(subtitles()?.missed, { id: "signs" });
+    // Nothing is wrong with the track, so it can still be chosen.
+    assert.equal(subtitles()?.undeliverable, undefined);
+    session.clearSubtitlePick();
+    session.retry(false);
+    await settle();
+    assert.equal(subtitles()?.missed, undefined);
     session.close();
   }
 }));
@@ -4190,6 +4197,7 @@ test("a second Play that is slow to answer holds the film a moment and no longer
   mock.timers.tick(1_500);
   await settle();
   assert.match(link() ?? "", /playbacks\/p1x/);
+  assert.deepEqual(playingSubtitles(states)?.missed, { id: "signs" });
   answer();
   await settle();
   assert.deepEqual(endedIn(ended), ["p2"]);

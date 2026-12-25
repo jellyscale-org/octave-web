@@ -63,7 +63,8 @@ test("after signs that showed by themselves, C turns on the full track of the so
   assert.equal(subtitleForC(menu, "signs", new Set(), undefined), "french");
 });
 
-test("C never turns on a text copy by itself, nor signs where there is no full track", () => {
+test("with no full track C brings back the signs it turned off, never a text copy, and nothing where none showed", () => {
   const signsAndCopy = [row("signs", "eng", { forced: true }), row("copy", "eng", { textCopy: true })];
-  assert.equal(subtitleForC(signsAndCopy, "signs", new Set(), "eng"), undefined);
+  assert.equal(subtitleForC(signsAndCopy, "signs", new Set(), "eng"), "signs");
+  assert.equal(subtitleForC(signsAndCopy, undefined, new Set(), "eng"), undefined);
 });
