@@ -1,5 +1,5 @@
 import type { Episode, Picture, Season, Track, Version } from "../contract/models.ts";
-import { interfaceLanguage, languageName, languageNames, numberLabels, withPurposes } from "../player/labels.ts";
+import { interfaceLanguage, languageName, languageNames, numberLabels, primaryLanguage, withPurposes } from "../player/labels.ts";
 import { words } from "../words.ts";
 import { episodeNumbers, spansNumbers } from "./episodeWords.ts";
 import { inSubtitleOrder, subtitleRows } from "./subtitleNames.ts";
@@ -121,6 +121,26 @@ function baseTrackNames(tracks: readonly Track[]): string[] {
 
 export function trackNames(tracks: readonly Track[]): string[] {
   return numberLabels(baseTrackNames(tracks));
+}
+
+// A sound of the film itself: not commentary, audio description or for the hard of hearing.
+function ordinarySound(track: Track): boolean {
+  return track.kind === "audio" && !track.commentary && !track.audioDescription && !track.hearingImpaired;
+}
+
+// Whether one of the two is a dub of the other's language. A language that isn't known may be the same one.
+function otherLanguage(first: Track, second: Track): boolean {
+  const languages = [primaryLanguage(first.language), primaryLanguage(second.language)];
+  return !languages.includes(undefined) && languages[0] !== languages[1];
+}
+
+// A sound's name, saying ", original" only to tell it from a dub in the list it is picked from, and only where the
+// server says it is the original: the file's default can be the dub. It goes on last, after names are compared and
+// numbered, so one sound is named alike in every version's list.
+export function sayingOriginal(name: string, track: Track, listed: readonly Track[]): string {
+  const original = track.original === true && ordinarySound(track)
+    && listed.some((other) => ordinarySound(other) && otherLanguage(track, other));
+  return withPurposes(name, { original });
 }
 
 export interface NamedTrack {

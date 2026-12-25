@@ -14,7 +14,7 @@ const patienceMs = 15_000;
 
 // The approved copy, written out so a change to the app's wording fails here unless the expectation changes too.
 const failedLine = "Couldn’t play French 5.1, Opus on this device.";
-const playingLine = "Playing English 5.1, AAC, original.";
+const playingLine = "Playing English 5.1, AAC.";
 const rowNote = "Couldn’t play on this device";
 
 const refusal = (page: Page) => page.getByRole("status").filter({ hasText: failedLine });
@@ -154,7 +154,7 @@ test("a sound that fails while the film plays is told once the film has its new 
   await expect(region).toBeEmpty();
   answerPlay();
   // The server starts the film again in its other version, which has no French: the notice names it all the same.
-  const otherLine = "Playing English 5.1, Dolby Digital Plus, original.";
+  const otherLine = "Playing English 5.1, Dolby Digital Plus.";
   await expect(refusal(page).locator("p")).toHaveText([failedLine, otherLine], { timeout: patienceMs });
   await expect(refusal(page)).toHaveCount(0, { timeout: patienceMs });
   expect(await seen()).toEqual([failedLine + otherLine]);

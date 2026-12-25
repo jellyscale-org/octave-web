@@ -11,7 +11,7 @@ test.use({ storageState: emptyBrowser });
 
 const watchRooms = `${fakeServerAddress}#/watch/film-rooms`;
 const french = "French 5.1, Opus";
-const english = "English 5.1, AAC, original";
+const english = "English 5.1, AAC";
 const plain = "English";
 const deaf = "English · Deaf & hard of hearing";
 

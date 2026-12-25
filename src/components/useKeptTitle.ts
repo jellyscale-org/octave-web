@@ -4,7 +4,7 @@ import { keepPick, keptWith, loadKeptPicks, type KeptPicks } from "../data/keptP
 import type { Languages } from "../data/languagePreferences.ts";
 import { playLanguages, playTakesPicks, type PlayPicks } from "../data/playbacks.ts";
 import type { TrackKind } from "../data/preferences.ts";
-import { namedTracks, withTrack, type NamedTrack } from "../data/titleDetails.ts";
+import { namedTracks, sayingOriginal, withTrack, type NamedTrack } from "../data/titleDetails.ts";
 import { keptMatch } from "../player/keptMatch.ts";
 import { foreseenSubtitle, originalSound, savedSound, tracksByVersion, tracksOfVersions } from "../player/languageHints.ts";
 import { subtitlesOff } from "./subtitleChoices.ts";
@@ -68,6 +68,15 @@ function offered(versions: readonly Version[], version: Version | undefined, kin
   return withTrack(shown, added, at);
 }
 
+// The word goes on once the rows are settled, so a sound two files name alike still takes one row. Each row is judged
+// by the sounds of the file it comes from.
+function originalsSaid(versions: readonly Version[], rows: readonly NamedTrack[]): NamedTrack[] {
+  return rows.map(({ track, name }) => {
+    const listed = versions.find((version) => version.tracks?.some((other) => other.id === track.id))?.tracks ?? [];
+    return { track, name: sayingOriginal(name, track, listed) };
+  });
+}
+
 // What a title page shows and keeps of a film's or a show's tracks. No titleId, as for a sample, reads and keeps
 // nothing. Pending until the profile's choice is known, so a picker never changes under the viewer.
 export function useKeptTitle(titleId: string | undefined, versions: readonly Version[], versionId: string | undefined, picked: Picked) {
@@ -94,7 +103,7 @@ export function useKeptTitle(titleId: string | undefined, versions: readonly Ver
 
   const known = facts === undefined || facts === "unread" ? undefined : willAsk(facts, versions, versionId, picked);
   const asked = { audio: known?.audio, subtitle: known?.subtitles };
-  const rows = (kind: TrackKind, shown: Version | undefined) => offered(versions, shown, kind, asked[kind]);
+  const rows = (kind: TrackKind, shown: Version | undefined) => originalsSaid(versions, offered(versions, shown, kind, asked[kind]));
   const saved = facts === undefined || facts === "unread" ? undefined : facts.languages?.audio;
   // The sound Play starts with in the version shown: the one asked for, else one the server prefers to the default.
   const plays = (shown: Version | undefined) => known?.audio ?? originalSound(saved, shown?.tracks?.filter((track) => track.kind === "audio") ?? []);

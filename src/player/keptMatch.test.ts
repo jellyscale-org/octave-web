@@ -37,6 +37,14 @@ test("among tracks of the same language and kind, the exact language comes befor
   assert.equal(keptMatch(kept(european), [[brazilian]]), "two.0");
 });
 
+test("a choice carries by language and kind where either file doesn't say which sound is the original", () => {
+  const marked = track("one.0", "audio", "jpn", { original: true });
+  const unmarked = track("one.1", "audio", "jpn");
+  const english = track("two.0", "audio", "eng", { default: true });
+  assert.equal(keptMatch(kept(marked), [[english, track("two.1", "audio", "jpn")]]), "two.1");
+  assert.equal(keptMatch(kept(unmarked), [[english, track("two.1", "audio", "jpn", { original: true })]]), "two.1");
+});
+
 test("a kept choice never lands on a text copy or on a subtitle this browser can't show", () => {
   const copy = track("copy", "subtitle", "eng", { derived: true });
   const beside = track("beside", "subtitle", "eng", { beside: true });
