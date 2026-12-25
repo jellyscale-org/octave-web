@@ -60,6 +60,14 @@ test("a time to wait longer than the whole limit ends at the limit, without aski
   assert.equal(asked.length, 1);
 });
 
+test("a time to wait too long for a timer to hold still waits to the limit", async (context) => {
+  for (const after of ["3000000", "Infinity"]) {
+    const { scope, link, asked } = await serve(context, (_, response) => response.writeHead(503, { "Retry-After": after }).end());
+    await assert.rejects(fetchPack(scope, link, 0, within(300)));
+    assert.equal(asked.length, 1, after);
+  }
+});
+
 test("a refusal that will not pass is not asked again, and says whether the track can be had", async (context) => {
   let status = 422;
   const { scope, link, asked } = await serve(context, (_, response) => {

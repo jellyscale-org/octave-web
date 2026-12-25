@@ -8,6 +8,8 @@ import { fetchMedia } from "./mediaFetch.ts";
 // still reading, so the wait is this player's: it asks again when the server says to, until its signal ends the wait.
 
 const ownPauseMs = 2_000;
+// A timer asked to wait longer than this fires at once.
+const longestPauseMs = 2 ** 31 - 1;
 const largestListBytes = 8 * 1024 * 1024;
 const largestPackBytes = 16 * 1024 * 1024;
 
@@ -26,7 +28,7 @@ function mayAnswerLater(status: number): boolean {
 
 function pauseBefore(response: Response | undefined): number {
   const seconds = Number(response?.headers.get("Retry-After"));
-  return seconds > 0 ? seconds * 1000 : ownPauseMs;
+  return seconds > 0 ? Math.min(seconds * 1000, longestPauseMs) : ownPauseMs;
 }
 
 function pause(ms: number, signal: AbortSignal): Promise<void> {
