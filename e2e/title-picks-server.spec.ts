@@ -495,6 +495,38 @@ test("a later subtitle the server can't deliver says so on its own row, not with
   await expect(page.locator(".player-tracks__note")).toHaveText("");
 });
 
+test("the subtitle that has just failed is the one read out, though one above it is already shut", async ({ page }) => {
+  await cookies(page, [{ name: "fake-vtt", value: "failed" }]);
+  await playWithPickedSubtitle(page);
+  await openTracks(page);
+  const said = page.locator(".player-tracks ~ [aria-live]");
+
+  await cookies(page, [{ name: "fake-pick", value: "refused" }]);
+  await subtitleRow(page, "English").click();
+  await expect(said).toHaveText(words["tracks.unavailable"]());
+
+  await cookies(page, [{ name: "fake-pick", value: "" }]);
+  await subtitleRow(page, deaf).click();
+  await expect(said).toHaveText(words["tracks.subtitlesNotLoaded"]());
+
+  // A second one the server can't deliver says the same words, and is still heard again.
+  await cookies(page, [{ name: "fake-pick", value: "refused" }]);
+  await page.evaluate(() => {
+    const spoken: string[] = [];
+    Object.assign(window, { spoken });
+    const region = document.querySelector(".player-tracks ~ [aria-live]") as Element;
+    new MutationObserver(() => spoken.push(region.textContent ?? "")).observe(region, { childList: true, characterData: true, subtree: true });
+  });
+  const spoken = () => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken);
+  await subtitleColumn(page).getByRole("menuitemradio", { name: /^French/ }).click();
+  await expect.poll(spoken).toContain(words["tracks.unavailable"]());
+  await page.evaluate(() => (window as unknown as { spoken: string[] }).spoken.splice(0));
+  await cookies(page, [{ name: "fake-pick", value: "refused" }]);
+  await subtitleRow(page, deaf).click();
+  await expect(subtitleRow(page, deaf)).toHaveAccessibleDescription(words["tracks.unavailable"]());
+  await expect.poll(spoken).toContain(words["tracks.unavailable"]());
+});
+
 test("a subtitle that didn't load is read out as the menu opens, put in after the menu is there", async ({ page }) => {
   await cookies(page, [{ name: "fake-vtt", value: "failed" }]);
   await playWithPickedSubtitle(page);
