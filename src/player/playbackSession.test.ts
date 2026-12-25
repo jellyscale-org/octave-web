@@ -4406,6 +4406,31 @@ test("Off chosen while the second Play is unanswered keeps the first playing and
   session.close();
 }));
 
+test("Off chosen while a sound pick's second Play is unanswered keeps its first and ends the second", withTimers(async () => {
+  // A saved language the film hasn't got is hinted, so each Play's signs are asked for in a second one.
+  const languages = { audio: null, subtitles: "always", subtitleLanguage: "jpn" } as const;
+  const fake = fakeServer({ picks: hintsTaken, languages, answer: namingSound });
+  const { gated, asked, release } = holdingPlay(fake.server, 4);
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film", ...twoLanguages }, gated, (state) => states.push(state), [], origin);
+  const video = new FakeVideo();
+  session.attach(video);
+  session.open();
+  await settle();
+  session.chooseAudio("french");
+  await asked;
+  session.clearSubtitlePick();
+  release();
+  await settle();
+
+  assert.deepEqual(named(fake.started), [undefined, "signs", undefined, "signes"]);
+  // The second Play of the sound pick is ended unopened, and its first takes over from the playback before.
+  assert.deepEqual(endedIn(fake.ended), ["p1", "p4", "p2"]);
+  assert.equal(playingSubtitles(states)?.pickedId, undefined);
+  assert.equal(playingSubtitles(states)?.missed, undefined);
+  session.close();
+}));
+
 test("once the saved sound is refused, its language no longer chooses the signs named ahead", withTimers(async () => {
   const languages = { audio: "fra", subtitles: "off", subtitleLanguage: null } as const;
   const refuseRequest = (request: PlayRequest): CatalogResult<Playback> | undefined =>

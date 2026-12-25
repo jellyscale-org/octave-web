@@ -50,13 +50,15 @@ function noteShowing(sound: boolean, lost: boolean, slow: boolean, smallWindow: 
 // once, unless the open menu's row or the warning is there, and so do subtitles that didn't load. Subtitles long on
 // their way are said once a track, and not at all where the menu's row or the warning is there when it falls due. That
 // picture subtitles can't show in the small window is said once a play: it waits for the place, and shows only while the film is in that window.
-export function useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, lost, slow, smallWindow, opened, menuOpen, bandShown }: {
+export function useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, lost, keptTold, slow, smallWindow, opened, menuOpen, bandShown }: {
   endsSoon: boolean;
   forecasts: number;
   refusedSound: RefusedSound | undefined;
   onSoundTold: ((id: string) => void) | undefined;
   // Each set of subtitles that didn't load, told one at a time.
   lost: readonly LostSubtitles[];
+  // Those already told, where the page keeps them longer than this player lives.
+  keptTold: Set<object> | undefined;
   // Subtitles that have been on their way long enough to say so.
   slow: { readonly id: string; readonly label: string } | undefined;
   // Picture subtitles are chosen and the film is in the small window, which can't draw them.
@@ -70,7 +72,7 @@ export function useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, lost
   const [closed, setClosed] = useState(false);
   const [menuWasOpen, setMenuWasOpen] = useState(menuOpen);
   const [telling, setTelling] = useState<RefusedSound>();
-  const [toldLost, setToldLost] = useState<ReadonlySet<object>>(new Set());
+  const [toldLost, setToldLost] = useState<ReadonlySet<object>>(() => new Set(keptTold));
   const [smallNote, setSmallNote] = useState<"untold" | "up" | "told">("untold");
   if (!endsSoon && told !== forecasts) setTold(forecasts);
   if (menuOpen !== menuWasOpen) {
@@ -105,7 +107,10 @@ export function useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, lost
   const waiting = soundId !== undefined;
   useEffect(() => {
     if (failure === undefined) return;
-    const tell = () => setToldLost((told) => new Set(told).add(failure));
+    const tell = () => {
+      keptTold?.add(failure);
+      setToldLost((told) => new Set(told).add(failure));
+    };
     if (overruled) return tell();
     if (waiting) return;
     const timer = window.setTimeout(tell, noteMs);
