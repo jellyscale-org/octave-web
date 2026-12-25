@@ -1155,7 +1155,7 @@ function hintedSubtitle(version: Shaped, hint: unknown): Shaped | undefined {
 // As jellyscale has it: with no pick and no sound in the hinted language, a track marked original plays in place of the
 // default, unless the default is marked original itself.
 function originalSound(version: Shaped, hint: unknown): Shaped | undefined {
-  const sounds = (list(version.tracks) as Shaped[]).filter((track) => track.kind === "audio" && !track.commentary && !track.audioDescription);
+  const sounds = (list(version.tracks) as Shaped[]).filter((track) => track.kind === "audio" && !track.beside && !track.commentary && !track.audioDescription);
   const hinted = typeof hint === "string" && sounds.some((track) => language(track.language).split("-")[0] === language(hint).split("-")[0]);
   const originals = sounds.filter((track) => track.original === true);
   return hinted || originals.some((track) => track.default) ? undefined : originals[0];
@@ -1215,7 +1215,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   if (picked && pickRefusal === "audio-fails") return refuse(response, "failed");
   // With no pick the server converts the original sound, else the file's own main one; a pick converts that track.
   const heard = picked ?? originalSound(version, body.preferredAudioLanguage);
-  const source = heard ?? (list(version.tracks) as Shaped[]).find((track) => track.kind === "audio" && track.default);
+  const source = heard ?? (list(version.tracks) as Shaped[]).find((track) => track.kind === "audio" && !track.beside && track.default);
   const explicitSubtitle = body.subtitleTrackId === undefined
     ? undefined
     : (list(version.tracks) as Shaped[]).find((track) => track.kind === "subtitle" && track.id === body.subtitleTrackId);
