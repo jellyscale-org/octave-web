@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { untrusted } from "../src/data/untrusted.ts";
-import { filmOpened, showTheBand } from "./ready.ts";
+import { fadesEnded, filmOpened, showTheBand } from "./ready.ts";
 import { appAddress } from "./servers.ts";
 
 // The sample's show is the only one with episodes to run on through: its second season has five.
@@ -220,6 +220,7 @@ test("Still watching? asks before a fourth episode starts, and Play takes the on
   const play = dialog.getByRole("button", { name: words["action.playEpisode"]({ season: 2, episode: 5 }) });
   await expect(play).toBeFocused();
   await expect(dialog.getByRole("button", { name: words["action.backToShow"]() })).toBeVisible();
+  await fadesEnded(page);
   expect(seriousOrCritical(await new AxeBuilder({ page }).analyze())).toEqual([]);
 
   await play.click();
