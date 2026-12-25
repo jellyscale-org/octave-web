@@ -142,6 +142,28 @@ test("time the page slept is no part of the wait for a track being read", async 
   assert.deepEqual([texts, failures], [[vtt], []]);
 });
 
+// A tab long hidden has its timers run about once a minute, so the beat watching for sleep comes late every time.
+test("with timers slowed, a server still reading is asked when it says and given up", async (context) => {
+  context.mock.timers.enable({ apis: ["setInterval"] });
+  const requests: number[] = [];
+  const answers: number[] = [];
+  const { failures } = await open(
+    context,
+    (response) => {
+      requests.push(Date.now());
+      // Held longer than a beat may be late, and well inside the quiet limit.
+      setTimeout(() => {
+        answers.push(Date.now());
+        response.writeHead(503, { "Retry-After": "0.2" }).end();
+      }, 600);
+    },
+    { quietMs: 1_000, readingMs: 1_500 },
+  );
+  await until(() => failures.length > 0);
+  assert.ok(requests.length > 1);
+  requests.slice(1).forEach((asked, index) => assert.ok(asked - Number(answers[index]) >= 190, "not before the server said"));
+});
+
 test("text already had is given without asking", async (context) => {
   const { texts, asked } = await open(context, ready, {}, { fetched: { text: vtt } });
   await until(() => texts.length > 0);

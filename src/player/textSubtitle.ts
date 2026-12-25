@@ -36,7 +36,7 @@ export function openTextSubtitle(scope: MediaScope, subtitle: SubtitleLink, hear
         if (signal.aborted) return;
         late = how;
         heard.late();
-      }, began + ms - Date.now());
+      }, Math.max(0, began + ms - Date.now()));
     const timers = [sayAfter(limits.loadingAfterMs, "loading"), sayAfter(limits.slowAfterMs, "slow")];
     try {
       const body = await ask(scope, subtitle.link, largestTextBytes, {

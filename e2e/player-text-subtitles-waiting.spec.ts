@@ -239,6 +239,43 @@ test("a stream's own subtitle chosen while the title's is read shows at once", a
   await expect(row(page, english)).not.toHaveAccessibleDescription(loading);
 });
 
+for (const when of ["before", "after"]) {
+  test(`subtitles that fail ${when} the stream is read leave Off checked, not the stream's own default`, async ({ page }) => {
+    await cookie(page, "fake-film", "converted");
+    await cookie(page, "fake-subs", "default");
+    await chosenByTheServer(page, "rooms-en-sub");
+    let fail = () => {};
+    const failing = new Promise<void>((resolve) => (fail = resolve));
+    await page.route(webvtt, async (route) => {
+      if (when === "after") await failing;
+      await route.fulfill({ status: 422, json: { service: "jellyscale", reason: "track-unavailable", action: "choose-another" } });
+    });
+    // Before: the manifest comes only once the failure has been told.
+    await page.route("**/main.m3u8", async (route) => {
+      if (when === "before") await failing;
+      await route.continue();
+    });
+    const answered = page.waitForResponse(webvtt);
+    await seedSignIn(page, page.request);
+    await page.goto(watchRooms);
+    if (when === "before") {
+      await answered;
+      await page.waitForTimeout(1_000);
+      fail();
+    }
+    await filmOpened(page);
+    fail();
+    await answered;
+
+    await openTracks(page);
+    await expect(row(page, english)).toHaveAttribute("aria-disabled", "true");
+    await expect(row(page, "Italian")).toBeVisible();
+    await expect(off(page)).toHaveAttribute("aria-checked", "true");
+    await expect(row(page, "Italian")).toHaveAttribute("aria-checked", "false");
+    expect(await shownCue(page)).toBe("");
+  });
+}
+
 test("subtitles turned off stay off when the next Play's server chooses one still being read", async ({ page }) => {
   await holdReading(page, 1_000);
   await watch(page);
