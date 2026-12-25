@@ -494,12 +494,6 @@
   outline-offset: var(--sys-focus-ring-offset);
 }
 
-.episode-card:hover .episode-card__play {
-  text-decoration: underline;
-  text-decoration-thickness: var(--ref-border-rule);
-  text-underline-offset: var(--sys-space-xs);
-}
-
 .episode-card__meta {
   margin: 0;
   color: var(--sys-color-text-secondary);

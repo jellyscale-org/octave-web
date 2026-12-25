@@ -172,8 +172,6 @@
   font-family: var(--sys-type-meta-font-family);
   font-size: 0.8125rem;
   font-weight: var(--sys-type-label-font-weight);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .title-details dd {
@@ -280,8 +278,6 @@
     margin-block-end: 0;
     font-size: var(--sys-type-meta-font-size);
     font-weight: var(--sys-type-body-font-weight);
-    letter-spacing: normal;
-    text-transform: none;
   }
 
   .title-details dd {
