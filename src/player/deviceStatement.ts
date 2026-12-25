@@ -39,6 +39,10 @@ const containerProbes = [
 
 const channelCounts = [8, 6, 2];
 
+// Subtitles from beside the film: text as WebVTT, and pictures as cues the player draws over it. Naming the pictures
+// alone would have text subtitles taken as not wanted.
+const subtitles = { externalText: ["webvtt"], externalBitmap: ["bitmap-cues-png"] };
+
 export type Decodes = (configuration: MediaDecodingConfiguration) => Promise<boolean>;
 
 // Chrome can report a picture that plays with almost no dropped frames as not smooth (video-dev/hls.js issue
@@ -117,7 +121,7 @@ export async function readStatement(report: BrowserReport): Promise<DeviceStatem
   const containers = containerProbes.filter((probe) => report.canPlayType(probe.type) !== "").map((probe) => probe.container);
   const file = await capabilities(report.decodes, report.displayShowsHdr, audioProbes);
   // <video> plays only a file's default audio and shows no subtitle from inside a file.
-  const whole = { file: { containers, choosesAudio: false, subtitles: [] }, ...file };
+  const whole = { file: { containers, choosesAudio: false, subtitles: [] }, subtitles, ...file };
   const stream = await streamLists(report);
   if (stream === undefined) return { delivery: ["file"], ...whole };
   if (streamsAll(stream, file)) return { delivery: ["file", "hls"], ...whole };
@@ -131,7 +135,7 @@ export function forServer(statement: DeviceStatement, takesStreamLists: boolean,
   const named = takesPicture ? statement : withoutPictures(statement);
   if (named.hls === undefined || takesStreamLists) return named;
   const { audio, video, file, cannotPlay } = named;
-  return { delivery: ["file"], file, audio, video, ...(cannotPlay === undefined ? {} : { cannotPlay }) };
+  return { delivery: ["file"], file, subtitles: named.subtitles, audio, video, ...(cannotPlay === undefined ? {} : { cannotPlay }) };
 }
 
 function withoutPictures(statement: DeviceStatement): DeviceStatement {

@@ -1069,6 +1069,7 @@ interface Statement {
   video?: { codec?: unknown; profiles?: unknown; maxWidth?: unknown; maxHeight?: unknown }[];
   audio?: { codec?: unknown; maxChannels?: unknown }[];
   cannotPlay?: { versionId?: unknown; trackId?: unknown }[];
+  subtitles?: { externalText?: unknown; externalBitmap?: unknown };
 }
 
 function list(value: unknown): unknown[] {
@@ -1096,9 +1097,9 @@ function versionsOf(details: Shaped): Shaped[] {
   return list(details.versions) as Shaped[];
 }
 
-function pictureSetOf(request: IncomingMessage): string | undefined {
+function pictureSetOf(request: IncomingMessage): string {
   const asked = cookies(request).get("fake-pictures");
-  return pictureSets.find((set) => set === asked);
+  return pictureSets.find((set) => set === asked) ?? "hd";
 }
 
 // The picked picture track as its list of cues, where a set of pictures is served.
@@ -1198,10 +1199,16 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   const explicitSubtitle = body.subtitleTrackId === undefined
     ? undefined
     : (list(version.tracks) as Shaped[]).find((track) => track.kind === "subtitle" && track.id === body.subtitleTrackId);
-  const pictureSet = pictureSetOf(request);
+  // As the contract has it, a picture track comes as cues only to a device that says it draws them, and a device that
+  // says anything of subtitles from beside the film takes only what it names.
+  const beside = body.device.subtitles;
+  const draws = list(beside?.externalBitmap).includes("bitmap-cues-png");
+  const pictureSet = draws ? pictureSetOf(request) : undefined;
   const pickedSubtitle = body.subtitleTrackId === undefined ? hintedSubtitle(version, body.preferredSubtitleLanguage) : explicitSubtitle;
   if (body.subtitleTrackId !== undefined && !pickedSubtitle) return refuse(response, "track-not-found");
   if (explicitSubtitle && pickRefusal && !audioOnly) return refuse(response, pickRefusal === "refused" ? "track-unavailable" : pickRefusal);
+  if (explicitSubtitle?.image === true && !draws) return refuse(response, "track-unavailable");
+  if (explicitSubtitle?.text === true && beside !== undefined && !list(beside.externalText).includes("webvtt")) return refuse(response, "track-unavailable");
   const file = picked && !picked.default ? "converted" : filmFile(request);
   if (!plays(file, body.device)) return refuse(response, picked ? "track-unavailable" : "device-cannot-play");
   const fileStartMs = file === "late" ? lateStartMs : 0;
