@@ -309,7 +309,23 @@ test("signs a busy server didn't send leave the film playing, saying so, and can
   await expect(row(page, signs)).toHaveAccessibleDescription("");
 });
 
+test("signs that didn't come at the start show once the stream is started again", async ({ page }) => {
+  await cookie(page, "fake-film", "converted");
+  await cookie(page, "fake-report-every", "1000");
+  await cookie(page, "fake-pick", "machines-busy");
+  const bodies = playBodies(page);
+  const seed = await watch(page, "film-signs-versions");
+  await expectOff(page);
+
+  await page.context().clearCookies({ name: "fake-pick" });
+  await page.request.post(`${fakeServerAddress}fake/end-playbacks?session=${seed.session}`);
+  await expect.poll(() => bodies.at(-1)?.subtitleTrackId, { timeout: 15_000 }).toBe("waymarks-signs");
+  await expect.poll(() => shownCue(page), { timeout: 15_000 }).not.toBe("");
+  await expectChecked(page, signs);
+});
+
 test("with no full track, C brings back the signs it turned off", async ({ page }) => {
+  const saved = savedChoices(page);
   await watch(page, "film-signs-only");
   await expectChecked(page, signs);
 
@@ -317,6 +333,7 @@ test("with no full track, C brings back the signs it turned off", async ({ page 
   await expectOff(page);
   await pressC(page);
   await expectChecked(page, signs);
+  expect(saved).toEqual([]);
 });
 
 test("signs the server can't send leave the film playing, saying the subtitles are off", async ({ page }) => {

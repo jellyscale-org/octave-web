@@ -9,8 +9,8 @@ export interface LostSubtitles {
 }
 
 // The player's tracks with the title's subtitles in them, and each that didn't load: one the player failed to fetch,
-// one a Play was refused, and signs a Play didn't bring. A track the server can't deliver stays shut for the rest of the play, and its pick goes,
-// so no later Play asks for it with another.
+// one a Play was refused, and signs a Play didn't bring. A track the server can't deliver stays shut for the rest of
+// the play, and its pick goes, so no later Play asks for it with another.
 export function useLostSubtitles(engineTracks: Tracks, choice: SubtitleChoice | undefined): { tracks: Tracks; lost: readonly LostSubtitles[] } {
   const [unavailable, setUnavailable] = useState<ReadonlySet<string>>(new Set());
   const failed = engineTracks.notLoaded?.kind === "subtitles" ? engineTracks.notLoaded : undefined;
