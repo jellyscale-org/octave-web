@@ -243,7 +243,8 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   const offAppliedTo = useRef<string>(undefined);
   const subtitleTracks = engine.tracks.subtitles.length;
   useEffect(() => {
-    if (!holdOff.current || subtitleTracks === 0 || offAppliedTo.current === source.link) return;
+    // Only once the engine is there to be told: a file lists its subtitles as it starts.
+    if (!holdOff.current || !engine.started || subtitleTracks === 0 || offAppliedTo.current === source.link) return;
     offAppliedTo.current = source.link;
     engine.chooseSubtitles(undefined);
   }, [subtitleTracks, engine, source.link]);

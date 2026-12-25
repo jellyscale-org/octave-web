@@ -57,7 +57,7 @@ export function useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, lost
   onSoundTold: ((id: string) => void) | undefined;
   // Each set of subtitles that didn't load, told one at a time.
   lost: readonly LostSubtitles[];
-  // Picture subtitles that have been on their way long enough to say so.
+  // Subtitles that have been on their way long enough to say so.
   slow: { readonly id: string; readonly label: string } | undefined;
   // Picture subtitles are chosen and the film is in the small window, which can't draw them.
   smallWindow: boolean;
@@ -126,7 +126,7 @@ export function useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, lost
     const timer = window.setTimeout(() => setSlowUp(undefined), noteMs);
     return () => window.clearTimeout(timer);
   }, [slowUp]);
-  // Gone as soon as the pictures come, so it never says they are loading while they show.
+  // Gone as soon as the subtitles come, so it never says they are loading while they show.
   const slowShowing = slow !== undefined && slow.id === slowUp;
 
   const smallDue = opened && smallWindow && !overruled && !sound && !failure && !slowShowing;

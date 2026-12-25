@@ -238,3 +238,20 @@ test("a stream's own subtitle chosen while the title's is read shows at once", a
   await expect(row(page, english)).toHaveAttribute("aria-checked", "false");
   await expect(row(page, english)).not.toHaveAccessibleDescription(loading);
 });
+
+test("subtitles turned off stay off when the next Play's server chooses one still being read", async ({ page }) => {
+  await holdReading(page, 1_000);
+  await watch(page);
+  await openTracks(page);
+  await off(page).click();
+  await chosenByTheServer(page, "rooms-forced");
+  const answered = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/v1/playbacks"));
+  const french = page.getByRole("group", { name: words["heading.audio"]() }).getByRole("menuitemradio", { name: /^French/ });
+  await french.click();
+  await answered;
+  await expect(french).toHaveAttribute("aria-checked", "true");
+  await page.waitForTimeout(3_000);
+  await expect(off(page)).toHaveAttribute("aria-checked", "true");
+  await expect(row(page, forced)).toHaveAttribute("aria-checked", "false");
+  await expect(row(page, forced)).not.toHaveAccessibleDescription(loading);
+});
