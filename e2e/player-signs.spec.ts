@@ -356,6 +356,22 @@ test("signs that don't come again are not told of again, their row still saying 
   await expect(row(page, signs)).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"]());
 });
 
+test("signs already told of are not told of again after Try again", async ({ page }) => {
+  const { seed, notice } = await toldOnceOfMissedSigns(page);
+
+  // The stream started again is refused, so the error screen takes the player's place.
+  await cookie(page, "fake-play", "failed");
+  await page.request.post(`${fakeServerAddress}fake/end-playbacks?session=${seed.session}`);
+  const tryAgain = page.getByRole("button", { name: words["action.tryAgain"](), exact: true });
+  await expect(tryAgain).toBeVisible({ timeout: 15_000 });
+  await page.context().clearCookies({ name: "fake-play" });
+  await tryAgain.click();
+  await startPlaying(page);
+  await expect(notice).toBeHidden();
+  await openTracks(page);
+  await expect(row(page, signs)).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"]());
+});
+
 test("signs that don't come after they have shown are told of again", async ({ page }) => {
   const { seed, notice } = await toldOnceOfMissedSigns(page);
 

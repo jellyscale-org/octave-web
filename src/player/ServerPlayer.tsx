@@ -99,6 +99,8 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const { state } = playback;
   // The sound whose failure the viewer has been told of, kept here so Play from a stop doesn't tell it again.
   const [soundTold, setSoundTold] = useState<string>();
+  // Subtitles said not to have loaded, kept here for the same reason.
+  const [toldLost] = useState(() => new Set<object>());
   const back = backFrom(details);
   const kind = details.kind;
   const next = useNextUp(details.kind === "episode" ? details.showId : undefined, details.id);
@@ -175,6 +177,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
         forecasts={state.forecasts}
         refusedSound={refusedSound}
         onSoundTold={setSoundTold}
+        toldLost={toldLost}
         next={next && { ...next, to: `/watch/${next.id}` }}
         onVideo={setVideo}
         onHeld={playback.filmHeld}
