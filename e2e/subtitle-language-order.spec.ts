@@ -31,7 +31,8 @@ test("an English interface puts English first in the title page's Subtitles pill
   await seedSignIn(page, page.request);
   await page.goto(`${fakeServerAddress}#/title/${languages}`);
   await expect(page.getByRole("heading", { level: 1, name: "Tongues" })).toBeVisible();
-  await page.getByRole("button", { name: `Subtitles ${words["tracks.off"]()}`, exact: true }).click();
+  // The film's own sound is English, so Play would show its English signs, and the pill names them.
+  await page.getByRole("button", { name: "Subtitles English · Signs & foreign, deaf & hard of hearing", exact: true }).click();
   await expect(page.getByRole("menuitemradio")).toHaveText(ordered);
   await expectNoSeriousViolations(page);
 });
