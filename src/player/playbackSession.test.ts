@@ -4257,6 +4257,18 @@ test("the saved language's subtitles come before the signs, which show where the
   unmet.session.close();
 }));
 
+test("a hinted track dropped because the sound turns out to be understood gives way to the signs", withTimers(async () => {
+  const languages = { audio: "fra", subtitles: "when-needed", subtitleLanguage: "eng" } as const;
+  const target = { audioOf: [sounds([["en", "eng"], ["french", "fra"]])], subtitlesOf: [signs] };
+  // The saved sound can't be sent, so the film's English plays and the server still starts the hinted subtitle.
+  const serverStartsFull = (answer: Playback, request: PlayRequest) => (request.preferredSubtitleLanguage === undefined ? answer : { ...answer, selectedSubtitleTrackId: "full" });
+  const { started, session, subtitles } = await opened(target, { picks: hintsTaken, languages, answer: serverStartsFull });
+  assert.deepEqual(named(started), [undefined, "signs"]);
+  assert.equal(started[0]?.preferredSubtitleLanguage, "eng");
+  assert.equal(subtitles()?.pickedId, "signs");
+  session.close();
+}));
+
 test("signs named before the answer are dropped where another sound plays than was expected", withTimers(async () => {
   const bothSounds = { audioOf: [sounds([["en", "eng"], ["ja", "jpn"]])], subtitlesOf: [signs] };
   const { started, ended, session, subtitles, link } = await opened(bothSounds, { answer: (answer) => ({ ...answer, selectedAudioTrackId: "ja" }) });

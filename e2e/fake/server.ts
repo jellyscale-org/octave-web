@@ -840,6 +840,14 @@ titleDetails.set("film-signs-versions", film("film-signs-versions", "Waymarks", 
   ready("waymarks-4k", 90, 3840, "sdr", [...signsSounds, track("waymarks-signs", "subtitle", "eng", { forced: true })]),
   ready("waymarks-1080", 90, 1920, "sdr", signsSounds),
 ]));
+// Signs kept beside the film, which the server can't send yet.
+titleDetails.set("film-signs-beside", film("film-signs-beside", "Annexes", 2014, [
+  ready("annexes-version", 90, 1920, "sdr", [
+    ...signsSounds,
+    track("annexes-signs", "subtitle", "eng", { forced: true, beside: true }),
+    track("annexes-full", "subtitle", "eng"),
+  ]),
+]));
 // A film with a subtitle of pictures and one of text alike in each language, the pictures declared first in English and
 // the text first in French.
 titleDetails.set("film-discs", film("film-discs", "Discs", 2016, [

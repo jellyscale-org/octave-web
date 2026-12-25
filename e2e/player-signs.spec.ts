@@ -15,6 +15,7 @@ const french = "French 5.1, Opus";
 interface PlayBody {
   versionId?: string;
   subtitleTrackId?: string;
+  preferredSubtitleLanguage?: string;
 }
 
 const video = (page: Page) => page.locator("video");
@@ -59,9 +60,32 @@ async function startPlaying(page: Page) {
 }
 
 async function watch(page: Page, title: string) {
-  await seedSignIn(page, page.request);
+  const seed = await seedSignIn(page, page.request);
   await page.goto(`${fakeServerAddress}#/watch/${title}`);
   await startPlaying(page);
+  return seed;
+}
+
+// Watches as a profile whose saved languages are these.
+async function watchWithSaved(page: Page, languages: Record<string, string | null>, title: string) {
+  const seed = await seedSignIn(page, page.request);
+  const saved = await page.request.put(`${fakeServerAddress}api/v1/preferences/languages`, {
+    headers: { "jellyscale-page-key": seed.key },
+    data: { audioMode: "original", preferredAudioLanguage: null, subtitleMode: "off", preferredSubtitleLanguage: null, ...languages },
+  });
+  expect(saved.ok()).toBe(true);
+  await page.goto(`${fakeServerAddress}#/watch/${title}`);
+  await startPlaying(page);
+}
+
+// The kept choices a page saves, which an automatic pick must never be one of.
+function savedChoices(page: Page): string[] {
+  const paths: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() === "PUT" && path.endsWith("/track-picks")) paths.push(path);
+  });
+  return paths;
 }
 
 async function openTracks(page: Page) {
@@ -90,18 +114,26 @@ async function pressC(page: Page) {
 }
 
 for (const film of ["file", "converted"]) {
-  test(`signs in text show by themselves on a ${film === "file" ? "file" : "converted stream"}, with no notice`, async ({ page }) => {
+  test(`signs in text show by themselves on a ${film === "file" ? "file" : "converted stream"}, and C hides them, then turns on the full track`, async ({ page }) => {
     if (film === "converted") await cookie(page, "fake-film", film);
     const bodies = playBodies(page);
+    const saved = savedChoices(page);
     await watch(page, "film-signs");
 
     expect(bodies.map((body) => body.subtitleTrackId)).toEqual(["signs-english"]);
     await expect.poll(() => shownCue(page)).not.toBe("");
     await expectChecked(page, signs);
     await expect(page.getByText(words["player.lostSubtitles.body"]())).toHaveCount(0);
+
+    await pressC(page);
+    await expectOff(page);
+    await expect.poll(() => shownCue(page)).toBe("");
+    await pressC(page);
+    await expectChecked(page, "English");
+    expect(saved).toEqual([]);
   });
 
-  test(`signs in pictures show by themselves on a ${film === "file" ? "file" : "converted stream"}`, async ({ page }) => {
+  test(`signs in pictures show by themselves on a ${film === "file" ? "file" : "converted stream"}, and C hides them, then turns on the full track`, async ({ page }) => {
     await cookie(page, "fake-pictures", "hd");
     if (film === "converted") await cookie(page, "fake-film", film);
     const bodies = playBodies(page);
@@ -110,18 +142,62 @@ for (const film of ["file", "converted"]) {
     expect(bodies.map((body) => body.subtitleTrackId)).toEqual(["billboards-signs"]);
     await expect.poll(() => drawn(page)).toBe(true);
     await expectChecked(page, signs);
+
+    await pressC(page);
+    await expectOff(page);
+    await expect(page.locator("canvas.player__subtitle-pictures")).toHaveCount(0);
+    await pressC(page);
+    await expectChecked(page, "English");
   });
 }
 
-test("C hides signs that showed by themselves, then turns on the full track", async ({ page }) => {
-  await watch(page, "film-signs");
+test("Off holds through a seek and through a converted stream being started again", async ({ page }) => {
+  await cookie(page, "fake-film", "converted");
+  await cookie(page, "fake-report-every", "1000");
+  const bodies = playBodies(page);
+  const seed = await watch(page, "film-signs");
   await expectChecked(page, signs);
-
   await pressC(page);
   await expectOff(page);
-  await expect.poll(() => shownCue(page)).toBe("");
-  await pressC(page);
+
+  await page.keyboard.press("ArrowRight");
+  await page.request.post(`${fakeServerAddress}fake/end-playbacks?session=${seed.session}`);
+  await expect.poll(() => bodies.length, { timeout: 15_000 }).toBe(2);
+  expect(bodies[1]?.subtitleTrackId).toBeUndefined();
+  await expectOff(page);
+});
+
+test("a start in the saved sound's language shows the signs of that language", async ({ page }) => {
+  const bodies = playBodies(page);
+  await watchWithSaved(page, { audioMode: "preferred", preferredAudioLanguage: "fra" }, "film-signs");
+
+  expect(bodies.map((body) => body.subtitleTrackId)).toEqual(["signs-french"]);
+  await expectChecked(page, frenchSigns);
+});
+
+test("subtitles the saved language always calls for come before the signs", async ({ page }) => {
+  const bodies = playBodies(page);
+  await watchWithSaved(page, { subtitleMode: "always", preferredSubtitleLanguage: "eng" }, "film-signs");
+
+  expect(bodies.map((body) => body.subtitleTrackId)).toEqual([undefined]);
   await expectChecked(page, "English");
+});
+
+test("where the saved subtitles aren't needed for this sound, the signs show instead", async ({ page }) => {
+  const bodies = playBodies(page);
+  await watchWithSaved(page, { subtitleMode: "when-needed", preferredSubtitleLanguage: "eng" }, "film-signs");
+
+  expect(bodies.map((body) => body.subtitleTrackId)).toEqual(["signs-english"]);
+  await expectChecked(page, signs);
+});
+
+test("signs this browser can't show are not picked, and nothing is said of them", async ({ page }) => {
+  const bodies = playBodies(page);
+  await watch(page, "film-signs-beside");
+
+  expect(bodies.map((body) => body.subtitleTrackId)).toEqual([undefined]);
+  await expectOff(page);
+  await expect(page.getByText(words["player.lostSubtitles.body"]())).toHaveCount(0);
 });
 
 test("another sound brings the signs of its language, and none after the viewer's Off", async ({ page }) => {
