@@ -453,10 +453,11 @@ function identity(request: IncomingMessage, response: ServerResponse) {
   const operations = operationIds.filter((name) => ![...withoutSignIn, ...withoutLanguages].includes(name));
   const picks = offered === "no-audio-pick" || old ? [] : ["audioTrackId", "subtitleTrackId"];
   const streamLists = offered === "no-stream-lists" || old ? [] : ["device.hls"];
+  const shown = old ? [] : ["device.subtitles"];
   const hints = offered === "no-language-hints" || old ? [] : ["preferredAudioLanguage", "preferredSubtitleLanguage"];
   const optionalFields = {
     ...(offered === "no-prove-for" || old ? {} : { webSignIn: ["proveFor"] }),
-    ...(old ? {} : { startPlayback: [...picks, ...streamLists, ...hints] }),
+    ...(old ? {} : { startPlayback: [...picks, ...streamLists, ...shown, ...hints] }),
   };
   json(response, 200, { service: "jellyscale", release: "1.0.0", versions: [{ version: "v1", operations, optionalFields }] });
 }
