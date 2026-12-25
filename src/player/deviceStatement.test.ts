@@ -115,6 +115,15 @@ test("Safari on iPhone states whole files alone to a server that doesn't take a 
   assert.equal(statement.hls, undefined);
 });
 
+test("every statement takes picture subtitles as cues, and still takes text subtitles as WebVTT", async () => {
+  const statement = await safari(safariFiles.filter((type) => !type.includes("flac")));
+  const taken = { externalText: ["webvtt"], externalBitmap: ["bitmap-cues-png"] };
+
+  assert.deepEqual(statement.subtitles, taken);
+  // The statement a server without a stream's own lists reads keeps them too.
+  assert.deepEqual(forServer(statement, false).subtitles, taken);
+});
+
 test("Safari on macOS, whose streams decode all its files do, states streams with no lists of their own", async () => {
   const statement = await safari(safariFiles);
 
