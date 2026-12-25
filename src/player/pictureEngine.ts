@@ -1,11 +1,10 @@
 import { words } from "../words.ts";
-import { noTracks, type Engine, type EngineListener, type PictureSubtitle, type Tracks } from "./engine.ts";
+import { noTracks, pictureRowId, type Engine, type EngineListener, type PictureSubtitle, type Tracks } from "./engine.ts";
 import { languageName } from "./labels.ts";
 import type { MediaScope } from "./linkGuard.ts";
 import { drawPictures, type PictureDrawing } from "./pictureOverlay.ts";
+import type { PicturesFailed } from "./pictureFetch.ts";
 import { openPictureTrack } from "./pictureTrack.ts";
-
-const rowId = "pictures";
 
 // The film's engine with the picked subtitle of pictures beside its own: one more row among the subtitles, drawn while
 // it is chosen. One that fails goes off, the film plays on, and choosing its row tries again.
@@ -17,7 +16,7 @@ export async function withPictures(
   start: (listener: EngineListener) => Promise<Engine>,
 ): Promise<Engine> {
   const row = {
-    id: rowId,
+    id: pictureRowId,
     label: pictures.label ?? languageName(pictures.language || undefined),
     language: pictures.language || undefined,
     outside: true,
@@ -40,14 +39,14 @@ export async function withPictures(
     drawing = undefined;
   };
 
-  const lose = () => {
+  const lose = (why: PicturesFailed["why"]) => {
     hide();
-    notLoaded = { kind: "subtitles", choice: row.label };
+    notLoaded = { kind: "subtitles", choice: row.label, unavailable: why === "unavailable" };
     report();
   };
 
   const show = () => {
-    if (pictures.link === undefined) return lose();
+    if (pictures.link === undefined) return lose("failed");
     drawing = drawPictures(video, openPictureTrack(scope, pictures.link, lose));
   };
 

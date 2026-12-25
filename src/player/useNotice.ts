@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import type { RefusedSound } from "./audioChoices.ts";
+import type { LostSubtitles } from "./useLostSubtitles.ts";
 
 const endsSoonMs = 10_000;
-const refusedSoundMs = 6_000;
+const noteMs = 6_000;
 
 export interface NoticeHandle {
   // The one notice in the place; the warning that the film may stop always takes it from the other.
-  readonly showing: "endsSoon" | "refusedSound" | undefined;
+  readonly showing: "endsSoon" | "refusedSound" | "lostSubtitles" | "smallWindow" | undefined;
+  // The subtitles the note about lost ones tells of.
+  readonly lostTrack: string | undefined;
   // The warning has had its time on its own: it only comes and goes with the bar now, and is not announced again.
   readonly besideBar: boolean;
   // The sound the other notice tells of.
@@ -21,15 +24,26 @@ export function soundToTell(telling: RefusedSound | undefined, refused: RefusedS
   return refused?.asking ? undefined : refused;
 }
 
+// Which of the quiet notes has the place when no warning does.
+function noteShowing(sound: boolean, lost: boolean, smallWindow: boolean): NoticeHandle["showing"] {
+  if (sound) return "refusedSound";
+  if (lost) return "lostSubtitles";
+  return smallWindow ? "smallWindow" : undefined;
+}
+
 // Which notice shows. The warning shows once on its own, then beside the bar while it lasts, and on its own again only
 // when it comes anew (forecasts). An open menu may reach over the place, so nothing shows with one: a warning already
 // shown comes back beside the bar, and one that came meanwhile waits for the menu to close. A sound that failed shows
-// once, unless the open menu's row or the warning is there.
-export function useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, opened, menuOpen, bandShown }: {
+// once, unless the open menu's row or the warning is there, and so do subtitles that didn't load. That these can't show
+// in the small window is said once a play: it waits for the place, and shows only while the film is in that window.
+export function useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, lost, smallWindow, opened, menuOpen, bandShown }: {
   endsSoon: boolean;
   forecasts: number;
   refusedSound: RefusedSound | undefined;
   onSoundTold: ((id: string) => void) | undefined;
+  lost: LostSubtitles | undefined;
+  // Picture subtitles are chosen and the film is in the small window, which can't draw them.
+  smallWindow: boolean;
   opened: boolean;
   menuOpen: boolean;
   bandShown: boolean;
@@ -39,6 +53,8 @@ export function useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, open
   const [closed, setClosed] = useState(false);
   const [menuWasOpen, setMenuWasOpen] = useState(menuOpen);
   const [telling, setTelling] = useState<RefusedSound>();
+  const [toldLost, setToldLost] = useState<object>();
+  const [smallNote, setSmallNote] = useState<"untold" | "up" | "told">("untold");
   if (!endsSoon && told !== forecasts) setTold(forecasts);
   if (menuOpen !== menuWasOpen) {
     setMenuWasOpen(menuOpen);
@@ -62,17 +78,33 @@ export function useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, open
   useEffect(() => {
     if (soundId === undefined) return;
     if (overruled) return onSoundTold?.(soundId);
-    const timer = window.setTimeout(() => onSoundTold?.(soundId), refusedSoundMs);
+    const timer = window.setTimeout(() => onSoundTold?.(soundId), noteMs);
     return () => window.clearTimeout(timer);
   }, [soundId, overruled, onSoundTold]);
+
+  const failure = opened && lost?.failure !== toldLost ? lost?.failure : undefined;
+  useEffect(() => {
+    if (failure === undefined) return;
+    if (overruled) return setToldLost(failure);
+    const timer = window.setTimeout(() => setToldLost(failure), noteMs);
+    return () => window.clearTimeout(timer);
+  }, [failure, overruled]);
+
+  const smallDue = opened && smallWindow && !overruled && !sound && !failure;
+  if (smallDue && smallNote === "untold") setSmallNote("up");
+  useEffect(() => {
+    if (smallNote !== "up") return;
+    const timer = window.setTimeout(() => setSmallNote("told"), noteMs);
+    return () => window.clearTimeout(timer);
+  }, [smallNote]);
 
   const close = useCallback(() => {
     setTold(forecasts);
     setClosed(true);
   }, [forecasts]);
 
-  const besideBar = !alone;
-  if (menuOpen) return { showing: undefined, besideBar, sound, close };
-  if (warning) return { showing: "endsSoon", besideBar, sound, close };
-  return { showing: sound && "refusedSound", besideBar, sound, close };
+  const notice = { besideBar: !alone, sound, lostTrack: lost?.track, close };
+  if (menuOpen) return { ...notice, showing: undefined };
+  if (warning) return { ...notice, showing: "endsSoon" };
+  return { ...notice, showing: noteShowing(sound !== undefined, failure !== undefined, smallDue && smallNote === "up") };
 }

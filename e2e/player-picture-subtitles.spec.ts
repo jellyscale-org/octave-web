@@ -153,3 +153,117 @@ test("the track of pictures is a row like any other, described as one caption se
   await page.keyboard.press("Escape");
   await showsLines(page, 4, ["foot"]);
 });
+
+const notice = (page: Page) => page.locator(".player-notice").getByRole("status");
+const lost = `${words["player.lostSubtitles.title"]({ track: "Japanese" })}${words["player.lostSubtitles.body"]()}`;
+const small = `${words["player.smallWindow.title"]()}${words["player.smallWindow.body"]()}`;
+
+// The list of cues is held until the test says how the server answers it, so a failure comes with the menu closed.
+async function holdManifest(page: Page) {
+  let answer: (refusal: { status: number; json: object } | undefined) => void = () => undefined;
+  const answered = new Promise<{ status: number; json: object } | undefined>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/bitmap/manifest.json", async (route) => {
+    const refusal = await answered;
+    await (refusal ? route.fulfill(refusal) : route.continue());
+  });
+  return answer;
+}
+
+test("a picture track that doesn't load goes off, says so over the film and on its row, and choosing it again tries again", async ({ page }) => {
+  await cookie(page, "fake-pictures", "hd");
+  const answer = await holdManifest(page);
+  await watchPictures(page);
+  await expect(notice(page)).toHaveText("");
+
+  answer({ status: 404, json: {} });
+  await expect(notice(page)).toHaveText(lost);
+  await openTracks(page);
+  await expect(notice(page)).toHaveText("");
+  await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
+  const japanese = subtitleRow(page, "Japanese");
+  await expect(japanese).toHaveAccessibleDescription(new RegExp(words["tracks.subtitlesNotLoaded"]()));
+  await expect(japanese).not.toHaveAttribute("aria-disabled", "true");
+
+  await page.unroute("**/bitmap/manifest.json");
+  await japanese.click();
+  await expect(japanese).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await showsLines(page, 4, ["foot"]);
+});
+
+test("the note about lost subtitles is gone after six seconds", async ({ page }) => {
+  await cookie(page, "fake-pictures", "hd");
+  const answer = await holdManifest(page);
+  await watchPictures(page);
+
+  answer({ status: 404, json: {} });
+  await expect(notice(page)).toHaveText(lost);
+  await expect(notice(page)).toHaveText("", { timeout: 8_000 });
+});
+
+test("a track the server can't deliver can't be chosen for the rest of the play, and leaves the sound free to change", async ({ page }) => {
+  await cookie(page, "fake-pictures", "hd");
+  const answer = await holdManifest(page);
+  await watchPictures(page);
+
+  answer({ status: 409, json: { service: "jellyscale", reason: "track-unavailable", action: "choose-another" } });
+  await expect(notice(page)).toHaveText(lost);
+  await openTracks(page);
+  const japanese = subtitleRow(page, "Japanese");
+  await expect(japanese).toHaveAttribute("aria-disabled", "true");
+  await expect(japanese).toHaveAccessibleDescription(new RegExp(words["tracks.unavailable"]()));
+  // Said to a screen reader as the menu opens on it.
+  await expect(page.locator(".player-tracks ~ [aria-live]")).toHaveText(words["tracks.unavailable"]());
+
+  const asked = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/api/v1/playbacks"));
+  await page.getByRole("group", { name: words["heading.audio"]() }).getByRole("menuitemradio", { name: /^French/ }).click();
+  expect(((await asked).postDataJSON() as { subtitleTrackId?: string }).subtitleTrackId).toBeUndefined();
+  await expect(japanese).toHaveAttribute("aria-disabled", "true");
+  await expect(subtitleRow(page, words["tracks.off"]())).toHaveAttribute("aria-checked", "true");
+
+  // The key that turns subtitles back on takes another track, never the one that can't be delivered.
+  await page.keyboard.press("Escape");
+  const next = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/api/v1/playbacks"));
+  await page.keyboard.press("c");
+  expect(((await next).postDataJSON() as { subtitleTrackId?: string }).subtitleTrackId).not.toBe("rooms-pictures");
+});
+
+test.describe("the small window", () => {
+  test.skip(({ browserName }) => browserName === "firefox", "Firefox gives a page no picture-in-picture of its own");
+
+  const button = (page: Page) => page.getByRole("button", { name: words["action.pictureInPicture"]() });
+
+  async function toggleSmallWindow(page: Page, pressed: "true" | "false") {
+    await showTheBand(page);
+    await button(page).click();
+    await expect(button(page)).toHaveAttribute("aria-pressed", pressed);
+  }
+
+  test("the page says once a play that these subtitles can't show there", async ({ page }) => {
+    await cookie(page, "fake-pictures", "hd");
+    await watchPictures(page);
+    await showsLines(page, 4, ["foot"]);
+    await expect(notice(page)).toHaveText("");
+
+    await toggleSmallWindow(page, "true");
+    await expect(notice(page)).toHaveText(small);
+    await expect(notice(page)).toHaveText("", { timeout: 8_000 });
+    await toggleSmallWindow(page, "false");
+    await toggleSmallWindow(page, "true");
+    await expect(notice(page)).toHaveText("");
+  });
+
+  test("a picture subtitle chosen while the film is there says it once the menu has closed", async ({ page }) => {
+    await cookie(page, "fake-pictures", "hd");
+    await watchPaused(page);
+    await toggleSmallWindow(page, "true");
+    await openTracks(page);
+    await subtitleRow(page, "Japanese").click();
+    await expect(subtitleRow(page, "Japanese")).toHaveAttribute("aria-checked", "true");
+    await expect(notice(page)).toHaveText("");
+    await page.keyboard.press("Escape");
+    await expect(notice(page)).toHaveText(small);
+  });
+});

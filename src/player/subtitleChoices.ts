@@ -32,13 +32,17 @@ function asRow(id: string | undefined, own: readonly PlayerTrack[], pickedId: st
 
 // The title's subtitles in place of the one the player shows from a link, which is always the Play's pick. Any the
 // stream carries itself stay, as they switch without a new Play. A pick whose link didn't load says so under its own
-// row, with Off marked, rather than in the menu's foot.
-export function withTitleSubtitles(tracks: Tracks, choice: SubtitleChoice | undefined): Tracks {
+// row, with Off marked, rather than in the menu's foot; one the server can't deliver can't be chosen again.
+export function withTitleSubtitles(tracks: Tracks, choice: SubtitleChoice | undefined, unavailable: ReadonlySet<string> = new Set()): Tracks {
   if (!choice) return tracks;
   const own = tracks.subtitles.filter((track) => !track.outside);
   const failed = tracks.notLoaded;
   const pickFailed = failed?.kind === "subtitles" && tracks.subtitles.some((track) => track.outside && track.label === failed.choice);
-  const rows = choice.rows.map((row) => (pickFailed && row.id === choice.pickedId ? { ...row, note: words["tracks.subtitlesNotLoaded"]() } : row));
+  const rows = choice.rows.map((row) => {
+    if (unavailable.has(row.id)) return { ...row, note: words["tracks.unavailable"](), disabled: true, failed: true };
+    if (pickFailed && row.id === choice.pickedId) return { ...row, note: words["tracks.subtitlesNotLoaded"](), failed: true };
+    return row;
+  });
   return {
     ...tracks,
     subtitles: interfaceLanguageFirst([...rows, ...own], (track) => track.language),
