@@ -69,6 +69,13 @@ test("Subtitles names the saved language's track where the film has it, and Play
   expect(body.subtitleTrackId).toBeUndefined();
 });
 
+test("Subtitles reads Off where the film lacks the saved language, although the file marks a default", async ({ page }) => {
+  await signedInWith(page, always("deu"));
+  await page.goto(titleOf("film-reels"));
+  await expect(pill(page, "subtitles", words["tracks.off"]())).toBeVisible();
+  expect((await played(page, "Reels")).subtitleTrackId).toBeUndefined();
+});
+
 test("a saved language the film lacks leaves Subtitles Off and Audio on the server's choice", async ({ page }) => {
   await signedInWith(page, { ...always("deu"), ...sounding("kor") });
   await page.goto(titleOf("film-dubbed"));
@@ -106,7 +113,9 @@ test("a kept subtitle choice is named before the saved language, and an Off pick
   await pill(page, "subtitles", "French · Signs & foreign").click();
   await choice(page, words["tracks.off"]()).click();
   await expect(pill(page, "subtitles", words["tracks.off"]())).toBeVisible();
-  expect((await played(page, "12 Rooms")).subtitleTrackId).toBeUndefined();
+  const body = await played(page, "12 Rooms");
+  expect(body.subtitleTrackId).toBeUndefined();
+  expect(body.preferredSubtitleLanguage).toBeUndefined();
 });
 
 test("another profile's page shows that profile's own", async ({ page }) => {
