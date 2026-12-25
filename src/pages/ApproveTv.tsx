@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { Busy, Fallback, Leaving, OutcomePage, Question, TypeCode } from "../components/ApproveViews.tsx";
+import { Busy, Fallback, Leaving, OutcomePage, Question, TypeCode, type ApprovalAccount } from "../components/ApproveViews.tsx";
 import { refusalWords } from "../components/ListStates.tsx";
-import { sessionState, signInAfresh, useSession } from "../signIn/session.ts";
+import { sessionState, signedInAt, signInAfresh, useSession } from "../signIn/session.ts";
 import { normalizeTvCode } from "../signIn/tvCode.ts";
 import {
   approve,
@@ -36,7 +36,7 @@ type View =
   | { kind: "busy"; code: string }
   // Back from the sign-in page without a proof: one button to go again. Expired after a sign-in that ended.
   | { kind: "fallback"; code: string; message: Message; expired: boolean; leaving: boolean }
-  | { kind: "question"; device: TvDevice; again: boolean; approving: boolean; offline: boolean }
+  | { kind: "question"; device: TvDevice; account: ApprovalAccount; again: boolean; approving: boolean; offline: boolean }
   | { kind: "outcome"; outcome: Outcome; device: TvDevice; leaving: boolean };
 
 function fallbackFor(code: string, refusal: string | null): View {
@@ -72,7 +72,12 @@ function refusedCode(code: string, alert: { title: string; body: string }): View
 }
 
 function viewOf(found: Found, code: string): View {
-  if (found.kind === "found") return { kind: "question", device: found.device, again: !firstShowing(), approving: false, offline: false };
+  if (found.kind === "found") {
+    // Read once, with the question, so no line changes under a pointer. A sign-in that replaces this one meanwhile
+    // leaves the name as it is, and Approve then sends nothing.
+    const account = { name: sessionState().accountName, signedInAt: signedInAt() };
+    return { kind: "question", device: found.device, account, again: !firstShowing(), approving: false, offline: false };
+  }
   if (found.kind === "code-ended") return refusedCode(code, noDeviceAlert);
   // This browser's sign-in ended: the page is usually being replaced, and if it isn't, a press signs in again.
   if (found.kind === "refused" && found.reason === "not-signed-in") return fallbackFor(code, "sign-in-ended");
@@ -248,6 +253,7 @@ export function ApproveTv() {
       return (
         <Question
           device={view.device}
+          account={view.account}
           again={view.again}
           approving={view.approving}
           offline={view.offline}

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type FormEvent, type ReactNode } from "react";
+import { dayFormat } from "../data/accountLine.ts";
 import { shortName } from "../data/untrusted.ts";
 import { actionLabels, kindOf, notYet, outcomeWords, type Action, type Message, type Outcome } from "../pages/approveWords.ts";
 import type { TvDevice } from "../signIn/tvApproval.ts";
@@ -190,8 +191,25 @@ export function Fallback({ message, expired, leaving, signedIn, onSignIn }: Fall
   );
 }
 
+// The account the device will be signed in to: its own name, when it has one, and when this browser signed in.
+export interface ApprovalAccount {
+  name: string | null;
+  signedInAt: number | null;
+}
+
+function AccountValue({ name, signedInAt }: ApprovalAccount) {
+  if (name === null) return <dd className="approve__value">{words["approve.accountValue"]()}</dd>;
+  return (
+    <dd>
+      <span className="approve__value"><bdi>{name}</bdi></span>
+      {signedInAt !== null && <span className="approve__hint">{words["approve.accountSignedIn"]({ date: dayFormat.format(signedInAt) })}</span>}
+    </dd>
+  );
+}
+
 interface QuestionProps {
   device: TvDevice;
+  account: ApprovalAccount;
   // Shown again for the same proof: nothing was approved yet.
   again: boolean;
   approving: boolean;
@@ -200,7 +218,7 @@ interface QuestionProps {
   onDecline: () => void;
 }
 
-export function Question({ device, again, approving, offline, onApprove, onDecline }: QuestionProps) {
+export function Question({ device, account, again, approving, offline, onApprove, onDecline }: QuestionProps) {
   const name = shortName(device.name);
   return (
     <Page heading={words["approve.title"]()} viewKey="question" focusHeading={false} mainClassName="approve__main">
@@ -216,7 +234,7 @@ export function Question({ device, again, approving, offline, onApprove, onDecli
         </div>
         <div className="approve__fact">
           <dt>{words["approve.account"]()}</dt>
-          <dd className="approve__value">{words["approve.accountValue"]()}</dd>
+          <AccountValue {...account} />
         </div>
       </dl>
       <div className="approve__match">

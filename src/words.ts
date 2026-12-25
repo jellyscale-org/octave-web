@@ -238,6 +238,7 @@ export const words = {
   "approve.server": () => `Server`,
   "approve.account": () => `Account`,
   "approve.accountValue": () => `The one signed in on this browser`,
+  "approve.accountSignedIn": ({ date }: { date: string | number }) => `Signed in on ${date}`,
   "approve.codeToMatch": () => `The TV should show this code:`,
   "approve.warnOnly": () => `Only approve a device you’re holding or can see.`,
   "approve.leaving": () => `Opening the sign-in page to approve a device…`,
