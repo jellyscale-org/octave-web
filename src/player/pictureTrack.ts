@@ -1,21 +1,15 @@
 import type { BitmapCanvas, BitmapCueManifest, BitmapObject } from "../contract/models.ts";
 import { cuesAt, wantedWindows } from "./bitmapManifest.ts";
 import type { MediaScope } from "./linkGuard.ts";
-import { fetchManifest, fetchPack, PicturesFailed, type Patience } from "./pictureFetch.ts";
+import { SubtitlesFailed, usualLimits, type Lateness, type Patience, type WaitLimits } from "./patientFetch.ts";
+import { fetchManifest, fetchPack } from "./pictureFetch.ts";
 
 // One picture subtitle as it plays. It is told the time, frame by frame, and holds the pictures near it: it asks for
 // what is wanted, drops what a jump no longer needs, and says when its pictures are late and when the track has failed.
 
-export interface PictureLimits {
-  // How long no answer, or a failure that may pass, is borne.
-  readonly quietMs: number;
-  // How long a server still reading is borne with no window newly listed.
-  readonly readingMs: number;
-  readonly loadingAfterMs: number;
-  readonly slowAfterMs: number;
-}
+export type PictureLimits = WaitLimits;
+export type { Lateness };
 
-const usualLimits: PictureLimits = { quietMs: 10_000, readingMs: 60_000, loadingAfterMs: 2_000, slowAfterMs: 10_000 };
 // The length of a window before the list says it.
 const usualWindowMs = 300_000;
 const packsKept = 3;
@@ -45,9 +39,6 @@ export interface PictureTrack {
   canvas(): BitmapCanvas | undefined;
   close(): void;
 }
-
-// How long the pictures for the time showing have been on their way.
-export type Lateness = "loading" | "slow";
 
 export interface PictureListener {
   failed(why: "unavailable" | "failed"): void;
@@ -145,7 +136,7 @@ export function openPictureTrack(scope: MediaScope, link: string, listener: Pict
       (error: unknown) => {
         if (cancel.signal.aborted) return;
         loading.delete(window);
-        const why = error instanceof PicturesFailed ? error.why : "failed";
+        const why = error instanceof SubtitlesFailed ? error.why : "failed";
         if (why === "unavailable") return fail("unavailable");
         if (why === "stalled" || window === list) return fail("failed");
         lose(window);
