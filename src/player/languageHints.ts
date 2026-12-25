@@ -1,4 +1,4 @@
-import type { Track, Version } from "../contract/models.ts";
+import type { Playback, Track, Version } from "../contract/models.ts";
 import type { Languages } from "../data/languagePreferences.ts";
 import { canChoose } from "../data/subtitleRule.ts";
 import { words } from "../words.ts";
@@ -25,9 +25,7 @@ export interface HintFacts {
   readonly subtitlePick: string | undefined;
   // The viewer turned subtitles off, or chose a subtitle the stream carries.
   readonly subtitlesChosen: boolean;
-  // The device lets the server choose its sound: the device statement says so, and this one does not on the web.
-  readonly audioHintTakesEffect: boolean;
-  // The audio tracks of each version that might play: one where a version is asked for, else every ready one.
+  // The audio tracks of each version that might play: every ready one, as the server may play another than asked.
   readonly audioTracks: readonly (readonly Track[])[];
 }
 
@@ -56,24 +54,6 @@ function sameLanguage(first: string | null | undefined, second: string): boolean
 // The sound of the film itself: no commentary and no description.
 function plainSounds(tracks: readonly Track[]): Track[] {
   return tracks.filter((track) => !track.commentary && !track.audioDescription);
-}
-
-// The language one version is expected to play in: the viewer's pick, else the hinted language where the hint takes
-// effect and the version has it, else the track the file plays by default.
-function expectedIn(tracks: readonly Track[], audioPick: string | undefined, audioHint: string | undefined): string | null | undefined {
-  if (audioPick !== undefined) return tracks.find((track) => track.id === audioPick)?.language;
-  const sounds = plainSounds(tracks);
-  const hinted = audioHint === undefined ? undefined : sounds.find((track) => sameLanguage(track.language, audioHint));
-  return (hinted ?? sounds.find((track) => track.default) ?? sounds[0])?.language;
-}
-
-// The language the film is expected to play in, where every version that might play with the pick agrees on one. None
-// where that isn't known, which counts as a different language.
-function expectedAudio(facts: HintFacts, audioHint: string | undefined): string | null | undefined {
-  const candidates = facts.audioPick === undefined ? facts.audioTracks : facts.audioTracks.filter((tracks) => tracks.some((track) => track.id === facts.audioPick));
-  const languages = candidates.map((tracks) => primaryLanguage(expectedIn(tracks, facts.audioPick, audioHint)));
-  const [first] = languages;
-  return languages.every((language) => language === first) ? first : undefined;
 }
 
 // The tracks of one version that are the saved language: an exact language before a shared base language, never a
@@ -105,6 +85,15 @@ export function savedSound(language: string | null | undefined, versions: readon
   return holding[0]?.matches[0]?.id;
 }
 
+// The sound the server plays when asked for none: the one marked original, the default before the others, unless the
+// film has the saved language.
+// shortcut: the server keeps the default where it can't send the original, which only Play's answer can say.
+export function originalSound(saved: string | null | undefined, tracks: readonly Track[]): string | undefined {
+  const sounds = plainSounds(tracks).filter((track) => !track.beside);
+  if (saved && sounds.some((track) => sameLanguage(track.language, saved))) return undefined;
+  return defaultSound(sounds.filter((track) => track.original === true))?.id;
+}
+
 function playsByDefault({ tracks, matches }: { tracks: readonly Track[]; matches: readonly Track[] }): boolean {
   return matches.some((track) => track === defaultSound(tracks));
 }
@@ -114,22 +103,53 @@ function audioHint(facts: HintFacts): string | undefined {
   return facts.languages?.audio ?? undefined;
 }
 
-function subtitleHint(facts: HintFacts, audio: string | undefined): string | undefined {
+// No sound this Play could be answered with is another language: the one picked, else any the film has.
+function onlyHeardIn(facts: HintFacts, language: string): boolean {
+  const all = facts.audioTracks.flat();
+  const sounds = facts.audioPick === undefined ? all : all.filter((track) => track.id === facts.audioPick);
+  return sounds.length > 0 && sounds.every((track) => sameLanguage(track.language, language));
+}
+
+// Which sound plays is known only from Play's answer, so subtitles that may be needed are hinted before it and settled
+// after it: asking then would start the film again.
+function subtitleHint(facts: HintFacts): string | undefined {
   const { languages } = facts;
   if (!facts.fields.subtitles || facts.subtitlePick !== undefined || facts.subtitlesChosen) return undefined;
   if (languages === undefined || languages.subtitles === "off" || languages.subtitleLanguage === null) return undefined;
-  if (languages.subtitles === "always") return languages.subtitleLanguage;
-  const heard = expectedAudio(facts, facts.audioHintTakesEffect ? audio : undefined);
-  return sameLanguage(heard, languages.subtitleLanguage) ? undefined : languages.subtitleLanguage;
+  if (languages.subtitles === "when-needed" && onlyHeardIn(facts, languages.subtitleLanguage)) return undefined;
+  return languages.subtitleLanguage;
 }
 
 export function hintsFor(facts: HintFacts): Hints {
   const audio = audioHint(facts);
-  const subtitles = subtitleHint(facts, audio);
+  const subtitles = subtitleHint(facts);
   return {
     ...(audio === undefined ? {} : { audio }),
     ...(subtitles === undefined ? {} : { subtitles }),
   };
+}
+
+// The sound an answer plays: the one it names, else the version's default.
+function heardSound(playback: Playback, versions: readonly VersionTracks[] | undefined): Track | undefined {
+  const tracks = versions?.find((version) => version.versionId === playback.versionId)?.tracks ?? [];
+  const named = playback.selectedAudioTrackId;
+  return named === undefined ? defaultSound(tracks) : tracks.find((track) => track.id === named);
+}
+
+// Play's answer with the hinted subtitle left off where it isn't wanted: the viewer has turned subtitles off since, or
+// wanted them only for another language and the sound is theirs. A sound whose language isn't known counts as another.
+export function neededSubtitles(
+  playback: Playback,
+  hints: Hints,
+  languages: Languages | undefined,
+  versions: readonly VersionTracks[] | undefined,
+  turnedOff: boolean,
+): { readonly playback: Playback; readonly hints: Hints } {
+  const hinted = hints.subtitles;
+  if (hinted === undefined) return { playback, hints };
+  const understood = languages?.subtitles === "when-needed" && sameLanguage(heardSound(playback, versions)?.language, hinted);
+  if (!turnedOff && !understood) return { playback, hints };
+  return { playback: { ...playback, selectedSubtitleTrackId: undefined }, hints: hints.audio === undefined ? {} : { audio: hints.audio } };
 }
 
 export interface UnmetNotes {

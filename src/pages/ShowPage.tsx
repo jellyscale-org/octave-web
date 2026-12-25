@@ -284,7 +284,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
       <TrackRows
         audio={audio}
         subtitles={subtitles}
-        chosenAudio={chosenTrack(audio, chosenAudio ?? kept.audio)?.track.id}
+        chosenAudio={chosenTrack(audio, chosenAudio ?? kept.plays(playVersion))?.track.id}
         chosenSubtitles={chosenSubtitle(subtitles, chosenSubtitles ?? kept.subtitles)}
         onAudio={(id) => {
           setChosenAudio(id);

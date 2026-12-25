@@ -99,7 +99,7 @@ test("Play carries the saved subtitle language as a hint and the saved audio lan
   await expect(subtitleGroup(page).getByText(/subtitles (here|this)/)).toHaveCount(0);
 });
 
-test("a film the profile's audio already speaks gets no subtitle hint for when-needed, and the default film gets no audio hint", async ({ page }) => {
+test("a film the profile's audio already speaks gets no subtitles for when-needed, and the default film gets no audio hint", async ({ page }) => {
   const bodies = playBodies(page);
   await signedInWith(page, { ...original, subtitleMode: "when-needed", preferredSubtitleLanguage: "eng" });
   await page.goto(watchRooms);
@@ -108,7 +108,8 @@ test("a film the profile's audio already speaks gets no subtitle hint for when-n
   expect(bodies).toHaveLength(1);
   expect(bodies[0]?.audioTrackId).toBeUndefined();
   expect(bodies[0]?.preferredAudioLanguage).toBeUndefined();
-  expect(bodies[0]?.preferredSubtitleLanguage).toBeUndefined();
+  // The film has French sound too, so the subtitle is asked for, and left off once the answer plays the English.
+  expect(bodies[0]?.preferredSubtitleLanguage).toBe("eng");
   await openTracks(page);
   expect(await checkedRows(subtitleGroup(page))).toEqual([words["tracks.off"]()]);
   expect(await checkedRows(audioGroup(page))).toEqual(["English 5.1, AAC, original"]);
@@ -298,3 +299,50 @@ for (const width of [390, 412, 599]) {
     expect(await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   });
 }
+
+// Paper Lanterns has an English dub as its default and the original in Japanese, which the server plays unasked.
+const watchDubbed = `${fakeServerAddress}#/watch/film-dubbed`;
+const titleDubbed = `${fakeServerAddress}#/title/film-dubbed`;
+const japanese = "Japanese 5.1, AAC\nPlays in stereo";
+const english = "English 5.1, AAC, original";
+
+test("subtitles for when needed follow a foreign original that plays over the default dub, and the title page names it", async ({ page }) => {
+  const bodies = playBodies(page);
+  await signedInWith(page, { ...original, subtitleMode: "when-needed", preferredSubtitleLanguage: "eng" });
+  await page.goto(titleDubbed);
+  await expect(page.getByRole("button", { name: new RegExp(`${words["heading.audio"]()}.*Japanese`) })).toBeVisible();
+
+  await page.goto(watchDubbed);
+  await startPlaying(page);
+  expect(bodies).toHaveLength(1);
+  await openTracks(page);
+  expect(await checkedRows(audioGroup(page))).toEqual([japanese]);
+  expect(await checkedRows(subtitleGroup(page))).toEqual(["English"]);
+});
+
+test("an original in the viewer's language over a foreign default gets no subtitles for when needed", async ({ page }) => {
+  const bodies = playBodies(page);
+  await signedInWith(page, { ...original, subtitleMode: "when-needed", preferredSubtitleLanguage: "jpn" });
+  await page.goto(watchDubbed);
+  await startPlaying(page);
+  expect(bodies).toHaveLength(1);
+  await openTracks(page);
+  expect(await checkedRows(audioGroup(page))).toEqual([japanese]);
+  expect(await checkedRows(subtitleGroup(page))).toEqual([words["tracks.off"]()]);
+  await expect(subtitleGroup(page).getByText(/^No Japanese /)).toHaveCount(0);
+});
+
+test("a saved audio language the default already plays keeps the dub, with no subtitles and one request", async ({ page }) => {
+  const bodies = playBodies(page);
+  await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "eng", subtitleMode: "when-needed", preferredSubtitleLanguage: "eng" });
+  await page.goto(titleDubbed);
+  await expect(page.getByRole("button", { name: new RegExp(`${words["heading.audio"]()}.*English`) })).toBeVisible();
+
+  await page.goto(watchDubbed);
+  await startPlaying(page);
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]?.audioTrackId).toBeUndefined();
+  await openTracks(page);
+  expect(await checkedRows(audioGroup(page))).toEqual([english]);
+  expect(await checkedRows(subtitleGroup(page))).toEqual([words["tracks.off"]()]);
+});
