@@ -228,6 +228,15 @@ test("where the saved subtitles aren't needed for this sound, the signs show ins
   await expectChecked(page, signs);
 });
 
+test("where the saved subtitle language isn't there, the signs show and the menu still says so", async ({ page }) => {
+  await watchWithSaved(page, { subtitleMode: "always", preferredSubtitleLanguage: "spa" }, "film-signs");
+
+  await openTracks(page);
+  await expect(row(page, signs)).toHaveAttribute("aria-checked", "true");
+  const menu = page.getByRole("menu", { name: words["heading.subtitlesAndAudio"]() });
+  await expect(menu.getByText(words["tracks.noSubtitlesInLanguage"]({ language: "Spanish" }))).toBeVisible();
+});
+
 test("another sound brings the signs of its language, and none after the viewer's Off", async ({ page }) => {
   const bodies = playBodies(page);
   const kept: unknown[] = [];
