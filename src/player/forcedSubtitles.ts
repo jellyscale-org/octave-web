@@ -64,14 +64,15 @@ interface SubtitleRow {
 }
 
 // The subtitle C turns on: the one last played, else the full track in the sound's language, else the first full one.
-// Signs that showed by themselves are not one the viewer had on, and a text copy is never turned on for them.
+// Signs that showed by themselves are not one the viewer had on, so they come back only where there is no full track to
+// turn on instead. A text copy is never turned on for them.
 export function subtitleForC(rows: readonly SubtitleRow[], lastPlayed: string | undefined, handPicked: ReadonlySet<string>, sound: string | undefined): string | undefined {
   const playable = rows.filter((row) => !row.disabled);
-  const last = playable.find((row) => row.id === lastPlayed && (!row.forced || handPicked.has(row.id)));
-  if (last) return last.id;
+  const last = playable.find((row) => row.id === lastPlayed);
+  if (last && (!last.forced || handPicked.has(last.id))) return last.id;
   const full = playable.filter((row) => !row.forced && !row.textCopy);
   const language = primaryLanguage(sound);
-  return (full.find((row) => language !== undefined && primaryLanguage(row.language) === language) ?? full[0])?.id;
+  return (full.find((row) => language !== undefined && primaryLanguage(row.language) === language) ?? full[0] ?? last)?.id;
 }
 
 // The answer, or nothing once the wait is over.
@@ -82,11 +83,12 @@ export function answeredWithin<Answer>(answer: Promise<Answer>, ms: number): Pro
   });
 }
 
-// A Play's answer and what it was hinted, with the signs the server refused where it did.
+// A Play's answer and what it was hinted, with the signs the server refused, or didn't send, where it did.
 export interface Answered {
   readonly playback: Playback;
   readonly hints: Hints;
   readonly refused?: string;
+  readonly missed?: string;
 }
 
 export interface SecondPlay {
@@ -112,5 +114,6 @@ export async function withSigns(first: Answered, title: TitleTracks, ahead: stri
     return { playback: answer.value, hints: first.hints };
   }
   void asking.then((late) => late.kind === "ok" && plays.end(late.value.id), () => undefined);
-  return answer !== undefined && trackRefused(answer) ? { ...answered, refused: signs } : answered;
+  if (answer !== undefined && trackRefused(answer)) return { ...answered, refused: signs };
+  return { ...answered, missed: signs };
 }

@@ -20,6 +20,8 @@ export interface SubtitleChoice {
   readonly joinedId?: string;
   // The subtitle a Play was last refused as one the server can't deliver.
   readonly undeliverable?: { readonly id: string };
+  // Signs a Play was to bring and didn't; their row can still be chosen.
+  readonly missed?: { readonly id: string };
   // Plays the choice in a new Play where it needs one: true when it does, so the player's own tracks are left alone.
   // turnOff is called when that Play doesn't play: the film plays on with subtitles off.
   // A choice for this play only neither keeps a subtitle for the film or show nor forgets the kept one.
@@ -42,7 +44,8 @@ export function withTitleSubtitles(tracks: Tracks, choice: SubtitleChoice | unde
   const pickFailed = failed?.kind === "subtitles" && tracks.subtitles.some((track) => track.outside && track.label === failed.choice);
   const rows = choice.rows.map((row) => {
     if (unavailable.has(row.id)) return { ...row, note: words["tracks.unavailable"](), disabled: true, failed: true };
-    if (pickFailed && row.id === choice.pickedId) return { ...row, note: words["tracks.subtitlesNotLoaded"](), failed: true };
+    const notLoaded = row.id === choice.missed?.id || (pickFailed && row.id === choice.pickedId);
+    if (notLoaded) return { ...row, note: words["tracks.subtitlesNotLoaded"](), failed: true };
     return row;
   });
   return {
@@ -74,9 +77,9 @@ export function subtitleChoice(
   clearPick: (thisPlayOnly?: boolean) => void,
   interfaceCode = interfaceLanguage(),
 ): SubtitleChoice | undefined {
-  const { pickedId, pendingId, joinedId, keptId, undeliverable } = subtitles;
+  const { pickedId, pendingId, joinedId, keptId, undeliverable, missed } = subtitles;
   // Of tracks that read alike the first of these has the row, in the order the menu checks them.
-  const rows = namedTracks(version, "subtitle", interfaceCode, [joinedId, pickedId, pendingId, keptId, undeliverable?.id]).map((named) => rowOf(named.track, named.name));
+  const rows = namedTracks(version, "subtitle", interfaceCode, [joinedId, pickedId, pendingId, keptId, undeliverable?.id, missed?.id]).map((named) => rowOf(named.track, named.name));
   if (!subtitles.picks || rows.length === 0) return undefined;
   const choose = (id: string | undefined, turnOff: () => void, thisPlayOnly?: boolean) => {
     // Already on its way: no second Play.
@@ -95,5 +98,5 @@ export function subtitleChoice(
     });
     return true;
   };
-  return { rows, pickedId, pendingId, joinedId, undeliverable, choose };
+  return { rows, pickedId, pendingId, joinedId, undeliverable, missed, choose };
 }

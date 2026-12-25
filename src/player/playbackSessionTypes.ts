@@ -46,6 +46,8 @@ export interface SessionSubtitles {
   readonly refusedId?: string;
   // The subtitle a Play was last refused as one the server can't deliver, a new record for each refusal.
   readonly undeliverable?: { readonly id: string };
+  // Signs a Play was to bring and didn't, with nothing wrong in the track, a new record for each.
+  readonly missed?: { readonly id: string };
 }
 
 // How a subtitle pick ended: playing in a new Play; not played, so the film plays on as it was with subtitles off; or

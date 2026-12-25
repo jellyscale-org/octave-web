@@ -840,6 +840,10 @@ titleDetails.set("film-signs-versions", film("film-signs-versions", "Waymarks", 
   ready("waymarks-4k", 90, 3840, "sdr", [...signsSounds, track("waymarks-signs", "subtitle", "eng", { forced: true })]),
   ready("waymarks-1080", 90, 1920, "sdr", signsSounds),
 ]));
+// Signs with no full track beside them.
+titleDetails.set("film-signs-only", film("film-signs-only", "Waypoints", 2012, [
+  ready("waypoints-version", 90, 1920, "sdr", [...signsSounds, track("waypoints-signs", "subtitle", "eng", { forced: true })]),
+]));
 // Signs kept beside the film, which the server can't send yet.
 titleDetails.set("film-signs-beside", film("film-signs-beside", "Annexes", 2014, [
   ready("annexes-version", 90, 1920, "sdr", [
