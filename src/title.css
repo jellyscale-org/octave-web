@@ -453,6 +453,12 @@
   display: block;
   aspect-ratio: 16 / 9;
   background: var(--sys-color-surface-placeholder);
+  transition: filter var(--sys-motion-duration-focus) var(--sys-motion-easing-standard);
+}
+
+/* Only an episode that plays has a link. The still brightens, not the box round it, whose ring keeps its color. */
+.episode-card:has(.episode-card__play):hover .episode-card__still {
+  filter: brightness(1.12);
 }
 
 .episode-card__still img {
