@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { words } from "../src/words.ts";
+import { expectBarSaysResumed, expectOpenedInFull, holdPlace, signInWithPlace } from "./filmStarts.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
@@ -350,6 +351,36 @@ test("a first pick the server is still reading says so on its row, then over the
   await showsLines(page, 4, ["foot"]);
   await openTracks(page);
   await expect(japanese).not.toHaveAccessibleDescription(loading);
+});
+
+test("a film long on its way to its place opens in full before it says its subtitles are still being read", async ({ page }) => {
+  test.setTimeout(60_000);
+  await signInWithPlace(page, "film-rooms", 7);
+  const arrive = await holdPlace(page);
+  await holdReading(page);
+  await page.goto(watchRooms);
+  await expect(video(page)).toHaveAttribute("src", /./);
+  await openTracks(page);
+  await subtitleRow(page, "Japanese").click();
+  await expect(subtitleRow(page, "Japanese")).toHaveAccessibleDescription(loading);
+  await page.keyboard.press("Escape");
+  // Every step of the opening at which the notice had words.
+  await page.evaluate(() => {
+    const said: (string | undefined)[] = [];
+    Object.assign(window, { said });
+    new MutationObserver(() => {
+      if (document.querySelector(".player-notice [role=status]")?.textContent) said.push(document.querySelector<HTMLElement>(".player")?.dataset["opening"]);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+  });
+  // Past the ten seconds, with the lights still turning.
+  await page.waitForTimeout(11_000);
+  await expect(page.locator(".player")).toHaveAttribute("data-opening", "waiting");
+  await arrive();
+
+  await expectOpenedInFull(page, 7);
+  await expect(notice(page)).toHaveText(slow);
+  expect(new Set(await page.evaluate(() => (window as unknown as { said: (string | undefined)[] }).said))).toEqual(new Set([undefined]));
+  await expectBarSaysResumed(page, "0:07");
 });
 
 test("with the menu open when ten seconds pass nothing is said over the film, and the row keeps its line", async ({ page }) => {

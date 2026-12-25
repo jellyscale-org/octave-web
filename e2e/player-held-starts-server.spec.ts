@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
-import { button, currentTime, expectBarSaysResumed, expectOpenedInFull, forgetStarts, french, holdFilm, isPaused, openAudio, opened, resumedLine, rooms, signInWithPlace, starts, streamStartSeconds, video, watch } from "./filmStarts.ts";
+import { button, currentTime, expectBarSaysResumed, expectOpenedInFull, forgetStarts, french, holdFilm, holdPlace, isPaused, openAudio, opened, resumedLine, rooms, signInWithPlace, starts, streamStartSeconds, video, watch } from "./filmStarts.ts";
 import { emptyBrowser } from "./servers.ts";
 
 // Until the O has opened the film is held on its first frame. What is asked of it meanwhile, and what takes its place,
@@ -98,16 +98,7 @@ test("Play and Pause pressed at once before the first frame leave the film waiti
 
 test("a film played while it still looks for its place, then replaced while the O opens, plays", async ({ page }) => {
   await signInWithPlace(page, rooms, 7);
-  // The film has frames but says it is still seeking, until the test lets it be there.
-  await page.addInitScript(() => {
-    const native = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "seeking")?.get;
-    let looking = true;
-    Object.defineProperty(HTMLMediaElement.prototype, "seeking", { configurable: true, get() { return looking || native?.call(this); } });
-    Object.assign(window, { arrive: () => {
-      looking = false;
-      document.querySelector("video")?.dispatchEvent(new Event("seeked"));
-    } });
-  });
+  const arrive = await holdPlace(page);
   await watch(page, rooms);
   await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState), { timeout: 20_000 }).toBeGreaterThan(1);
   await openAudio(page);
@@ -116,7 +107,7 @@ test("a film played while it still looks for its place, then replaced while the 
     element.addEventListener("play", resolve, { once: true });
     document.querySelector<HTMLElement>("[aria-label=Play]")?.click();
   }));
-  await page.evaluate(() => (window as unknown as { arrive: () => void }).arrive());
+  await arrive();
 
   await expect(french(page)).toHaveAttribute("aria-checked", "true", { timeout: 20_000 });
   await opened(page);

@@ -149,6 +149,24 @@ export async function holdFilm(page: Page): Promise<() => void> {
   return () => release();
 }
 
+// The film has a first frame but says it is still fetching its way to its place, until the function it gives is called.
+export async function holdPlace(page: Page): Promise<() => Promise<void>> {
+  await page.addInitScript(() => {
+    const film = HTMLMediaElement.prototype;
+    const native = (name: "seeking" | "networkState") => Object.getOwnPropertyDescriptor(film, name)?.get;
+    const seeking = native("seeking");
+    const networkState = native("networkState");
+    let looking = true;
+    Object.defineProperty(film, "seeking", { configurable: true, get() { return looking || seeking?.call(this); } });
+    Object.defineProperty(film, "networkState", { configurable: true, get() { return looking ? HTMLMediaElement.NETWORK_LOADING : networkState?.call(this); } });
+    Object.assign(window, { arrive: () => {
+      looking = false;
+      document.querySelector("video")?.dispatchEvent(new Event("seeked"));
+    } });
+  });
+  return () => page.evaluate(() => (window as unknown as { arrive: () => void }).arrive());
+}
+
 export async function expectBarSaysResumed(page: Page, place: string) {
   await expect(controls(page)).toBeVisible();
   await expect(resumedLine(page)).toHaveText(words["player.resumedAt"]({ time: place }));
