@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useState, type KeyboardEvent } from "react";
 import { words } from "../words.ts";
 import type { AudioChoice, AudioRow } from "./audioChoices.ts";
-import type { Tracks } from "./engine.ts";
+import type { PlayerTrack, Tracks } from "./engine.ts";
 import type { UnmetNotes } from "./languageHints.ts";
 import { fullHeightQuery, Popover } from "./Popover.tsx";
 
@@ -110,6 +110,15 @@ function notLoadedNote(tracks: Tracks): string | undefined {
   return words["tracks.notLoadedKeep"]({ choice: failed.choice, current });
 }
 
+// The ids of the failed rows, oldest first. A shut row stays marked for the rest of the play, so of rows first seen
+// together one still open failed last.
+function inOrderOfFailing(before: readonly string[], rows: readonly PlayerTrack[]): readonly string[] {
+  const failed = rows.filter((row) => row.failed).sort((one, other) => Number(other.disabled ?? false) - Number(one.disabled ?? false));
+  const ids = failed.map((row) => row.id);
+  const still = before.filter((id) => ids.includes(id));
+  return [...still, ...ids.filter((id) => !still.includes(id))];
+}
+
 export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, keptLine, onSubtitles, onAudio, onClose }: {
   tracks: Tracks;
   // The server's tracks, where it takes a pick, in place of the stream's own.
@@ -127,7 +136,10 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, keptLine, on
   const playingSound = audio ? audio.playingId : tracks.audioId;
   const refused = audio?.rows.find((row) => row.id === audio.refusedId);
   // A picked subtitle that didn't load says so under its row, as a refused sound does.
-  const failedSubtitle = tracks.subtitles.find((row) => row.failed);
+  const [failedBefore, setFailedBefore] = useState<readonly string[]>([]);
+  const failedIds = inOrderOfFailing(failedBefore, tracks.subtitles);
+  if (failedIds.join() !== failedBefore.join()) setFailedBefore(failedIds);
+  const failedSubtitle = tracks.subtitles.find((row) => row.id === failedIds.at(-1));
   // The full-height sheet opens on the subtitle in use (the first track marked, as Subtitles comes first); the menu
   // and the narrow sheet open on the first row. Read once: a resize or a track arriving while open leaves focus
   // where it is.
@@ -140,9 +152,11 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, keptLine, on
   const unmetLines = [unmet?.subtitles, unmet?.audio].filter(Boolean).join(" ");
   // Put in after the menu is there, so screen readers announce it as it arrives, even when it was true before the
   // menu opened.
-  const said = refused?.note ?? failedSubtitle?.note ?? unmetLines;
-  const [announced, setAnnounced] = useState("");
-  useEffect(() => setAnnounced(said), [said]);
+  const spoken = refused ?? failedSubtitle;
+  const said = spoken?.note ?? unmetLines;
+  // Keyed by the row, so the same words about another row are read out again.
+  const [announced, setAnnounced] = useState<{ readonly of?: string; readonly said: string }>({ said: "" });
+  useEffect(() => setAnnounced({ of: spoken?.id, said }), [spoken?.id, said]);
   const note = notLoadedNote(tracks) ?? (refusedSubtitle ? words["tracks.unavailable"]() : undefined);
   // Said after a choice, which has the focus: it stays in view.
   useLayoutEffect(() => clearOfNote(document.activeElement), [note]);
@@ -181,7 +195,7 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, keptLine, on
       <p className="player-tracks__note" role="status">{note}</p>
       {/* A pick the server refused is said as well as shown under its row, where focus already is; inside the menu, as
           a modal sheet hides the rest of the page, and no status of its own, as the menu's one status is the note. */}
-      <span className="visually-hidden" aria-live="polite">{announced}</span>
+      <span className="visually-hidden" aria-live="polite"><span key={announced.of}>{announced.said}</span></span>
     </Popover>
   );
 }
