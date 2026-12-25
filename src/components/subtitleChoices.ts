@@ -4,7 +4,8 @@ import type { Choice } from "./ChoiceMenu.tsx";
 
 export const subtitlesOff = "off";
 
-// Subtitles are off unless chosen, or the file turns one on; never a track that can't be shown here.
+// Subtitles are off unless chosen, or, where nothing is said as for a sample, the file turns one on; never a track that
+// can't be shown here.
 export function chosenSubtitle(tracks: readonly NamedTrack[], chosen: string | undefined): string {
   if (chosen === subtitlesOff) return subtitlesOff;
   const choosable = tracks.filter((named) => canChoose(named.track));

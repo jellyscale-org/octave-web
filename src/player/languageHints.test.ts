@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Track } from "../contract/models.ts";
 import type { Languages } from "../data/languagePreferences.ts";
-import { hintsFor, originalSound, savedSound, unmetNotes, type HintFacts } from "./languageHints.ts";
+import { foreseenSubtitle, hintsFor, originalSound, savedSound, unmetNotes, type HintFacts } from "./languageHints.ts";
 
 function track(id: string, kind: string, language: string, marks: Partial<Track> = {}): Track {
   const text = kind === "subtitle";
@@ -125,4 +125,53 @@ test("with no sound asked for, the one marked original plays, unless the film ha
   assert.equal(originalSound(null, tracksFrenchSecond), undefined);
   // Of two marked original, the default one.
   assert.equal(originalSound(null, [track("a", "audio", "eng", { original: true }), track("b", "audio", "fra", { original: true, default: true })]), "b");
+});
+
+const english = track("sound-en", "audio", "eng", { default: true });
+const alwaysEnglish: Languages = { audio: null, subtitles: "always", subtitleLanguage: "eng" };
+
+test("a page names the subtitle in the server's order: the saved language before its base, a full track before the rest, the first on a tie", () => {
+  const named = (...subtitles: Track[]) => foreseenSubtitle(facts(alwaysEnglish), [english, ...subtitles]);
+  const full = track("full", "subtitle", "eng");
+  const deaf = track("deaf", "subtitle", "eng", { hearingImpaired: true });
+  const signs = track("signs", "subtitle", "eng", { title: "Signs & Songs" });
+  const forced = track("forced", "subtitle", "eng", { forced: true });
+  const british = track("british", "subtitle", "eng-GB");
+  assert.equal(named(british, forced), "forced");
+  assert.equal(named(british), "british");
+  assert.equal(named(forced, signs, deaf, full), "full");
+  assert.equal(named(signs, deaf), "deaf");
+  assert.equal(named(signs, forced), "signs");
+  assert.equal(named(full, track("again", "subtitle", "eng")), "full");
+  assert.equal(named(track("fr", "subtitle", "fra")), undefined);
+});
+
+test("a page never names a text copy, a file beside the film or a subtitle of pictures for the saved language", () => {
+  const unnamed = [
+    track("copy", "subtitle", "eng", { derived: true, derivedFrom: "pictures" }),
+    track("beside", "subtitle", "eng", { beside: true }),
+    track("pictures", "subtitle", "eng", { text: false, image: true }),
+  ];
+  assert.equal(foreseenSubtitle(facts(alwaysEnglish), [english, ...unnamed]), undefined);
+});
+
+test("a page names no subtitle where the profile wants none or Play takes no subtitle hint", () => {
+  const tracks = [english, track("full", "subtitle", "eng")];
+  assert.equal(foreseenSubtitle(facts({ ...alwaysEnglish, subtitles: "off", subtitleLanguage: null }), tracks), undefined);
+  assert.equal(foreseenSubtitle(facts(alwaysEnglish, { fields: { audio: true, subtitles: false } }), tracks), undefined);
+  assert.equal(foreseenSubtitle(facts(alwaysEnglish, { languages: undefined }), tracks), undefined);
+});
+
+test("for when needed, a page names a subtitle only where the sound it expects to hear is another language", () => {
+  const needed: Languages = { ...alwaysEnglish, subtitles: "when-needed" };
+  const subtitle = track("full", "subtitle", "eng");
+  const french = track("sound-fr", "audio", "fra");
+  const japanese = track("sound-ja", "audio", "jpn", { original: true });
+  const named = (sounds: Track[], audioPick?: string) =>
+    foreseenSubtitle(facts(needed, { audioPick, audioTracks: [sounds] }), [...sounds, subtitle]);
+  assert.equal(named([english]), undefined);
+  assert.equal(named([english, japanese]), "full");
+  assert.equal(named([english, french]), undefined);
+  assert.equal(named([english, french], "sound-fr"), "full");
+  assert.equal(named([english, french], "sound-en"), undefined);
 });
