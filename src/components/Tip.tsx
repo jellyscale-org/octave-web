@@ -90,7 +90,9 @@ export function useTip(applies?: (control: Element) => boolean) {
       onPointerLeave: release,
       onPointerCancel: release,
       onContextMenu: (event: MouseEvent<HTMLElement>) => {
-        if (!applies || holding.current !== undefined || named.current) event.preventDefault();
+        // Back can appear under a finger that is already down, so on a control that always has a tip any touch counts.
+        const byTouch = !applies && (event.nativeEvent as globalThis.PointerEvent).pointerType === "touch";
+        if (byTouch || holding.current !== undefined || named.current) event.preventDefault();
       },
     },
     clickThrough,
