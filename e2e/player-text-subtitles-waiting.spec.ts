@@ -83,6 +83,14 @@ async function holdFirstLink(page: Page) {
   };
 }
 
+// A choice of subtitles plays the film anew, from the place Play is asked for: a move made before that film plays is
+// lost.
+async function playsAnew(page: Page, choose: () => Promise<void>) {
+  const before = await video(page).evaluate((element: HTMLVideoElement) => element.src);
+  await choose();
+  await expect.poll(() => video(page).evaluate((element: HTMLVideoElement, old) => element.src !== old && !element.paused, before)).toBe(true);
+}
+
 async function seekPaused(page: Page, seconds: number) {
   await video(page).evaluate((element: HTMLVideoElement, to) => {
     element.pause();
@@ -141,7 +149,7 @@ test("subtitles the server is still reading after a minute are given up, and the
   test.setTimeout(120_000);
   await holdReading(page, 7_000);
   await watch(page);
-  await pick(page, english);
+  await playsAnew(page, () => pick(page, english));
   await page.keyboard.press("Escape");
   await seekPaused(page, 1);
   const picked = Date.now();
@@ -211,7 +219,7 @@ test("another subtitle picked while one is read shows at once, and the late one 
   await pick(page, english);
   await expect(row(page, english)).toHaveAccessibleDescription(loading);
 
-  await row(page, deaf).click();
+  await playsAnew(page, () => row(page, deaf).click());
   await expect(row(page, deaf)).toHaveAttribute("aria-checked", "true");
   await expect(row(page, deaf)).not.toHaveAccessibleDescription(loading);
   await seekPaused(page, 3);
