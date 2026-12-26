@@ -58,6 +58,13 @@
 .switch,
 .seasons__tab,
 .menu__item,
+.sheet-row,
+.tick,
+.player-choice,
+.person__row,
+.about__more summary,
+.letter-index__letter,
+.letter-strip__letter,
 .shelf__see-all,
 .wide-card__title,
 .shortcuts-dialog__foot a,
@@ -74,6 +81,13 @@
 /* These show it in a shape that isn't their box, which their focus ring follows. */
 .seasons__tab,
 .menu__item,
+.sheet-row,
+.tick,
+.player-choice,
+.person__row,
+.about__more summary,
+.letter-index__letter,
+.letter-strip__letter,
 .shelf__see-all,
 .wide-card__title,
 .shortcuts-dialog__foot a,
@@ -84,6 +98,13 @@
 
 .seasons__tab::before,
 .menu__item::before,
+.sheet-row::before,
+.tick::before,
+.player-choice::before,
+.person__row::before,
+.about__more summary::before,
+.letter-index__letter::before,
+.letter-strip__letter::before,
 .shelf__see-all::before,
 .wide-card__title::before,
 .shortcuts-dialog__foot a::before,
@@ -92,7 +113,7 @@
   z-index: -1;
   inset: calc(var(--ref-space-4) * -1) calc(var(--ref-space-8) * -1);
   border-radius: 8px;
-  background: var(--pressed-layer);
+  background-image: linear-gradient(var(--pressed-layer), var(--pressed-layer));
   content: "";
   pointer-events: none;
 }
@@ -102,9 +123,23 @@
   border-radius: var(--ref-radius-full);
 }
 
-.menu__item::before {
+.menu__item::before,
+.player-choice::before,
+.letter-index__letter::before,
+.letter-strip__letter::before {
   inset: 0;
+}
+
+.menu__item::before {
   border-radius: var(--ref-radius-small);
+}
+
+/* These rows start and end with their words. */
+.sheet-row::before,
+.tick::before,
+.person__row::before,
+.about__more summary::before {
+  inset-block: 0;
 }
 
 /* Its box is already 8 px wider than its words at each side. */
