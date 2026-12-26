@@ -1,4 +1,1 @@
-patchedDependencies:
-  playwright-core@1.65.1: patches/playwright-core@1.65.1.patch
-allowUnusedPatches: true
 engineStrict: true
