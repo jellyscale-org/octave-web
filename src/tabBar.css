@@ -55,11 +55,6 @@
     pointer-events: none;
   }
 
-  /* A menu drawn as a bottom sheet covers the bar, as a phone's sheet does, even from inside a title's card. */
-  html:has(.menu) .header__nav {
-    visibility: hidden;
-  }
-
   /* Each tab an icon over its name, 64 by 56, so four fit beside Search, giving way on the smallest phone. */
   .nav__link {
     flex: 0 1 64px;

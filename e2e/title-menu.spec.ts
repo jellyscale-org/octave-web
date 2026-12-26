@@ -63,3 +63,67 @@ test("a card's menu offers its page and its play, and no watched control", async
   await expect(page.getByRole("menuitem")).toHaveText(["Details", "Open in new tab", "Play"]);
   await expect(page.getByRole("menuitem", { name: /Mark as|Continue watching|Clear your place|Start over/ })).toHaveCount(0);
 });
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 740 } });
+
+  test("a card's menu is a sheet headed by the title, and Close, a tap beside it or Escape leads back to the card", async ({ page }) => {
+    await page.goto(appAddress);
+    const card = page.getByRole("link", { name: /^Paper Lanterns/ });
+    const sheet = page.getByRole("dialog", { name: "Paper Lanterns", exact: true });
+    const ways = [
+      () => sheet.getByRole("button", { name: "Close", exact: true }).click(),
+      () => page.mouse.click(195, 20),
+      () => page.keyboard.press("Escape"),
+    ];
+    for (const dismiss of ways) {
+      await card.press("Shift+F10");
+      await expect(sheet.getByRole("menuitem").first()).toBeFocused();
+      await dismiss();
+      await expect(sheet).toHaveCount(0);
+      await expect(card).toBeFocused();
+    }
+    await expect(page).toHaveURL(appAddress);
+
+    await card.press("Shift+F10");
+    // Pressed again on a row, the key leaves the open menu as it is, still leading back to the card.
+    await sheet.getByRole("menuitem").nth(1).press("Shift+F10");
+    await expect(sheet).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(card).toBeFocused();
+
+    await card.press("Shift+F10");
+    await sheet.getByRole("menuitem", { name: "Details" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Paper Lanterns" })).toBeFocused();
+  });
+
+  test("a finger held on a card opens its sheet, and lifting it chooses nothing, opens nothing and leaves the sheet open", async ({ browser, browserName }) => {
+    // Only Chromium takes touches from a test, through its DevTools protocol.
+    test.skip(browserName !== "chromium", "held touches need Chromium");
+    const context = await browser.newContext({ viewport: { width: 390, height: 740 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await page.goto(appAddress);
+    const card = page.getByRole("link", { name: /^Paper Lanterns/ });
+    const sheet = page.getByRole("dialog", { name: "Paper Lanterns", exact: true });
+    const touch = await context.newCDPSession(page);
+    // Held where a row of the sheet comes up under the finger, then where only the shade does.
+    for (const block of ["end", "start"] as const) {
+      await card.evaluate((element, place) => element.scrollIntoView({ block: place, behavior: "instant" }), block);
+      const box = await card.boundingBox();
+      if (!box) throw new Error("no card to hold");
+      const point = { x: box.x + box.width / 2, y: Math.min(700, Math.max(40, box.y + box.height / 2)) };
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+      await expect(sheet).toBeVisible();
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      // A click made from the lift would come within this time.
+      await page.waitForTimeout(400);
+      await expect(sheet).toBeVisible();
+      await expect(page).toHaveURL(appAddress);
+      // The next tap is the viewer's own.
+      await sheet.getByRole("button", { name: "Close", exact: true }).tap();
+      await expect(sheet).toHaveCount(0);
+      await expect(card).toBeFocused();
+    }
+    await context.close();
+  });
+});

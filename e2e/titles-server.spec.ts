@@ -96,21 +96,18 @@ test("a film's versions are named by their picture, and choosing one changes its
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByRole("heading", { name: "12 Rooms" })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeVisible();
-  const versionRow = sheet.getByRole("button", { name: "Version 4K" });
+  const versionRow = sheet.getByRole("menuitem", { name: "Version 4K" });
   await expect(versionRow).toBeFocused();
   await versionRow.click();
-  await expect(sheet.getByRole("button", { name: "4K", exact: true })).toBeFocused();
-  await expect(sheet.getByRole("button", { name: "4K", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: "4K", exact: true })).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "1080p", exact: true })).toBeVisible();
-  await sheet.getByRole("button", { name: "1080p", exact: true }).click();
+  await expect(sheet.getByRole("menuitemradio", { name: "4K", exact: true, checked: true })).toBeFocused();
+  await sheet.getByRole("menuitemradio", { name: "1080p", exact: true, checked: false }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(more).toBeFocused();
   await expect(page.getByRole("button", { name: /^12 Rooms, Play, 1 hour, 50 minutes, ends at \d/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Audio/ })).toHaveCount(0);
   // The value in use stands at the Version row's end.
   await more.click();
-  await expect(sheet.getByRole("button", { name: "Version 1080p" })).toBeFocused();
+  await expect(sheet.getByRole("menuitem", { name: "Version 1080p" })).toBeFocused();
 });
 
 test("the contract's film has one ready version, so no Version choice and no More", async ({ page }) => {
@@ -376,6 +373,7 @@ test("a film's page works from the keyboard alone, and its choices close on Tab 
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name })).toBeFocused();
   }
+  await page.setViewportSize({ width: 600, height: 800 });
   await page.keyboard.press("Enter");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Tab");
@@ -383,10 +381,11 @@ test("a film's page works from the keyboard alone, and its choices close on Tab 
   await expect(page.getByRole("button", { name: "Subtitles Off" })).toBeFocused();
 
   // Under 600 px wide it is a sheet, so Tab stays inside it and Escape closes it back to More.
+  await page.setViewportSize({ width: 599, height: 800 });
   const more = page.getByRole("button", { name: "More", exact: true });
   await more.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog").getByRole("button", { name: "Version 4K" })).toBeFocused();
+  await expect(page.getByRole("dialog").getByRole("menuitem", { name: "Version 4K" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(more).toBeFocused();
@@ -756,14 +755,14 @@ test.describe("in a narrow window", () => {
     expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
   });
 
-  test("at 390 by 844 the open Subtitles and Audio sheets sit over the episode play discs, with their first row below Back", async ({ page }) => {
+  test("at 390 by 844 the open Subtitles and Audio sheets sit over the episode play discs, and their shade over Back", async ({ page }) => {
     const languages = ["afr", "ara", "bul", "ces", "dan", "deu", "ell", "fin", "fra", "heb", "hin", "hrv", "hun", "ita", "jpn", "kor", "lav", "lit", "nor", "pol", "por", "ron", "spa", "swe"];
     const track = (id: string, kind: string, language: string) => ({
       id, kind, codec: kind === "audio" ? "aac" : "subrip", language, title: null, channels: kind === "audio" ? 6 : null,
       text: kind === "subtitle", image: false, beside: false, default: false, forced: false, hearingImpaired: false,
       audioDescription: false, commentary: false,
     });
-    // The episode Play starts has tracks in many languages, so its Audio and Subtitles sheets reach the window's top.
+    // The episode Play starts has tracks in many languages, so its Audio and Subtitles sheets are as tall as a sheet gets.
     await page.route("**/api/v1/titles/9a1c2e4f-6b7d-4c88-9d3e-2f4a6b8c0d12", async (route) => {
       const response = await route.fetch();
       const body = await response.json();
@@ -774,11 +773,11 @@ test.describe("in a narrow window", () => {
     });
     await page.setViewportSize({ width: 390, height: 844 });
     await openSignedIn(page, titleAddress(harbour));
-    // Behind the open sheet, at each episode disc's point: what is hit there, and where the first row and Back stand.
+    // Behind the open sheet: what is hit at each episode disc's point, at Back's, and at the first row's.
     async function sheetStanding() {
       await page.evaluate(() => document.querySelector(".episode-row__disc")?.scrollIntoView({ block: "center" }));
       return page.evaluate(() => {
-        const menu = document.querySelector<HTMLElement>(".menu");
+        const menu = document.querySelector<HTMLElement>("dialog[open] .sheet-dialog__body");
         const back = document.querySelector<HTMLElement>(".title-page__back");
         const firstRow = menu?.querySelector<HTMLElement>("[role='menuitemradio']");
         if (!menu || !back || !firstRow) return null;
@@ -792,27 +791,30 @@ test.describe("in a narrow window", () => {
           const hit = document.elementFromPoint(point.x, point.y);
           return [{ atSheet: hit !== null && menu.contains(hit), hit: hit?.className ?? "nothing" }];
         });
-        const underBack = document.elementFromPoint(row.left + 24, row.top + row.height / 2);
+        const place = back.getBoundingClientRect();
+        const atBack = document.elementFromPoint(place.left + place.width / 2, place.top + place.height / 2);
+        const atRow = document.elementFromPoint(row.left + 24, row.top + row.height / 2);
         return {
           discs,
           firstRowTop: row.top,
-          backBottom: back.getBoundingClientRect().bottom,
-          firstRowHitBySheet: underBack !== null && menu.contains(underBack),
+          backBottom: place.bottom,
+          backCovered: atBack !== null && !back.contains(atBack),
+          firstRowHitBySheet: atRow !== null && menu.contains(atRow),
         };
       });
     }
     for (const pill of [/^Subtitles /, /^Audio /]) {
       await page.getByRole("button", { name: pill }).click();
-      await expect(page.locator(".menu")).toBeVisible();
-      await expect(page.locator("[role='menuitemradio']").first()).toBeVisible();
+      await expect(page.getByRole("dialog").getByRole("menuitemradio").first()).toBeVisible();
       const standing = await sheetStanding();
       expect(standing).not.toBeNull();
       expect(standing?.discs.length).toBeGreaterThanOrEqual(2);
       expect(standing?.discs.every((disc) => disc.atSheet)).toBe(true);
       expect(standing?.firstRowTop).toBeGreaterThanOrEqual(standing?.backBottom ?? 0);
       expect(standing?.firstRowHitBySheet).toBe(true);
+      expect(standing?.backCovered).toBe(true);
       await page.keyboard.press("Escape");
-      await expect(page.locator(".menu")).toHaveCount(0);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
     }
   });
 });

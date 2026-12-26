@@ -6,8 +6,12 @@ import { watchPolicy } from "./violations.ts";
 
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-// A film's and a show's page, and Home's card menus, in a window under 600 px wide; the stage at wide sizes is in titles-card.spec.ts.
-test.use({ viewport: { width: 599, height: 800 } });
+// A film's and a show's page, and Home's card menus, in a window under 600 px wide, where a menu is a sheet; the stage at wide sizes is in titles-card.spec.ts.
+const sheetWindow = { width: 599, height: 800 };
+test.use({ viewport: sheetWindow });
+
+// The narrowest window whose menus are small panels, which close on Tab and on a press beside them.
+const panelWindow = { width: 600, height: 800 };
 
 function titleAddress(id: string, season?: number) {
   return `${appAddress}#/title/${id}${season ? `/season/${season}` : ""}`;
@@ -41,6 +45,7 @@ test("a film opens with its heading, then Play, with its description, and offers
 });
 
 test("a film's choices say what will play, and its tracks can be changed there", async ({ page }) => {
+  await page.setViewportSize(panelWindow);
   await page.goto(titleAddress("the-long-quiet"));
   const subtitles = page.getByRole("button", { name: "Subtitles English" });
   await subtitles.click();
@@ -48,6 +53,7 @@ test("a film's choices say what will play, and its tracks can be changed there",
   await page.keyboard.press("Tab");
   await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(subtitles).toBeFocused();
+  await page.setViewportSize(sheetWindow);
   await subtitles.click();
   await page.getByRole("menuitemradio", { name: "French" }).click();
   await expect(page.getByRole("button", { name: "Subtitles French" })).toBeFocused();
@@ -83,6 +89,7 @@ test("a film's Play opens the player at the film's own address", async ({ page }
 });
 
 test("a card's menu opens without choosing, keeps its order and closes on Tab", async ({ page }) => {
+  await page.setViewportSize(panelWindow);
   const violations = await watchPolicy(page);
   await page.goto(appAddress);
   const card = await openCardMenu(page, /^Paper Lanterns/);
@@ -112,6 +119,7 @@ test("Open in new tab goes to the title's page without leaving this one", async 
 });
 
 test("a click outside a menu closes it without pressing what is underneath", async ({ page }) => {
+  await page.setViewportSize(panelWindow);
   await page.goto(appAddress);
   const card = await openCardMenu(page, /^Paper Lanterns/);
   await page.getByRole("heading", { level: 2, name: "Recently added" }).click();

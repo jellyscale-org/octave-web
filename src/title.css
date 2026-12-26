@@ -280,20 +280,6 @@
   block-size: var(--sys-size-control);
 }
 
-.menu-sheet {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.more-sheet__value {
-  display: flex;
-  align-items: center;
-  gap: var(--sys-space-xs);
-  color: var(--sys-color-text-secondary);
-}
-
 /*
  * A narrow window: the words take the whole line, Play its own width. A poster has no room beside the words, so it fills the stage behind
  * them, kept to its upper third, under the scrim a wide picture has, fading into the ground at its foot.

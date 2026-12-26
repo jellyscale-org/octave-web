@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
 import { breakpoints } from "../breakpoints.generated.ts";
 import { markEdges, rowScroll } from "../components/menuPlacement.ts";
+import { useMedia } from "../components/useMedia.ts";
 import { words } from "../words.ts";
 import { IconButton } from "./IconButton.tsx";
 
@@ -39,15 +40,6 @@ const sheetQuery = `(max-width: ${breakpoints["ref.breakpoint.width.menu-sheet-m
 // Whether a menu shows as the bottom sheet.
 export function useSheet(): boolean {
   return useMedia(sheetQuery);
-}
-
-function useMedia(media: string): boolean {
-  const subscribe = useCallback((change: () => void) => {
-    const query = window.matchMedia(media);
-    query.addEventListener("change", change);
-    return () => query.removeEventListener("change", change);
-  }, [media]);
-  return useSyncExternalStore(subscribe, () => window.matchMedia(media).matches);
 }
 
 // Beside its button the menu's foot is level with the title row's; where it would cover the title or the episode,

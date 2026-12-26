@@ -107,7 +107,7 @@ test("in a narrow window, a letter tapped on the strip leaves the ground alone, 
 
   const pill = page.getByRole("button", { name: /^Sort: / });
   await pill.click();
-  await page.getByRole("dialog", { name: "Sort by" }).getByRole("button", { name: "Newest added" }).click();
+  await page.getByRole("dialog", { name: "Sort by" }).getByRole("menuitemradio", { name: "Newest added" }).click();
   await expect(pill).toBeFocused();
   await page.clock.runFor(1000);
   expect(await screenColor(page)).toBe(newestFirst);
@@ -441,11 +441,9 @@ test("a narrow window's sort pill names the order, and its sheet applies a choic
   await expect(page.getByRole("button", { name: /^Filter and sort/ })).toHaveCount(0);
   await pill.press("Enter");
   const sheet = page.getByRole("dialog", { name: "Sort by" });
-  const inUse = sheet.getByRole("button", { name: "Title, A to Z" });
-  await expect(inUse).toBeFocused();
-  await expect(inUse).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet.getByRole("menuitemradio", { name: "Title, A to Z", checked: true })).toBeFocused();
   await expect(sheet.getByRole("button", { name: /^Clear all|^Show/ })).toHaveCount(0);
-  await sheet.getByRole("button", { name: "Newest added" }).click();
+  await sheet.getByRole("menuitemradio", { name: "Newest added" }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page).toHaveURL(/sort=newest/);
   const newest = page.getByRole("button", { name: "Sort: Newest added" });
@@ -466,7 +464,7 @@ test("ArrowDown on the narrow sort pill opens its sheet on the sort in use, and 
   await pill.focus();
   await page.keyboard.press("ArrowDown");
   const sheet = page.getByRole("dialog", { name: "Sort by" });
-  await expect(sheet.getByRole("button", { name: "Title, A to Z" })).toBeFocused();
+  await expect(sheet.getByRole("menuitemradio", { name: "Title, A to Z" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   await expect(pill).toBeFocused();
@@ -478,12 +476,12 @@ test("the Sort by sheet keeps Tab inside it, and a window widened while it is op
   await page.getByRole("button", { name: /^Sort: / }).click();
   const sheet = page.getByRole("dialog", { name: "Sort by" });
   const close = sheet.getByRole("button", { name: "Close" });
-  const last = sheet.getByRole("button", { name: "Oldest added" });
-  await last.focus();
+  await sheet.getByRole("menuitemradio", { name: "Oldest added" }).focus();
   await page.keyboard.press("Tab");
   await expect(close).toBeFocused();
+  // The rows are one stop, the one in use, and arrows move among them.
   await page.keyboard.press("Shift+Tab");
-  await expect(last).toBeFocused();
+  await expect(sheet.getByRole("menuitemradio", { name: "Title, A to Z" })).toBeFocused();
   for (let step = 0; step < 6; step += 1) {
     await page.keyboard.press("Tab");
     await expect(sheet.locator(":focus")).toHaveCount(1);
@@ -494,7 +492,7 @@ test("the Sort by sheet keeps Tab inside it, and a window widened while it is op
   await expect(page.getByRole("button", { name: /^Sort by/ })).toBeFocused();
 });
 
-test("while the Sort by sheet is open the list underneath stays still, and a short window scrolls the sheet itself", async ({ page }) => {
+test("while the Sort by sheet is open the list underneath stays still, and in a short window its rows scroll alone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 740 });
   await page.goto(films);
   await page.mouse.move(150, 300);
@@ -512,14 +510,14 @@ test("while the Sort by sheet is open the list underneath stays still, and a sho
 
   await page.setViewportSize({ width: 320, height: 256 });
   await page.getByRole("button", { name: /^Sort: / }).click();
-  const body = sheet.locator(".sheet-dialog__body");
-  await body.evaluate((element) => element.scrollTo({ top: 0, behavior: "instant" }));
-  const box = await body.boundingBox();
+  const rows = sheet.getByRole("menu").locator("ul");
+  await rows.evaluate((element) => element.scrollTo({ top: 0, behavior: "instant" }));
+  const box = await rows.boundingBox();
   if (!box) throw new Error("no sheet");
   const before = await page.evaluate(() => window.scrollY);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(0, 300);
-  await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect.poll(() => rows.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
 });
 

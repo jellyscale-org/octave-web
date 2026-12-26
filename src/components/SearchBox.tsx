@@ -8,6 +8,7 @@ import { Icon, type IconName } from "./Icons.tsx";
 import { tabAddress, tabBehind, tabWord, useGoBack } from "./goBack.ts";
 import type { Tab } from "./openedFrom.ts";
 import { PersonDisc } from "./TabBar.tsx";
+import { useKeyboardReach } from "./useKeyboardReach.ts";
 
 const fieldId = "search-field";
 // The results page opened by the first key typed: it waits for the keys after it.
@@ -18,26 +19,6 @@ export function focusSearchField(): boolean {
   const field = document.getElementById(fieldId);
   field?.focus();
   return field !== null;
-}
-
-// How far the on-screen keyboard reaches over the window's foot while `watching`, in CSS px; 0 with no keyboard. The
-// fixed field sits in the layout viewport, and the keyboard shrinks only the visual one, so the field would sit under
-// the keyboard if nothing lifted it.
-function useKeyboardReach(watching: boolean): number {
-  const [reach, setReach] = useState(0);
-  useEffect(() => {
-    const view = window.visualViewport;
-    if (!watching || !view) return;
-    const measure = () => setReach(Math.max(0, Math.round(document.documentElement.clientHeight - view.offsetTop - view.height)));
-    measure();
-    view.addEventListener("resize", measure);
-    view.addEventListener("scroll", measure);
-    return () => {
-      view.removeEventListener("resize", measure);
-      view.removeEventListener("scroll", measure);
-    };
-  }, [watching]);
-  return watching ? reach : 0;
 }
 
 // The search box: in the top bar on every page at 600 px and wider, and at the window's foot on the search page below
