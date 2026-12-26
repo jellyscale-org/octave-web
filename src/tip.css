@@ -17,6 +17,7 @@
   line-height: var(--sys-type-meta-line-height);
   inline-size: max-content;
   max-inline-size: calc(100vw - var(--sys-space-m));
+  overflow-wrap: anywhere;
   background: var(--comp-sheet-fill);
   border: var(--ref-border-hairline) solid var(--sys-color-line-strong);
   border-radius: var(--ref-radius-small);

@@ -103,6 +103,19 @@
     clip-path: inset(50%);
   }
 
+  /* Then a long touch press shows a tab's name over it, and not the browser's preview of the link. */
+  .header__nav[data-names-hidden] .nav__link {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* It goes if the names come back while it shows. */
+  .header__nav:not([data-names-hidden]) .nav__link > .tip {
+    opacity: 0;
+    visibility: hidden;
+  }
+
   /* The person's tab: their 24 px disc over their name, which a long one ends with an ellipsis. Current, a 2 px ring
      in the text tone around the disc. */
   .nav__link--person .nav__name {

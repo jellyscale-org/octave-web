@@ -1,4 +1,4 @@
-import { useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { keepInside } from "../player/keepInside.ts";
 
 const longPressMs = 450;
@@ -10,13 +10,15 @@ export function Tip({ label, tip, className }: { label: string; tip: RefObject<H
 }
 
 // The tooltip moves inside the window as it shows, so one at the window's edge is never cut. On touch there is no hover,
-// so a long press shows the name instead, and the release that ends it does not also press the control.
-export function useTip() {
+// so a long press shows the name instead, and the release that ends it does not also press the control. A control that
+// names itself only at times says when: any other press, and the browser's own menu, stay as they are without a tip.
+export function useTip(applies?: (control: Element) => boolean) {
   const tip = useRef<HTMLSpanElement>(null);
   const timer = useRef<number | undefined>(undefined);
   const named = useRef(false);
-  // A touch is down on the control: its own release still ends the long press, whatever else happens meanwhile.
-  const holding = useRef(false);
+  // The touch down on the control: its own release still ends the long press, whatever else happens meanwhile, a second
+  // finger included.
+  const holding = useRef<number | undefined>(undefined);
   const [longPressed, setLongPressed] = useState(false);
   const place = () => keepInside(tip.current);
   const cancel = () => {
@@ -27,32 +29,43 @@ export function useTip() {
   // only it may consume the flag. With no touch down, the next press, a key or a blur clears a flag no click ever
   // consumed, so a long press the browser canceled never swallows a key press.
   const forget = () => {
-    if (!holding.current) named.current = false;
+    if (holding.current === undefined) named.current = false;
   };
   // Focus leaving hides the name and stops one from coming. A touch still held is spent: its release presses nothing,
   // however short the hold was.
   const leave = () => {
     cancel();
     setLongPressed(false);
-    if (holding.current) named.current = true;
+    if (holding.current !== undefined) named.current = true;
     else forget();
   };
-  const release = () => {
-    holding.current = false;
+  const release = (event: PointerEvent<HTMLElement>) => {
+    if (event.pointerId !== holding.current) return;
+    holding.current = undefined;
     cancel();
     if (named.current) setLongPressed(false);
   };
   const press = (event: PointerEvent<HTMLElement>) => {
     forget();
-    if (event.pointerType !== "touch") return;
-    holding.current = true;
+    if (event.pointerType !== "touch" || !event.isPrimary) return;
+    const control = event.currentTarget;
+    if (applies && !applies(control)) return;
+    holding.current = event.pointerId;
     cancel();
     timer.current = window.setTimeout(() => {
+      if (applies && !applies(control)) return;
       named.current = true;
       setLongPressed(true);
       place();
     }, longPressMs);
   };
+  // The name can grow while it shows, with the text size.
+  useEffect(() => {
+    if (!longPressed || !tip.current) return;
+    const observer = new ResizeObserver(() => keepInside(tip.current));
+    observer.observe(tip.current);
+    return () => observer.disconnect();
+  }, [longPressed]);
   // A click that ends a long press named the control without pressing it.
   const clickThrough = () => {
     if (!named.current) return true;
@@ -72,7 +85,9 @@ export function useTip() {
       onPointerUp: release,
       onPointerLeave: release,
       onPointerCancel: release,
-      onContextMenu: (event: MouseEvent<HTMLElement>) => event.preventDefault(),
+      onContextMenu: (event: MouseEvent<HTMLElement>) => {
+        if (!applies || holding.current !== undefined || named.current) event.preventDefault();
+      },
     },
     clickThrough,
   };
