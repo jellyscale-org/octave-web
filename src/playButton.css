@@ -83,6 +83,25 @@
   display: inline-block;
 }
 
+/* Where nothing plays, a pill in Play's place: an alert and no disc, sized to its words, which wrap and are never cut. */
+.play-button--cannot {
+  min-inline-size: 0;
+  padding-inline-start: var(--sys-space-l);
+}
+
+.play-button--cannot > .icon {
+  flex: none;
+}
+
+.play-button--cannot .play-button__words {
+  overflow-wrap: anywhere;
+}
+
+.play-button--cannot .play-button__action {
+  overflow: visible;
+  white-space: normal;
+}
+
 /* Forced colors: the disc is Highlight with its glyph in HighlightText, and the place ring keeps its arc in
    Highlight on GrayText; a gradient is taken away there, so the ring alone opts out of the adjustment. */
 @media (forced-colors: active) {

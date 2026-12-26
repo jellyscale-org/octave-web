@@ -140,6 +140,58 @@
   font-weight: var(--ref-font-weight-regular);
 }
 
+/* Why a choice can't be chosen, under its name and led by the alert; and the words of a menu that holds only words. */
+.menu__alert {
+  display: flex;
+  gap: var(--sys-space-s);
+  font-family: var(--sys-type-note-font-family);
+  font-size: var(--sys-type-note-font-size);
+  font-weight: var(--ref-font-weight-regular);
+  line-height: var(--sys-type-note-line-height);
+}
+
+.menu__alert > .icon {
+  inline-size: 1.25em;
+  block-size: 1.25em;
+  flex: none;
+}
+
+.menu__text {
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: var(--sys-space-s) var(--sys-space-m);
+}
+
+.menu__text h2 {
+  margin: 0;
+  font-family: var(--sys-type-label-font-family);
+  font-size: var(--sys-type-label-font-size);
+  font-weight: var(--sys-type-label-font-weight);
+  line-height: var(--sys-type-label-line-height);
+}
+
+.menu__text p {
+  margin-block: var(--sys-space-s) 0;
+  font-family: var(--sys-type-note-font-family);
+  font-size: var(--sys-type-note-font-size);
+  line-height: var(--sys-type-note-line-height);
+}
+
+/* What follows the reason is the quieter line. */
+.menu__text p + p {
+  color: var(--sys-color-text-secondary);
+}
+
+/* A sheet has its own heading and side padding. */
+.menu-sheet .menu__text {
+  padding: 0 0 var(--sys-space-m);
+}
+
+/* With no rows to scroll on their own, the whole sheet scrolls: focus is on Close, whose arrow keys then reach the words. */
+.menu-sheet:has(> .menu__text) {
+  flex: none;
+}
+
 /* Keyboard focus takes the rose ring alone: no fill, and the row's words stay as they were. */
 .menu__item:focus-visible {
   background: transparent;

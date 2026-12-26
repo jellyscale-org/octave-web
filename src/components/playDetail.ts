@@ -38,13 +38,22 @@ export function startDetail(now: number, minutes: number | undefined): PlayDetai
   return { shown, heard: words["format.endsAt"]({ length: inWords, time }) };
 }
 
+// A part that follows another takes the dot with it: the pair's words with nothing before the dot.
+const dotLed = (part: string) => words["format.factPair"]({ first: "", rest: part }).trimStart();
+
+// The second line led by the version Play takes, named while the first listed can't play.
+export function versionFirst(version: string | undefined, detail: PlayDetail | undefined): PlayDetail | undefined {
+  if (!version) return detail;
+  if (!detail) return { shown: version, heard: version };
+  const [first = detail.shown, ...rest] = detail.parts ?? [];
+  return { shown: dotted([version, detail.shown]), heard: dotted([version, detail.heard]), parts: [version, dotLed(first), ...rest] };
+}
+
 // Resume's second line: where the episode sits, then the time left and when it ends ("Season 2, episode 4 · 38 min
 // left, ends at 10:20 PM"). Without a known length only where it sits; a film without one has no second line.
 export function resumeDetail(now: number, where: string | undefined, place: Place | undefined): PlayDetail | undefined {
   const timed = place ? playDetail(now, place, undefined) : undefined;
   if (!timed) return where ? { shown: where, heard: where } : undefined;
   if (!where) return timed;
-  // The dot goes with the part after it: the pair's words with nothing before the dot.
-  const after = words["format.factPair"]({ first: "", rest: timed.shown }).trimStart();
-  return { shown: dotted([where, timed.shown]), heard: dotted([where, timed.heard]), parts: [where, after] };
+  return { shown: dotted([where, timed.shown]), heard: dotted([where, timed.heard]), parts: [where, dotLed(timed.shown)] };
 }

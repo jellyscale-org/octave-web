@@ -24,6 +24,7 @@ const operations = {
   listContinueWatching: { method: "GET", path: "/api/v1/continue-watching" },
   searchTitles: { method: "GET", path: "/api/v1/search" },
   getTitle: { method: "GET", path: "/api/v1/titles/{titleId}" },
+  getTitlePlayability: { method: "POST", path: "/api/v1/titles/{titleId}/playability" },
   listDevices: { method: "GET", path: "/api/v1/devices" },
   signOutDevice: { method: "DELETE", path: "/api/v1/devices/{deviceId}" },
   startPlayback: { method: "POST", path: "/api/v1/playbacks" },

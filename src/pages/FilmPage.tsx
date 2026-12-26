@@ -3,13 +3,16 @@ import { useNavigate } from "react-router";
 import type { FilmDetails } from "../contract/models.ts";
 import type { DisplayTitle } from "../data/display.ts";
 import { durationWord, factLine, phoneFactLine } from "../data/display.ts";
+import { nonePlays, versionNamed } from "../data/playability.ts";
 import { displayed } from "../data/serverLists.ts";
 import { showsFacts, titleFacts } from "../data/titleFacts.ts";
 import { lengthMinutes, readyVersions, versionNames } from "../data/titleDetails.ts";
 import { untrusted } from "../data/untrusted.ts";
 import { words } from "../words.ts";
+import { CantPlayPill } from "../components/CantPlayPill.tsx";
+import { leadingName, versionRows } from "../components/cantPlayVersions.ts";
 import { PlayButton } from "../components/PlayButton.tsx";
-import { playDetail, resumeDetail, startDetail } from "../components/playDetail.ts";
+import { playDetail, resumeDetail, startDetail, versionFirst } from "../components/playDetail.ts";
 import { useTabBar } from "../components/TabBar.tsx";
 import { chosenSubtitle, subtitlesOff } from "../components/subtitleChoices.ts";
 import { chosenTrack, TrackChoicesWaiting, TrackRows, useDisplayShowsHdr } from "../components/TrackChoices.tsx";
@@ -19,6 +22,7 @@ import { TitleCredits } from "../components/TitleFacts.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import { useMinuteClock } from "../components/useClock.ts";
 import { useKeptTitle } from "../components/useKeptTitle.ts";
+import { useDroppedPicks, usePlayability, usePlayTakes } from "../components/usePlayability.ts";
 import type { Picks } from "../player/picks.ts";
 import { untriedVersion } from "../player/tooSlow.ts";
 
@@ -48,10 +52,16 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
   const [chosenSubtitles, setChosenSubtitles] = useState<string>();
 
   const names = versionNames(ready, showsHdr);
-  const version = ready.find((item) => item.id === chosenVersion) ?? ready[0];
+  const takes = usePlayTakes(sample !== undefined);
+  const cannot = usePlayability(ready.length > 0 ? details.id : undefined, takes);
+  // The version Play names, none while the server is left to choose; the page shows that one, else the first listed.
+  const named = versionNamed(ready, chosenVersion, cannot);
+  const version = ready.find((item) => item.id === named) ?? ready[0];
+  useDroppedPicks(version?.id, setChosenAudio, setChosenSubtitles);
+  const unplayable = nonePlays(ready, cannot);
   const minutes = lengthMinutes(version);
   const picked = { audio: chosenAudio, subtitle: chosenSubtitles };
-  const kept = useKeptTitle(sample ? undefined : details.id, ready, chosenVersion, picked);
+  const kept = useKeptTitle(sample ? undefined : details.id, ready, named, picked, takes);
   const audio = kept.rows("audio", version);
   const subtitles = kept.rows("subtitle", version);
   const facts = factLine({ kind: "film", year: details.year, extent: minutes === undefined ? undefined : durationWord(minutes) });
@@ -65,8 +75,8 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
     setChosenSubtitles(undefined);
   }
 
-  // A sample plays its own film. A server's plays the version chosen here, or the one the server chooses for this device.
-  const watch = sample ? `/watch/${sample.id}` : `/watch/${details.id}${chosenVersion ? `?${new URLSearchParams({ version: chosenVersion })}` : ""}`;
+  // A sample plays its own film. A server's plays the version named here, or the one the server chooses for this device.
+  const watch = sample ? `/watch/${sample.id}` : `/watch/${details.id}${named ? `?${new URLSearchParams({ version: named })}` : ""}`;
   // Only what the viewer chose here is a pick, for this Play alone: the default the pills show is no choice of theirs.
   const picks: Picks = {
     ...(chosenAudio === undefined ? {} : { audioTrackId: chosenAudio }),
@@ -84,12 +94,13 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
       action={words[resumed ? "action.resume" : "action.play"]()}
       title={details.name}
       titleFirst
-      detail={resumed ? resumeDetail(now, undefined, resumed.place) : fresh}
+      detail={versionFirst(leadingName(ready, names, version, cannot), resumed ? resumeDetail(now, undefined, resumed.place) : fresh)}
       place={resumed?.place}
       focusKey="title/primary"
       onClick={() => navigate(watch, { state: sample ? null : picks })}
     />
   );
+  const cantPlay = <CantPlayPill title={details.name} reason={cannot.get(version?.id ?? "")} />;
   const notReady = <p className="title-page__not-ready" role="status">{words["title.notReady"]()}</p>;
   const rows = (
     <div className="card-choices">
@@ -110,12 +121,12 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
       />
     </div>
   );
-  const choices = ready.length > 0 && (kept.pending ? <TrackChoicesWaiting /> : rows);
+  const choices = ready.length > 0 && !unplayable && (kept.pending ? <TrackChoicesWaiting /> : rows);
   // Version is chosen in More, and only where there is another to choose.
   const more = ready.length > 1 && (
     <TitleMore
       name={details.name}
-      versions={ready.map((item, index) => ({ id: item.id, label: names[index] ?? "", selected: item === version }))}
+      versions={versionRows(ready, names, version, cannot)}
       onPick={chooseVersion}
       openAt={openAt}
     />
@@ -131,7 +142,7 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
         facts={facts}
         phoneFacts={phoneFacts}
         enriched={enriched}
-        actions={ready.length === 0 ? notReady : <>{play}{more}</>}
+        actions={ready.length === 0 ? notReady : <>{unplayable ? cantPlay : play}{more}</>}
         choices={choices || undefined}
         hold={waited ? "keep" : undefined}
       />

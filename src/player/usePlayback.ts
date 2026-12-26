@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import type { CannotPlay } from "../contract/models.ts";
 import { keepPick, loadKeptPicks } from "../data/keptPicks.ts";
 import { endPlayback, playLanguages, playTakesPicks, reportPlayback, startPlayback } from "../data/playbacks.ts";
 import { deviceStatement } from "./deviceStatement.ts";
 import { mediaSourcePlays } from "./engine.ts";
+import { failedHere } from "./failedHere.ts";
 import { mediaScope } from "./linkGuard.ts";
 import { fetchMediaText, linkAnswers, withTimeout } from "./mediaFetch.ts";
 import { createSession, type PlaybackServer, type PlaybackTarget, type SessionState, type SubtitleOutcome } from "./playbackSession.ts";
@@ -11,10 +11,6 @@ import { offlineStop, type Stop } from "./watchdog.ts";
 
 // How long a picked subtitle's WebVTT holds back its Play. The new Play's player waits out the rest.
 const subtitleHoldMs = 2_000;
-
-// shortcut: kept for the open app only, so a reload asks the server for a failed version once more; keep it per
-// device once a stored list is approved.
-const failedHere: CannotPlay[] = [];
 
 const server: PlaybackServer = {
   start: startPlayback,

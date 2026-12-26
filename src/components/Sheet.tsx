@@ -7,6 +7,8 @@ interface SheetProps {
   title: string;
   // "full" fills a narrow window; "bottom" rises from the foot of it.
   place: "full" | "bottom";
+  // The words read with the heading as the sheet opens, where it holds words rather than controls.
+  describedBy?: string;
   onClose: () => void;
   children: (close: () => void) => ReactNode;
 }
@@ -23,7 +25,7 @@ function tabStops(dialog: HTMLElement): { stops: HTMLElement[]; row: HTMLElement
 // A modal sheet: Tab and Shift+Tab go round inside it, never out to the browser's own controls; Escape or Close closes
 // it, and focus returns to what opened it. It opens before its parents' own effects run, so a menu can put focus on
 // its row in use rather than on Close. The page underneath stays still while it is open (sheet.css).
-export function Sheet({ title, place, onClose, children }: SheetProps) {
+export function Sheet({ title, place, describedBy, onClose, children }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
   const pressOnShade = useRef(false);
@@ -56,6 +58,7 @@ export function Sheet({ title, place, onClose, children }: SheetProps) {
       style={keyboardReach > 0 ? ({ "--keyboard-reach": `${keyboardReach}px` } as CSSProperties) : undefined}
       data-keyboard={keyboardReach > 0 ? "" : undefined}
       aria-labelledby={heading}
+      aria-describedby={describedBy}
       onCancel={(event) => {
         event.preventDefault();
         close();
