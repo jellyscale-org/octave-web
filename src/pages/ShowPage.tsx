@@ -7,7 +7,7 @@ import { nonePlays, versionNamed } from "../data/playability.ts";
 import { displayed } from "../data/serverLists.ts";
 import { sampleEpisodes, sampleFacts } from "../data/sampleDetails.ts";
 import { cleanedFact, showsFacts, titleFacts } from "../data/titleFacts.ts";
-import { episodeAction, episodeNumbers, resumeAction } from "../data/episodeWords.ts";
+import { episodeAction, episodeNumbers, episodeTitle, resumeAction } from "../data/episodeWords.ts";
 import {
   episodeNotReady,
   lengthMinutes,
@@ -20,7 +20,7 @@ import {
   versionNames,
 } from "../data/titleDetails.ts";
 import { useEpisodeDetails } from "../data/titles.ts";
-import { isolate, untrusted } from "../data/untrusted.ts";
+import { isolate } from "../data/untrusted.ts";
 import { posterAddress } from "../signIn/client.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { useKeptTitle } from "../components/useKeptTitle.ts";
@@ -232,7 +232,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
     if (sample && !playAt) return undefined;
     const where = seasonAndEpisode(toPlay);
     if (unplayable) {
-      const which = where ?? untrusted(toPlay.episode.name);
+      const which = where ?? episodeTitle(toPlay.episode);
       return <CantPlayPill title={details.name} episode={which} reason={cannot.get(playVersion?.id ?? "")} />;
     }
     const lead = leadingName(playVersions, playNames, playVersion, cannot);
