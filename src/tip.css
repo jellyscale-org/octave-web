@@ -46,6 +46,14 @@
   transition-delay: 0s;
 }
 
+/* A finger held on a Back link shows its name, not the browser's preview of the link or a text selection. */
+.title-page__back,
+.player-icon--back {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 @media (hover: hover) and (pointer: fine) {
   :hover > .tip,
   :hover > .player-tip {
