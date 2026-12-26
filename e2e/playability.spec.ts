@@ -27,7 +27,7 @@ const episode = {
 
 interface Sent {
   path: string;
-  body: { versionId?: string; audioTrackId?: string; device: unknown };
+  body: { versionId?: string; audioTrackId?: string; subtitleTrackId?: string; device: unknown };
 }
 
 function record(page: Page, matches: (path: string) => boolean): Sent[] {
@@ -348,6 +348,48 @@ test("a late answer that moves Play to another version drops the track picked in
   expect(plays[0]?.body.audioTrackId).toBeUndefined();
 });
 
+test("a late answer that moves Play to another version keeps Subtitles Off", async ({ page }) => {
+  // The version Play moves to has signs of its own, which Play would name had Off been forgotten.
+  await page.route(`**/api/v1/titles/${film.asks}`, async (route) => {
+    const response = await route.fetch();
+    const details = (await response.json()) as { versions: { id: string; tracks: { id: string; forced: boolean; language: string }[] }[] };
+    const signs = details.versions.flatMap((version) => version.tracks ?? []).find((track) => track.forced);
+    details.versions.find((version) => version.id === film.second)?.tracks.push({ ...signs, id: "rooms-1080-signs", forced: true, language: "eng" });
+    await route.fulfill({ response, json: details });
+  });
+  const plays = recordPlays(page);
+  await seedSignIn(page, page.request);
+  await cookie(page, "fake-cannot-play", film.first);
+  const answer = await holdAnswer(page);
+  await page.goto(film.address);
+  const subtitles = page.getByRole("button", { name: new RegExp(`^${words["heading.subtitles"]()}`) });
+  await subtitles.click();
+  await page.getByRole("menuitemradio", { name: new RegExp(`^${words["tracks.off"]()}`) }).click();
+  await answer();
+  await expect(primary(page)).toHaveAccessibleName(/1080p/);
+  await expect(subtitles).toHaveAccessibleName(new RegExp(words["tracks.off"]()));
+  await primary(page).click();
+  await expect.poll(() => plays.length).toBe(1);
+  expect(plays[0]?.body.versionId).toBe(film.second);
+  expect(plays[0]?.body.subtitleTrackId).toBeUndefined();
+});
+
+test("after this browser fails to play a film, its page and Play still state the same device", async ({ page }) => {
+  const quietCoast = "5eb97db7-0e14-4f7e-a883-38f7173f875f";
+  const asks = recordAsks(page);
+  const plays = recordPlays(page);
+  await cookie(page, "fake-film", "broken");
+  await open(page, `${fakeServerAddress}#/title/${quietCoast}`);
+  await primary(page).click();
+  // The player has its way back before the film has failed.
+  await expect(page.getByRole("alert")).toContainText(words["reason.server.device-cannot-play.body"]());
+  // Back inside the app, so that what failed here is still known.
+  await page.getByRole("link", { name: words["action.backToTitle"]({ title: untrusted("The Quiet Coast") ?? "" }) }).click();
+  await expect.poll(() => asks.length).toBe(2);
+  expect(plays.at(-1)?.body.device).toMatchObject({ cannotPlay: [{ versionId: "7d2a4f10-5c3e-4b9a-8f61-0e2d3c4b5a69", trackId: null }] });
+  expect(asks[1]?.body.device).toEqual(plays.at(-1)?.body.device);
+});
+
 test("a film's Audio and Subtitles go where nothing plays, and a show's stay for its episode cards", async ({ page }) => {
   const choices = page.locator(".card-choices");
   await open(page, film.address, [film.first, film.second]);
@@ -371,6 +413,20 @@ test("an episode with no number is named by its name, and a season change asks n
   await page.getByRole("tab", { selected: false }).first().click();
   await settle(page);
   expect(asks.map((ask) => ask.path)).toEqual(["/api/v1/titles/loose-pilot/playability"]);
+});
+
+test("an episode with neither number nor name is still named by the pill", async ({ page }) => {
+  await page.route("**/api/v1/titles/show-unnumbered", async (route) => {
+    const response = await route.fetch();
+    const details = (await response.json()) as { seasons: { episodes: { name: string | null }[] }[] };
+    for (const each of details.seasons.flatMap((season) => season.episodes)) each.name = null;
+    await route.fulfill({ response, json: details });
+  });
+  await open(page, `${fakeServerAddress}#/title/show-unnumbered`, ["loose-pilot-version"]);
+  const unnumbered = words["episode.unnumbered"]();
+  await expect(primary(page)).toHaveAccessibleName(`Loose Ends, ${cannot}, ${unnumbered}`);
+  await primary(page).click();
+  await expect(page.getByRole("dialog", { name: words["title.cantPlayEpisode"]({ episode: unnumbered }) })).toBeVisible();
 });
 
 test("a sample title is asked about nowhere", async ({ page }) => {

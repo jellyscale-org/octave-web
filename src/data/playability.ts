@@ -23,12 +23,13 @@ export async function askPlayability(titleId: string, device: DeviceStatement, s
   return answer.kind === "ok" ? cannotPlayHere(answer.body) : noneRuledOut;
 }
 
-// The version Play names: none while it names none today and the first listed can play, since the server then chooses
-// the best that plays.
+// The version Play names: the viewer's choice while it is listed and can play. Else none while the first listed can
+// play, since the server then chooses the best that plays.
 export function versionNamed(ready: readonly Version[], chosen: string | undefined, cannot: CannotPlayHere): string | undefined {
-  if (chosen !== undefined && !cannot.has(chosen)) return chosen;
-  const playable = ready.find((version) => !cannot.has(version.id));
-  return playable === ready[0] ? undefined : playable?.id;
+  const playable = ready.filter((version) => !cannot.has(version.id));
+  if (playable.some((version) => version.id === chosen)) return chosen;
+  const first = playable[0];
+  return first === ready[0] ? undefined : first?.id;
 }
 
 export function nonePlays(ready: readonly Version[], cannot: CannotPlayHere): boolean {

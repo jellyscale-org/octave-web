@@ -30,6 +30,11 @@ export function followPrimaryPress() {
   // Heard last, after Play's own handler has run.
   on("click", release);
   on("pointercancel", release);
+  // A Space press can end with no click, and its click, where one comes, follows the key coming up.
+  on("keyup", (event) => {
+    if (pressing && event.key === " " && onPrimary(event)) setTimeout(release);
+  });
+  on("blur", release);
   // Let go off Play, where no click follows.
   on("pointerup", (event) => {
     if (pressing && !onPrimary(event)) release();
@@ -44,6 +49,9 @@ export function followPrimaryPress() {
       if (pressing) waiting = change;
       else change();
     },
-    stop: () => listening.abort(),
+    stop() {
+      waiting = undefined;
+      listening.abort();
+    },
   };
 }

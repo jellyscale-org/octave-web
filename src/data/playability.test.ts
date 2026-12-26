@@ -45,6 +45,9 @@ test("Play names no version while the first can play and the viewer chose none",
 test("Play names the viewer's version while it plays, and lets it go when it can't", () => {
   assert.equal(versionNamed(ready, "third", cannot("first")), "third");
   assert.equal(versionNamed(ready, "third", cannot("third")), undefined);
+  assert.equal(versionNamed(ready, "gone", cannot()), undefined);
+  assert.equal(versionNamed(ready, "gone", cannot("first")), "second");
+  assert.equal(versionNamed([], "third", cannot()), undefined);
 });
 
 test("where the first listed can't play, Play names the first that does", () => {
