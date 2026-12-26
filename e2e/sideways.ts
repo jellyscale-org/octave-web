@@ -27,13 +27,15 @@ export async function openTitle(page: Page, id: string, name: string) {
   await wordsInFont(page);
 }
 
-// A browser set to twice the text size, as its own setting does it: every size in rem follows.
-export async function doubleText(page: Page) {
-  await page.evaluate(() => {
-    document.documentElement.style.fontSize = "200%";
-  });
+// A browser set to another text size, as its own setting does it: every size in rem follows.
+export async function setTextSize(page: Page, percent: number) {
+  await page.evaluate((size) => {
+    document.documentElement.style.fontSize = `${size}%`;
+  }, percent);
   await wordsInFont(page);
 }
+
+export const doubleText = (page: Page) => setTextSize(page, 200);
 
 async function boxOf(part: Locator) {
   const box = await part.boundingBox();

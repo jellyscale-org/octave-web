@@ -8,11 +8,13 @@
   }
 
   /* No bar at the top: what is left of the header sits in the page's flow and scrolls with it, over the page and its
-     stage. */
+     stage. It has no layer of its own, so what floats above the tab bar lies over the bar's strip and under the names a
+     long press shows. */
   .header,
   .header--over-stage,
   html[data-title-color] .header:not(.header--over-stage) {
     position: relative;
+    z-index: auto;
     min-block-size: 0;
     padding: env(safe-area-inset-top, 0px) 0 0;
     background: none;
@@ -29,6 +31,7 @@
      over a white picture that keeps the other tabs' names at 4.5:1. */
   .header__nav {
     position: fixed;
+    z-index: 22;
     inset-inline: max(var(--ref-space-16), env(safe-area-inset-left, 0px)) calc(var(--sys-size-nav-height) + 2 * var(--ref-space-16) + env(safe-area-inset-right, 0px));
     inset-block-end: calc(var(--ref-space-16) + env(safe-area-inset-bottom, 0px));
     flex-wrap: nowrap;
@@ -48,7 +51,7 @@
   .header::after {
     content: "";
     position: fixed;
-    z-index: -1;
+    z-index: 20;
     inset: auto 0 0;
     block-size: calc(var(--foot-reach) + var(--ref-space-24));
     background: linear-gradient(to top, var(--sys-color-ground) var(--foot-reach), transparent);
@@ -103,15 +106,18 @@
     clip-path: inset(50%);
   }
 
-  /* Then a long touch press shows a tab's name over it, and not the browser's preview of the link. */
-  .header__nav[data-names-hidden] .nav__link {
+  /* Then a long touch press on a tab, on Search or on the button back from it shows its name over it, and not the
+     browser's preview of the link. */
+  .header__nav[data-names-hidden] .nav__link,
+  .header__nav[data-names-hidden] ~ .tab-bar__round {
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
   }
 
   /* It goes if the names come back while it shows. */
-  .header__nav:not([data-names-hidden]) .nav__link > .tip {
+  .header__nav:not([data-names-hidden]) .nav__link > .tip,
+  .header__nav:not([data-names-hidden]) ~ .tab-bar__round > .tip {
     opacity: 0;
     visibility: hidden;
   }

@@ -1,8 +1,9 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { screenReady, wordsInFont } from "./ready.ts";
 import { appAddress, fakeServerAddress } from "./servers.ts";
-import { doubleText } from "./sideways.ts";
+import { doubleText, setTextSize } from "./sideways.ts";
 import { seedSignIn } from "./signIn.ts";
+import { expectInsideWindow, expectStillOn, fingers, middleOf, opensBrowserMenu, pastLongPress } from "./touch.ts";
 
 const widths = [390, 320];
 const longName = "Bartholomew Montgomery-Featherstonehaugh";
@@ -19,11 +20,6 @@ function tab(page: Page, index: number): Locator {
 // The name a long press shows over a tab; screen readers have the tab's own.
 function tipOf(link: Locator): Locator {
   return link.locator(".tip");
-}
-
-// Whether the browser may open its own menu for the link: a long touch or the mouse's other button asks for it.
-function opensBrowserMenu(link: Locator): Promise<boolean> {
-  return link.evaluate((element) => element.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
 }
 
 interface TabName {
@@ -80,13 +76,6 @@ async function expectAccessibleNames(page: Page, person: string) {
 
 async function barHeight(page: Page): Promise<number> {
   return (await tabs(page).boundingBox())?.height ?? 0;
-}
-
-async function setTextSize(page: Page, percent: number) {
-  await page.evaluate((size) => {
-    document.documentElement.style.fontSize = `${size}%`;
-  }, percent);
-  await wordsInFont(page);
 }
 
 async function openHome(page: Page, width: number) {
@@ -250,49 +239,6 @@ test.describe("a long press on a tab", () => {
   test.use({ hasTouch: true });
 
   const settings = `${fakeServerAddress}#/settings`;
-  // Past the moment a held finger brings the name.
-  const pastLongPress = 700;
-
-  interface Point { x: number; y: number }
-
-  async function middleOf(link: Locator): Promise<Point> {
-    const box = await link.boundingBox();
-    if (!box) throw new Error("a tab is not drawn");
-    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  }
-
-  async function fingers(page: Page) {
-    const session = await page.context().newCDPSession(page);
-    const send = (type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", points: Point[], firstId = 0) =>
-      session.send("Input.dispatchTouchEvent", { type, touchPoints: points.map((point, index) => ({ ...point, id: firstId + index })) });
-    return {
-      down: (...points: Point[]) => send("touchStart", points),
-      move: (...points: Point[]) => send("touchMove", points),
-      lift: () => send("touchEnd", []),
-      liftSecond: (point: Point) => send("touchEnd", [point], 1),
-      cancel: () => send("touchCancel", []),
-    };
-  }
-
-  // The browser sends its click just after the finger lifts.
-  async function expectStillOn(page: Page, address: string) {
-    await page.waitForTimeout(300);
-    expect(page.url()).toBe(address);
-  }
-
-  async function expectInsideWindow(page: Page, tip: Locator) {
-    const box = await tip.evaluate((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      const words = range.getBoundingClientRect();
-      const frame = element.getBoundingClientRect();
-      return { left: Math.min(words.left, frame.left), right: Math.max(words.right, frame.right), top: frame.top };
-    });
-    expect(box.left).toBeGreaterThanOrEqual(0);
-    expect(box.right).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
-    expect(box.top).toBeGreaterThanOrEqual(0);
-  }
-
   for (const width of widths) {
     for (const person of [longName, unbrokenName]) {
       test(`at ${width} px it shows each hidden name whole, ${person} included, and only a tap opens the tab`, async ({ page }) => {

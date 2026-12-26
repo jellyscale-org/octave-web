@@ -7,7 +7,8 @@ import { words } from "../words.ts";
 import { Icon, type IconName } from "./Icons.tsx";
 import { tabAddress, tabBehind, tabWord, useGoBack } from "./goBack.ts";
 import type { Tab } from "./openedFrom.ts";
-import { PersonDisc } from "./TabBar.tsx";
+import { PersonDisc, useTabTip } from "./TabBar.tsx";
+import { Tip } from "./Tip.tsx";
 import { useKeyboardReach } from "./useKeyboardReach.ts";
 
 const fieldId = "search-field";
@@ -137,9 +138,12 @@ export function SearchBox({ atFoot = false }: { atFoot?: boolean }) {
 
 // Below 600 px, Search is its own round button beside the tab bar.
 export function SearchButton() {
+  const { tip, shown, press } = useTabTip();
+  const name = words["nav.search"]();
   return (
-    <Link className="icon-button tab-bar__round tab-bar__search" to="/search" data-focus-key="nav/search" aria-label={words["nav.search"]()} title={words["nav.search"]()}>
+    <Link className="icon-button tab-bar__round tab-bar__search" to="/search" data-focus-key="nav/search" aria-label={name} title={name} {...press}>
       <Icon name="search" />
+      {shown && <Tip className="tip" label={name} tip={tip} />}
     </Link>
   );
 }
@@ -152,6 +156,7 @@ export function BackToTab() {
   const [behind] = useState(tabBehind);
   const tab = behind ?? "home";
   const goBack = useGoBack(tabAddress(tab));
+  const { tip, shown, press } = useTabTip(behind === undefined ? undefined : goBack);
   const person = useCurrentPerson();
   const name = words["action.backToTitle"]({ title: tabWord(tab) });
   return (
@@ -160,9 +165,10 @@ export function BackToTab() {
       to={tabAddress(tab)}
       aria-label={name}
       title={name}
-      onClick={behind === undefined ? undefined : goBack}
+      {...press}
     >
       {tab === "account" ? <PersonDisc person={person} /> : <Icon name={tabIcons[tab]} />}
+      {shown && <Tip className="tip" label={name} tip={tip} />}
     </Link>
   );
 }

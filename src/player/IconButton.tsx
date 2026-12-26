@@ -1,6 +1,6 @@
 import { useId, type Ref, type RefObject } from "react";
 import { Link } from "react-router";
-import { Tip, useTip } from "../components/Tip.tsx";
+import { Tip, useLinkTip, useTip } from "../components/Tip.tsx";
 import { useGoBack } from "../components/goBack.ts";
 
 function Face({ icon, label, tip }: { icon: string; label: string; tip: RefObject<HTMLSpanElement | null> }) {
@@ -60,10 +60,9 @@ export function IconButton({ icon, label, tipLabel, description, onPress, presse
 }
 
 export function IconLink({ icon, label, to }: { icon: string; label: string; to: string }) {
-  const { tip, shown, handlers } = useTip();
-  const goBack = useGoBack(to);
+  const { tip, press } = useLinkTip(useGoBack(to));
   return (
-    <Link className="player-icon player-icon--back" to={to} aria-label={label} data-tip={shown || undefined} onClick={goBack} {...handlers}>
+    <Link className="player-icon player-icon--back" to={to} aria-label={label} {...press}>
       <Face icon={icon} label={label} tip={tip} />
     </Link>
   );

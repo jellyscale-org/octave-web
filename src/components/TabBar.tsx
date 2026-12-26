@@ -6,7 +6,7 @@ import { personWords, tabName } from "../data/personWords.ts";
 import { profileHue } from "../data/profileHue.ts";
 import { useSession } from "../signIn/session.ts";
 import { Icon, type IconName } from "./Icons.tsx";
-import { Tip, useTip } from "./Tip.tsx";
+import { Tip, useLinkTip } from "./Tip.tsx";
 
 // Under 600 px the main links float at the window's foot as the phone's tab bar, each an icon over its name, and the
 // top bar's other parts go or move.
@@ -39,19 +39,14 @@ export function fitTabNames(bar: HTMLElement | null) {
   return () => observer.disconnect();
 }
 
-function namesHidden(tab: Element): boolean {
-  return tab.closest("[data-names-hidden]") !== null;
+function namesHidden(control: Element): boolean {
+  return Boolean(control.closest(".header")?.querySelector("[data-names-hidden]"));
 }
 
-// While the bar hides its names, a long touch press on a tab shows that tab's, and the release doesn't open it. A key's
-// click (detail 0) is never the held touch's own, so it always opens the tab. The tip is in the tab only while it shows,
-// so the tab's text is its name once.
-function useTabTip() {
-  const { tip, shown, handlers, clickThrough } = useTip(namesHidden);
-  const onClick = (event: MouseEvent) => {
-    if (event.detail !== 0 && !clickThrough()) event.preventDefault();
-  };
-  return { tip, shown, press: { ...handlers, onClick, "data-tip": shown || undefined } };
+// While the bar hides its names, a long touch press on a tab, on Search or on the button back from it shows its name, and
+// the release doesn't open it. The tip is in the link only while it shows, so a tab's text is its name once.
+export function useTabTip(onPress?: (event: MouseEvent) => void) {
+  return useLinkTip(onPress, namesHidden);
 }
 
 interface MainLinkProps {

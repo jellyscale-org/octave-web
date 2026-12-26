@@ -96,3 +96,17 @@ export function useTip(applies?: (control: Element) => boolean) {
     clickThrough,
   };
 }
+
+// A link whose name a long touch press shows: the release goes nowhere, and any other click works as on any link. A key's
+// click (detail 0) is never the held touch's own, so it always goes.
+export function useLinkTip(onPress?: (event: MouseEvent) => void, applies?: (control: Element) => boolean) {
+  const { tip, shown, handlers, clickThrough } = useTip(applies);
+  const onClick = (event: MouseEvent) => {
+    if (event.detail !== 0 && !clickThrough()) {
+      event.preventDefault();
+      return;
+    }
+    onPress?.(event);
+  };
+  return { tip, shown, press: { ...handlers, onClick, "data-tip": shown || undefined } };
+}

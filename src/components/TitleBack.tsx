@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Link } from "react-router";
 import { Icon } from "./Icons.tsx";
-import { Tip, useTip } from "./Tip.tsx";
+import { Tip, useLinkTip } from "./Tip.tsx";
 import { useTabBar } from "./TabBar.tsx";
 import { backWord, tabAddress, useGoBack } from "./goBack.ts";
 import type { Tab } from "./openedFrom.ts";
@@ -40,7 +40,7 @@ interface TitleBackProps {
 export function TitleBack({ parent, name }: TitleBackProps) {
   const narrow = useTabBar();
   const goBack = useGoBack(tabAddress(parent));
-  const { tip, shown, handlers } = useTip();
+  const { tip, press } = useLinkTip(goBack);
   const bar = useRef<HTMLDivElement>(null);
   const solid = useBarSolid(bar, narrow && name !== undefined);
   if (!narrow) return null;
@@ -57,9 +57,7 @@ export function TitleBack({ parent, name }: TitleBackProps) {
         className="icon-button title-page__back"
         to={tabAddress(parent)}
         aria-label={back}
-        data-tip={shown || undefined}
-        onClick={goBack}
-        {...handlers}
+        {...press}
       >
         <Icon name="back" />
         <Tip className="tip" label={back} tip={tip} />
