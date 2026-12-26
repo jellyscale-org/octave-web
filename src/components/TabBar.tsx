@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type CSSProperties } from "react";
+import { useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
 import { Link, type To } from "react-router";
 import { breakpoints } from "../breakpoints.generated.ts";
 import type { Profile } from "../data/people.ts";
@@ -6,6 +6,7 @@ import { personWords, tabName } from "../data/personWords.ts";
 import { profileHue } from "../data/profileHue.ts";
 import { useSession } from "../signIn/session.ts";
 import { Icon, type IconName } from "./Icons.tsx";
+import { Tip, useTip } from "./Tip.tsx";
 
 // Under 600 px the main links float at the window's foot as the phone's tab bar, each an icon over its name, and the
 // top bar's other parts go or move.
@@ -38,6 +39,21 @@ export function fitTabNames(bar: HTMLElement | null) {
   return () => observer.disconnect();
 }
 
+function namesHidden(tab: Element): boolean {
+  return tab.closest("[data-names-hidden]") !== null;
+}
+
+// While the bar hides its names, a long touch press on a tab shows that tab's, and the release doesn't open it. A key's
+// click (detail 0) is never the held touch's own, so it always opens the tab. The tip is in the tab only while it shows,
+// so the tab's text is its name once.
+function useTabTip() {
+  const { tip, shown, handlers, clickThrough } = useTip(namesHidden);
+  const onClick = (event: MouseEvent) => {
+    if (event.detail !== 0 && !clickThrough()) event.preventDefault();
+  };
+  return { tip, shown, press: { ...handlers, onClick, "data-tip": shown || undefined } };
+}
+
 interface MainLinkProps {
   to: To;
   name: string;
@@ -50,14 +66,17 @@ interface MainLinkProps {
 
 // One link in the main navigation. The link itself stays as the window crosses 600 px, so it keeps focus.
 export function MainLink({ to, name, current, tabBar, icon, currentIcon, focusKey }: MainLinkProps) {
+  const { tip, shown, press } = useTabTip();
   return (
     <Link
       className={current ? "nav__link nav__link--current" : "nav__link"}
       aria-current={current ? "page" : undefined}
       to={to}
       data-focus-key={focusKey}
+      {...press}
     >
       {tabBar && <Icon name={current ? currentIcon : icon} />}
+      {tabBar && shown && <Tip className="tip" label={name} tip={tip} />}
       <span className="nav__name">{name}</span>
     </Link>
   );
@@ -80,15 +99,19 @@ export function PersonDisc({ person, className = "" }: { person: Profile | null;
 // page opens.
 export function PersonTab({ person, current }: { person: Profile | null; current: boolean }) {
   const { accountName } = useSession();
+  const { tip, shown, press } = useTabTip();
+  const name = tabName(person, accountName);
   return (
     <Link
       className={current ? "nav__link nav__link--current nav__link--person" : "nav__link nav__link--person"}
       aria-current={current ? "page" : undefined}
       to="/account"
       data-focus-key="nav/account"
+      {...press}
     >
       <PersonDisc person={person} />
-      <span className="nav__name"><bdi>{tabName(person, accountName)}</bdi></span>
+      {shown && <Tip className="tip" label={name} tip={tip} />}
+      <span className="nav__name"><bdi>{name}</bdi></span>
     </Link>
   );
 }
