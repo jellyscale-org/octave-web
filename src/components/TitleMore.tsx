@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { words } from "../words.ts";
 import { MenuChoice, type Choice } from "./ChoiceMenu.tsx";
 import { Icon } from "./Icons.tsx";
-import { swallow, swallowRestOfPress } from "./menuDismiss.ts";
+import { useDismissOnOutsidePress } from "./menuDismiss.ts";
 import { closeSheet, MenuPanel } from "./MenuPanel.tsx";
 import { endInsideRow, pointAround, showRow, type MenuPoint } from "./menuPlacement.ts";
 import { useMenuSheet } from "./useMedia.ts";
@@ -109,24 +109,8 @@ function MoreMenu({ name, versions, focusId, menu, asSheet, anchor, onPick, onCl
     endInsideRow(menu.current);
   }, [listing, focusAt, asSheet]);
 
-  // A press outside only closes the menu: nothing beneath is pressed, followed or opened, and More takes focus back.
-  useEffect(() => {
-    // A sheet's shade takes them.
-    if (asSheet) return;
-    function guard(event: Event) {
-      const node = event.target;
-      if (!(node instanceof Node)) return;
-      if (menu.current?.contains(node)) return;
-      swallow(event);
-      if (event.type !== "click") swallowRestOfPress();
-      onClose();
-    }
-    const names = ["pointerdown", "mousedown", "mouseup", "click", "auxclick", "contextmenu"];
-    for (const name of names) document.addEventListener(name, guard, true);
-    return () => {
-      for (const name of names) document.removeEventListener(name, guard, true);
-    };
-  }, [onClose, asSheet]);
+  // More takes focus back.
+  useDismissOnOutsidePress(menu, asSheet, onClose);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     // In a sheet Tab goes round the sheet's own stops.

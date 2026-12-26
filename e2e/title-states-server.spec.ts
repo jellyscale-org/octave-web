@@ -374,7 +374,8 @@ test("Try again asks again only for the episodes whose problem asking again may 
   const sent = recordRequests(page);
   await tryAgain.click();
   await expect(page.locator(".card-choices")).toContainText("English 5.1");
-  expect(titlesAsked(sent)).toEqual([playEpisode]);
+  // With the episode Play would play now known, the page asks which of its versions play here.
+  await expect.poll(() => titlesAsked(sent)).toEqual([playEpisode, `${playEpisode}/playability`]);
 });
 
 test("never more than four episodes are asked for at once, even after leaving a show for another", async ({ page }) => {

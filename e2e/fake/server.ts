@@ -275,6 +275,28 @@ async function trackPickRoutes(request: IncomingMessage, response: ServerRespons
   return true;
 }
 
+// Which of a title's ready versions play on the device stated: all, but those the `fake-cannot-play` cookie names,
+// with `|` between them.
+async function playabilityRoutes(request: IncomingMessage, response: ServerResponse, address: URL): Promise<boolean> {
+  const titleId = /^\/api\/v1\/titles\/([^/]+)\/playability$/.exec(address.pathname)?.[1];
+  if (request.method !== "POST" || titleId === undefined) return false;
+  if (!signedIn(request)) {
+    refuse(response, "not-signed-in");
+    return true;
+  }
+  const body = await readBody(request) as Record<string, unknown> | null;
+  const details = titleDetails.get(decodeURIComponent(titleId));
+  if (typeof body?.device !== "object" || !details) {
+    refuse(response, details ? "invalid-request" : "title-not-found");
+    return true;
+  }
+  const cannot = cookies(request).get("fake-cannot-play")?.split("|") ?? [];
+  const ready = ((details.versions ?? []) as Shaped[]).filter((version) => version.state === "ready");
+  const no = { playable: false, reason: "device-cannot-play", action: "choose-another" };
+  json(response, 200, { versions: ready.map(({ id }) => ({ id, playableHere: cannot.includes(String(id)) ? no : { playable: true } })) });
+  return true;
+}
+
 const types: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",
@@ -730,6 +752,7 @@ interface EpisodeDraft {
   description?: string;
   // Given by the episode's own details only.
   tracks?: Shaped[];
+  versions?: Shaped[];
 }
 
 interface SeasonDraft {
@@ -758,7 +781,8 @@ function addShow(id: string, name: string, year: number | null, seasons: SeasonD
     for (const episode of season.episodes) {
       const length = 40 + (episode.number ?? 9);
       const tracks = drafts.get(episode.id)?.tracks ?? plainTracks;
-      const versions = episode.ready ? [ready(`${episode.id}-version`, length, 1920, "sdr", tracks)] : [notReady(`${episode.id}-version`, "waiting")];
+      const only = episode.ready ? ready(`${episode.id}-version`, length, 1920, "sdr", tracks) : notReady(`${episode.id}-version`, "waiting");
+      const versions = drafts.get(episode.id)?.versions ?? [only];
       const { still, description } = drafts.get(episode.id) ?? {};
       const enriched = { ...(still ? { still } : {}), ...(description ? { description } : {}) };
       titleDetails.set(episode.id, { kind: "episode", ...episode, seasonId: season.id, showId: id, versions, ...enriched });
@@ -939,6 +963,13 @@ addShow("show-atlas", "Atlas", 2019, Array.from({ length: 6 }, (_, index) => ({
   // One long unbreakable season name, as a real server can send.
   ...(index === 0 ? { name: "Donaudampfschifffahrtsgesellschaftskapitän" } : {}),
 })));
+// A show whose first episode has two versions.
+const reefVersions = [ready("reef-4k", 52, 3840, "sdr", plainTracks), ready("reef-1080", 51, 1920, "sdr", plainTracks)];
+addShow("show-reef", "The Reef", 2024, [
+  { id: "reef-1", number: 1, episodes: [{ id: "reef-1-1", number: 1, name: "High Water", versions: reefVersions }, { id: "reef-1-2", number: 2 }] },
+]);
+// A show whose Play episode has a name and no number.
+addShow("show-unnumbered", "Loose Ends", 2024, [{ id: "loose-1", number: 1, episodes: [{ id: "loose-pilot", number: null, name: "Pilot" }] }, { id: "loose-2", number: 2, episodes: [{ id: "loose-2-1", number: 1 }] }]);
 addShow("show-ferry", "Night Ferry", 2021, [{ id: "ferry-1", number: 1, episodes: [{ id: "ferry-1-1", number: 1, ready: false }, { id: "ferry-1-2", number: 2 }] }]);
 addShow("show-ice", "Under the Ice", null, []);
 // A season whose episodes' details carry a still, none, and one that won't load; and a season with no stills at all.
@@ -1820,6 +1851,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   if (await profileRoutes(request, response, address)) return;
   if (await languageRoutes(request, response, address)) return;
   if (await trackPickRoutes(request, response, address)) return;
+  if (await playabilityRoutes(request, response, address)) return;
   if (request.method === "GET" && address.pathname === "/api/v1/devices") return listDevicesHandler(request, response);
   const devicePath = /^\/api\/v1\/devices\/([^/]+)$/.exec(address.pathname);
   if (request.method === "DELETE" && devicePath?.[1]) return signOutDeviceHandler(request, response, decodeURIComponent(devicePath[1]));

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { Track, Version } from "../contract/models.ts";
 import { keepPick, keptWith, loadKeptPicks, type KeptPicks } from "../data/keptPicks.ts";
 import type { Languages } from "../data/languagePreferences.ts";
-import { playLanguages, playTakesPicks, type PlayPicks } from "../data/playbacks.ts";
+import { playLanguages, type PlayPicks } from "../data/playbacks.ts";
 import type { TrackKind } from "../data/preferences.ts";
 import { namedTracks, sayingOriginal, withTrack, type NamedTrack } from "../data/titleDetails.ts";
 import { forcedAhead } from "../player/forcedSubtitles.ts";
@@ -16,8 +16,8 @@ interface PlayFacts {
   languages?: Languages;
 }
 
-async function playFacts(titleId: string, signal: AbortSignal): Promise<PlayFacts> {
-  const takes = await playTakesPicks(signal);
+async function playFacts(titleId: string, asked: Promise<PlayPicks>, signal: AbortSignal): Promise<PlayFacts> {
+  const takes = await asked;
   const [kept, languages] = await Promise.all([
     loadKeptPicks(titleId, signal),
     takes.keepsLanguages ? playLanguages(signal) : undefined,
@@ -82,17 +82,17 @@ function originalsSaid(versions: readonly Version[], rows: readonly NamedTrack[]
 
 // What a title page shows and keeps of a film's or a show's tracks. No titleId, as for a sample, reads and keeps
 // nothing. Pending until the profile's choice is known, so a picker never changes under the viewer.
-export function useKeptTitle(titleId: string | undefined, versions: readonly Version[], versionId: string | undefined, picked: Picked) {
+export function useKeptTitle(titleId: string | undefined, versions: readonly Version[], versionId: string | undefined, picked: Picked, takes: Promise<PlayPicks> | undefined) {
   const [facts, setFacts] = useState<PlayFacts | "unread">();
 
   useEffect(() => {
-    if (titleId === undefined) return;
+    if (titleId === undefined || takes === undefined) return;
     const leaving = new AbortController();
-    playFacts(titleId, leaving.signal).then(setFacts, () => {
+    playFacts(titleId, takes, leaving.signal).then(setFacts, () => {
       if (!leaving.signal.aborted) setFacts("unread");
     });
     return () => leaving.abort();
-  }, [titleId]);
+  }, [titleId, takes]);
 
   // A pick made here is kept as the player's is. Off is no track of the list, so it keeps none.
   function keep(kind: TrackKind, listed: readonly NamedTrack[], id: string) {

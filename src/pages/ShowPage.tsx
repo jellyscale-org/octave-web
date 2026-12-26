@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useNavigationType } from "react-router";
 import type { Episode, Season, ShowDetails } from "../contract/models.ts";
 import type { DisplayTitle, EpisodeAt } from "../data/display.ts";
 import { dotted, durationWord, factLine, phoneFactLine } from "../data/display.ts";
+import { nonePlays, versionNamed } from "../data/playability.ts";
 import { displayed } from "../data/serverLists.ts";
 import { sampleEpisodes, sampleFacts } from "../data/sampleDetails.ts";
 import { cleanedFact, showsFacts, titleFacts } from "../data/titleFacts.ts";
@@ -19,14 +20,17 @@ import {
   versionNames,
 } from "../data/titleDetails.ts";
 import { useEpisodeDetails } from "../data/titles.ts";
-import { isolate } from "../data/untrusted.ts";
+import { isolate, untrusted } from "../data/untrusted.ts";
 import { posterAddress } from "../signIn/client.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { useKeptTitle } from "../components/useKeptTitle.ts";
+import { useDroppedPicks, usePlayability, usePlayTakes } from "../components/usePlayability.ts";
 import { words } from "../words.ts";
 import { EpisodeCard, EpisodeRow } from "../components/EpisodeCard.tsx";
+import { CantPlayPill } from "../components/CantPlayPill.tsx";
+import { leadingName, versionRows } from "../components/cantPlayVersions.ts";
 import { PlayButton } from "../components/PlayButton.tsx";
-import { resumeDetail } from "../components/playDetail.ts";
+import { resumeDetail, versionFirst } from "../components/playDetail.ts";
 import { useMinuteClock } from "../components/useClock.ts";
 import { ListProblem } from "../components/ListStates.tsx";
 import { chosenSubtitle, subtitlesOff } from "../components/subtitleChoices.ts";
@@ -37,6 +41,7 @@ import { CardChoice, TitleCard } from "../components/TitleCard.tsx";
 import { TitleCredits } from "../components/TitleFacts.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import type { Picks } from "../player/picks.ts";
+import { cardAfter, columnsOf, gridKeys } from "./episodeGrid.ts";
 
 interface ShowPageProps {
   details: ShowDetails;
@@ -81,27 +86,6 @@ function seasonAndEpisode({ season, episode }: Located): string | undefined {
 function serverStill(still: string | null | undefined): string | undefined {
   if (!still) return undefined;
   return posterAddress(still);
-}
-
-const gridKeys = new Set(["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Home", "End"]);
-
-// The card a key moves to: the next or previous, the one a row below or above as the grid is drawn, or either end,
-// passing over cards that don't play. None where the key leads past the grid's edge.
-function cardAfter(key: string, index: number, reachable: readonly number[], columns: number): number | undefined {
-  if (key === "Home") return reachable[0];
-  if (key === "End") return reachable.at(-1);
-  const steps: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns };
-  const step = steps[key] ?? 0;
-  if (step > 0) return reachable.find((at) => at >= index + step);
-  return reachable.findLast((at) => at <= index + step);
-}
-
-// How many cards the grid draws across, as laid out.
-function columnsOf(list: HTMLElement | null): number {
-  const template = list ? getComputedStyle(list).gridTemplateColumns : "none";
-  // A list of rows is one across.
-  if (template === "none") return 1;
-  return template.split(" ").filter(Boolean).length;
 }
 
 export function ShowPage({ details, sample, entry, seasonId, waited = false }: ShowPageProps) {
@@ -157,13 +141,19 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   const versionsOf = (id: string) => readyVersions(known.get(id)?.versions ?? []);
   const firstMinutesOf = (id: string) => lengthMinutes(versionsOf(id)[0]);
   const playVersions = toPlay ? versionsOf(toPlay.episode.id) : [];
-  // The version chosen in More plays, else the one the server chooses for this device.
-  const playVersion = playVersions.find((item) => item.id === chosenVersion) ?? playVersions[0];
+  // The server is asked about that episode alone, once its versions are known.
+  const takes = usePlayTakes(sample !== undefined);
+  const cannot = usePlayability(playVersions.length > 0 ? toPlay?.episode.id : undefined, takes);
+  // The version Play names, none while the server is left to choose; the page shows that one, else the first listed.
+  const named = versionNamed(playVersions, chosenVersion, cannot);
+  const playVersion = playVersions.find((item) => item.id === named) ?? playVersions[0];
+  useDroppedPicks(playVersion?.id, setChosenAudio, setChosenSubtitles);
+  const unplayable = nonePlays(playVersions, cannot);
   const playNames = versionNames(playVersions, showsHdr);
   const minutesOf = (id: string) => (id === toPlay?.episode.id ? lengthMinutes(playVersion) : firstMinutesOf(id));
   // Kept for the whole show, and shown as the episode Play starts has it.
   const picked = { audio: chosenAudio, subtitle: chosenSubtitles };
-  const kept = useKeptTitle(sample ? undefined : details.id, playVersions, chosenVersion, picked);
+  const kept = useKeptTitle(sample ? undefined : details.id, playVersions, named, picked, takes);
   const audio = kept.rows("audio", playVersion);
   const subtitles = kept.rows("subtitle", playVersion);
   // Audio and subtitles come with the episode's own answer, after the show's; until then their room is kept.
@@ -218,12 +208,12 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
     setChosenSubtitles(undefined);
   }
 
-  // A sample plays its own episode; a server plays the episode itself, by its id, with the version chosen here and the
+  // A sample plays its own episode; a server plays the episode itself, by its id, with the version named here and the
   // tracks the viewer chose in the pills beside Play.
   function playFirst() {
     if (!toPlay) return;
     if (!sample) {
-      const search = chosenVersion ? `?${new URLSearchParams({ version: chosenVersion })}` : "";
+      const search = named ? `?${new URLSearchParams({ version: named })}` : "";
       const picks: Picks = {
         ...(chosenAudio === undefined ? {} : { audioTrackId: chosenAudio }),
         ...(chosenSubtitles === undefined || chosenSubtitles === subtitlesOff ? {} : { subtitleTrackId: chosenSubtitles }),
@@ -241,6 +231,11 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
     if (!toPlay.episode.ready) return <p className="title-page__not-ready" role="status">{episodeNotReady(toPlay.episode)}</p>;
     if (sample && !playAt) return undefined;
     const where = seasonAndEpisode(toPlay);
+    if (unplayable) {
+      const which = where ?? untrusted(toPlay.episode.name);
+      return <CantPlayPill title={details.name} episode={which} reason={cannot.get(playVersion?.id ?? "")} />;
+    }
+    const lead = leadingName(playVersions, playNames, playVersion, cannot);
     // With another season open, Play names its season, unless its second line already does.
     const otherSeason = season === toPlay.season || where ? undefined : toPlay.season;
     if (resumed) {
@@ -249,7 +244,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
           action={resumeAction(toPlay.episode, true, otherSeason)}
           title={details.name}
           titleFirst
-          detail={resumeDetail(now, where, resumed.place)}
+          detail={versionFirst(lead, resumeDetail(now, where, resumed.place))}
           place={resumed.place}
           focusKey="title/primary"
           onClick={playFirst}
@@ -263,7 +258,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
         action={episodeAction(toPlay.episode, false, otherSeason)}
         title={details.name}
         titleFirst
-        detail={line ? { shown: line, heard: line } : undefined}
+        detail={versionFirst(lead, line ? { shown: line, heard: line } : undefined)}
         focusKey="title/primary"
         onClick={playFirst}
       />
@@ -275,7 +270,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   const more = playVersions.length > 1 && (
     <TitleMore
       name={details.name}
-      versions={playVersions.map((item, index) => ({ id: item.id, label: playNames[index] ?? "", selected: item === playVersion }))}
+      versions={versionRows(playVersions, playNames, playVersion, cannot)}
       onPick={chooseVersion}
     />
   );

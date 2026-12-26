@@ -11,6 +11,8 @@ interface MenuPanelProps {
   heading?: string;
   // The rows stand under a field that narrows them, in a menu of their own.
   hasFilter?: boolean;
+  // Set where it holds words to read, not rows to choose: it is a dialog and not a menu, described by these.
+  textId?: string;
   // Where the small panel stands, read afresh as the page moves.
   anchor: () => MenuPoint;
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
@@ -37,7 +39,7 @@ function followSize(menu: HTMLElement): () => void {
 }
 
 // The one shape every menu opened from a button takes: the same rows in a bottom sheet or in a panel by the button.
-export function MenuPanel({ menu, asSheet, name, heading = name, hasFilter = false, anchor, onKeyDown, onFocus, onClose, children }: MenuPanelProps) {
+export function MenuPanel({ menu, asSheet, name, heading = name, hasFilter = false, textId, anchor, onKeyDown, onFocus, onClose, children }: MenuPanelProps) {
   // Placed again each time its rows change, so a panel above its button stays by it and its edges are marked afresh.
   useLayoutEffect(() => {
     if (!menu.current) return;
@@ -52,10 +54,11 @@ export function MenuPanel({ menu, asSheet, name, heading = name, hasFilter = fal
   }, [asSheet]);
 
   const shared = { ref: menu, onKeyDown, onFocus, onScrollCapture: () => { if (menu.current) markEdges(menu.current); } };
-  if (!asSheet) return <div {...shared} className="menu" role={hasFilter ? "dialog" : "menu"} aria-label={name} popover="manual">{children}</div>;
+  const holdsRows = !hasFilter && !textId;
+  if (!asSheet) return <div {...shared} className="menu" role={holdsRows ? "menu" : "dialog"} aria-label={name} aria-describedby={textId} popover="manual">{children}</div>;
   return (
-    <Sheet title={heading} place="bottom" onClose={onClose}>
-      {() => <div {...shared} className="menu-sheet" role={hasFilter ? undefined : "menu"} aria-label={hasFilter ? undefined : name}>{children}</div>}
+    <Sheet title={heading} place="bottom" describedBy={textId} onClose={onClose}>
+      {() => <div {...shared} className="menu-sheet" role={holdsRows ? "menu" : undefined} aria-label={holdsRows ? name : undefined}>{children}</div>}
     </Sheet>
   );
 }
