@@ -71,15 +71,16 @@
 /* ---------- Under 600 px: Search beside the tab bar, and the field in the bar's place on the search page ---------- */
 
 @media (max-width: @breakpoint(ref.breakpoint.width.tab-bar-max)) {
+  /* Hidden, not gone: the bar still measures whether its names fit, which the button back from here goes by. */
   .header--searching .header__nav {
-    display: none;
+    visibility: hidden;
   }
 
   /* Search, and on the search page the tab the viewer came from: 64 px round buttons level with the bar, on its tone
      and blur. */
   .tab-bar__round {
     position: fixed;
-    z-index: 1;
+    z-index: 22;
     inset-block-end: calc(var(--ref-space-16) + env(safe-area-inset-bottom, 0px));
     inline-size: var(--sys-size-nav-height);
     block-size: var(--sys-size-nav-height);
@@ -132,7 +133,7 @@
   /* The field grows from Search's place to fill the bar's, from 96 at the left to 16 at the right. */
   .header__search--foot {
     position: fixed;
-    z-index: 1;
+    z-index: 22;
     inset-inline: calc(var(--sys-size-nav-height) + 2 * var(--ref-space-16) + env(safe-area-inset-left, 0px)) max(var(--ref-space-16), env(safe-area-inset-right, 0px));
     inset-block-end: calc(var(--ref-space-16) + env(safe-area-inset-bottom, 0px));
     min-block-size: var(--sys-size-nav-height);
