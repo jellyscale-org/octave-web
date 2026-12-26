@@ -66,8 +66,10 @@
   white-space: nowrap;
 }
 
-.shelf__see-all:hover {
-  text-decoration-color: currentColor;
+@media (hover: hover) and (pointer: fine) {
+  .shelf__see-all:hover {
+    text-decoration-color: currentColor;
+  }
 }
 
 /* Round and outlined, dimmed at the ends; only for a mouse. A finger swipes the row, even on a touch screen that says it
@@ -86,9 +88,11 @@
   cursor: pointer;
 }
 
-.shelf__arrow:hover:not([aria-disabled="true"]) {
-  border-color: var(--sys-color-text-primary);
-  background: var(--sys-color-surface-highlight);
+@media (hover: hover) and (pointer: fine) {
+  .shelf__arrow:hover:where(:not(:active)):not([aria-disabled="true"]) {
+    border-color: var(--sys-color-text-primary);
+    background: var(--sys-color-surface-highlight);
+  }
 }
 
 .shelf__arrow[aria-disabled="true"] {
@@ -291,19 +295,21 @@
 
 /* A pointer over a card: the picture a little brighter and the title underlined. */
 .picture {
-  transition: filter var(--sys-motion-duration-focus) var(--sys-motion-easing-standard);
+  transition: filter var(--sys-motion-duration-press) var(--sys-motion-easing-standard);
 }
 
-.poster-card:hover > .picture,
-.wide-card__picture:hover > .picture {
-  filter: brightness(1.12);
-}
+@media (hover: hover) and (pointer: fine) {
+  .poster-card:hover > .picture,
+  .wide-card__picture:hover > .picture {
+    filter: brightness(1.12);
+  }
 
-.poster-card:hover .poster-card__title,
-.wide-card__title:hover {
-  text-decoration: underline;
-  text-decoration-thickness: var(--ref-border-rule);
-  text-underline-offset: var(--sys-space-xs);
+  .poster-card:hover .poster-card__title,
+  .wide-card__title:hover {
+    text-decoration: underline;
+    text-decoration-thickness: var(--ref-border-rule);
+    text-underline-offset: var(--sys-space-xs);
+  }
 }
 
 .wide-card {

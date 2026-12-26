@@ -94,8 +94,10 @@
 }
 
 /* On the hover fill the secondary tone would fade; the row's own ink keeps it readable there. */
-.menu__item--profile:hover .menu__aside {
-  color: inherit;
+@media (hover: hover) and (pointer: fine) {
+  .menu__item--profile:hover:where(:not(:active)) .menu__aside {
+    color: inherit;
+  }
 }
 
 /* The profile in use, above the account's rows: its disc, name and the account's line. */

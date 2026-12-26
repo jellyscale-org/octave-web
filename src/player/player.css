@@ -182,7 +182,6 @@
   border-radius: 50%;
   text-decoration: none;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 }
 
 /* Back carries a disc of the title's ground so it reads over any scene, 48 px at the top left. */
@@ -223,8 +222,8 @@
 }
 
 /* Hover takes a disc of the control tone; an open menu's button, and a pressed toggle, keep it. */
-@media (hover: hover) {
-  .player-icon:hover {
+@media (hover: hover) and (pointer: fine) {
+  .player-icon:hover:where(:not(:active)) {
     background: color-mix(in srgb, var(--sys-color-player-text-primary) 16%, transparent);
   }
 }
@@ -234,8 +233,10 @@
   background: color-mix(in srgb, var(--sys-color-player-text-primary) 16%, transparent);
 }
 
-.player-icon--back:hover {
-  background: color-mix(in srgb, var(--player-ground) 72%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .player-icon--back:hover:where(:not(:active)) {
+    background: color-mix(in srgb, var(--player-ground) 72%, transparent);
+  }
 }
 
 .player-icon:focus-visible {

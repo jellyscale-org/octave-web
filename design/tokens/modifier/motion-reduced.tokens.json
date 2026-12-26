@@ -7,6 +7,9 @@
         "focus": {
           "$value": "{ref.duration.instant}"
         },
+        "press": {
+          "$value": "{ref.duration.instant}"
+        },
         "enter": {
           "$value": "{ref.duration.instant}"
         },

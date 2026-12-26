@@ -45,7 +45,7 @@
   transition-delay: 0s;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   :hover > .tip,
   :hover > .player-tip {
     opacity: 1;

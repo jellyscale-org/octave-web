@@ -51,8 +51,10 @@
   cursor: pointer;
 }
 
-.letter-index__letter:hover:not(:disabled) {
-  color: var(--sys-color-text-primary);
+@media (hover: hover) and (pointer: fine) {
+  .letter-index__letter:hover:not(:disabled) {
+    color: var(--sys-color-text-primary);
+  }
 }
 
 .letter-index__letter[aria-current="true"] {

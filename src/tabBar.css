@@ -70,9 +70,10 @@
     line-height: 1;
   }
 
-  .nav__link:hover,
-  .nav__link:active {
-    background: var(--sys-color-surface-raised);
+  @media (hover: hover) and (pointer: fine) {
+    .nav__link:hover:where(:not(:active)) {
+      background: var(--sys-color-surface-raised);
+    }
   }
 
   /* The current tab: its fill icon in rose and its name in primary text, on a disc of the text tone at 12%. */

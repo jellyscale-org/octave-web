@@ -403,16 +403,20 @@
   cursor: pointer;
 }
 
-.card-choice:hover {
-  background: color-mix(in srgb, var(--sys-color-surface-control) 85%, var(--sys-color-text-primary));
+@media (hover: hover) and (pointer: fine) {
+  .card-choice:hover:where(:not(:active)) {
+    background: color-mix(in srgb, var(--sys-color-surface-control) 85%, var(--sys-color-text-primary));
+  }
 }
 
 .card-choice--fixed {
   cursor: default;
 }
 
-.card-choice--fixed:hover {
-  background: color-mix(in srgb, var(--sys-color-surface-control) 90%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .card-choice--fixed:hover {
+    background: color-mix(in srgb, var(--sys-color-surface-control) 90%, transparent);
+  }
 }
 
 .card-choice__label {
@@ -431,6 +435,6 @@
 /* Reduced motion: the choices change tone at once. */
 @media (prefers-reduced-motion: no-preference) {
   .card-choice {
-    transition: background-color var(--sys-motion-duration-focus) var(--sys-motion-easing-standard);
+    transition: background-color var(--sys-motion-duration-focus) var(--sys-motion-easing-standard), var(--pressed-fade);
   }
 }

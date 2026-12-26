@@ -121,9 +121,11 @@
   cursor: pointer;
 }
 
-.menu__item:hover {
-  background: var(--sys-color-focus-fill);
-  color: var(--sys-color-text-on-focus);
+@media (hover: hover) and (pointer: fine) {
+  .menu__item:hover:where(:not(:active)) {
+    background: var(--sys-color-focus-fill);
+    color: var(--sys-color-text-on-focus);
+  }
 }
 
 /* A choice that can't be chosen: its name in the secondary tone, as its note is. */
@@ -231,8 +233,10 @@ button > .menu__alert {
   margin-inline-start: auto;
 }
 
-.menu__item--more:hover .menu__help {
-  color: inherit;
+@media (hover: hover) and (pointer: fine) {
+  .menu__item--more:hover:where(:not(:active)) .menu__help {
+    color: inherit;
+  }
 }
 
 .sheet-scrim {
@@ -316,7 +320,7 @@ button > .menu__alert {
 }
 
 .shortcuts-dialog__foot a {
-  color: inherit;
+  color: var(--sys-color-text-secondary);
 }
 
 .sheet__title {

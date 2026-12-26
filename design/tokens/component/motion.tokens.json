@@ -7,6 +7,10 @@
         "focus": {
           "$value": "{ref.duration.quick}"
         },
+        "press": {
+          "$value": "{ref.duration.release}",
+          "$description": "How long a control's pressed look takes to fade once it is let go."
+        },
         "enter": {
           "$value": "{ref.duration.standard}"
         },

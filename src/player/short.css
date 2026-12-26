@@ -50,8 +50,10 @@
   background: rgb(0 0 0 / 50%);
 }
 
-.player-top--short .player-icon--back:hover {
-  background: rgb(0 0 0 / 70%);
+@media (hover: hover) and (pointer: fine) {
+  .player-top--short .player-icon--back:hover:where(:not(:active)) {
+    background: rgb(0 0 0 / 70%);
+  }
 }
 
 /* The title over the episode, each cut at one line; they give way to when it ends. */

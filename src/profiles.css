@@ -101,8 +101,10 @@
   cursor: pointer;
 }
 
-.whos__profile:hover {
-  color: var(--sys-color-text-primary);
+@media (hover: hover) and (pointer: fine) {
+  .whos__profile:hover {
+    color: var(--sys-color-text-primary);
+  }
 }
 
 .whos__name {

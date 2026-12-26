@@ -36,6 +36,8 @@ import "./signin.css";
 import "./approve.css";
 // Last: under 600 px it turns the top bar into the tab bar, over the rules above.
 import "./tabBar.css";
+// Over every control above, whatever its own fill.
+import "./pressed.css";
 
 revealKeyboardFocus();
 

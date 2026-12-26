@@ -118,7 +118,7 @@
   pointer-events: none;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .lead__details:hover > .lead__details-tip {
     visibility: visible;
     opacity: 1;
