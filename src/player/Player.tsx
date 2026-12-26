@@ -206,9 +206,10 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   const [pointerHeld, setPointerHeld] = useState(false);
   const [keyboardOn, setKeyboardOn] = useState<Element | null>(null);
   // A control can go, its ring with it, with no blur to say so. Only ever ends the hold. Asked after each commit, not
-  // while rendering: React drops the effects of a render whose state has not changed.
+  // while rendering: React drops the effects of a render whose state has not changed. The keyboard may have moved on
+  // before this runs, so it ends only the hold it asked about.
   useEffect(() => {
-    if (keyboardOn?.matches(":focus-visible") === false) setKeyboardOn(null);
+    if (keyboardOn?.matches(":focus-visible") === false) setKeyboardOn((now) => (now === keyboardOn ? null : now));
   });
   // The viewer said "Watch the credits": this page ends by itself without offering the next one again.
   const [countdownStopped, setCountdownStopped] = useState(false);
