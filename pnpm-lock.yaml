@@ -181,9 +181,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-patchedDependencies:
-  playwright-core@1.65.1: b4aab9436c0d613579eabb62344c656e7b4e8cf0e2d448ad618a99fcf9859d21
-
 importers:
 
   .:

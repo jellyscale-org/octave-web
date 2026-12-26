@@ -123,7 +123,6 @@ const releaseInputs = [
   "package.json",
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
-  "patches/playwright-core@1.65.1.patch",
   "vite.config.ts",
   "breakpoints.ts",
   "security-policy.ts",

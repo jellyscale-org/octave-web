@@ -38,10 +38,6 @@
     {
       "word": "octave.web.colours",
       "reason": "Published name: the browser storage key that holds viewers' kept poster colors; renaming it would orphan what is stored, and signing out would no longer clear it."
-    },
-    {
-      "word": "ariaLabelledByElements",
-      "reason": "Published name: a browser API property."
     }
   ]
 }
