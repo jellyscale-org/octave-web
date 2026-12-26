@@ -96,6 +96,10 @@ const segmentPolicy = {
   },
 };
 
+// The answer a retired stream gives, and how many moves in a row may bring none of the film before it is given up.
+const streamMoved = 409;
+const mostMoves = 3;
+
 // A converted stream through hls.js: every request goes through the media client. No worker, so the policy needs no worker-src.
 // streamStart is how far into the film the stream's position 0 is; startAt is in seconds into the film.
 export function startStream(
@@ -125,23 +129,6 @@ export function startStream(
       },
     },
   };
-  const hls = new Hls({
-    debug: false,
-    enableWorker: false,
-    startPosition: startAt > 0 ? Math.max(0, startAt - streamStart) : -1,
-    // hls.js's own <track> loads "data:,WEBVTT", which the policy refuses; cues go to tracks made here instead.
-    renderTextTracksNatively: false,
-    manifestLoadPolicy: streamPlaylistPolicy,
-    fragLoadPolicy: segmentPolicy,
-    loader: FetchLoader,
-    fetchSetup: (context, init: RequestInit) => {
-      const request = mediaRequest(scope, context.url, init);
-      if (request) return request;
-      refused = true;
-      return Promise.reject(new Error("refused"));
-    },
-  });
-
   const cues = new SubtitleCues(video);
   const pending: Partial<Record<TrackKind, Pending>> = {};
   let notLoaded: Tracks["notLoaded"];
@@ -189,7 +176,6 @@ export function startStream(
     choice.shown = choice === chosen;
     if (!choice.shown) choice.text.drop();
   });
-  externals.forEach((choice) => choice.text.ask());
 
   // What plays: a choice still on its way shows the track before it.
   const playing = (kind: TrackKind) => {
@@ -217,11 +203,14 @@ export function startStream(
 
   const showStreamCue = (index: number) => cues.show(index >= 0 ? String(index) : undefined);
 
+  // What the viewer has picked, for a player that takes over; before any pick it takes the stream's default itself.
+  let pickedSubtitle: number | undefined;
   const apply = (kind: TrackKind, index: number) => {
     if (kind === "audio") {
       hls.audioTrack = index;
       return;
     }
+    pickedSubtitle = index;
     hls.subtitleTrack = index;
     showStreamCue(index);
   };
@@ -286,26 +275,101 @@ export function startStream(
     listener.failed(code);
   };
 
-  // A refusal is final: nothing outside the link is asked for again. Only a codec the browser can't decode carries
-  // the decode code; every other failure carries none.
-  // A choice's own failure is the choice's alone, even where hls.js calls it fatal and stops loading (it does so for
-  // a refused subtitle segment): the choice is refused, and loading starts again for the film. A subtitle failing
-  // after it played goes off. Only a sound that was playing is needed to play on.
-  hls.on(Hls.Events.ERROR, (_event, data) => {
-    if (refused) return fail();
-    if (filmSegment(data.frag?.type)) notReady = saysNotReady(data.details, data.response?.code, data.networkDetails);
-    const kind = errorKind(data.details, data.frag?.type);
-    const retrying = !data.fatal && data.errorAction?.action === retryRequest;
-    const choiceAlone = kind !== undefined && (pending[kind] !== undefined || (kind === "subtitles" && data.fatal));
-    if (choiceAlone && !retrying) {
-      refuse(kind);
-      if (data.fatal) hls.startLoad();
-      return;
-    }
-    if (!data.fatal) return;
-    if (!cannotDecode.has(data.details)) return fail();
-    fail(video.error?.code ?? decodeError);
-  });
+  // One hls.js player, at this place in the stream.
+  const connect = (position: number): Hls => {
+    const next = new Hls({
+      debug: false,
+      enableWorker: false,
+      startPosition: position,
+      // hls.js's own <track> loads "data:,WEBVTT", which the policy refuses; cues go to tracks made here instead.
+      renderTextTracksNatively: false,
+      manifestLoadPolicy: streamPlaylistPolicy,
+      fragLoadPolicy: segmentPolicy,
+      loader: FetchLoader,
+      fetchSetup: (context, init: RequestInit) => {
+        const request = mediaRequest(scope, context.url, init);
+        if (request) return request;
+        refused = true;
+        return Promise.reject(new Error("refused"));
+      },
+    });
+    // A refusal is final: nothing outside the link is asked for again. Only a codec the browser can't decode carries
+    // the decode code; every other failure carries none.
+    // A choice's own failure is the choice's alone, even where hls.js calls it fatal and stops loading (it does so for
+    // a refused subtitle segment): the choice is refused, and loading starts again for the film. A subtitle failing
+    // after it played goes off. Only a sound that was playing is needed to play on.
+    next.on(Hls.Events.ERROR, (_event, data) => {
+      if (refused) return fail();
+      // On a media link this answer means only that the stream moved.
+      if (data.response?.code === streamMoved) return move();
+      if (filmSegment(data.frag?.type)) notReady = saysNotReady(data.details, data.response?.code, data.networkDetails);
+      const kind = errorKind(data.details, data.frag?.type);
+      const retrying = !data.fatal && data.errorAction?.action === retryRequest;
+      const choiceAlone = kind !== undefined && (pending[kind] !== undefined || (kind === "subtitles" && data.fatal));
+      if (choiceAlone && !retrying) {
+        refuse(kind);
+        if (data.fatal) hls.startLoad();
+        return;
+      }
+      if (!data.fatal) return;
+      if (!cannotDecode.has(data.details)) return fail();
+      fail(video.error?.code ?? decodeError);
+    });
+    next.on(Hls.Events.CUES_PARSED, (_event, data) => {
+      if (data.type !== "subtitles" || !data.subtitleTrack) return;
+      const index = hls.subtitleTracks.indexOf(data.subtitleTrack);
+      cues.add(String(index >= 0 ? index : hls.subtitleTrack), data.subtitleTrack.name, data.subtitleTrack.lang ?? "", data.cues);
+    });
+    next.on(Hls.Events.FRAG_LOADED, (_event, data) => {
+      if (filmSegment(data.frag.type)) notReady = false;
+    });
+    // A choice counts once its own data is in: a sound's segment in the buffer, or a subtitle segment read.
+    next.on(Hls.Events.FRAG_BUFFERED, (_event, data) => {
+      if (filmSegment(data.frag.type)) moves = 0;
+      if (data.frag.type === "audio") arrived("audio", data.frag.level);
+    });
+    next.on(Hls.Events.SUBTITLE_FRAG_PROCESSED, (_event, data) => {
+      if (data.success) arrived("subtitles", data.frag.level);
+      else if (pending.subtitles?.id === data.frag.level) refuse("subtitles");
+    });
+    next.on(Hls.Events.MANIFEST_PARSED, () => {
+      // Play chose a subtitle outside the stream: the stream's own default stays off, whether or not that one arrives.
+      if (externals.length > 0) hls.subtitleTrack = -1;
+      else if (pickedSubtitle !== undefined) hls.subtitleTrack = pickedSubtitle;
+      report();
+    });
+    // The stream's subtitles are listed only after the manifest, and with none turned on no switch follows to tell of them.
+    next.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, report);
+    next.on(Hls.Events.AUDIO_TRACK_SWITCHED, report);
+    next.on(Hls.Events.SUBTITLE_TRACK_SWITCH, report);
+    return next;
+  };
+
+  let hls = connect(startAt > 0 ? Math.max(0, startAt - streamStart) : -1);
+  // The server can retire a stream and carry on in another one that the same link names. A new player takes over the
+  // element with what it has buffered, where loading the link again on this one would empty it.
+  let moves = 0;
+  const move = () => {
+    moves += 1;
+    // A stream that keeps moving before any of it arrives is going nowhere.
+    if (moves > mostMoves) return fail();
+    // Until a player has started, the element's 0 is not a place: it is still going to the one it was given.
+    const position = video.currentTime > 0 || hls.hasEnoughToStart ? video.currentTime : hls.config.startPosition;
+    const media = hls.transferMedia();
+    hls.destroy();
+    hls = connect(position);
+    hls.loadSource(scope.link);
+    hls.attachMedia(media ?? video);
+  };
+
+  // Until a player that took over has buffered a segment, it still means to start where the film was at the move, and
+  // would pull a seek back into what is buffered forward again, so it is told the new place.
+  const onSeeking = () => {
+    if (moves === 0) return;
+    hls.config.startPosition = video.currentTime;
+    hls.startLoad(video.currentTime);
+  };
+
   // hls.js only notes the element's own error, so it is taken here. A playback's first decode error is tried once more
   // from where the film is, as hls.js's own recovery sample does; any later one fails with its code, so the version
   // is named for this browser.
@@ -319,35 +383,11 @@ export function startStream(
   // The film's clock is known once the first picture is in, after hls.js has moved to where it starts.
   const onData = () => noteStreamStart(video, streamStart);
   video.addEventListener("error", onError);
+  video.addEventListener("seeking", onSeeking);
   video.addEventListener("loadeddata", onData, { once: true });
-  hls.on(Hls.Events.CUES_PARSED, (_event, data) => {
-    if (data.type !== "subtitles" || !data.subtitleTrack) return;
-    const index = hls.subtitleTracks.indexOf(data.subtitleTrack);
-    cues.add(String(index >= 0 ? index : hls.subtitleTrack), data.subtitleTrack.name, data.subtitleTrack.lang ?? "", data.cues);
-  });
-  hls.on(Hls.Events.FRAG_LOADED, (_event, data) => {
-    if (filmSegment(data.frag.type)) notReady = false;
-  });
-  // A choice counts once its own data is in: a sound's segment in the buffer, or a subtitle segment read.
-  hls.on(Hls.Events.FRAG_BUFFERED, (_event, data) => {
-    if (data.frag.type === "audio") arrived("audio", data.frag.level);
-  });
-  hls.on(Hls.Events.SUBTITLE_FRAG_PROCESSED, (_event, data) => {
-    if (data.success) arrived("subtitles", data.frag.level);
-    else if (pending.subtitles?.id === data.frag.level) refuse("subtitles");
-  });
-  hls.on(Hls.Events.MANIFEST_PARSED, () => {
-    // Play chose a subtitle outside the stream: the stream's own default stays off, whether or not that one arrives.
-    if (externals.length > 0) hls.subtitleTrack = -1;
-    report();
-  });
-  // The stream's subtitles are listed only after the manifest, and with none turned on no switch follows to tell of them.
-  hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, report);
-  hls.on(Hls.Events.AUDIO_TRACK_SWITCHED, report);
-  hls.on(Hls.Events.SUBTITLE_TRACK_SWITCH, report);
-
   hls.attachMedia(video);
   hls.loadSource(scope.link);
+  externals.forEach((choice) => choice.text.ask());
 
   return {
     chooseAudio: (id) => choose("audio", Number(id)),
@@ -365,6 +405,7 @@ export function startStream(
     notReady: () => notReady,
     destroy: () => {
       video.removeEventListener("error", onError);
+      video.removeEventListener("seeking", onSeeking);
       video.removeEventListener("loadeddata", onData);
       stop();
       forgetFilmStart(video);
