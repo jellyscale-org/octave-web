@@ -4,7 +4,7 @@ import { MenuChoice, type Choice } from "./ChoiceMenu.tsx";
 import { Icon } from "./Icons.tsx";
 import { swallow, swallowRestOfPress } from "./menuDismiss.ts";
 import { closeSheet, MenuPanel } from "./MenuPanel.tsx";
-import { pointAround, showRow, type MenuPoint } from "./menuPlacement.ts";
+import { endInsideRow, pointAround, showRow, type MenuPoint } from "./menuPlacement.ts";
 import { useMenuSheet } from "./useMedia.ts";
 
 function versionInUse(versions: readonly Choice[]): Choice | undefined {
@@ -106,6 +106,7 @@ function MoreMenu({ name, versions, focusId, menu, asSheet, anchor, onPick, onCl
     const chosen = listing ? (asked ?? menu.current.querySelector<HTMLElement>("[aria-checked='true']") ?? menu.current.querySelector<HTMLElement>("[role='menuitemradio']")) : menu.current.querySelector<HTMLElement>("[role='menuitem']");
     chosen?.focus({ preventScroll: true });
     showRow(menu.current, chosen, true);
+    endInsideRow(menu.current);
   }, [listing, focusAt, asSheet]);
 
   // A press outside only closes the menu: nothing beneath is pressed, followed or opened, and More takes focus back.
