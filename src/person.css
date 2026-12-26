@@ -7,7 +7,8 @@
   gap: var(--ref-space-32);
 }
 
-/* A person's disc: their initial, or the account icon, on the control tone. */
+/* A person's disc: their initial, or the account icon, on the control tone. The disc keeps its size at every text size,
+   so its initial does too: every size of either is in px. */
 .person-disc {
   display: grid;
   flex: none;
@@ -18,7 +19,7 @@
   background: var(--sys-color-surface-control);
   color: var(--sys-color-text-primary);
   font-family: var(--sys-type-label-font-family);
-  font-size: 0.75rem;
+  font-size: 12px;
   font-weight: var(--sys-type-label-font-weight);
   line-height: 1;
 }
@@ -37,7 +38,7 @@
 .person-disc--large {
   inline-size: 64px;
   block-size: 64px;
-  font-size: 1.75rem;
+  font-size: 28px;
 }
 
 .person__head {

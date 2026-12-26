@@ -125,7 +125,7 @@
   }
 
   .nav__link--person .person-disc {
-    font-size: 0.6875rem;
+    font-size: 11px;
   }
 
   .nav__link--person.nav__link--current .person-disc {
