@@ -431,6 +431,7 @@
     "title.cantPlayRow": "Can’t play on this device.",
     "title.cantConvert": "Couldn’t convert it into a format this device plays.",
     "title.cantPlayGoesBy": "Octave goes by the formats this device reports. Another browser, or Octave on a TV, may play it.",
+    "title.cantPlayElsewhere": "Another browser, or Octave on a TV, may play it.",
     "title.kindFilm": "Film",
     "title.kindShow": "Show",
     "heading.version": "Version",
