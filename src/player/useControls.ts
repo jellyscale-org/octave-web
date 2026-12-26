@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { filmTime, seekFilm } from "./filmClock.ts";
+import { seekFilm, skipFilm } from "./filmClock.ts";
 
 const volumeStep = 0.1;
 
@@ -77,10 +77,7 @@ export function useControls(video: HTMLVideoElement | null, container: HTMLEleme
       askPaused(pauses);
     },
     skip: (direction) => {
-      if (!video) return;
-      const now = filmTime(video);
-      const end = length > 0 ? length : now;
-      seekFilm(video, Math.min(end, Math.max(0, now + direction * skipSeconds)));
+      if (video) skipFilm(video, direction * skipSeconds, length);
     },
     seek: (time) => {
       if (video) seekFilm(video, time);

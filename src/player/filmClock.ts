@@ -4,34 +4,52 @@
 
 type Timed = Pick<HTMLMediaElement, "currentTime">;
 
-const zeros = new WeakMap<Timed, number>();
-// The place the viewer picked before the zero is known, which no time of the element's can say yet.
-const picked = new WeakMap<Timed, number>();
+interface Coming {
+  readonly place: number;
+  readonly picked: boolean;
+}
 
-function noteZero(video: Timed, zero: number, startAt?: number): void {
+const zeros = new WeakMap<Timed, number>();
+// Where the film goes as its first picture comes in, which no time of the element's can say yet: where it starts, or
+// the place the viewer picked meanwhile.
+const coming = new WeakMap<Timed, Coming>();
+
+function noteZero(video: Timed, zero: number, place: number | undefined): void {
   zeros.set(video, zero);
-  const place = picked.get(video) ?? startAt;
-  picked.delete(video);
+  coming.delete(video);
   if (place !== undefined) seekFilm(video, place);
 }
 
-// Called as the first picture comes in: the film then goes to the place picked meanwhile, or else to where it starts.
-export function noteFilmStart(video: Timed, startAt?: number): void {
-  noteZero(video, video.currentTime, startAt);
+// Called as a film starts to load, with where it is to start.
+export function expectFilmAt(video: Timed, place: number): void {
+  coming.set(video, { place, picked: false });
 }
 
-// A converted stream counts from its own start, which is this many seconds into the film.
+// Called as the first picture of a file comes in. A file opens at its start, so any other place is a seek away.
+export function noteFilmStart(video: Timed): void {
+  const place = coming.get(video)?.place ?? 0;
+  noteZero(video, video.currentTime, place > 0 ? place : undefined);
+}
+
+// A converted stream counts from its own start, which is this many seconds into the film. It opens where the film is to
+// start, so only a place picked since is a seek away.
 export function noteStreamStart(video: Timed, filmSeconds: number): void {
-  noteZero(video, -filmSeconds);
+  const next = coming.get(video);
+  noteZero(video, -filmSeconds, next?.picked ? next.place : undefined);
 }
 
 export function knowsFilmStart(video: Timed): boolean {
   return zeros.has(video);
 }
 
+// Whether the film still loads, on its way to a place already known.
+export function isFilmComing(video: Timed): boolean {
+  return coming.has(video);
+}
+
 export function forgetFilmStart(video: Timed): void {
   zeros.delete(video);
-  picked.delete(video);
+  coming.delete(video);
 }
 
 function zeroOf(video: Timed): number {
@@ -39,8 +57,8 @@ function zeroOf(video: Timed): number {
 }
 
 export function filmTime(video: Timed): number {
-  const place = picked.get(video);
-  if (place !== undefined) return place;
+  const next = coming.get(video);
+  if (next) return next.place;
   return Math.max(0, video.currentTime - zeroOf(video));
 }
 
@@ -51,9 +69,15 @@ export function elementTime(video: Timed, seconds: number): number {
 
 export function seekFilm(video: Timed, seconds: number): void {
   if (!knowsFilmStart(video)) {
-    picked.set(video, seconds);
+    coming.set(video, { place: seconds, picked: true });
     return;
   }
   // A place before a stream's start is its start.
   video.currentTime = Math.max(0, elementTime(video, seconds));
+}
+
+// Moves on or back from where the film is. Its length is 0 while unknown, and then holds nothing back.
+export function skipFilm(video: Timed, seconds: number, length: number): void {
+  const end = length > 0 ? length : Infinity;
+  seekFilm(video, Math.min(end, Math.max(0, filmTime(video) + seconds)));
 }

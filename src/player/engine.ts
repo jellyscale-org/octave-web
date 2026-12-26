@@ -1,5 +1,6 @@
 import type { Chosen, How } from "../contract/models.ts";
 import { startFile } from "./fileEngine.ts";
+import { expectFilmAt } from "./filmClock.ts";
 import { mediaScope } from "./linkGuard.ts";
 
 export interface SubtitleLink {
@@ -152,8 +153,9 @@ export async function startEngine(
     listener.failed();
     return idle;
   }
+  expectFilmAt(video, startAt);
   const start = async (heard: EngineListener) => {
-    if (source.kind === "file") return startFile(video, source, scope, startAt, heard, signal);
+    if (source.kind === "file") return startFile(video, source, scope, heard, signal);
     const { startStream } = await import("./streamEngine.ts");
     if (signal.aborted) return idle;
     return startStream(video, scope, startAt, heard, source.streamStart ?? 0, source.subtitles);
