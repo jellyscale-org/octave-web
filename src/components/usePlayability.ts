@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { askPlayability, noneRuledOut, type CannotPlayHere } from "../data/playability.ts";
-import { playTakesPicks, type PlayPicks } from "../data/playbacks.ts";
-import { deviceStatement, forServer } from "../player/deviceStatement.ts";
+import { deviceStatement } from "../player/deviceStatement.ts";
 import { failedHere } from "../player/failedHere.ts";
 import { followPrimaryPress, primaryButton } from "./playPress.ts";
 import { subtitlesOff } from "./subtitleChoices.ts";
@@ -18,25 +17,13 @@ export function useDroppedPicks(versionId: string | undefined, setAudio: SetPick
   setSubtitles((now) => (now === subtitlesOff ? now : undefined));
 }
 
-// What identity says Play takes, asked once for all a title page needs it for. Nothing is asked for a sample.
-export function usePlayTakes(sample: boolean): Promise<PlayPicks> | undefined {
-  const [takes] = useState(() => (sample ? undefined : playTakesPicks(new AbortController().signal)));
-  return takes;
-}
-
-// The device as Play would state it, so the page never promises what Play would refuse.
-async function statedAsPlayDoes(takes: Promise<PlayPicks>) {
-  const [picks, statement] = await Promise.all([takes, deviceStatement(failedHere)]);
-  return forServer(statement, picks.streamLists, picks.cannotPlayPicture);
-}
-
 interface Answered {
   titleId: string;
   cannot: CannotPlayHere;
 }
 
 // Which of the title's versions can't play here, asked once a visit. The page never waits for it.
-export function usePlayability(titleId: string | undefined, takes: Promise<PlayPicks> | undefined): CannotPlayHere {
+export function usePlayability(titleId: string | undefined): CannotPlayHere {
   const [answer, setAnswer] = useState<Answered>();
   // What had focus as the answer was drawn, to see whether the answer took it away.
   const focused = useRef<Element | null>(null);
@@ -50,10 +37,11 @@ export function usePlayability(titleId: string | undefined, takes: Promise<PlayP
   }, []);
 
   useEffect(() => {
-    if (titleId === undefined || takes === undefined) return;
+    if (titleId === undefined) return;
     const leaving = new AbortController();
-    async function ask(id: string, stated: Promise<PlayPicks>) {
-      const cannot = await askPlayability(id, await statedAsPlayDoes(stated), leaving.signal);
+    async function ask(id: string) {
+      // The device as Play states it, so the page never promises what Play would refuse.
+      const cannot = await askPlayability(id, await deviceStatement(failedHere), leaving.signal);
       if (leaving.signal.aborted || cannot.size === 0) return;
       press.current?.afterPress(() => {
         if (leaving.signal.aborted) return;
@@ -61,10 +49,9 @@ export function usePlayability(titleId: string | undefined, takes: Promise<PlayP
         setAnswer({ titleId: id, cannot });
       });
     }
-    // With identity unread there is no saying how Play would state the device, so it stays unknown.
-    ask(titleId, takes).catch(() => {});
+    ask(titleId).catch(() => {});
     return () => leaving.abort();
-  }, [titleId, takes]);
+  }, [titleId]);
 
   // Where the answer took away what had focus, as Play giving way to the pill does, the primary button takes it.
   useLayoutEffect(() => {

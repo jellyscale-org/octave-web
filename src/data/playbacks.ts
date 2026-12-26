@@ -1,5 +1,5 @@
-import { decodeIdentity, decodePlayback, nextAction } from "../contract/answers.ts";
-import type { Action, PlayRequest, Playback, PlaybackReport } from "../contract/models.ts";
+import { decodePlayback, nextAction, type Playback } from "../contract/answers.ts";
+import type { Action, PlayRequest, PlaybackReport } from "../contract/models.ts";
 import { callServer } from "../signIn/client.ts";
 import { loadLanguages } from "../signIn/languages.ts";
 import { decoded, type CatalogResult } from "./catalog.ts";
@@ -45,38 +45,6 @@ export async function endPlayback(playbackId: string, keepalive = false): Promis
   } finally {
     ending?.landed();
   }
-}
-
-// The exact tracks Play takes, as identity lists them, and whether it takes a stream's own lists in the device
-// statement; a server that doesn't answer, or names none of them, takes none.
-export interface PlayPicks {
-  readonly audio: boolean;
-  readonly subtitles: boolean;
-  readonly streamLists: boolean;
-  // Whether a cannotPlay entry may say which picture failed.
-  readonly cannotPlayPicture: boolean;
-  // Whether Play takes the profile's audio and subtitle languages as hints, and whether this server keeps them.
-  readonly audioHint: boolean;
-  readonly subtitleHint: boolean;
-  readonly keepsLanguages: boolean;
-}
-
-// What identity says Play takes. A server that doesn't answer, or answers what this release can't read, is an error,
-// so the caller can ask again later instead of keeping that for the whole visit.
-export async function playTakesPicks(signal: AbortSignal): Promise<PlayPicks> {
-  const answer = await callServer("identity", { signal });
-  if (answer.kind !== "ok") throw new Error("identity unavailable");
-  const served = decodeIdentity(answer.body).versions.find((version) => version.version === "v1");
-  const fields = served?.optionalFields?.["startPlayback"] ?? [];
-  return {
-    audio: fields.includes("audioTrackId"),
-    subtitles: fields.includes("subtitleTrackId"),
-    streamLists: fields.includes("device.hls"),
-    cannotPlayPicture: fields.includes("device.cannotPlay.picture"),
-    audioHint: fields.includes("preferredAudioLanguage"),
-    subtitleHint: fields.includes("preferredSubtitleLanguage"),
-    keepsLanguages: served?.operations.includes("getLanguagePreferences") === true,
-  };
 }
 
 // The profile's languages as the server keeps them, for the hints on Play; none when they can't be read.

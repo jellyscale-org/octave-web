@@ -143,7 +143,7 @@ test("in one language and purpose a subtitle of text is listed before one of pic
       track({ ...drawn, id: "drawn" }),
       track({ ...drawn, id: "signs", forced: true }),
       track({ id: "written", kind: "subtitle", codec: "subrip", channels: null, text: true }),
-      track({ id: "copy", kind: "subtitle", codec: "subrip", channels: null, text: true, derived: true, derivedFrom: "drawn" }),
+      track({ id: "copy", kind: "subtitle", codec: "subrip", channels: null, text: true, derivedFrom: "drawn" }),
     ],
   }, "subtitle", "und");
   assert.deepEqual(listed.map((named) => named.track.id), ["written", "drawn", "copy", "signs"]);

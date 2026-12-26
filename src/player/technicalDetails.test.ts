@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { How, Track } from "../contract/models.ts";
+import type { How } from "../contract/answers.ts";
+import type { Track } from "../contract/models.ts";
 import { isolate } from "../data/untrusted.ts";
 import { technicalDetails, type DetailRow } from "./technicalDetails.ts";
 
@@ -17,19 +18,17 @@ const direct: How = {
   as: "as-it-is",
   picture: { sent: "as-it-is", codec: "hevc", width: 3840, height: 2160, hdr: "hdr10", shown: "hdr10" },
   sound: { sent: "as-it-is" },
-  container: { sent: "as-it-is" },
   why: [],
 };
 const converted: How = {
   as: "converted",
   picture: { sent: "re-encoded", codec: "h264", width: 1920, height: 1080, filmCodec: "hevc", filmWidth: 3840, filmHeight: 2160, hdr: "hdr10", shown: "sdr" },
   sound: { sent: "converted", codec: "aac", channels: 2, filmCodec: "truehd", filmChannels: 8 },
-  container: { sent: "converted" },
   why: ["picture-not-played", "sound-not-played"],
 };
 
 function details(how: How, given: { sound?: Track; showing?: string; tracks?: Track[] } = {}) {
-  const kind = how.container.sent === "as-it-is" ? "file" : "stream";
+  const kind = how.as === "as-it-is" ? "file" : "stream";
   return technicalDetails({ how, kind, sound: given.sound, showing: given.showing, tracks: given.tracks ?? [] });
 }
 
@@ -71,7 +70,6 @@ test("a fact the answer doesn't give is left out, and an original not known mark
     as: "converted",
     picture: { sent: "made-up", codec: "made-up-codec", width: 0, height: -1, hdr: "made-up-range", shown: "" },
     sound: { sent: "made-up" },
-    container: { sent: "as-it-is" },
     why: [],
   };
   const rows = details(bare);
@@ -113,7 +111,7 @@ test("a film whose HDR layers are lost under the same range name leaves the orig
 
 test("a subtitle names its format and where it is kept, a text copy by the pictures it was read from", () => {
   const pictures = track("hdmv_pgs_subtitle", { id: "pictures", kind: "subtitle", image: true });
-  const copy = track("webvtt", { id: "copy", kind: "subtitle", text: true, derived: true, derivedFrom: "pictures" });
+  const copy = track("webvtt", { id: "copy", kind: "subtitle", text: true, derivedFrom: "pictures" });
   const original = (showing: string, tracks: Track[]) => rowOf(details(direct, { showing, tracks }), "Subtitles")?.original;
   assert.deepEqual(original("copy", [pictures, copy]), ["PGS", "In file"]);
   assert.deepEqual(original("words", [{ ...subRip, beside: true }]), ["SubRip (SRT)", "Sidecar"]);

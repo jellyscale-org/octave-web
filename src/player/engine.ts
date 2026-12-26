@@ -1,4 +1,5 @@
-import type { Chosen, How } from "../contract/models.ts";
+import type { How } from "../contract/answers.ts";
+import type { Chosen } from "../contract/models.ts";
 import { startFile } from "./fileEngine.ts";
 import { expectFilmAt } from "./filmClock.ts";
 import { mediaScope } from "./linkGuard.ts";

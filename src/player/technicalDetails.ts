@@ -1,4 +1,5 @@
-import type { How, Track } from "../contract/models.ts";
+import type { How } from "../contract/answers.ts";
+import type { Track } from "../contract/models.ts";
 import { dotted } from "../data/display.ts";
 import { channelLayout } from "../data/titleDetails.ts";
 import { isolate, shortName } from "../data/untrusted.ts";
@@ -73,7 +74,7 @@ function deliveryRow(how: How, kind: PlayerSource["kind"]): DetailRow {
   const line = kind === "file"
     ? { text: words["info.directFile"](), differs: false }
     : { text: words["info.hlsStream"](), differs: true };
-  const repackaged = asItIs(how.container.sent) ? undefined : { text: words["info.containerRepackaged"](), differs: false };
+  const repackaged = asItIs(how.as) ? undefined : { text: words["info.containerRepackaged"](), differs: false };
   return { part: words["info.delivery"](), original: [words["info.originalFile"]()], delivered: known([line, repackaged]) };
 }
 

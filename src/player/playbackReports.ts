@@ -1,4 +1,5 @@
-import type { Playback, PlaybackReport } from "../contract/models.ts";
+import type { Playback } from "../contract/answers.ts";
+import type { PlaybackReport } from "../contract/models.ts";
 import type { ReportResult } from "../data/playbacks.ts";
 import { filmTime, isFilmComing, knowsFilmStart } from "./filmClock.ts";
 import { interrupts, reportEvery, type Refused } from "./playbackAnswer.ts";

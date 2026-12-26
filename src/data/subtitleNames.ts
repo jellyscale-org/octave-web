@@ -137,7 +137,7 @@ function qualifiedNames(languages: readonly string[], variants: readonly Variant
 export function inSubtitleOrder<T extends { readonly track: Track }>(entries: readonly T[], interfaceCode: string | undefined): T[] {
   const flags = ({ track }: T): TrackMarks => ({ forced: track.forced, audioDescription: track.audioDescription, forDeaf: track.hearingImpaired });
   // Of one language and purpose, text comes first; a text copy stays with the pictures it was read from.
-  const drawn = ({ track }: T) => Number(!track.text || track.derived === true);
+  const drawn = ({ track }: T) => Number(!track.text || track.derivedFrom !== undefined);
   const textFirst = [...entries].sort((first, second) => drawn(first) - drawn(second));
   const names = qualifiedNames(textFirst.map(({ track }) => languageName(track.language)), textFirst.map(({ track }) => codeVariants(track)));
   const sorted = sortSubtitles(textFirst, flags, names);
@@ -148,7 +148,7 @@ export function inSubtitleOrder<T extends { readonly track: Track }>(entries: re
 function identity(track: Track, source: Track | undefined): string {
   return JSON.stringify([
     track.language?.toLowerCase(), track.codec, cleanName(track.title ?? ""), track.default, track.forced, track.hearingImpaired,
-    track.audioDescription, track.commentary, track.beside, track.text, track.image, track.derived === true,
+    track.audioDescription, track.commentary, track.beside, track.text, track.image, track.derivedFrom !== undefined,
     source && identity(source, undefined),
   ]);
 }
@@ -179,10 +179,10 @@ export function subtitleRows(tracks: readonly Track[], interfaceCode: string | u
 
   const ordered = inSubtitleOrder(named, interfaceCode);
   // The tracks read are numbered first, so a copy takes its original's number; then copies alike are numbered.
-  const originals = ordered.filter(({ track }) => track.derived !== true);
+  const originals = ordered.filter(({ track }) => track.derivedFrom === undefined);
   const numbered = numberLabels(originals.map((row) => row.name));
   const labels = numberLabels(ordered.map((row) => {
-    if (row.track.derived !== true) return numbered[originals.indexOf(row)] ?? row.name;
+    if (row.track.derivedFrom === undefined) return numbered[originals.indexOf(row)] ?? row.name;
     const original = originals.findIndex((other) => other.tracks.some((track) => track.id === row.track.derivedFrom));
     return words["tracks.textCopy"]({ name: numbered[original] ?? row.name });
   }));

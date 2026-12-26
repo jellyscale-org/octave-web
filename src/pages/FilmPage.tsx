@@ -22,7 +22,7 @@ import { TitleCredits } from "../components/TitleFacts.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import { useMinuteClock } from "../components/useClock.ts";
 import { useKeptTitle } from "../components/useKeptTitle.ts";
-import { useDroppedPicks, usePlayability, usePlayTakes } from "../components/usePlayability.ts";
+import { useDroppedPicks, usePlayability } from "../components/usePlayability.ts";
 import type { Picks } from "../player/picks.ts";
 import { untriedVersion } from "../player/tooSlow.ts";
 
@@ -52,8 +52,7 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
   const [chosenSubtitles, setChosenSubtitles] = useState<string>();
 
   const names = versionNames(ready, showsHdr);
-  const takes = usePlayTakes(sample !== undefined);
-  const cannot = usePlayability(ready.length > 0 ? details.id : undefined, takes);
+  const cannot = usePlayability(!sample && ready.length > 0 ? details.id : undefined);
   // The version Play names, none while the server is left to choose; the page shows that one, else the first listed.
   const named = versionNamed(ready, chosenVersion, cannot);
   const version = ready.find((item) => item.id === named) ?? ready[0];
@@ -61,7 +60,7 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
   const unplayable = nonePlays(ready, cannot);
   const minutes = lengthMinutes(version);
   const picked = { audio: chosenAudio, subtitle: chosenSubtitles };
-  const kept = useKeptTitle(sample ? undefined : details.id, ready, named, picked, takes);
+  const kept = useKeptTitle(sample ? undefined : details.id, ready, named, picked);
   const audio = kept.rows("audio", version);
   const subtitles = kept.rows("subtitle", version);
   const facts = factLine({ kind: "film", year: details.year, extent: minutes === undefined ? undefined : durationWord(minutes) });

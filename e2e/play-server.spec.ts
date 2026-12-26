@@ -4,7 +4,7 @@ import { untrusted } from "../src/data/untrusted.ts";
 import { clock } from "../src/player/time.ts";
 import { words } from "../src/words.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
-import { emptyBrowser, fakeServerAddress } from "./servers.ts";
+import { answerIn, answerShapes, emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 import { watchPolicy } from "./violations.ts";
 
@@ -85,52 +85,55 @@ async function startPlaying(page: Page) {
   await expect.poll(() => currentTime(page), { timeout: appPatienceMs }).toBeGreaterThan(0.5);
 }
 
-test("a server film plays as it is from its page, reports while playing and paused, and ends when the viewer leaves", async ({ page }) => {
-  const violations = await watchPolicy(page);
-  const media: Request[] = [];
-  page.on("request", (request) => {
-    if (path(request).startsWith("/api/stream/")) media.push(request);
+for (const shape of answerShapes) {
+  test(`a server film plays as it is from its page, reports while playing and paused, and ends when the viewer leaves (${shape} answers)`, async ({ page }) => {
+    await answerIn(page, shape);
+    const violations = await watchPolicy(page);
+    const media: Request[] = [];
+    page.on("request", (request) => {
+      if (path(request).startsWith("/api/stream/")) media.push(request);
+    });
+    // Play asks for 4 s reports in both states; the silence limit is much longer.
+    await cookie(page, "fake-report-every", "4000");
+    await cookie(page, "fake-silence", "60000");
+    await openSignedIn(page, `${fakeServerAddress}#/title/${quietCoast}`);
+
+    const asked = page.waitForRequest(isPlay);
+    await page.getByRole("button", { name: /^The Quiet Coast, Play, Ends at \d/ }).click();
+    const body = (await asked).postDataJSON() as PlayBody;
+    expect(body.titleId).toBe(quietCoast);
+    expect(body.versionId).toBeUndefined();
+    expect(body.startMs).toBeUndefined();
+    // Chromium and Firefox both play converted streams through Media Source Extensions.
+    expect(body.device.delivery).toEqual(["file", "hls"]);
+    expect(body.device.file.choosesAudio).toBe(false);
+    expect(body.device.file.containers).toContain("mp4");
+    // Chromium and Firefox both play WebM.
+    expect(body.device.file.containers).toContain("webm");
+
+    await startPlaying(page);
+    await showTheBand(page);
+    await expect(page.getByRole("heading", { level: 1, name: "The Quiet Coast" })).toBeVisible();
+    await expectReportsEvery(page, false, 4_000);
+
+    const pausedReport = page.waitForRequest((request) => isReport(request, true));
+    await showTheBand(page);
+    await page.getByRole("button", { name: words["action.pause"](), exact: true }).click();
+    await pausedReport;
+    await expectReportsEvery(page, true, 4_000);
+
+    // The link never reaches the address bar, and carries nothing of the account.
+    expect(page.url()).not.toContain("/api/stream/");
+    expect(media.length).toBeGreaterThan(0);
+    for (const request of media) expect(request.headers()["jellyscale-page-key"]).toBeUndefined();
+
+    const ended = page.waitForRequest((request) => request.method() === "DELETE" && path(request).startsWith("/api/v1/playbacks/"));
+    await page.getByRole("link", { name: filmBack }).click();
+    await ended;
+    await expect(page.getByRole("heading", { level: 1, name: "The Quiet Coast" })).toBeVisible();
+    expect(await violations()).toEqual([]);
   });
-  // Play asks for 4 s reports in both states; the silence limit is much longer.
-  await cookie(page, "fake-report-every", "4000");
-  await cookie(page, "fake-silence", "60000");
-  await openSignedIn(page, `${fakeServerAddress}#/title/${quietCoast}`);
-
-  const asked = page.waitForRequest(isPlay);
-  await page.getByRole("button", { name: /^The Quiet Coast, Play, Ends at \d/ }).click();
-  const body = (await asked).postDataJSON() as PlayBody;
-  expect(body.titleId).toBe(quietCoast);
-  expect(body.versionId).toBeUndefined();
-  expect(body.startMs).toBeUndefined();
-  // Chromium and Firefox both play converted streams through Media Source Extensions.
-  expect(body.device.delivery).toEqual(["file", "hls"]);
-  expect(body.device.file.choosesAudio).toBe(false);
-  expect(body.device.file.containers).toContain("mp4");
-  // Chromium and Firefox both play WebM.
-  expect(body.device.file.containers).toContain("webm");
-
-  await startPlaying(page);
-  await showTheBand(page);
-  await expect(page.getByRole("heading", { level: 1, name: "The Quiet Coast" })).toBeVisible();
-  await expectReportsEvery(page, false, 4_000);
-
-  const pausedReport = page.waitForRequest((request) => isReport(request, true));
-  await showTheBand(page);
-  await page.getByRole("button", { name: words["action.pause"](), exact: true }).click();
-  await pausedReport;
-  await expectReportsEvery(page, true, 4_000);
-
-  // The link never reaches the address bar, and carries nothing of the account.
-  expect(page.url()).not.toContain("/api/stream/");
-  expect(media.length).toBeGreaterThan(0);
-  for (const request of media) expect(request.headers()["jellyscale-page-key"]).toBeUndefined();
-
-  const ended = page.waitForRequest((request) => request.method() === "DELETE" && path(request).startsWith("/api/v1/playbacks/"));
-  await page.getByRole("link", { name: filmBack }).click();
-  await ended;
-  await expect(page.getByRole("heading", { level: 1, name: "The Quiet Coast" })).toBeVisible();
-  expect(await violations()).toEqual([]);
-});
+}
 
 test("the first playing report goes as the picture moves, once the O has opened onto the held first frame", async ({ page }) => {
   await cookie(page, "fake-report-every", "4000");

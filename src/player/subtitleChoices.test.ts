@@ -29,20 +29,20 @@ test("the player's subtitle rows put English first by language code, never by fi
       subtitle("french", "fre"),
     ],
   };
-  const choice = subtitleChoice(earlier, { picks: true }, async () => "playing", () => undefined, "en-US");
+  const choice = subtitleChoice(earlier, {}, async () => "playing", () => undefined, "en-US");
   assert.deepEqual(choice?.rows.map((track) => [track.id, track.label]), [
     ["english", "English"],
     ["albanian", "Albanian"],
     ["arabic", "Arabic"],
     ["french", "French"],
   ]);
-  const fallback = subtitleChoice(earlier, { picks: true }, async () => "playing", () => undefined, "und");
+  const fallback = subtitleChoice(earlier, {}, async () => "playing", () => undefined, "und");
   assert.deepEqual(fallback?.rows.map((track) => track.id), ["albanian", "arabic", "english", "french"]);
 });
 
 test("a subtitle of pictures can be chosen; one from a file beside the film isn't available yet and can't be", () => {
   const sidecar: Version = { ...version, tracks: (version.tracks ?? []).map((track) => (track.id === "beside" ? { ...track, beside: true } : track)) };
-  const choice = subtitleChoice(sidecar, { picks: true }, async () => "playing", () => undefined);
+  const choice = subtitleChoice(sidecar, {}, async () => "playing", () => undefined);
   assert.deepEqual(choice?.rows.map(({ id, note, disabled }) => ({ id, note, disabled })), [
     { id: "english", note: undefined, disabled: undefined },
     { id: "beside", note: "Not available yet", disabled: true },
@@ -58,13 +58,13 @@ const twins: Version = {
 test("of two tracks alike the one showing, on its way or kept has the one row", () => {
   const ids = (subtitles: Parameters<typeof subtitleChoice>[1]) =>
     subtitleChoice(twins, subtitles, async () => "playing", () => undefined, "en-US")?.rows.map((row) => row.id);
-  assert.deepEqual(ids({ picks: true }), ["first", "french"]);
+  assert.deepEqual(ids({}), ["first", "french"]);
   for (const held of ["pickedId", "joinedId", "pendingId", "keptId"]) {
-    assert.deepEqual(ids({ picks: true, [held]: "second" }), ["second", "french"], held);
+    assert.deepEqual(ids({ [held]: "second" }), ["second", "french"], held);
   }
-  assert.deepEqual(ids({ picks: true, pickedId: "second", keptId: "first" }), ["second", "french"]);
+  assert.deepEqual(ids({ pickedId: "second", keptId: "first" }), ["second", "french"]);
   // The menu checks the one joined to a pick of sound before the one showing, so that one has the row.
-  assert.deepEqual(ids({ picks: true, pickedId: "first", joinedId: "second" }), ["second", "french"]);
+  assert.deepEqual(ids({ pickedId: "first", joinedId: "second" }), ["second", "french"]);
 });
 
 test("a track that shares another's row still plays when it is chosen again", () => {
@@ -73,7 +73,7 @@ test("a track that shares another's row still plays when it is chosen again", ()
     played.push(id);
     return "overtaken" as const;
   };
-  const choice = subtitleChoice(twins, { picks: true }, play, () => assert.fail("the pick was cleared"), "en-US");
+  const choice = subtitleChoice(twins, {}, play, () => assert.fail("the pick was cleared"), "en-US");
   assert.equal(choice?.choose("second", () => undefined), true);
   assert.deepEqual(played, ["second"]);
 });

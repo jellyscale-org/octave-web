@@ -1,4 +1,5 @@
-import type { Playback, Track, Version } from "../contract/models.ts";
+import type { Playback } from "../contract/answers.ts";
+import type { Track, Version } from "../contract/models.ts";
 import type { Languages } from "../data/languagePreferences.ts";
 import { canChoose } from "../data/subtitleRule.ts";
 import { words } from "../words.ts";
@@ -12,15 +13,8 @@ export interface Hints {
   readonly subtitles?: string;
 }
 
-// Which hints identity says Play takes.
-export interface HintFields {
-  readonly audio: boolean;
-  readonly subtitles: boolean;
-}
-
 export interface HintFacts {
   readonly languages: Languages | undefined;
-  readonly fields: HintFields;
   readonly audioPick: string | undefined;
   readonly subtitlePick: string | undefined;
   // The viewer turned subtitles off or chose a subtitle the stream carries, or one they picked was refused.
@@ -106,7 +100,7 @@ function playsByDefault({ tracks, matches }: { tracks: readonly Track[]; matches
 }
 
 function audioHint(facts: HintFacts): string | undefined {
-  if (!facts.fields.audio || facts.audioPick !== undefined) return undefined;
+  if (facts.audioPick !== undefined) return undefined;
   return facts.languages?.audio ?? undefined;
 }
 
@@ -137,7 +131,7 @@ function onlyHeardIn(facts: HintFacts, language: string): boolean {
 // after it: asking then would start the film again.
 function subtitleHint(facts: HintFacts): string | undefined {
   const { languages } = facts;
-  if (!facts.fields.subtitles || facts.subtitlePick !== undefined || facts.subtitlesChosen) return undefined;
+  if (facts.subtitlePick !== undefined || facts.subtitlesChosen) return undefined;
   if (languages === undefined || languages.subtitles === "off" || languages.subtitleLanguage === null) return undefined;
   if (languages.subtitles === "when-needed" && onlyHeardIn(facts, languages.subtitleLanguage)) return undefined;
   return languages.subtitleLanguage;
@@ -175,7 +169,7 @@ function hintedSubtitle(hinted: string, tracks: readonly Track[]): Track | undef
   const signs = (title: string) => title.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((word) => word === "forced" || word === "signs");
   const rank = (track: Track) => (track.language === hinted ? 0 : 3) + (track.forced || signs(track.title ?? "") ? 2 : Number(track.hearingImpaired));
   return tracks
-    .filter((track) => track.kind === "subtitle" && canChoose(track) && !track.derived)
+    .filter((track) => track.kind === "subtitle" && canChoose(track) && track.derivedFrom === undefined)
     .filter((track) => base(track.language ?? "") === base(hinted))
     .sort((first, second) => rank(first) - rank(second))[0];
 }
@@ -219,7 +213,7 @@ export interface UnmetNotes {
 export function unmetNotes(hinted: Hints, tracks: readonly Track[], kind: string): UnmetNotes {
   const sounds = plainSounds(tracks.filter((track) => track.kind === "audio"));
   const showable = tracks.filter((track) => track.kind === "subtitle" && canChoose(track));
-  const subtitles = showable.filter((track) => track.derived !== true);
+  const subtitles = showable.filter((track) => track.derivedFrom === undefined);
   const soundLanguage = hinted.audio;
   const subtitleLanguage = hinted.subtitles;
   const noSound = soundLanguage !== undefined && !sounds.some((track) => sameLanguage(track.language, soundLanguage));
@@ -234,6 +228,6 @@ export function unmetNotes(hinted: Hints, tracks: readonly Track[], kind: string
 }
 
 function subtitlesNote(language: string, name: string, showable: readonly Track[]): string {
-  const copied = showable.some((track) => track.derived === true && sameLanguage(track.language, language));
+  const copied = showable.some((track) => track.derivedFrom !== undefined && sameLanguage(track.language, language));
   return copied ? words["tracks.subtitlesTextCopy"]({ language: name }) : words["tracks.noSubtitlesInLanguage"]({ language: name });
 }

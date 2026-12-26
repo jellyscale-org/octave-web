@@ -136,10 +136,9 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const art = details.kind === "film"
     ? { poster: posterArt(details.poster)?.poster, wide: wideArt(details.widePicture) }
     : showArt;
-  // The columns offer a pick only where the server takes one.
   const playing = details.versions.find((version) => version.id === state.audio.versionId);
   const tracks = playing?.tracks ?? [];
-  const audio = state.audio.picks ? audioChoice(tracks, state.audio, playback.chooseAudio) : undefined;
+  const audio = audioChoice(tracks, state.audio, playback.chooseAudio);
   if (soundTold !== undefined && state.audio.refusedId === undefined) setSoundTold(undefined);
   const mayTell = audio !== undefined && state.audio.refusedId !== soundTold;
   const refusedSound = mayTell ? refusedSoundOf(details.versions.map((version) => version.tracks ?? []), tracks, state.audio) : undefined;

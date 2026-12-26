@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decodePlayback } from "../contract/answers.ts";
 import type { DeviceStatement } from "../contract/models.ts";
-import { browserDecodes, deviceStatement, forServer, readStatement } from "./deviceStatement.ts";
+import { browserDecodes, deviceStatement, readStatement } from "./deviceStatement.ts";
 import { hasMediaSource } from "./engine.ts";
 
 // A browser that answers canPlayType from the given table, and "" for any type not in it.
@@ -23,7 +23,6 @@ function deliveriesFor(
   mediaSource: boolean,
   overMediaSource: (configuration: MediaDecodingConfiguration) => boolean,
   types = h264AndAac,
-  takesStreamLists = false,
 ) {
   const report = {
     canPlayType: () => "maybe",
@@ -37,7 +36,7 @@ function deliveriesFor(
     displayShowsHdr: false,
     mediaSource,
   };
-  return readStatement(report).then((statement) => forServer(statement, takesStreamLists).delivery);
+  return readStatement(report).then((statement) => statement.delivery);
 }
 
 // Media Source Extensions that decode H.264 and AAC, as Chrome's decode no MP3 in MP4 and none decode Vorbis in it.
@@ -55,17 +54,20 @@ test("a browser without Media Source Extensions takes only whole files", async (
 
 const stereoOnly = (configuration: MediaDecodingConfiguration) => fromMediaSource(configuration) && (configuration.audio === undefined || configuration.audio.channels === "2");
 
-test("a browser whose Media Source Extensions decode less than a file takes only whole files from a server that reads one list for both", async () => {
-  assert.deepEqual(await deliveriesFor(true, stereoOnly), ["file"]);
+test("a browser whose Media Source Extensions decode less than a file takes converted streams, stating their own lists", async () => {
+  assert.deepEqual(await deliveriesFor(true, stereoOnly), ["file", "hls"]);
 });
 
-test("a browser whose Media Source Extensions decode less than a file takes converted streams from a server that takes their own lists", async () => {
-  assert.deepEqual(await deliveriesFor(true, stereoOnly, h264AndAac, true), ["file", "hls"]);
+test("subtitles inside a file are stated by container, none of them, with no flat list beside", async () => {
+  const statement = await safari(safariFiles);
+
+  const containers = statement.file?.containers;
+  assert.deepEqual(statement.file, { containers, choosesAudio: false, subtitlesByContainer: {} });
 });
 
-test("a browser whose Media Source Extensions decode no picture takes only whole files, whatever the server takes", async () => {
+test("a browser whose Media Source Extensions decode no picture takes only whole files", async () => {
   const soundOnly = (configuration: MediaDecodingConfiguration) => configuration.video === undefined && fromMediaSource(configuration);
-  assert.deepEqual(await deliveriesFor(true, soundOnly, h264AndAac, true), ["file"]);
+  assert.deepEqual(await deliveriesFor(true, soundOnly), ["file"]);
 });
 
 test("a browser with Managed Media Source alone, as Safari on iPhone has, counts as having Media Source Extensions", () => {
@@ -105,14 +107,6 @@ test("Safari on iPhone, whose streams decode less than its files, states streams
   assert.deepEqual(codecs(statement.hls?.video), ["h264", "hevc"]);
   assert.deepEqual(codecs(statement.hls?.audio), ["aac", "eac3"]);
   assert.deepEqual(codecs(statement.audio), ["aac", "flac", "eac3"]);
-  assert.deepEqual(forServer(statement, true), statement);
-});
-
-test("Safari on iPhone states whole files alone to a server that doesn't take a stream's own lists", async () => {
-  const statement = forServer(await safari(safariFiles.filter((type) => !type.includes("flac"))), false);
-
-  assert.deepEqual(statement.delivery, ["file"]);
-  assert.equal(statement.hls, undefined);
 });
 
 test("every statement takes picture subtitles as cues, and still takes text subtitles as WebVTT", async () => {
@@ -120,8 +114,6 @@ test("every statement takes picture subtitles as cues, and still takes text subt
   const taken = { externalText: ["webvtt"], externalBitmap: ["bitmap-cues-png"] };
 
   assert.deepEqual(statement.subtitles, taken);
-  // The statement a server without a stream's own lists reads keeps them too.
-  assert.deepEqual(forServer(statement, false).subtitles, taken);
 });
 
 test("Safari on macOS, whose streams decode all its files do, states streams with no lists of their own", async () => {
@@ -235,7 +227,7 @@ test("a playback of a kind the app has never heard of is read without failing", 
     id: "playback", titleId: "film", versionId: "version", chosen: null, delivery: "file",
     link: "/api/stream/version/playbacks/secret/film.newkind", mimeType: "video/x-new-kind",
     lengthMs: 1_000, fileStartMs: 0, startMs: 0,
-    how: { as: "as-it-is", picture: { sent: "as-it-is", codec: "vp9", width: 320, height: 180, hdr: "sdr", shown: "sdr" }, sound: { sent: "as-it-is" }, container: { sent: "as-it-is" }, why: [] },
+    how: { as: "as-it-is", picture: { sent: "as-it-is", codec: "vp9", width: 320, height: 180, hdr: "sdr", shown: "sdr" }, sound: { sent: "as-it-is" }, why: [] },
     audio: [], subtitles: [], reportEveryMs: 10_000, endsAfterSilenceMs: 120_000,
   });
 

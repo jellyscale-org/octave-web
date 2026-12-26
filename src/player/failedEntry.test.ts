@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { CannotPlay, How } from "../contract/models.ts";
+import type { How } from "../contract/answers.ts";
+import type { CannotPlay } from "../contract/models.ts";
 import { pictureStreamTypes } from "./videoCapabilities.ts";
 import { forgetTracks, soundFailed } from "./failedEntry.ts";
 
 function howWith(sound: string, picture: string): How {
   return {
     as: "converted",
-    container: { sent: "converted" },
     picture: { sent: "as-it-is", codec: picture, width: 1920, height: 1080, hdr: "sdr", shown: "sdr" },
     sound: { sent: "as-it-is", codec: sound },
     why: [],

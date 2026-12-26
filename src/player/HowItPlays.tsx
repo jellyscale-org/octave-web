@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../components/Icons.tsx";
-import type { How, Track } from "../contract/models.ts";
+import type { How } from "../contract/answers.ts";
+import type { Track } from "../contract/models.ts";
 import { words } from "../words.ts";
 import type { PlayerSource } from "./engine.ts";
 import { howItPlays, type HowRow } from "./howItPlays.ts";

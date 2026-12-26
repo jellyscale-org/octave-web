@@ -24,7 +24,7 @@ import { isolate } from "../data/untrusted.ts";
 import { posterAddress } from "../signIn/client.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { useKeptTitle } from "../components/useKeptTitle.ts";
-import { useDroppedPicks, usePlayability, usePlayTakes } from "../components/usePlayability.ts";
+import { useDroppedPicks, usePlayability } from "../components/usePlayability.ts";
 import { words } from "../words.ts";
 import { EpisodeCard, EpisodeRow } from "../components/EpisodeCard.tsx";
 import { CantPlayPill } from "../components/CantPlayPill.tsx";
@@ -142,8 +142,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   const firstMinutesOf = (id: string) => lengthMinutes(versionsOf(id)[0]);
   const playVersions = toPlay ? versionsOf(toPlay.episode.id) : [];
   // The server is asked about that episode alone, once its versions are known.
-  const takes = usePlayTakes(sample !== undefined);
-  const cannot = usePlayability(playVersions.length > 0 ? toPlay?.episode.id : undefined, takes);
+  const cannot = usePlayability(!sample && playVersions.length > 0 ? toPlay?.episode.id : undefined);
   // The version Play names, none while the server is left to choose; the page shows that one, else the first listed.
   const named = versionNamed(playVersions, chosenVersion, cannot);
   const playVersion = playVersions.find((item) => item.id === named) ?? playVersions[0];
@@ -153,7 +152,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   const minutesOf = (id: string) => (id === toPlay?.episode.id ? lengthMinutes(playVersion) : firstMinutesOf(id));
   // Kept for the whole show, and shown as the episode Play starts has it.
   const picked = { audio: chosenAudio, subtitle: chosenSubtitles };
-  const kept = useKeptTitle(sample ? undefined : details.id, playVersions, named, picked, takes);
+  const kept = useKeptTitle(sample ? undefined : details.id, playVersions, named, picked);
   const audio = kept.rows("audio", playVersion);
   const subtitles = kept.rows("subtitle", playVersion);
   // Audio and subtitles come with the episode's own answer, after the show's; until then their room is kept.

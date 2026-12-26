@@ -29,7 +29,7 @@ test("leaves out what can't be shown, a text copy and a commentary", () => {
   const unfit = [
     track("beside-pictures", "eng", { ...picture, beside: true }),
     track("neither", "eng", { text: false }),
-    track("copy", "eng", { derived: true }),
+    track("copy", "eng", { derivedFrom: "pictures" }),
     track("talk", "eng", { commentary: true }),
   ];
   assert.equal(forcedSubtitle(sound("eng"), unfit), undefined);

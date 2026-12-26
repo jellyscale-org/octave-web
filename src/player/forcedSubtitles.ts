@@ -1,4 +1,5 @@
-import type { Playback, Track } from "../contract/models.ts";
+import type { Playback } from "../contract/answers.ts";
+import type { Track } from "../contract/models.ts";
 import type { CatalogResult } from "../data/catalog.ts";
 import { canChoose } from "../data/subtitleRule.ts";
 import { primaryLanguage } from "./labels.ts";
@@ -19,7 +20,7 @@ export function forcedSubtitle(sound: Track | undefined, tracks: readonly Track[
   // the first declared on a tie.
   const rank = (track: Track) => 4 * Number(!track.text) + 2 * Number(track.language?.toLowerCase() !== spoken) + Number(track.hearingImpaired);
   return tracks
-    .filter((track) => track.kind === "subtitle" && track.forced && canChoose(track) && !track.derived && !track.commentary)
+    .filter((track) => track.kind === "subtitle" && track.forced && canChoose(track) && track.derivedFrom === undefined && !track.commentary)
     .filter((track) => primaryLanguage(track.language) === language)
     .sort((first, second) => rank(first) - rank(second))[0]?.id;
 }

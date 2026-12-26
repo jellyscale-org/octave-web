@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
-import { emptyBrowser, fakeServerAddress } from "./servers.ts";
+import { answerIn, answerShapes, emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 
 // A release build signed in to the local fake of jellyscale. 12 Rooms has five sounds: English 5.1 in AAC, the file's
@@ -93,50 +93,53 @@ test("with no pick, Play sends no audio track; the column marks the file's own t
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 });
 
-test("a pick from the keyboard plays converted from where the film is, marked from the stream with its note, and the next Play asks for the kept sound", async ({ page }) => {
-  const streams: string[] = [];
-  page.on("request", (request) => {
-    if (path(request).endsWith(".m3u8")) streams.push(path(request));
+for (const shape of answerShapes) {
+  test(`a pick from the keyboard plays converted from where the film is, marked from the stream with its note, and the next Play asks for the kept sound (${shape} answers)`, async ({ page }) => {
+    await answerIn(page, shape);
+    const streams: string[] = [];
+    page.on("request", (request) => {
+      if (path(request).endsWith(".m3u8")) streams.push(path(request));
+    });
+    await seedSignIn(page, page.request);
+    await page.goto(watchRooms);
+    await startPlaying(page);
+    await expect.poll(() => currentTime(page)).toBeGreaterThan(2);
+    // Paused, so the place the pick plays from can be compared with the place it was asked from.
+    await showTheBand(page);
+    await page.getByRole("button", { name: words["action.pause"](), exact: true }).click();
+    const before = await currentTime(page);
+    await openAudio(page);
+
+    await row(page, "English 5.1, AAC").focus();
+    const asked = page.waitForRequest(isPlay);
+    const ended = page.waitForRequest(isEnd);
+    await page.keyboard.press("ArrowDown");
+    await expect(row(page, "French 5.1, Opus")).toBeFocused();
+    await page.keyboard.press("Enter");
+    const body = (await asked).postDataJSON() as PlayBody;
+    expect(body.audioTrackId).toBe("rooms-fr");
+    expect(body.versionId).toBe("rooms-4k");
+    expect(Math.abs((body.startMs ?? 0) - before * 1000)).toBeLessThan(300);
+    // The playback it replaces ends once the pick plays.
+    await ended;
+
+    await expect(row(page, "French 5.1, Opus")).toHaveAttribute("aria-checked", "true");
+    await expect(row(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "false");
+    // The server keeps the format and sends fewer channels, so the note names the channels alone.
+    await expect(row(page, "French 5.1, Opus")).toHaveAccessibleDescription(words["tracks.playsInChannels"]({ channels: words["tracks.stereo"]() }));
+    await expect(row(page, "French 5.1, Opus")).toBeFocused();
+    await expect.poll(() => streams.length).toBeGreaterThan(0);
+    // The stream's position 0 is 2 s into the film: the pick waits, paused, where the film was.
+    await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState), { timeout: 15_000 }).toBeGreaterThan(1);
+    await expect.poll(async () => Math.abs((await currentTime(page)) + streamStartSeconds - before), { timeout: 15_000 }).toBeLessThan(0.5);
+
+    // Opened again, the player starts on the sound the film keeps.
+    await page.goto(`${fakeServerAddress}#/title/${rooms}`);
+    const again = page.waitForRequest(isPlay);
+    await page.goto(watchRooms);
+    expect(((await again).postDataJSON() as PlayBody).audioTrackId).toBe("rooms-fr");
   });
-  await seedSignIn(page, page.request);
-  await page.goto(watchRooms);
-  await startPlaying(page);
-  await expect.poll(() => currentTime(page)).toBeGreaterThan(2);
-  // Paused, so the place the pick plays from can be compared with the place it was asked from.
-  await showTheBand(page);
-  await page.getByRole("button", { name: words["action.pause"](), exact: true }).click();
-  const before = await currentTime(page);
-  await openAudio(page);
-
-  await row(page, "English 5.1, AAC").focus();
-  const asked = page.waitForRequest(isPlay);
-  const ended = page.waitForRequest(isEnd);
-  await page.keyboard.press("ArrowDown");
-  await expect(row(page, "French 5.1, Opus")).toBeFocused();
-  await page.keyboard.press("Enter");
-  const body = (await asked).postDataJSON() as PlayBody;
-  expect(body.audioTrackId).toBe("rooms-fr");
-  expect(body.versionId).toBe("rooms-4k");
-  expect(Math.abs((body.startMs ?? 0) - before * 1000)).toBeLessThan(300);
-  // The playback it replaces ends once the pick plays.
-  await ended;
-
-  await expect(row(page, "French 5.1, Opus")).toHaveAttribute("aria-checked", "true");
-  await expect(row(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "false");
-  // The server keeps the format and sends fewer channels, so the note names the channels alone.
-  await expect(row(page, "French 5.1, Opus")).toHaveAccessibleDescription(words["tracks.playsInChannels"]({ channels: words["tracks.stereo"]() }));
-  await expect(row(page, "French 5.1, Opus")).toBeFocused();
-  await expect.poll(() => streams.length).toBeGreaterThan(0);
-  // The stream's position 0 is 2 s into the film: the pick waits, paused, where the film was.
-  await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState), { timeout: 15_000 }).toBeGreaterThan(1);
-  await expect.poll(async () => Math.abs((await currentTime(page)) + streamStartSeconds - before), { timeout: 15_000 }).toBeLessThan(0.5);
-
-  // Opened again, the player starts on the sound the film keeps.
-  await page.goto(`${fakeServerAddress}#/title/${rooms}`);
-  const again = page.waitForRequest(isPlay);
-  await page.goto(watchRooms);
-  expect(((await again).postDataJSON() as PlayBody).audioTrackId).toBe("rooms-fr");
-});
+}
 
 test("a refused pick keeps the track playing, and its row says the pick isn't available", async ({ page }) => {
   const ends: Request[] = [];
@@ -238,17 +241,6 @@ test("a picked track with Atmos, converted without it, says what was lost", asyn
   const lost = words["tracks.playsInChannels"]({ channels: words["tracks.stereo"]() });
   await expect(row(page, "Spanish 7.1, Dolby TrueHD Atmos")).toHaveAttribute("aria-checked", "true");
   await expect(row(page, "Spanish 7.1, Dolby TrueHD Atmos")).toHaveAccessibleDescription(lost);
-});
-
-test("a server that takes no audio pick leaves the player as it was, with no Audio column", async ({ page }) => {
-  const bodies = playBodies(page);
-  await cookie(page, "fake-identity", "no-audio-pick");
-  await seedSignIn(page, page.request);
-  await page.goto(watchRooms);
-  await startPlaying(page);
-  await showTheBand(page);
-  await expect(page.getByRole("button", { name: words["action.subtitlesAndAudio"](), exact: true })).toHaveCount(0);
-  expect(bodies[0]?.audioTrackId).toBeUndefined();
 });
 
 test("at 390 wide the sheet shows every track with its note, each reachable from the keyboard", async ({ page }) => {

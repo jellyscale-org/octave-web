@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { Track, Version } from "../contract/models.ts";
 import { keepPick, keptWith, loadKeptPicks, type KeptPicks } from "../data/keptPicks.ts";
 import type { Languages } from "../data/languagePreferences.ts";
-import { playLanguages, type PlayPicks } from "../data/playbacks.ts";
+import { playLanguages } from "../data/playbacks.ts";
 import type { TrackKind } from "../data/preferences.ts";
 import { namedTracks, sayingOriginal, withTrack, type NamedTrack } from "../data/titleDetails.ts";
 import { forcedAhead } from "../player/forcedSubtitles.ts";
@@ -11,18 +11,13 @@ import { foreseenSubtitle, originalSound, savedSound, tracksByVersion, tracksOfV
 import { subtitlesOff } from "./subtitleChoices.ts";
 
 interface PlayFacts {
-  takes: PlayPicks;
   kept: KeptPicks;
   languages?: Languages;
 }
 
-async function playFacts(titleId: string, asked: Promise<PlayPicks>, signal: AbortSignal): Promise<PlayFacts> {
-  const takes = await asked;
-  const [kept, languages] = await Promise.all([
-    loadKeptPicks(titleId, signal),
-    takes.keepsLanguages ? playLanguages(signal) : undefined,
-  ]);
-  return { takes, kept, languages };
+async function playFacts(titleId: string, signal: AbortSignal): Promise<PlayFacts> {
+  const [kept, languages] = await Promise.all([loadKeptPicks(titleId, signal), playLanguages(signal)]);
+  return { kept, languages };
 }
 
 interface Picked {
@@ -32,19 +27,18 @@ interface Picked {
 
 // What a Play of this page would start, decided as the player decides it: the pick made here, then the kept choice,
 // then the profile's languages, then the signs of the sound.
-function willAsk({ takes, kept, languages }: PlayFacts, versions: readonly Version[], versionId: string | undefined, picked: Picked) {
+function willAsk({ kept, languages }: PlayFacts, versions: readonly Version[], versionId: string | undefined, picked: Picked) {
   const tracksOf = (kind: Track["kind"], of = versionId) => tracksOfVersions(tracksByVersion(versions, kind), of);
-  const audio = takes.audio ? picked.audio ?? keptMatch(kept.audio, tracksOf("audio")) ?? savedSound(languages?.audio, tracksOf("audio")) : undefined;
+  const audio = picked.audio ?? keptMatch(kept.audio, tracksOf("audio")) ?? savedSound(languages?.audio, tracksOf("audio"));
   // Play looks for the subtitle in the version holding the sound, so one that version lacks is not named.
   const holding = versionId ?? versions.find((version) => version.tracks?.some((track) => track.id === audio))?.id;
-  const chosen = picked.subtitle ?? (takes.subtitles ? keptMatch(kept.subtitles, tracksOf("subtitle", holding)) : undefined);
+  const chosen = picked.subtitle ?? keptMatch(kept.subtitles, tracksOf("subtitle", holding));
   if (chosen !== undefined) return { audio, subtitles: chosen };
   // Play doesn't say which version it would choose before it chooses, so the first listed stands for it.
   const expected = versions.find((version) => version.id === holding) ?? versions[0];
   const hinted = foreseenSubtitle(
     {
       languages,
-      fields: { audio: takes.audioHint, subtitles: takes.subtitleHint },
       audioPick: audio,
       subtitlePick: undefined,
       subtitlesChosen: false,
@@ -52,7 +46,7 @@ function willAsk({ takes, kept, languages }: PlayFacts, versions: readonly Versi
     },
     expected?.tracks ?? [],
   );
-  if (hinted !== undefined || !takes.subtitles) return { audio, subtitles: hinted };
+  if (hinted !== undefined) return { audio, subtitles: hinted };
   const title = { audioOf: tracksByVersion(versions, "audio"), subtitlesOf: tracksByVersion(versions, "subtitle") };
   return { audio, subtitles: forcedAhead(title, expected?.id, audio, languages?.audio ?? undefined) };
 }
@@ -82,17 +76,17 @@ function originalsSaid(versions: readonly Version[], rows: readonly NamedTrack[]
 
 // What a title page shows and keeps of a film's or a show's tracks. No titleId, as for a sample, reads and keeps
 // nothing. Pending until the profile's choice is known, so a picker never changes under the viewer.
-export function useKeptTitle(titleId: string | undefined, versions: readonly Version[], versionId: string | undefined, picked: Picked, takes: Promise<PlayPicks> | undefined) {
+export function useKeptTitle(titleId: string | undefined, versions: readonly Version[], versionId: string | undefined, picked: Picked) {
   const [facts, setFacts] = useState<PlayFacts | "unread">();
 
   useEffect(() => {
-    if (titleId === undefined || takes === undefined) return;
+    if (titleId === undefined) return;
     const leaving = new AbortController();
-    playFacts(titleId, takes, leaving.signal).then(setFacts, () => {
+    playFacts(titleId, leaving.signal).then(setFacts, () => {
       if (!leaving.signal.aborted) setFacts("unread");
     });
     return () => leaving.abort();
-  }, [titleId, takes]);
+  }, [titleId]);
 
   // A pick made here is kept as the player's is. Off is no track of the list, so it keeps none.
   function keep(kind: TrackKind, listed: readonly NamedTrack[], id: string) {

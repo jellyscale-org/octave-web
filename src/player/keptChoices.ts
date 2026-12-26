@@ -1,5 +1,4 @@
 import type { KeptPicks } from "../data/keptPicks.ts";
-import type { PlayPicks } from "../data/playbacks.ts";
 import { keptMatch } from "./keptMatch.ts";
 import { tracksOfVersions } from "./languageHints.ts";
 import type { KeptIds, PlaybackServer, PlaybackTarget } from "./playbackSessionTypes.ts";
@@ -26,15 +25,15 @@ export function keptChoices(target: PlaybackTarget, server: PlaybackServer, sign
 
   return {
     ids: () => ids,
-    // The tracks of this film the profile keeps, of each kind Play takes an exact track of. The subtitle is looked for
-    // once the sound Play sends is settled, in the version holding it.
-    async find(takes: PlayPicks, versionId: string | undefined) {
-      const kept: KeptPicks = takes.audio || takes.subtitles ? await ask() : {};
-      const audio = takes.audio ? keptMatch(kept.audio, tracksOfVersions(target.audioOf, versionId)) : undefined;
+    // The tracks of this film the profile keeps. The subtitle is looked for once the sound Play sends is settled, in the
+    // version holding it.
+    async find(versionId: string | undefined) {
+      const kept = await ask();
+      const audio = keptMatch(kept.audio, tracksOfVersions(target.audioOf, versionId));
       return {
         audio,
         subtitlesFor(sound: string | undefined): string | undefined {
-          const subtitles = takes.subtitles ? keptMatch(kept.subtitles, subtitleTracks(versionId, sound)) : undefined;
+          const subtitles = keptMatch(kept.subtitles, subtitleTracks(versionId, sound));
           ids = { audio, subtitles };
           return subtitles;
         },
@@ -48,7 +47,7 @@ export function keptChoices(target: PlaybackTarget, server: PlaybackServer, sign
       if (!(await server.keepPick(titleId, kind === "audio" ? "audio" : "subtitle", track))) return;
       // The next Play reads it afresh.
       asked = undefined;
-      ids = { ...ids, [kind]: track?.derived === true ? undefined : track?.id };
+      ids = { ...ids, [kind]: track?.derivedFrom !== undefined ? undefined : track?.id };
       changed();
     },
   };

@@ -49,7 +49,7 @@ export function signedInAtOf(body: unknown): number | null {
   }
 }
 
-export type Offer = { kind: "problem"; notice: SessionNotice } | { kind: "offered"; proveFor: boolean };
+export type Offer = { kind: "problem"; notice: SessionNotice } | { kind: "offered" };
 
 // Whether the server signs in a browser, and whether it also proves who the person is for a TV in the same trip.
 export function offerOf(answer: Answer): Offer {
@@ -58,7 +58,7 @@ export function offerOf(answer: Answer): Offer {
     const version = decodeIdentity(answer.body).versions.find((served) => served.version === "v1");
     const offers = version !== undefined && ["webSignIn", "finishWebSignIn"].every((name) => version.operations.includes(name));
     if (!offers) return { kind: "problem", notice: { kind: "refused", reason: "not-offered", action: "ask-operator" } };
-    return { kind: "offered", proveFor: version.optionalFields?.["webSignIn"]?.includes("proveFor") === true };
+    return { kind: "offered" };
   } catch {
     return { kind: "problem", notice: { kind: "foreign" } };
   }

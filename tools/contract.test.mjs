@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
@@ -40,6 +40,37 @@ function exampleAnswers() {
 }
 
 
+// An answer as the app reads it: how.as says how it is sent, so how.container goes unread, and so does the rendition.
+const asRead = (answer) => JSON.parse(JSON.stringify(answer, function (name, value) {
+  return (name === "container" && "as" in this) || (name === "rendition" && "how" in this) ? undefined : value;
+}));
+
+// The simplified contract drops these, and names a playback's rendition as text.
+function simplified(answer) {
+  return JSON.parse(JSON.stringify(answer, function (name, value) {
+    if (name === "optionalFields" || name === "derived") return undefined;
+    if (name === "container" && "as" in this) return undefined;
+    if (name === "rendition" && "how" in this) return undefined;
+    if (name === "" && "how" in value) return { ...value, renditionId: "rendition-1" };
+    return value;
+  }));
+}
+
+test("an identity, a playback or a title's details reads the same in the simplified shape as in today's", () => {
+  const decoders = {
+    Identity: decodeIdentity, Playback: decodePlayback, FilmDetails: decodeFilmDetails, ShowDetails: decodeShowDetails,
+    SeasonDetails: decodeSeasonDetails, EpisodeDetails: decodeEpisodeDetails,
+  };
+  const fixtures = new URL("../spec/contract/fixtures/subtitles/", import.meta.url);
+  const answers = [
+    ...exampleAnswers().map(({ schema, example }) => ({ decode: decoders[schema?.split("/").at(-1)], answer: example })),
+    ...readdirSync(fixtures).filter((name) => /^(identity|playback)-.*\.json$/.test(name))
+      .map((name) => ({ decode: name.startsWith("identity") ? decodeIdentity : decodePlayback, answer: JSON.parse(readFileSync(new URL(name, fixtures), "utf8")) })),
+  ].filter(({ decode }) => decode);
+  assert.ok(answers.length >= 10);
+  for (const { decode, answer } of answers) assert.deepEqual(decode(simplified(answer)), decode(answer));
+});
+
 test("every published example answer decodes", () => {
   const examples = exampleAnswers();
   assert.ok(examples.length >= 12);
@@ -52,7 +83,6 @@ test("every published example answer decodes", () => {
       const identity = decodeIdentity(example);
       assert.equal(identity.release, example.release);
       assert.ok(identity.versions.length > 0);
-      assert.deepEqual(identity.versions[0].optionalFields, example.versions[0].optionalFields);
     } else if (schema === "#/components/schemas/Me") {
       assert.equal(decodeMe(example).isOperator, example.isOperator);
     } else if (schema === "#/components/schemas/Device") {
@@ -94,12 +124,11 @@ test("every published example answer decodes", () => {
       assert.equal(details.versions[0].picture?.codec, example.versions[0].picture.codec);
       assert.equal(details.versions[0].tracks?.[0].codec, example.versions[0].tracks[0].codec);
       assert.equal(details.versions[0].chapters?.[0]?.startMs, example.versions[0].chapters[0]?.startMs);
-      // A film with one version, and a derived subtitle with the track it was read from.
-      const derived = example.versions[0].tracks.find((track) => track.derived);
-      if (derived) {
-        const decoded = details.versions[0].tracks?.find((track) => track.id === derived.id);
-        assert.equal(decoded?.derived, true);
-        assert.equal(decoded?.derivedFrom, derived.derivedFrom);
+      // A film with one version, and a converted copy of a subtitle with the track it was read from.
+      const copy = example.versions[0].tracks.find((track) => track.derivedFrom);
+      if (copy) {
+        const decoded = details.versions[0].tracks?.find((track) => track.id === copy.id);
+        assert.equal(decoded?.derivedFrom, copy.derivedFrom);
       }
       if (example.versions[1]) {
         assert.equal(details.versions[1].reason, example.versions[1].reason);
@@ -139,7 +168,7 @@ test("every published example answer decodes", () => {
     } else if (schema === "#/components/schemas/ContinueWatching") {
       assert.deepEqual(decodeContinueWatching(example), example);
     } else if (schema === "#/components/schemas/Playback") {
-      assert.deepEqual(decodePlayback(example), example);
+      assert.deepEqual(decodePlayback(example), asRead(example));
     } else if (schema === "#/components/schemas/TvSignIn") {
       assert.deepEqual(decodeTvSignIn(example), example);
     } else if (schema === "#/components/schemas/TvSignInWaiting") {
@@ -224,19 +253,7 @@ test("unknown fields and other capitals do not break an identity answer", () => 
   }
 });
 
-test("optional parts of the identity and device answers decode in any capitals, or stay absent", () => {
-  const identity = decodeIdentity({
-    service: "jellyscale",
-    release: "1.0.0",
-    versions: [
-      { version: "v1", operations: ["createDevice"], OPTIONALFIELDS: { createDevice: ["name"] } },
-      { version: "v2", operations: [] },
-    ],
-  });
-  assert.deepEqual(identity.versions[0].optionalFields, { createDevice: ["name"] });
-  assert.equal(identity.versions[1].optionalFields, undefined);
-  assert.throws(() => decodeIdentity({ service: "jellyscale", release: "1", versions: [{ version: "v1", operations: [], optionalFields: { createDevice: "name" } }] }), /not an array/);
-
+test("an optional part of the device answer decodes in any capitals, or stays absent", () => {
   const signedIn = { id: "one", app: "web", name: null, signedInAt: "now", lastUsedAt: "now", current: true };
   assert.equal(decodeDevice({ credential: "secret", Device: signedIn }).device?.id, "one");
   assert.equal(decodeDevice({ credential: "secret" }).device, undefined);
