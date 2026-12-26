@@ -153,6 +153,24 @@ test("filtering narrows the rows without moving the sheet, says when none match,
   await expect(openerOf(page, audioLanguage)).toBeFocused();
 });
 
+test("a press that starts or ends inside the sheet leaves it open, as when selecting text out past the field", async ({ page }) => {
+  const sheet = await openSheet(page, audioLanguage);
+  await filterOf(sheet).fill("fren");
+  const field = await boxOf(filterOf(sheet));
+  const inside = { x: phone.width / 2, y: (field.top + field.bottom) / 2 };
+  const shade = { x: phone.width / 2, y: 20 };
+  for (const [from, to] of [[inside, shade], [shade, inside]] as const) {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 4 });
+    await page.mouse.up();
+    await expect(filterOf(sheet)).toHaveValue("fren");
+    await expect(sheet).toBeVisible();
+  }
+  await page.mouse.click(shade.x, shade.y);
+  await expect(sheet).toHaveCount(0);
+});
+
 test("with the on-screen keyboard up, the field, Close and some rows stay in view above it", async ({ page }) => {
   const sheet = await openSheet(page, audioLanguage);
   await filterOf(sheet).click();
@@ -211,6 +229,23 @@ for (const menu of [subtitles, audioLanguage]) {
     }
   });
 }
+
+test("a sheet is marked as having more below only while part of a row is past its foot", async ({ page }) => {
+  const sheet = await openSheet(page, subtitles);
+  const list = sheet.getByRole("menu").locator("ul").last();
+  const last = sheet.getByRole("menuitemradio").last();
+  // Scrolls the list until its last row stands this far past the sheet's foot.
+  const standPast = async (distance: number) => {
+    const past = (await boxOf(last)).bottom - phone.height;
+    await list.evaluate((element, top) => element.scrollBy({ top, behavior: "instant" }), past - distance);
+  };
+  const marked = sheet.locator("[data-more-below]");
+  await expect(marked).toHaveCount(1);
+  await standPast(-2);
+  await expect(marked).toHaveCount(0);
+  await standPast(10);
+  await expect(marked).toHaveCount(1);
+});
 
 for (const size of [{ width: 320, height: 256 }, { width: 599, height: 300 }]) {
   test(`in a ${size.width} by ${size.height} window the keyboard still brings every row into view`, async ({ page }) => {

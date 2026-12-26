@@ -122,3 +122,9 @@ test("a list scrolls, with rows hidden past an edge only where it has scrolled f
   assert.deepEqual(scrollEdges({ scrollTop: 300, scrollHeight: 900, clientHeight: 300 }), { scrolls: true, above: true, below: true });
   assert.deepEqual(scrollEdges({ scrollTop: 599.5, scrollHeight: 900, clientHeight: 300 }), { scrolls: true, above: true, below: false });
 });
+
+test("the space after a list's last row is no hidden row", () => {
+  const fits = { scrollTop: 0, scrollHeight: 320, clientHeight: 300 };
+  assert.deepEqual(scrollEdges(fits, 24), { scrolls: true, above: false, below: false });
+  assert.deepEqual(scrollEdges({ ...fits, scrollHeight: 340 }, 24), { scrolls: true, above: false, below: true });
+});

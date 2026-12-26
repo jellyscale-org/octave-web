@@ -88,12 +88,6 @@
     inset-block-start: calc(100% + var(--sys-space-s));
   }
 
-  /* A menu sheet here leaves the window's top clear for Back, by as much as Back stands from it: its first row
-     is never under Back, however long its list is. */
-  .title-page .menu {
-    max-block-size: calc(100dvh - var(--ref-space-16) * 2 - var(--sys-size-control) - var(--sys-space-s) - env(safe-area-inset-top, 0px));
-  }
-
   /* A page that failed says so below the Back, never under it. */
   .title-page__back ~ .page-title,
   .title-page__back ~ .sign-in__main {

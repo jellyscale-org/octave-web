@@ -26,6 +26,7 @@ function tabStops(dialog: HTMLElement): { stops: HTMLElement[]; row: HTMLElement
 export function Sheet({ title, place, onClose, children }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
+  const pressOnShade = useRef(false);
   // A bottom sheet stands on the on-screen keyboard while that is up.
   const keyboardReach = useKeyboardReach(place === "bottom");
 
@@ -61,10 +62,11 @@ export function Sheet({ title, place, onClose, children }: SheetProps) {
       }}
       onClose={onClose}
       onKeyDown={keepTabInside}
-      onClick={(event) => {
-        // A tap on the shade around the sheet closes it.
-        if (event.target === event.currentTarget) close();
-      }}
+      // A tap on the shade around the sheet closes it. A press that only starts or ends there, as when selecting text
+      // out past a field, clicks the dialog too, and leaves it open.
+      onMouseDown={(event) => { pressOnShade.current = event.target === event.currentTarget; }}
+      onMouseUp={(event) => { if (event.target !== event.currentTarget) pressOnShade.current = false; }}
+      onClick={(event) => { if (pressOnShade.current && event.target === event.currentTarget) close(); }}
     >
       <div className="sheet-dialog__body">
         <span className="sheet-dialog__handle" aria-hidden="true" />

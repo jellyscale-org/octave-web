@@ -90,6 +90,12 @@
   min-block-size: 0;
 }
 
+/* The list reaches up under the field, whose focus ring shows whole over the fade there. */
+.menu-sheet .menu__filter {
+  position: relative;
+  z-index: 2;
+}
+
 .menu-sheet .menu__body {
   flex: 0 1 auto;
 }
