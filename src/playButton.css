@@ -71,6 +71,8 @@
 }
 
 .play-button__detail {
+  overflow-x: clip;
+  overflow-wrap: anywhere;
   color: var(--sys-color-text-secondary);
   font-family: var(--sys-type-meta-font-family);
   font-size: var(--sys-type-meta-font-size);
@@ -78,9 +80,25 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A part of the second line moves to the next line whole; only a part wider than the line breaks inside. */
+/* A part of the second line moves to the next row whole; only a part wider than the row breaks inside. Every part
+   starts with room for a dot and the space after it, and the line begins that much before its box, which cuts off
+   what is outside: a dot shows between two parts on one row, and never at the start of a row. */
+.play-button__parts {
+  --play-button-dot: 0.459em;
+  display: block;
+  margin-inline-start: calc(-1 * var(--play-button-dot));
+}
+
 .play-button__part {
   display: inline-block;
+  padding-inline-start: var(--play-button-dot);
+}
+
+.play-button__dot {
+  display: inline-block;
+  inline-size: var(--play-button-dot);
+  margin-inline-start: calc(-1 * var(--play-button-dot));
+  white-space: pre;
 }
 
 /* Where nothing plays, a pill in Play's place: an alert and no disc, sized to its words, which wrap and are never cut.

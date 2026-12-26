@@ -17,7 +17,7 @@
   aspect-ratio: 2 / 3;
 }
 
-/* Shown whole: a picture of another shape, such as a poster in a 16:9 slot, sits centered on the placeholder tone, never cropped. */
+/* Shown whole: a picture of another shape sits centered on the placeholder tone, never cropped. */
 .picture__image {
   inline-size: 100%;
   block-size: 100%;

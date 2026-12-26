@@ -76,6 +76,24 @@ test("a poster link gone stale is replaced by the one the title's details give n
   assert.equal(asked[1]?.address, `${origin}/api/v1/titles/one`);
 });
 
+test("a wide card's stale link gives way only to the title's current wide picture, and a stage's still to its poster", async () => {
+  const moved = `${origin}/api/stream/v1/pictures/five/old`;
+  const gone = { status: 404, body: refusal("picture-not-found", "reload") };
+  const film = { kind: "film", id: "five", name: "Five", label: null, poster: current, ready: true, year: 2001, versions: [] };
+
+  answers(gone, { status: 200, body: { ...film, widePicture: wide } });
+  assert.deepEqual(await posterOutcome("five", moved, "wide"), { kind: "moved", address: `${origin}${wide.link}` });
+  assert.equal(currentPoster(moved, "wide"), `${origin}${wide.link}`);
+
+  answers(gone, { status: 200, body: { ...film, widePicture: wide } });
+  assert.deepEqual(await posterOutcome("five", moved), { kind: "moved", address: `${origin}${current}` });
+  assert.equal(currentPoster(moved), `${origin}${current}`);
+
+  answers(gone, { status: 200, body: { ...film, widePicture: null } });
+  assert.deepEqual(await posterOutcome("five", moved, "wide"), { kind: "none" });
+  assert.equal(currentPoster(moved, "wide"), undefined);
+});
+
 test("a title whose details give no poster, or the same stale link, shows none", async () => {
   answers(
     { status: 404, body: refusal("picture-not-found", "reload") },

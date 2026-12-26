@@ -9,7 +9,7 @@ import { goSideways } from "../player/sideways.ts";
 import { words } from "../words.ts";
 import { CardMeta } from "./CardMeta.tsx";
 import { Icon } from "./Icons.tsx";
-import { hasPicture, Picture, pictureName } from "./Picture.tsx";
+import { Picture, pictureName } from "./Picture.tsx";
 import { PlaceBar } from "./PlaceLine.tsx";
 import { TitleMenu } from "./TitleMenu.tsx";
 import { moveFocusVertically } from "./focus.ts";
@@ -254,13 +254,11 @@ function WideCard({ title, bind, titleBind }: { title: DisplayTitle; bind: CardB
   const hasPlace = viewer.hasPlace(placeKey(title), Boolean(title.place));
   const play = resumes(title, hasPlace) ? words["action.resume"]() : words["action.play"]();
   const place = hasPlace ? title.place : undefined;
-  // A picture's foot is shaded under the line; a type card's own hue holds it as it is.
-  const shaded = hasPicture(title, "wide") ? " wide-card__place--shaded" : "";
   return (
     <div className="wide-card">
       <Link className="wide-card__picture" to={watchPath(title)} onClick={goSideways} aria-label={`${play} ${pictureName(title, "wide", cardName(title, hasPlace))}`} {...bind}>
         <Picture title={title} shape="wide" />
-        {place && <span className={`wide-card__place${shaded}`}><PlaceBar title={title} place={place} /></span>}
+        {place && <span className="wide-card__place"><PlaceBar title={title} place={place} /></span>}
       </Link>
       <div className="wide-card__title-room">
         <Link className="wide-card__title" to={`/title/${title.id}`} onClick={() => noteCard(title)} data-ask-ahead={title.id} title={title.name} {...titleBind}>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { currentPoster, posterOutcome, retryWait, type PosterOutcome } from "../data/posters.ts";
+import { currentPoster, posterOutcome, retryWait, type PosterOutcome, type Replacement } from "../data/posters.ts";
 
 // What a picture's slot shows: the picture, the plain tone while it waits to be asked for again, or no picture.
 export type PictureSource =
@@ -18,8 +18,8 @@ export interface Loading {
 
 export const tries = 8;
 
-function start(given: string | undefined): Loading {
-  return { given, address: currentPoster(given), attempt: 0, phase: "loading" };
+function start(given: string | undefined, replacement: Replacement): Loading {
+  return { given, address: currentPoster(given, replacement), attempt: 0, phase: "loading" };
 }
 
 // What the slot does with the server's answer about the link it tried.
@@ -36,10 +36,14 @@ export function afterOutcome(before: Loading, tried: string, outcome: PosterOutc
 
 // A picture that fails to load asks the server why: too busy is tried again later, and a link gone stale is
 // replaced by the title's current one. Only a server's pictures fail; the sample's are part of the app.
-export function usePictureSource(titleId: string, given: string | undefined): { source: PictureSource; onError: () => void } {
-  const [loading, setLoading] = useState(() => start(given));
+export function usePictureSource(
+  titleId: string,
+  given: string | undefined,
+  replacement: Replacement = "poster",
+): { source: PictureSource; onError: () => void } {
+  const [loading, setLoading] = useState(() => start(given, replacement));
   // A new link from the server starts over.
-  const current = loading.given === given ? loading : start(given);
+  const current = loading.given === given ? loading : start(given, replacement);
   if (current !== loading) setLoading(current);
 
   const { address, attempt, phase } = current;
@@ -54,7 +58,7 @@ export function usePictureSource(titleId: string, given: string | undefined): { 
   const onError = () => {
     if (address === undefined) return;
     setLoading((before) => ({ ...before, phase: "asking" }));
-    void posterOutcome(titleId, address).then((outcome) => setLoading((before) => afterOutcome(before, address, outcome)));
+    void posterOutcome(titleId, address, replacement).then((outcome) => setLoading((before) => afterOutcome(before, address, outcome)));
   };
 
   if (address === undefined) return { source: { status: "none" }, onError };

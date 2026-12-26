@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Link, useNavigate } from "react-router";
 import { askAhead, askAheadPause, stopAskingAhead } from "../data/askAhead.ts";
 import type { DisplayTitle, Place } from "../data/display.ts";
-import { dotted, factLine, nextEpisode, placeKey, placeWatched, watchPath } from "../data/display.ts";
+import { factLine, nextEpisode, placeKey, placeWatched, watchPath } from "../data/display.ts";
 import { durationWord } from "../data/display.ts";
 import { onContinue } from "../data/home.ts";
 import { noteCard } from "../data/serverLists.ts";
@@ -10,7 +10,7 @@ import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
 import { PlayButton } from "./PlayButton.tsx";
-import { resumeDetail, startDetail, type PlayDetail } from "./playDetail.ts";
+import { factDetail, resumeDetail, startDetail, type PlayDetail } from "./playDetail.ts";
 import { StackedStage, Stage } from "./Stage.tsx";
 import { TitleMenu } from "./TitleMenu.tsx";
 import { useMinuteClock } from "./useClock.ts";
@@ -38,8 +38,7 @@ function entryButton(now: number, title: DisplayTitle, place: Place | undefined)
   const action = episode?.action ?? words[resume?.started ? "action.resume" : "action.play"]();
   if (resume?.started) return { action, detail: resumeDetail(now, episode?.where, place) };
   if (!episode) return { action, detail: startDetail(now, resume?.minutes) };
-  const line = dotted([episode.where, resume?.minutes === undefined ? undefined : durationWord(resume.minutes)]);
-  return { action, detail: line ? { shown: line, heard: line } : undefined };
+  return { action, detail: factDetail([episode.where, resume?.minutes === undefined ? undefined : durationWord(resume.minutes)]) };
 }
 
 // The first title in Continue watching, or with nothing to continue the newest, large. It never follows focus or the

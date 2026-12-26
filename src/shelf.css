@@ -70,7 +70,8 @@
   text-decoration-color: currentColor;
 }
 
-/* Round and outlined; only where the device can hover, dimmed at the ends. */
+/* Round and outlined, dimmed at the ends; only for a mouse. A finger swipes the row, even on a touch screen that says it
+   can hover, as some phones do. */
 .shelf__arrow {
   display: inline-grid;
   inline-size: var(--sys-size-control);
@@ -96,7 +97,7 @@
   cursor: default;
 }
 
-@media (hover: none) {
+@media (hover: none), (pointer: coarse) {
   .shelf__arrow {
     display: none;
   }
@@ -346,7 +347,7 @@
   pointer-events: none;
 }
 
-.wide-card__place--shaded {
+.picture:not(.type-card) + .wide-card__place {
   background: linear-gradient(to top, rgb(0 0 0 / 80%) 24px, rgb(0 0 0 / 0%));
 }
 
