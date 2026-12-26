@@ -105,6 +105,17 @@
   flex: 0 1 auto;
 }
 
+/* The list reaches as far to each side as a pressed row's fill, which the scrolling would cut off, and so do its fades. */
+.menu-sheet .menu__list:not(.menu__list--pinned) {
+  margin-inline: calc(var(--ref-space-8) * -1);
+  padding-inline: var(--ref-space-8);
+}
+
+.menu-sheet .menu__list:not(.menu__list--pinned)::before,
+.menu-sheet .menu__list:not(.menu__list--pinned)::after {
+  margin-inline: calc(var(--ref-space-8) * -1);
+}
+
 .menu-sheet .menu__empty {
   padding-inline: 0;
 }
@@ -138,6 +149,9 @@
   align-content: start;
   gap: var(--sys-space-l);
   min-block-size: 0;
+  /* Room at each side for a pressed row's fill, which the scrolling would cut off. */
+  margin-inline: calc(var(--ref-space-8) * -1);
+  padding-inline: var(--ref-space-8);
   overflow-y: auto;
 }
 

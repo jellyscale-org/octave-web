@@ -120,12 +120,6 @@
   inset-block-start: calc(var(--ref-space-12) + var(--ref-space-6) + 0.8125rem - var(--sys-space-s));
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .player-choices[data-list="subtitles"] > .player-choice:first-of-type:hover:where(:not(:active)) {
-    background: var(--sys-color-surface-highlight);
-  }
-}
-
 .player-menu[data-scrolls] .player-choices[data-list="subtitles"] > .player-choice:first-of-type {
   box-shadow: 0 var(--ref-border-hairline) 0 var(--sys-color-line-subtle);
 }
@@ -188,8 +182,8 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .player-choice:hover:where(:not(:active)) {
-    background: var(--sys-color-surface-highlight);
+  .player-choice:hover:where(:not(:active))::before {
+    background-color: var(--sys-color-surface-highlight);
   }
 }
 
@@ -297,7 +291,12 @@
     grid-auto-flow: row;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--ref-space-16);
-    margin-block-start: var(--ref-space-16);
+    margin: var(--ref-space-16) calc(var(--ref-space-8) * -1) 0;
+  }
+
+  /* Room at each side for a row's fill, which reaches past its words. */
+  .player-choices {
+    padding-inline: var(--ref-space-8);
   }
 
   .player-choices__heading {
@@ -322,8 +321,10 @@
     scroll-padding-block-start: calc(var(--choice-size) + var(--ref-border-hairline) + var(--sys-focus-ring-width) + var(--sys-focus-ring-offset));
   }
 
+  /* As wide as a row's fill, so none shows beside it. */
   .player-tracks__note {
-    padding: var(--ref-space-16) 0 var(--menu-foot);
+    margin-inline: calc(var(--ref-space-8) * -1);
+    padding: var(--ref-space-16) var(--ref-space-8) var(--menu-foot);
   }
 
   .player-choice {
@@ -331,6 +332,20 @@
     padding: 0;
     font-size: 1.0625rem;
     border-radius: 0;
+  }
+
+  .player-menu .player-choice::before {
+    inset-inline: calc(var(--ref-space-8) * -1);
+  }
+
+  /* Off hides the fill of a row scrolling under it too. */
+  .player-choices[data-list="subtitles"] > .player-choice:first-of-type {
+    --off-sides: calc(var(--ref-space-8) * -1) 0 0 var(--sys-color-surface-raised), var(--ref-space-8) 0 0 var(--sys-color-surface-raised);
+    box-shadow: var(--off-sides);
+  }
+
+  .player-menu[data-scrolls] .player-choices[data-list="subtitles"] > .player-choice:first-of-type {
+    box-shadow: 0 var(--ref-border-hairline) 0 var(--sys-color-line-subtle), var(--off-sides);
   }
 
   .player-choice__note {
