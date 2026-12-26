@@ -6,7 +6,7 @@ import type { KeptPicks } from "../data/keptPicks.ts";
 import type { Languages } from "../data/languagePreferences.ts";
 import type { ReportResult, PlayPicks } from "../data/playbacks.ts";
 import { answerWait } from "../signIn/client.ts";
-import { forgetFilmStart, noteFilmStart, noteStreamStart } from "./filmClock.ts";
+import { forgetFilmStart, noteFilmStart, noteStreamStart, seekFilm } from "./filmClock.ts";
 import { mediaLink } from "./playbackAnswer.ts";
 import { createSession, type PlaybackServer, type Session, type SessionState } from "./playbackSession.ts";
 
@@ -971,6 +971,53 @@ test("until the browser says where its time starts, a report keeps the place Pla
   session.close();
   await settle();
   assert.deepEqual(reports.at(-1)?.report, { positionMs: 42_000, paused: true });
+}));
+
+// The viewer picks a place while the film of a new Play loads, so the element's own time says nothing yet.
+async function pickedWhileLoading(options: FakeOptions = {}) {
+  const fake = fakeServer({ fileStartMs: 2_000, ...options });
+  const states: SessionState[] = [];
+  const video = new FakeVideo();
+  const session = createSession({ titleId: "film" }, fake.server, (state) => states.push(state), [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+  const load = () => {
+    forgetFilmStart(video);
+    video.readyState = 0;
+    video.currentTime = 0;
+  };
+  load();
+  seekFilm(video, 900);
+  return { ...fake, states, session, load };
+}
+
+test("a place picked while the film loads is where the next Play starts, and the one after it", withTimers(async () => {
+  const { started, session, load } = await pickedWhileLoading();
+  session.chooseAudio("french");
+  await settle();
+  // The film of that Play loads in its turn, and still has no picture.
+  load();
+  session.chooseAudio("english");
+  await settle();
+  assert.deepEqual(started.map((request) => request.startMs), [undefined, 902_000, 902_000]);
+  session.close();
+}));
+
+test("a pause and a leave while the film loads report the place picked", withTimers(async () => {
+  const { reports, session } = await pickedWhileLoading();
+  await passSeconds(10);
+  session.close();
+  await settle();
+  assert.deepEqual(reports.map((sent) => sent.report.positionMs), [902_000, 902_000]);
+}));
+
+test("a conversion that stops while the film loads offers Play from the place picked", withTimers(async () => {
+  const { states, session } = await pickedWhileLoading({ reportAnswer: () => conversionStopped });
+  await passSeconds(10);
+  const last = states.at(-1);
+  assert.equal(last?.status === "refused" ? last.placeSeconds : undefined, 900);
+  session.close();
 }));
 
 // Play's answer for a film converted as it plays: its stream's position 0 is 2 s into the film.

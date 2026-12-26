@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
-import { button, currentTime, expectBarSaysResumed, expectOpenedInFull, forgetStarts, french, holdFilm, holdPlace, isPaused, openAudio, opened, resumedLine, rooms, signInWithPlace, starts, streamStartSeconds, video, watch } from "./filmStarts.ts";
+import { button, cookie, currentTime, expectBarSaysResumed, expectOpenedInFull, forgetStarts, french, holdFilm, holdPlace, isPaused, openAudio, opened, resumedLine, rooms, signInWithPlace, starts, streamStartSeconds, video, watch } from "./filmStarts.ts";
 import { emptyBrowser } from "./servers.ts";
 
 // Until the O has opened the film is held on its first frame. What is asked of it meanwhile, and what takes its place,
@@ -42,6 +42,48 @@ test("a film replaced while the O opens goes back to the turning lights, then op
   expect((await starts(page)).steps.map((each) => each.step).slice(-5)).toEqual(["waiting", "rose", "waiting", "rose", undefined]);
   await expect.poll(() => isPaused(page)).toBe(false);
   await expect(french(page)).toHaveAttribute("aria-checked", "true");
+});
+
+for (const [film, name, value, startsAt] of [
+  ["an original file", "fake-film", "film", 0],
+  ["a converted stream", "fake-film", "converted", streamStartSeconds],
+  ["a film of unknown length", "fake-length", "0", 0],
+] as const) {
+  for (const [way, key, place] of [["forward", "ArrowRight", 22], ["back", "ArrowLeft", 2]] as const) {
+    test(`a skip ${way} while ${film} loads counts from where it was about to resume`, async ({ page }) => {
+      await cookie(page, name, value);
+      await signInWithPlace(page, rooms, 12);
+      const release = await holdFilm(page);
+      await watch(page, rooms);
+      await hasSource(page);
+      await page.keyboard.press(key);
+      release();
+
+      await expectOpenedInFull(page, place - startsAt);
+    });
+  }
+}
+
+test("a place picked while a film loads is kept through two changes of sound before its first picture", async ({ page }) => {
+  await signInWithPlace(page, rooms, 7);
+  const release = await holdFilm(page);
+  const asked: unknown[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/api/v1/playbacks")) asked.push((request.postDataJSON() as { startMs?: number }).startMs);
+  });
+  await watch(page, rooms);
+  await hasSource(page);
+  await page.keyboard.press("ArrowRight");
+  await openAudio(page);
+  await french(page).click();
+  await expect(french(page)).toHaveAttribute("aria-checked", "true");
+  const english = page.getByRole("menuitemradio", { name: "English 5.1, AAC", exact: true });
+  await english.click();
+  await expect(english).toHaveAttribute("aria-checked", "true");
+  release();
+
+  await expectOpenedInFull(page, 17);
+  expect(asked).toEqual([undefined, 17_000, 17_000]);
 });
 
 test("Play pressed while a resumed film is on its way still opens in full, onto its place", async ({ page }) => {

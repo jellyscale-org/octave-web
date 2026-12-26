@@ -121,14 +121,13 @@ export async function startFile(
   video: HTMLVideoElement,
   source: PlayerSource,
   scope: MediaScope,
-  startAt: number,
   listener: EngineListener,
   signal: AbortSignal,
 ): Promise<Engine> {
   // Only the code is read: an error's message can carry the link.
   const onError = () => listener.failed(video.error?.code);
   // Chromium says where its time starts only once the first picture is in, when play() was called before.
-  const onData = () => noteFilmStart(video, startAt > 0 ? startAt : undefined);
+  const onData = () => noteFilmStart(video);
   video.addEventListener("error", onError);
   video.addEventListener("loadeddata", onData, { once: true });
   video.src = scope.link;

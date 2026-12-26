@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PlayerStart } from "./engine.ts";
+import { isFilmComing } from "./filmClock.ts";
 import { openingFor, openingSteps, type Opening, type OpeningStep } from "./opening.ts";
 
 const haveCurrentData = 2;
@@ -73,7 +74,8 @@ export function useOpening(video: HTMLVideoElement | null, start: PlayerStart | 
       if (!video.paused) letGo();
     };
     const open = () => {
-      if (video.readyState < haveCurrentData || video.seeking) return;
+      // A stream arrives at its start before its first picture is told of, and only then goes to a place picked meanwhile.
+      if (video.readyState < haveCurrentData || video.seeking || isFilmComing(video)) return;
       stop();
       // Played early, by the viewer or for a browser that wouldn't fetch otherwise: the first frame still holds until
       // the O opens, and then the film plays.

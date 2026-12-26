@@ -1,6 +1,6 @@
 import type { Playback, PlaybackReport } from "../contract/models.ts";
 import type { ReportResult } from "../data/playbacks.ts";
-import { filmTime, knowsFilmStart } from "./filmClock.ts";
+import { filmTime, isFilmComing, knowsFilmStart } from "./filmClock.ts";
 import { interrupts, reportEvery, type Refused } from "./playbackAnswer.ts";
 import type { PlaybackServer, SessionVideo } from "./playbackSessionTypes.ts";
 
@@ -68,8 +68,9 @@ export function createReporting(options: ReportingOptions): Reporting {
 
   function position(): number | undefined {
     const video = options.video();
-    // Until the browser says where its time starts, the place is the last one known.
-    if (current && video && video.readyState >= haveMetadata && knowsFilmStart(video)) {
+    // Until the browser says where its time starts, the place is the one the film is on its way to, or the last known.
+    const known = video !== null && (isFilmComing(video) || (video.readyState >= haveMetadata && knowsFilmStart(video)));
+    if (current && known) {
       positionMs = Math.round(current.fileStartMs + filmTime(video) * 1000);
     }
     return positionMs;
