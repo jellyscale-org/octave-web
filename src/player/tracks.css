@@ -182,7 +182,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .player-choice:hover:where(:not(:active))::before {
+  .player-choice:hover:where(:not(:active, [aria-disabled="true"]))::before {
     background-color: var(--sys-color-surface-highlight);
   }
 }

@@ -198,6 +198,8 @@ export function LetterStrip({ available, current, onPreview, onChoose }: StripPr
         onPointerMove={follow}
         onPointerUp={lift}
         onPointerCancel={cancel}
+        // Comes after every lift too, which by then has chosen and left nothing to cancel.
+        onLostPointerCapture={cancel}
       >
         <ol className="letter-strip__list">
           {letters.map((letter, position) => {
