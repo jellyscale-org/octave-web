@@ -91,14 +91,24 @@
     color: var(--sys-color-accent-mark);
   }
 
+  /* One line, as wide as its words and the least gap to the next, so it can be measured against its tab. */
+  .nav__name {
+    padding-inline: var(--ref-space-4);
+    white-space: nowrap;
+  }
+
+  /* Where one no longer fits, all four are there for screen readers alone, still as wide as their words. */
+  .header__nav[data-names-hidden] .nav__name {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
   /* The person's tab: their 24 px disc over their name, which a long one ends with an ellipsis. Current, a 2 px ring
      in the text tone around the disc. */
-  .nav__name {
+  .nav__link--person .nav__name {
     max-inline-size: 100%;
     overflow: hidden;
-    padding-inline: var(--ref-space-4);
     text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .nav__link--person .person-disc {
