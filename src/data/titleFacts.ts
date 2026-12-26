@@ -1,7 +1,7 @@
 import type { FilmDetails } from "../contract/models.ts";
 import { cleanName } from "./untrusted.ts";
 
-// The facts a server may add to a film or an episode from TMDB, each optional and each possibly null.
+// The facts a server may add to a film or an episode from TMDB, each optional.
 export type EnrichedFacts = Partial<Pick<FilmDetails, "description" | "genres" | "director" | "cast" | "rating" | "studio">>;
 
 // What a title page shows of them: cleaned text only, anything absent, empty or out of range left out.
@@ -37,7 +37,7 @@ function ratingWord(rating: number | null | undefined): string | undefined {
   return rating.toFixed(1);
 }
 
-export function titleFacts(facts: EnrichedFacts): TitleFacts {
+export function titleFacts(facts: { [Key in keyof EnrichedFacts]: EnrichedFacts[Key] | null }): TitleFacts {
   return {
     rating: ratingWord(facts.rating),
     genres: cleanedList(facts.genres),

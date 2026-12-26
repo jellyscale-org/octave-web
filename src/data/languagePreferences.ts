@@ -1,4 +1,4 @@
-import type { LanguagePreferences } from "../contract/models.ts";
+import type { LanguagePreferences, LanguagePreferencesRequest } from "../contract/models.ts";
 
 // A profile's languages as Settings shows them: the audio language or null for the film's default, when subtitles
 // show, and their language. A subtitle language is kept even while subtitles are off, as the server keeps it.
@@ -14,14 +14,14 @@ export const subtitleModes: readonly SubtitleMode[] = ["off", "when-needed", "al
 
 // What the server kept, read as it is shown. A mode this release doesn't know reads as the default, and subtitles that
 // show with no language show the one they start on, so what a save sends is what is shown.
-export function languagesOf(kept: LanguagePreferences, startLanguage: string): Languages {
+export function languagesOf(kept: LanguagePreferencesRequest, startLanguage: string): Languages {
   const asKept = keptLanguages(kept);
   if (asKept.subtitles === "off") return asKept;
   return { ...asKept, subtitleLanguage: asKept.subtitleLanguage ?? startLanguage };
 }
 
 // What the server kept, with no language made up for subtitles that show with none: Play hints only what was kept.
-export function keptLanguages(kept: LanguagePreferences): Languages {
+export function keptLanguages(kept: LanguagePreferencesRequest): Languages {
   return {
     audio: kept.audioMode === "preferred" ? kept.preferredAudioLanguage ?? null : null,
     subtitles: subtitleModes.find((mode) => mode === kept.subtitleMode) ?? "off",

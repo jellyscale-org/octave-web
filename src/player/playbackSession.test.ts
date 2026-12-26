@@ -126,7 +126,7 @@ function fakeServer(options: FakeOptions = {}) {
       if (options.rejectEnd?.(count)) throw new Error("the end never landed");
       live.delete(id);
     },
-    statement: async (cannotPlay) => ({ ...(options.statement ?? { delivery: ["file"] }), cannotPlay: [...cannotPlay] }),
+    statement: async (cannotPlay) => ({ ...(options.statement ?? { delivery: ["file"], audio: [], video: [] }), cannotPlay: [...cannotPlay] }),
     typePlays: (type) => options.typePlays?.(type) ?? true,
     languages: async () => {
       readAsked.languages += 1;
@@ -1333,6 +1333,7 @@ test("a restart in the same visit keeps the audio pick; one the server then refu
 // A browser whose Media Source Extensions decode no FLAC, which it plays from a file.
 const narrowerStreams: DeviceStatement = {
   delivery: ["file", "hls"],
+  video: [],
   audio: [{ codec: "aac", maxChannels: 8 }, { codec: "flac", maxChannels: 8 }],
   hls: { audio: [{ codec: "aac", maxChannels: 8 }] },
 };
