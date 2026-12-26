@@ -3,6 +3,7 @@ import type { Place } from "../data/display.ts";
 import { markPlayPressed } from "../player/playMarks.ts";
 import { goSideways } from "../player/sideways.ts";
 import { Icon } from "./Icons.tsx";
+import { words } from "../words.ts";
 import type { PlayDetail } from "./playDetail.ts";
 
 interface PlayButtonProps {
@@ -20,15 +21,24 @@ interface PlayButtonProps {
   onClick: () => void;
 }
 
-// Each part kept whole where it fits, so the line breaks only between them.
+// Each part kept whole where it fits, so the line breaks only between them. The dot before a part is always in the
+// text, and playButton.css cuts it off where the part begins a row.
 function shownWords(detail: PlayDetail) {
   if (!detail.parts) return detail.shown;
-  return detail.parts.map((part, index) => (
-    <Fragment key={part}>
-      {index > 0 && " "}
-      <span className="play-button__part">{part}</span>
-    </Fragment>
-  ));
+  const dot = words["format.factPair"]({ first: "", rest: "" }).trimStart();
+  return (
+    <span className="play-button__parts">
+      {detail.parts.map((part, index) => (
+        <Fragment key={part}>
+          {index > 0 && " "}
+          <span className="play-button__part">
+            {index > 0 && <span className="play-button__dot">{dot}</span>}
+            {part}
+          </span>
+        </Fragment>
+      ))}
+    </span>
+  );
 }
 
 function playedShare(place: Place): string {

@@ -9,7 +9,7 @@ import { endsAt } from "./useClock.ts";
 export interface PlayDetail {
   shown: string;
   heard: string;
-  // The shown line's parts, where it has more than one: it breaks only between them, never after the dot.
+  // The shown line's parts, where it has more than one: it breaks only between them, and a dot joins two on one row.
   parts?: readonly string[];
 }
 
@@ -38,15 +38,19 @@ export function startDetail(now: number, minutes: number | undefined): PlayDetai
   return { shown, heard: words["format.endsAt"]({ length: inWords, time }) };
 }
 
-// A part that follows another takes the dot with it: the pair's words with nothing before the dot.
-const dotLed = (part: string) => words["format.factPair"]({ first: "", rest: part }).trimStart();
+// A line of facts, heard as it is shown.
+export function factDetail(facts: readonly (string | undefined)[]): PlayDetail | undefined {
+  const parts = facts.filter((fact): fact is string => Boolean(fact));
+  if (parts.length === 0) return undefined;
+  const line = dotted(parts);
+  return { shown: line, heard: line, parts };
+}
 
 // The second line led by the version Play takes, named while the first listed can't play.
 export function versionFirst(version: string | undefined, detail: PlayDetail | undefined): PlayDetail | undefined {
   if (!version) return detail;
   if (!detail) return { shown: version, heard: version };
-  const [first = detail.shown, ...rest] = detail.parts ?? [];
-  return { shown: dotted([version, detail.shown]), heard: dotted([version, detail.heard]), parts: [version, dotLed(first), ...rest] };
+  return { shown: dotted([version, detail.shown]), heard: dotted([version, detail.heard]), parts: [version, ...(detail.parts ?? [detail.shown])] };
 }
 
 // Resume's second line: where the episode sits, then the time left and when it ends ("Season 2, episode 4 · 38 min
@@ -55,5 +59,5 @@ export function resumeDetail(now: number, where: string | undefined, place: Plac
   const timed = place ? playDetail(now, place, undefined) : undefined;
   if (!timed) return where ? { shown: where, heard: where } : undefined;
   if (!where) return timed;
-  return { shown: dotted([where, timed.shown]), heard: dotted([where, timed.heard]), parts: [where, dotLed(timed.shown)] };
+  return { shown: dotted([where, timed.shown]), heard: dotted([where, timed.heard]), parts: [where, timed.shown] };
 }

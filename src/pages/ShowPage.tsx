@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent 
 import { useLocation, useNavigate, useNavigationType } from "react-router";
 import type { Episode, Season, ShowDetails } from "../contract/models.ts";
 import type { DisplayTitle, EpisodeAt } from "../data/display.ts";
-import { dotted, durationWord, factLine, phoneFactLine } from "../data/display.ts";
+import { durationWord, factLine, phoneFactLine } from "../data/display.ts";
 import { nonePlays, versionNamed } from "../data/playability.ts";
 import { displayed } from "../data/serverLists.ts";
 import { sampleEpisodes, sampleFacts } from "../data/sampleDetails.ts";
@@ -30,7 +30,7 @@ import { EpisodeCard, EpisodeRow } from "../components/EpisodeCard.tsx";
 import { CantPlayPill } from "../components/CantPlayPill.tsx";
 import { leadingName, versionRows } from "../components/cantPlayVersions.ts";
 import { PlayButton } from "../components/PlayButton.tsx";
-import { resumeDetail, versionFirst } from "../components/playDetail.ts";
+import { factDetail, resumeDetail, versionFirst } from "../components/playDetail.ts";
 import { useMinuteClock } from "../components/useClock.ts";
 import { ListProblem } from "../components/ListStates.tsx";
 import { chosenSubtitle, subtitlesOff } from "../components/subtitleChoices.ts";
@@ -252,13 +252,13 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
       );
     }
     const minutes = minutesOf(toPlay.episode.id);
-    const line = dotted([where, minutes === undefined ? undefined : durationWord(minutes)]);
+    const line = factDetail([where, minutes === undefined ? undefined : durationWord(minutes)]);
     return (
       <PlayButton
         action={episodeAction(toPlay.episode, false, otherSeason)}
         title={details.name}
         titleFirst
-        detail={versionFirst(lead, line ? { shown: line, heard: line } : undefined)}
+        detail={versionFirst(lead, line)}
         focusKey="title/primary"
         onClick={playFirst}
       />

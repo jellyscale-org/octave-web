@@ -107,10 +107,10 @@ test.describe("Home", () => {
     const row = continueRow(page);
     const plays = row.locator(".wide-card__picture");
     await expect(plays).toHaveCount(4);
-    await expect(plays.nth(0)).toHaveAccessibleName("Resume The Quiet Coast 1961, 1 h 2 min left");
+    await expect(plays.nth(0)).toHaveAccessibleName("Resume The Quiet Coast 1961, 1 h 2 min left, no picture");
     // A next episode not started plays; a part-way one with no known length resumes, and neither draws progress.
     await expect(plays.nth(1)).toHaveAccessibleName("Play Atlas S2 E1, no picture");
-    await expect(plays.nth(2)).toHaveAccessibleName("Resume The Harbour ⁨Christmas at the Harbour⁩");
+    await expect(plays.nth(2)).toHaveAccessibleName("Resume The Harbour ⁨Christmas at the Harbour⁩, no picture");
     await expect(plays.nth(3)).toHaveAccessibleName("Resume 12 Rooms 2004, 46 min left, no picture");
     await expect(row.getByRole("progressbar")).toHaveCount(2);
     await expect(row.getByRole("progressbar", { name: "The Quiet Coast, 1 h 2 min left" })).toBeVisible();

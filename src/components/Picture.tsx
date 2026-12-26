@@ -17,17 +17,13 @@ interface PictureProps {
 // The sizes pictures are drawn at; a picture of another size is shown whole inside them, so nothing shifts as it loads.
 const storedSize = { wide: { width: 1280, height: 720 }, poster: { width: 600, height: 900 } };
 
-// Whether the slot shows a picture rather than a type card.
-// shortcut: a server's link that turns out to have no picture still names the card as pictured; track it per title if viewers meet it.
-export function hasPicture(title: DisplayTitle, shape: "wide" | "poster"): boolean {
-  const art = title.art ?? {};
-  if (shape === "poster") return Boolean(art.poster);
-  return Boolean(art.wide ?? art.poster);
-}
+// The one rule for whether a slot has a picture: a picture of its own shape, so a wide slot never takes a poster.
+const pictureFor = (title: DisplayTitle, shape: "wide" | "poster") => title.art?.[shape];
 
 // A card whose slot shows a type card says so after its name.
+// shortcut: a server's link that turns out to have no picture still names the card as pictured; track it per title if viewers meet it.
 export function pictureName(title: DisplayTitle, shape: "wide" | "poster", name: string): string {
-  if (hasPicture(title, shape)) return name;
+  if (pictureFor(title, shape)) return name;
   return words["a11y.typeCard"]({ title: name });
 }
 
@@ -73,17 +69,14 @@ function TypeCard({ title, shape, wordless }: { title: DisplayTitle; shape: "wid
   );
 }
 
-// Artwork in its slot: the picture whole, a poster whole in a 16:9 slot, or a type card.
+// Artwork in its slot: the picture whole, or a type card.
 export function Picture({ title, shape, priority = false, wordless = false }: PictureProps) {
-  const art = title.art ?? {};
-  const wideSource = shape === "wide" ? art.wide : undefined;
-  const given = wideSource ?? art.poster;
-  // A poster in a 16:9 slot keeps its own shape, centered on the placeholder tone.
-  const drawn = wideSource === undefined ? "poster" : shape;
-  const { source, onError } = usePictureSource(title.id, given);
+  // A stage, the wordless slot, shows the title's poster whole once its wide link is stale; a card never does.
+  const replacement = wordless ? "poster" : shape;
+  const { source, onError } = usePictureSource(title.id, pictureFor(title, shape), replacement);
 
   if (source.status === "none") return <TypeCard title={title} shape={shape} wordless={wordless} />;
-  const slot = `picture picture--${shape}${shape === "wide" && drawn === "poster" ? " picture--poster-in-wide" : ""}`;
+  const slot = `picture picture--${shape}`;
   if (source.status === "waiting") return <span className={slot} />;
   return (
     <span className={slot}>
@@ -92,7 +85,7 @@ export function Picture({ title, shape, priority = false, wordless = false }: Pi
         className="picture__image"
         src={source.address}
         alt=""
-        {...storedSize[drawn]}
+        {...storedSize[shape]}
         decoding="async"
         loading={priority ? "eager" : "lazy"}
         fetchPriority={priority ? "high" : "auto"}

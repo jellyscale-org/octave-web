@@ -29,16 +29,23 @@ export function retryWait(attempt: number, random: () => number = Math.random): 
   return Math.round(longest / 2 + (random() * longest) / 2);
 }
 
+// What takes a stale link's place: the title's poster, or for a wide card its wide picture alone.
+export type Replacement = "poster" | "wide";
+
+const learnedKey = (address: string, replacement: Replacement) => `${replacement} ${address}`;
+
 // What was learned about links that didn't load, so a card drawn again starts from it: a stale link's
 // replacement, or null for a link with no picture behind it.
 const learned = new Map<string, string | null>();
 
 // The link to show for one the server gave, after any replacements learned since.
-export function currentPoster(address: string | undefined): string | undefined {
+export function currentPoster(address: string | undefined, replacement: Replacement = "poster"): string | undefined {
   let current = address;
   // Bounded, in case the server's links ever lead round in a circle.
-  for (let step = 0; step < 8 && current !== undefined && learned.has(current); step += 1) {
-    current = learned.get(current) ?? undefined;
+  for (let step = 0; step < 8 && current !== undefined; step += 1) {
+    const next = learned.get(learnedKey(current, replacement));
+    if (next === undefined) return current;
+    current = next ?? undefined;
   }
   return current;
 }
@@ -62,22 +69,22 @@ async function inTurn<T>(task: () => Promise<T>): Promise<T> {
 }
 
 // An old link answers picture-not-found: the title's details give the current one.
-async function reloadedPoster(titleId: string, stale: string): Promise<PosterOutcome> {
+async function reloadedPicture(titleId: string, stale: string, replacement: Replacement): Promise<PosterOutcome> {
   const title = await getTitle(titleId);
   if (title.kind === "refused" && title.action === "retry") return { kind: "retry" };
   if (title.kind !== "ok") return { kind: "none" };
   if (title.value.kind !== "film" && title.value.kind !== "show") return { kind: "none" };
-  const fresh = posterArt(title.value.poster)?.poster;
+  const fresh = replacement === "wide" ? wideArt(title.value.widePicture) : posterArt(title.value.poster)?.poster;
   if (fresh === undefined || fresh === stale) return { kind: "none" };
   return { kind: "moved", address: fresh };
 }
 
-async function askWhy(titleId: string, address: string): Promise<PosterOutcome> {
+async function askWhy(titleId: string, address: string, replacement: Replacement): Promise<PosterOutcome> {
   const answer = await askPoster(address);
   // The server answers now, or the connection dropped: the picture may load next time.
   if (answer.kind === "ok" || answer.kind === "no-answer") return { kind: "retry" };
   if (answer.kind === "foreign") return { kind: "none" };
-  if (answer.refusal.reason === "picture-not-found") return reloadedPoster(titleId, address);
+  if (answer.refusal.reason === "picture-not-found") return reloadedPicture(titleId, address, replacement);
   // too-busy, unavailable and failed are retried, never taken as no poster.
   if (answer.refusal.action === "retry") return { kind: "retry" };
   return { kind: "none" };
@@ -86,15 +93,16 @@ async function askWhy(titleId: string, address: string): Promise<PosterOutcome> 
 // Cards showing the same link share one question.
 const asked = new Map<string, Promise<PosterOutcome>>();
 
-export function posterOutcome(titleId: string, address: string): Promise<PosterOutcome> {
-  const pending = asked.get(address);
+export function posterOutcome(titleId: string, address: string, replacement: Replacement = "poster"): Promise<PosterOutcome> {
+  const key = learnedKey(address, replacement);
+  const pending = asked.get(key);
   if (pending) return pending;
-  const question = inTurn(() => askWhy(titleId, address)).then((outcome) => {
-    asked.delete(address);
-    if (outcome.kind === "moved") learned.set(address, outcome.address);
-    if (outcome.kind === "none") learned.set(address, null);
+  const question = inTurn(() => askWhy(titleId, address, replacement)).then((outcome) => {
+    asked.delete(key);
+    if (outcome.kind === "moved") learned.set(key, outcome.address);
+    if (outcome.kind === "none") learned.set(key, null);
     return outcome;
   });
-  asked.set(address, question);
+  asked.set(key, question);
   return question;
 }
