@@ -212,6 +212,8 @@ export function LetterStrip({ available, current, onPreview, onChoose }: StripPr
                   className={`letter-strip__letter${marked}`}
                   type="button"
                   data-letter={letter}
+                  // The strip holds the pointer, so the browser's own pressed state doesn't say which letter is under it.
+                  data-pointed={letter === pressed}
                   tabIndex={letter === roving ? 0 : -1}
                   aria-label={letterLabel(letter)}
                   aria-current={letter === current ? "true" : undefined}

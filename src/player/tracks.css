@@ -120,8 +120,8 @@
   inset-block-start: calc(var(--ref-space-12) + var(--ref-space-6) + 0.8125rem - var(--sys-space-s));
 }
 
-@media (hover: hover) {
-  .player-choices[data-list="subtitles"] > .player-choice:first-of-type:hover {
+@media (hover: hover) and (pointer: fine) {
+  .player-choices[data-list="subtitles"] > .player-choice:first-of-type:hover:where(:not(:active)) {
     background: var(--sys-color-surface-highlight);
   }
 }
@@ -187,8 +187,8 @@
   cursor: default;
 }
 
-@media (hover: hover) {
-  .player-choice:hover {
+@media (hover: hover) and (pointer: fine) {
+  .player-choice:hover:where(:not(:active)) {
     background: var(--sys-color-surface-highlight);
   }
 }

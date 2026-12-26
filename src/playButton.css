@@ -27,9 +27,10 @@
   border-radius: var(--ref-radius-full);
 }
 
-/* Rose to the place, the place line's track for the rest. */
+/* Rose to the place, the place line's track for the rest. The gap takes the button's pressed layer with it. */
 .play-button__ring--place {
   background:
+    radial-gradient(closest-side, var(--pressed-layer) calc(100% - 3px), transparent calc(100% - 3px)),
     radial-gradient(closest-side, var(--sys-color-surface-control) calc(100% - 3px), transparent calc(100% - 3px)),
     conic-gradient(var(--sys-color-place-fill) 0 var(--played), var(--sys-color-place-track) var(--played) 100%);
 }

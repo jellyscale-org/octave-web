@@ -412,6 +412,7 @@
   --ref-duration-linger: 4000ms;
   --ref-duration-patience: 500ms;
   --ref-duration-quick: 120ms;
+  --ref-duration-release: 150ms;
   --ref-duration-slow: 320ms;
   --ref-duration-standard: 200ms;
   --ref-duration-tap: 80ms;
@@ -509,6 +510,7 @@
   --sys-motion-duration-focus: 120ms;
   --sys-motion-duration-linger: 4000ms;
   --sys-motion-duration-patience: 500ms;
+  --sys-motion-duration-press: 150ms;
   --sys-motion-easing-enter: cubic-bezier(0, 0, 0, 1);
   --sys-motion-easing-exit: cubic-bezier(0.4, 0, 1, 1);
   --sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -1013,6 +1015,7 @@
   --ref-duration-linger: 4000ms;
   --ref-duration-patience: 500ms;
   --ref-duration-quick: 120ms;
+  --ref-duration-release: 150ms;
   --ref-duration-slow: 320ms;
   --ref-duration-standard: 200ms;
   --ref-duration-tap: 80ms;
@@ -1110,6 +1113,7 @@
   --sys-motion-duration-focus: 120ms;
   --sys-motion-duration-linger: 4000ms;
   --sys-motion-duration-patience: 500ms;
+  --sys-motion-duration-press: 150ms;
   --sys-motion-easing-enter: cubic-bezier(0, 0, 0, 1);
   --sys-motion-easing-exit: cubic-bezier(0.4, 0, 1, 1);
   --sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -1211,6 +1215,7 @@
   --sys-motion-duration-focus: 0ms;
   --sys-motion-duration-linger: 4000ms;
   --sys-motion-duration-patience: 500ms;
+  --sys-motion-duration-press: 0ms;
   --sys-motion-easing-enter: cubic-bezier(0, 0, 0, 1);
   --sys-motion-easing-exit: cubic-bezier(0.4, 0, 1, 1);
   --sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);

@@ -235,8 +235,10 @@
   visibility: hidden;
 }
 
-.title-page .card-choice:hover {
-  background: color-mix(in srgb, var(--sys-color-surface-control) 85%, var(--sys-color-text-primary));
+@media (hover: hover) and (pointer: fine) {
+  .title-page .card-choice:hover:where(:not(:active)) {
+    background: color-mix(in srgb, var(--sys-color-surface-control) 85%, var(--sys-color-text-primary));
+  }
 }
 
 /* Forced colors: the pills' fill is gone, so they keep a 1 px ButtonText edge; the pill open on its menu is
@@ -339,7 +341,12 @@
   }
 }
 
-.seasons__tab:hover,
+@media (hover: hover) and (pointer: fine) {
+  .seasons__tab:hover {
+    color: var(--comp-tab-text-selected);
+  }
+}
+
 .seasons__tab[aria-selected="true"] {
   color: var(--comp-tab-text-selected);
 }
@@ -381,8 +388,10 @@
   line-height: var(--sys-type-meta-line-height);
 }
 
-.menu__item:hover .menu__detail {
-  color: inherit;
+@media (hover: hover) and (pointer: fine) {
+  .menu__item:hover:where(:not(:active)) .menu__detail {
+    color: inherit;
+  }
 }
 
 /* ---------- A season's episodes ---------- */
@@ -433,12 +442,14 @@
   display: block;
   aspect-ratio: 16 / 9;
   background: var(--sys-color-surface-placeholder);
-  transition: filter var(--sys-motion-duration-focus) var(--sys-motion-easing-standard);
+  transition: filter var(--sys-motion-duration-press) var(--sys-motion-easing-standard);
 }
 
 /* Only an episode that plays has a link. The still brightens, not the box round it, whose ring keeps its color. */
-.episode-card:has(.episode-card__play):hover .episode-card__still {
-  filter: brightness(1.12);
+@media (hover: hover) and (pointer: fine) {
+  .episode-card:has(.episode-card__play):hover .episode-card__still {
+    filter: brightness(1.12);
+  }
 }
 
 .episode-card__still img {
@@ -528,8 +539,10 @@
   text-decoration: none;
 }
 
-a.episode-row__play:hover {
-  background: var(--sys-color-surface-control);
+@media (hover: hover) and (pointer: fine) {
+  a.episode-row__play:hover:where(:not(:active)) {
+    background: var(--sys-color-surface-control);
+  }
 }
 
 .episode-row__play:focus-visible {

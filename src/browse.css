@@ -79,7 +79,7 @@
   line-height: var(--sys-type-label-line-height);
   text-align: start;
   cursor: pointer;
-  transition: border-color var(--sys-motion-duration-focus) var(--sys-motion-easing-standard);
+  transition: border-color var(--sys-motion-duration-focus) var(--sys-motion-easing-standard), var(--pressed-fade);
 }
 
 /* A chip's or button's check and chevron grow with its words at larger text sizes. */
@@ -97,8 +97,10 @@
   padding-inline-end: var(--sys-space-s);
 }
 
-.chip:hover {
-  background: color-mix(in srgb, var(--sys-color-text-primary) 22%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover:where(:not(:active)) {
+    background: color-mix(in srgb, var(--sys-color-text-primary) 22%, transparent);
+  }
 }
 
 .chip[aria-pressed="true"],
@@ -108,18 +110,11 @@
   color: var(--sys-color-text-on-accent);
 }
 
-.chip[aria-pressed="true"]:hover,
-.chip--selected:hover {
-  background: var(--sys-color-accent-fill);
-}
-
-.chip:active {
-  background: color-mix(in srgb, var(--sys-color-text-primary) 22%, transparent);
-}
-
-.chip[aria-pressed="true"]:active,
-.chip--selected:active {
-  background: var(--sys-color-accent-fill);
+@media (hover: hover) and (pointer: fine) {
+  .chip[aria-pressed="true"]:hover,
+  .chip--selected:hover {
+    background: var(--sys-color-accent-fill);
+  }
 }
 
 .quick-filters__clear {
@@ -174,8 +169,10 @@
   cursor: pointer;
 }
 
-.browse-pill:hover {
-  background: var(--sys-color-surface-raised);
+@media (hover: hover) and (pointer: fine) {
+  .browse-pill:hover:where(:not(:active)) {
+    background: var(--sys-color-surface-raised);
+  }
 }
 
 /* Above the tab bar it blurs as the bar does. */
@@ -414,8 +411,10 @@
 }
 
 /* On the hover fill the text-tone check would vanish; the dark ink keeps it readable there. */
-.menu__item--choice[aria-checked="true"]:hover::after {
-  color: var(--sys-color-text-on-focus);
+@media (hover: hover) and (pointer: fine) {
+  .menu__item--choice[aria-checked="true"]:hover:where(:not(:active))::after {
+    color: var(--sys-color-text-on-focus);
+  }
 }
 
 @media (hover: none) {

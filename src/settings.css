@@ -178,13 +178,16 @@
   background: var(--sys-color-text-secondary);
 }
 
-.switch:hover .switch__track {
-  border-color: var(--sys-color-text-primary);
+@media (hover: hover) and (pointer: fine) {
+  .switch:hover .switch__track {
+    border-color: var(--sys-color-text-primary);
+  }
 }
 
 .switch[aria-checked="true"] .switch__track {
   justify-content: flex-end;
-  border-color: var(--sys-color-text-primary);
+  /* The fill shows through the edge, so the two darken as one while the switch is held. */
+  border-color: transparent;
   background: var(--sys-color-text-primary);
 }
 

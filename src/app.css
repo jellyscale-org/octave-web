@@ -289,8 +289,10 @@ a {
   text-decoration: none;
 }
 
-.nav__link:hover {
-  color: var(--comp-tab-text-selected);
+@media (hover: hover) and (pointer: fine) {
+  .nav__link:hover:where(:not(:active)) {
+    color: var(--comp-tab-text-selected);
+  }
 }
 
 .nav__link--current {
@@ -451,7 +453,7 @@ a {
   line-height: var(--sys-type-label-line-height);
   text-decoration: none;
   cursor: pointer;
-  transition: border-color var(--sys-motion-duration-focus) var(--sys-motion-easing-standard);
+  transition: border-color var(--sys-motion-duration-focus) var(--sys-motion-easing-standard), var(--pressed-fade);
 }
 
 /* Filled in the text color: the one thing on screen brighter than the pictures. Rose stays for here and now. */
@@ -461,8 +463,10 @@ a {
   color: #101010;
 }
 
-.button--primary:hover {
-  background: var(--sys-color-text-display);
+@media (hover: hover) and (pointer: fine) {
+  .button--primary:hover:where(:not(:active)) {
+    background: var(--sys-color-text-display);
+  }
 }
 
 /* The control tone: the primary text color at 14% over the ground, with no edge. */
@@ -472,8 +476,10 @@ a {
   color: var(--comp-button-secondary-text-rest);
 }
 
-.button--secondary:hover {
-  background: color-mix(in srgb, var(--sys-color-surface-control) 85%, var(--sys-color-text-primary));
+@media (hover: hover) and (pointer: fine) {
+  .button--secondary:hover:where(:not(:active)) {
+    background: color-mix(in srgb, var(--sys-color-surface-control) 85%, var(--sys-color-text-primary));
+  }
 }
 
 .button--quiet {
@@ -482,14 +488,6 @@ a {
   color: var(--comp-button-quiet-text-rest);
   text-decoration: underline;
   text-underline-offset: var(--sys-space-xs);
-}
-
-.button:active {
-  background: var(--sys-color-surface-highlight);
-}
-
-.button--primary:active {
-  background: var(--sys-color-text-display);
 }
 
 /* A round button: a circle on the control tone (the primary text tone at 14%). */

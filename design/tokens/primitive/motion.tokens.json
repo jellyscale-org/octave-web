@@ -20,6 +20,12 @@
           "unit": "ms"
         }
       },
+      "release": {
+        "$value": {
+          "value": 150,
+          "unit": "ms"
+        }
+      },
       "standard": {
         "$value": {
           "value": 200,

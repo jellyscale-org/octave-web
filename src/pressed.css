@@ -1,0 +1,139 @@
+/* What a control shows while a finger or a mouse button holds it: one layer over what is there at rest, in the control's
+   own shape. It shows at once and fades on release; with reduced motion it goes at once. A touch that becomes a scroll
+   ends the browser's own :active, and the look with it. Only while the pointer is over it too: Firefox leaves a link
+   :active after it is dragged away and dropped. */
+
+@property --pressed-layer {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+:root {
+  --pressed-fade: --pressed-layer var(--sys-motion-duration-press) var(--sys-motion-easing-standard);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ---------- The layer ---------- */
+
+/* A background image, so it keeps the shape, lies over the fill and under the words, and moves nothing. Important,
+   because every control's own `background` would clear it. Pictures dim instead. */
+:where(button, a, summary, .tick, .skip-pill):where(:not(.poster-card, .wide-card__picture, .episode-card__play, .whos__profile, .header__account)) {
+  --pressed-tone: color-mix(in srgb, var(--sys-color-text-primary) 14%, transparent);
+  background-image: linear-gradient(var(--pressed-layer), var(--pressed-layer)) !important;
+  transition: var(--pressed-fade);
+}
+
+/* A light fill darkens. */
+.button--primary,
+.chip[aria-pressed="true"],
+.chip--selected,
+.skip-pill[data-checked],
+.switch[aria-checked="true"],
+.skip-link,
+.header__brand {
+  --pressed-tone: rgb(16 16 16 / 14%);
+}
+
+:where(button, a, summary, .tick, .skip-pill):is(:active:hover, [data-pointed="true"]):not(:disabled, [aria-disabled="true"]) {
+  --pressed-layer: var(--pressed-tone);
+  transition-duration: 0s;
+}
+
+/* Words in the secondary tone turn primary. A picture's caption keeps its tone, and so does a switch's knob. */
+:where(button, a, summary, .tick, .skip-pill):is(:active:hover, [data-pointed="true"]):not(:disabled, [aria-disabled="true"], .poster-card, .wide-card__picture, .episode-card__play, .whos__profile, .header__account, .switch) {
+  --sys-color-text-secondary: var(--sys-color-text-primary);
+  --sys-color-player-text-secondary: var(--sys-color-player-text-primary);
+  --comp-tab-text-rest: var(--comp-tab-text-selected);
+}
+
+/* A long hold on Android would start selecting the label, which ends the press. Links stay as they are. */
+:where(button, summary, .tick, .skip-pill) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* ---------- Where a part of the control draws the layer ---------- */
+
+.switch,
+.seasons__tab,
+.menu__item,
+.shelf__see-all,
+.wide-card__title,
+.shortcuts-dialog__foot a,
+.signed-out__https a {
+  background-image: none !important;
+}
+
+/* On top of the row's or the switch's own fill, the part's fill takes the same layer. */
+.switch__track,
+.episode-row__disc {
+  background-image: linear-gradient(var(--pressed-layer), var(--pressed-layer)) !important;
+}
+
+/* These show it in a shape that isn't their box, which their focus ring follows. */
+.seasons__tab,
+.menu__item,
+.shelf__see-all,
+.wide-card__title,
+.shortcuts-dialog__foot a,
+.signed-out__https a {
+  position: relative;
+  isolation: isolate;
+}
+
+.seasons__tab::before,
+.menu__item::before,
+.shelf__see-all::before,
+.wide-card__title::before,
+.shortcuts-dialog__foot a::before,
+.signed-out__https a::before {
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--ref-space-4) * -1) calc(var(--ref-space-8) * -1);
+  border-radius: 8px;
+  background: var(--pressed-layer);
+  content: "";
+  pointer-events: none;
+}
+
+.seasons__tab::before {
+  inset: var(--ref-space-4) calc(var(--ref-space-12) * -1);
+  border-radius: var(--ref-radius-full);
+}
+
+.menu__item::before {
+  inset: 0;
+  border-radius: var(--ref-radius-small);
+}
+
+/* Its box is already 8 px wider than its words at each side. */
+.shelf__see-all::before {
+  inset: calc(50% - 0.5lh - var(--ref-space-4)) 0;
+}
+
+/* ---------- Pictures ---------- */
+
+/* A picture that opens or plays something dims. */
+.whos__profile .person-disc,
+.header__account .person-disc {
+  transition: filter var(--sys-motion-duration-press) var(--sys-motion-easing-standard);
+}
+
+.poster-card:active:hover > .picture,
+.wide-card__picture:active:hover > .picture,
+.episode-card:has(.episode-card__play:active:hover) .episode-card__still,
+.whos__profile:active:hover .person-disc,
+.header__account:active:hover .person-disc {
+  filter: brightness(0.7);
+  transition-duration: 0s;
+}
+
+/* ---------- Forced colors ---------- */
+
+/* Fills are taken away there, so the control itself fades instead. */
+@media (forced-colors: active) {
+  :where(button, a, summary, .tick, .skip-pill):is(:active:hover, [data-pointed="true"]):not(:disabled, [aria-disabled="true"], .poster-card, .wide-card__picture, .episode-card__play, .whos__profile, .header__account) {
+    opacity: 0.7;
+  }
+}
