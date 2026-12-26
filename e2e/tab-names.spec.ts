@@ -307,6 +307,7 @@ test.describe("a long press on a tab", () => {
           await finger.down(await middleOf(link));
           await expect(tipOf(link)).toBeVisible();
           await expect(tipOf(link)).toHaveText(name);
+          await expectAccessibleNames(page, person);
           await expectInsideWindow(page, tipOf(link));
           expect(await opensBrowserMenu(link)).toBe(false);
           await finger.lift();
@@ -337,6 +338,30 @@ test.describe("a long press on a tab", () => {
     expect(await opensBrowserMenu(films)).toBe(true);
     await finger.cancel();
   });
+
+  for (const blurred of [false, true]) {
+    const after = blurred ? ", after the focus leaves too" : "";
+    test(`names that come back before the long press give it back to the browser, and the release opens the tab${after}`, async ({ page }) => {
+      await openHome(page, 390);
+      await doubleText(page);
+      await expectNamesHidden(page);
+      const films = tab(page, 1);
+      await films.focus();
+      // The names come back as the finger lands, long before a held finger brings one.
+      await films.evaluate((link) => link.addEventListener("pointerdown", () => {
+        document.documentElement.style.fontSize = "100%";
+      }, { once: true }));
+      const finger = await fingers(page);
+      await finger.down(await middleOf(films));
+      await page.waitForTimeout(pastLongPress);
+      await expectNamesShown(page);
+      await expect(tipOf(films)).toBeHidden();
+      expect(await opensBrowserMenu(films)).toBe(true);
+      if (blurred) await films.blur();
+      await finger.lift();
+      await expect(page).toHaveURL(/#\/films/);
+    });
+  }
 
   test("a finger that moves away shows no name, takes back one that shows, and opens nothing", async ({ page }) => {
     await openHome(page, 390);
@@ -426,7 +451,7 @@ test.describe("a long press on a tab", () => {
     await finger.down(await middleOf(home));
     await expect(tipOf(home)).toBeVisible();
     await setTextSize(page, 300);
-    await expectInsideWindow(page, tipOf(home));
+    await expect(() => expectInsideWindow(page, tipOf(home))).toPass({ timeout: 5000 });
     await setTextSize(page, 100);
     await expectNamesShown(page);
     await expect(tipOf(home)).toBeHidden();

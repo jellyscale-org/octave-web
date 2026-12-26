@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { keepInside } from "../player/keepInside.ts";
 
 const longPressMs = 450;
@@ -53,15 +53,19 @@ export function useTip(applies?: (control: Element) => boolean) {
     holding.current = event.pointerId;
     cancel();
     timer.current = window.setTimeout(() => {
-      if (applies && !applies(control)) return;
+      if (applies && !applies(control)) {
+        // The rest of the press is the browser's own.
+        holding.current = undefined;
+        return;
+      }
       named.current = true;
       setLongPressed(true);
-      place();
     }, longPressMs);
   };
-  // The name can grow while it shows, with the text size.
-  useEffect(() => {
+  // Placed before the name is first drawn, and again as it grows with the text size.
+  useLayoutEffect(() => {
     if (!longPressed || !tip.current) return;
+    keepInside(tip.current);
     const observer = new ResizeObserver(() => keepInside(tip.current));
     observer.observe(tip.current);
     return () => observer.disconnect();
