@@ -51,7 +51,7 @@ export function signedInAtOf(body: unknown): number | null {
 
 export type Offer = { kind: "problem"; notice: SessionNotice } | { kind: "offered" };
 
-// Whether the server signs in a browser, and whether it also proves who the person is for a TV in the same trip.
+// Whether the server signs in a browser.
 export function offerOf(answer: Answer): Offer {
   if (answer.kind !== "ok") return { kind: "problem", notice: problemOf(answer) };
   try {

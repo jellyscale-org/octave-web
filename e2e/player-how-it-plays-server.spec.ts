@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { isolate } from "../src/data/untrusted.ts";
 import { words } from "../src/words.ts";
 import { fadesEnded, filmOpened, showTheBand } from "./ready.ts";
-import { emptyBrowser, fakeServerAddress } from "./servers.ts";
+import { answerIn, answerShapes, emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 
 // A release build signed in to the local fake of jellyscale, playing its converted film: a 4K HDR10 film with an English
@@ -172,39 +172,42 @@ test("where the server plays another version than the one asked for, How it play
   await expect(menu.locator("p")).toHaveText([words["info.convertsSound"](), words["info.containerNotPlayed"](), words["info.anotherVersion"]()]);
 });
 
-test("with the keyboard alone, Technical details opens in place, and Escape goes back to it before it closes the menu", async ({ page }) => {
-  await page.setViewportSize(wide);
-  const menu = await openHowItPlays(page, "picture-and-sound");
-  await expect(menu).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(technicalRow(page)).toBeFocused();
-  await page.keyboard.press("Enter");
+for (const shape of answerShapes) {
+  test(`with the keyboard alone, Technical details opens in place, and Escape goes back to it before it closes the menu (${shape} answers)`, async ({ page }) => {
+    await answerIn(page, shape);
+    await page.setViewportSize(wide);
+    const menu = await openHowItPlays(page, "picture-and-sound");
+    await expect(menu).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(technicalRow(page)).toBeFocused();
+    await page.keyboard.press("Enter");
 
-  await expect(technicalBack(page)).toBeFocused();
-  await expect(technicalRow(page)).toHaveCount(0);
-  await expect(menu.locator("p")).toHaveCount(0);
-  await expect(menu.getByRole("columnheader")).toHaveText([words["info.original"](), words["info.delivered"]()]);
-  await expect(row(page, words["info.delivery"]()).getByRole("cell")).toHaveText(["Original file", "HLS streamContainer repackaged"]);
-  await expect(row(page, words["info.video"]()).getByRole("cell")).toHaveText(["HEVC · 3840 × 2160HDR10", "H.264 · 3840 × 2160Standard range · re-encoded"]);
-  await expect(row(page, words["heading.audio"]()).getByRole("cell")).toHaveText([
-    `Dolby TrueHD Atmos${isolate("truehd")} · 8 channels (7.1)`,
-    `Dolby Digital Plus${isolate("eac3")} · 6 channels (5.1) · converted`,
-  ]);
-  await expect(row(page, words["heading.subtitles"]()).getByRole("cell")).toHaveText(["", words["tracks.off"]()]);
-  await expectNoSeriousFinding(page);
+    await expect(technicalBack(page)).toBeFocused();
+    await expect(technicalRow(page)).toHaveCount(0);
+    await expect(menu.locator("p")).toHaveCount(0);
+    await expect(menu.getByRole("columnheader")).toHaveText([words["info.original"](), words["info.delivered"]()]);
+    await expect(row(page, words["info.delivery"]()).getByRole("cell")).toHaveText(["Original file", "HLS streamContainer repackaged"]);
+    await expect(row(page, words["info.video"]()).getByRole("cell")).toHaveText(["HEVC · 3840 × 2160HDR10", "H.264 · 3840 × 2160Standard range · re-encoded"]);
+    await expect(row(page, words["heading.audio"]()).getByRole("cell")).toHaveText([
+      `Dolby TrueHD Atmos${isolate("truehd")} · 8 channels (7.1)`,
+      `Dolby Digital Plus${isolate("eac3")} · 6 channels (5.1) · converted`,
+    ]);
+    await expect(row(page, words["heading.subtitles"]()).getByRole("cell")).toHaveText(["", words["tracks.off"]()]);
+    await expectNoSeriousFinding(page);
 
-  await page.keyboard.press("Escape");
-  await expect(technicalRow(page)).toBeFocused();
-  await expect(menu.getByRole("columnheader")).toHaveText([words["info.theFilm"](), words["info.onThisDevice"]()]);
-  // Space opens it as Enter does, and its back row goes back as Escape does.
-  await page.keyboard.press("Space");
-  await expect(technicalBack(page)).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(technicalRow(page)).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(menu).toBeHidden();
-  await expect(opener(page)).toBeFocused();
-});
+    await page.keyboard.press("Escape");
+    await expect(technicalRow(page)).toBeFocused();
+    await expect(menu.getByRole("columnheader")).toHaveText([words["info.theFilm"](), words["info.onThisDevice"]()]);
+    // Space opens it as Enter does, and its back row goes back as Escape does.
+    await page.keyboard.press("Space");
+    await expect(technicalBack(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(technicalRow(page)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(opener(page)).toBeFocused();
+  });
+}
 
 test("beside its button, Tab past Technical details closes How it plays, and Shift+Tab goes back to its facts", async ({ page }) => {
   await page.setViewportSize(wide);

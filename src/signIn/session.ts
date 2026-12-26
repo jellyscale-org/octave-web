@@ -272,14 +272,13 @@ async function leave(tvCode: string | null, signedIn: boolean): Promise<boolean>
     failed(offer.notice);
     return false;
   }
-  const proveFor = tvCode;
-  const pending = await beginPending(currentRoute(), proveFor);
+  const pending = await beginPending(currentRoute(), tvCode);
   if (!pending) {
     failed({ kind: "storage-blocked" });
     return false;
   }
   const returnTo = returnAddress(window.location.pathname, window.location.search);
-  if (leaveForSignIn(pending.challenge, pending.state, returnTo, proveFor === null ? null : { proveFor })) return true;
+  if (leaveForSignIn(pending.challenge, pending.state, returnTo, tvCode === null ? null : { proveFor: tvCode })) return true;
   failed({ kind: "failed" });
   return false;
 }

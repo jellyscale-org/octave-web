@@ -375,6 +375,7 @@ export function createSession(
     const device = await server.statement(cannotPlay);
     if (asked !== generation) return;
     const pickedAudio = pick;
+    // Held here, as Off can clear the pick while the kept choice and the languages are still being read.
     const pickedSubtitle = subtitlePick;
     const clearedBefore = subtitlesCleared;
     const found = await kept.find(versionId);
