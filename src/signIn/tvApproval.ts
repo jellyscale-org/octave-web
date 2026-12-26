@@ -154,7 +154,7 @@ export async function findApproval(code: string): Promise<Found> {
 }
 
 // Leaves for the sign-in page to sign in for this code: signed in, a trip to prove who the person is for it;
-// signed out, a sign-in that also proves it where the server offers that. A sample build has no server: it holds
+// signed out, a sign-in that also proves it. A sample build has no server: it holds
 // a proof at once. "held" when a proof is held now, "leaving" once the page is going, "failed" when it can't start.
 export async function leaveToApprove(code: string, signedIn: boolean): Promise<"held" | "leaving" | "failed"> {
   refusedAtSignIn = null;
