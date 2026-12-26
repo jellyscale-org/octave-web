@@ -66,7 +66,8 @@
   margin: 0;
   color: var(--sys-color-text-display);
   font-family: var(--sys-type-heading-font-family);
-  font-size: var(--sys-type-heading-font-size);
+  /* At large text its longest word still fits beside Back on the narrowest phone. */
+  font-size: min(var(--sys-type-heading-font-size), 13vw);
   font-weight: var(--sys-type-heading-font-weight);
   line-height: var(--sys-type-heading-line-height);
   letter-spacing: var(--sys-type-heading-letter-spacing);

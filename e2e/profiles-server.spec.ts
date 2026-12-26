@@ -4,6 +4,7 @@ import { untrusted } from "../src/data/untrusted.ts";
 import { words } from "../src/words.ts";
 import { filmOpened, initialScreenReady, screenReady, showTheBand } from "./ready.ts";
 import { fakeServerAddress } from "./servers.ts";
+import { doubleText, expectNoSidewaysScroll } from "./sideways.ts";
 import { seedSignIn, signInButton } from "./signIn.ts";
 
 // The sign-in button takes focus once the page is ready; a key pressed before then goes nowhere.
@@ -429,6 +430,43 @@ test("on the person's page Switch profile comes before Settings for the keyboard
   await screenReady(page, "Who’s watching?");
   await expect(page.getByRole("heading", { level: 1, name: "Who’s watching?" })).toBeFocused();
 });
+
+// How far across the window the element's words reach.
+function wordsAcross(element: Element) {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  const lines = [...range.getClientRects()];
+  return { left: Math.min(...lines.map((line) => line.left)), right: Math.max(...lines.map((line) => line.right)) };
+}
+
+for (const width of [390, 320]) {
+  for (const afterSignIn of [true, false]) {
+    const opened = afterSignIn ? "after a sign-in" : "from the person's page";
+    test(`at ${width} px and twice the text size Who's watching ${opened} shows every word inside the window`, async ({ page }) => {
+      const names = ["Bartholomew Montgomery-Featherstonehaugh", "Wolfeschlegelsteinhausenbergerdorff", "Leo"];
+      await page.setViewportSize({ width, height: 844 });
+      if (afterSignIn) {
+        await fakeCookies(page.context(), { "fake-profiles": names.map(encodeURIComponent).join(",") });
+        await page.goto(fakeServerAddress);
+        await pressEnterOnSignIn(page);
+      } else {
+        await signedInWith(page, names);
+        await page.goto(`${fakeServerAddress}#/profiles`);
+      }
+      await screenReady(page, "Who’s watching?");
+      await doubleText(page);
+
+      const who = page.getByRole("main");
+      const heading = who.getByRole("heading", { name: "Who’s watching?" });
+      for (const part of [heading, ...[...names, "Add a profile"].map((name) => who.getByRole("button", { name }))]) {
+        const across = await part.evaluate(wordsAcross);
+        expect(across.left).toBeGreaterThanOrEqual(0);
+        expect(across.right).toBeLessThanOrEqual(width);
+      }
+      await expectNoSidewaysScroll(page);
+    });
+  }
+}
 
 // Reflow at 320 px: long names wrap inside each control, and nothing scrolls sideways.
 test.describe("at 320 wide with long names", () => {
