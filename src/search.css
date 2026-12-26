@@ -72,7 +72,8 @@
 
 @media (max-width: @breakpoint(ref.breakpoint.width.tab-bar-max)) {
   /* Hidden, not gone: the bar still measures whether its names fit, which the button back from here goes by. */
-  .header--searching .header__nav {
+  .header--searching .header__nav,
+  .header--searching .header__nav .tip {
     visibility: hidden;
   }
 

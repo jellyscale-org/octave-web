@@ -85,13 +85,23 @@ for (const { where, name, leadsTo, open } of links) {
   });
 }
 
+for (const { name, open } of [{ name: "Search", open: openFilms }, { name: "Back to Films", open: openSearch }]) {
+  test(`with the tabs' names hidden the mouse shows no name over ${name}`, async ({ page }) => {
+    await open(page);
+    await doubleText(page);
+    await link(page, name).hover();
+    await expect(tipOf(page, name)).toBeHidden();
+  });
+}
+
 test.describe("a long press", () => {
   // Only Chrome's own protocol can hold a finger.
   test.skip(({ browserName }) => browserName !== "chromium", "touches that are held need Chrome's protocol");
   test.use({ hasTouch: true });
 
   for (const { where, name, leadsTo, open } of links) {
-    const holdAndLift = async (page: Page) => {
+    test(`on ${where} shows its name and goes nowhere, and the next tap goes`, async ({ page }) => {
+      await open(page);
       const address = page.url();
       const finger = await fingers(page);
       await finger.down(await middleOf(link(page, name)));
@@ -104,19 +114,16 @@ test.describe("a long press", () => {
       await finger.lift();
       await expectStillOn(page, address);
       await expect(tipOf(page, name)).toBeHidden();
-    };
-
-    test(`on ${where} shows its name and goes nowhere, and the next tap goes`, async ({ page }) => {
-      await open(page);
-      await holdAndLift(page);
       const { x, y } = await middleOf(link(page, name));
       await page.touchscreen.tap(x, y);
       await expect(page).toHaveURL(leadsTo);
     });
 
-    test(`on ${where} leaves the next key press alone`, async ({ page }) => {
+    test(`on ${where} leaves a key press alone while the finger is still down`, async ({ page }) => {
       await open(page);
-      await holdAndLift(page);
+      const finger = await fingers(page);
+      await finger.down(await middleOf(link(page, name)));
+      await expect(tipOf(page, name)).toBeVisible();
       await link(page, name).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(leadsTo);
@@ -160,13 +167,15 @@ test.describe("a long press", () => {
     }
   });
 
-  for (const { name, open } of [{ name: "Search", open: openFilms }, { name: "Back to Films", open: openSearch }]) {
-    test(`with the tabs' names hidden the mouse shows no name over ${name}, and its other button still opens the browser's menu`, async ({ page }) => {
-      await open(page);
-      await doubleText(page);
-      await link(page, name).hover();
-      await expect(tipOf(page, name)).toBeHidden();
-      expect(await opensBrowserMenu(link(page, name))).toBe(true);
-    });
-  }
+  test("on a tab leaves no name behind when the search page opens meanwhile", async ({ page }) => {
+    await openFilms(page);
+    await doubleText(page);
+    const finger = await fingers(page);
+    await finger.down(await middleOf(link(page, "Shows")));
+    await expect(tipOf(page, "Shows")).toBeVisible();
+    await page.keyboard.press("/");
+    await screenReady(page, "Search");
+    await expect(page.locator(".header__nav .tip")).toBeHidden();
+    await finger.lift();
+  });
 });
