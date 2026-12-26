@@ -97,6 +97,29 @@ test("with the keyboard on a control, the pointer crossing the bar and leaving i
   await barHides(page);
 });
 
+// The bar redraws as the film plays, and the keyboard can move on between a redraw and what the player does after it.
+test("the keyboard moving on just as the bar redraws leaves the bar showing", async ({ page }) => {
+  await open(page);
+  await keyboardOnto(page, pauseButton(page));
+  await page.keyboard.press("Tab");
+  await expect(pauseButton(page)).not.toBeFocused();
+  const timeline = page.getByRole("slider", { name: words["player.timeline"]() });
+  const pause = await pauseButton(page).elementHandle();
+  await timeline.evaluate((element, control) => new Promise<void>((resolve) => {
+    const redraws = new MutationObserver(() => {
+      redraws.disconnect();
+      (control as HTMLElement | null)?.focus();
+      resolve();
+    });
+    redraws.observe(element, { attributes: true });
+  }), pause);
+  expect(await ringed(pauseButton(page))).toBe(true);
+  await barStays(page);
+
+  await focusAway(page);
+  await barHides(page);
+});
+
 test("after a click on the control the keyboard is on, the bar stays for as long as the ring does", async ({ page }) => {
   await open(page);
   const skipBack = button(page, words["action.skipBack"]({ count: 10 }));
