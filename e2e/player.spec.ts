@@ -1571,12 +1571,10 @@ test("document.open and right-clicking a media link cannot open the private addr
 
   const watchContextMenu = () =>
     page.evaluate(() => {
-      let prevented: boolean | undefined;
-      document.addEventListener("contextmenu", (event) => {
-        prevented = event.defaultPrevented;
-        event.preventDefault();
-      }, { capture: true, once: true });
-      (window as unknown as { lastContextPrevented?: () => boolean | undefined }).lastContextPrevented = () => prevented;
+      let last: Event | undefined;
+      document.addEventListener("contextmenu", (event) => { last = event; }, { capture: true, once: true });
+      // Read once the press is over, after every handler on the page has decided.
+      (window as unknown as { lastContextPrevented?: () => boolean | undefined }).lastContextPrevented = () => last?.defaultPrevented;
     });
 
   await watchContextMenu();

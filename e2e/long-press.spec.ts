@@ -75,13 +75,24 @@ for (const { where, name, leadsTo, open } of links) {
     expect(page.url()).toBe(address);
   });
 
-  test(`on ${where} the mouse's other button goes nowhere, and the next click goes`, async ({ page }) => {
+  test(`on ${where} the mouse's other button opens the browser's menu and goes nowhere, and the next click goes`, async ({ page }) => {
     await open(page);
     const address = page.url();
     await link(page, name).click({ button: "right" });
+    expect(await opensBrowserMenu(link(page, name))).toBe(true);
     await expectStillOn(page, address);
     await link(page, name).click();
     await expect(page).toHaveURL(leadsTo);
+  });
+}
+
+// The player's controls can appear under a finger that is already down, and the browser then asks the control for its menu.
+for (const { where, name, open } of links.slice(0, 2)) {
+  test(`a finger that was down before ${where} appeared doesn't open the browser's menu on it`, async ({ page }) => {
+    await open(page);
+    const opens = await link(page, name).evaluate((element) =>
+      element.dispatchEvent(new PointerEvent("contextmenu", { bubbles: true, cancelable: true, pointerType: "touch" })));
+    expect(opens).toBe(false);
   });
 }
 
