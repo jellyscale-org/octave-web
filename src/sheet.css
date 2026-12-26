@@ -68,6 +68,11 @@
   border-start-end-radius: var(--ref-radius-sheet);
 }
 
+/* A sheet that scrolls as a whole can itself take focus: its ring is drawn inside, as it fills the window's width. */
+.sheet-dialog--bottom .sheet-dialog__body:focus-visible {
+  outline-offset: calc(var(--sys-focus-ring-width) * -1);
+}
+
 /* A filter narrows the rows without moving the sheet: it keeps the height it opened at. */
 .sheet-dialog--bottom .sheet-dialog__body:has(.menu__filter) {
   block-size: var(--sheet-most);

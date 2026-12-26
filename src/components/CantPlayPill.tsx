@@ -95,7 +95,7 @@ function ReasonMenu({ heading, why, menu, asSheet, anchor, onClose }: ReasonMenu
         {!asSheet && <h2>{heading}</h2>}
         <div id={reasonId}>
           {why && <p>{why}</p>}
-          {why && <p>{words["title.cantPlayGoesBy"]()}</p>}
+          <p>{why ? words["title.cantPlayGoesBy"]() : words["title.cantPlayElsewhere"]()}</p>
         </div>
       </div>
     </MenuPanel>

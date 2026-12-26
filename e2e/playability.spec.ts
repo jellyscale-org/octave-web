@@ -319,15 +319,14 @@ test("a started film names the version it resumes with, and shows no place where
   await expect(primary(page)).toHaveAccessibleName(`12 Rooms, ${cannot}`);
 });
 
-test("a reason the app doesn't know says only that it can't play here", async ({ page }) => {
+test("a reason the app doesn't know names no cause, only where it may play", async ({ page }) => {
   const later = { playable: false, reason: "a-reason-from-later", action: "an-action-from-later" };
   await page.route(askPattern, (route) => route.fulfill({ json: { versions: [{ id: film.first, playableHere: later }, { id: film.second, playableHere: later }] } }));
   await open(page, film.address);
   await primary(page).click();
   const dialog = page.getByRole("dialog", { name: cannot });
   await expect(dialog.getByRole("heading", { name: cannot })).toBeVisible();
-  await expect(dialog).not.toContainText(why);
-  await expect(dialog).not.toContainText(goesBy);
+  await expect(dialog).toHaveAccessibleDescription(words["title.cantPlayElsewhere"]());
   await page.keyboard.press("Escape");
   await openVersions(page);
   await expect(page.getByRole("menuitemradio", { name: "4K" })).toHaveAccessibleDescription(words["title.cantPlayRow"]());

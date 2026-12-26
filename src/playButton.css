@@ -83,8 +83,10 @@
   display: inline-block;
 }
 
-/* Where nothing plays, a pill in Play's place: an alert and no disc, sized to its words, which wrap and are never cut. */
+/* Where nothing plays, a pill in Play's place: an alert and no disc, sized to its words, which wrap and are never cut.
+   Its corners stop at half its usual height, so wrapped words stand in a rounded box and not an oval. */
 .play-button--cannot {
+  border-radius: 30px;
   min-inline-size: 0;
   padding-inline-start: var(--sys-space-l);
 }

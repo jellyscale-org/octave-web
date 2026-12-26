@@ -177,14 +177,32 @@
   line-height: var(--sys-type-note-line-height);
 }
 
-/* What follows the reason is the quieter line. */
-.menu__text p + p {
+/* Where else it may play is the quieter line, after the reason or alone. */
+.menu__text p:last-child {
   color: var(--sys-color-text-secondary);
+}
+
+/* A row that can't be chosen for a reason holds two or three lines: room above and below them, in either shape. */
+button[aria-disabled="true"]:has(> .menu__alert) {
+  padding-block: var(--ref-space-12);
+}
+
+button > .menu__alert {
+  margin-block-start: var(--ref-space-4);
 }
 
 /* A sheet has its own heading and side padding. */
 .menu-sheet .menu__text {
   padding: 0 0 var(--sys-space-m);
+}
+
+/* A heading of many lines keeps Close level with its first one; a single line stays centered on it. */
+.sheet-dialog__head:has(~ .menu-sheet > .menu__text) {
+  align-items: start;
+}
+
+.sheet-dialog__head:has(~ .menu-sheet > .menu__text) .sheet__title {
+  padding-block: max(0px, (var(--sys-size-control) - 1lh) / 2);
 }
 
 /* With no rows to scroll on their own, the whole sheet scrolls: focus is on Close, whose arrow keys then reach the words. */
