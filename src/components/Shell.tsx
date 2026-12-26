@@ -25,7 +25,7 @@ import { BackToTab, focusSearchField, SearchBox, SearchButton } from "./SearchBo
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { isPlainSingleKey } from "./singleKey.ts";
 import type { Tab } from "./openedFrom.ts";
-import { MainLink, PersonTab, useTabBar } from "./TabBar.tsx";
+import { fitTabNames, MainLink, PersonTab, useTabBar } from "./TabBar.tsx";
 
 interface ShellProps {
   children: ReactNode;
@@ -209,7 +209,7 @@ export function Shell({ children, mainRef }: ShellProps) {
             <Link className="header__brand" to="/" aria-label="Octave" />
           </span>
         )}
-        <nav className="header__nav" aria-label={words["nav.main"]()}>
+        <nav className="header__nav" aria-label={words["nav.main"]()} ref={fitTabNames}>
           <MainLink to="/" name={words["nav.home"]()} current={currentTab === "home"} tabBar={tabBar} icon="home" currentIcon="home-fill" focusKey="nav/home" />
           <MainLink to={browseAddress("films", viewer.choices)} name={words["nav.films"]()} current={currentTab === "films"} tabBar={tabBar} icon="film" currentIcon="film-fill" focusKey="nav/films" />
           <MainLink to={browseAddress("shows", viewer.choices)} name={words["nav.shows"]()} current={currentTab === "shows"} tabBar={tabBar} icon="show" currentIcon="show-fill" focusKey="nav/shows" />

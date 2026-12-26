@@ -1,0 +1,214 @@
+import { expect, test, type Page } from "@playwright/test";
+import { screenReady, wordsInFont } from "./ready.ts";
+import { appAddress, fakeServerAddress } from "./servers.ts";
+import { doubleText } from "./sideways.ts";
+import { seedSignIn } from "./signIn.ts";
+
+const widths = [390, 320];
+const longName = "Bartholomew Montgomery-Featherstonehaugh";
+
+function tabs(page: Page) {
+  return page.getByRole("navigation", { name: "Main" });
+}
+
+interface TabName {
+  words: string;
+  drawn: boolean;
+  cut: boolean;
+  left: number;
+  right: number;
+}
+
+// Each tab's name as the viewer sees it: whether its words are drawn, whether an ellipsis ends them, and where they start
+// and end. Words that are only there for screen readers are not what lies at their own middle.
+function tabNames(page: Page): Promise<TabName[]> {
+  return tabs(page).getByRole("link").evaluateAll((links) => links.map((link) => {
+    const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT, (node) =>
+      node.parentElement?.closest("[aria-hidden=true]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
+    const text = walker.nextNode();
+    if (!text?.parentElement) throw new Error("a tab has no name");
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const whole = range.getBoundingClientRect();
+    const holder = text.parentElement.closest("span") ?? text.parentElement;
+    const frame = holder.getBoundingClientRect();
+    const clips = getComputedStyle(holder).overflowX !== "visible";
+    const left = clips ? Math.max(whole.left, frame.left) : whole.left;
+    const right = clips ? Math.min(whole.right, frame.right) : whole.right;
+    const hit = document.elementFromPoint((left + right) / 2, (whole.top + whole.bottom) / 2);
+    return { words: text.textContent ?? "", drawn: holder.contains(hit), cut: clips && whole.right > frame.right + 1, left, right };
+  }));
+}
+
+async function expectNamesShown(page: Page) {
+  const names = await tabNames(page);
+  expect(names.map(({ drawn }) => drawn)).toEqual([true, true, true, true]);
+  expectApart(names);
+}
+
+async function expectNamesHidden(page: Page) {
+  expect((await tabNames(page)).map(({ drawn }) => drawn)).toEqual([false, false, false, false]);
+}
+
+function expectApart(names: TabName[]) {
+  names.slice(1).forEach((name, index) => {
+    expect(name.left, `${names[index]?.words} runs into ${name.words}`).toBeGreaterThanOrEqual(names[index]?.right ?? 0);
+  });
+}
+
+async function expectAccessibleNames(page: Page, person: string) {
+  const links = tabs(page).getByRole("link");
+  for (const [index, name] of ["Home", "Films", "Shows", person].entries()) {
+    await expect(links.nth(index)).toHaveAccessibleName(name);
+  }
+}
+
+async function barHeight(page: Page): Promise<number> {
+  return (await tabs(page).boundingBox())?.height ?? 0;
+}
+
+async function setTextSize(page: Page, percent: number) {
+  await page.evaluate((size) => {
+    document.documentElement.style.fontSize = `${size}%`;
+  }, percent);
+  await wordsInFont(page);
+}
+
+async function openHome(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 844 });
+  await page.goto(appAddress);
+  await screenReady(page, "Home");
+  await wordsInFont(page);
+}
+
+async function openHomeAs(page: Page, profiles: string[], width: number) {
+  await page.context().addCookies([{ name: "fake-profiles", value: profiles.map(encodeURIComponent).join(","), url: fakeServerAddress }]);
+  await seedSignIn(page, page.request);
+  await page.setViewportSize({ width, height: 844 });
+  await page.goto(fakeServerAddress);
+  await screenReady(page, "Home");
+  await wordsInFont(page);
+}
+
+for (const width of widths) {
+  test(`at ${width} px the tabs show their names, and at twice the text size all four hide while the bar keeps its height`, async ({ page }) => {
+    await openHome(page, width);
+    await expectNamesShown(page);
+    await expectAccessibleNames(page, "Robin");
+    const height = await barHeight(page);
+
+    await doubleText(page);
+    await expectNamesHidden(page);
+    await expectAccessibleNames(page, "Robin");
+    expect(await barHeight(page)).toBe(height);
+  });
+
+  test(`at ${width} px the names go together as the text grows, and come back at the same size as it shrinks`, async ({ page }) => {
+    await openHome(page, width);
+    const height = await barHeight(page);
+    const sizes = [100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200];
+    const drawnAt = async (size: number) => {
+      await setTextSize(page, size);
+      const names = await tabNames(page);
+      const drawn = names.filter((name) => name.drawn);
+      expect([0, 4]).toContain(drawn.length);
+      expectApart(drawn);
+      expect(await barHeight(page)).toBe(height);
+      return drawn.length;
+    };
+    const growing: number[] = [];
+    for (const size of sizes) growing.push(await drawnAt(size));
+    const shrinking: number[] = [];
+    for (const size of sizes.toReversed()) shrinking.push(await drawnAt(size));
+    expect(growing[0]).toBe(4);
+    expect(growing.at(-1)).toBe(0);
+    expect(shrinking.toReversed()).toEqual(growing);
+  });
+
+  test(`at ${width} px a long person's name ends with an ellipsis and hides no other name`, async ({ page }) => {
+    await openHomeAs(page, [longName], width);
+    await expectNamesShown(page);
+    expect((await tabNames(page)).map(({ cut }) => cut)).toEqual([false, false, false, true]);
+    await expectAccessibleNames(page, longName);
+
+    await doubleText(page);
+    await expectNamesHidden(page);
+    await expectAccessibleNames(page, longName);
+  });
+}
+
+test("a page opened at twice the text size never draws a tab's name", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    const doubleRoot = () => {
+      if (document.documentElement) document.documentElement.style.fontSize = "200%";
+    };
+    doubleRoot();
+    new MutationObserver(doubleRoot).observe(document, { childList: true });
+    const seen = { frames: 0, drawn: 0 };
+    Object.assign(window, { tabNamesSeen: seen });
+    const look = () => {
+      const films = document.querySelector("nav a[href$='/films'], nav a[href*='/films?']");
+      if (films) {
+        const range = document.createRange();
+        range.selectNodeContents(films);
+        const words = range.getBoundingClientRect();
+        const hit = document.elementFromPoint(words.left + words.width / 2, words.bottom - 4);
+        const name = films.lastChild instanceof Element ? films.lastChild : films;
+        seen.frames += 1;
+        if (name.contains(hit)) seen.drawn += 1;
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.goto(appAddress);
+  await screenReady(page, "Home");
+  await wordsInFont(page);
+  const seen = await page.evaluate(() => (window as unknown as { tabNamesSeen: { frames: number; drawn: number } }).tabNamesSeen);
+  expect(seen.frames).toBeGreaterThan(0);
+  expect(seen.drawn).toBe(0);
+  await expectNamesHidden(page);
+});
+
+test("at twice the text size the top bar's names show at 600 px, and the tab bar's hide again under it", async ({ page }) => {
+  await openHome(page, 600);
+  await doubleText(page);
+  const drawn = async () => (await tabNames(page)).map((name) => name.drawn);
+  expect(await drawn()).toEqual([true, true, true]);
+  await page.setViewportSize({ width: 599, height: 844 });
+  await expect.poll(drawn).toEqual([false, false, false, false]);
+  await page.setViewportSize({ width: 600, height: 844 });
+  await expect.poll(drawn).toEqual([true, true, true]);
+});
+
+test("the names fit the text size of the moment when the viewer comes back from Search", async ({ page }) => {
+  await openHome(page, 390);
+  await doubleText(page);
+  await page.getByRole("link", { name: "Search", exact: true }).click();
+  await page.getByRole("link", { name: "Back to Home", exact: true }).click();
+  await screenReady(page, "Home");
+  await expectNamesHidden(page);
+
+  await page.getByRole("link", { name: "Search", exact: true }).click();
+  await expect(page.getByRole("searchbox")).toBeVisible();
+  await setTextSize(page, 100);
+  await page.getByRole("link", { name: "Back to Home", exact: true }).click();
+  await screenReady(page, "Home");
+  await expectNamesShown(page);
+});
+
+test("a switch to a profile with a long name leaves the other names as they were", async ({ page }) => {
+  await openHomeAs(page, ["Maya", longName], 390);
+  await expectNamesShown(page);
+  await tabs(page).getByRole("link", { name: "Maya", exact: true }).click();
+  await screenReady(page, "Maya");
+  await page.locator("#content").getByRole("link", { name: /^Switch profile/ }).click();
+  await page.locator("#content").getByRole("button", { name: longName }).click();
+  await screenReady(page, "Home");
+  await expectAccessibleNames(page, longName);
+  await expectNamesShown(page);
+
+  await doubleText(page);
+  await expectNamesHidden(page);
+});

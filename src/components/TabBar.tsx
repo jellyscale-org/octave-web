@@ -21,6 +21,23 @@ export function useTabBar(): boolean {
   return useSyncExternalStore(subscribeToTabBar, () => window.matchMedia(tabBarQuery).matches);
 }
 
+// Hides the bar's four names together as soon as one of the main links' no longer fits its tab; the person's never decides.
+// A name is as wide hidden as shown, so hiding it can't bring it back. The bar takes the answer straight from the
+// observer, before paint: a draw later, the names would show over one another first.
+export function fitTabNames(bar: HTMLElement | null) {
+  if (!bar) return;
+  const tabs = Array.from(bar.querySelectorAll(".nav__link:not(.nav__link--person)"));
+  const names = tabs.flatMap((tab) => Array.from(tab.querySelectorAll(".nav__name")));
+  const width = (element: Element | null) => element?.getBoundingClientRect().width ?? 0;
+  const fit = () => {
+    bar.toggleAttribute("data-names-hidden", names.some((name) => width(name) > width(name.parentElement)));
+  };
+  fit();
+  const observer = new ResizeObserver(fit);
+  [...tabs, ...names].forEach((element) => observer.observe(element));
+  return () => observer.disconnect();
+}
+
 interface MainLinkProps {
   to: To;
   name: string;
@@ -41,7 +58,7 @@ export function MainLink({ to, name, current, tabBar, icon, currentIcon, focusKe
       data-focus-key={focusKey}
     >
       {tabBar && <Icon name={current ? currentIcon : icon} />}
-      {name}
+      <span className="nav__name">{name}</span>
     </Link>
   );
 }
