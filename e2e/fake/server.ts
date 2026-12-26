@@ -1100,6 +1100,13 @@ interface FakePlayback {
   ended: boolean;
   // Read at Play, as the stream's own requests carry no cookie.
   stalledSegment: string | undefined;
+  // A converted playback's active stream. `fake-move-after=N` retires p once it has served N segments, for p1;
+  // `fake-move-wait` holds each refusal that long, so a move can land mid-film, and `fake-move-forever` retires every
+  // stream as soon as it is asked for a segment.
+  stream: "p" | "p1";
+  segmentsBeforeMove: number;
+  moveWaitMs: number;
+  movesForever: boolean;
   // A converted stream with a subtitle rendition the manifest marks as its default, in this language, so a test can
   // prove one is honored and can tell one stream's rendition from the next one's.
   subtitleLanguage: string | undefined;
@@ -1330,6 +1337,10 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     startMs,
     ended: false,
     stalledSegment: cookies(request).get("fake-stalled-segment"),
+    stream: "p",
+    segmentsBeforeMove: Number(cookies(request).get("fake-move-after") ?? Infinity),
+    moveWaitMs: cookieNumber(request, "fake-move-wait", 0),
+    movesForever: cookies(request).has("fake-move-forever"),
     subtitleLanguage: subtitleLanguage(cookies(request).get("fake-subs")),
     pickedSubtitleId: pickedSubtitle ? String(pickedSubtitle.id) : undefined,
     vttOutcome: cookies(request).get("fake-vtt"),
@@ -1468,7 +1479,7 @@ function sendPlaylist(response: ServerResponse, playback: FakePlayback) {
     ...(offset > 0 ? [`#EXT-X-START:TIME-OFFSET=${offset.toFixed(3)}`] : []),
     ...(subtitle === undefined ? [] : [subtitle]),
     `#EXT-X-STREAM-INF:BANDWIDTH=200000,RESOLUTION=320x180,FRAME-RATE=24.000,CODECS="${codecs}"${subtitle === undefined ? "" : ',SUBTITLES="subs"'}`,
-    "p/index.m3u8",
+    `${playback.stream}/index.m3u8`,
     "",
   ];
   response.writeHead(200, { ...mediaHeaders, "Content-Type": "application/vnd.apple.mpegurl" });
@@ -1539,12 +1550,27 @@ function sendSubtitle(response: ServerResponse, secret: string, name: string) {
   response.end(lines.join("\n"));
 }
 
+// A retired stream's playlist, init segment and segments answer that it moved.
+function retired(playback: FakePlayback, stream: string, name: string): boolean {
+  if (stream !== playback.stream) return true;
+  if (!/^\d+\.mp4$/.test(name)) return false;
+  if (playback.movesForever) return true;
+  if (stream !== "p") return false;
+  if (playback.segmentsBeforeMove > 0) {
+    playback.segmentsBeforeMove -= 1;
+    return false;
+  }
+  playback.stream = "p1";
+  return true;
+}
+
 // The converted stream's media playlist and segments, as jellyscale names them. The link is the permission.
-function sendStream(response: ServerResponse, secret: string, name: string) {
+function sendStream(response: ServerResponse, secret: string, stream: string, name: string) {
   const playback = playbackLinks.get(secret);
   if (!playback || playback.ended || !isConverted(playback.file)) return refuse(response, "playback-ended");
   if (name !== "index.m3u8" && !/^(init|\d+)\.mp4$/.test(name)) return refuse(response, "not-offered");
-  const path = join(convertedFolder, "p", name);
+  if (retired(playback, stream, name)) return void setTimeout(() => refuse(response, "stream-moved"), playback.moveWaitMs);
+  const path = join(convertedFolder, stream, name);
   if (!existsSync(path)) return refuse(response, "not-offered");
   const type = name === "index.m3u8" ? "application/vnd.apple.mpegurl" : "video/mp4";
   const bytes = readFileSync(path);
@@ -1595,9 +1621,9 @@ async function playbackRoutes(request: IncomingMessage, response: ServerResponse
     sendFilm(request, response, stream[1], stream[2]);
     return true;
   }
-  const part = /^\/api\/stream\/v1\/playbacks\/([A-Za-z0-9_-]{43})\/p\/([^/]+)$/.exec(address.pathname);
-  if (request.method === "GET" && part?.[1] && part[2]) {
-    sendStream(response, part[1], part[2]);
+  const part = /^\/api\/stream\/v1\/playbacks\/([A-Za-z0-9_-]{43})\/(p1?)\/([^/]+)$/.exec(address.pathname);
+  if (request.method === "GET" && part?.[1] && part[2] && part[3]) {
+    sendStream(response, part[1], part[2], part[3]);
     return true;
   }
   const picked = /^\/api\/stream\/v1\/playbacks\/([A-Za-z0-9_-]{43})\/subtitles\/selected\.vtt$/.exec(address.pathname);
