@@ -1,4 +1,4 @@
-/* Modal sheets on narrow windows: Filter and sort, and Sort by. */
+/* Modal sheets on narrow windows: Filter and sort, and every menu opened from a button. */
 
 .sheet-dialog {
   max-inline-size: 100vw;
@@ -38,19 +38,75 @@
   block-size: 100%;
 }
 
-/* Sort by rises from the foot of the window. */
+/* A menu's sheet rises from the foot of the window, as tall as its rows need, up to 78% of the window. */
 .sheet-dialog--bottom {
+  --sheet-most: 78dvh;
   inline-size: 100vw;
-  margin-block-start: auto;
+  margin-block: auto var(--keyboard-reach, 0px);
 }
 
-/* A window too short for every row scrolls the sheet itself. */
+/* While the on-screen keyboard is up the sheet stands on it, with all the height left above it but 16. */
+.sheet-dialog--bottom[data-keyboard] {
+  --sheet-most: calc(100dvh - var(--keyboard-reach) - var(--ref-space-16));
+}
+
+/* So does a sheet in a short window. */
+@media (height < 480px) {
+  .sheet-dialog--bottom {
+    --sheet-most: calc(100dvh - var(--keyboard-reach, 0px) - var(--ref-space-16));
+  }
+}
+
+/* Its rows scroll in their own list; a window too short for the least of that scrolls the sheet itself. */
 .sheet-dialog--bottom .sheet-dialog__body {
+  max-block-size: var(--sheet-most);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--sys-space-s) max(var(--sys-space-m), env(safe-area-inset-right, 0px)) calc(var(--sys-space-xl) + env(safe-area-inset-bottom, 0px)) max(var(--sys-space-m), env(safe-area-inset-left, 0px));
+  padding: var(--sys-space-s) max(var(--ref-space-16), env(safe-area-inset-right, 0px)) calc(var(--sys-space-xl) + env(safe-area-inset-bottom, 0px)) max(var(--ref-space-16), env(safe-area-inset-left, 0px));
   border-start-start-radius: var(--ref-radius-sheet);
   border-start-end-radius: var(--ref-radius-sheet);
+}
+
+/* A filter narrows the rows without moving the sheet: it keeps the height it opened at. */
+.sheet-dialog--bottom .sheet-dialog__body:has(.menu__filter) {
+  block-size: var(--sheet-most);
+}
+
+.sheet-dialog--bottom[data-keyboard] .sheet-dialog__body {
+  padding-block-end: var(--sys-space-s);
+}
+
+.sheet-dialog--bottom :is(.sheet-dialog__handle, .sheet-dialog__head) {
+  flex: none;
+}
+
+.menu-sheet {
+  --menu-fade: 24px;
+  --menu-edge: calc(var(--sys-focus-ring-width) + var(--sys-focus-ring-offset));
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+.menu-sheet .menu__body {
+  flex: 0 1 auto;
+}
+
+.menu-sheet .menu__empty {
+  padding-inline: 0;
+}
+
+.menu-sheet .menu__list:not(.menu__list--pinned) {
+  scroll-padding-block: calc(var(--menu-fade) + var(--menu-edge));
+}
+
+/* However short the window, two rows show, or the only one. */
+.menu-sheet .menu__list:not(.menu__list--pinned):has(> li) {
+  min-block-size: calc(var(--sys-size-target-min) * 2 + var(--menu-edge) * 2);
+}
+
+.menu-sheet .menu__list:not(.menu__list--pinned):has(> li + li) {
+  min-block-size: calc(var(--sys-size-target-min) * 4 + var(--menu-edge) * 2);
 }
 
 .filter-sheet__list {
@@ -140,44 +196,74 @@
   flex: none;
 }
 
-/* Sort by's rows: 48 tall, 17 in the text tone; the one in use in SemiBold with a check at its end. */
-.sort-sheet {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
+/* A sheet's rows: 48 tall, 17 in the text tone; what a row says after its name in the secondary tone, and a check, at
+   its end; the one in use in SemiBold. */
 .sheet-row {
   display: flex;
   inline-size: 100%;
   min-block-size: calc(var(--sys-size-target-min) * 2);
   align-items: center;
-  justify-content: space-between;
   gap: var(--sys-space-m);
-  padding: 0;
+  padding: var(--sys-space-xs) 0;
   border: 0;
   border-radius: var(--ref-radius-small);
   background: transparent;
   color: var(--sys-color-text-primary);
   font-family: var(--sys-type-body-font-family);
   font-size: var(--sys-type-body-font-size);
+  line-height: var(--sys-type-label-line-height);
   text-align: start;
+  text-decoration: none;
   cursor: pointer;
 }
 
-.sheet-row[aria-pressed="true"] {
+.sheet-row > :first-child {
+  margin-inline-end: auto;
+}
+
+.sheet-row > span {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.sheet-row > svg {
+  flex: none;
+}
+
+.sheet-row[aria-checked="true"] {
   font-weight: var(--sys-type-label-font-weight);
 }
 
-/* Forced colors: every row carries the chosen row's 2 px border's geometry in the canvas color, so only
-   the row in use shows its Highlight edge. */
+/* The name wraps before these do. */
+.sheet-row .menu__detail {
+  flex: none;
+  max-inline-size: 50%;
+  padding: 0;
+  font-weight: var(--ref-font-weight-regular);
+}
+
+/* A row that can't be chosen: the secondary tone, with its note under its name. */
+.sheet-row[aria-disabled="true"] {
+  flex-direction: column;
+  align-items: start;
+  justify-content: center;
+  gap: 0;
+  color: var(--sys-color-text-secondary);
+  cursor: default;
+}
+
+/* Forced colors: a line sets the sheet apart from the page, as its fill no longer does. Every row carries the chosen
+   row's 2 px border's geometry in the canvas color, so only the row in use shows its Highlight edge. */
 @media (forced-colors: active) {
+  .sheet-dialog--bottom .sheet-dialog__body {
+    border: var(--ref-border-hairline) solid ButtonText;
+  }
+
   .sheet-row {
     border: 2px solid Canvas;
   }
 
-  .sheet-row[aria-pressed="true"] {
+  .sheet-row[aria-checked="true"] {
     border-color: Highlight;
   }
 }

@@ -36,7 +36,7 @@ const sortPill = (page: Page) => page.getByRole("button", { name: /^Sort: / });
 
 async function pickOnSheet(page: Page, order: string) {
   await sortPill(page).click();
-  await page.getByRole("button", { name: order, exact: true }).click();
+  await page.getByRole("menuitemradio", { name: order, exact: true }).click();
   await expect(sortPill(page)).toContainText(order);
 }
 

@@ -244,7 +244,7 @@ test("under 600 px wide a long Subtitles menu is a sheet at the foot, on the cho
   await pill(page).click();
   await expect(choice(page, "Polish")).toBeFocused();
   expect(await wholeInList(choice(page, "Polish"))).toBe(true);
-  const sheet = await box(menu(page));
+  const sheet = await box(page.getByRole("dialog", { name: words["heading.subtitles"]() }));
   expect(sheet.bottom).toBeCloseTo(844, 0);
   expect(sheet.left).toBeCloseTo(0, 0);
   expect(sheet.right).toBeCloseTo(390, 0);

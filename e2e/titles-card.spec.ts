@@ -139,7 +139,7 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
     await page.setViewportSize(size);
     await openCard(page, film);
     await page.getByRole("button", { name: "More", exact: true }).click();
-    await expect(page.getByRole("dialog").or(page.getByRole("menu"))).toBeVisible();
+    await expect(page.getByRole("menu")).toBeVisible();
     const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
     expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
   });

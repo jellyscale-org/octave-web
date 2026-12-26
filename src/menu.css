@@ -14,10 +14,12 @@
   margin-inline: var(--page-inset);
 }
 
-/* A menu is a popover in the top layer, above the header and every stage; these replace the browser's own popover box.
+/* From 600 px wide a menu is a popover in the top layer, above the header and every stage; these replace the browser's
+   own popover box. Narrower, its rows stand in a bottom sheet (sheet.css).
    placeMenu sets its corner and its height: at most 360, or the room on its side of the button. */
 .menu {
   --menu-fade: 24px;
+  --menu-edge: var(--sys-space-xs);
   position: fixed;
   inset-block: var(--menu-y, 0) auto;
   inset-inline: var(--menu-x, 0) auto;
@@ -39,12 +41,12 @@
   box-shadow: 0 4px 16px var(--sys-color-scrim);
 }
 
-/* The rows scroll inside the menu, never the page, with a quiet scrollbar for a pointer. The list reaches over the
-   menu's padding, so a focused row's ring has the room it had when the menu itself scrolled. */
+/* The rows scroll inside the menu or its sheet, never the page, with a quiet scrollbar for a pointer. The list reaches
+   over the padding around it by --menu-edge, so a focused row's ring has room. */
 .menu__list {
   min-block-size: 0;
-  margin: calc(var(--sys-space-xs) * -1);
-  padding: var(--sys-space-xs);
+  margin: calc(var(--menu-edge) * -1);
+  padding: var(--menu-edge);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -68,7 +70,7 @@
   margin-block-start: 0;
 }
 
-.menu[data-scrolls] .menu__list--pinned {
+[data-scrolls] .menu__list--pinned {
   border-block-end: var(--ref-border-hairline) solid var(--sys-color-line-subtle);
 }
 
@@ -86,19 +88,19 @@
 
 /* Over the list's own padding too, which rows scroll through. */
 .menu__list:not(.menu__list--pinned)::before {
-  inset-block-start: calc(var(--sys-space-xs) * -1);
+  inset-block-start: calc(var(--menu-edge) * -1);
   margin-block-end: calc(var(--menu-fade) * -1);
   background: linear-gradient(to bottom, var(--comp-sheet-fill), transparent);
 }
 
 .menu__list:not(.menu__list--pinned)::after {
-  inset-block-end: calc(var(--sys-space-xs) * -1);
+  inset-block-end: calc(var(--menu-edge) * -1);
   margin-block-start: calc(var(--menu-fade) * -1);
   background: linear-gradient(to top, var(--comp-sheet-fill), transparent);
 }
 
-.menu[data-more-above] .menu__list:not(.menu__list--pinned)::before,
-.menu[data-more-below] .menu__list:not(.menu__list--pinned)::after {
+[data-more-above] .menu__list:not(.menu__list--pinned)::before,
+[data-more-below] .menu__list:not(.menu__list--pinned)::after {
   visibility: visible;
 }
 
@@ -161,19 +163,6 @@
 
 .menu__item--more:hover .menu__help {
   color: inherit;
-}
-
-/* One group under another, as the compact stage's Subtitles and audio holds Audio, Subtitles and Version. */
-.menu__group + .menu__group {
-  border-block-start: var(--ref-border-hairline) solid var(--sys-color-line-subtle);
-}
-
-.menu__group-name {
-  padding: var(--sys-space-s) var(--sys-space-m) 0;
-  color: var(--sys-color-text-secondary);
-  font-family: var(--sys-type-label-font-family);
-  font-size: var(--sys-type-label-font-size);
-  line-height: var(--sys-type-label-line-height);
 }
 
 .sheet-scrim {
@@ -294,23 +283,6 @@
   color: var(--comp-toast-text);
   border-inline-start: var(--sys-size-progress) solid var(--sys-color-accent-mark);
   box-shadow: 0 4px 16px var(--sys-color-scrim);
-}
-
-/* Under 600 px a menu is a sheet at the window's foot. */
-@media (max-width: @breakpoint(ref.breakpoint.width.menu-sheet-max)) {
-  .menu {
-    inset-inline: 0;
-    inset-block-end: 0;
-    inset-block-start: auto;
-    max-inline-size: none;
-    max-block-size: calc(100dvh - 16px);
-    border-inline: 0;
-    border-block-end: 0;
-    border-start-start-radius: var(--ref-radius-sheet);
-    border-start-end-radius: var(--ref-radius-sheet);
-    /* Its rows stay clear of a phone's home indicator and, in landscape, its notch. */
-    padding: var(--sys-space-xs) max(var(--sys-space-xs), env(safe-area-inset-right, 0px)) calc(var(--sys-space-xs) + env(safe-area-inset-bottom, 0px)) max(var(--sys-space-xs), env(safe-area-inset-left, 0px));
-  }
 }
 
 /* The account popup hangs under its button with no shadow; under 600 px it is a sheet of its own. */

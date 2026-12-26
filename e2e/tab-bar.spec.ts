@@ -175,7 +175,7 @@ test("on a phone, Films' sort pill sits just above the tab bar and the grid's la
   expect(cardBox.y + cardBox.height).toBeLessThanOrEqual((await box(pill)).y);
 });
 
-test("on a phone a bottom-sheet menu covers the tab bar, and closing it brings the bar back with focus on its button", async ({ page }) => {
+test("on a phone an open menu's sheet keeps presses from the tab bar, and closing it gives the bar back with focus on its button", async ({ page }) => {
   await page.setViewportSize(phone);
   await page.goto(`${appAddress}#/title/the-long-quiet`);
   await screenReady(page, "The Long Quiet");
@@ -183,11 +183,12 @@ test("on a phone a bottom-sheet menu covers the tab bar, and closing it brings t
   await subtitles.click();
   const french = page.getByRole("menuitemradio", { name: "French" });
   await expect(french).toBeVisible();
-  await expect(mainNavigation(page)).toBeHidden();
+  const films = page.locator(".header__nav a").nth(1);
+  expect(await inViewUncovered(films)).toBe(false);
   expect(await inViewUncovered(french)).toBe(true);
 
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
-  await expect(mainNavigation(page)).toBeVisible();
+  expect(await inViewUncovered(films)).toBe(true);
   await expect(subtitles).toBeFocused();
 });

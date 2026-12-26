@@ -89,7 +89,7 @@ test("upright, a bottom sheet's last row clears the home indicator", async ({ pa
   await page.getByRole("button", { name: /^Sort: / }).click();
   const sheet = page.getByRole("dialog", { name: "Sort by" });
   await expect(sheet).toBeVisible();
-  const last = sheet.getByRole("button", { name: "Oldest added" });
+  const last = sheet.getByRole("menuitemradio", { name: "Oldest added" });
   await last.scrollIntoViewIfNeeded();
   await expectInsideSafeArea(last, upright);
 });

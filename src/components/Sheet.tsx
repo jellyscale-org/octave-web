@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
+import { useKeyboardReach } from "./useKeyboardReach.ts";
 
 interface SheetProps {
   title: string;
@@ -10,36 +11,54 @@ interface SheetProps {
   children: (close: () => void) => ReactNode;
 }
 
+// Where Tab stops in a sheet, first to last. Arrows move among a menu's rows, so together they are one stop, the last:
+// the row in focus, or the one in use.
+function tabStops(dialog: HTMLElement): { stops: HTMLElement[]; row: HTMLElement | undefined } {
+  const rows = Array.from(dialog.querySelectorAll<HTMLElement>("[role^='menuitem']"));
+  const row = rows.find((item) => item === document.activeElement) ?? rows.find((item) => item.getAttribute("aria-checked") === "true") ?? rows[0];
+  const others = Array.from(dialog.querySelectorAll<HTMLElement>("button:not([role^='menuitem']), input, [tabindex='0']"));
+  return { stops: row ? [...others, row] : others, row };
+}
+
 // A modal sheet: Tab and Shift+Tab go round inside it, never out to the browser's own controls; Escape or Close closes
-// it, and focus returns to what opened it. Focus starts on the choice in use, where the sheet marks one, rather than on
-// Close. The page underneath stays still while it is open (sheet.css).
+// it, and focus returns to what opened it. It opens before its parents' own effects run, so a menu can put focus on
+// its row in use rather than on Close. The page underneath stays still while it is open (sheet.css).
 export function Sheet({ title, place, onClose, children }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
+  // A bottom sheet stands on the on-screen keyboard while that is up.
+  const keyboardReach = useKeyboardReach(place === "bottom");
 
-  useEffect(() => {
-    dialog.current?.showModal();
-    dialog.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
-  }, []);
+  useLayoutEffect(() => dialog.current?.showModal(), []);
 
-  const close = () => dialog.current?.close();
+  // Tells the opener at once: the dialog's own close event comes later, and would shut a menu opened again before it.
+  function close() {
+    dialog.current?.close();
+    onClose();
+  }
 
   function keepTabInside(event: KeyboardEvent<HTMLDialogElement>) {
-    if (event.key !== "Tab") return;
-    const stops = Array.from(dialog.current?.querySelectorAll<HTMLElement>("button, input, [tabindex='0']") ?? []);
-    const first = stops.at(0);
-    const last = stops.at(-1);
-    const leaving = event.shiftKey ? document.activeElement === first : document.activeElement === last;
-    if (!leaving) return;
+    if (event.key !== "Tab" || !dialog.current) return;
+    const { stops, row } = tabStops(dialog.current);
+    const leaving = document.activeElement === stops.at(event.shiftKey ? 0 : -1);
+    // The browser moves between stops itself, except among a menu's rows.
+    if (!leaving && !row) return;
     event.preventDefault();
-    (event.shiftKey ? last : first)?.focus();
+    const here = stops.findIndex((stop) => stop === document.activeElement);
+    stops[(here + (event.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus();
   }
 
   return (
     <dialog
       ref={dialog}
       className={`sheet-dialog sheet-dialog--${place}`}
+      style={keyboardReach > 0 ? ({ "--keyboard-reach": `${keyboardReach}px` } as CSSProperties) : undefined}
+      data-keyboard={keyboardReach > 0 ? "" : undefined}
       aria-labelledby={heading}
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
       onClose={onClose}
       onKeyDown={keepTabInside}
       onClick={(event) => {

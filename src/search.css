@@ -164,12 +164,6 @@
   .header:has(.header__search--typing) .tab-bar__back {
     visibility: hidden;
   }
-
-  /* A menu drawn as a bottom sheet covers these too. */
-  html:has(.menu) .tab-bar__round,
-  html:has(.menu) .header__search--foot {
-    visibility: hidden;
-  }
 }
 
 @keyframes search-field-grows {

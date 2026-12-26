@@ -172,9 +172,7 @@ test("on a narrow screen Choose another version opens Version as a sheet, at the
 
   await chooseAnother(page).click();
   const sheet = page.getByRole("dialog", { name: "12 Rooms" });
-  const other = sheet.getByRole("button", { name: "1080p", exact: true });
-  await expect(other).toBeFocused();
-  await expect(other).toHaveAttribute("aria-pressed", "false");
+  await expect(sheet.getByRole("menuitemradio", { name: "1080p", exact: true, checked: false })).toBeFocused();
 });
 
 test("at 320 wide both ways forward fit, and the keyboard alone reaches both", async ({ page }) => {

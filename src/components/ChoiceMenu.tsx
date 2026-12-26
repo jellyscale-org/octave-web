@@ -1,6 +1,8 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "./Icons.tsx";
-import { followAnchor, markEdges, placeMenu, pointAround, showRow, type MenuPoint } from "./menuPlacement.ts";
+import { closeSheet, MenuPanel } from "./MenuPanel.tsx";
+import { pointAround, showRow } from "./menuPlacement.ts";
+import { useMenuSheet } from "./useMedia.ts";
 
 export interface Choice {
   id: string;
@@ -13,13 +15,6 @@ export interface Choice {
   disabled?: boolean;
   // Stays at the top while the rest scroll under it, as Subtitles' Off does.
   pinned?: boolean;
-}
-
-// One heading and its choices, as the compact stage's single Subtitles and audio menu holds Audio, Subtitles and Version.
-export interface ChoiceGroup {
-  name: string;
-  choices: readonly Choice[];
-  onPick: (id: string) => void;
 }
 
 // A field that heads a long list and narrows it as the viewer types.
@@ -38,25 +33,34 @@ function matching(choices: readonly Choice[], text: string): Choice[] {
 interface ChoiceMenuProps {
   name: string;
   button: ReactNode;
-  choices?: readonly Choice[];
-  onPick?: (id: string) => void;
-  groups?: readonly ChoiceGroup[];
+  choices: readonly Choice[];
+  onPick: (id: string) => void;
   className?: string;
   // Where the button's words alone don't say what it chooses.
   buttonName?: string;
   // A title page's choice rows close on Tab, unchanged, as the title menu does.
   closesOnTab?: boolean;
   filter?: ChoiceFilter;
+  // A bottom sheet at any width, as Films' and Shows' sort is wherever its pill shows.
+  alwaysSheet?: boolean;
 }
 
-function MenuChoice({ choice, onChoose }: { choice: Choice; onChoose: (id: string) => void }) {
+interface MenuChoiceProps {
+  choice: Choice;
+  asSheet: boolean;
+  onChoose: (id: string) => void;
+  buttonId?: string;
+}
+
+export function MenuChoice({ choice, asSheet, onChoose, buttonId }: MenuChoiceProps) {
   const id = useId();
   const detail = choice.detail ? `${id}-detail` : undefined;
   const about = choice.description ? `${id}-about` : undefined;
   return (
     <li role="none">
       <button
-        className="menu__item menu__item--choice"
+        className={asSheet ? "sheet-row" : "menu__item menu__item--choice"}
+        id={buttonId}
         type="button"
         role="menuitemradio"
         aria-checked={choice.selected ?? false}
@@ -70,24 +74,30 @@ function MenuChoice({ choice, onChoose }: { choice: Choice; onChoose: (id: strin
       >
         <span id={`${id}-name`}>{choice.label}</span>
         {choice.detail && <span className="menu__detail" id={detail}>{choice.detail}</span>}
+        {asSheet && choice.selected && <Icon name="chosen" />}
       </button>
       {about && <span id={about} hidden>{choice.description}</span>}
     </li>
   );
 }
 
-// A button with a small menu: Sort and Jump to a letter use the same opening, focus and placement rules.
-export function ChoiceMenu({ name, button, choices, onPick, groups, className, buttonName, closesOnTab = false, filter }: ChoiceMenuProps) {
+// A button with a menu of choices, one of them in use.
+export function ChoiceMenu({ name, button, choices, onPick, className, buttonName, closesOnTab = false, filter, alwaysSheet = false }: ChoiceMenuProps) {
+  const narrow = useMenuSheet();
+  const asSheet = alwaysSheet || narrow;
+  const ids = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   // Keys in an input method's candidate window belong to it, not to the menu.
   const composing = useRef(false);
+  // The id of the row or field last in focus: it takes focus again when the window's width gives the menu its other shape.
+  const lastFocused = useRef("");
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  const [point, setPoint] = useState<MenuPoint>({ x: 0, y: 0, flipY: 0 });
 
   function close() {
+    closeSheet(menu.current);
     setOpen(false);
     trigger.current?.focus({ preventScroll: true });
   }
@@ -97,28 +107,23 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
       close();
       return;
     }
-    setPoint(pointAround(trigger.current));
     setText("");
     composing.current = false;
+    lastFocused.current = "";
     setOpen(true);
   }
-
-  // Placed again as the filter narrows the rows, so a menu above its button stays by it and its edges are marked afresh.
-  useLayoutEffect(() => {
-    if (open && menu.current) placeMenu(menu.current, point);
-  }, [open, point, text]);
-
-  useEffect(() => {
-    if (open && menu.current) return followAnchor(menu.current, () => pointAround(trigger.current));
-  }, [open]);
 
   useEffect(() => {
     if (!open) return;
     const items = Array.from(menu.current?.querySelectorAll<HTMLElement>("[role='menuitemradio']:not([aria-disabled='true'])") ?? []);
     const first = items.find((item) => item.getAttribute("aria-checked") === "true") ?? items[0];
-    // With a filter the field is first and takes focus; the row in use is still brought into view.
-    (field.current ?? first)?.focus({ preventScroll: true });
-    if (menu.current) showRow(menu.current, first ?? null, true);
+    // By its button, a menu with a filter starts in the field, with the row in use still brought into view. A sheet
+    // starts on that row, so a phone's keyboard comes up only once the viewer taps the field.
+    const start = document.getElementById(lastFocused.current) ?? (asSheet ? null : field.current) ?? first;
+    start?.focus({ preventScroll: true });
+    if (menu.current) showRow(menu.current, (start === field.current ? first : start) ?? null, true);
+    // A sheet's shade takes the presses beside it.
+    if (asSheet) return;
     function guard(event: Event) {
       const target = event.target;
       if (!(target instanceof Node)) return;
@@ -131,9 +136,11 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
     return () => {
       for (const type of ["pointerdown", "click", "contextmenu"]) document.removeEventListener(type, guard, true);
     };
-  }, [open]);
+  }, [open, asSheet]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    // In a sheet Tab goes round the sheet's own stops.
+    if (asSheet && event.key === "Tab") return;
     // A row that can't be chosen is still reached, so it can be read.
     const items = Array.from(menu.current?.querySelectorAll<HTMLElement>("[role='menuitemradio']") ?? []);
     const index = items.indexOf(document.activeElement as HTMLElement);
@@ -184,42 +191,23 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
     }
   }
 
-  function pick(id: string, choose: ((id: string) => void) | undefined) {
+  function pick(id: string) {
+    closeSheet(menu.current);
     setOpen(false);
-    choose?.(id);
+    onPick(id);
     trigger.current?.focus({ preventScroll: true });
   }
 
-  // A pinned row stays at the top whatever is typed; the filter narrows the rest.
-  const pinned = (choices ?? []).filter((choice) => choice.pinned);
-  const unpinned = (choices ?? []).filter((choice) => !choice.pinned);
+  // A pinned row stays at the top whatever is typed; the filter narrows the rest. Under a sheet's filter none is pinned.
+  const pins = !(asSheet && filter);
+  const pinned = choices.filter((choice) => pins && choice.pinned);
+  const unpinned = choices.filter((choice) => !pinned.includes(choice));
   const scrolling = filter ? matching(unpinned, text) : unpinned;
-
-  const lists = groups ? (
-    groups.map((group) => (
-      <div className="menu__group" role="group" aria-label={group.name} key={group.name}>
-        <p className="menu__group-name">{group.name}</p>
-        <ul className="menu__list" role="none">
-          {group.choices.map((choice) => (
-            <MenuChoice key={choice.id} choice={choice} onChoose={(id) => pick(id, group.onPick)} />
-          ))}
-        </ul>
-      </div>
-    ))
-  ) : (
+  const row = (choice: Choice) => <MenuChoice key={choice.id} buttonId={`${ids}-row-${choice.id}`} choice={choice} asSheet={asSheet} onChoose={pick} />;
+  const lists = (
     <>
-      {pinned.length > 0 && (
-        <ul className="menu__list menu__list--pinned" role="none">
-          {pinned.map((choice) => (
-            <MenuChoice key={choice.id} choice={choice} onChoose={(id) => pick(id, onPick)} />
-          ))}
-        </ul>
-      )}
-      <ul className="menu__list" role="none">
-        {scrolling.map((choice) => (
-          <MenuChoice key={choice.id} choice={choice} onChoose={(id) => pick(id, onPick)} />
-        ))}
-      </ul>
+      {pinned.length > 0 && <ul className="menu__list menu__list--pinned" role="none">{pinned.map(row)}</ul>}
+      <ul className="menu__list" role="none">{scrolling.map(row)}</ul>
     </>
   );
 
@@ -230,7 +218,7 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
         type="button"
         ref={trigger}
         aria-label={buttonName}
-        aria-haspopup={filter ? "dialog" : "menu"}
+        aria-haspopup={filter || asSheet ? "dialog" : "menu"}
         aria-expanded={open}
         onClick={toggle}
         onKeyDown={(event) => {
@@ -242,19 +230,21 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
         {button}
       </button>
       {open && (
-        <div
-          className="menu"
-          role={filter ? "dialog" : "menu"}
-          aria-label={name}
-          ref={menu}
-          popover="manual"
+        <MenuPanel
+          menu={menu}
+          asSheet={asSheet}
+          name={name}
+          hasFilter={filter !== undefined}
+          anchor={() => pointAround(trigger.current)}
           onKeyDown={onKeyDown}
-          onScrollCapture={(event) => markEdges(event.currentTarget)}
+          onClose={close}
+          onFocus={(event) => { lastFocused.current = event.target.id; }}
         >
           {filter && (
             <div className="menu__filter">
               <Icon name="search" />
               <input
+                id={`${ids}-field`}
                 ref={field}
                 type="text"
                 autoComplete="off"
@@ -275,7 +265,7 @@ export function ChoiceMenu({ name, button, choices, onPick, groups, className, b
             lists
           )}
           {filter && scrolling.length === 0 && <p className="menu__empty" role="status">{filter.none(text.trim())}</p>}
-        </div>
+        </MenuPanel>
       )}
     </div>
   );

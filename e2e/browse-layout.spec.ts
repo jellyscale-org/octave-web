@@ -53,7 +53,7 @@ for (const size of sizes) {
     await insideWindow(page, sheet);
     await expect(sheet.getByRole("button", { name: "Close" })).toBeInViewport({ ratio: 1 });
     // A window too short for every row scrolls the sheet, never the page behind it.
-    const last = sheet.getByRole("button", { name: "Oldest added" });
+    const last = sheet.getByRole("menuitemradio", { name: "Oldest added" });
     await last.scrollIntoViewIfNeeded();
     await expect(last).toBeInViewport({ ratio: 1 });
     await insideWindow(page, sheet);

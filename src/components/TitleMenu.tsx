@@ -1,6 +1,5 @@
 import {
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -14,7 +13,9 @@ import { goSideways } from "../player/sideways.ts";
 import { words } from "../words.ts";
 import { swallow, swallowRestOfPress } from "./menuDismiss.ts";
 import { menuItems, type MenuItem, type MenuTarget } from "./menuItems.ts";
-import { followAnchor, markEdges, placeMenu, pointAround, type MenuPoint } from "./menuPlacement.ts";
+import { closeSheet, MenuPanel } from "./MenuPanel.tsx";
+import { pointAround, type MenuPoint } from "./menuPlacement.ts";
+import { useMenuSheet } from "./useMedia.ts";
 
 const holdMilliseconds = 500;
 const moveTolerance = 10;
@@ -28,6 +29,7 @@ interface Point {
 export function TitleMenu({ target, children }: { target: MenuTarget; children: ReactNode }) {
   const viewer = useViewer();
   const navigate = useNavigate();
+  const asSheet = useMenuSheet();
   const anchor = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
@@ -64,30 +66,23 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
   }
 
   function close(returnFocus = true) {
+    closeSheet(menu.current);
     setOpen(false);
     setConfirming(false);
     openingGesture.current = false;
     if (returnFocus) opener.current?.focus({ preventScroll: true });
   }
 
-  useLayoutEffect(() => {
-    if (menu.current) placeMenu(menu.current, point);
-  }, [point, open]);
-
   // Opened from a control, it follows that control as the page scrolls or the window resizes; opened at the pointer,
   // it stays at that point, kept inside the window.
-  useEffect(() => {
-    if (!open || !menu.current) return;
-    const atPointer = point.y === point.flipY;
-    return followAnchor(menu.current, () => (atPointer ? point : pointAround(opener.current)));
-  }, [open, point]);
+  const atPointer = point.y === point.flipY;
 
   useEffect(() => {
     for (const button of anchor.current?.querySelectorAll("[data-menu-open]") ?? []) {
-      button.setAttribute("aria-haspopup", "menu");
+      button.setAttribute("aria-haspopup", asSheet ? "dialog" : "menu");
       button.setAttribute("aria-expanded", String(open));
     }
-  }, [open]);
+  }, [open, asSheet]);
 
   useEffect(() => {
     if (confirming) {
@@ -95,11 +90,13 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
       return;
     }
     if (open) menu.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus();
-  }, [open, confirming]);
+  }, [open, confirming, asSheet]);
 
   // The event that dismissed the menu may not also press what was underneath it.
   useEffect(() => {
     if (!open && !confirming) return;
+    // A sheet's shade takes the presses beside it.
+    if (open && asSheet) return;
     function guard(event: Event) {
       if (event === openingEvent.current) {
         openingEvent.current = null;
@@ -129,11 +126,12 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
     return () => {
       for (const name of names) document.removeEventListener(name, guard, true);
     };
-  }, [open, confirming]);
+  }, [open, confirming, asSheet]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
       event.preventDefault();
+      if (open) return;
       suppressClick.current = false;
       openAt();
     }
@@ -158,7 +156,8 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     suppressClick.current = false;
-    if (event.pointerType !== "touch") return;
+    // A finger resting on a row of the open menu is a slow press there, not another hold on the card.
+    if (event.pointerType !== "touch" || open) return;
     holdStart.current = { x: event.clientX, y: event.clientY };
     const start = holdStart.current;
     document.addEventListener("scroll", stopHold, true);
@@ -195,6 +194,8 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
   }
 
   function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    // In a sheet Tab goes round the sheet's own stops.
+    if (asSheet && event.key === "Tab") return;
     const focusable = Array.from(menu.current?.querySelectorAll<HTMLElement>("[role='menuitem']") ?? []);
     const index = focusable.indexOf(document.activeElement as HTMLElement);
     const move = (next: number) => {
@@ -266,21 +267,21 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
     >
       {children}
       {open && items.length > 0 && (
-        <div
-          className="menu"
-          role="menu"
-          aria-label={`${words["action.more"]()}: ${target.title.name}`}
-          ref={menu}
-          popover="manual"
+        <MenuPanel
+          menu={menu}
+          asSheet={asSheet}
+          name={`${words["action.more"]()}: ${target.title.name}`}
+          heading={target.title.name}
+          anchor={() => (atPointer ? point : pointAround(opener.current))}
           onKeyDown={onMenuKeyDown}
-          onScrollCapture={(event) => markEdges(event.currentTarget)}
+          onClose={() => close()}
         >
           <ul className="menu__list" role="none">
             {items.map((item) => (
               <li key={item.action} role="none">
                 {item.to ? (
                   <Link
-                    className="menu__item"
+                    className={asSheet ? "sheet-row" : "menu__item"}
                     role="menuitem"
                     to={item.to}
                     target={item.external ? "_blank" : undefined}
@@ -293,14 +294,14 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
                     {item.label}
                   </Link>
                 ) : (
-                  <button className="menu__item" role="menuitem" type="button" onClick={() => act(item)}>
+                  <button className={asSheet ? "sheet-row" : "menu__item"} role="menuitem" type="button" onClick={() => act(item)}>
                     {item.label}
                   </button>
                 )}
               </li>
             ))}
           </ul>
-        </div>
+        </MenuPanel>
       )}
       {confirming && (
         <div className="sheet-scrim">

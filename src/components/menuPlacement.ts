@@ -109,6 +109,8 @@ export function showRow(menu: HTMLElement, row: Element | null, centered = false
   const ring = (parseFloat(style.outlineWidth) || 0) + (parseFloat(style.outlineOffset) || 0);
   const by = rowScroll(list.getBoundingClientRect(), row.getBoundingClientRect(), fade + ring, centered);
   if (by !== 0) list.scrollBy({ top: by });
+  // In a window too short for the least a sheet's list shows, the sheet scrolls as well.
+  if (menu.closest("dialog")) row.scrollIntoView({ block: "nearest" });
 }
 
 // Lifts the menu into the top layer, above the header and every stage, then places it from its point.
