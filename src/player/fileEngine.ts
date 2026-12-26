@@ -1,5 +1,5 @@
 import type { Engine, EngineListener, PlayerSource, PlayerTrack, SubtitleLink, Tracks } from "./engine.ts";
-import { forgetFilmStart, noteFilmStart, seekFilm } from "./filmClock.ts";
+import { forgetFilmStart, noteFilmStart } from "./filmClock.ts";
 import { composeLabels, interfaceLanguageFirst, languageName, numberLabels, sortByLabel } from "./labels.ts";
 import type { MediaScope } from "./linkGuard.ts";
 import { openTextSubtitle, type TextSubtitle } from "./textSubtitle.ts";
@@ -128,10 +128,7 @@ export async function startFile(
   // Only the code is read: an error's message can carry the link.
   const onError = () => listener.failed(video.error?.code);
   // Chromium says where its time starts only once the first picture is in, when play() was called before.
-  const onData = () => {
-    noteFilmStart(video);
-    if (startAt > 0) seekFilm(video, startAt);
-  };
+  const onData = () => noteFilmStart(video, startAt > 0 ? startAt : undefined);
   video.addEventListener("error", onError);
   video.addEventListener("loadeddata", onData, { once: true });
   video.src = scope.link;

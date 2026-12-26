@@ -135,6 +135,35 @@ test("a film resumed after a reload shows the lines for the place it resumes at"
   await expect.poll(() => drawnLines(page)).toEqual(["top", "foot"]);
 });
 
+// Holds what the address matches until it is let go.
+async function hold(page: Page, address: string) {
+  let letGo = () => undefined as void;
+  const gone = new Promise<void>((resolve) => { letGo = resolve; });
+  await page.route(address, async (route) => {
+    await gone;
+    await route.continue();
+  });
+  return letGo;
+}
+
+for (const [film, address] of [["film", "**/api/stream/v1/playbacks/*/film.mp4"], ["converted", "**/api/stream/v1/playbacks/*/p/**"], ["late", "**/api/stream/v1/playbacks/*/film.webm"]] as const) {
+  test(`a place picked before the first picture is in is where the ${film} film goes`, async ({ page }) => {
+    await cookie(page, "fake-pictures", "hd");
+    await cookie(page, "fake-film", film);
+    await watchPaused(page);
+    const letGo = await hold(page, address);
+    const waiting = page.waitForRequest(address);
+    await openTracks(page);
+    await subtitleRow(page, "Japanese").click();
+    await waiting;
+    await page.keyboard.press("Escape");
+    await clickTimeline(page, 16.5);
+    letGo();
+
+    await expect.poll(() => drawnLines(page)).toEqual(["top", "foot"]);
+  });
+}
+
 for (const next of [words["tracks.off"](), "English"]) {
   test(`choosing ${next} while the pictures load stops asking for them, and nothing of them shows`, async ({ page }) => {
     await cookie(page, "fake-pictures", "hd");

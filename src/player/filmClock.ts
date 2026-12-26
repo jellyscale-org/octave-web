@@ -5,15 +5,24 @@
 type Timed = Pick<HTMLMediaElement, "currentTime">;
 
 const zeros = new WeakMap<Timed, number>();
+// The place the viewer picked before the zero is known, which no time of the element's can say yet.
+const picked = new WeakMap<Timed, number>();
 
-// Called as the first picture comes in, before the player moves to where it starts.
-export function noteFilmStart(video: Timed): void {
-  zeros.set(video, video.currentTime);
+function noteZero(video: Timed, zero: number, startAt?: number): void {
+  zeros.set(video, zero);
+  const place = picked.get(video) ?? startAt;
+  picked.delete(video);
+  if (place !== undefined) seekFilm(video, place);
+}
+
+// Called as the first picture comes in: the film then goes to the place picked meanwhile, or else to where it starts.
+export function noteFilmStart(video: Timed, startAt?: number): void {
+  noteZero(video, video.currentTime, startAt);
 }
 
 // A converted stream counts from its own start, which is this many seconds into the film.
 export function noteStreamStart(video: Timed, filmSeconds: number): void {
-  zeros.set(video, -filmSeconds);
+  noteZero(video, -filmSeconds);
 }
 
 export function knowsFilmStart(video: Timed): boolean {
@@ -22,6 +31,7 @@ export function knowsFilmStart(video: Timed): boolean {
 
 export function forgetFilmStart(video: Timed): void {
   zeros.delete(video);
+  picked.delete(video);
 }
 
 function zeroOf(video: Timed): number {
@@ -29,6 +39,8 @@ function zeroOf(video: Timed): number {
 }
 
 export function filmTime(video: Timed): number {
+  const place = picked.get(video);
+  if (place !== undefined) return place;
   return Math.max(0, video.currentTime - zeroOf(video));
 }
 
@@ -38,6 +50,10 @@ export function elementTime(video: Timed, seconds: number): number {
 }
 
 export function seekFilm(video: Timed, seconds: number): void {
+  if (!knowsFilmStart(video)) {
+    picked.set(video, seconds);
+    return;
+  }
   // A place before a stream's start is its start.
   video.currentTime = Math.max(0, elementTime(video, seconds));
 }
