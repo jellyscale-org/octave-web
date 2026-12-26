@@ -250,7 +250,7 @@ function currentRoute(): string {
 }
 
 // Checks the server is there and can sign in a browser, then leaves. With a TV's code, the same trip also proves
-// who the person is for approving it, where the server offers that; otherwise it is a plain sign-in. True once leaving.
+// who the person is for approving it; otherwise it is a plain sign-in. True once leaving.
 // A sign-in this browser already holds stays as it was when the trip can't start: the viewer stays signed in, and the
 // notice is shown where the attempt was made.
 async function leave(tvCode: string | null, signedIn: boolean): Promise<boolean> {

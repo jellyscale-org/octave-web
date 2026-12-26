@@ -324,7 +324,7 @@ function cookies(request: IncomingMessage): Map<string, string> {
 const simplifiedAnswers = new WeakSet<ServerResponse>();
 
 function simplified(this: object, name: string, value: unknown): unknown {
-  if (name === "optionalFields" || name === "derived") return undefined;
+  if (name === "optionalFields" || name === "derived" || name === "rendition") return undefined;
   if (name === "container" && "as" in this) return undefined;
   if (name === "" && typeof value === "object" && value !== null && "how" in value) return { ...value, renditionId: "rendition-1" };
   return value;

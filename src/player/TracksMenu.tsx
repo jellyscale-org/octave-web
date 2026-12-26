@@ -128,7 +128,7 @@ function inOrderOfFailing(before: readonly string[], rows: readonly PlayerTrack[
 
 export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, keptLine, onSubtitles, onAudio, onClose }: {
   tracks: Tracks;
-  // The server's tracks, where it takes a pick, in place of the stream's own.
+  // The server's tracks, where a server plays the film, in place of the stream's own.
   audio: AudioChoice | undefined;
   // The server refused the subtitle last picked, on the title page or in the menu: the menu's one status says so.
   refusedSubtitle?: boolean;
