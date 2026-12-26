@@ -15,17 +15,15 @@ function Panel({ name, icon, title, body }: { name: string; icon: ReactNode; tit
   );
 }
 
-// However the notice goes, a keyboard on its Close is handed on rather than lost, and a pointer on it, which a browser
-// may never say has left, lets the bar go.
-function Close({ onPress, onHeld, onFocusLost }: { onPress: () => void; onHeld: (held: boolean) => void; onFocusLost: () => void }) {
+// However the notice goes, a keyboard on its Close is handed on rather than lost.
+function Close({ onPress, onFocusLost }: { onPress: () => void; onFocusLost: () => void }) {
   const button = useRef<HTMLButtonElement>(null);
-  const letGo = useRef({ onHeld, onFocusLost });
-  letGo.current = { onHeld, onFocusLost };
+  const handOn = useRef(onFocusLost);
+  handOn.current = onFocusLost;
   useLayoutEffect(() => {
     const drawn = button.current;
     return () => {
-      if (drawn?.matches(":hover")) letGo.current.onHeld(false);
-      if (drawn !== null && document.activeElement === drawn) letGo.current.onFocusLost();
+      if (drawn !== null && document.activeElement === drawn) handOn.current();
     };
   }, []);
   return <IconButton className="player-notice__close" icon="close" label={words["action.closeNotice"]()} onPress={onPress} ref={button} />;
@@ -38,10 +36,9 @@ const info = <span className="player-icon__glyph player-icon__glyph--info" aria-
 // polite, so screen readers announce the words once, as they arrive. The warning's copy beside the bar sits outside it,
 // to be read and not announced again, as does Close, so it is never read as part of the words. Close holds the bar as
 // the bar's own controls do.
-export function Notice({ notice, kind, onHeld, onFocusLost }: {
+export function Notice({ notice, kind, onFocusLost }: {
   notice: NoticeHandle;
   kind: string;
-  onHeld: (held: boolean) => void;
   onFocusLost: () => void;
 }) {
   const { showing, besideBar, sound, lostTrack, slowTrack, close } = notice;
@@ -54,13 +51,7 @@ export function Notice({ notice, kind, onHeld, onFocusLost }: {
     />
   );
   return (
-    <div
-      className="player-notice"
-      onPointerEnter={() => onHeld(true)}
-      onPointerLeave={() => onHeld(false)}
-      onFocus={(event) => onHeld(event.target.matches(":focus-visible"))}
-      onBlur={() => onHeld(false)}
-    >
+    <div className="player-notice">
       <div className={showing ? "player-notice__box player-notice__box--shown" : "player-notice__box"}>
         <div role="status" aria-live="polite">
           {!besideBar && warning}
@@ -83,7 +74,7 @@ export function Notice({ notice, kind, onHeld, onFocusLost }: {
           )}
         </div>
         {besideBar && warning}
-        {warning && <Close onPress={close} onHeld={onHeld} onFocusLost={onFocusLost} />}
+        {warning && <Close onPress={close} onFocusLost={onFocusLost} />}
       </div>
     </div>
   );

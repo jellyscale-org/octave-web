@@ -1,0 +1,184 @@
+// What holds the player's bar up, and what lets it go: the pointer and the keyboard each on their own.
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { words } from "../src/words.ts";
+import { filmOpened, showTheBand } from "./ready.ts";
+import { appAddress } from "./servers.ts";
+
+const film = `${appAddress}#/watch/glasshouse`;
+// The sample's show has episodes to offer on; this one has another after it.
+const episode = `${appAddress}#/watch/saltmarsh-radio?season=2&episode=4`;
+// Longer than the 5 s the bar waits before it hides.
+const pastHidingMs = 6_000;
+
+const video = (page: Page) => page.locator("video");
+const player = (page: Page) => page.locator(".player");
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const pauseButton = (page: Page) => button(page, words["action.pause"]());
+const howButton = (page: Page) => button(page, words["action.howItPlays"]());
+const howMenu = (page: Page) => page.getByRole("dialog", { name: words["action.howItPlays"]() });
+const currentTime = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.currentTime);
+const ringed = (control: Locator) => control.evaluate((element) => element.matches(":focus-visible"));
+
+async function playing(page: Page) {
+  await filmOpened(page);
+  if (await video(page).evaluate((element: HTMLVideoElement) => element.paused)) await button(page, words["action.play"]()).click();
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(0.5);
+  await showTheBand(page);
+}
+
+async function open(page: Page, address = film) {
+  await page.clock.install();
+  await page.goto(address);
+  await playing(page);
+}
+
+// The middle of the picture, where no control is.
+async function pointerAway(page: Page) {
+  const size = page.viewportSize() ?? { width: 0, height: 0 };
+  await page.mouse.move(size.width / 2, size.height / 2);
+}
+
+// Tabbing back onto a control is the keyboard's own focus, so the browser rings it.
+async function keyboardOnto(page: Page, control: Locator) {
+  await control.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(control).toBeFocused();
+  expect(await ringed(control)).toBe(true);
+}
+
+const focusAway = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+// The clock jumps, but the film plays in real time: it has to move on before each jump, or the player takes the jumps
+// for a film that has stopped.
+async function waitOut(page: Page) {
+  const from = await currentTime(page);
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(from);
+  await page.clock.runFor(pastHidingMs);
+}
+
+// A browser says what has come under a resting pointer a frame or more later, so it is waited out again in case the
+// wait began after the first jump. The film must still be playing: a paused one keeps its bar whatever holds it.
+async function barStays(page: Page) {
+  await waitOut(page);
+  await waitOut(page);
+  await expect(player(page)).toHaveAttribute("data-band", "shown");
+  expect(await video(page).evaluate((element: HTMLVideoElement) => element.paused)).toBe(false);
+}
+
+async function barHides(page: Page) {
+  await expect.poll(async () => {
+    await waitOut(page);
+    return player(page).getAttribute("data-band");
+  }).toBe("hidden");
+}
+
+async function failTheFilm(page: Page) {
+  await video(page).evaluate((element: HTMLVideoElement) => {
+    element.src = "data:video/webm,";
+  });
+  await expect(button(page, words["action.tryAgain"]())).toBeVisible();
+}
+
+async function tryAgain(page: Page) {
+  await button(page, words["action.tryAgain"]()).click();
+  await playing(page);
+  await pointerAway(page);
+}
+
+test("with the keyboard on a control, the pointer crossing the bar and leaving it leaves the bar showing", async ({ page }) => {
+  await open(page);
+  await keyboardOnto(page, pauseButton(page));
+  await howButton(page).hover();
+  await pointerAway(page);
+  await barStays(page);
+
+  await focusAway(page);
+  await barHides(page);
+});
+
+test("after Escape closes a menu the pointer opened, the bar hides unless the keyboard still rings its button", async ({ page }) => {
+  await open(page);
+  await howButton(page).click();
+  await expect(howMenu(page)).toBeVisible();
+  await pointerAway(page);
+  await page.keyboard.press("Escape");
+  await expect(howButton(page)).toBeFocused();
+
+  // Browsers differ on whether focus that comes back this way shows its ring; the ring is what holds.
+  if (await ringed(howButton(page))) {
+    await barStays(page);
+    await focusAway(page);
+  }
+  await barHides(page);
+});
+
+test("after Escape with the pointer still on the menu's button, the pointer holds the bar until it leaves", async ({ page }) => {
+  await open(page);
+  await howButton(page).click();
+  await expect(howMenu(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(howButton(page)).toBeFocused();
+  await barStays(page);
+  await focusAway(page);
+  await barStays(page);
+
+  await pointerAway(page);
+  await barHides(page);
+});
+
+test("a control that moves from under a resting pointer lets the bar go", async ({ page }) => {
+  await open(page);
+  await howButton(page).hover();
+  await barStays(page);
+
+  await page.setViewportSize({ width: 1500, height: 900 });
+  await barHides(page);
+});
+
+test("a film that fails under a resting pointer leaves nothing holding the bar when it is tried again", async ({ page }) => {
+  await open(page);
+  await howButton(page).hover();
+  await failTheFilm(page);
+  await tryAgain(page);
+  await barHides(page);
+});
+
+test("a film that fails with the keyboard on the bar leaves nothing holding it when it is tried again", async ({ page }) => {
+  await open(page);
+  await keyboardOnto(page, howButton(page));
+  await failTheFilm(page);
+  await tryAgain(page);
+  await barHides(page);
+});
+
+test("the offer of the next episode leaving from under the keyboard lets the bar go", async ({ page }) => {
+  await open(page, episode);
+  const timeline = page.getByRole("slider", { name: words["player.timeline"]() });
+  const length = Number(await timeline.getAttribute("max"));
+  await timeline.fill(String(length - 12));
+  await focusAway(page);
+  await pointerAway(page);
+  const playNow = button(page, words["action.playNow"]());
+  await keyboardOnto(page, playNow);
+
+  await video(page).evaluate((element: HTMLVideoElement) => {
+    element.currentTime = 2;
+  });
+  await expect(playNow).toHaveCount(0);
+  await barHides(page);
+});
+
+test.describe("with a touch screen and a mouse", () => {
+  test.use({ hasTouch: true });
+
+  test("a tap on the picture lets go of a mouse left resting on the bar", async ({ page }) => {
+    await open(page);
+    await pauseButton(page).hover();
+    await barStays(page);
+
+    const size = page.viewportSize() ?? { width: 0, height: 0 };
+    await page.touchscreen.tap(size.width / 2, size.height / 2);
+    await expect(player(page)).toHaveAttribute("data-band", "hidden");
+  });
+});
