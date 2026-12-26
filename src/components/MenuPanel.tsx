@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { followAnchor, markEdges, placeMenu, showRow, type MenuPoint } from "./menuPlacement.ts";
+import { endInsideRow, followAnchor, markEdges, placeMenu, showRow, type MenuPoint } from "./menuPlacement.ts";
 import { Sheet } from "./Sheet.tsx";
 
 interface MenuPanelProps {
@@ -20,14 +20,20 @@ interface MenuPanelProps {
   children: ReactNode;
 }
 
-// Keeps the row in focus in view, and the edges marked, as the sheet's list grows or shrinks with the window.
+// Keeps the row in focus in view, the edges marked and a row cut at the foot as the sheet's list grows or shrinks with
+// the window.
 function followSize(menu: HTMLElement): () => void {
   const sizes = new ResizeObserver(() => {
     markEdges(menu);
     showRow(menu, document.activeElement);
   });
   for (const list of menu.querySelectorAll(".menu__list")) sizes.observe(list);
-  return () => sizes.disconnect();
+  const fit = () => endInsideRow(menu);
+  window.addEventListener("resize", fit);
+  return () => {
+    sizes.disconnect();
+    window.removeEventListener("resize", fit);
+  };
 }
 
 // The one shape every menu opened from a button takes: the same rows in a bottom sheet or in a panel by the button.

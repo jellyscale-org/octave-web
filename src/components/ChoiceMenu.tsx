@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "./Icons.tsx";
 import { closeSheet, MenuPanel } from "./MenuPanel.tsx";
-import { pointAround, showRow } from "./menuPlacement.ts";
+import { endInsideRow, pointAround, showRow } from "./menuPlacement.ts";
 import { useMenuSheet } from "./useMedia.ts";
 
 export interface Choice {
@@ -121,7 +121,10 @@ export function ChoiceMenu({ name, button, choices, onPick, className, buttonNam
     // starts on that row, so a phone's keyboard comes up only once the viewer taps the field.
     const start = document.getElementById(lastFocused.current) ?? (asSheet ? null : field.current) ?? first;
     start?.focus({ preventScroll: true });
-    if (menu.current) showRow(menu.current, (start === field.current ? first : start) ?? null, true);
+    if (menu.current) {
+      showRow(menu.current, (start === field.current ? first : start) ?? null, true);
+      endInsideRow(menu.current);
+    }
     // A sheet's shade takes the presses beside it.
     if (asSheet) return;
     function guard(event: Event) {

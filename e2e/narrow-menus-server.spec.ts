@@ -191,6 +191,27 @@ test("a long list scrolls inside the sheet under Off, and the page beneath stays
   expect(await page.evaluate(() => window.scrollY)).toBe(place);
 });
 
+for (const menu of [subtitles, audioLanguage]) {
+  test(`a long ${menu.name} sheet opens with a row running past its foot, and its last row scrolls clear of it`, async ({ page }) => {
+    for (const height of [844, 800, 740, 667]) {
+      await page.setViewportSize({ width: phone.width, height });
+      const sheet = await openSheet(page, menu);
+      const places = await Promise.all((await sheet.getByRole("menuitemradio").all()).map(boxOf));
+      const running = places.find((place) => place.top < height && place.bottom > height);
+      if (!running) throw new Error(`no row runs past the foot at ${height}`);
+      expect((height - running.top) / running.height).toBeGreaterThan(0.5);
+      await page.keyboard.press("End");
+      const last = sheet.getByRole("menuitemradio").last();
+      await expect(last).toBeFocused();
+      await sheet.getByRole("menu").locator("ul").last().evaluate((list) => list.scrollTo({ top: list.scrollHeight, behavior: "instant" }));
+      expect((await boxOf(last)).bottom).toBeLessThan(height);
+      expect(await pressable(last)).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(sheet).toHaveCount(0);
+    }
+  });
+}
+
 for (const size of [{ width: 320, height: 256 }, { width: 599, height: 300 }]) {
   test(`in a ${size.width} by ${size.height} window the keyboard still brings every row into view`, async ({ page }) => {
     await page.setViewportSize(size);
