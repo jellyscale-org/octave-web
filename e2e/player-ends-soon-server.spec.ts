@@ -307,9 +307,10 @@ test("on a short screen the notice hides until an open menu closes and then last
   await expect(notice(page)).toBeVisible();
   // It was announced as it came, and isn't again.
   await expect(announced(page)).toHaveCount(0);
-  // Escape leaves the keyboard on the button, which holds the bar until the pointer has crossed the bar and left it.
-  await tracks.hover();
+  // The pointer that pressed the button leaves, and so does the keyboard, which holds the bar where Escape hands it
+  // back with a ring.
   await page.mouse.move(1, 1);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await bandHides(page);
   await expect(notice(page)).toHaveCount(0);
 });

@@ -116,6 +116,13 @@ function perform(action: PlayerAction, controls: Controls) {
   actions[action]?.();
 }
 
+// The bar's own controls, an open menu with its catcher, and the notice's Close.
+const barSelector = ".player__controls, .player-notice";
+
+function isOnBar(target: EventTarget): boolean {
+  return target instanceof Element && target.closest(barSelector) !== null;
+}
+
 // A browser's own duration can be wrong for a file whose clock starts after 0, so the server's length is taken first.
 // Without it, a stream runs from where it starts in the film to the film's end.
 function filmLength(browserSeconds: number, source: PlayerSource): number {
@@ -193,7 +200,15 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   const [menu, setMenu] = useState<PlayerMenu>(undefined);
   const [shortcuts, setShortcuts] = useState(false);
   const shortcutOpener = useRef<HTMLElement | null>(null);
-  const [bandHeld, setBandHeld] = useState(false);
+  // The pointer and the keyboard each hold the bar on their own. The pointer holds it while it is over the bar, asked
+  // again of whatever comes under it, since a control that goes from under it is never said to be left. The keyboard
+  // holds it on a control it rings, until focus moves or that control goes, which no blur need say.
+  const [pointerHeld, setPointerHeld] = useState(false);
+  const [keyboardOn, setKeyboardOn] = useState<Element | null>(null);
+  // Asked after each commit, not while rendering: React drops the effects of a render whose state has not changed.
+  useEffect(() => {
+    if (keyboardOn?.isConnected === false) setKeyboardOn(null);
+  });
   // The viewer said "Watch the credits": this page ends by itself without offering the next one again.
   const [countdownStopped, setCountdownStopped] = useState(false);
   // Three pages ran on with nothing pressed, so the next one waits for an answer.
@@ -284,7 +299,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   useHoldForMenu(video, holding);
   // The bar stays hidden as the film starts: paused only while it waits to open doesn't hold it, unless the start
   // itself waits paused.
-  const band = useBand((state.paused && (!starting || pausedStart)) || menu !== undefined || bandHeld || counting || asking);
+  const band = useBand((state.paused && (!starting || pausedStart)) || menu !== undefined || pointerHeld || keyboardOn !== null || counting || asking);
   const resumedAt = useResumedAt(resumed, starting, band.shown);
   const smallWindow = controls.pictureInPicture && engine.tracks.subtitleId === pictureRowId;
   const notice = useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, lost, keptTold: toldLost, slow: slowToTell(tracks, chosenSubtitle.current), smallWindow, opened: !starting, menuOpen: menu !== undefined, bandShown: band.shown });
@@ -298,8 +313,8 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   useEffect(() => {
     if (!buffering) return;
     const focused = document.activeElement;
-    if (focused instanceof HTMLElement && focused.closest(".player__controls, .player-notice") && focused.matches(":focus-visible")) return;
-    setBandHeld(false);
+    if (focused instanceof HTMLElement && isOnBar(focused) && focused.matches(":focus-visible")) return;
+    setPointerHeld(false);
     hideBand();
   }, [buffering, hideBand]);
 
@@ -426,6 +441,11 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
       onPointerMove={(event) => {
         if (event.pointerType !== "touch") band.show();
       }}
+      onPointerOver={(event) => setPointerHeld(isOnBar(event.target))}
+      // The pointer left the window, or a finger lifted.
+      onPointerLeave={() => setPointerHeld(false)}
+      onFocus={(event) => setKeyboardOn(isOnBar(event.target) && event.target.matches(":focus-visible") ? event.target : null)}
+      onBlur={() => setKeyboardOn(null)}
       // Any press ends the run of pages that played on without one.
       onPointerDown={pressed}
       onKeyDown={pressed}
@@ -461,16 +481,10 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
       {!starting && buffering && !engine.failed && <Loader step="mid" />}
       {engine.failed && <CantPlay kind={kind} {...failureNames} back={back} stop={engine.stop} onRetry={onRetry ?? engine.retry} />}
       {!engine.failed && (
-        <Notice notice={notice} kind={kind} onHeld={setBandHeld} onFocusLost={() => pause.current?.focus()} />
+        <Notice notice={notice} kind={kind} onFocusLost={() => pause.current?.focus()} />
       )}
       {!engine.failed && (
-        <div
-          className="player__controls"
-          onPointerEnter={() => setBandHeld(true)}
-          onPointerLeave={() => setBandHeld(false)}
-          onFocus={(event) => setBandHeld(event.target.matches(":focus-visible"))}
-          onBlur={() => setBandHeld(false)}
-        >
+        <div className="player__controls">
           <PlayerControls
             title={title}
             episode={episode}
