@@ -40,25 +40,30 @@ export function usePlayability(titleId: string | undefined, takes: Promise<PlayP
   const [answer, setAnswer] = useState<Answered>();
   // What had focus as the answer was drawn, to see whether the answer took it away.
   const focused = useRef<Element | null>(null);
+  const press = useRef<ReturnType<typeof followPrimaryPress>>(undefined);
+
+  // From the page's first draw: a show's Play is there before its episode's versions are known, and can be pressed.
+  useLayoutEffect(() => {
+    const following = followPrimaryPress();
+    press.current = following;
+    return () => following.stop();
+  }, []);
 
   useEffect(() => {
     if (titleId === undefined || takes === undefined) return;
     const leaving = new AbortController();
-    const press = followPrimaryPress();
     async function ask(id: string, stated: Promise<PlayPicks>) {
       const cannot = await askPlayability(id, await statedAsPlayDoes(stated), leaving.signal);
       if (leaving.signal.aborted || cannot.size === 0) return;
-      press.afterPress(() => {
+      press.current?.afterPress(() => {
+        if (leaving.signal.aborted) return;
         focused.current = document.activeElement;
         setAnswer({ titleId: id, cannot });
       });
     }
     // With identity unread there is no saying how Play would state the device, so it stays unknown.
     ask(titleId, takes).catch(() => {});
-    return () => {
-      leaving.abort();
-      press.stop();
-    };
+    return () => leaving.abort();
   }, [titleId, takes]);
 
   // Where the answer took away what had focus, as Play giving way to the pill does, the primary button takes it.

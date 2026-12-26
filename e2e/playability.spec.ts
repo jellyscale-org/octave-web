@@ -100,6 +100,29 @@ async function holdAnswer(page: Page) {
 // Long enough for an answer that has landed to be drawn, where the test expects nothing to be.
 const settle = (page: Page) => page.waitForTimeout(500);
 
+test("episode: a press on Play begun before the episode's versions are known goes ahead", async ({ page }) => {
+  const plays = recordPlays(page);
+  await seedSignIn(page, page.request);
+  await cookie(page, "fake-cannot-play", `${episode.first}|${episode.second}`);
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route(`**/api/v1/titles/${episode.asks}`, async (route) => {
+    await released;
+    await route.continue();
+  });
+  await page.goto(episode.address);
+  await primary(page).focus();
+  await page.keyboard.down("Space");
+  const answered = page.waitForEvent("requestfinished", (request) => request.url().endsWith("/playability"));
+  release();
+  await answered;
+  await settle(page);
+  await expect(primary(page)).not.toHaveAccessibleName(new RegExp(cannot));
+  await page.keyboard.up("Space");
+  await expect(page).toHaveURL(/#\/watch\//);
+  await expect.poll(() => plays.length).toBe(1);
+});
+
 for (const title of [film, episode]) {
   test(`${title.kind}: where every version plays nothing changes, and the question states the device as Play does`, async ({ page }) => {
     const asks = recordAsks(page);
