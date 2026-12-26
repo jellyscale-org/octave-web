@@ -156,14 +156,14 @@ test("a text copy takes its picture track's name and says it is one", () => {
   const pictures = { codec: "hdmv_pgs_subtitle", image: true, text: false };
   assert.deepEqual(names(
     subtitle("pictures", "spa", "Latin American", pictures),
-    subtitle("copy", "spa", null, { codec: "webvtt", derived: true, derivedFrom: "pictures" }),
+    subtitle("copy", "spa", null, { codec: "webvtt", derivedFrom: "pictures" }),
     subtitle("spain", "spa", "European"),
   ), ["Spanish (Spain)", "Spanish (Latin America)", "Spanish (Latin America) · Text copy"]);
 });
 
 const secondPicture = subtitle("second", "spa", null, { codec: "dvd_subtitle", image: true, text: false });
 const spanishPictures = [subtitle("first", "spa", null, { codec: "hdmv_pgs_subtitle", image: true, text: false }), secondPicture];
-const copyOf = (derivedFrom: string, id = `copy-of-${derivedFrom}`) => subtitle(id, "spa", null, { codec: "webvtt", derived: true, derivedFrom });
+const copyOf = (derivedFrom: string, id = `copy-of-${derivedFrom}`) => subtitle(id, "spa", null, { codec: "webvtt", derivedFrom });
 
 test("a text copy takes its own picture track's number, whatever order the copies come in", () => {
   assert.deepEqual(names(...spanishPictures, copyOf("second")), ["Spanish", "Spanish (2)", "Spanish (2) · Text copy"]);

@@ -272,7 +272,7 @@ async function leave(tvCode: string | null, signedIn: boolean): Promise<boolean>
     failed(offer.notice);
     return false;
   }
-  const proveFor = tvCode !== null && offer.proveFor ? tvCode : null;
+  const proveFor = tvCode;
   const pending = await beginPending(currentRoute(), proveFor);
   if (!pending) {
     failed({ kind: "storage-blocked" });

@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
-import { emptyBrowser, fakeServerAddress } from "./servers.ts";
+import { answerIn, answerShapes, emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 
 // A release build signed in to the local fake of jellyscale, which keeps each profile's languages and takes them on Play
@@ -80,24 +80,27 @@ async function checkedRows(list: ReturnType<typeof subtitleGroup>) {
   return list.getByRole("menuitemradio", { checked: true }).allInnerTexts();
 }
 
-test("Play carries the saved subtitle language as a hint and the saved audio language as the exact sound, and what the server names is what plays", async ({ page }) => {
-  const bodies = playBodies(page);
-  await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "fra", subtitleMode: "always", preferredSubtitleLanguage: "eng" });
-  await page.goto(watchRooms);
-  await startPlaying(page);
+for (const shape of answerShapes) {
+  test(`Play carries the saved subtitle language as a hint and the saved audio language as the exact sound, and what the server names is what plays (${shape} answers)`, async ({ page }) => {
+    await answerIn(page, shape);
+    const bodies = playBodies(page);
+    await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "fra", subtitleMode: "always", preferredSubtitleLanguage: "eng" });
+    await page.goto(watchRooms);
+    await startPlaying(page);
 
-  expect(bodies).toHaveLength(1);
-  expect(bodies[0]?.audioTrackId).toBe("rooms-fr");
-  expect(bodies[0]?.preferredAudioLanguage).toBeUndefined();
-  expect(bodies[0]?.preferredSubtitleLanguage).toBe("eng");
-  expect(bodies[0]?.subtitleTrackId).toBeUndefined();
-  await openTracks(page);
-  expect(await checkedRows(subtitleGroup(page))).toEqual(["English"]);
-  await expect(audioGroup(page).getByRole("menuitemradio", { name: "French 5.1, Opus", exact: true })).toHaveAttribute("aria-checked", "true");
-  await expect(audioGroup(page).getByRole("menuitemradio", { name: "English 5.1, AAC", exact: true })).toHaveAttribute("aria-checked", "false");
-  // A viewer whose languages were met sees no line.
-  await expect(subtitleGroup(page).getByText(/subtitles (here|this)/)).toHaveCount(0);
-});
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]?.audioTrackId).toBe("rooms-fr");
+    expect(bodies[0]?.preferredAudioLanguage).toBeUndefined();
+    expect(bodies[0]?.preferredSubtitleLanguage).toBe("eng");
+    expect(bodies[0]?.subtitleTrackId).toBeUndefined();
+    await openTracks(page);
+    expect(await checkedRows(subtitleGroup(page))).toEqual(["English"]);
+    await expect(audioGroup(page).getByRole("menuitemradio", { name: "French 5.1, Opus", exact: true })).toHaveAttribute("aria-checked", "true");
+    await expect(audioGroup(page).getByRole("menuitemradio", { name: "English 5.1, AAC", exact: true })).toHaveAttribute("aria-checked", "false");
+    // A viewer whose languages were met sees no line.
+    await expect(subtitleGroup(page).getByText(/subtitles (here|this)/)).toHaveCount(0);
+  });
+}
 
 test("a film the profile's audio already speaks gets no subtitle hint for when-needed, and the default film gets no audio hint", async ({ page }) => {
   const bodies = playBodies(page);
@@ -180,18 +183,6 @@ test("a saved audio language the server can't send now leaves the film playing i
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("a server that lists no language hints is sent none", async ({ page }) => {
-  const bodies = playBodies(page);
-  await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "fra", subtitleMode: "always", preferredSubtitleLanguage: "eng" }, { "fake-identity": "no-language-hints" });
-  await page.goto(watchRooms);
-  await startPlaying(page);
-
-  // The second Play asks the French signs by name, once the first says which version plays.
-  expect(bodies).toHaveLength(2);
-  expect(bodies[1]).toMatchObject({ subtitleTrackId: "rooms-forced" });
-  expect(bodies.flatMap((body) => Object.keys(body)).filter((field) => field.startsWith("preferred"))).toEqual([]);
-});
-
 test("a pick of the viewer's own wins over the hint, and the Play it starts sends the pick alone", async ({ page }) => {
   const bodies = playBodies(page);
   await signedInWith(page, { ...original, subtitleMode: "always", preferredSubtitleLanguage: "eng" });
@@ -208,28 +199,31 @@ test("a pick of the viewer's own wins over the hint, and the Play it starts send
   await expect(subtitleGroup(page).getByRole("menuitemradio", { checked: true })).toHaveText(/Deaf & hard of hearing/);
 });
 
-test("a hint never lands on a picture or a text copy of one: no row is checked, and the menu says what is missing", async ({ page }) => {
-  const bodies = playBodies(page);
-  await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "fra", subtitleMode: "always", preferredSubtitleLanguage: "fra" });
-  await page.goto(watchLines);
-  await startPlaying(page);
+for (const shape of answerShapes) {
+  test(`a hint never lands on a picture or a text copy of one: no row is checked, and the menu says what is missing (${shape} answers)`, async ({ page }) => {
+    await answerIn(page, shape);
+    const bodies = playBodies(page);
+    await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "fra", subtitleMode: "always", preferredSubtitleLanguage: "fra" });
+    await page.goto(watchLines);
+    await startPlaying(page);
 
-  expect(bodies[0]?.preferredSubtitleLanguage).toBe("fra");
-  // The button is offered though the film has one sound, because the menu has a line to say.
-  await openTracks(page);
-  await expect(subtitleGroup(page).getByText(/subtitles (here|this)/)).toHaveText(frenchTextCopy);
-  await expect(audioGroup(page).getByText(/^No French /)).toHaveText(noFrenchAudio);
-  // The group describes itself by the line, and the menu's one live note says both once, as the menu comes.
-  await expect(subtitleGroup(page)).toHaveAccessibleDescription(frenchTextCopy);
-  await expect(page.locator("[aria-live=polite]").filter({ hasText: /text copy/ })).toHaveText(`${frenchTextCopy} ${noFrenchAudio}`);
-  await expect(page.getByRole("status").filter({ hasText: /text copy/ })).toHaveCount(0);
-  expect(await checkedRows(subtitleGroup(page))).toEqual([words["tracks.off"]()]);
-  expect(await audioGroup(page).getByRole("menuitemradio").count()).toBe(1);
-  expect(await checkedRows(audioGroup(page))).toHaveLength(1);
+    expect(bodies[0]?.preferredSubtitleLanguage).toBe("fra");
+    // The button is offered though the film has one sound, because the menu has a line to say.
+    await openTracks(page);
+    await expect(subtitleGroup(page).getByText(/subtitles (here|this)/)).toHaveText(frenchTextCopy);
+    await expect(audioGroup(page).getByText(/^No French /)).toHaveText(noFrenchAudio);
+    // The group describes itself by the line, and the menu's one live note says both once, as the menu comes.
+    await expect(subtitleGroup(page)).toHaveAccessibleDescription(frenchTextCopy);
+    await expect(page.locator("[aria-live=polite]").filter({ hasText: /text copy/ })).toHaveText(`${frenchTextCopy} ${noFrenchAudio}`);
+    await expect(page.getByRole("status").filter({ hasText: /text copy/ })).toHaveCount(0);
+    expect(await checkedRows(subtitleGroup(page))).toEqual([words["tracks.off"]()]);
+    expect(await audioGroup(page).getByRole("menuitemradio").count()).toBe(1);
+    expect(await checkedRows(audioGroup(page))).toHaveLength(1);
 
-  const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
-  expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
-});
+    const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+    expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+  });
+}
 
 test("with no text copy at all, the line says no subtitle can be shown, and nothing is checked but Off", async ({ page }) => {
   await signedInWith(page, { ...original, subtitleMode: "always", preferredSubtitleLanguage: "deu" });

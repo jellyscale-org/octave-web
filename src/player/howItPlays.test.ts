@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { How, Track } from "../contract/models.ts";
+import type { How } from "../contract/answers.ts";
+import type { Track } from "../contract/models.ts";
 import { howItPlays, versionPlaying, type HowRow } from "./howItPlays.ts";
 
 function track(codec: string, channels: number | null, marks: Partial<Track> = {}): Track {
@@ -12,14 +13,14 @@ function track(codec: string, channels: number | null, marks: Partial<Track> = {
 
 const fourK = { sent: "as-it-is", codec: "hevc", width: 3840, height: 2160, hdr: "hdr10", shown: "hdr10" };
 const kept = { ...fourK, rangePreservation: "full-preservation" };
-const asItIs: How = { as: "as-it-is", picture: kept, sound: { sent: "as-it-is" }, container: { sent: "as-it-is" }, why: [] };
+const asItIs: How = { as: "as-it-is", picture: kept, sound: { sent: "as-it-is" }, why: [] };
 const atmos = track("truehd", 8, { atmos: true });
 
 // Both parts converted, for the reasons that say so.
 const bothConverted: Pick<How, "picture" | "sound"> = { picture: { ...fourK, sent: "re-encoded" }, sound: { sent: "converted" } };
 
 function how(changes: Partial<How>): How {
-  return { ...asItIs, as: "converted", container: { sent: "converted" }, ...changes };
+  return { ...asItIs, as: "converted", ...changes };
 }
 
 function rowOf(rows: readonly HowRow[], part: string): HowRow | undefined {
@@ -57,7 +58,6 @@ test("values the contract may add later count as converted, and nothing raw is s
     as: "made-up",
     picture: { ...fourK, sent: "made-up", hdr: "made-up-range", shown: "sdr", filmWidth: undefined },
     sound: { sent: "made-up" },
-    container: { sent: "made-up" },
     why: ["made-up-reason", "another-made-up-reason"],
   });
   assert.equal(future.summary, "Picture and sound are converted for this device.");

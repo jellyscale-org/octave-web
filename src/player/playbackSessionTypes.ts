@@ -1,10 +1,11 @@
-import type { Action, CannotPlay, DeviceStatement, PlayRequest, Playback, PlaybackReport } from "../contract/models.ts";
+import type { Playback } from "../contract/answers.ts";
+import type { Action, CannotPlay, DeviceStatement, PlayRequest, PlaybackReport } from "../contract/models.ts";
 import type { SessionAudio } from "./audioChoices.ts";
 import type { Track } from "../contract/models.ts";
 import type { KeptPicks } from "../data/keptPicks.ts";
 import type { CatalogResult } from "../data/catalog.ts";
 import type { Languages } from "../data/languagePreferences.ts";
-import type { ReportResult, PlayPicks } from "../data/playbacks.ts";
+import type { ReportResult } from "../data/playbacks.ts";
 import type { PlayerSource, SubtitleName } from "./engine.ts";
 import type { Hints, VersionTracks } from "./languageHints.ts";
 import type { Stop } from "./watchdog.ts";
@@ -22,9 +23,7 @@ export interface PlaybackServer {
   linkAnswers(link: string, kind: PlayerSource["kind"]): Promise<boolean>;
   // Whether the browser's Media Source Extensions take this type, as a stream carries it.
   typePlays(type: string): boolean;
-  // Which exact tracks the server takes on Play.
-  picks(signal: AbortSignal): Promise<PlayPicks>;
-  // The profile's languages, for the hints Play takes; none when they can't be read.
+  // The profile's languages, for the hints on Play; none when they can't be read.
   languages(signal: AbortSignal): Promise<Languages | undefined>;
   // The tracks the profile keeps for a film or a show, which come before its languages; none of a kind where nothing
   // is kept or it can't be read.
@@ -35,10 +34,9 @@ export interface PlaybackServer {
   subtitleText(mediaLink: string, link: string, signal: AbortSignal): Promise<string | undefined>;
 }
 
-// The Subtitles column's own state: whether the server takes a pick, the one the playing Play carries, the one on its
+// The Subtitles column's own state: the pick the playing Play carries, the one on its
 // way in a new Play, and the one last picked, when the server didn't play it.
 export interface SessionSubtitles {
-  readonly picks: boolean;
   readonly pickedId?: string;
   readonly pendingId?: string;
   // The pending subtitle, once it joins a pick of sound on its way in the same Play: its check moves at once.

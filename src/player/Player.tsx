@@ -59,7 +59,7 @@ export interface PlayerProps {
   // Which version plays, when the server chose another, for How it plays.
   version?: string;
   // How it plays says why for each subtitle of pictures this browser can't show.
-  // The title's subtitles, where the server takes a pick of one.
+  // The title's subtitles to choose from.
   subtitles?: SubtitleChoice;
   // What the profile keeps for this film or show: whether the sound playing is it, and the subtitle it keeps.
   kept?: { title: string; sound: boolean; subtitleId?: string };

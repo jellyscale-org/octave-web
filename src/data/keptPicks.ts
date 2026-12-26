@@ -61,7 +61,7 @@ export function keptWith(kept: KeptPicks, kind: TrackKind, track: Track | null):
   const picks: { -readonly [Slot in keyof KeptPicks]: KeptPicks[Slot] } = { ...kept };
   const slot = kind === "audio" ? "audio" : "subtitles";
   delete picks[slot];
-  if (track && track.derived !== true) picks[slot] = { trackId: track.id, like: traitsOf(track) };
+  if (track && track.derivedFrom === undefined) picks[slot] = { trackId: track.id, like: traitsOf(track) };
   return picks;
 }
 
@@ -70,7 +70,7 @@ export function keptWith(kept: KeptPicks, kind: TrackKind, track: Track | null):
 // nothing was kept: what was kept before then stands.
 export function keepPick(titleId: string, kind: TrackKind, track: Track | null): Promise<boolean> {
   const profile = profileId();
-  const chosen = track?.derived === true ? null : track;
+  const chosen = track?.derivedFrom !== undefined ? null : track;
   const cleared = keptTracksSignal();
   const before = writing.get(titleId) ?? Promise.resolve();
   const written = before.then(() => write(profile, cleared, titleId, kind, chosen)).catch(() => false);

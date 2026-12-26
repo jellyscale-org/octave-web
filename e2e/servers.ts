@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 const defaultPortBase = 4173;
 const mostPortBase = 65530;
 
@@ -24,6 +26,11 @@ export const releaseAddress = local(3);
 export const probeAddress = local(2);
 // The release build served by a local fake of jellyscale's web sign-in (e2e/fake/server.ts).
 export const fakeServerAddress = local(4);
+
+// The shapes the fake's answers come in: today's, and the simplified contract's.
+export const answerShapes = ["today", "simplified"] as const;
+export const answerIn = (page: Page, shape: (typeof answerShapes)[number]) =>
+  page.context().addCookies([{ name: "fake-contract", value: shape, url: fakeServerAddress }]);
 
 // Every spec starts from a browser that holds nothing of Octave's.
 export const emptyBrowser = { cookies: [], origins: [] };

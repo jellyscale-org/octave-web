@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
-import { emptyBrowser, fakeServerAddress } from "./servers.ts";
+import { answerIn, answerShapes, emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 
 // A release build signed in to the local fake of jellyscale. 12 Rooms' 4K version has four subtitles: English, English
@@ -102,68 +102,71 @@ async function choose(page: Page, name: string): Promise<PlayBody> {
   return (await asked).postDataJSON() as PlayBody;
 }
 
-test("on a converted stream the viewer turns subtitles on and changes them from where the film is, and turns them off with no Play", async ({ page }) => {
-  await cookie(page, "fake-film", "converted");
-  const ends: Request[] = [];
-  page.on("request", (request) => {
-    if (isEnd(request)) ends.push(request);
+for (const shape of answerShapes) {
+  test(`on a converted stream the viewer turns subtitles on and changes them from where the film is, and turns them off with no Play (${shape} answers)`, async ({ page }) => {
+    await answerIn(page, shape);
+    await cookie(page, "fake-film", "converted");
+    const ends: Request[] = [];
+    page.on("request", (request) => {
+      if (isEnd(request)) ends.push(request);
+    });
+    await seedSignIn(page, page.request);
+    await page.goto(watchRooms);
+    await startPlaying(page);
+    await expect.poll(() => currentTime(page)).toBeGreaterThan(1);
+    await pausePlayer(page);
+    const before = await currentTime(page);
+
+    // Every subtitle the title offers is there, named as the title page names it, with Off marked.
+    await openTracks(page);
+    await expect(row(page, off())).toHaveAttribute("aria-checked", "true");
+    await expect(row(page, english)).toHaveAttribute("aria-checked", "false");
+    await expect(row(page, deaf)).toHaveAttribute("aria-checked", "false");
+    await expect(row(page, forced)).toHaveAttribute("aria-checked", "false");
+    // The subtitle of pictures is a row like the others, described for a screen reader.
+    await expect(row(page, pictures)).not.toHaveAttribute("aria-disabled", "true");
+    await expect(row(page, pictures)).toHaveAccessibleDescription(words["tracks.subtitlesAsPictures"]());
+    let plays = 0;
+    page.on("request", (request) => {
+      if (isPlay(request)) plays += 1;
+    });
+    const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+    expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+
+    // On: a new Play from the place the film is, which replaces the one playing once it plays.
+    const on = await choose(page, deaf);
+    expect(on.subtitleTrackId).toBe("rooms-sdh");
+    // The stream starts 2 s into the film, so the player's place is 2 s short of the film's.
+    expect(Math.abs((on.startMs ?? 0) - (before + 2) * 1000)).toBeLessThan(300);
+    await expect.poll(() => ends.length).toBe(1);
+    await expect(row(page, deaf)).toHaveAttribute("aria-checked", "true");
+    await expect(row(page, off())).toHaveAttribute("aria-checked", "false");
+    // The cues sit at the film's place, not the stream's or the place the new Play started from.
+    await clickTimeline(page, 7);
+    await expect.poll(() => shownCue(page)).toBe("Chosen subtitle two");
+    await clickTimeline(page, 11);
+    await expect.poll(() => shownCue(page)).toBe("Chosen subtitle three");
+
+    // Changed: another new Play, and its row is the one marked.
+    const changed = await choose(page, english);
+    expect(changed.subtitleTrackId).toBe("rooms-en-sub");
+    await expect(row(page, english)).toHaveAttribute("aria-checked", "true");
+    await expect(row(page, deaf)).toHaveAttribute("aria-checked", "false");
+    await clickTimeline(page, 3);
+    await expect.poll(() => shownCue(page)).toBe("Chosen subtitle one");
+
+    // Off keeps the playback: no Play, no end, and no subtitle shows.
+    const playsBeforeOff = plays;
+    await openTracks(page);
+    await row(page, off()).click();
+    await expect(row(page, off())).toHaveAttribute("aria-checked", "true");
+    await expect(row(page, english)).toHaveAttribute("aria-checked", "false");
+    await clickTimeline(page, 7);
+    await expect.poll(() => shownCue(page)).toBe("");
+    expect(plays).toBe(playsBeforeOff);
+    expect(ends).toHaveLength(2);
   });
-  await seedSignIn(page, page.request);
-  await page.goto(watchRooms);
-  await startPlaying(page);
-  await expect.poll(() => currentTime(page)).toBeGreaterThan(1);
-  await pausePlayer(page);
-  const before = await currentTime(page);
-
-  // Every subtitle the title offers is there, named as the title page names it, with Off marked.
-  await openTracks(page);
-  await expect(row(page, off())).toHaveAttribute("aria-checked", "true");
-  await expect(row(page, english)).toHaveAttribute("aria-checked", "false");
-  await expect(row(page, deaf)).toHaveAttribute("aria-checked", "false");
-  await expect(row(page, forced)).toHaveAttribute("aria-checked", "false");
-  // The subtitle of pictures is a row like the others, described for a screen reader.
-  await expect(row(page, pictures)).not.toHaveAttribute("aria-disabled", "true");
-  await expect(row(page, pictures)).toHaveAccessibleDescription(words["tracks.subtitlesAsPictures"]());
-  let plays = 0;
-  page.on("request", (request) => {
-    if (isPlay(request)) plays += 1;
-  });
-  const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
-  expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
-
-  // On: a new Play from the place the film is, which replaces the one playing once it plays.
-  const on = await choose(page, deaf);
-  expect(on.subtitleTrackId).toBe("rooms-sdh");
-  // The stream starts 2 s into the film, so the player's place is 2 s short of the film's.
-  expect(Math.abs((on.startMs ?? 0) - (before + 2) * 1000)).toBeLessThan(300);
-  await expect.poll(() => ends.length).toBe(1);
-  await expect(row(page, deaf)).toHaveAttribute("aria-checked", "true");
-  await expect(row(page, off())).toHaveAttribute("aria-checked", "false");
-  // The cues sit at the film's place, not the stream's or the place the new Play started from.
-  await clickTimeline(page, 7);
-  await expect.poll(() => shownCue(page)).toBe("Chosen subtitle two");
-  await clickTimeline(page, 11);
-  await expect.poll(() => shownCue(page)).toBe("Chosen subtitle three");
-
-  // Changed: another new Play, and its row is the one marked.
-  const changed = await choose(page, english);
-  expect(changed.subtitleTrackId).toBe("rooms-en-sub");
-  await expect(row(page, english)).toHaveAttribute("aria-checked", "true");
-  await expect(row(page, deaf)).toHaveAttribute("aria-checked", "false");
-  await clickTimeline(page, 3);
-  await expect.poll(() => shownCue(page)).toBe("Chosen subtitle one");
-
-  // Off keeps the playback: no Play, no end, and no subtitle shows.
-  const playsBeforeOff = plays;
-  await openTracks(page);
-  await row(page, off()).click();
-  await expect(row(page, off())).toHaveAttribute("aria-checked", "true");
-  await expect(row(page, english)).toHaveAttribute("aria-checked", "false");
-  await clickTimeline(page, 7);
-  await expect.poll(() => shownCue(page)).toBe("");
-  expect(plays).toBe(playsBeforeOff);
-  expect(ends).toHaveLength(2);
-});
+}
 
 test("a reload keeps the subtitle chosen in the player, and Off too; a fresh play of this title starts with the kept one, another title with none", async ({ page }) => {
   await cookie(page, "fake-film", "converted");

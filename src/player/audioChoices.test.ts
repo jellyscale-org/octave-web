@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { How, Track, TrackDelivery } from "../contract/models.ts";
+import type { How } from "../contract/answers.ts";
+import type { Track, TrackDelivery } from "../contract/models.ts";
 import { audioChoice, convertedNote, refusedSoundOf, type SessionAudio } from "./audioChoices.ts";
 
 function track(id: string, codec: string, channels: number, marks: Partial<Track> = {}): Track {
@@ -13,12 +14,12 @@ function track(id: string, codec: string, channels: number, marks: Partial<Track
 const picture = { sent: "as-it-is", codec: "h264", width: 1920, height: 1080, hdr: "sdr", shown: "sdr" };
 
 function converted(sound: How["sound"], why: string[] = ["sound-not-played"]): How {
-  return { as: "converted", picture, sound, container: { sent: "converted" }, why };
+  return { as: "converted", picture, sound, why };
 }
 
 const atmosTrack = track("atmos", "truehd", 8, { atmos: true });
 
-const asItIs: How = { as: "as-it-is", picture, sound: { sent: "as-it-is" }, container: { sent: "as-it-is" }, why: [] };
+const asItIs: How = { as: "as-it-is", picture, sound: { sent: "as-it-is" }, why: [] };
 
 test("a converted sound gets a note only for what the viewer loses: channels, or only Atmos", () => {
   const trueHd = { filmCodec: "truehd", filmChannels: 8 };
@@ -62,7 +63,7 @@ test("before a pick, a note follows what the browser says it plays", () => {
 });
 
 function sessionAudio(tracks: TrackDelivery[], how: How, refusedId?: string): SessionAudio {
-  return { versionId: "version", tracks, how, plays: [{ codec: "aac", maxChannels: 2 }, { codec: "opus", maxChannels: 8 }], picks: true, refusedId };
+  return { versionId: "version", tracks, how, plays: [{ codec: "aac", maxChannels: 2 }, { codec: "opus", maxChannels: 8 }], refusedId };
 }
 
 const english = track("en", "eac3", 6, { default: true, original: true });

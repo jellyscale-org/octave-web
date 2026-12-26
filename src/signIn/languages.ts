@@ -3,8 +3,8 @@ import type { LanguagePreferences } from "../contract/models.ts";
 import { callServer } from "./client.ts";
 import { readKey } from "./pageKey.ts";
 
-// The languages of the profile this browser acts as, which the server keeps. Octave asks only when identity names
-// both operations, and writes the whole set each time.
+// The languages of the profile this browser acts as, which the server keeps. Settings offers them only when identity
+// names both operations, and the whole set is written each time.
 
 export type LanguagesOffer = "offered" | "not-offered" | "failed";
 

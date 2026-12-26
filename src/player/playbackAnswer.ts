@@ -1,4 +1,4 @@
-import type { Playback } from "../contract/models.ts";
+import type { Playback } from "../contract/answers.ts";
 import type { CatalogResult } from "../data/catalog.ts";
 import type { ReportResult } from "../data/playbacks.ts";
 import type { PictureSubtitle, PlayerSource, PlayerStart, SubtitleLink, SubtitleName } from "./engine.ts";

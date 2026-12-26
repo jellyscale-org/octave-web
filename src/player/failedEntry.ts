@@ -1,4 +1,5 @@
-import type { CannotPlay, How, Playback } from "../contract/models.ts";
+import type { How, Playback } from "../contract/answers.ts";
+import type { CannotPlay } from "../contract/models.ts";
 import { playingTrack } from "./audioChoices.ts";
 import { soundStreamType } from "./deviceStatement.ts";
 import { pictureStreamTypes } from "./videoCapabilities.ts";

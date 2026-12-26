@@ -319,9 +319,20 @@ function cookies(request: IncomingMessage): Map<string, string> {
   return new Map(pairs.filter((pair) => pair.length === 2).map(([name = "", value = ""]) => [name, value]));
 }
 
+// `fake-contract=simplified` answers as a server with the simplified contract does: what that contract drops is absent,
+// and a playback names its rendition as text.
+const simplifiedAnswers = new WeakSet<ServerResponse>();
+
+function simplified(this: object, name: string, value: unknown): unknown {
+  if (name === "optionalFields" || name === "derived") return undefined;
+  if (name === "container" && "as" in this) return undefined;
+  if (name === "" && typeof value === "object" && value !== null && "how" in value) return { ...value, renditionId: "rendition-1" };
+  return value;
+}
+
 function json(response: ServerResponse, status: number, body: unknown, headers: Record<string, string | string[]> = {}) {
   response.writeHead(status, { ...noStore, "Content-Type": "application/json", ...headers });
-  response.end(JSON.stringify(body));
+  response.end(JSON.stringify(body, simplifiedAnswers.has(response) ? simplified : undefined));
 }
 
 function refuse(response: ServerResponse, reason: string, headers: Record<string, string | string[]> = {}) {
@@ -414,7 +425,7 @@ function startWebSignIn(request: IncomingMessage, response: ServerResponse, quer
   const id = random();
   const pending: Pending = {
     challenge, state, returnTo, code: null, codeAt: 0, used: false,
-    approve: proofFor, proof: proofFor === null ? null : newProof(request), proveFor: proofFor !== null, proofUsed: false,
+    approve: proofFor, proof: proofFor === null || cookies(request).get("fake-proof") === "none" ? null : newProof(request), proveFor: proofFor !== null, proofUsed: false,
   };
   pendings.set(id, pending);
   const cookie = `${pendingCookie}=${id}; HttpOnly; SameSite=Lax; Path=/; Max-Age=600`;
@@ -463,23 +474,13 @@ function subtitleLanguage(choice: string | undefined): string | undefined {
   return undefined;
 }
 
-// `fake-identity`: "old" offers no web sign-in and takes nothing optional on Play; "no-prove-for" offers it without proving
-// who approves a TV in it; "no-audio-pick" takes no exact track on Play either; "no-stream-lists" takes no stream lists of
-// a device's own on Play; "no-language-hints" takes no language as a hint on Play; "no-languages" keeps no languages for a
-// profile.
+// `fake-identity`: "no-languages" keeps no languages for a profile.
 function identity(request: IncomingMessage, response: ServerResponse) {
-  const offered = cookies(request).get("fake-identity");
-  const old = offered === "old";
-  const withoutSignIn = old ? ["webSignIn", "finishWebSignIn"] : [];
-  const withoutLanguages = offered === "no-languages" ? ["getLanguagePreferences", "setLanguagePreferences"] : [];
-  const operations = operationIds.filter((name) => ![...withoutSignIn, ...withoutLanguages].includes(name));
-  const picks = offered === "no-audio-pick" || old ? [] : ["audioTrackId", "subtitleTrackId"];
-  const streamLists = offered === "no-stream-lists" || old ? [] : ["device.hls"];
-  const shown = old ? [] : ["device.subtitles"];
-  const hints = offered === "no-language-hints" || old ? [] : ["preferredAudioLanguage", "preferredSubtitleLanguage"];
+  const withoutLanguages = cookies(request).get("fake-identity") === "no-languages" ? ["getLanguagePreferences", "setLanguagePreferences"] : [];
+  const operations = operationIds.filter((name) => !withoutLanguages.includes(name));
   const optionalFields = {
-    ...(offered === "no-prove-for" || old ? {} : { webSignIn: ["proveFor"] }),
-    ...(old ? {} : { startPlayback: [...picks, ...streamLists, ...shown, ...hints] }),
+    webSignIn: ["proveFor"],
+    startPlayback: ["audioTrackId", "subtitleTrackId", "device.hls", "device.subtitles", "preferredAudioLanguage", "preferredSubtitleLanguage"],
   };
   json(response, 200, { service: "jellyscale", release: "1.0.0", versions: [{ version: "v1", operations, optionalFields }] });
 }
@@ -1225,7 +1226,7 @@ function hintedSubtitle(version: Shaped, hint: unknown, pictures: boolean): Shap
   if (typeof hint !== "string") return undefined;
   const wanted = language(hint);
   const offered = (list(version.tracks) as Shaped[]).filter((track) =>
-    track.kind === "subtitle" && track.derived !== true && (track.text === true || (pictures && track.image === true && !track.beside)));
+    track.kind === "subtitle" && track.derivedFrom === undefined && (track.text === true || (pictures && track.image === true && !track.beside)));
   const base = (tag: string) => tag.split("-")[0] ?? tag;
   const exact = offered.filter((track) => language(track.language) === wanted);
   const matches = exact.length > 0 ? exact : offered.filter((track) => base(language(track.language)) === base(wanted));
@@ -1421,7 +1422,7 @@ async function reportPlayback(request: IncomingMessage, response: ServerResponse
   if (!signedIn(request)) return refuse(response, "not-signed-in");
   const body = await readBody(request) as { positionMs?: unknown; paused?: unknown } | null;
   if (!body || !Number.isInteger(body.positionMs) || Number(body.positionMs) < 0) return refuse(response, "invalid-request");
-  if (body.paused !== undefined && typeof body.paused !== "boolean") return refuse(response, "invalid-request");
+  if (typeof body.paused !== "boolean") return refuse(response, "invalid-request");
   const playback = ownPlayback(request, id);
   if (!playback || playback.ended) return refuse(response, "playback-ended");
   // The cookie fake-report-wait holds each report that long before it lands, as a slow server's would.
@@ -1792,6 +1793,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   const address = new URL(request.url ?? "/", origin);
   const route = `${request.method} ${address.pathname}`;
   const query = address.searchParams;
+  if (cookies(request).get("fake-contract") === "simplified") simplifiedAnswers.add(response);
   switch (route) {
     case "GET /api":
       return identity(request, response);

@@ -1,4 +1,5 @@
-import type { Chosen, How, Picture, Track } from "../contract/models.ts";
+import type { How } from "../contract/answers.ts";
+import type { Chosen, Picture, Track } from "../contract/models.ts";
 import { channelWords, sizeName } from "../data/titleDetails.ts";
 import { words } from "../words.ts";
 import { formatName, formatOf, hasAtmos } from "./audioChoices.ts";
@@ -178,7 +179,7 @@ function summary(how: How): string {
   if (picture && sound) return words["info.convertsPictureAndSound"]();
   if (picture) return words["info.convertsPicture"]();
   if (sound) return words["info.convertsSound"]();
-  if (!asItIs(how.container.sent)) return words["info.repackages"]();
+  if (how.as === "converted") return words["info.repackages"]();
   if (!asItIs(how.as) || reasonsConvert(how)) return words["info.convertedToPlay"]();
   return sentAsItIs(how);
 }

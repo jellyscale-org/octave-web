@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
-import { emptyBrowser, fakeServerAddress } from "./servers.ts";
+import { answerIn, answerShapes, emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 
 // A release build signed in to the local fake of jellyscale. 12 Rooms' 4K version has three sounds and three
@@ -109,30 +109,36 @@ async function cookies(page: Page, pairs: readonly { name: string; value: string
   await page.context().addCookies(pairs.map((pair) => ({ ...pair, url: fakeServerAddress })));
 }
 
-test("a sound chosen in the title page's Audio pill goes with the Play it starts, and the player marks it", async ({ page }) => {
-  await seedSignIn(page, page.request);
-  await page.goto(titleRooms);
-  await pick(page, "Audio English 5.1", "French 5.1");
-  await expect(page.getByRole("button", { name: "Audio French 5.1", exact: true })).toBeVisible();
+for (const shape of answerShapes) {
+  test(`a sound chosen in the title page's Audio pill goes with the Play it starts, and the player marks it (${shape} answers)`, async ({ page }) => {
+    await answerIn(page, shape);
+    await seedSignIn(page, page.request);
+    await page.goto(titleRooms);
+    await pick(page, "Audio English 5.1", "French 5.1");
+    await expect(page.getByRole("button", { name: "Audio French 5.1", exact: true })).toBeVisible();
 
-  const body = await playFromTitle(page);
-  expect(body.audioTrackId).toBe("rooms-fr");
+    const body = await playFromTitle(page);
+    expect(body.audioTrackId).toBe("rooms-fr");
 
-  await filmOpened(page);
-  await showTheBand(page);
-  await page.getByRole("button", { name: words["action.subtitlesAndAudio"](), exact: true }).click();
-  await expect(audioRow(page, "French 5.1, Opus")).toHaveAttribute("aria-checked", "true");
-  await expect(audioRow(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "false");
-});
+    await filmOpened(page);
+    await showTheBand(page);
+    await page.getByRole("button", { name: words["action.subtitlesAndAudio"](), exact: true }).click();
+    await expect(audioRow(page, "French 5.1, Opus")).toHaveAttribute("aria-checked", "true");
+    await expect(audioRow(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "false");
+  });
+}
 
-test("a subtitle chosen in the title page's Subtitles pill goes with the Play it starts", async ({ page }) => {
-  await seedSignIn(page, page.request);
-  await page.goto(titleRooms);
-  await pick(page, "Subtitles Off", "English · Deaf & hard of hearing");
+for (const shape of answerShapes) {
+  test(`a subtitle chosen in the title page's Subtitles pill goes with the Play it starts (${shape} answers)`, async ({ page }) => {
+    await answerIn(page, shape);
+    await seedSignIn(page, page.request);
+    await page.goto(titleRooms);
+    await pick(page, "Subtitles Off", "English · Deaf & hard of hearing");
 
-  const body = await playFromTitle(page);
-  expect(body.subtitleTrackId).toBe("rooms-sdh");
-});
+    const body = await playFromTitle(page);
+    expect(body.subtitleTrackId).toBe("rooms-sdh");
+  });
+}
 
 test("a title page's pick the server refuses keeps the film playing, its row saying the track isn't available", async ({ page }) => {
   await page.context().addCookies([{ name: "fake-pick", value: "refused", url: fakeServerAddress }]);

@@ -46,7 +46,7 @@ test("a choice carries by language and kind where either file doesn't say which 
 });
 
 test("a kept choice never lands on a text copy or on a subtitle this browser can't show", () => {
-  const copy = track("copy", "subtitle", "eng", { derived: true });
+  const copy = track("copy", "subtitle", "eng", { derivedFrom: "pictures" });
   const beside = track("beside", "subtitle", "eng", { beside: true });
   assert.equal(keptMatch({ trackId: "copy" }, [[copy]]), undefined);
   assert.equal(keptMatch({ trackId: "beside" }, [[beside]]), undefined);

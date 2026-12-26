@@ -1,4 +1,9 @@
-import { actions, service, type Action, type Chapter, type Chosen, type ContinueWatching, type ContinueWatchingEntry, type Device, type DeviceList, type Episode, type EpisodeDetails, type Film, type FilmDetails, type FilmList, type How, type HowPicture, type HowSound, type Identity, type IdentityVersion, type LanguagePreferences, type LetterList, type LetterListLetter, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type Playback, type Profile, type ProfileList, type Refusal, type Rendition, type RenditionPicture, type SearchEntry, type SearchResults, type Season, type SeasonDetails, type Show, type ShowDetails, type ShowList, type SignedInDevice, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WebDevice, type WidePicture } from "./models.ts";
+import { actions, service, type Action, type Chapter, type Chosen, type ContinueWatching, type ContinueWatchingEntry, type Device, type DeviceList, type Episode, type EpisodeDetails, type Film, type FilmDetails, type FilmList, type How as PinnedHow, type HowPicture, type HowSound, type Identity, type IdentityVersion, type LanguagePreferences, type LetterList, type LetterListLetter, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type Playback as PinnedPlayback, type Profile, type ProfileList, type Refusal, type Rendition, type RenditionPicture, type SearchEntry, type SearchResults, type Season, type SeasonDetails, type Show, type ShowDetails, type ShowList, type SignedInDevice, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WebDevice, type WidePicture } from "./models.ts";
+
+// The pinned contract still requires how.container, which the simplified one drops, so it is never read: how.as says
+// the same.
+export type How = Omit<PinnedHow, "container">;
+export type Playback = Omit<PinnedPlayback, "how"> & { how: How };
 
 export function object(value: unknown, name: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -50,21 +55,12 @@ function texts(value: unknown, name: string): string[] {
   return array(value, name).map((item) => text(item, name));
 }
 
-// Operation names are map keys, kept as the server wrote them.
-function optionalFields(value: unknown): Record<string, string[]> {
-  const entries = Object.entries(object(value, "version.optionalFields"));
-  return Object.fromEntries(entries.map(([operation, fields]) => [operation, texts(fields, `optionalFields.${operation}`)]));
-}
-
 function identityVersion(value: unknown): IdentityVersion {
   const entry = object(value, "a version");
-  const optional = field(entry, "optionalFields");
-  const decoded = {
+  return {
     version: text(field(entry, "version"), "version.version"),
     operations: texts(field(entry, "operations"), "version.operations"),
   };
-  if (optional === undefined || optional === null) return decoded;
-  return { ...decoded, optionalFields: optionalFields(optional) };
 }
 
 export function decodeIdentity(body: unknown): Identity {
@@ -329,7 +325,6 @@ function track(value: unknown): Track {
   const atmos = field(entry, "atmos");
   const original = field(entry, "original");
   const originalSource = field(entry, "originalSource");
-  const derived = field(entry, "derived");
   const derivedFrom = field(entry, "derivedFrom");
   return {
     id: text(field(entry, "id"), "track.id"),
@@ -349,10 +344,9 @@ function track(value: unknown): Track {
     // Both are optional: absent means the server made no claim about the track's profile or Atmos.
     ...(profile === undefined ? {} : { profile: text(profile, "track.profile") }),
     ...(atmos === undefined ? {} : { atmos: bool(atmos, "track.atmos") }),
-    // Also optional: absent means the server made no claim that the track is the original sound or a derived one.
+    // Also optional: absent means the server made no claim that the track is the original sound, or a converted copy.
     ...(original === undefined ? {} : { original: bool(original, "track.original") }),
     ...(originalSource === undefined ? {} : { originalSource: text(originalSource, "track.originalSource") }),
-    ...(derived === undefined ? {} : { derived: bool(derived, "track.derived") }),
     ...(derivedFrom === undefined ? {} : { derivedFrom: text(derivedFrom, "track.derivedFrom") }),
   };
 }
@@ -576,11 +570,6 @@ function rendition(value: unknown): Rendition {
   };
 }
 
-// The container says only how it is sent.
-function sentPart(value: unknown, name: string): { sent: string } {
-  return { sent: text(field(object(value, name), "sent"), `${name}.sent`) };
-}
-
 function absent(value: unknown): value is undefined | null {
   return value === undefined || value === null;
 }
@@ -607,7 +596,6 @@ function how(value: unknown): How {
     as: text(field(entry, "as"), "how.as"),
     picture: howPicture(field(entry, "picture")),
     sound: howSound(field(entry, "sound")),
-    container: sentPart(field(entry, "container"), "how.container"),
     why: texts(field(entry, "why"), "how.why"),
   };
 }
@@ -632,7 +620,6 @@ export function decodePlayback(body: unknown): Playback {
   const streamStartMs = field(answer, "streamStartMs");
   const selectedAudioTrackId = field(answer, "selectedAudioTrackId");
   const selectedSubtitleTrackId = field(answer, "selectedSubtitleTrackId");
-  const renditionValue = field(answer, "rendition");
   return {
     id: text(field(answer, "id"), "playback.id"),
     titleId: text(field(answer, "titleId"), "playback.titleId"),
@@ -647,7 +634,6 @@ export function decodePlayback(body: unknown): Playback {
     ...(absent(streamStartMs) ? {} : { streamStartMs: wholeNumber(streamStartMs, "playback.streamStartMs") }),
     ...(absent(selectedAudioTrackId) ? {} : { selectedAudioTrackId: text(selectedAudioTrackId, "playback.selectedAudioTrackId") }),
     ...(absent(selectedSubtitleTrackId) ? {} : { selectedSubtitleTrackId: text(selectedSubtitleTrackId, "playback.selectedSubtitleTrackId") }),
-    ...(renditionValue === undefined ? {} : { rendition: rendition(renditionValue) }),
     how: how(field(answer, "how")),
     audio: array(field(answer, "audio"), "playback.audio").map(trackDelivery),
     subtitles: array(field(answer, "subtitles"), "playback.subtitles").map(trackDelivery),

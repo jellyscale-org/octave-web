@@ -7,7 +7,7 @@ import { interfaceLanguage, interfaceLanguageFirst } from "./labels.ts";
 import type { SessionSubtitles, SubtitleOutcome } from "./playbackSession.ts";
 import { keepSubtitles } from "./picks.ts";
 
-// The Subtitles column of a playback from a server that takes a subtitle pick: every subtitle the title offers, named
+// The Subtitles column of a playback from the server: every subtitle the title offers, named
 // as the title page names them. Turning one on or changing it plays from where the film is in a new Play, as an audio
 // pick does; turning subtitles off keeps the playback and sends no pick.
 export interface SubtitleChoice {
@@ -61,14 +61,13 @@ export function withTitleSubtitles(tracks: Tracks, choice: SubtitleChoice | unde
 
 // A track that can't be chosen is listed with its note.
 function rowOf(track: Track, label: string): PlayerTrack {
-  const row = { id: track.id, label, language: track.language ?? undefined, description: subtitleDescription(track), forced: track.forced, textCopy: track.derived === true };
+  const row = { id: track.id, label, language: track.language ?? undefined, description: subtitleDescription(track), forced: track.forced, textCopy: track.derivedFrom !== undefined };
   const note = subtitleNote(track);
   return note === undefined ? row : { ...row, note, disabled: true };
 }
 
-// Where the server takes a subtitle pick, the version's subtitles. A choice of one goes in a new Play and, once that
-// plays, stays with the player entry. Off, or one the stream carries, switches at once and leaves no pick for a later
-// Play; that stays with the entry too.
+// The version's subtitles. A choice of one goes in a new Play and, once that plays, stays with the player entry. Off, or
+// one the stream carries, switches at once and leaves no pick for a later Play; that stays with the entry too.
 export function subtitleChoice(
   version: Version | undefined,
   // keptId is the subtitle kept for the film or show, which has a row and its note even while another reads the same.
@@ -80,7 +79,7 @@ export function subtitleChoice(
   const { pickedId, pendingId, joinedId, keptId, undeliverable, missed } = subtitles;
   // Of tracks that read alike the first of these has the row, in the order the menu checks them.
   const rows = namedTracks(version, "subtitle", interfaceCode, [joinedId, pickedId, pendingId, keptId, undeliverable?.id, missed?.id]).map((named) => rowOf(named.track, named.name));
-  if (!subtitles.picks || rows.length === 0) return undefined;
+  if (rows.length === 0) return undefined;
   const choose = (id: string | undefined, turnOff: () => void, thisPlayOnly?: boolean) => {
     // Already on its way: no second Play.
     if (id !== undefined && id === pendingId) return true;

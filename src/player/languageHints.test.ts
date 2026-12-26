@@ -17,14 +17,14 @@ test("a hint is unmet only where the film has no sound or no subtitle in that la
     track("sound-en", "audio", "eng"),
     track("sound-commentary", "audio", "fra", { commentary: true }),
     track("subs-picture", "subtitle", "fra", { text: false, image: true }),
-    track("subs-copy", "subtitle", "fra", { derived: true, derivedFrom: "subs-picture" }),
+    track("subs-copy", "subtitle", "fra", { derivedFrom: "subs-picture" }),
     track("subs-en", "subtitle", "eng"),
   ];
   const unmet = unmetNotes({ audio: "fra", subtitles: "fra" }, tracks, "film");
   assert.equal(unmet.audio, "No French audio for this film.");
   assert.equal(unmetNotes({ audio: "fra" }, tracks, "episode").audio, "No French audio for this episode.");
   assert.equal(unmet.subtitles, undefined);
-  assert.equal(unmetNotes({ subtitles: "fra" }, [track("subs-copy", "subtitle", "fra", { derived: true, derivedFrom: "gone" })], "film").subtitles, "French subtitles here are a text copy.");
+  assert.equal(unmetNotes({ subtitles: "fra" }, [track("subs-copy", "subtitle", "fra", { derivedFrom: "gone" })], "film").subtitles, "French subtitles here are a text copy.");
   assert.equal(unmetNotes({ subtitles: "jpn" }, [track("subs-pictures", "subtitle", "jpn", { text: false, image: true })], "film").subtitles, undefined);
   assert.equal(unmetNotes({ subtitles: "jpn" }, [track("subs-beside", "subtitle", "jpn", { text: false, image: true, beside: true })], "film").subtitles, "No Japanese subtitles this device can show.");
 
@@ -39,7 +39,7 @@ const tracksFrenchSecond = [track("sound-en", "audio", "eng", { default: true })
 
 function facts(languages: Languages, marks: Partial<HintFacts> = {}): HintFacts {
   return {
-    languages, fields: { audio: true, subtitles: true }, audioPick: undefined, subtitlePick: undefined,
+    languages, audioPick: undefined, subtitlePick: undefined,
     subtitlesChosen: false, audioTracks: [tracksFrenchSecond], ...marks,
   };
 }
@@ -159,17 +159,16 @@ test("a page ranks a subtitle of pictures inside the file with the text ones, th
 
 test("a page never names a text copy or a file beside the film for the saved language", () => {
   const unnamed = [
-    track("copy", "subtitle", "eng", { derived: true, derivedFrom: "pictures" }),
+    track("copy", "subtitle", "eng", { derivedFrom: "pictures" }),
     track("beside", "subtitle", "eng", { beside: true }),
     track("pictures-beside", "subtitle", "eng", { text: false, image: true, beside: true }),
   ];
   assert.equal(foreseenSubtitle(facts(alwaysEnglish), [english, ...unnamed]), undefined);
 });
 
-test("a page names no subtitle where the profile wants none or Play takes no subtitle hint", () => {
+test("a page names no subtitle where the profile wants none or its languages are not known", () => {
   const tracks = [english, track("full", "subtitle", "eng")];
   assert.equal(foreseenSubtitle(facts({ ...alwaysEnglish, subtitles: "off", subtitleLanguage: null }), tracks), undefined);
-  assert.equal(foreseenSubtitle(facts(alwaysEnglish, { fields: { audio: true, subtitles: false } }), tracks), undefined);
   assert.equal(foreseenSubtitle(facts(alwaysEnglish, { languages: undefined }), tracks), undefined);
 });
 

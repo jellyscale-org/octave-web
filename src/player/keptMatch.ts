@@ -8,7 +8,7 @@ import { primaryLanguage } from "./labels.ts";
 
 // A kept choice never lands on a text copy, nor on a subtitle this browser can't show.
 function mayKeep(track: Track): boolean {
-  return track.kind === "audio" || (track.derived !== true && canChoose(track));
+  return track.kind === "audio" || (track.derivedFrom === undefined && canChoose(track));
 }
 
 function samePurpose(track: Track, like: TrackTraits): boolean {

@@ -1,4 +1,5 @@
-import type { AudioCapability, How, Track, TrackDelivery } from "../contract/models.ts";
+import type { How } from "../contract/answers.ts";
+import type { AudioCapability, Track, TrackDelivery } from "../contract/models.ts";
 import { channelWords, sayingOriginal, trackName, trackNames } from "../data/titleDetails.ts";
 import { words } from "../words.ts";
 import { withPurposes } from "./labels.ts";
@@ -13,8 +14,6 @@ export interface SessionAudio {
   readonly how: How;
   // The sound formats this browser plays from a file, and their most channels, as its statement says.
   readonly plays: readonly AudioCapability[];
-  // Whether the viewer may pick a track: the server takes one.
-  readonly picks: boolean;
   // The track last picked, when the server refused it.
   readonly refusedId?: string;
   // The film is starting again and the new Play has not answered, so which track plays isn't known yet.

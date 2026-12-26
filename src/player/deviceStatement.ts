@@ -92,7 +92,7 @@ type Lists = Awaited<ReturnType<typeof capabilities>>;
 // Vorbis, which it doesn't carry, and MP3, which Chrome's Media Source Extensions don't decode in it, are left out of
 // the question. A stream needs a picture and a sound, so a browser that decodes neither over them takes no stream.
 // shortcut: a browser whose streams decode all its files do sends no lists of their own, so a stream keeping a film's
-// MP3 fails once and names its version; send the stream's lists whenever the server takes them once MP3 is asked about.
+// MP3 fails once and names its version; ask about MP3 as well, and send the stream's lists then.
 async function streamLists(report: BrowserReport): Promise<Lists | undefined> {
   if (!report.mediaSource) return undefined;
   const overMediaSource: Decodes = (configuration) => report.decodes({ ...configuration, type: "media-source" });
@@ -114,33 +114,17 @@ function covers(found: readonly object[], wanted: readonly object[]): boolean {
 }
 
 // The statement without cannotPlay, which changes as files fail. A browser whose Media Source Extensions decode less
-// than its files, as Safari's may, states its stream lists in hls; forServer leaves them out for a server that doesn't
-// take them.
+// than its files, as Safari's may, states its stream lists in hls.
 export async function readStatement(report: BrowserReport): Promise<DeviceStatement> {
   // canPlayType's "" means the browser can't play the type; "maybe" and "probably" both mean it may.
   const containers = containerProbes.filter((probe) => report.canPlayType(probe.type) !== "").map((probe) => probe.container);
   const file = await capabilities(report.decodes, report.displayShowsHdr, audioProbes);
   // <video> plays only a file's default audio and shows no subtitle from inside a file.
-  const whole = { file: { containers, choosesAudio: false, subtitles: [] }, subtitles, ...file };
+  const whole = { file: { containers, choosesAudio: false, subtitlesByContainer: {} }, subtitles, ...file };
   const stream = await streamLists(report);
   if (stream === undefined) return { delivery: ["file"], ...whole };
   if (streamsAll(stream, file)) return { delivery: ["file", "hls"], ...whole };
   return { delivery: ["file", "hls"], ...whole, hls: stream };
-}
-
-// The statement as a server reads it: one that doesn't name device.hls among Play's optional fields reads video and
-// audio for both deliveries, so a browser whose streams play less states whole files alone, as the contract asks. One
-// that doesn't name device.cannotPlay.picture reads no picture on a cannotPlay entry.
-export function forServer(statement: DeviceStatement, takesStreamLists: boolean, takesPicture = false): DeviceStatement {
-  const named = takesPicture ? statement : withoutPictures(statement);
-  if (named.hls === undefined || takesStreamLists) return named;
-  const { audio, video, file, cannotPlay } = named;
-  return { delivery: ["file"], file, subtitles: named.subtitles, audio, video, ...(cannotPlay === undefined ? {} : { cannotPlay }) };
-}
-
-function withoutPictures(statement: DeviceStatement): DeviceStatement {
-  if (statement.cannotPlay === undefined) return statement;
-  return { ...statement, cannotPlay: statement.cannotPlay.map(({ versionId, trackId }) => ({ versionId, trackId })) };
 }
 
 // What the browser decodes doesn't change while the app runs, so each configuration is asked about once.

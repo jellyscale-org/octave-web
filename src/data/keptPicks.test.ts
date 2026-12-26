@@ -114,7 +114,7 @@ test("a write the server doesn't take remembers nothing, and the next one is sti
 
 test("a text copy made of a picture subtitle is never kept: picking one keeps no subtitle", async () => {
   assert.equal(await keepPick("title", "subtitle", track("eng", "subtitle", "en")), true);
-  assert.equal(await keepPick("title", "subtitle", { ...track("eng-text", "subtitle", "en"), derived: true }), true);
+  assert.equal(await keepPick("title", "subtitle", { ...track("eng-text", "subtitle", "en"), derivedFrom: "eng-pictures" }), true);
   assert.deepEqual(await load(), {});
 });
 
