@@ -201,13 +201,14 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
   const [shortcuts, setShortcuts] = useState(false);
   const shortcutOpener = useRef<HTMLElement | null>(null);
   // The pointer and the keyboard each hold the bar on their own. The pointer holds it while it is over the bar, asked
-  // again of whatever comes under it, since a control that goes from under it is never said to be left. The keyboard
-  // holds it on a control it rings, until focus moves or that control goes, which no blur need say.
+  // again of whatever comes under it, since a control that goes from under it is never said to be left. The keyboard's
+  // hold starts when focus arrives on a control with its ring showing, and ends when focus moves or the ring goes.
   const [pointerHeld, setPointerHeld] = useState(false);
   const [keyboardOn, setKeyboardOn] = useState<Element | null>(null);
-  // Asked after each commit, not while rendering: React drops the effects of a render whose state has not changed.
+  // A control can go, its ring with it, with no blur to say so. Only ever ends the hold. Asked after each commit, not
+  // while rendering: React drops the effects of a render whose state has not changed.
   useEffect(() => {
-    if (keyboardOn?.isConnected === false) setKeyboardOn(null);
+    if (keyboardOn?.matches(":focus-visible") === false) setKeyboardOn(null);
   });
   // The viewer said "Watch the credits": this page ends by itself without offering the next one again.
   const [countdownStopped, setCountdownStopped] = useState(false);

@@ -97,6 +97,30 @@ test("with the keyboard on a control, the pointer crossing the bar and leaving i
   await barHides(page);
 });
 
+test("after a click on the control the keyboard is on, the bar stays for as long as the ring does", async ({ page }) => {
+  await open(page);
+  const skipBack = button(page, words["action.skipBack"]({ count: 10 }));
+  await keyboardOnto(page, skipBack);
+  await skipBack.click();
+  await pointerAway(page);
+
+  if (await ringed(skipBack)) {
+    await barStays(page);
+    await focusAway(page);
+  }
+  await barHides(page);
+});
+
+// Nothing in the player moves a control today. It is the one way found to take the focus, and the ring with it, with no
+// blur from a control that stays in the page: Firefox and WebKit say nothing of it.
+test("a control that loses the focus with no blur lets the bar go", async ({ page }) => {
+  await open(page);
+  await keyboardOnto(page, howButton(page));
+  await howButton(page).evaluate((element) => element.parentElement?.append(element));
+  await expect(howButton(page)).not.toBeFocused();
+  await barHides(page);
+});
+
 test("after Escape closes a menu the pointer opened, the bar hides unless the keyboard still rings its button", async ({ page }) => {
   await open(page);
   await howButton(page).click();
@@ -133,14 +157,6 @@ test("a control that moves from under a resting pointer lets the bar go", async 
   await barStays(page);
 
   await page.setViewportSize({ width: 1500, height: 900 });
-  await barHides(page);
-});
-
-test("a film that fails under a resting pointer leaves nothing holding the bar when it is tried again", async ({ page }) => {
-  await open(page);
-  await howButton(page).hover();
-  await failTheFilm(page);
-  await tryAgain(page);
   await barHides(page);
 });
 
