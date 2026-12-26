@@ -66,9 +66,15 @@ export interface ScrollEdges {
   below: boolean;
 }
 
-// Whether a list scrolls, and whether rows are hidden past its top or its foot; a pixel's rounding is no row.
-export function scrollEdges({ scrollTop, scrollHeight, clientHeight }: { scrollTop: number; scrollHeight: number; clientHeight: number }): ScrollEdges {
-  return { scrolls: scrollHeight - clientHeight > 1, above: scrollTop > 1, below: scrollHeight - clientHeight - scrollTop > 1 };
+// Whether a list scrolls, and whether rows are hidden past its top or its foot; neither a pixel's rounding nor the space
+// after the last row is a row.
+export function scrollEdges({ scrollTop, scrollHeight, clientHeight }: { scrollTop: number; scrollHeight: number; clientHeight: number }, footSpace = 0): ScrollEdges {
+  return { scrolls: scrollHeight - clientHeight > 1, above: scrollTop > 1, below: scrollHeight - clientHeight - scrollTop - footSpace > 1 };
+}
+
+// A sheet's rows run to its foot, with the space there after the last of them.
+function spaceAfterRows(list: HTMLElement): number {
+  return list.closest(".menu-sheet") ? parseFloat(getComputedStyle(list).paddingBottom) : 0;
 }
 
 function menuList(menu: HTMLElement): HTMLElement | null {
@@ -77,7 +83,7 @@ function menuList(menu: HTMLElement): HTMLElement | null {
 
 // Marks the menu where its list scrolls and where rows are hidden past an edge, which fades there (menu.css).
 export function markEdges(menu: HTMLElement, list = menuList(menu)): void {
-  const edges = list ? scrollEdges(list) : { scrolls: false, above: false, below: false };
+  const edges = list ? scrollEdges(list, spaceAfterRows(list)) : { scrolls: false, above: false, below: false };
   menu.toggleAttribute("data-scrolls", edges.scrolls);
   menu.toggleAttribute("data-more-above", edges.above);
   menu.toggleAttribute("data-more-below", edges.below);
