@@ -1,9 +1,11 @@
-import { actions, service, type Action, type Chapter, type Chosen, type ContinueWatching, type ContinueWatchingEntry, type Device, type DeviceList, type Episode, type EpisodeDetails, type Film, type FilmDetails, type FilmList, type How as PinnedHow, type HowPicture, type HowSound, type Identity, type IdentityVersion, type LanguagePreferences, type LetterList, type LetterListLetter, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type Playback as PinnedPlayback, type Profile, type ProfileList, type Refusal, type Rendition, type RenditionPicture, type SearchEntry, type SearchResults, type Season, type SeasonDetails, type Show, type ShowDetails, type ShowList, type SignedInDevice, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WebDevice, type WidePicture } from "./models.ts";
+import { actions, service, type Action, type Chapter, type Chosen, type DeliveredPicture, type ContinueWatching, type ContinueWatchingEntry, type Device as PinnedDevice, type DeviceList, type Episode, type EpisodeDetails, type Film, type FilmDetails, type FilmList, type How as PinnedHow, type HowSound, type Identity, type IdentityVersion, type LanguagePreferencesRequest, type LetterList, type LetterListLetter, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type Playback as PinnedPlayback, type Profile, type ProfileList, type Refusal, type Rendition, type SearchEntry, type SearchResults, type Season, type SeasonDetails, type Show, type ShowDetails, type ShowList, type SignedInDevice, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WebDevice, type WidePicture } from "./models.ts";
 
 // The pinned contract still requires how.container, which the simplified one drops, so it is never read: how.as says
-// the same.
-export type How = Omit<PinnedHow, "container">;
-export type Playback = Omit<PinnedPlayback, "how"> & { how: How };
+// the same. What the app can do without is optional here, so an answer that leaves it out still reads.
+export type ShownPicture = Omit<DeliveredPicture, "rangePreservation"> & { rangePreservation?: string };
+export type How = Omit<PinnedHow, "container" | "picture"> & { picture: ShownPicture };
+export type Playback = Omit<PinnedPlayback, "how" | "renditionId"> & { how: How; renditionId?: string };
+export type Device = Omit<PinnedDevice, "device"> & { device?: SignedInDevice };
 
 export function object(value: unknown, name: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -200,7 +202,8 @@ export function decodePlayabilityAnswer(body: unknown): PlayabilityAnswer {
   return { versions: array(field(answer, "versions"), "versions").map(playableVersion) };
 }
 
-export function decodeLanguagePreferences(body: unknown): LanguagePreferences {
+// Read in the request's shape, where either language may be left out.
+export function decodeLanguagePreferences(body: unknown): LanguagePreferencesRequest {
   const answer = object(body, "the language preferences");
   const preferredAudioLanguage = field(answer, "preferredAudioLanguage");
   const preferredSubtitleLanguage = field(answer, "preferredSubtitleLanguage");
@@ -435,7 +438,7 @@ export function decodeContinueWatching(body: unknown): ContinueWatching {
   };
 }
 
-// Enrichment facts are optional and may be null: kept only when the answer carries them, as it sent them.
+// Enrichment facts are optional: kept only when the answer carries one, a null read as none.
 function enrichedFacts(entry: Record<string, unknown>, prefix: string) {
   const description = field(entry, "description");
   const genres = field(entry, "genres");
@@ -444,12 +447,12 @@ function enrichedFacts(entry: Record<string, unknown>, prefix: string) {
   const rating = field(entry, "rating");
   const studio = field(entry, "studio");
   return {
-    ...(description === undefined ? {} : { description: description === null ? null : text(description, `${prefix}.description`) }),
-    ...(genres === undefined ? {} : { genres: genres === null ? null : texts(genres, `${prefix}.genres`) }),
-    ...(director === undefined ? {} : { director: director === null ? null : text(director, `${prefix}.director`) }),
-    ...(cast === undefined ? {} : { cast: cast === null ? null : texts(cast, `${prefix}.cast`) }),
-    ...(rating === undefined ? {} : { rating: rating === null ? null : numberValue(rating, `${prefix}.rating`) }),
-    ...(studio === undefined ? {} : { studio: studio === null ? null : text(studio, `${prefix}.studio`) }),
+    ...(absent(description) ? {} : { description: text(description, `${prefix}.description`) }),
+    ...(absent(genres) ? {} : { genres: texts(genres, `${prefix}.genres`) }),
+    ...(absent(director) ? {} : { director: text(director, `${prefix}.director`) }),
+    ...(absent(cast) ? {} : { cast: texts(cast, `${prefix}.cast`) }),
+    ...(absent(rating) ? {} : { rating: numberValue(rating, `${prefix}.rating`) }),
+    ...(absent(studio) ? {} : { studio: text(studio, `${prefix}.studio`) }),
   };
 }
 
@@ -476,6 +479,7 @@ export function decodeShowDetails(body: unknown): ShowDetails {
   const answer = object(body, "the show details");
   const year = field(answer, "year");
   const poster = field(answer, "poster");
+  const creator = field(answer, "creator");
   return {
     id: text(field(answer, "id"), "show.id"),
     kind: text(field(answer, "kind"), "show.kind"),
@@ -484,6 +488,8 @@ export function decodeShowDetails(body: unknown): ShowDetails {
     poster: poster === null ? null : text(poster, "show.poster"),
     widePicture: widePicture(field(answer, "widePicture")),
     seasons: array(field(answer, "seasons"), "show.seasons").map(season),
+    ...(absent(creator) ? {} : { creator: text(creator, "show.creator") }),
+    ...enrichedFacts(answer, "show"),
   };
 }
 
@@ -523,7 +529,7 @@ export function decodeEpisodeDetails(body: unknown): EpisodeDetails {
     showId: text(field(answer, "showId"), "episode.showId"),
     seasonId: text(field(answer, "seasonId"), "episode.seasonId"),
     versions: array(field(answer, "versions"), "episode.versions").map(version),
-    ...(still === undefined ? {} : { still: still === null ? null : text(still, "episode.still") }),
+    ...(absent(still) ? {} : { still: text(still, "episode.still") }),
     ...enrichedFacts(answer, "episode"),
   };
 }
@@ -537,7 +543,7 @@ function chosen(value: unknown): Chosen {
 }
 
 // With a re-encoded picture, the film's own picture is said too.
-function howPicture(value: unknown): HowPicture {
+function howPicture(value: unknown): ShownPicture {
   const entry = object(value, "how.picture");
   const filmCodec = field(entry, "filmCodec");
   const filmHeight = field(entry, "filmHeight");
@@ -557,16 +563,13 @@ function howPicture(value: unknown): HowPicture {
   };
 }
 
-function renditionPicture(value: unknown): RenditionPicture {
-  return howPicture(value);
-}
-
 function rendition(value: unknown): Rendition {
   const entry = object(value, "a rendition");
   return {
     id: text(field(entry, "id"), "rendition.id"),
     delivery: text(field(entry, "delivery"), "rendition.delivery"),
-    picture: renditionPicture(field(entry, "picture")),
+    // A rendition's picture is never compared by what it keeps of the range.
+    picture: howPicture(field(entry, "picture")) as DeliveredPicture,
   };
 }
 
@@ -620,11 +623,13 @@ export function decodePlayback(body: unknown): Playback {
   const streamStartMs = field(answer, "streamStartMs");
   const selectedAudioTrackId = field(answer, "selectedAudioTrackId");
   const selectedSubtitleTrackId = field(answer, "selectedSubtitleTrackId");
+  const renditionId = field(answer, "renditionId");
   return {
     id: text(field(answer, "id"), "playback.id"),
     titleId: text(field(answer, "titleId"), "playback.titleId"),
     versionId: text(field(answer, "versionId"), "playback.versionId"),
     chosen: instead === null ? null : chosen(instead),
+    ...(absent(renditionId) ? {} : { renditionId: text(renditionId, "playback.renditionId") }),
     delivery: text(field(answer, "delivery"), "playback.delivery"),
     link: text(field(answer, "link"), "playback.link"),
     mimeType: text(field(answer, "mimeType"), "playback.mimeType"),

@@ -5,6 +5,14 @@ export interface AudioCapability {
   maxChannels: number;
 }
 
+export interface AudioHLSRendition {
+  channels: number;
+  codec: string;
+  groupId: string;
+  hlsRenditionId: string;
+  name: string;
+}
+
 export interface BitmapCanvas {
   height: number;
   width: number;
@@ -54,6 +62,14 @@ export interface Chosen {
   because: string;
 }
 
+export interface CollectionItemRequest {
+  titleId: string;
+}
+
+export interface CollectionNameRequest {
+  name: string;
+}
+
 export interface ContinueWatching {
   entries: readonly ContinueWatchingEntry[];
   next: string | null;
@@ -67,9 +83,22 @@ export interface ContinueWatchingEntry {
   show?: Show;
 }
 
+export interface DeliveredPicture {
+  codec: string;
+  filmCodec?: string;
+  filmHeight?: number;
+  filmWidth?: number;
+  hdr: string;
+  height: number;
+  rangePreservation: string;
+  sent: string;
+  shown: string;
+  width: number;
+}
+
 export interface Device {
   credential: string;
-  device?: SignedInDevice;
+  device: SignedInDevice;
 }
 
 export interface DeviceList {
@@ -83,13 +112,16 @@ export interface DeviceRequest {
 }
 
 export interface DeviceStatementFile {
-  choosesAudio?: boolean;
-  containers?: readonly string[];
+  choosesAudio: boolean;
+  containers: readonly string[];
   subtitles?: readonly string[];
+  subtitlesByContainer?: Readonly<Record<string, readonly string[]>>;
 }
 
 export interface DeviceStatementHl {
   audio?: readonly AudioCapability[];
+  separateAudio?: boolean;
+  streamMove?: boolean;
   video?: readonly VideoCapability[];
 }
 
@@ -99,13 +131,13 @@ export interface DeviceStatementSubtitle {
 }
 
 export interface DeviceStatement {
-  audio?: readonly AudioCapability[];
+  audio: readonly AudioCapability[];
   cannotPlay?: readonly CannotPlay[];
-  delivery?: readonly string[];
+  delivery: readonly string[];
   file?: DeviceStatementFile;
   hls?: DeviceStatementHl;
   subtitles?: DeviceStatementSubtitle;
-  video?: readonly VideoCapability[];
+  video: readonly VideoCapability[];
 }
 
 export interface Episode {
@@ -121,16 +153,16 @@ export interface Episode {
 }
 
 export interface EpisodeDetails {
-  cast?: readonly string[] | null;
-  description?: string | null;
-  director?: string | null;
-  genres?: readonly string[] | null;
+  cast?: readonly string[];
+  description?: string;
+  director?: string;
+  genres?: readonly string[];
   id: string;
   kind: string;
   lastNumber: number | null;
   name: string | null;
   number: number | null;
-  rating?: number | null;
+  rating?: number;
   ready: boolean;
   seasonId: string;
   seasonName: string | null;
@@ -138,8 +170,8 @@ export interface EpisodeDetails {
   seasonSpecials: boolean;
   showId: string;
   showName: string;
-  still?: string | null;
-  studio?: string | null;
+  still?: string;
+  studio?: string;
   versions: readonly Version[];
 }
 
@@ -153,18 +185,18 @@ export interface Film {
 }
 
 export interface FilmDetails {
-  cast?: readonly string[] | null;
-  description?: string | null;
-  director?: string | null;
-  genres?: readonly string[] | null;
+  cast?: readonly string[];
+  description?: string;
+  director?: string;
+  genres?: readonly string[];
   id: string;
   kind: string;
   label: string | null;
   name: string;
   poster: string | null;
-  rating?: number | null;
+  rating?: number;
   ready: boolean;
-  studio?: string | null;
+  studio?: string;
   versions: readonly Version[];
   widePicture: WidePicture | null;
   year: number | null;
@@ -179,19 +211,6 @@ export interface HowContainer {
   sent: string;
 }
 
-export interface HowPicture {
-  codec: string;
-  filmCodec?: string;
-  filmHeight?: number;
-  filmWidth?: number;
-  hdr: string;
-  height: number;
-  rangePreservation?: string;
-  sent: string;
-  shown: string;
-  width: number;
-}
-
 export interface HowSound {
   channels?: number;
   codec?: string;
@@ -203,7 +222,7 @@ export interface HowSound {
 export interface How {
   as: string;
   container: HowContainer;
-  picture: HowPicture;
+  picture: DeliveredPicture;
   sound: HowSound;
   why: readonly string[];
 }
@@ -223,6 +242,13 @@ export interface Identity {
 
 export interface LanguagePreferences {
   audioMode: string;
+  preferredAudioLanguage: string | null;
+  preferredSubtitleLanguage: string | null;
+  subtitleMode: string;
+}
+
+export interface LanguagePreferencesRequest {
+  audioMode: string;
   preferredAudioLanguage?: string | null;
   preferredSubtitleLanguage?: string | null;
   subtitleMode: string;
@@ -240,6 +266,26 @@ export interface LetterList {
 export interface Me {
   accountName?: string;
   isOperator: boolean;
+}
+
+export interface PersonalCollection {
+  createdAt: string;
+  id: string;
+  items: readonly SearchEntry[];
+  name: string;
+  updatedAt: string;
+}
+
+export interface PersonalCollectionList {
+  collections: readonly PersonalCollectionSummary[];
+}
+
+export interface PersonalCollectionSummary {
+  createdAt: string;
+  id: string;
+  itemCount: number;
+  name: string;
+  updatedAt: string;
 }
 
 export interface Picture {
@@ -293,7 +339,7 @@ export interface Playback {
   lengthMs: number;
   link: string;
   mimeType: string;
-  rendition?: Rendition;
+  renditionId: string;
   reportEveryMs: number;
   selectedAudioTrackId?: string;
   selectedSubtitleTrackId?: string;
@@ -304,8 +350,16 @@ export interface Playback {
   versionId: string;
 }
 
+export interface PlaybackDelivery {
+  how: How;
+  revision: number;
+  selectedAudioTrackId: string | null;
+  versionId: string;
+}
+
 export interface PlaybackReport {
-  paused?: boolean;
+  hlsRenditionId?: string;
+  paused: boolean;
   positionMs: number;
 }
 
@@ -336,20 +390,11 @@ export interface Refusal {
 export interface Rendition {
   delivery: string;
   id: string;
-  picture: RenditionPicture;
+  picture: DeliveredPicture;
 }
 
-export interface RenditionPicture {
-  codec: string;
-  filmCodec?: string;
-  filmHeight?: number;
-  filmWidth?: number;
-  hdr: string;
-  height: number;
-  rangePreservation?: string;
-  sent: string;
-  shown: string;
-  width: number;
+export interface ReorderCollectionRequest {
+  titleIds: readonly string[];
 }
 
 export interface SearchEntry {
@@ -390,11 +435,17 @@ export interface Show {
 }
 
 export interface ShowDetails {
+  cast?: readonly string[];
+  creator?: string;
+  description?: string;
+  genres?: readonly string[];
   id: string;
   kind: string;
   name: string;
   poster: string | null;
+  rating?: number;
   seasons: readonly Season[];
+  studio?: string;
   widePicture: WidePicture | null;
   year: number | null;
 }
@@ -432,6 +483,7 @@ export interface Track {
   original?: boolean;
   originalSource?: string;
   profile?: string;
+  signsAndSongs?: boolean;
   text: boolean;
   title: string | null;
 }
@@ -439,6 +491,7 @@ export interface Track {
 export interface TrackDelivery {
   delivery: string;
   fileOrder: number | null;
+  hlsRenditions?: readonly AudioHLSRendition[];
   link?: string;
   reason: string | null;
   trackId: string;
@@ -528,6 +581,6 @@ export interface WidePicture {
 }
 
 export const service = "jellyscale";
-export const actions = ["ask-operator", "check-address", "choose-another", "play-again", "reload", "retry", "sign-in", "update-app"] as const;
+export const actions = ["ask-operator", "check-address", "choose-another", "play-again", "reload", "reload-playlist", "retry", "sign-in", "update-app"] as const;
 export type Action = (typeof actions)[number];
-export const reasons = ["account-off", "account-stream-limit", "cannot-approve", "cannot-convert-now", "cannot-play-yet", "code-ended", "conversion-stopped", "data-cap-not-met", "device-cannot-play", "device-not-found", "failed", "film-changed", "film-gone", "film-unreadable", "invalid-range", "invalid-request", "last-person", "list-changed", "machines-busy", "machines-too-slow", "name-not-valid", "name-taken", "no-access", "not-allowed", "not-offered", "not-ready", "not-signed-in", "permission-left-out", "picture-not-found", "playback-ended", "proof-other-person", "provider-cannot-renew", "provider-did-not-ask", "provider-refused", "provider-unavailable", "rendition-unavailable", "request-timed-out", "sign-in-ended", "title-not-found", "too-busy", "too-many-codes", "too-many-people", "track-not-found", "track-unavailable", "unavailable", "unknown-address", "version-not-found", "version-not-served", "wrong-origin"] as const;
+export const reasons = ["account-off", "account-stream-limit", "cannot-approve", "cannot-convert-now", "cannot-play-yet", "code-ended", "collection-changed", "collection-full", "collection-not-found", "conversion-stopped", "data-cap-not-met", "device-cannot-play", "device-not-found", "failed", "film-changed", "film-gone", "film-unreadable", "invalid-range", "invalid-request", "last-person", "list-changed", "machines-busy", "machines-too-slow", "name-not-valid", "name-taken", "no-access", "not-allowed", "not-offered", "not-ready", "not-signed-in", "permission-left-out", "picture-not-found", "playback-ended", "proof-other-person", "provider-cannot-renew", "provider-did-not-ask", "provider-refused", "provider-unavailable", "rendition-unavailable", "request-timed-out", "sign-in-ended", "stream-moved", "title-not-found", "too-busy", "too-many-codes", "too-many-collections", "too-many-people", "track-not-found", "track-unavailable", "unavailable", "unknown-address", "version-not-found", "version-not-served", "wrong-origin"] as const;

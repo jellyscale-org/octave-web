@@ -25,6 +25,7 @@
   "actions": {
     "retry": {"label": "action.tryAgain", "withCountdown": "action.tryNow", "meaning": "The same request may work later; with a retry time, Octave counts down and tries again by itself."},
     "reload": {"label": "action.ok", "meaning": "What Octave holds is out of date; it reads it again before going on.", "designReview": true},
+    "reload-playlist": {"label": "action.tryAgain", "meaning": "The stream moved; Octave reads the playlist again and carries on, with nothing to press.", "designReview": true},
     "sign-in": {"label": "action.signIn", "meaning": "The device must sign in again."},
     "choose-another": {"label": "action.back", "meaning": "Pick something else; each reason names a better label where it can."},
     "play-again": {"label": "action.tryAgain", "meaning": "The playback ended; Play again starts it where Octave asks.", "designReview": true},
@@ -318,6 +319,31 @@
     },
     "not-allowed": {
       "when": "This account has no profile with that id to rename or remove.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "collection-changed": {
+      "when": "The collection changed after it was read.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "collection-full": {
+      "when": "The collection holds as many titles as the server allows.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "collection-not-found": {
+      "when": "The collection is no longer there.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "too-many-collections": {
+      "when": "This person already has as many collections as the server allows.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "stream-moved": {
+      "when": "The server carried on with the film in another stream; Octave follows it.",
       "use": "octave.unknown-reason",
       "designReview": true
     },
