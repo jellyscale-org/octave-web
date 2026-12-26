@@ -52,6 +52,14 @@ async function pointAt(page: Page, control: Locator) {
   await fadesEnded(page);
 }
 
+// Presses that are let go of on the control open nothing, so it can still be looked at.
+async function openNothing(page: Page) {
+  await page.evaluate(() => window.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, { capture: true }));
+}
+
 // Lets go away from the control, so nothing opens and the control can still be looked at.
 async function letGoOutside(page: Page) {
   await page.mouse.move(1, 1);
@@ -101,7 +109,8 @@ const pressed: Control[] = [
     size: phone,
     open: async (page) => {
       await page.goto(`${appAddress}#/films`);
-      return page.getByRole("navigation", { name: words["nav.letters"]() }).getByRole("button", { name: words["a11y.jumpToLetter"]({ letter: "C" }) });
+      // The current one, which stays so when it is chosen again.
+      return page.getByRole("navigation", { name: words["nav.letters"]() }).locator("button[aria-current=true]");
     },
   },
   {
@@ -162,6 +171,7 @@ for (const { name, size, open } of pressed) {
     const hovered = await look(control);
     const box = await control.boundingBox();
     const fades = await watchFades(control);
+    await openNothing(page);
 
     await page.mouse.down();
     const held = await look(control);
@@ -170,8 +180,11 @@ for (const { name, size, open } of pressed) {
     expect(await fades()).toEqual([]);
     expect(await control.boundingBox()).toEqual(box);
 
-    await letGoOutside(page);
+    // Let go of on the control, so the fade is the pressed look's own and not its hover look's.
+    await page.mouse.up();
     await expect.poll(fades).not.toEqual([]);
+    await expect.poll(() => look(control)).toBe(hovered);
+    await page.mouse.move(1, 1);
     await expect.poll(() => look(control)).toBe(atRest);
   });
 }
@@ -206,6 +219,22 @@ const unpressed: Control[] = [
     },
   },
   {
+    name: "a row of the player's menu that can't be chosen",
+    size: desktop,
+    open: async (page) => {
+      await page.context().addCookies([{ name: "fake-pick", value: "refused", url: fakeServerAddress }]);
+      await seedSignIn(page, page.request);
+      await page.goto(`${fakeServerAddress}#/watch/film-rooms`);
+      await filmOpened(page);
+      await showTheBand(page);
+      await page.getByRole("button", { name: words["action.subtitlesAndAudio"](), exact: true }).click();
+      const row = page.getByRole("group", { name: words["heading.subtitles"]() }).getByRole("menuitemradio", { name: "English", exact: true });
+      await row.click();
+      await expect(row).toHaveAttribute("aria-disabled", "true");
+      return row;
+    },
+  },
+  {
     name: "a text field",
     size: desktop,
     open: async (page) => {
@@ -231,9 +260,9 @@ for (const { name, size, open } of unpressed) {
     const control = await open(page);
     await expect(control).toBeVisible();
     await pointAt(page, control);
-    const hovered = await control.evaluate((element) => getComputedStyle(element).backgroundImage + getComputedStyle(element).opacity);
+    const hovered = await look(control);
     await page.mouse.down();
-    expect(await control.evaluate((element) => getComputedStyle(element).backgroundImage + getComputedStyle(element).opacity)).toBe(hovered);
+    expect(await look(control)).toBe(hovered);
     await page.mouse.up();
   });
 }
@@ -295,6 +324,31 @@ test("under forced colors, which take fills away, a held control still looks hel
   expect(await opacity()).not.toBe(atRest);
   await letGoOutside(page);
   await expect.poll(opacity).toBe(atRest);
+});
+
+test("a letter whose pointer is taken from the strip is let go of, and the grid goes back", async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto(`${appAddress}#/films`);
+  const strip = page.getByRole("navigation", { name: words["nav.letters"]() });
+  const letter = strip.getByRole("button", { name: words["a11y.jumpToLetter"]({ letter: "M" }) });
+  await expect(letter).toBeVisible();
+  const atRest = await look(letter);
+  await strip.evaluate((element: HTMLElement) => element.addEventListener("pointerdown", (event) => {
+    element.dataset["pointer"] = String(event.pointerId);
+  }));
+  await pointAt(page, letter);
+  const { x, y } = await middleOf(letter);
+  await page.mouse.down();
+  // The strip holds the pointer only once it moves.
+  await page.mouse.move(x, y + 1);
+  expect(await look(letter)).not.toBe(atRest);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+  await strip.evaluate((element: HTMLElement) => element.releasePointerCapture(Number(element.dataset["pointer"])));
+  await page.mouse.move(1, 1);
+  await expect.poll(() => look(letter)).toBe(atRest);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.mouse.up();
 });
 
 test.describe("on a touch screen", () => {
