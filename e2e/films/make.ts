@@ -84,11 +84,11 @@ function makeStream() {
 
 // The fake server's converted stream, laid out as jellyscale's: one stream of the picture and its sound in
 // fragmented MP4, numbered segments and an init segment. It starts 2 s into the film, at a key frame.
-function convertedStream(name: string, codec: string[]) {
+function convertedStream(name: string, args: string[]) {
   const folder = join(out, "converted", name);
   mkdirSync(folder, { recursive: true });
   ffmpeg([
-    "-ss", "2", "-i", join(out, "file", "film.webm"), ...codec,
+    ...args,
     "-f", "hls", "-hls_time", "2", "-hls_playlist_type", "vod", "-hls_segment_type", "fmp4",
     "-hls_fmp4_init_filename", "init.mp4", "-hls_segment_filename", "%d.mp4", "index.m3u8",
   ], folder);
@@ -96,8 +96,9 @@ function convertedStream(name: string, codec: string[]) {
 
 // p is what plays at first and p1 what the server moves to: half the size, so a test can tell which one shows.
 function makeConvertedStreams() {
-  convertedStream("p", ["-c", "copy"]);
-  convertedStream("p1", ["-vf", "scale=160:90", ...vp9, "-c:a", "copy"]);
+  convertedStream("p", ["-ss", "2", "-i", join(out, "file", "film.webm"), "-c", "copy"]);
+  // Made from p, so both keep one clock: ffmpeg 6.1 seeks copied sound and re-encoded picture 2 s apart.
+  convertedStream("p1", ["-i", "../p/index.m3u8", "-vf", "scale=160:90", ...vp9, "-c:a", "copy"]);
 }
 
 const outputs = ["hls/master.m3u8", "file/film.mp4", "file/late.webm", "converted/p/index.m3u8", "converted/p1/index.m3u8"];
