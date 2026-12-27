@@ -813,6 +813,19 @@ titleDetails.set("film-rooms", film("film-rooms", "12 Rooms", 2004, [
   notReady("rooms-waiting", "waiting"),
   notReady("rooms-folder", "unsupported"),
 ], "Director’s cut"));
+// Two versions of one film, each listing its own tracks, for a move from one to the other.
+titleDetails.set("film-two-cuts", film("film-two-cuts", "Two Cuts", 1999, [
+  ready("cuts-wide", 90, 3840, "hdr10", [
+    track("cuts-wide-en", "audio", "eng", { default: true, codec: "aac" }),
+    track("cuts-wide-fr", "audio", "fre", { codec: "aac" }),
+    track("cuts-wide-sub", "subtitle", "eng"),
+  ]),
+  ready("cuts-small", 90, 1920, "sdr", [
+    track("cuts-small-en", "audio", "eng", { default: true, codec: "aac" }),
+    track("cuts-small-de", "audio", "deu", { codec: "aac" }),
+    track("cuts-small-sub", "subtitle", "eng"),
+  ]),
+]));
 // A dub the file plays by default, ahead of the track marked original.
 titleDetails.set("film-dubbed", film("film-dubbed", "Paper Lanterns", 2012, [
   ready("dubbed-version", 90, 1920, "sdr", [
@@ -1107,6 +1120,11 @@ interface FakePlayback {
   segmentsBeforeMove: number;
   moveWaitMs: number;
   movesForever: boolean;
+  // What getPlaybackDelivery answers, as Play said until a move; a move leaves it as `afterMove` says, re-encoded and,
+  // with `fake-move-version=ID`, in that version. `revision` counts the changes, for each report's answer.
+  revision: number;
+  delivery: Shaped;
+  afterMove: Shaped;
   // A converted stream with a subtitle rendition the manifest marks as its default, in this language, so a test can
   // prove one is honored and can tell one stream's rendition from the next one's.
   subtitleLanguage: string | undefined;
@@ -1341,6 +1359,9 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     segmentsBeforeMove: Number(cookies(request).get("fake-move-after") ?? Infinity),
     moveWaitMs: cookieNumber(request, "fake-move-wait", 0),
     movesForever: cookies(request).has("fake-move-forever"),
+    revision: 0,
+    delivery: {},
+    afterMove: {},
     subtitleLanguage: subtitleLanguage(cookies(request).get("fake-subs")),
     pickedSubtitleId: pickedSubtitle ? String(pickedSubtitle.id) : undefined,
     vttOutcome: cookies(request).get("fake-vtt"),
@@ -1369,12 +1390,18 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     ...(pickedSubtitle ? { selectedSubtitleTrackId: pickedSubtitle.id } : {}),
   };
   if (isConverted(file)) {
+    const how = convertedHow(cookies(request).get("fake-how"), picture, source);
+    const movedTo = ready.find((candidate) => candidate.id === cookies(request).get("fake-move-version")) ?? version;
+    const movedSound = movedTo === version ? heard : originalSound(movedTo, body.preferredAudioLanguage);
+    const sent = (of: Shaped, picked?: Shaped) => streamDeliveries(of, "audio", picked).find((track) => track.delivery === "in-stream")?.trackId ?? null;
+    playback.delivery = { versionId: version.id, selectedAudioTrackId: sent(version, heard), how };
+    playback.afterMove = { versionId: movedTo.id, selectedAudioTrackId: sent(movedTo, movedSound), how: convertedHow("picture-and-sound", picture, source) };
     return json(response, 201, {
       ...common,
       delivery: cookies(request).get("fake-delivery") ?? "hls",
       mimeType: "application/vnd.apple.mpegurl",
       streamStartMs,
-      how: convertedHow(request, picture, source),
+      how,
       audio: streamDeliveries(version, "audio", heard),
       subtitles: asPictures(streamDeliveries(version, "subtitle", pickedSubtitle, subtitleLink, playback.linksOnUnselected), pickedSubtitle, pictureLink),
     });
@@ -1394,9 +1421,8 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
 // instead that it converts the film's 4K HDR10 picture to standard range and its sound to 5.1, as the How it plays
 // design draws it; `fake-how=future` answers with values and a reason no release knows yet. Either way the same small
 // stream plays: only the words change.
-function convertedHow(request: IncomingMessage, picture: Shaped, source: Shaped | undefined): Shaped {
+function convertedHow(told: string | undefined, picture: Shaped, source: Shaped | undefined): Shaped {
   const filmSound = { filmCodec: source?.codec ?? "dts", filmChannels: source?.channels ?? 6 };
-  const told = cookies(request).get("fake-how");
   if (told === "picture-and-sound") {
     return {
       as: "converted",
@@ -1450,8 +1476,18 @@ async function reportPlayback(request: IncomingMessage, response: ServerResponse
   else finished.delete(key);
   // The cookie fake-ends-soon (percent-encoded) is the value of the header that forecasts a stop, whatever it says.
   const forecast = cookies(request).get("fake-ends-soon");
-  response.writeHead(204, forecast === undefined ? noStore : { ...noStore, "Jellyscale-Ends-Soon": decodeURIComponent(forecast) });
+  const headers: Record<string, string> = { ...noStore };
+  if (forecast !== undefined) headers["Jellyscale-Ends-Soon"] = decodeURIComponent(forecast);
+  if (playback.revision > 0) headers["Jellyscale-Delivery-Revision"] = String(playback.revision);
+  response.writeHead(204, headers);
   response.end();
+}
+
+function playbackDelivery(request: IncomingMessage, response: ServerResponse, id: string) {
+  if (!signedIn(request)) return refuse(response, "not-signed-in");
+  const playback = ownPlayback(request, id);
+  if (!playback || playback.ended) return refuse(response, "playback-ended");
+  json(response, 200, { revision: playback.revision, ...playback.delivery });
 }
 
 function endPlayback(request: IncomingMessage, response: ServerResponse, id: string) {
@@ -1561,6 +1597,8 @@ function retired(playback: FakePlayback, stream: string, name: string): boolean 
     return false;
   }
   playback.stream = "p1";
+  playback.revision += 1;
+  playback.delivery = playback.afterMove;
   return true;
 }
 
@@ -1609,6 +1647,11 @@ async function playbackRoutes(request: IncomingMessage, response: ServerResponse
   const reports = /^\/api\/v1\/playbacks\/([^/]+)\/reports$/.exec(address.pathname);
   if (request.method === "POST" && reports?.[1]) {
     await reportPlayback(request, response, decodeURIComponent(reports[1]));
+    return true;
+  }
+  const delivery = /^\/api\/v1\/playbacks\/([^/]+)\/delivery$/.exec(address.pathname);
+  if (request.method === "GET" && delivery?.[1]) {
+    playbackDelivery(request, response, decodeURIComponent(delivery[1]));
     return true;
   }
   const one = /^\/api\/v1\/playbacks\/([^/]+)$/.exec(address.pathname);

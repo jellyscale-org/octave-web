@@ -52,6 +52,8 @@ export interface PlayerProps {
   source: PlayerSource;
   // The server's audio tracks, in place of the stream's own.
   audio?: AudioChoice;
+  // What the server says it delivers now, where that changed after the source was made.
+  how?: PlayerSource["how"];
   // The film's track playing, for How it plays's Sound row.
   playingSound?: Track;
   // The tracks of the version playing, as the title lists them, for Technical details.
@@ -193,7 +195,7 @@ function keptLine(kept: PlayerProps["kept"], tracks: Tracks): string | undefined
   return words["tracks.keptFor"]({ title: kept.title });
 }
 
-export function Player({ title, episode, artwork, kind, back, source, audio, playingSound, versionTracks, version, subtitles, kept, subtitlesOff, pickedSubtitle, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, toldLost, next, id, onVideo, onHeld, takeError, onRetry, failureNames }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, how, audio, playingSound, versionTracks, version, subtitles, kept, subtitlesOff, pickedSubtitle, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, toldLost, next, id, onVideo, onHeld, takeError, onRetry, failureNames }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -499,7 +501,7 @@ export function Player({ title, episode, artwork, kind, back, source, audio, pla
             playingSound={playingSound}
             refusedSubtitle={refusedSubtitle}
             unmet={unmet}
-            how={source.how}
+            how={how ?? source.how}
             sourceKind={source.kind}
             versionTracks={versionTracks}
             version={version}

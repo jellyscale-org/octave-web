@@ -1,4 +1,4 @@
-import { decodePlayback, nextAction, type Playback } from "../contract/answers.ts";
+import { decodePlayback, decodePlaybackDelivery, nextAction, type Playback, type PlaybackDelivery } from "../contract/answers.ts";
 import type { Action, PlayRequest, PlaybackReport } from "../contract/models.ts";
 import { callServer } from "../signIn/client.ts";
 import { loadLanguages } from "../signIn/languages.ts";
@@ -12,7 +12,8 @@ import { playbackEnds, playbackStarts } from "./titles.ts";
 
 export type ReportResult =
   // endsSoon: this report's answer forecasts the conversion falling behind the film, so it may stop soon.
-  | { kind: "live"; endsSoon: boolean }
+  // revision: how many times what plays has changed since Play, where the answer says.
+  | { kind: "live"; endsSoon: boolean; revision?: number }
   | { kind: "refused"; reason: string; action: Action }
   // No answer, or one the contract does not describe: the next report tries again.
   | { kind: "failed" };
@@ -30,9 +31,15 @@ export async function startPlayback(request: PlayRequest): Promise<CatalogResult
 
 export async function reportPlayback(playbackId: string, report: PlaybackReport, keepalive = false): Promise<ReportResult> {
   const answer = await callServer("reportPlayback", { playbackId, body: report, keepalive });
-  if (answer.kind === "ok") return { kind: "live", endsSoon: forecastsStop(answer.endsSoon) };
+  if (answer.kind === "ok") return { kind: "live", endsSoon: forecastsStop(answer.endsSoon), revision: Number(answer.revision ?? 0) };
   if (answer.kind === "refused") return { kind: "refused", reason: answer.refusal.reason, action: nextAction(answer.refusal) };
   return { kind: "failed" };
+}
+
+// What the playback delivers now; nothing where it can't be read, which leaves it playing.
+export async function playbackDelivery(playbackId: string): Promise<PlaybackDelivery | undefined> {
+  const answer = decoded(await callServer("getPlaybackDelivery", { playbackId }), decodePlaybackDelivery);
+  return answer.kind === "ok" ? answer.value : undefined;
 }
 
 // The answer changes nothing the app does next, so it is not read.

@@ -162,6 +162,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
         kind={kind}
         back={back}
         source={state.source}
+        how={state.audio.how}
         audio={audio}
         playingSound={playingSound}
         versionTracks={tracks}

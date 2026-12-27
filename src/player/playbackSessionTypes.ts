@@ -1,4 +1,4 @@
-import type { Playback } from "../contract/answers.ts";
+import type { Playback, PlaybackDelivery } from "../contract/answers.ts";
 import type { Action, CannotPlay, DeviceStatement, PlayRequest, PlaybackReport } from "../contract/models.ts";
 import type { SessionAudio } from "./audioChoices.ts";
 import type { Track } from "../contract/models.ts";
@@ -18,6 +18,7 @@ export interface PlaybackServer {
   start(request: PlayRequest): Promise<CatalogResult<Playback>>;
   report(playbackId: string, report: PlaybackReport, keepalive?: boolean): Promise<ReportResult>;
   end(playbackId: string, keepalive?: boolean): Promise<void>;
+  delivery(playbackId: string): Promise<PlaybackDelivery | undefined>;
   statement(cannotPlay: readonly CannotPlay[]): Promise<DeviceStatement>;
   // Whether the link still answers with its file or playlist, asked without any credential.
   linkAnswers(link: string, kind: PlayerSource["kind"]): Promise<boolean>;

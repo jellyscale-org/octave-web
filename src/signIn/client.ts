@@ -6,8 +6,8 @@ import { noteAccepted, readKey } from "./pageKey.ts";
 // redirected, with the browser's own cookie and the page key. Errors carry no address, key or body.
 
 export type Answer =
-  // endsSoon: the value of the Jellyscale-Ends-Soon header, which only a 204 carries.
-  | { kind: "ok"; status: number; body: unknown; endsSoon?: string }
+  // endsSoon and revision: the Jellyscale-Ends-Soon and Jellyscale-Delivery-Revision headers, which only a 204 carries.
+  | { kind: "ok"; status: number; body: unknown; endsSoon?: string; revision?: string }
   | { kind: "refused"; status: number; refusal: Refusal }
   | { kind: "foreign"; status: number }
   | { kind: "no-answer" };
@@ -30,6 +30,7 @@ const operations = {
   startPlayback: { method: "POST", path: "/api/v1/playbacks" },
   reportPlayback: { method: "POST", path: "/api/v1/playbacks/{playbackId}/reports" },
   endPlayback: { method: "DELETE", path: "/api/v1/playbacks/{playbackId}" },
+  getPlaybackDelivery: { method: "GET", path: "/api/v1/playbacks/{playbackId}/delivery" },
   findTvApproval: { method: "GET", path: "/api/v1/tv-approvals/{code}" },
   approveTvSignIn: { method: "POST", path: "/api/v1/tv-approvals/{code}" },
   listProfiles: { method: "GET", path: "/api/v1/profiles" },
@@ -46,6 +47,7 @@ export type Operation = keyof typeof operations;
 
 const pageKeyHeader = "Jellyscale-Page-Key";
 const endsSoonHeader = "Jellyscale-Ends-Soon";
+const revisionHeader = "Jellyscale-Delivery-Revision";
 const noContent = 204;
 // The contract asks apps to wait at least 15 seconds for an answer. A report waits this long too, so the player's
 // cadence keeps its next report inside the 45 s gate only while this stays under it.
@@ -172,7 +174,8 @@ async function answerOf(response: Response): Promise<Answer> {
   const body = await readBody(response);
   if (response.ok) {
     const endsSoon = response.status === noContent ? response.headers.get(endsSoonHeader) : null;
-    return { kind: "ok", status: response.status, body, ...(endsSoon === null ? {} : { endsSoon }) };
+    const revision = response.status === noContent ? response.headers.get(revisionHeader) : null;
+    return { kind: "ok", status: response.status, body, ...(endsSoon === null ? {} : { endsSoon }), ...(revision === null ? {} : { revision }) };
   }
   const refusal = refusalOf(body);
   if (!refusal) return { kind: "foreign", status: response.status };

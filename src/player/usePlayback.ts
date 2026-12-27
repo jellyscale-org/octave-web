@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { keepPick, loadKeptPicks } from "../data/keptPicks.ts";
-import { endPlayback, playLanguages, reportPlayback, startPlayback } from "../data/playbacks.ts";
+import { endPlayback, playbackDelivery, playLanguages, reportPlayback, startPlayback } from "../data/playbacks.ts";
 import { deviceStatement } from "./deviceStatement.ts";
 import { mediaSourcePlays } from "./engine.ts";
 import { failedHere } from "./failedHere.ts";
@@ -16,6 +16,7 @@ const server: PlaybackServer = {
   start: startPlayback,
   report: reportPlayback,
   end: endPlayback,
+  delivery: playbackDelivery,
   statement: deviceStatement,
   typePlays: mediaSourcePlays,
   languages: playLanguages,

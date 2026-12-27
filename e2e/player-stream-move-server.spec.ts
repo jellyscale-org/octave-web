@@ -221,3 +221,52 @@ test("a subtitle beside the film keeps its timing through a move", async ({ page
   await openTracks(page);
   await expect(subtitleRow(page, "English")).toHaveAttribute("aria-checked", "true");
 });
+
+test("after a move How it plays tells what the new stream does, though the first read of it fails", async ({ page }) => {
+  let reads = 0;
+  await page.route("**/delivery", async (route) => {
+    reads += 1;
+    if (reads === 1) return route.fulfill({ status: 500 });
+    await route.continue();
+  });
+  const plays = sent(page, "/api/v1/playbacks");
+  await playConverted(page, { "fake-move-after": "3", "fake-report-every": "1000" });
+  const emptied = await watchEmptied(page);
+  await expectPlayingOnTheNewStream(page);
+
+  await showTheBand(page);
+  await page.getByRole("button", { name: words["action.howItPlays"]() }).click();
+  const panel = page.getByRole("dialog", { name: words["heading.howItPlays"]() });
+  await expect(panel).toContainText(words["info.convertsPictureAndSound"]());
+  expect(await emptied()).toBeNull();
+  expect(plays).toHaveLength(1);
+  expect(reads).toBe(2);
+});
+
+test("a move to another version shows that version's tracks, keeps the subtitle and names it in a later Play", async ({ page }) => {
+  const seed = await seedSignIn(page, page.request);
+  const saved = await page.request.put(`${fakeServerAddress}api/v1/preferences/languages`, {
+    headers: { "jellyscale-page-key": seed.key },
+    data: { audioMode: "original", preferredAudioLanguage: null, subtitleMode: "always", preferredSubtitleLanguage: "eng" },
+  });
+  expect(saved.ok()).toBe(true);
+  const cookies = { "fake-film": "converted", "fake-move-after": "3", "fake-move-version": "cuts-small", "fake-report-every": "1000" };
+  await page.context().addCookies(Object.entries(cookies).map(([name, value]) => ({ name, value, url: fakeServerAddress })));
+  const plays = sent(page, "/api/v1/playbacks");
+  await page.goto(`${fakeServerAddress}#/watch/film-two-cuts`);
+  await filmOpened(page);
+  const play = page.getByRole("button", { name: words["action.play"](), exact: true });
+  if (await video(page).evaluate((element: HTMLVideoElement) => element.paused)) await play.click();
+  await expectPlayingOnTheNewStream(page);
+
+  await openTracks(page);
+  const german = page.getByRole("menuitemradio", { name: /^German/ });
+  await expect(german).toBeVisible();
+  await expect(page.getByRole("menuitemradio", { name: /^French/ })).toHaveCount(0);
+  await expect(page.getByRole("menuitemradio", { name: /^English/, checked: true })).toHaveCount(2);
+  expect(plays).toHaveLength(1);
+
+  await german.click();
+  await expect.poll(() => plays.length).toBe(2);
+  expect(plays[1]?.postDataJSON()).toMatchObject({ versionId: "cuts-small", audioTrackId: "cuts-small-de" });
+});
