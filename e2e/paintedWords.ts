@@ -18,10 +18,13 @@ export async function scrimRests(page: Page) {
   });
 }
 
+// Something that must read over the picture: its color, its least contrast, and where it lies in the window.
+interface Drawn { text: string; color: string; least: number; box: { x: number; y: number; width: number; height: number } }
+
 // Every word in `root` under 4.5:1, and every round button's icon under 3:1, against the brightest pixel painted behind.
 export async function faintWords(page: Page, root: string): Promise<string[]> {
   const words = await page.locator(root).evaluate((stage) => {
-    const found: { text: string; color: string; least: number; box: { x: number; y: number; width: number; height: number } }[] = [];
+    const found: Drawn[] = [];
     const written: HTMLElement[] = [];
     for (const element of stage.querySelectorAll<HTMLElement>("*")) {
       const text = [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent ?? "").join("").trim();
@@ -51,8 +54,44 @@ export async function faintWords(page: Page, root: string): Promise<string[]> {
     }
     return found;
   });
+  const faint = await tooFaint(page, words);
+  // Drawn again: the app may measure them later. No fade back, which would be read as faint.
+  await page.locator(root).evaluate(async (stage) => {
+    const hidden = [...stage.querySelectorAll<HTMLElement>("*")].filter((element) => element.style.transition === "none");
+    for (const property of ["color", "background-color"]) for (const element of hidden) element.style.removeProperty(property);
+    await new Promise(requestAnimationFrame);
+    for (const element of hidden) element.style.removeProperty("transition");
+  });
+  return faint;
+}
+
+// Every focus ring in `root`, wherever focus may go, under 3:1 against the brightest pixel painted where it is drawn.
+export async function faintRings(page: Page, root: string): Promise<string[]> {
+  const rings = await page.locator(root).evaluate((stage) => {
+    const style = getComputedStyle(document.documentElement);
+    const color = style.getPropertyValue("--sys-color-focus-ring");
+    const [gap, wide] = ["--sys-focus-ring-offset", "--sys-focus-ring-width"].map((name) => Number.parseFloat(style.getPropertyValue(name)));
+    if (!color || !gap || !wide) throw new Error("the focus ring has no color, gap or width");
+    const reach = gap + wide;
+    return [...stage.querySelectorAll<HTMLElement>("a[href], button")].flatMap((control): Drawn[] => {
+      const { left, top, right, bottom, width, height } = control.getBoundingClientRect();
+      const sides = [
+        { x: left - reach, y: top - reach, width: width + 2 * reach, height: wide },
+        { x: left - reach, y: bottom + gap, width: width + 2 * reach, height: wide },
+        { x: left - reach, y: top - reach, width: wide, height: height + 2 * reach },
+        { x: right + gap, y: top - reach, width: wide, height: height + 2 * reach },
+      ];
+      return sides.map((box) => ({ text: `the ring of ${control.getAttribute("aria-label") ?? control.textContent}`, color, least: 3, box }));
+    });
+  });
+  if (rings.length === 0) throw new Error("no control to focus");
+  return tooFaint(page, rings);
+}
+
+// Those of `drawn` under their least contrast, against the brightest pixel painted in their box.
+async function tooFaint(page: Page, drawn: Drawn[]): Promise<string[]> {
   const shot = (await page.screenshot({ animations: "disabled" })).toString("base64");
-  return page.evaluate(async ({ shot: encoded, words: measured }) => {
+  return page.evaluate(async ({ shot: encoded, drawn: measured }) => {
     const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
     const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d", { willReadFrequently: true });
@@ -74,5 +113,5 @@ export async function faintWords(page: Page, root: string): Promise<string[]> {
       const ratio = (luminance(red, green, blue) + 0.05) / ((behind[index] ?? 1) + 0.05);
       return ratio < least ? [`"${text}" at ${ratio.toFixed(2)}:1`] : [];
     });
-  }, { shot, words });
+  }, { shot, drawn });
 }

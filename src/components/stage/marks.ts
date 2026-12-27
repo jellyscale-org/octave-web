@@ -91,8 +91,10 @@ function wordMarks(element: Element, style: CSSStyleDeclaration, root: Element):
 }
 
 // A strong line drawn round a control or field is meant to be seen, so it keeps 3:1; fainter and see-through lines,
-// and a border the color of its own fill, are not edges.
+// and a border the color of its own fill, are not edges. Nor is a line inside a control, as round its tooltip, which
+// reads on its own ground. This doesn't ask whether the tooltip shows: nothing is measured again when it does.
 function edgeMarks(element: Element, style: CSSStyleDeclaration, root: Element, edges: readonly string[]): Mark[] {
+  if (element.parentElement?.closest("a[href], button")) return [];
   if (style.borderTopStyle === "none" || Number.parseFloat(style.borderTopWidth) === 0) return [];
   if (!edges.includes(style.borderTopColor) || style.borderTopColor === style.backgroundColor) return [];
   const fill = fillBehind(element.parentElement, root);
