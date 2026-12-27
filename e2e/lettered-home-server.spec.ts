@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { brightLowLeft, expectArtInstead, failArt, faintWords, holdArt, letteredPicture, paintedContrast, printedTitle, serveArt } from "./lettered.ts";
+import { brightLowLeft, expectArtInstead, failArt, holdArt, letteredPicture, paintedContrast, printedTitle, serveArt } from "./lettered.ts";
+import { faintWords } from "./paintedWords.ts";
 import { black } from "./pictures.ts";
 import { fadesEnded, wordsInFont } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
@@ -28,7 +29,8 @@ async function openHome(page: Page) {
     await route.fulfill({ json: { ...body, films: body.films.map((film) => (film.name === "North 10" ? { ...film, widePicture: letteredPicture } : film)) } });
   });
   await seedSignIn(page, page.request);
-  await page.goto(fakeServerAddress);
+  // Firefox tells of the page's load only once a picture held back has come.
+  await page.goto(fakeServerAddress, { waitUntil: "domcontentloaded" });
   await expect(heading(page)).toHaveText("North 10");
   await wordsInFont(page);
 }
