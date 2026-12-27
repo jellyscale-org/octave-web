@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { brightLowLeft, expectArtInstead, failArt, faintWords, holdArt, letteredPicture, printedTitle, serveArt } from "./lettered.ts";
+import { brightLowLeft, expectArtInstead, failArt, holdArt, letteredPicture, printedTitle, serveArt } from "./lettered.ts";
+import { brightBelow, faintWords, scrimRests } from "./paintedWords.ts";
 import { black } from "./pictures.ts";
 import { fadesEnded, screenReady, wordsInFont } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
@@ -181,21 +182,6 @@ test.describe("in a wide window", () => {
     await expect(page.locator(".title-card__description")).toHaveCount(0);
   });
 
-  test("every word reads over bright lettering behind it, with the description closed and open", async ({ page }) => {
-    await serveArt(page, brightLowLeft);
-    await openRooms(page);
-    await expectArtInstead(page);
-    await fadesEnded(page);
-    await more(page).click();
-    await fadesEnded(page);
-    expect(await faintWords(page, ".title-card")).toEqual([]);
-    await page.reload();
-    await expect(more(page)).toBeVisible();
-    await expectArtInstead(page);
-    await fadesEnded(page);
-    expect(await faintWords(page, ".title-card")).toEqual([]);
-  });
-
   test("has no serious accessibility finding", async ({ page }) => {
     await serveArt(page, black);
     await openRooms(page);
@@ -215,6 +201,24 @@ test.describe("in a wide window", () => {
     await expect(page.getByRole("tab").first()).toBeAttached();
   });
 });
+
+for (const size of [desktop, { width: 1024, height: 600 }]) {
+  for (const [place, picture] of [["behind every word", brightLowLeft], ["behind the last of them", brightBelow(580)]] as const) {
+    test(`in a ${size.width} by ${size.height} window every word and button reads over bright lettering ${place}, with the description closed and open`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await serveArt(page, picture);
+      await openRooms(page, { description: `${longDescription} ${longDescription}` });
+      await expectArtInstead(page);
+      await scrimRests(page);
+      expect(await faintWords(page, ".title-card")).toEqual([]);
+      await page.reload();
+      await more(page).click();
+      await expectArtInstead(page);
+      await scrimRests(page);
+      expect(await faintWords(page, ".title-card")).toEqual([]);
+    });
+  }
+}
 
 test("where there is no room above, an open description pushes the stage down and stays clear of the top bar", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 600 });
