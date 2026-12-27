@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { png, white } from "./pictures.ts";
 import { widePicture } from "./sideways.ts";
 
@@ -101,11 +101,11 @@ export async function faintWords(page: Page, root: string): Promise<string[]> {
   }, { shot, words });
 }
 
-// The contrast of the printed title as it is painted, its brightest pixel against its darkest: anything drawn over it
+// The contrast of one line of words as it is painted, its brightest pixel against its darkest: anything drawn over it
 // counts, which its own color wouldn't tell.
-export async function paintedTitleContrast(page: Page): Promise<number> {
-  const shot = (await printedTitle(page).screenshot({ animations: "disabled" })).toString("base64");
-  return page.evaluate(async (encoded) => {
+export async function paintedContrast(line: Locator): Promise<number> {
+  const shot = (await line.screenshot({ animations: "disabled" })).toString("base64");
+  return line.page().evaluate(async (encoded) => {
     const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
     const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
@@ -113,7 +113,7 @@ export async function paintedTitleContrast(page: Page): Promise<number> {
     canvas.drawImage(bitmap, 0, 0);
     const { data } = canvas.getImageData(0, 0, bitmap.width, bitmap.height);
     const linear = (value: number) => (value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4);
-    // The least of each row of letters, so a title fading out toward its foot is caught.
+    // The least of each row of letters, so words fading out toward their foot are caught.
     const rows = Array.from({ length: bitmap.height }, (_, row) => {
       const lights: number[] = [];
       for (let at = row * bitmap.width * 4; at < (row + 1) * bitmap.width * 4; at += 4) {
