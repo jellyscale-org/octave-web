@@ -50,6 +50,11 @@
   --stage-inset: var(--page-edge);
   --scrim: var(--sys-color-ground);
   --scrim-towards: to right;
+  /* The picture's fade at its foot: how much shows how far up, then how far up all of it shows. The scrim reads these
+     to know how bright the picture is behind the words (useStage.ts). */
+  --foot-share: 54.9%;
+  --foot-share-at: 2.5%;
+  --foot-whole-at: 7%;
   position: relative;
   isolation: isolate;
   display: flex;
@@ -83,7 +88,7 @@
   inset-inline: 0;
   block-size: var(--stage-height);
   overflow: hidden;
-  mask-image: linear-gradient(to top, transparent, rgb(0 0 0 / 55%) 2.5%, #000 7%);
+  mask-image: linear-gradient(to top, transparent, rgb(0 0 0 / var(--foot-share)) var(--foot-share-at), #000 var(--foot-whole-at));
 }
 
 /* No picture: the title's type card, its initial only, fills the picture's place. */

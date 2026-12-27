@@ -13,6 +13,14 @@ export interface BrightMap {
   maxima: Uint8Array;
 }
 
+// How a picture fades onto the ground at its box's foot: `share` of it shows at `shareAt` of the way up, all of it from
+// `wholeAt`. All are fractions.
+export interface FootFade {
+  share: number;
+  shareAt: number;
+  wholeAt: number;
+}
+
 // Where a picture lies in its box, as `object-fit: cover` and `object-position` place it.
 export interface Placement {
   width: number;
@@ -22,6 +30,7 @@ export interface Placement {
   // `object-position`, as fractions of the spare width and height.
   across: number;
   down: number;
+  foot: FootFade;
 }
 
 // A box in CSS pixels from the picture's box's top left.
@@ -67,13 +76,12 @@ export function foldStrip(map: BrightMap, pixels: Uint8ClampedArray, width: numb
   }
 }
 
-// How much of the picture shows at `y` from its box's top, through the stage's foot fade: none at the foot, 40% at
-// 14% of the way up, all of it from 34%. It matches the stage's mask.
-export function pictureShare(y: number, height: number): number {
+// How much of the picture shows at `y` from its box's top, through its fade at the foot.
+function pictureShare(y: number, height: number, { share, shareAt, wholeAt }: FootFade): number {
   const up = (height - y) / height;
   if (up <= 0) return 0;
-  if (up < 0.14) return (up / 0.14) * 0.4;
-  if (up < 0.34) return 0.4 + ((up - 0.14) / 0.2) * 0.6;
+  if (up < shareAt) return (up / shareAt) * share;
+  if (up < wholeAt) return share + ((up - shareAt) / (wholeAt - shareAt)) * (1 - share);
   return 1;
 }
 
@@ -102,7 +110,7 @@ export function brightestUnder(map: BrightMap, place: Placement, box: Box, groun
   const lastRow = clamp(tileOf(Math.min(box.bottom, place.height), top) + 1, 0, map.rows - 1);
   let brightest = ground;
   for (let row = firstRow; row <= lastRow; row += 1) {
-    const share = pictureShare(top + (row * tileSize) / reading, place.height);
+    const share = pictureShare(top + (row * tileSize) / reading, place.height, place.foot);
     if (share === 0) continue;
     let rowBrightest: Rgb = [0, 0, 0];
     for (let column = firstColumn; column <= lastColumn; column += 1) rowBrightest = brighter(rowBrightest, tileColor(map, row, column));

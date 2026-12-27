@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { brightestUnder, emptyMap, foldStrip, type Placement } from "./brightMap.ts";
+import { brightestUnder, emptyMap, foldStrip, type FootFade, type Placement } from "./brightMap.ts";
 import { leastStrength, luminance, over, type Need, type Rgb } from "./contrast.ts";
 
 const ground: Rgb = [16, 16, 16];
 const white: Rgb = [255, 255, 255];
 const secondary: Rgb = [170, 165, 157];
 const ring: Rgb = [242, 154, 192];
+const foot: FootFade = { share: 0.4, shareAt: 0.14, wholeAt: 0.34 };
 
 interface Tone {
   $value: { hex: string };
@@ -65,16 +66,18 @@ test("a button's words are checked on its own see-through fill over what the scr
 
 test("the map keeps a lone bright pixel, and a box near it sees it, while a box far from it does not", () => {
   const map = mapOf(64, 64, (column, row) => (column === 13 && row === 9 ? white : [0, 0, 0]));
-  const place: Placement = { width: 64, height: 64, naturalWidth: 64, naturalHeight: 64, across: 0.5, down: 0.5 };
+  const place: Placement = { width: 64, height: 64, naturalWidth: 64, naturalHeight: 64, across: 0.5, down: 0.5, foot };
   assert.deepEqual(brightestUnder(map, place, { left: 12, top: 4, right: 15, bottom: 7 }, [0, 0, 0]), white);
   assert.deepEqual(brightestUnder(map, place, { left: 40, top: 30, right: 50, bottom: 36 }, [0, 0, 0]), [0, 0, 0]);
 });
 
 test("at the stage's foot the picture is faded onto the ground, as the stage draws it", () => {
   const map = mapOf(64, 64, () => white);
-  const place: Placement = { width: 64, height: 64, naturalWidth: 64, naturalHeight: 64, across: 0.5, down: 0.5 };
+  const place: Placement = { width: 64, height: 64, naturalWidth: 64, naturalHeight: 64, across: 0.5, down: 0.5, foot };
   const atFoot = brightestUnder(map, place, { left: 0, top: 62, right: 10, bottom: 64 }, ground);
   const nearTop = brightestUnder(map, place, { left: 0, top: 0, right: 10, bottom: 4 }, ground);
   assert.deepEqual(nearTop, white);
   assert.ok(luminance(atFoot) < luminance(nearTop));
+  const aboveTheFade = brightestUnder(map, place, { left: 0, top: 40, right: 10, bottom: 46 }, ground);
+  assert.deepEqual(aboveTheFade, white);
 });

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { brightBelow, faintWords, scrimRests } from "./paintedWords.ts";
 import { black, png, showWide, white } from "./pictures.ts";
 import { appAddress, emptyBrowser } from "./servers.ts";
 
@@ -82,6 +83,16 @@ for (const { picture, kind, hued } of [{ picture: white, kind: "neutral", hued: 
     else await expect(page.locator("html")).not.toHaveAttribute("data-title-color");
     await expect.poll(() => scrimStrength(page)).toBeLessThan(0.94);
     await expect.poll(() => belowContrast(page)).toEqual([]);
+  });
+}
+
+for (const size of [{ width: 1440, height: 900 }, { width: 1024, height: 600 }]) {
+  test(`in a ${size.width} by ${size.height} window every word keeps 4.5:1 over a picture bright only at its foot`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openOver(page, brightBelow(480));
+    await scrimRests(page);
+    await expect(page.locator(".title-card__description")).toBeInViewport({ ratio: 1 });
+    expect(await faintWords(page, ".title-card")).toEqual([]);
   });
 }
 
