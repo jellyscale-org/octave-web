@@ -49,6 +49,8 @@ export interface Reporting {
   stop(): void;
   stopTimer(): void;
   body(paused: boolean): PlaybackReport;
+  // Every report from here on names this as the sound playing from a stream of its own, or names none.
+  sounding(rendition: string | undefined): void;
   position(): number | undefined;
   markFailing(playback: Playback): void;
   send(playback: Playback, paused: boolean): Promise<ReportResult>;
@@ -70,6 +72,7 @@ export function createReporting(options: ReportingOptions): Reporting {
   let failing: Playback | undefined;
   // The last change to what plays that has been read, and the playback a read is in flight for.
   let revision = 0;
+  let rendition: string | undefined;
   let reading: Playback | undefined;
 
   function position(): number | undefined {
@@ -83,7 +86,7 @@ export function createReporting(options: ReportingOptions): Reporting {
   }
 
   function body(paused: boolean): PlaybackReport {
-    return { positionMs: Math.max(0, position() ?? 0), paused };
+    return { positionMs: Math.max(0, position() ?? 0), paused, ...(rendition === undefined ? {} : { hlsRenditionId: rendition }) };
   }
 
   function stopTimer() {
@@ -169,6 +172,7 @@ export function createReporting(options: ReportingOptions): Reporting {
     current = playback;
     startedAt = Date.now();
     revision = 0;
+    rendition = undefined;
     positionMs = playback.startMs;
     clearInterval(ticker);
     lastReportAt = Date.now();
@@ -194,6 +198,9 @@ export function createReporting(options: ReportingOptions): Reporting {
     stop,
     stopTimer,
     body,
+    sounding: (playing) => {
+      rendition = playing;
+    },
     position,
     markFailing: (playback) => {
       failing = playback;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { decodeContinueWatching, decodeFilmDetails } from "./answers.ts";
+import { decodeContinueWatching, decodeFilmDetails, decodePlayback } from "./answers.ts";
 
 interface ContractDocument {
   paths: Record<string, {
@@ -39,4 +39,29 @@ test("the contract's Continue watching decodes a film's place and a show's next 
 test("a Continue watching entry whose place isn't a whole number of milliseconds is refused", () => {
   const entries = [{ film: { id: "film", label: null, name: "Film", poster: null, widePicture: null, year: 2000 }, positionMs: 1.5, lengthMs: 60_000 }];
   assert.throws(() => decodeContinueWatching({ entries, next: null }));
+});
+
+// The shape of the contract's answer for a film whose sounds come apart from its picture: a sound that can switch names
+// its place in the stream, and one that needs a new Play names none.
+const separatePlayback = {
+  id: "playback", titleId: "title", versionId: "version", chosen: null, delivery: "hls",
+  link: "/api/stream/v1/playbacks/secret/main.m3u8", mimeType: "application/vnd.apple.mpegurl",
+  lengthMs: 30_000, fileStartMs: 0, startMs: 0, streamStartMs: 0, reportEveryMs: 10_000, endsAfterSilenceMs: 120_000,
+  how: { as: "converted", picture: { sent: "as-it-is", codec: "h264", width: 1920, height: 1080, hdr: "sdr", shown: "sdr" }, sound: { sent: "converted" }, why: [] },
+  selectedAudioTrackId: "sound.0",
+  audio: [
+    {
+      trackId: "sound.0", delivery: "separate-stream", fileOrder: null, reason: null,
+      hlsRenditions: [{ hlsRenditionId: "sound.0", groupId: "audio-aac", name: "English (Stereo)", codec: "aac", channels: 2 }],
+    },
+    { trackId: "sound.1", delivery: "unavailable", fileOrder: null, reason: "not-yet" },
+  ],
+  subtitles: [],
+};
+
+test("a sound in a stream of its own keeps the names its stream has for it", () => {
+  const [sent, later] = decodePlayback(separatePlayback).audio;
+
+  assert.deepEqual(sent?.hlsRenditions, separatePlayback.audio[0]?.hlsRenditions);
+  assert.equal(later && "hlsRenditions" in later, false);
 });

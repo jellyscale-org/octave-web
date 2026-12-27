@@ -1,9 +1,10 @@
 import Hls, { FetchLoader, type LoaderResponse, type MediaPlaylist } from "hls.js";
-import type { Engine, EngineListener, SubtitleLink, TrackKind, Tracks } from "./engine.ts";
+import type { Engine, EngineListener, SeparateSound, SubtitleLink, TrackKind, Tracks } from "./engine.ts";
 import { forgetFilmStart, noteStreamStart } from "./filmClock.ts";
 import { languageName, sortedChoices, trackLabels, type TrackMarks } from "./labels.ts";
 import type { MediaScope } from "./linkGuard.ts";
 import { mediaRequest } from "./mediaFetch.ts";
+import { renditionIndex } from "./separateSound.ts";
 import { parseCues, SubtitleCues } from "./subtitleCues.ts";
 import { openTextSubtitle, type TextSubtitle } from "./textSubtitle.ts";
 
@@ -109,6 +110,7 @@ export function startStream(
   listener: EngineListener,
   streamStart: number,
   subtitles: readonly SubtitleLink[] = [],
+  sound?: SeparateSound,
 ): Engine {
   let refused = false;
   let destroyed = false;
@@ -184,6 +186,8 @@ export function startStream(
   };
 
   const report = () => {
+    // None in a stream that carries its sound with its picture, which lists no sounds.
+    sound?.playing(hls.audioTracks[hls.audioTrack]?.attrs["STABLE-RENDITION-ID"]);
     const external = shownExternal();
     const late = external?.text.late();
     listener.tracks({
@@ -338,6 +342,11 @@ export function startStream(
       else if (pickedSubtitle !== undefined) hls.subtitleTrack = pickedSubtitle;
       report();
     });
+    // The sound the server selected is chosen before any sound is asked for: hls.js would take the stream's default.
+    next.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => {
+      const selected = renditionIndex(next.audioTracks, sound?.renditions ?? []);
+      if (selected >= 0) next.audioTrack = selected;
+    });
     // The stream's subtitles are listed only after the manifest, and with none turned on no switch follows to tell of them.
     next.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, report);
     next.on(Hls.Events.AUDIO_TRACK_SWITCHED, report);
@@ -355,6 +364,8 @@ export function startStream(
     moves += 1;
     // A stream that keeps moving before any of it arrives is going nowhere.
     if (moves > mostMoves) return fail();
+    // Until the new stream names its sounds, none is known to play.
+    sound?.playing(undefined);
     const position = place();
     const media = hls.transferMedia();
     hls.destroy();
