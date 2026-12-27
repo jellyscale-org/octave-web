@@ -171,6 +171,51 @@ test.describe("in a wide window", () => {
     expect(await topOf(page)).toBe(before);
   });
 
+  test("a closing description keeps its whole text and its button until it has closed, and opens again if pressed on the way", async ({ page }) => {
+    await serveArt(page, black);
+    await openRooms(page);
+    const description = page.locator(".title-card__description");
+    const closed = await description.boundingBox();
+    await more(page).click();
+    await fadesEnded(page);
+    const open = await description.boundingBox();
+    const before = await topOf(page);
+
+    // Pressed and held halfway: the page's own frames don't run between the two.
+    const pressAndHold = () => less(page).evaluate((button: HTMLElement) => {
+      button.click();
+      for (const motion of document.getAnimations().filter((one) => !(one instanceof CSSTransition))) {
+        motion.pause();
+        motion.currentTime = 160;
+      }
+    });
+    const letGo = () => page.evaluate(() => {
+      for (const motion of document.getAnimations()) if (motion.playState === "paused") motion.play();
+    });
+    await less(page).focus();
+    await pressAndHold();
+    await expect(less(page)).toBeFocused();
+    const half = await description.boundingBox();
+    expect(half?.height).toBeGreaterThan(closed?.height ?? 0);
+    expect(half?.height).toBeLessThan(open?.height ?? 0);
+    expect(half?.y).toBeGreaterThan(open?.y ?? 0);
+    expect(await description.evaluate((box) => box.scrollHeight)).toBe(open?.height);
+    expect(await topOf(page)).toBe(before);
+    await letGo();
+    await expect(more(page)).toBeFocused();
+    await fadesEnded(page);
+    expect(await description.boundingBox()).toEqual(closed);
+
+    await more(page).click();
+    await fadesEnded(page);
+    await pressAndHold();
+    await less(page).evaluate((button: HTMLElement) => button.click());
+    await letGo();
+    await fadesEnded(page);
+    await expect(less(page)).toHaveAttribute("aria-expanded", "true");
+    expect(await description.boundingBox()).toEqual(open);
+  });
+
   test("a description that fits on its line has no More, and a title with none leaves no gap for it", async ({ page }) => {
     await serveArt(page, black);
     await openRooms(page, { description: "A house with one room too many." });
