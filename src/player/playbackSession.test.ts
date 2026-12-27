@@ -1289,6 +1289,56 @@ test("what a playback delivers, answered only after the film started again, chan
   session.close();
 }));
 
+// A film the server moves to another version after its first report, then a subtitle picked: what was asked for.
+async function pickedAfterMove(target: Partial<Parameters<typeof createSession>[0]>, languages: Languages | undefined, playing: string | null) {
+  const moved = { revision: 1, versionId: "smaller", selectedAudioTrackId: playing, how: playback("moved", 0).how };
+  const { server, started } = fakeServer({ languages, delivery: async () => moved, reportAnswer: () => ({ kind: "live", endsSoon: false, revision: 1 }) });
+  const session = createSession({ titleId: "film", ...target }, server, () => undefined, [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  await passSeconds(10);
+  await session.chooseSubtitles("sdh");
+  session.close();
+  return started;
+}
+
+test("after a move to another version, a later Play names the sound still in force by its id there", withTimers(async () => {
+  const picked = await pickedAfterMove({ audioTrackId: "en" }, undefined, "smaller-en");
+  const saved = await pickedAfterMove({ audioOf: [englishThenFrench] }, frenchSaved, "smaller-fr");
+  for (const [started, first, then] of [[picked, "en", "smaller-en"], [saved, "fr", "smaller-fr"]] as const) {
+    assert.equal(started[0]?.audioTrackId, first);
+    assert.equal(started[0]?.versionId, undefined);
+    assert.equal(started[1]?.versionId, "smaller");
+    assert.equal(started[1]?.audioTrackId, then);
+  }
+}));
+
+test("after a move to another version, a sound the answer doesn't name, or nobody asked for, is not named", withTimers(async () => {
+  const unnamed = await pickedAfterMove({ audioTrackId: "en" }, undefined, null);
+  const unasked = await pickedAfterMove({}, undefined, "smaller-en");
+  for (const started of [unnamed, unasked]) {
+    assert.equal(started[1]?.versionId, "smaller");
+    assert.equal("audioTrackId" in (started[1] ?? {}), false);
+  }
+}));
+
+test("a read still out for the film replaced neither holds back the new one's read nor ends its wait", withTimers(async () => {
+  const reads: ((delivery: PlaybackDelivery) => void)[] = [];
+  const delivery = () => new Promise<PlaybackDelivery>((resolve) => { reads.push(resolve); });
+  const { session } = await heldFilm({ delivery, reportAnswer: () => ({ kind: "live", endsSoon: false, revision: 1 }) });
+  await passSeconds(10);
+  assert.equal(reads.length, 1);
+  session.chooseAudio("french");
+  await settle();
+  await passSeconds(10);
+  assert.equal(reads.length, 2);
+  reads[0]?.({ revision: 1, versionId: "version", selectedAudioTrackId: null, how: playback("late", 0).how });
+  await passSeconds(10);
+  assert.equal(reads.length, 2);
+  session.close();
+}));
+
 test("once the film is let go, a sound picked waits paused where the film itself is paused", withTimers(async () => {
   for (const paused of [false, true]) {
     const { states, video, session } = await heldFilm();
