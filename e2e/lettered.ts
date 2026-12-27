@@ -11,12 +11,23 @@ export const brightLowLeft = png(1280, 720, (column, row) => (column < 800 && ro
 // The title as printed for the eye while the picture that shows it isn't there. Its heading is another element.
 export const printedTitle = (page: Page) => page.locator(".title-card__printed");
 
+async function expectDrawn(picture: Locator) {
+  await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+}
+
 // The picture is in and shows the title, and nothing prints it a second time.
 export async function expectArtInstead(page: Page) {
-  const picture = page.locator(".title-card__picture, .stacked__place .picture__image");
-  await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+  await expectDrawn(page.locator(".title-card__picture"));
   await expect(printedTitle(page)).toHaveCount(1);
   await expect(printedTitle(page)).toBeHidden();
+}
+
+// The picture is in, on a stage that is an ordinary one: its heading is there to read, once, with the usual description.
+export async function expectTitlePrinted(page: Page, heading: Locator) {
+  await expectDrawn(page.locator(".title-card__picture, .stacked__place .picture__image"));
+  await expect.poll(async () => (await heading.boundingBox())?.height ?? 0).toBeGreaterThan(20);
+  await expect(printedTitle(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /of the description$/ })).toHaveCount(0);
 }
 
 export interface ArtRequests {

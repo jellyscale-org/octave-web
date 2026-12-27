@@ -5,13 +5,13 @@ import { isolate } from "../data/untrusted.ts";
 import { ChoiceMenu } from "./ChoiceMenu.tsx";
 import { Icon } from "./Icons.tsx";
 import { LineDescription } from "./LineDescription.tsx";
-import { PrintedTitle } from "./PrintedTitle.tsx";
 import type { ChoiceRowProps } from "./TrackChoices.tsx";
 import { Stage } from "./Stage.tsx";
 import { GenreChips, RatingBadge } from "./TitleFacts.tsx";
 import { useTabBar } from "./TabBar.tsx";
 import { useNameFit } from "./useNameFit.ts";
 import { useSideways } from "./useSideways.ts";
+import { useTitleInPicture } from "./useTitleInPicture.ts";
 
 // A quiet choice on the card: what it chooses in secondary text, the value in use, a chevron. With nothing else to
 // choose it is only words.
@@ -103,34 +103,30 @@ function Details({ label, phoneFacts, enriched, narrow, oneLine }: DetailsProps)
 // description, then Play and the choices. Under 600 px: the title, one plain line, and a teaser of the description,
 // which is read in full below the stage. On a phone held sideways Play comes straight after the title, and the genres
 // and description after Play. They are one tree: the title, Play and the choices never move in it, so they keep the
-// viewer's focus and an open menu as the window changes. Over a picture whose own art shows the title, the heading is
-// for a screen reader, and the title is printed over the facts only while that picture isn't there.
+// viewer's focus and an open menu as the window changes. Where the title is left to a picture whose own art shows it, the
+// heading is for a screen reader and the description keeps to one line.
 export function TitleCard({ name, headingRef, title, label, facts, phoneFacts, enriched, actions, choices, hold }: TitleCardProps) {
   const narrow = useTabBar();
   const sideways = useSideways();
-  const intro = useHeldWords(title.id, hold);
+  const { inPicture, judged, art } = useTitleInPicture(title);
+  const intro = useHeldWords(title.id, judged ? hold : undefined);
   useNameFit(intro, narrow, name);
   const rating = enriched?.rating;
   const wideMeta = !narrow && Boolean(facts || rating);
-  const lettered = title.art?.lettered !== undefined;
-  const oneLine = lettered && !narrow && !sideways;
-  const details = <Details label={label} phoneFacts={phoneFacts} enriched={enriched} narrow={narrow} oneLine={oneLine} />;
+  const details = <Details label={label} phoneFacts={phoneFacts} enriched={enriched} narrow={narrow} oneLine={inPicture} />;
   return (
-    <Stage title={title}>
-      <div className="title-card__first">
-        <PrintedTitle title={title} />
-        <div className="title-card__intro" ref={intro}>
-          {wideMeta && (
-            <div className="title-card__meta">
-              {facts && <p className="title-card__facts">{facts}</p>}
-              {rating && <RatingBadge rating={rating} />}
-            </div>
-          )}
-          <h1 className={lettered ? "visually-hidden" : "title-card__name"} tabIndex={-1} ref={headingRef}>{name}</h1>
-          {!sideways && details}
-        </div>
-        <div className="title-card__actions">{actions}</div>
+    <Stage title={title} inPicture={inPicture} art={art}>
+      <div className="title-card__intro" ref={intro}>
+        {wideMeta && (
+          <div className="title-card__meta">
+            {facts && <p className="title-card__facts">{facts}</p>}
+            {rating && <RatingBadge rating={rating} />}
+          </div>
+        )}
+        <h1 className={inPicture ? "visually-hidden" : "title-card__name"} tabIndex={-1} ref={headingRef}>{name}</h1>
+        {!sideways && details}
       </div>
+      <div className="title-card__actions">{actions}</div>
       {sideways && <div className="title-card__details">{details}</div>}
       {choices}
     </Stage>

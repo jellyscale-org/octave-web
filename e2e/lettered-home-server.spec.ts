@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { brightLowLeft, expectArtInstead, failArt, holdArt, letteredPicture, paintedContrast, printedTitle, serveArt } from "./lettered.ts";
+import { brightLowLeft, expectArtInstead, expectTitlePrinted, failArt, holdArt, letteredPicture, paintedContrast, printedTitle, serveArt } from "./lettered.ts";
 import { faintWords } from "./paintedWords.ts";
 import { black } from "./pictures.ts";
 import { fadesEnded, wordsInFont } from "./ready.ts";
@@ -10,7 +10,9 @@ import { seedSignIn } from "./signIn.ts";
 // Home's lead over a wide picture whose own art shows the title, against the local fake of jellyscale.
 test.use({ storageState: emptyBrowser });
 
-const sizes = [{ width: 1440, height: 900 }, { width: 844, height: 390 }, { width: 768, height: 1024 }, { width: 390, height: 844 }, { width: 320, height: 700 }];
+// Windows that show the picture's full width, the second on the compact stage.
+const wholeSizes = [{ width: 1440, height: 900 }, { width: 960, height: 540 }];
+const printedSizes = [{ width: 844, height: 390 }, { width: 900, height: 700 }, { width: 768, height: 1024 }, { width: 390, height: 844 }, { width: 320, height: 700 }];
 
 const heading = (page: Page) => page.locator(".lead").getByRole("heading", { level: 2 });
 const play = (page: Page) => page.locator(".lead").getByRole("button", { name: /^(Play|Resume)/ });
@@ -35,7 +37,7 @@ async function openHome(page: Page) {
   await wordsInFont(page);
 }
 
-for (const size of sizes) {
+for (const size of wholeSizes) {
   test.describe(`in a ${size.width} by ${size.height} window`, () => {
     test.use({ viewport: size });
 
@@ -62,7 +64,7 @@ for (const size of sizes) {
   });
 }
 
-for (const size of sizes) {
+for (const size of wholeSizes) {
   test(`in a ${size.width} by ${size.height} window a picture that fails leaves the lead's title printed, and its words readable`, async ({ page }) => {
     await page.setViewportSize(size);
     await failArt(page);
@@ -72,6 +74,22 @@ for (const size of sizes) {
     await fadesEnded(page);
     expect(await paintedContrast(printedTitle(page))).toBeGreaterThanOrEqual(4.5);
     expect(await paintedContrast(page.locator(".lead .title-card__facts"))).toBeGreaterThanOrEqual(4.5);
+  });
+}
+
+for (const size of printedSizes) {
+  test(`in a ${size.width} by ${size.height} window the lead prints its title, as over any picture, and nothing moves as it comes`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const art = await holdArt(page, brightLowLeft);
+    await openHome(page);
+    const waiting = [await heading(page).boundingBox(), await play(page).boundingBox()];
+    art.arrive();
+    await expectTitlePrinted(page, heading(page));
+    expect([await heading(page).boundingBox(), await play(page).boundingBox()]).toEqual(waiting);
+    await expect(play(page)).toBeInViewport({ ratio: 1 });
+    await expectNoSidewaysScroll(page);
+    await fadesEnded(page);
+    expect(await faintWords(page, ".lead")).toEqual([]);
   });
 }
 

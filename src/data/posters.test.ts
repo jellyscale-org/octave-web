@@ -52,7 +52,7 @@ test("a server's wide picture is resolved on this origin, unless it carries the 
 
 test("a wide picture that carries the title's lettering is told apart, for a stage alone", () => {
   const lettered = { ...wide, lettering: true };
-  assert.equal(letteredArt(lettered), `${origin}${wide.link}`);
+  assert.deepEqual(letteredArt(lettered), { address: `${origin}${wide.link}`, width: wide.width, height: wide.height });
   assert.equal(letteredArt(wide), undefined);
   assert.equal(letteredArt(null), undefined);
   assert.equal(letteredArt({ ...lettered, link: "https://elsewhere.example/wide" }), undefined);

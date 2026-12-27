@@ -25,9 +25,10 @@ export function wideArt(picture: WidePicture | null | undefined): string | undef
   return picture && !picture.lettering ? backdrop(picture) : undefined;
 }
 
-// A wide picture that already shows the title in its art, for a stage, which then prints no title over it.
-export function letteredArt(picture: WidePicture | null | undefined): string | undefined {
-  return picture?.lettering ? backdrop(picture) : undefined;
+// A wide picture that already shows the title in its art, for a stage, which prints no title over it where it is whole.
+export function letteredArt(picture: WidePicture | null | undefined): TitleArt["lettered"] {
+  const address = picture?.lettering ? backdrop(picture) : undefined;
+  return picture && address !== undefined ? { address, width: picture.width, height: picture.height } : undefined;
 }
 
 // How long to wait before trying a picture again: twice as long each time, up to half a minute, each wait spread
