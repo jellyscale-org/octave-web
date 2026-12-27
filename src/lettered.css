@@ -129,6 +129,11 @@
     margin-block-end: var(--sys-space-s);
   }
 
+  /* So its own ground, where the picture failed, stops at its foot, clear of the words. */
+  .stacked[data-lettering="failed"] .title-card__printed::before {
+    inset-block-end: 0;
+  }
+
   /* The picture runs on behind the words here, and its lettering can be bright right under them: the title's ground
      stands behind every word, easing out over 6 rem above them. */
   .stacked[data-lettering] .stacked__words {

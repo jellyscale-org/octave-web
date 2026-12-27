@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { brightLowLeft, expectArtInstead, failArt, faintWords, holdArt, letteredPicture, paintedTitleContrast, printedTitle, serveArt } from "./lettered.ts";
+import { brightLowLeft, expectArtInstead, failArt, faintWords, holdArt, letteredPicture, paintedContrast, printedTitle, serveArt } from "./lettered.ts";
 import { black } from "./pictures.ts";
 import { fadesEnded, wordsInFont } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
@@ -61,14 +61,15 @@ for (const size of sizes) {
 }
 
 for (const size of sizes) {
-  test(`in a ${size.width} by ${size.height} window a picture that fails leaves the lead's title printed, and readable`, async ({ page }) => {
+  test(`in a ${size.width} by ${size.height} window a picture that fails leaves the lead's title printed, and its words readable`, async ({ page }) => {
     await page.setViewportSize(size);
     await failArt(page);
     await openHome(page);
     await expect(printedTitle(page)).toBeVisible();
     await expect(printedTitle(page)).toHaveText("North 10");
     await fadesEnded(page);
-    expect(await paintedTitleContrast(page)).toBeGreaterThanOrEqual(4.5);
+    expect(await paintedContrast(printedTitle(page))).toBeGreaterThanOrEqual(4.5);
+    expect(await paintedContrast(page.locator(".lead .title-card__facts"))).toBeGreaterThanOrEqual(4.5);
   });
 }
 
