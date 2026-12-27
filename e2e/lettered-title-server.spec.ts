@@ -326,6 +326,35 @@ test("opening the description never brings the title back, and making the window
   await expect(heading(page)).toBeFocused();
 });
 
+test("focus on More goes to the title when a wider window has room for the whole description", async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 500 });
+  await serveArt(page, black);
+  await openRooms(page, {
+    description: "A keeper returns to a coast lashed by storms where the lamp went dark.",
+    widePicture: { ...letteredPicture, width: 1050, height: 1000 },
+  });
+  await expectArtInstead(page);
+  await more(page).focus();
+
+  await page.setViewportSize({ width: 700, height: 500 });
+  await expect(more(page)).toHaveCount(0);
+  await expectArtInstead(page);
+  await expect(heading(page)).toBeFocused();
+});
+
+test("leaving the page with focus on More never moves focus to the title being left", async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await serveArt(page, black);
+  await openFromFilms(page);
+  await more(page).focus();
+  await heading(page).evaluate((title) => {
+    title.addEventListener("focus", () => document.body.setAttribute("data-left-title-focused", ""));
+  });
+  await page.goBack();
+  await screenReady(page, "Films");
+  await expect(page.locator("body")).not.toHaveAttribute("data-left-title-focused");
+});
+
 test("a picture without lettering keeps the title printed as the page's heading", async ({ page }) => {
   await openRooms(page, { widePicture });
   await expect(printedTitle(page)).toHaveCount(0);
