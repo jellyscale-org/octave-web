@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
+import { captionBox, captionBoxes, type CaptionBox } from "./captionBoxes.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
 import { appAddress } from "./servers.ts";
 
@@ -63,30 +64,6 @@ function uncovered(locator: Locator) {
 
 function apart(one: { x: number; y: number; width: number; height: number }, other: { x: number; y: number; width: number; height: number }) {
   return one.x >= other.x + other.width || one.x + one.width <= other.x || one.y >= other.y + other.height || one.y + one.height <= other.y;
-}
-
-// Where the browser draws each caption on the page, top down: the boxes of the cues inside the video's own shadow
-// tree, which only Chrome's DevTools protocol can reach.
-async function captionBoxes(page: Page): Promise<{ top: number; bottom: number }[]> {
-  const session = await page.context().newCDPSession(page);
-  const { root } = await session.send("DOM.getDocument", { depth: -1, pierce: true });
-  type Node = { backendNodeId: number; attributes?: string[]; children?: Node[]; shadowRoots?: Node[] };
-  const find = (node: Node): Node[] => {
-    const attributes = node.attributes ?? [];
-    const own = attributes[attributes.indexOf("pseudo") + 1] === "cue" && attributes.includes("pseudo") ? [node] : [];
-    return [...own, ...[...(node.children ?? []), ...(node.shadowRoots ?? [])].flatMap(find)];
-  };
-  const boxes = [];
-  for (const cue of find(root as Node)) {
-    const { model } = await session.send("DOM.getBoxModel", { backendNodeId: cue.backendNodeId });
-    const ys = model.border.filter((_value: number, index: number) => index % 2 === 1);
-    boxes.push({ top: Math.min(...ys), bottom: Math.max(...ys) });
-  }
-  return boxes.sort((one, other) => one.top - other.top);
-}
-
-async function captionBox(page: Page): Promise<{ top: number; bottom: number } | undefined> {
-  return (await captionBoxes(page))[0];
 }
 
 // Where the picture starts below the top of the window: the black above it when it is narrower than the window is tall.
@@ -205,6 +182,16 @@ async function chooseEnglish(page: Page, address = episode) {
   await video(page).evaluate((element: HTMLVideoElement) => element.pause());
 }
 
+// The film plays on and its captions change, so the reading that finds the caption's top in place gives its foot too.
+async function expectCaptionBetween(page: Page, top: number, foot: number) {
+  let caption: CaptionBox | undefined;
+  await expect.poll(async () => {
+    caption = await captionBox(page);
+    return caption?.top ?? Number.NEGATIVE_INFINITY;
+  }).toBeGreaterThanOrEqual(top);
+  expect(caption?.bottom).toBeLessThan(foot);
+}
+
 // A caption the subtitle file puts at the top of the picture stays where the file puts it, on the screen, with the bar
 // hidden, and below the top band while it shows; the lift that clears the bar is for lines at the foot.
 const atTheTop = [
@@ -234,14 +221,12 @@ for (const { place, snapToLines, line } of atTheTop) {
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await expect(page.locator(".player")).toHaveAttribute("data-band", "hidden", { timeout: 15_000 });
       const picture = await pictureTop(page);
-      await expect.poll(async () => (await captionBox(page))?.top ?? Number.NEGATIVE_INFINITY).toBeGreaterThanOrEqual(picture - 1);
-      expect((await captionBox(page))?.bottom).toBeLessThan(size.height / 2);
+      await expectCaptionBetween(page, picture - 1, size.height / 2);
 
       await page.mouse.move(size.width / 2, size.height / 2);
       await expect(page.locator(".player")).toHaveAttribute("data-band", "shown");
       const band = await box(topBand(page));
-      await expect.poll(async () => (await captionBox(page))?.top ?? Number.NEGATIVE_INFINITY).toBeGreaterThanOrEqual(Math.max(picture - 1, band.y + band.height));
-      expect((await captionBox(page))?.bottom).toBeLessThan(size.height / 2);
+      await expectCaptionBetween(page, Math.max(picture - 1, band.y + band.height), size.height / 2);
     });
   }
 }
