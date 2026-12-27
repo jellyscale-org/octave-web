@@ -8,7 +8,7 @@ import { keptChoices } from "./keptChoices.ts";
 import { tracksOfVersions, hintsFor, neededSubtitles, savedSound, type Hints } from "./languageHints.ts";
 import { soundNotSent, atAccountLimit, interrupts, leavesFilmPlaying, playable, readAnswer, sourceOf, startOf, trackRefused, unavailable, type Refused } from "./playbackAnswer.ts";
 import { forcedAhead, withSigns, type Answered } from "./forcedSubtitles.ts";
-import { sameSubtitle, soleSound } from "./movedVersion.ts";
+import { sameSound, sameSubtitle, soleSound } from "./movedVersion.ts";
 import { createReporting } from "./playbackReports.ts";
 import type { PlaybackServer, PlaybackTarget, Session, SessionState, SessionSubtitles, SessionVideo, SubtitleOutcome } from "./playbackSessionTypes.ts";
 import type { Stop } from "./watchdog.ts";
@@ -371,6 +371,8 @@ export function createSession(
     if (!shown) return;
     if (now !== playback.versionId) {
       shown.pickedId = sameSubtitle(target.subtitlesOf, shown.pickedId, now);
+      pick = sameSound(pick, selectedAudioTrackId);
+      profileSound = sameSound(profileSound, selectedAudioTrackId);
       playback.versionId = now;
       playback.audio = soleSound(selectedAudioTrackId);
     }

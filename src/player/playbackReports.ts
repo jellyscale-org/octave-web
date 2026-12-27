@@ -68,9 +68,9 @@ export function createReporting(options: ReportingOptions): Reporting {
   let startedAt = 0;
   // The playback whose film failed: from then on only the failure's own report decides what follows.
   let failing: Playback | undefined;
-  // The last change to what plays that has been read, and whether a read is in flight.
+  // The last change to what plays that has been read, and the playback a read is in flight for.
   let revision = 0;
-  let reading = false;
+  let reading: Playback | undefined;
 
   function position(): number | undefined {
     const video = options.video();
@@ -111,9 +111,10 @@ export function createReporting(options: ReportingOptions): Reporting {
 
   // A read that fails is made again once the next report says the same.
   async function readDelivery(playback: Playback) {
-    reading = true;
+    reading = playback;
     const delivery = await options.server.delivery(playback.id);
-    reading = false;
+    // A read for a playback since replaced says nothing about the one now waited for.
+    if (reading === playback) reading = undefined;
     if (!delivery || playback !== current || options.ended()) return;
     revision = delivery.revision;
     options.delivered(playback, delivery);
@@ -125,7 +126,7 @@ export function createReporting(options: ReportingOptions): Reporting {
     if (interrupts(result)) return options.refused(result);
     if (result.kind !== "live") return;
     options.endsSoon(result.endsSoon);
-    if (current && !reading && (result.revision ?? 0) > revision) void readDelivery(current);
+    if (current && reading !== current && (result.revision ?? 0) > revision) void readDelivery(current);
     if (Date.now() - startedAt >= steadyMs) options.steady();
   }
 
