@@ -1,5 +1,11 @@
 // Generated from spec/contract/contract.json by tools/generate.mjs. Do not edit.
 
+export interface ApplyTitleMatchRequest {
+  matchVersion: string;
+  provider?: string;
+  providerId: string;
+}
+
 export interface AudioCapability {
   codec: string;
   maxChannels: number;
@@ -83,6 +89,22 @@ export interface ContinueWatchingEntry {
   show?: Show;
 }
 
+export interface CurrentMatch {
+  cast?: readonly string[];
+  creator?: string;
+  description?: string;
+  director?: string;
+  genres?: readonly string[];
+  originalTitle?: string;
+  poster?: string;
+  providerId: string;
+  rating?: number;
+  runtimeMs?: number;
+  studio?: string;
+  title?: string;
+  year?: number;
+}
+
 export interface DeliveredPicture {
   codec: string;
   filmCodec?: string;
@@ -114,7 +136,6 @@ export interface DeviceRequest {
 export interface DeviceStatementFile {
   choosesAudio: boolean;
   containers: readonly string[];
-  subtitles?: readonly string[];
   subtitlesByContainer?: Readonly<Record<string, readonly string[]>>;
 }
 
@@ -175,6 +196,15 @@ export interface EpisodeDetails {
   versions: readonly Version[];
 }
 
+export interface FileId {
+  clashes: boolean;
+  imdbId?: string;
+  providerId?: string;
+  title?: string;
+  tmdbId?: string;
+  year?: number;
+}
+
 export interface Film {
   id: string;
   label: string | null;
@@ -207,10 +237,6 @@ export interface FilmList {
   next: string | null;
 }
 
-export interface HowContainer {
-  sent: string;
-}
-
 export interface HowSound {
   channels?: number;
   codec?: string;
@@ -221,7 +247,6 @@ export interface HowSound {
 
 export interface How {
   as: string;
-  container: HowContainer;
   picture: DeliveredPicture;
   sound: HowSound;
   why: readonly string[];
@@ -230,7 +255,6 @@ export interface How {
 export interface IdentityVersion {
   minimums?: Readonly<Record<string, Readonly<Record<string, number>>>>;
   operations: readonly string[];
-  optionalFields?: Readonly<Record<string, readonly string[]>>;
   version: string;
 }
 
@@ -261,6 +285,21 @@ export interface LetterListLetter {
 
 export interface LetterList {
   letters: readonly LetterListLetter[];
+}
+
+export interface MatchSuggestion {
+  cast?: readonly string[];
+  creator?: string;
+  description?: string;
+  director?: string;
+  episodeCount?: number;
+  id: string;
+  originalTitle?: string;
+  poster?: string;
+  runtimeMs: number | null;
+  seasonCount?: number;
+  title: string;
+  year: number | null;
 }
 
 export interface Me {
@@ -464,6 +503,31 @@ export interface SignedInDevice {
   signedInAt: string;
 }
 
+export interface TitleMatch {
+  chosenByHand: boolean;
+  currentMatch: CurrentMatch | null;
+  fileCount: number | null;
+  fileId: FileId | null;
+  fileName: string | null;
+  folderName: string | null;
+  kind: string;
+  matchVersion: string;
+  name: string;
+  providerName: string;
+  runtimeMs: number | null;
+  titleId: string;
+  year: number | null;
+}
+
+export interface TitleMatchSuggestions {
+  kind: string;
+  providerName: string;
+  query: string;
+  suggestions: readonly MatchSuggestion[];
+  titleId: string;
+  year: number | null;
+}
+
 export interface Track {
   atmos?: boolean;
   audioDescription: boolean;
@@ -472,7 +536,6 @@ export interface Track {
   codec: string;
   commentary: boolean;
   default: boolean;
-  derived?: boolean;
   derivedFrom?: string;
   forced: boolean;
   hearingImpaired: boolean;
@@ -583,4 +646,4 @@ export interface WidePicture {
 export const service = "jellyscale";
 export const actions = ["ask-operator", "check-address", "choose-another", "play-again", "reload", "reload-playlist", "retry", "sign-in", "update-app"] as const;
 export type Action = (typeof actions)[number];
-export const reasons = ["account-off", "account-stream-limit", "cannot-approve", "cannot-convert-now", "cannot-play-yet", "code-ended", "collection-changed", "collection-full", "collection-not-found", "conversion-stopped", "data-cap-not-met", "device-cannot-play", "device-not-found", "failed", "film-changed", "film-gone", "film-unreadable", "invalid-range", "invalid-request", "last-person", "list-changed", "machines-busy", "machines-too-slow", "name-not-valid", "name-taken", "no-access", "not-allowed", "not-offered", "not-ready", "not-signed-in", "permission-left-out", "picture-not-found", "playback-ended", "proof-other-person", "provider-cannot-renew", "provider-did-not-ask", "provider-refused", "provider-unavailable", "rendition-unavailable", "request-timed-out", "sign-in-ended", "stream-moved", "title-not-found", "too-busy", "too-many-codes", "too-many-collections", "too-many-people", "track-not-found", "track-unavailable", "unavailable", "unknown-address", "version-not-found", "version-not-served", "wrong-origin"] as const;
+export const reasons = ["account-off", "account-stream-limit", "cannot-approve", "cannot-convert-now", "cannot-play-yet", "code-ended", "collection-changed", "collection-full", "collection-not-found", "conversion-stopped", "data-cap-not-met", "device-cannot-play", "device-not-found", "failed", "film-changed", "film-gone", "film-unreadable", "invalid-range", "invalid-request", "last-person", "list-changed", "machines-busy", "machines-too-slow", "match-changed", "match-not-found", "metadata-provider-not-configured", "metadata-provider-unavailable", "name-not-valid", "name-taken", "no-access", "not-allowed", "not-offered", "not-ready", "not-signed-in", "operator-required", "permission-left-out", "picture-not-found", "playback-ended", "proof-other-person", "provider-cannot-renew", "provider-did-not-ask", "provider-refused", "provider-unavailable", "rendition-unavailable", "request-timed-out", "sign-in-ended", "stream-moved", "title-not-found", "too-busy", "too-many-codes", "too-many-collections", "too-many-people", "track-not-found", "track-unavailable", "unavailable", "unknown-address", "version-not-found", "version-not-served", "wrong-origin"] as const;

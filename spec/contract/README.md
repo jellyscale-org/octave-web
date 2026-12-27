@@ -6,7 +6,7 @@ jellyscale keeps the fragments named in `source.json` under `internal/contract/v
 
 To pin a new commit, change `source.json` or pass the commit to `node tools/update-contract.mjs <commit>`. The script fetches the fragments, joins them as jellyscale does and rewrites `contract.json`. `pnpm generate` then regenerates the checked-in models; CI fails when one is stale.
 
-`fixtures/subtitles/` holds the server-free answers jellyscale publishes for picture subtitles, copied from the same commit: playback answers, an identity that lists them, refusals and the cases that pair them. Replace them with the pin.
+`fixtures/subtitles/` holds the server-free answers jellyscale publishes for picture subtitles, copied from the same commit: playback answers, refusals and the cases that pair them. Replace them with the pin.
 
 The generator supports objects with properties or a map of values, arrays, strings, booleans, whole numbers, numbers, references to another model, a string that may be null, a whole number that may be null, a number that may be null, a list that may be null a reference that may be null, an object's `oneOf` of required fields, and a conditional `oneOf` that pins a field to a constant in each branch and forbids every companion field of the other branch in a branch, whose fields stay optional; a string's pattern, format, enum or length, a whole number's minimum or format and a number's minimum or maximum are not enforced. It stops on any other schema construct, so a new pin that needs one needs generator support first.
 

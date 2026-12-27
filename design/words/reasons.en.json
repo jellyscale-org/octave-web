@@ -361,6 +361,31 @@
       "when": "Too many codes from this account matched no TV.",
       "use": "octave.unknown-reason",
       "designReview": true
+    },
+    "match-changed": {
+      "when": "The title’s match changed after it was read.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "match-not-found": {
+      "when": "The film or show chosen is no longer listed where its details come from.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "operator-required": {
+      "when": "Only an operator may do this, and this account isn’t one.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "metadata-provider-not-configured": {
+      "when": "The server has no key for the service that titles’ details come from.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "metadata-provider-unavailable": {
+      "when": "The service that titles’ details come from didn’t answer.",
+      "use": "octave.unknown-reason",
+      "designReview": true
     }
   },
   "octave": {

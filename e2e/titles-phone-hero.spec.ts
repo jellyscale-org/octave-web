@@ -9,7 +9,7 @@ import { seedSignIn } from "./signIn.ts";
 test.use({ storageState: emptyBrowser, hasTouch: true });
 
 const quietCoast = "5eb97db7-0e14-4f7e-a883-38f7173f875f";
-const servedWide = `/api/stream/v1/pictures/film-1/${createHash("sha256").update("birch").digest("base64url")}`;
+const servedWide = `/api/stream/v1/pictures/film-1/poster/${createHash("sha256").update("birch").digest("base64url")}`;
 const longDescription = [
   "A keeper returns to a coast lashed by storms, where the lamp has been dark for a year and the village will not say why.",
   "She finds the logbook torn, the boats pulled high up the shingle, and a light in the old signal house that no one lit.",

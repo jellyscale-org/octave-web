@@ -1,8 +1,8 @@
 import { decodeIdentity, decodeMe, decodeWebDevice } from "../contract/answers.ts";
 import { callServer, type Answer } from "./client.ts";
 
-// What the session reads from the server's answers: who is signed in and as which profile, when, whether the server
-// signs a browser in, and the words a failed answer shows.
+// What the session reads from the server's answers: who is signed in and as which profile, when, whether a server
+// answers, and the words a failed answer shows.
 
 export type SessionNotice =
   | { kind: "signed-out" }
@@ -51,13 +51,11 @@ export function signedInAtOf(body: unknown): number | null {
 
 export type Offer = { kind: "problem"; notice: SessionNotice } | { kind: "offered" };
 
-// Whether the server signs in a browser.
+// Whether a jellyscale answers at this address, asked before the browser leaves its page to sign in.
 export function offerOf(answer: Answer): Offer {
   if (answer.kind !== "ok") return { kind: "problem", notice: problemOf(answer) };
   try {
-    const version = decodeIdentity(answer.body).versions.find((served) => served.version === "v1");
-    const offers = version !== undefined && ["webSignIn", "finishWebSignIn"].every((name) => version.operations.includes(name));
-    if (!offers) return { kind: "problem", notice: { kind: "refused", reason: "not-offered", action: "ask-operator" } };
+    decodeIdentity(answer.body);
     return { kind: "offered" };
   } catch {
     return { kind: "problem", notice: { kind: "foreign" } };

@@ -135,12 +135,6 @@ test("a save that fails returns the row to its earlier choice and says so", asyn
   await expect(audioRow(page, filmsDefault)).toBeVisible();
 });
 
-test("a server that keeps no languages shows no Languages section", async ({ page }) => {
-  await openSettings(page, { "fake-identity": "no-languages" });
-  await expect(page.getByRole("heading", { name: "Name", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Languages", exact: true })).toHaveCount(0);
-});
-
 test("every row is reached by keyboard, and the screen holds at 320 px with no serious finding", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await openSettings(page);
@@ -270,25 +264,6 @@ test("Try again keeps focus on its button, also when the retry fails", async ({ 
   await page.keyboard.press("Enter");
   await expect(tryAgain).toBeFocused();
   await expect(page.getByText(words["error.loadLanguages"]())).toBeVisible();
-});
-
-test("a server that keeps no languages never shows the heading or the loading rows while it is asked", async ({ page }) => {
-  let release: () => void = () => undefined;
-  const gate = new Promise<void>((resolve) => { release = resolve; });
-  await page.route(`${fakeServerAddress}api`, async (route) => {
-    await gate;
-    await route.continue();
-  });
-  await fakeCookies(page.context(), { "fake-identity": "no-languages" });
-  await seedSignIn(page, page.request);
-  await page.goto(settingsAddress);
-  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Languages", exact: true })).toHaveCount(0);
-  await expect(page.getByText("Audio", { exact: true })).toHaveCount(0);
-
-  release();
-  await screenReady(page, "Settings");
-  await expect(page.getByRole("heading", { name: "Languages", exact: true })).toHaveCount(0);
 });
 
 test("a save is not sent under a key another tab signed in with", async ({ page }) => {

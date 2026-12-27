@@ -1,9 +1,8 @@
 import { actions, service, type Action, type AudioHLSRendition, type Chapter, type Chosen, type DeliveredPicture, type ContinueWatching, type ContinueWatchingEntry, type Device as PinnedDevice, type DeviceList, type Episode, type EpisodeDetails, type Film, type FilmDetails, type FilmList, type How as PinnedHow, type HowSound, type Identity, type IdentityVersion, type LanguagePreferencesRequest, type LetterList, type LetterListLetter, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type Playback as PinnedPlayback, type PlaybackDelivery as PinnedDelivery, type Profile, type ProfileList, type Refusal, type Rendition, type SearchEntry, type SearchResults, type Season, type SeasonDetails, type Show, type ShowDetails, type ShowList, type SignedInDevice, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WebDevice, type WidePicture } from "./models.ts";
 
-// The pinned contract still requires how.container, which the simplified one drops, so it is never read: how.as says
-// the same. What the app can do without is optional here, so an answer that leaves it out still reads.
+// What the app can do without is optional here, so an answer that leaves it out still reads.
 export type ShownPicture = Omit<DeliveredPicture, "rangePreservation"> & { rangePreservation?: string };
-export type How = Omit<PinnedHow, "container" | "picture"> & { picture: ShownPicture };
+export type How = Omit<PinnedHow, "picture"> & { picture: ShownPicture };
 export type Playback = Omit<PinnedPlayback, "how" | "renditionId"> & { how: How; renditionId?: string };
 export type PlaybackDelivery = Omit<PinnedDelivery, "how"> & { how: How };
 export type Device = Omit<PinnedDevice, "device"> & { device?: SignedInDevice };

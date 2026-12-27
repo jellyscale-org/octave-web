@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { untrusted } from "../src/data/untrusted.ts";
 import { words } from "../src/words.ts";
-import { answerIn, answerShapes, emptyBrowser, fakeServerAddress } from "./servers.ts";
+import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 import { watchPolicy } from "./violations.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
@@ -93,60 +93,57 @@ async function clickTimeline(page: Page, seconds: number, lengthSeconds: number)
   await page.mouse.click(box.x + (box.width * seconds) / lengthSeconds, box.y + box.height / 2);
 }
 
-for (const shape of answerShapes) {
-  test(`a film whose sound the browser can't play as a file plays converted, reports on the film's clock and says what was converted (${shape} answers)`, async ({ page }) => {
-    await answerIn(page, shape);
-    const violations = await watchPolicy(page);
-    const media: Request[] = [];
-    page.on("request", (request) => {
-      if (path(request).startsWith("/api/stream/")) media.push(request);
-    });
-    await cookie(page, "fake-film", "converted");
-    // Play asks for 4 s reports in both states; the silence limit is much longer.
-    await cookie(page, "fake-report-every", "4000");
-    await cookie(page, "fake-silence", "60000");
-    const asked = page.waitForRequest(isPlay);
-    await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
-    const { device } = (await asked).postDataJSON() as PlayBody;
-    expect(device.delivery).toEqual(["file", "hls"]);
-    expect(device.file?.subtitlesByContainer).toEqual({});
-    expect(device.file).not.toHaveProperty("subtitles");
-
-    await startPlaying(page);
-    await expectReportsEvery(page, false, 4_000);
-
-    // Paused, the place stays put: the report is the stream's time plus where the stream starts in the film.
-    const pausedReport = page.waitForRequest((request) => isReport(request, true));
-    await video(page).hover();
-    await page.getByRole("button", { name: words["action.pause"](), exact: true }).click();
-    const pausedAt = reportedAt(await pausedReport);
-    expect(Math.abs(pausedAt - ((await currentTime(page)) * 1000 + streamStartMs))).toBeLessThan(300);
-    await expectReportsEvery(page, true, 4_000);
-
-    await page.getByRole("button", { name: words["action.howItPlays"]() }).click();
-    const facts = page.getByRole("dialog", { name: words["heading.howItPlays"]() });
-    await expect(facts).toContainText(words["info.convertsSound"]());
-    await expect(facts).toContainText(words["info.containerNotPlayed"]());
-    const sound = facts.getByRole("row", { name: new RegExp(`^${words["info.sound"]()}`) });
-    await expect(sound).toContainText("English stereo");
-    await expect(sound).toContainText(words["info.soundNotPlayed"]({ format: words["tracks.formatTruehd"]() }));
-    await page.keyboard.press("Escape");
-
-    // Every playlist and segment is asked for inside the link, with nothing of the account, and never shows.
-    expect(page.url()).not.toContain("/api/stream/");
-    expect(media.map(path).some((name) => name.endsWith("/p/init.mp4"))).toBe(true);
-    for (const request of media) {
-      const headers = await request.allHeaders();
-      expect(headers["jellyscale-page-key"]).toBeUndefined();
-      expect(headers["cookie"]).toBeUndefined();
-    }
-
-    const ended = page.waitForRequest(isEnd);
-    await page.getByRole("link", { name: filmBack }).click();
-    await ended;
-    expect(await violations()).toEqual([]);
+test("a film whose sound the browser can't play as a file plays converted, reports on the film's clock and says what was converted", async ({ page }) => {
+  const violations = await watchPolicy(page);
+  const media: Request[] = [];
+  page.on("request", (request) => {
+    if (path(request).startsWith("/api/stream/")) media.push(request);
   });
-}
+  await cookie(page, "fake-film", "converted");
+  // Play asks for 4 s reports in both states; the silence limit is much longer.
+  await cookie(page, "fake-report-every", "4000");
+  await cookie(page, "fake-silence", "60000");
+  const asked = page.waitForRequest(isPlay);
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  const { device } = (await asked).postDataJSON() as PlayBody;
+  expect(device.delivery).toEqual(["file", "hls"]);
+  expect(device.file?.subtitlesByContainer).toEqual({});
+  expect(device.file).not.toHaveProperty("subtitles");
+
+  await startPlaying(page);
+  await expectReportsEvery(page, false, 4_000);
+
+  // Paused, the place stays put: the report is the stream's time plus where the stream starts in the film.
+  const pausedReport = page.waitForRequest((request) => isReport(request, true));
+  await video(page).hover();
+  await page.getByRole("button", { name: words["action.pause"](), exact: true }).click();
+  const pausedAt = reportedAt(await pausedReport);
+  expect(Math.abs(pausedAt - ((await currentTime(page)) * 1000 + streamStartMs))).toBeLessThan(300);
+  await expectReportsEvery(page, true, 4_000);
+
+  await page.getByRole("button", { name: words["action.howItPlays"]() }).click();
+  const facts = page.getByRole("dialog", { name: words["heading.howItPlays"]() });
+  await expect(facts).toContainText(words["info.convertsSound"]());
+  await expect(facts).toContainText(words["info.containerNotPlayed"]());
+  const sound = facts.getByRole("row", { name: new RegExp(`^${words["info.sound"]()}`) });
+  await expect(sound).toContainText("English stereo");
+  await expect(sound).toContainText(words["info.soundNotPlayed"]({ format: words["tracks.formatTruehd"]() }));
+  await page.keyboard.press("Escape");
+
+  // Every playlist and segment is asked for inside the link, with nothing of the account, and never shows.
+  expect(page.url()).not.toContain("/api/stream/");
+  expect(media.map(path).some((name) => name.endsWith("/p/init.mp4"))).toBe(true);
+  for (const request of media) {
+    const headers = await request.allHeaders();
+    expect(headers["jellyscale-page-key"]).toBeUndefined();
+    expect(headers["cookie"]).toBeUndefined();
+  }
+
+  const ended = page.waitForRequest(isEnd);
+  await page.getByRole("link", { name: filmBack }).click();
+  await ended;
+  expect(await violations()).toEqual([]);
+});
 
 // The player gives up on playback that makes no progress for 15 s, but hls.js asks for a segment for longer than that:
 // while it still asks, the film waits. Segment 1 is 2 s to 4 s into the stream.

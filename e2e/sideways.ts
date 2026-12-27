@@ -9,7 +9,7 @@ export const sidewaysPhones = [{ width: 782, height: 269 }, { width: 844, height
 
 export const twoLineName = "The Lighthouse at the End of Every Long and Bitter Northern Winter";
 
-const wideAddress = `/api/stream/v1/pictures/film-1/${createHash("sha256").update("birch").digest("base64url")}`;
+const wideAddress = `/api/stream/v1/pictures/film-1/poster/${createHash("sha256").update("birch").digest("base64url")}`;
 export const widePicture = { link: wideAddress, width: 1280, height: 720, lettering: false };
 
 // The fake's answer for one title, with some of its facts changed.

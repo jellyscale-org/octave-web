@@ -10,8 +10,8 @@ test.use({ storageState: emptyBrowser });
 
 const quietCoast = "5eb97db7-0e14-4f7e-a883-38f7173f875f";
 const harbour = "0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4e11";
-const quietCoastPoster = `/api/stream/v1/pictures/${quietCoast}/q8bVb0d2mJx4Lk1nT7pZcA3sR9yE6uWf0hG2jK5oN1M`;
-const harbourPoster = `/api/stream/v1/pictures/${harbour}/Vn3Kp8sQ1xD7cF0bH4mJ2wL9tR6yA5eG1uZ3iO8kN0E`;
+const quietCoastPoster = `/api/stream/v1/pictures/${quietCoast}/poster/q8bVb0d2mJx4Lk1nT7pZcA3sR9yE6uWf0hG2jK5oN1M`;
+const harbourPoster = `/api/stream/v1/pictures/${harbour}/poster/Vn3Kp8sQ1xD7cF0bH4mJ2wL9tR6yA5eG1uZ3iO8kN0E`;
 
 async function open(page: Page, address: string) {
   await seedSignIn(page, page.request);

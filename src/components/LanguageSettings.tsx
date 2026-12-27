@@ -11,7 +11,7 @@ import {
   type Languages,
   type SubtitleMode,
 } from "../data/languagePreferences.ts";
-import { languagesOffered, loadLanguages, saveLanguages } from "../signIn/languages.ts";
+import { loadLanguages, saveLanguages } from "../signIn/languages.ts";
 import { words } from "../words.ts";
 import { ChoiceMenu, type Choice, type ChoiceFilter } from "./ChoiceMenu.tsx";
 import { Icon } from "./Icons.tsx";
@@ -23,12 +23,8 @@ type Row = "audio" | "subtitles" | "subtitleLanguage";
 const filmsDefaultId = "films-default";
 
 type Load =
-  // Asking whether this server keeps languages: nothing is drawn until it says.
-  | { kind: "checking" }
   | { kind: "loading" }
   | { kind: "failed" }
-  // This server keeps no languages: there is no section.
-  | { kind: "not-offered" }
   | { kind: "ready" };
 
 interface Pick {
@@ -151,7 +147,7 @@ function LanguageRows({ shown, failedRow, onChange }: LanguageRowsProps) {
 // The profile's audio and subtitle languages, kept by the server for the profile on every device. A change is shown
 // at once and saved; a save that fails puts the row back and says so.
 export function LanguageSettings({ name }: { name: string }) {
-  const [load, setLoad] = useState<Load>({ kind: "checking" });
+  const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [shown, setShown] = useState<Languages | null>(null);
   const [failedRow, setFailedRow] = useState<Row | null>(null);
   // How many times a load failed, so a failure tried again is said again.
@@ -164,15 +160,9 @@ export function LanguageSettings({ name }: { name: string }) {
   const waiting = useRef<Pick | null>(null);
   const asking = useRef<AbortController | null>(null);
 
-  const ask = useCallback(async (first: boolean) => {
+  const ask = useCallback(async () => {
     asking.current?.abort();
     const { signal } = (asking.current = new AbortController());
-    const offer = await languagesOffered(signal);
-    if (signal.aborted) return;
-    if (offer === "not-offered") return setLoad({ kind: "not-offered" });
-    if (offer === "failed") return fail();
-    // A retry keeps the error and its button in place until the answer comes.
-    if (first) setLoad({ kind: "loading" });
     const kept = await loadLanguages(signal);
     if (signal.aborted) return;
     if (kept === null) return fail();
@@ -188,16 +178,14 @@ export function LanguageSettings({ name }: { name: string }) {
   }, []);
 
   useEffect(() => {
-    void ask(true);
+    void ask();
     return () => asking.current?.abort();
   }, [ask]);
-
-  if (load.kind === "checking" || load.kind === "not-offered") return null;
 
   async function retry() {
     if (retrying) return;
     setRetrying(true);
-    await ask(false);
+    await ask();
     setRetrying(false);
   }
 
