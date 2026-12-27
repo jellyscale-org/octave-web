@@ -1,4 +1,4 @@
-import { actions, service, type Action, type Chapter, type Chosen, type DeliveredPicture, type ContinueWatching, type ContinueWatchingEntry, type Device as PinnedDevice, type DeviceList, type Episode, type EpisodeDetails, type Film, type FilmDetails, type FilmList, type How as PinnedHow, type HowSound, type Identity, type IdentityVersion, type LanguagePreferencesRequest, type LetterList, type LetterListLetter, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type Playback as PinnedPlayback, type PlaybackDelivery as PinnedDelivery, type Profile, type ProfileList, type Refusal, type Rendition, type SearchEntry, type SearchResults, type Season, type SeasonDetails, type Show, type ShowDetails, type ShowList, type SignedInDevice, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WebDevice, type WidePicture } from "./models.ts";
+import { actions, service, type Action, type AudioHLSRendition, type Chapter, type Chosen, type DeliveredPicture, type ContinueWatching, type ContinueWatchingEntry, type Device as PinnedDevice, type DeviceList, type Episode, type EpisodeDetails, type Film, type FilmDetails, type FilmList, type How as PinnedHow, type HowSound, type Identity, type IdentityVersion, type LanguagePreferencesRequest, type LetterList, type LetterListLetter, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type Playback as PinnedPlayback, type PlaybackDelivery as PinnedDelivery, type Profile, type ProfileList, type Refusal, type Rendition, type SearchEntry, type SearchResults, type Season, type SeasonDetails, type Show, type ShowDetails, type ShowList, type SignedInDevice, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WebDevice, type WidePicture } from "./models.ts";
 
 // The pinned contract still requires how.container, which the simplified one drops, so it is never read: how.as says
 // the same. What the app can do without is optional here, so an answer that leaves it out still reads.
@@ -604,17 +604,30 @@ function how(value: unknown): How {
   };
 }
 
+function audioRendition(value: unknown): AudioHLSRendition {
+  const entry = object(value, "an audio rendition");
+  return {
+    hlsRenditionId: text(field(entry, "hlsRenditionId"), "rendition.hlsRenditionId"),
+    groupId: text(field(entry, "groupId"), "rendition.groupId"),
+    name: text(field(entry, "name"), "rendition.name"),
+    codec: text(field(entry, "codec"), "rendition.codec"),
+    channels: wholeNumber(field(entry, "channels"), "rendition.channels"),
+  };
+}
+
 function trackDelivery(value: unknown): TrackDelivery {
   const entry = object(value, "a track delivery");
   const fileOrder = field(entry, "fileOrder");
   const reason = field(entry, "reason");
   const link = field(entry, "link");
+  const renditions = field(entry, "hlsRenditions");
   return {
     trackId: text(field(entry, "trackId"), "track.trackId"),
     delivery: text(field(entry, "delivery"), "track.delivery"),
     fileOrder: fileOrder === null ? null : wholeNumber(fileOrder, "track.fileOrder"),
     reason: reason === null ? null : text(reason, "track.reason"),
     ...(absent(link) ? {} : { link: text(link, "track.link") }),
+    ...(absent(renditions) ? {} : { hlsRenditions: array(renditions, "track.hlsRenditions").map(audioRendition) }),
   };
 }
 

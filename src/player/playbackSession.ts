@@ -10,6 +10,7 @@ import { soundNotSent, atAccountLimit, interrupts, leavesFilmPlaying, playable, 
 import { forcedAhead, withSigns, type Answered } from "./forcedSubtitles.ts";
 import { sameSound, sameSubtitle, soleSound } from "./movedVersion.ts";
 import { createReporting } from "./playbackReports.ts";
+import { heardSounds, selectedRenditions } from "./separateSound.ts";
 import type { PlaybackServer, PlaybackTarget, Session, SessionState, SessionSubtitles, SessionVideo, SubtitleOutcome } from "./playbackSessionTypes.ts";
 import type { Stop } from "./watchdog.ts";
 
@@ -348,6 +349,16 @@ export function createSession(
     }
   }
 
+  // A sound in a stream of its own: the player is told which, and says which plays, for the reports.
+  function withSound(playback: Playback, source: PlayerSource): PlayerSource {
+    const renditions = selectedRenditions(playback);
+    if (renditions.length === 0) return source;
+    const playing = (rendition: string | undefined) => {
+      if (reports.current === playback) reports.sounding(rendition);
+    };
+    return { ...source, sound: { renditions, playing } };
+  }
+
   function play(playback: Playback, source: PlayerSource, device: DeviceStatement, hints: Hints) {
     // Subtitles that show are lost anew the next time they don't come.
     if (playback.selectedSubtitleTrackId !== undefined) toldSubtitles.delete(playback.selectedSubtitleTrackId);
@@ -355,13 +366,14 @@ export function createSession(
     endedCurrent = false;
     endsSoon = false;
     reports.start(playback);
+    playback.audio = heardSounds(playback);
     currentLink = source.link;
     currentKind = source.kind;
     waitsPaused = source.start?.paused ?? false;
     versionId = playback.versionId;
     const plays = device.audio ?? [];
     const audio = { versionId: playback.versionId, tracks: playback.audio, how: playback.how, plays };
-    shown = { source, audio, pickedId: playback.selectedSubtitleTrackId };
+    shown = { source: withSound(playback, source), audio, pickedId: playback.selectedSubtitleTrackId };
     set({ status: "playing", source: shown.source, audio: { ...audio, refusedId: refusedPick }, subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids() });
   }
 

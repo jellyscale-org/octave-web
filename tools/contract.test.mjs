@@ -41,9 +41,8 @@ function exampleAnswers() {
 
 
 // An answer as the app reads it: how.as says how it is sent, so how.container goes unread, and so does the rendition.
-// The app does not ask for separate audio, so it reads no audio renditions.
 const asRead = (answer) => JSON.parse(JSON.stringify(answer, function (name, value) {
-  return name === "hlsRenditions" || (name === "container" && "as" in this) || (name === "rendition" && "how" in this) ? undefined : value;
+  return (name === "container" && "as" in this) || (name === "rendition" && "how" in this) ? undefined : value;
 }));
 
 // The simplified contract drops these, and names a playback's rendition as text.

@@ -39,6 +39,13 @@ export interface PictureSubtitle {
   readonly label?: string;
 }
 
+// The sound to play of a stream that carries its sounds apart: by the ids the stream has for it, and told which of them
+// plays, or that none does.
+export interface SeparateSound {
+  readonly renditions: readonly string[];
+  playing(rendition: string | undefined): void;
+}
+
 // What to play. Every link is secret: never logged, stored, shown or put in an address.
 export interface PlayerSource {
   readonly link: string;
@@ -51,6 +58,8 @@ export interface PlayerSource {
   readonly streamStart?: number;
   readonly subtitles: readonly SubtitleLink[];
   readonly pictures?: PictureSubtitle;
+  // Where the stream's sounds come apart from its picture.
+  readonly sound?: SeparateSound;
   // From the beginning, playing, unless it says otherwise.
   readonly start?: PlayerStart;
   // The film's length as the server knows it; without it, as the browser reports it.
@@ -159,7 +168,7 @@ export async function startEngine(
     if (source.kind === "file") return startFile(video, source, scope, heard, signal);
     const { startStream } = await import("./streamEngine.ts");
     if (signal.aborted) return idle;
-    return startStream(video, scope, startAt, heard, source.streamStart ?? 0, source.subtitles);
+    return startStream(video, scope, startAt, heard, source.streamStart ?? 0, source.subtitles, source.sound);
   };
   if (!source.pictures) return start(listener);
   const { withPictures } = await import("./pictureEngine.ts");
