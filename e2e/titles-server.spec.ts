@@ -597,13 +597,15 @@ test.describe("in a wide window", () => {
 
   test("an episode's synopsis shows cleaned of invisible characters, and one with nothing readable shows none", async ({ page }) => {
     const synopses: Record<string, string> = { "tide-1-2": "\u200b\u00ad", "tide-1-3": "Spring\u00adtide turns the\u200b harbour." };
-    await page.route((address) => address.pathname.startsWith("/api/v1/titles/tide-1-"), async (route) => {
+    await page.route(/\/api\/v1\/titles\/tide-1-[23]$/, async (route) => {
       const response = await route.fetch();
       const body = await response.json();
-      const description = synopses[body.id];
-      await route.fulfill({ status: 200, json: description === undefined ? body : { ...body, description } });
+      await route.fulfill({ status: 200, json: { ...body, description: synopses[body.id] } });
     });
+    // A card still waiting for its details shows no synopsis either, so both answers come before the checks.
+    const answered = Promise.all(Object.keys(synopses).map((id) => page.waitForResponse(`**/api/v1/titles/${id}`)));
     await openSignedIn(page, titleAddress("show-tidewater"));
+    await answered;
     const cards = page.locator(".episode-card");
     await expect(cards.nth(2).locator(".episode-card__about")).toHaveText("\u2068Springtide turns the harbour.\u2069");
     await expect(cards.nth(1).locator(".episode-card__about")).toHaveCount(0);
