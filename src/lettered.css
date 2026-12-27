@@ -1,0 +1,174 @@
+/*
+ * A stage over a wide picture whose own art shows the title (Stage.tsx, `data-lettering`). The title is printed over
+ * the words only while that picture isn't there; its place is kept after, so nothing moves as the picture arrives.
+ */
+
+/* ---------- The picture, and the title printed until it comes ---------- */
+
+[data-lettering] .title-card__picture,
+[data-lettering] .stacked__place .picture__image {
+  opacity: 0;
+}
+
+[data-lettering="shown"] .title-card__picture,
+[data-lettering="shown"] .stacked__place .picture__image {
+  opacity: 1;
+  transition: opacity var(--sys-motion-duration-crossfade) var(--sys-motion-easing-standard);
+}
+
+[data-lettering="held"] .title-card__picture,
+[data-lettering="held"] .stacked__place .picture__image,
+[data-lettering="failed"] .title-card__picture,
+[data-lettering="failed"] .stacked__place .picture__image {
+  opacity: 1;
+}
+
+[data-lettering] .title-card__printed {
+  visibility: hidden;
+  opacity: 0;
+}
+
+[data-lettering="printed"] .title-card__printed,
+[data-lettering="failed"] .title-card__printed {
+  visibility: visible;
+  opacity: 1;
+}
+
+[data-lettering="shown"] .title-card__printed {
+  transition:
+    opacity var(--sys-motion-duration-crossfade) var(--sys-motion-easing-standard),
+    visibility 0s linear var(--sys-motion-duration-crossfade);
+}
+
+/* As wide as the page allows, while the words under it, and so the scrim, keep their own width. */
+.title-card .title-card__name.title-card__printed {
+  inline-size: max-content;
+  max-inline-size: calc(100cqi - 2 * var(--stage-inset));
+  margin-inline-end: -100cqi;
+  margin-block-end: calc(var(--sys-space-s) - var(--lift, 0px));
+}
+
+/* ---------- The description on one line, and More ---------- */
+
+.title-card__description--line:not([data-open]) {
+  display: flex;
+  gap: 0.35em;
+}
+
+.title-card__description--line:not([data-open]) > .title-card__said {
+  overflow: hidden;
+  min-inline-size: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title-card__more {
+  flex: none;
+  min-block-size: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sys-color-text-primary);
+  font: inherit;
+  font-weight: var(--ref-font-weight-semibold);
+  cursor: pointer;
+}
+
+/* ---------- The stacked form ---------- */
+
+.stacked[data-lettering] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.stacked[data-lettering] .stacked__place {
+  grid-area: 1 / 1;
+  background: var(--sys-color-ground);
+}
+
+.stacked[data-lettering] .stacked__place > .picture {
+  background: transparent;
+}
+
+.stacked[data-lettering] .stacked__words {
+  grid-area: 2 / 1;
+}
+
+/* Over the picture's foot, just above the words, and under the top bar however long it is. */
+.stacked[data-lettering] .title-card__name.title-card__printed {
+  position: relative;
+  isolation: isolate;
+  grid-area: 1 / 1;
+  align-self: end;
+  margin: calc(var(--header-block-size) + var(--sys-space-s)) var(--page-edge) calc(var(--stacked-overlap) + var(--sys-space-s));
+}
+
+/* Its picture failed and a poster may stand in for it: the title keeps the title's ground behind it. */
+.stacked[data-lettering="failed"] .title-card__printed::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -4rem calc(-1 * var(--page-edge)) calc(-1 * var(--sys-space-l));
+  background: var(--sys-color-ground);
+  opacity: 0.94;
+  mask-image: linear-gradient(to top, #000 calc(100% - 3rem), transparent);
+}
+
+@media (max-width: @breakpoint(ref.breakpoint.width.lead-stacked-max)) {
+  .lead--stacked .stacked[data-lettering] {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .lead--stacked .stacked[data-lettering] .stacked__place {
+    grid-area: auto;
+  }
+
+  /* Over the words' ground below, which eases out behind the title. */
+  .stacked[data-lettering] .title-card__name.title-card__printed {
+    z-index: 1;
+    margin-block-end: var(--sys-space-s);
+  }
+
+  /* The picture runs on behind the words here, and its lettering can be bright right under them: the title's ground
+     stands behind every word, easing out over 6 rem above them. */
+  .stacked[data-lettering] .stacked__words {
+    isolation: isolate;
+  }
+
+  .stacked[data-lettering] .stacked__words::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -7rem 0 0;
+    background: var(--sys-color-ground);
+    opacity: 0.94;
+    mask-image: linear-gradient(
+      to top,
+      #000 calc(100% - 6rem),
+      rgb(0 0 0 / 72%) calc(100% - 4rem),
+      rgb(0 0 0 / 20%) calc(100% - 1.5rem),
+      transparent
+    );
+    pointer-events: none;
+  }
+}
+
+/* ---------- A phone held sideways: the facts and Play at the foot of the first screen, then the rest ---------- */
+
+@media (min-width: calc(@breakpoint(ref.breakpoint.width.tab-bar-max) + 1px)) and (max-height: @breakpoint(ref.breakpoint.height.player-short-max)) {
+  .title-page .title-card[data-lettering] .title-card__first {
+    display: flex;
+    min-block-size: calc(100svh - var(--header-block-size) - var(--sys-space-s) - var(--sys-space-xs) / 2 - var(--ref-space-16));
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+
+  /* The title and the facts change places here, with the one gap between them that the other pages have. */
+  .title-page .title-card[data-lettering] .title-card__printed {
+    margin-block-end: var(--sys-space-xs);
+  }
+
+  .title-page .title-card[data-lettering] .title-card__meta {
+    margin-block-end: 0;
+  }
+}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { currentPoster, posterArt, posterOutcome, retryWait, wideArt } from "./posters.ts";
+import { currentPoster, letteredArt, posterArt, posterOutcome, retryWait, wideArt } from "./posters.ts";
 
 const origin = "https://octave.example";
 const stale = `${origin}/api/stream/v1/pictures/one/old`;
@@ -48,6 +48,15 @@ test("a server's wide picture is resolved on this origin, unless it carries the 
   assert.equal(wideArt({ ...wide, link: "https://elsewhere.example/wide" }), undefined);
   assert.equal(wideArt({ ...wide, width: 2000, height: 3000 }), undefined);
   assert.equal(wideArt({ ...wide, width: 1000, height: 1000 }), undefined);
+});
+
+test("a wide picture that carries the title's lettering is told apart, for a stage alone", () => {
+  const lettered = { ...wide, lettering: true };
+  assert.equal(letteredArt(lettered), `${origin}${wide.link}`);
+  assert.equal(letteredArt(wide), undefined);
+  assert.equal(letteredArt(null), undefined);
+  assert.equal(letteredArt({ ...lettered, link: "https://elsewhere.example/wide" }), undefined);
+  assert.equal(letteredArt({ ...lettered, width: 2000, height: 3000 }), undefined);
 });
 
 test("a poster's path is used as given against this origin, and a link anywhere else is no poster", () => {

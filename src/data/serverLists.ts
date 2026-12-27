@@ -4,7 +4,7 @@ import { filmLetters, filmPage, showLetters, showPage, type CatalogOrder, type C
 import { letterOf, type BrowseKind, type SortId } from "./browse.ts";
 import type { DisplayTitle } from "./display.ts";
 import { answersEra, keptAnswers, leavesKept } from "./keptAnswers.ts";
-import { posterArt, wideArt } from "./posters.ts";
+import { letteredArt, posterArt, wideArt } from "./posters.ts";
 import { cleanName } from "./untrusted.ts";
 
 // Vite replaces this at build time: sample builds keep their invented library, every other build asks the server.
@@ -42,8 +42,13 @@ type Listed = Pick<Film | Show, "id" | "name" | "year" | "poster" | "widePicture
 function listedArt(entry: Listed): DisplayTitle["art"] {
   const poster = posterArt(entry.poster)?.poster;
   const wide = wideArt(entry.widePicture);
-  if (poster === undefined && wide === undefined) return undefined;
-  return { ...(poster === undefined ? {} : { poster }), ...(wide === undefined ? {} : { wide }) };
+  const lettered = letteredArt(entry.widePicture);
+  if (poster === undefined && wide === undefined && lettered === undefined) return undefined;
+  return {
+    ...(poster === undefined ? {} : { poster }),
+    ...(wide === undefined ? {} : { wide }),
+    ...(lettered === undefined ? {} : { lettered }),
+  };
 }
 
 // What a card told, noted as the viewer opens it, so its title's page shows that at once while the rest loads.
