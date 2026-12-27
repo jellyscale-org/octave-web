@@ -32,6 +32,21 @@ async function openRooms(page: Page, changes: Record<string, unknown> = {}) {
   await openTitle(page, rooms, typeof changes.name === "string" ? changes.name : "12 Rooms");
 }
 
+// From its card among the films, which already tells the page of the picture.
+async function openFromFilms(page: Page, beforeOpening = async () => {}) {
+  await page.route((address) => address.pathname === "/api/v1/films", async (route) => {
+    const body = await (await route.fetch()).json() as { films: Record<string, unknown>[] };
+    await route.fulfill({ json: { ...body, films: body.films.map((film) => (film.id === rooms ? { ...film, widePicture: letteredPicture } : film)) } });
+  });
+  await changeTitle(page, rooms, facts);
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}#/films`);
+  const card = page.getByRole("link", { name: /^12 Rooms, / });
+  await expect(card).toBeVisible();
+  await beforeOpening();
+  await card.click();
+}
+
 async function topOf(page: Page, part = play(page)): Promise<number> {
   const box = await part.boundingBox();
   if (!box) throw new Error("the part is not drawn");
@@ -98,17 +113,36 @@ test.describe("in a wide window", () => {
 
   test("the page opens with focus on its title, as any title's page does", async ({ page }) => {
     await serveArt(page, black);
-    await page.route((address) => address.pathname === "/api/v1/films", async (route) => {
-      const body = await (await route.fetch()).json() as { films: Record<string, unknown>[] };
-      await route.fulfill({ json: { ...body, films: body.films.map((film) => (film.id === rooms ? { ...film, widePicture: letteredPicture } : film)) } });
-    });
-    await changeTitle(page, rooms, facts);
-    await seedSignIn(page, page.request);
-    await page.goto(`${fakeServerAddress}#/films`);
-    await page.getByRole("link", { name: /^12 Rooms, / }).click();
+    await openFromFilms(page);
     await expect(play(page)).toBeVisible();
     await expect(heading(page)).toHaveAccessibleName("12 Rooms");
     await expect(heading(page)).toBeFocused();
+    await screenReady(page, "12 Rooms");
+  });
+
+  test("the moment before a slow picture's title is printed runs on as the page's details arrive", async ({ page }) => {
+    const start = new Date("2026-06-01T20:00:00");
+    await page.clock.install({ time: start });
+    await holdArt(page);
+    let tell = () => {};
+    const told = new Promise<void>((resolve) => {
+      tell = resolve;
+    });
+    await openFromFilms(page, async () => {
+      await page.route(`**/api/v1/titles/${rooms}`, async (route) => {
+        await told;
+        await route.fallback();
+      });
+      await page.clock.pauseAt(new Date(start.getTime() + 60_000));
+    });
+    await expect(printedTitle(page)).toHaveCount(1);
+    await page.clock.runFor(200);
+    await expect(printedTitle(page)).toBeHidden();
+    tell();
+    await expect(play(page)).toBeVisible();
+    await expect(printedTitle(page)).toBeHidden();
+    await page.clock.runFor(100);
+    await expect(printedTitle(page)).toBeVisible();
   });
 
   test("More opens a long description in place, Less closes it, and Play and the focus stay", async ({ page }) => {
