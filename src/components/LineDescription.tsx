@@ -33,6 +33,18 @@ function move(line: HTMLElement, printed: HTMLElement, from: Standing, to: Stand
   ];
 }
 
+// A window of another size can take More away: focus on it goes to the title's heading, not to nothing. Where the whole
+// page goes, the heading has gone too by the time the update is in, and focus is left to the page that follows.
+function handFocusOn(more: HTMLButtonElement) {
+  const heading = more.closest(".title-card")?.querySelector<HTMLElement>("h1");
+  return () => {
+    if (document.activeElement !== more) return;
+    queueMicrotask(() => {
+      if (heading?.isConnected) heading.focus({ preventScroll: true });
+    });
+  };
+}
+
 // A description on one line, cut where the line ends, with More as part of it. More opens it where it is: it grows
 // upward, so Play below stays, and Less at its end, the same button, closes it the same way back, the whole text there
 // until the one line takes its place. One that fits has no button.
@@ -41,7 +53,6 @@ export function LineDescription({ text }: { text: string }) {
   const [cut, setCut] = useState(false);
   const line = useRef<HTMLParagraphElement>(null);
   const said = useRef<HTMLSpanElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
   // How the line stood as More was pressed, for it to grow from.
   const before = useRef<Standing | undefined>(undefined);
   const opening = useRef<Animation[]>([]);
@@ -71,22 +82,13 @@ export function LineDescription({ text }: { text: string }) {
     };
   }, [open, text]);
 
-  // A window made narrower takes the button away: focus on it goes to the title, printed again there, not to nothing.
-  useLayoutEffect(() => {
-    const box = line.current;
-    return () => {
-      if (!box?.contains(document.activeElement)) return;
-      box.closest(".title-card")?.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
-    };
-  }, []);
-
   function close(box: HTMLElement, printed: HTMLElement) {
     const from = standing(box, printed);
     for (const motion of opening.current) motion.cancel();
     const lift = Number.parseFloat(printed.style.getPropertyValue("--lift")) || 0;
     const margin = Number.parseFloat(getComputedStyle(printed).marginBlockEnd) + lift;
     // The button is as tall as the one line it ends.
-    const motions = move(box, printed, from, { height: `${button.current?.offsetHeight ?? 0}px`, margin: `${margin}px` });
+    const motions = move(box, printed, from, { height: `${box.querySelector("button")?.offsetHeight ?? 0}px`, margin: `${margin}px` });
     closing.current = motions;
     const [shrinking] = motions;
     if (!shrinking) return;
@@ -118,7 +120,7 @@ export function LineDescription({ text }: { text: string }) {
           {" "}
           <button
             className="title-card__more"
-            ref={button}
+            ref={handFocusOn}
             type="button"
             aria-expanded={open}
             aria-label={words[open ? "a11y.lessDescription" : "a11y.moreDescription"]()}
