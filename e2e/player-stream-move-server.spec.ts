@@ -266,7 +266,12 @@ test("a move to another version shows that version's tracks, keeps the subtitle 
   await expect(page.getByRole("menuitemradio", { name: /^English/, checked: true })).toHaveCount(2);
   expect(plays).toHaveLength(1);
 
+  const next = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/v1/playbacks"));
   await german.click();
-  await expect.poll(() => plays.length).toBe(2);
+  expect((await next).status()).toBe(201);
   expect(plays[1]?.postDataJSON()).toMatchObject({ versionId: "cuts-small", audioTrackId: "cuts-small-de" });
+  // No id of the version moved from goes with it, which the server would refuse.
+  expect(plays[1]?.postDataJSON()).not.toHaveProperty("subtitleTrackId");
+  await expect(page.getByRole("menuitemradio", { name: /^German/, checked: true })).toBeVisible();
+  await expect(page.getByRole("menuitemradio", { name: /^English/, checked: true })).toHaveCount(1);
 });
