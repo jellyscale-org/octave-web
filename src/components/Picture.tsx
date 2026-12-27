@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type Ref, type RefObject } from "react";
 import { nameBin } from "../data/ambientHue.ts";
 import { cardLetter, type DisplayTitle } from "../data/display.ts";
 import { words } from "../words.ts";
@@ -12,6 +12,8 @@ interface PictureProps {
   priority?: boolean;
   // On a title's own page its heading already names it over the picture, so a type card there is the hue alone.
   wordless?: boolean;
+  // The drawn picture, while there is one.
+  ref?: Ref<HTMLImageElement>;
 }
 
 // The sizes pictures are drawn at; a picture of another size is shown whole inside them, so nothing shifts as it loads.
@@ -70,7 +72,7 @@ function TypeCard({ title, shape, wordless }: { title: DisplayTitle; shape: "wid
 }
 
 // Artwork in its slot: the picture whole, or a type card.
-export function Picture({ title, shape, priority = false, wordless = false }: PictureProps) {
+export function Picture({ title, shape, priority = false, wordless = false, ref }: PictureProps) {
   // A stage, the wordless slot, shows the title's poster whole once its wide link is stale; a card never does.
   const replacement = wordless ? "poster" : shape;
   const own = pictureFor(title, shape) ?? (wordless ? title.art?.lettered?.address : undefined);
@@ -83,6 +85,7 @@ export function Picture({ title, shape, priority = false, wordless = false }: Pi
     <span className={slot}>
       <img
         key={`${source.address} ${source.attempt}`}
+        ref={ref}
         className="picture__image"
         src={source.address}
         alt=""

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
-import { brightestUnder, drawnDensity, readingScale, type BrightMap, type Box, type Placement } from "./brightMap.ts";
+import { brightestUnder, drawnDensity, readingScale, type BrightMap, type Box, type FootFade, type Placement } from "./brightMap.ts";
 import { brighter, leastStrength } from "./contrast.ts";
 import { marksIn, toneBounds, type Mark } from "./marks.ts";
 import { strength } from "./strength.ts";
@@ -13,13 +13,22 @@ const stageLeast = 0.4;
 // The longest the picture may take to be read before the scrim stays safe.
 const readLimit = 2000;
 
+// The stacked form fades its picture under a layer of the ground, whose foot isn't always the picture's own. Where that
+// layer is whole it holds every word by itself, so nothing is lost by taking the picture as fading out below it.
+function stackedFoot(picture: DOMRect, fade: Element): FootFade {
+  const [layer, style] = [fade.getBoundingClientRect(), getComputedStyle(fade)];
+  const upTo = (length: number) => (picture.bottom - layer.bottom + length) / picture.height;
+  return { share: 1 - Number(style.opacity), shareAt: upTo(Number.parseFloat(style.getPropertyValue("--fade-whole"))), wholeAt: upTo(layer.height) };
+}
+
 function placement(image: HTMLImageElement): Placement {
   const rect = image.getBoundingClientRect();
   const style = getComputedStyle(image);
   const [across = 0.5, down = 0.5] = [...style.objectPosition.matchAll(/(-?[\d.]+)%/g)].map((match) => Number(match[1]) / 100);
   const part = (name: string) => Number.parseFloat(style.getPropertyValue(name)) / 100;
+  const fade = image.closest(".stacked__place")?.querySelector(".stacked__fade");
   // The steps the stylesheet paints the fade with, so the two can't part.
-  const foot = { share: part("--foot-share"), shareAt: part("--foot-share-at"), wholeAt: part("--foot-whole-at") };
+  const foot = fade ? stackedFoot(rect, fade) : { share: part("--foot-share"), shareAt: part("--foot-share-at"), wholeAt: part("--foot-whole-at") };
   return { width: rect.width, height: rect.height, naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight, across, down, foot };
 }
 
@@ -62,8 +71,9 @@ function wordsBox(outer: HTMLElement, inner: HTMLElement): Pick<DOMRect, "left" 
 }
 
 // The stage: sizes the scrim's soft corner to the words and, over a wide picture, sets its strength to the least the
-// pixels under the words allow. It starts over for another picture, and when a picture that shows the title fails.
-export function useStage(form: StageForm, picture: RefObject<HTMLImageElement | null>, given: string | undefined, failed: boolean) {
+// pixels under the words allow, but never under `least`. It starts over for another picture, and when a picture that
+// shows the title fails.
+export function useStage(form: StageForm, picture: RefObject<HTMLImageElement | null>, given: string | undefined, failed: boolean, least = stageLeast) {
   const stage = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
@@ -104,14 +114,16 @@ export function useStage(form: StageForm, picture: RefObject<HTMLImageElement | 
       const current = map;
       const place = placement(image);
       const art = image.getBoundingClientRect();
+      // The stacked form fades its picture onto the title's ground, never onto its wash, which can be lighter.
+      const behind = image.closest(".stacked__place") ? tones.scrim : tones.backdrop;
       const needs = marksIn(inner).map((mark) => ({
         ...mark,
-        under: brightestUnder(current, place, shifted(mark.box, art.left, art.top), tones.backdrop),
+        under: brightestUnder(current, place, shifted(mark.box, art.left, art.top), behind),
         // A see-through fill takes the title's control tone, which may arrive later: taken at its brightest, so the
         // scrim holds whenever it does.
         fill: mark.fill && { ...mark.fill, color: brighter(mark.fill.color, tones.control) },
       }));
-      scrimStrength.set(leastStrength(needs, tones.scrim, stageLeast, safe), afterResize);
+      scrimStrength.set(leastStrength(needs, tones.scrim, least, safe), afterResize);
     };
 
     async function read(image: HTMLImageElement) {
@@ -137,7 +149,7 @@ export function useStage(form: StageForm, picture: RefObject<HTMLImageElement | 
       observer.disconnect();
       scrimStrength.stop();
     };
-  }, [form, picture, given, failed]);
+  }, [form, picture, given, failed, least]);
 
   return { stage, body, scrim };
 }

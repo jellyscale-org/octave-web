@@ -95,19 +95,25 @@ export function Stage({ title, compact = false, inPicture, art, children }: Stag
 }
 
 // The stacked form, for a window under 600 px wide or taller than wide: the picture edge to edge under the top bar,
-// in a place the window's size sets, then the words beginning on its faded foot.
+// in a place the window's size sets, then the words beginning on its faded foot. Under 600 px the words stand wholly
+// on the picture, so the title's ground lies behind them, as strong as they need and no stronger.
 export function StackedStage({ title, children }: { title: DisplayTitle; children: ReactNode }) {
   useStagePresent(title.kind);
   const form = stageForm(title);
+  const picture = useRef<HTMLImageElement>(null);
+  // Over a picture that shows its title the ground stays full, so that title doesn't show through behind the words.
+  const measured = form !== "plain" && !title.art?.lettered;
+  const { stage, body, scrim } = useStage(measured ? "wide" : "plain", picture, title.art?.wide ?? title.art?.poster, false, 0);
   return (
-    <div className={`stacked stacked--${form}${title.art?.lettered ? " stacked--lettered" : ""}`}>
+    <div className={`stacked stacked--${form}`} ref={stage}>
       <div className="stacked__place" aria-hidden="true">
         {form === "poster"
-          ? <Picture title={title} shape="poster" priority />
-          : <Picture title={title} shape="wide" priority wordless />}
+          ? <Picture title={title} shape="poster" priority ref={picture} />
+          : <Picture title={title} shape="wide" priority wordless ref={picture} />}
         <div className="stacked__fade" />
       </div>
-      <div className="stacked__words">{children}</div>
+      {form !== "plain" && <div className="stacked__ground" ref={scrim} aria-hidden="true" />}
+      <div className="stacked__words" ref={body}>{children}</div>
     </div>
   );
 }

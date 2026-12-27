@@ -56,6 +56,26 @@
     padding-block-end: 48px;
     inline-size: 100%;
   }
+
+  /* The picture can be bright right under the words, and the fade at its foot reaches only the last of them: the
+     title's ground stands behind every word, however many lines the title takes, easing out above them. Script sizes it
+     to the words and sets its strength, as its opacity, to the least the picture under them allows: 94% until it
+     knows. */
+  .stacked__ground {
+    position: absolute;
+    inset: auto 0 0;
+    block-size: calc(var(--words-tall, 100%) + var(--sys-space-2xl) + var(--sys-space-l));
+    background: var(--sys-color-ground);
+    opacity: 0.94;
+    mask-image: linear-gradient(
+      to top,
+      #000 calc(100% - var(--sys-space-2xl) - var(--sys-space-l)),
+      rgb(0 0 0 / 72%) calc(100% - var(--sys-space-2xl)),
+      rgb(0 0 0 / 20%) calc(100% - var(--sys-space-l)),
+      transparent
+    );
+    pointer-events: none;
+  }
 }
 
 /* Stacked, the words are the last of it: the rows beneath keep a section's gap. */
