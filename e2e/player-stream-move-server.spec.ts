@@ -72,10 +72,11 @@ async function watchEmptied(page: Page) {
 
 const bufferedFrom = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.buffered.start(0));
 
-// p is gone after 6 s of film, so only p1 reaches further.
+// p is gone after three segments. A Play asked mid-film can get further on them than one from the start, so the
+// picture's size says which stream shows, not the time alone.
 async function expectPlayingOnTheNewStream(page: Page) {
   await expect.poll(() => currentTime(page), { timeout: 20_000 }).toBeGreaterThan(8);
-  expect(await videoWidth(page)).toBe(movedWidth);
+  await expect.poll(() => videoWidth(page), { timeout: 20_000 }).toBe(movedWidth);
   await expect(page.getByRole("alert")).toHaveCount(0);
 }
 
