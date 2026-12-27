@@ -320,20 +320,9 @@ function cookies(request: IncomingMessage): Map<string, string> {
   return new Map(pairs.filter((pair) => pair.length === 2).map(([name = "", value = ""]) => [name, value]));
 }
 
-// `fake-contract=simplified` answers as a server with the simplified contract does: what that contract drops is absent,
-// and a playback names its rendition as text.
-const simplifiedAnswers = new WeakSet<ServerResponse>();
-
-function simplified(this: object, name: string, value: unknown): unknown {
-  if (name === "optionalFields" || name === "derived" || name === "rendition") return undefined;
-  if (name === "container" && "as" in this) return undefined;
-  if (name === "" && typeof value === "object" && value !== null && "how" in value) return { ...value, renditionId: "rendition-1" };
-  return value;
-}
-
 function json(response: ServerResponse, status: number, body: unknown, headers: Record<string, string | string[]> = {}) {
   response.writeHead(status, { ...noStore, "Content-Type": "application/json", ...headers });
-  response.end(JSON.stringify(body, simplifiedAnswers.has(response) ? simplified : undefined));
+  response.end(JSON.stringify(body));
 }
 
 function refuse(response: ServerResponse, reason: string, headers: Record<string, string | string[]> = {}) {
@@ -475,15 +464,8 @@ function subtitleLanguage(choice: string | undefined): string | undefined {
   return undefined;
 }
 
-// `fake-identity`: "no-languages" keeps no languages for a profile.
-function identity(request: IncomingMessage, response: ServerResponse) {
-  const withoutLanguages = cookies(request).get("fake-identity") === "no-languages" ? ["getLanguagePreferences", "setLanguagePreferences"] : [];
-  const operations = operationIds.filter((name) => !withoutLanguages.includes(name));
-  const optionalFields = {
-    webSignIn: ["proveFor"],
-    startPlayback: ["audioTrackId", "subtitleTrackId", "device.hls", "device.subtitles", "preferredAudioLanguage", "preferredSubtitleLanguage"],
-  };
-  json(response, 200, { service: "jellyscale", release: "1.0.0", versions: [{ version: "v1", operations, optionalFields }] });
+function identity(response: ServerResponse) {
+  json(response, 200, { service: "jellyscale", release: "1.0.0", versions: [{ version: "v1", operations: operationIds }] });
 }
 
 function provider(response: ServerResponse, query: URLSearchParams) {
@@ -530,14 +512,14 @@ const catalog: Record<"films" | "shows", Listed[]> = {
   ],
 };
 
-// Posters, served as the contract's getPoster describes, from the sample's invented art. The Quiet Coast's list
+// Posters, served as the contract's getPicture describes, from the sample's invented art. The Quiet Coast's list
 // gives an old link, which answers picture-not-found until its details give the current one; Dune 1's names
 // another origin, which no app may load.
-const quietCoastPoster = "/api/stream/v1/pictures/5eb97db7-0e14-4f7e-a883-38f7173f875f/q8bVb0d2mJx4Lk1nT7pZcA3sR9yE6uWf0hG2jK5oN1M";
-const harbourPoster = "/api/stream/v1/pictures/0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4e11/Vn3Kp8sQ1xD7cF0bH4mJ2wL9tR6yA5eG1uZ3iO8kN0E";
-const birchPoster = `/api/stream/v1/pictures/film-1/${createHash("sha256").update("birch").digest("base64url")}`;
+const quietCoastPoster = "/api/stream/v1/pictures/5eb97db7-0e14-4f7e-a883-38f7173f875f/poster/q8bVb0d2mJx4Lk1nT7pZcA3sR9yE6uWf0hG2jK5oN1M";
+const harbourPoster = "/api/stream/v1/pictures/0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4e11/poster/Vn3Kp8sQ1xD7cF0bH4mJ2wL9tR6yA5eG1uZ3iO8kN0E";
+const birchPoster = `/api/stream/v1/pictures/film-1/poster/${createHash("sha256").update("birch").digest("base64url")}`;
 // Cinder 1's poster came after the list was read: only its details give it.
-const cinderPoster = `/api/stream/v1/pictures/film-2/${createHash("sha256").update("cinder").digest("base64url")}`;
+const cinderPoster = `/api/stream/v1/pictures/film-2/poster/${createHash("sha256").update("cinder").digest("base64url")}`;
 // Tidewater's stills, on its episodes' own details: one served, one this fake refuses as gone.
 const tidewaterStill = `/api/stream/v1/pictures/tide-1-1/still/${createHash("sha256").update("slack water").digest("base64url")}`;
 const tidewaterGoneStill = `/api/stream/v1/pictures/tide-1-3/still/${createHash("sha256").update("spring tide").digest("base64url")}`;
@@ -549,7 +531,7 @@ const posterFiles = new Map([
   [cinderPoster, "p-ironwood.webp"],
 ]);
 const listedPosters = new Map([
-  ["5eb97db7-0e14-4f7e-a883-38f7173f875f", `/api/stream/v1/pictures/5eb97db7-0e14-4f7e-a883-38f7173f875f/${createHash("sha256").update("old").digest("base64url")}`],
+  ["5eb97db7-0e14-4f7e-a883-38f7173f875f", `/api/stream/v1/pictures/5eb97db7-0e14-4f7e-a883-38f7173f875f/poster/${createHash("sha256").update("old").digest("base64url")}`],
   ["0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4e11", harbourPoster],
   ["film-1", birchPoster],
   ["film-3", "https://elsewhere.invalid/poster.webp"],
@@ -567,7 +549,7 @@ function notePosterAsked(request: IncomingMessage, path: string, served: boolean
 }
 
 // It reads no sign-in: a poster loads for anyone with its link.
-function getPoster(request: IncomingMessage, response: ServerResponse, pathname: string) {
+function getPicture(request: IncomingMessage, response: ServerResponse, pathname: string) {
   const file = posterFiles.get(pathname);
   notePosterAsked(request, pathname, file !== undefined);
   if (!file) return refuse(response, "picture-not-found");
@@ -910,7 +892,7 @@ titleDetails.set("film-lines", film("film-lines", "Lines", 2018, [
     track("lines-audio", "audio", "eng", { default: true, codec: "aac" }),
     track("lines-english", "subtitle", "eng"),
     track("lines-pictures", "subtitle", "fra", { codec: "hdmv_pgs_subtitle", text: false, image: true, beside: true }),
-    track("lines-copy", "subtitle", "fra", { derived: true, derivedFrom: "lines-pictures" }),
+    track("lines-copy", "subtitle", "fra", { derivedFrom: "lines-pictures" }),
   ]),
 ]));
 // A film whose subtitle tracks are told apart only by their files' titles, with two English tracks alike in every way,
@@ -1391,6 +1373,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     id: playback.id,
     titleId: details.id,
     versionId: version.id,
+    renditionId: "rendition-1",
     chosen: asked && asked !== version ? { asked: asked.id, because: "device-cannot-play" } : null,
     link: `/api/stream/v1/playbacks/${secret}/${filmName(file)}`,
     lengthMs: cookies(request).get("fake-length") === "0" ? 0 : filmLengthMs,
@@ -1422,7 +1405,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     ...common,
     delivery: cookies(request).get("fake-delivery") ?? "file",
     mimeType: file === "late" ? "video/webm" : "video/mp4",
-    how: { as: "as-it-is", picture, sound: { sent: "as-it-is" }, container: { sent: "as-it-is" }, why: [] },
+    how: { as: "as-it-is", picture, sound: { sent: "as-it-is" }, why: [] },
     audio: trackDeliveries(version, "audio"),
     subtitles: asPictures(trackDeliveries(version, "subtitle", pickedSubtitle, subtitleLink, playback.linksOnUnselected), pickedSubtitle, pictureLink),
   });
@@ -1440,7 +1423,6 @@ function convertedHow(told: string | undefined, picture: Shaped, source: Shaped 
       as: "converted",
       picture: { sent: "re-encoded", codec: "h264", width: 3840, height: 2160, filmCodec: "hevc", filmWidth: 3840, filmHeight: 2160, hdr: "hdr10", shown: "sdr" },
       sound: { sent: "converted", codec: "eac3", channels: 6, ...filmSound },
-      container: { sent: "converted" },
       why: ["picture-not-played", "range-not-played", "standard-range", "sound-not-played", "fewer-channels"],
     };
   }
@@ -1449,7 +1431,6 @@ function convertedHow(told: string | undefined, picture: Shaped, source: Shaped 
       as: "rebuilt",
       picture: { ...picture, sent: "rebuilt", shown: "hdr-to-come" },
       sound: { sent: "rebuilt" },
-      container: { sent: "rebuilt" },
       why: ["reason-to-come", "container-not-played"],
     };
   }
@@ -1457,7 +1438,6 @@ function convertedHow(told: string | undefined, picture: Shaped, source: Shaped 
     as: "converted",
     picture,
     sound: { sent: "converted", codec: source?.codec === "aac" ? "aac" : "opus", channels: 2, ...filmSound },
-    container: { sent: "converted" },
     why: ["container-not-played", "sound-not-played", "fewer-channels"],
   };
 }
@@ -1884,10 +1864,9 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   const address = new URL(request.url ?? "/", origin);
   const route = `${request.method} ${address.pathname}`;
   const query = address.searchParams;
-  if (cookies(request).get("fake-contract") === "simplified") simplifiedAnswers.add(response);
   switch (route) {
     case "GET /api":
-      return identity(request, response);
+      return identity(response);
     case "GET /api/v1/sign-in/web":
       return startWebSignIn(request, response, query);
     case "POST /api/v1/sign-in/web":
@@ -1950,7 +1929,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   if (request.method === "DELETE" && devicePath?.[1]) return signOutDeviceHandler(request, response, decodeURIComponent(devicePath[1]));
   const titlePath = /^\/api\/v1\/titles\/([^/]+)$/.exec(address.pathname);
   if (request.method === "GET" && titlePath?.[1]) return getTitle(request, response, decodeURIComponent(titlePath[1]));
-  if (request.method === "GET" && address.pathname.startsWith("/api/stream/v1/pictures/")) return getPoster(request, response, address.pathname);
+  if (request.method === "GET" && address.pathname.startsWith("/api/stream/v1/pictures/")) return getPicture(request, response, address.pathname);
   if (address.pathname.startsWith("/api")) return refuse(response, "not-offered");
   if (request.method !== "GET") return refuse(response, "unknown-address");
   serveFile(response, address.pathname);

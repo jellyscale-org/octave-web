@@ -14,8 +14,8 @@ test.use({ storageState: emptyBrowser, viewport: { width: 599, height: 800 } });
 const quietCoast = "5eb97db7-0e14-4f7e-a883-38f7173f875f";
 const harbour = "0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4e11";
 // Pictures the fake serves, for the tests that inject a server-wide picture.
-const servedWide = `/api/stream/v1/pictures/film-1/${createHash("sha256").update("birch").digest("base64url")}`;
-const servedPoster = `/api/stream/v1/pictures/film-2/${createHash("sha256").update("cinder").digest("base64url")}`;
+const servedWide = `/api/stream/v1/pictures/film-1/poster/${createHash("sha256").update("birch").digest("base64url")}`;
+const servedPoster = `/api/stream/v1/pictures/film-2/poster/${createHash("sha256").update("cinder").digest("base64url")}`;
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 function titleAddress(id: string, season?: string): string {
@@ -508,7 +508,7 @@ test.describe("in a wide window", () => {
   });
 
   test("a wide picture gone stale gives way to the title's current poster", async ({ page }) => {
-    const stale = "/api/stream/v1/pictures/film-1/stale";
+    const stale = "/api/stream/v1/pictures/film-1/poster/stale";
     await page.route("**/api/v1/titles/film-rooms", async (route) => {
       const response = await route.fetch();
       const body = await response.json();

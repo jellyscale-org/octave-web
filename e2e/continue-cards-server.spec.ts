@@ -110,7 +110,7 @@ for (const viewport of [phone, desktop]) {
 
     test("whose wide picture's link has gone stale never draws the poster the server has instead", async ({ page }) => {
       await changeEntries(page, ([, quietCoast]) => {
-        if (quietCoast?.film) quietCoast.film.widePicture = { ...widePicture, link: "/api/stream/v1/pictures/film-1/stale" };
+        if (quietCoast?.film) quietCoast.film.widePicture = { ...widePicture, link: "/api/stream/v1/pictures/film-1/poster/stale" };
       });
       await open(page);
       const card = cardOf(page, /^Resume The Quiet Coast/);
@@ -121,7 +121,7 @@ for (const viewport of [phone, desktop]) {
 
     test("whose wide picture's link has gone stale draws the title's current wide picture", async ({ page }) => {
       await changeEntries(page, ([, , , , rooms]) => {
-        if (rooms?.film) rooms.film.widePicture = { ...widePicture, link: "/api/stream/v1/pictures/film-1/stale" };
+        if (rooms?.film) rooms.film.widePicture = { ...widePicture, link: "/api/stream/v1/pictures/film-1/poster/stale" };
       });
       await changeTitle(page, "film-rooms", { widePicture });
       await open(page);

@@ -9,7 +9,7 @@ import { seedSignIn } from "./signIn.ts";
 // choices, over a picture white throughout, in the small windows a phone has.
 test.use({ storageState: emptyBrowser, hasTouch: true });
 
-const servedWide = `/api/stream/v1/pictures/film-1/${createHash("sha256").update("birch").digest("base64url")}`;
+const servedWide = `/api/stream/v1/pictures/film-1/poster/${createHash("sha256").update("birch").digest("base64url")}`;
 const name = "The Lighthouse at the End of Every Winter";
 const description = "A keeper returns to a coast lashed by storms, where the lamp has been dark for a year and the village will not say why. She finds the logbook torn and the boats pulled high up the shingle.";
 const windows = [{ width: 390, height: 730 }, { width: 360, height: 640 }, { width: 390, height: 580 }, { width: 320, height: 568 }];

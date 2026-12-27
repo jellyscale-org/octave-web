@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
@@ -40,38 +40,8 @@ function exampleAnswers() {
 }
 
 
-// An answer as the app reads it: how.as says how it is sent, so how.container goes unread, and so does the rendition.
-const asRead = (answer) => JSON.parse(JSON.stringify(answer, function (name, value) {
-  return (name === "container" && "as" in this) || (name === "rendition" && "how" in this) ? undefined : value;
-}));
-
-// The simplified contract drops these, and names a playback's rendition as text.
-function simplified(answer) {
-  return JSON.parse(JSON.stringify(answer, function (name, value) {
-    if (name === "optionalFields" || name === "derived") return undefined;
-    if (name === "container" && "as" in this) return undefined;
-    if (name === "rendition" && "how" in this) return undefined;
-    return value;
-  }));
-}
-
-test("an identity, a playback or a title's details reads the same in the simplified shape as in today's", () => {
-  const decoders = {
-    Identity: decodeIdentity, Playback: decodePlayback, FilmDetails: decodeFilmDetails, ShowDetails: decodeShowDetails,
-    SeasonDetails: decodeSeasonDetails, EpisodeDetails: decodeEpisodeDetails,
-  };
-  const fixtures = new URL("../spec/contract/fixtures/subtitles/", import.meta.url);
-  const answers = [
-    ...exampleAnswers().map(({ schema, example }) => ({ decode: decoders[schema?.split("/").at(-1)], answer: example })),
-    ...readdirSync(fixtures).filter((name) => /^(identity|playback)-.*\.json$/.test(name))
-      .map((name) => ({ decode: name.startsWith("identity") ? decodeIdentity : decodePlayback, answer: JSON.parse(readFileSync(new URL(name, fixtures), "utf8")) })),
-  ].filter(({ decode }) => decode);
-  assert.ok(answers.length >= 10);
-  for (const { decode, answer } of answers) assert.deepEqual(decode(simplified(answer)), decode(answer));
-});
-
 // Answers to operations the app does not call.
-const notRead = new Set(["PersonalCollection", "PersonalCollectionList", "PersonalCollectionSummary"]
+const notRead = new Set(["PersonalCollection", "PersonalCollectionList", "PersonalCollectionSummary", "TitleMatch", "TitleMatchSuggestions"]
   .map((name) => `#/components/schemas/${name}`));
 
 test("every published example answer decodes", () => {
@@ -171,9 +141,9 @@ test("every published example answer decodes", () => {
     } else if (schema === "#/components/schemas/ContinueWatching") {
       assert.deepEqual(decodeContinueWatching(example), example);
     } else if (schema === "#/components/schemas/Playback") {
-      assert.deepEqual(decodePlayback(example), asRead(example));
+      assert.deepEqual(decodePlayback(example), example);
     } else if (schema === "#/components/schemas/PlaybackDelivery") {
-      assert.deepEqual(decodePlaybackDelivery(example), { ...example, how: asRead(example).how });
+      assert.deepEqual(decodePlaybackDelivery(example), example);
     } else if (schema === "#/components/schemas/TvSignIn") {
       assert.deepEqual(decodeTvSignIn(example), example);
     } else if (schema === "#/components/schemas/TvSignInWaiting") {

@@ -3,8 +3,8 @@ import { test } from "node:test";
 import { currentPoster, letteredArt, posterArt, posterOutcome, retryWait, wideArt } from "./posters.ts";
 
 const origin = "https://octave.example";
-const stale = `${origin}/api/stream/v1/pictures/one/old`;
-const current = "/api/stream/v1/pictures/one/new";
+const stale = `${origin}/api/stream/v1/pictures/one/poster/old`;
+const current = "/api/stream/v1/pictures/one/poster/new";
 
 interface Asked {
   address: string;
@@ -86,7 +86,7 @@ test("a poster link gone stale is replaced by the one the title's details give n
 });
 
 test("a wide card's stale link gives way only to the title's current wide picture, and a stage's still to its poster", async () => {
-  const moved = `${origin}/api/stream/v1/pictures/five/old`;
+  const moved = `${origin}/api/stream/v1/pictures/five/poster/old`;
   const gone = { status: 404, body: refusal("picture-not-found", "reload") };
   const film = { kind: "film", id: "five", name: "Five", label: null, poster: current, ready: true, year: 2001, versions: [] };
 
@@ -112,7 +112,7 @@ test("a title whose details give no poster, or the same stale link, shows none",
 
   answers(
     { status: 404, body: refusal("picture-not-found", "reload") },
-    { status: 200, body: { kind: "film", id: "one", name: "One", label: null, poster: "/api/stream/v1/pictures/one/old", widePicture: null, ready: true, year: 2001, versions: [] } },
+    { status: 200, body: { kind: "film", id: "one", name: "One", label: null, poster: "/api/stream/v1/pictures/one/poster/old", widePicture: null, ready: true, year: 2001, versions: [] } },
   );
   assert.deepEqual(await posterOutcome("one", stale), { kind: "none" });
 });
@@ -136,19 +136,19 @@ test("each retry waits longer, spread at random so a grid turned away together c
 });
 
 test("a card drawn again starts from the new link or the missing picture learned before", async () => {
-  const moving = `${origin}/api/stream/v1/pictures/two/old`;
+  const moving = `${origin}/api/stream/v1/pictures/two/poster/old`;
   answers(
     { status: 404, body: refusal("picture-not-found", "reload") },
-    { status: 200, body: { kind: "show", id: "two", name: "Two", poster: "/api/stream/v1/pictures/two/new", widePicture: null, year: 2001, seasons: [] } },
+    { status: 200, body: { kind: "show", id: "two", name: "Two", poster: "/api/stream/v1/pictures/two/poster/new", widePicture: null, year: 2001, seasons: [] } },
   );
   await posterOutcome("two", moving);
-  assert.equal(currentPoster(moving), `${origin}/api/stream/v1/pictures/two/new`);
+  assert.equal(currentPoster(moving), `${origin}/api/stream/v1/pictures/two/poster/new`);
 
-  const missing = `${origin}/api/stream/v1/pictures/three/old`;
+  const missing = `${origin}/api/stream/v1/pictures/three/poster/old`;
   answers({ status: 404, body: refusal("not-offered", "ask-operator") });
   await posterOutcome("three", missing);
   assert.equal(currentPoster(missing), undefined);
-  assert.equal(currentPoster(`${origin}/api/stream/v1/pictures/four/new`), `${origin}/api/stream/v1/pictures/four/new`);
+  assert.equal(currentPoster(`${origin}/api/stream/v1/pictures/four/poster/new`), `${origin}/api/stream/v1/pictures/four/poster/new`);
 });
 
 test("a grid of failed pictures asks the server a few at a time, once for each link", async () => {

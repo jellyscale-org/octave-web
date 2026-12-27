@@ -1,25 +1,9 @@
-import { decodeIdentity, decodeLanguagePreferences } from "../contract/answers.ts";
+import { decodeLanguagePreferences } from "../contract/answers.ts";
 import type { LanguagePreferencesRequest } from "../contract/models.ts";
 import { callServer } from "./client.ts";
 import { readKey } from "./pageKey.ts";
 
-// The languages of the profile this browser acts as, which the server keeps. Settings offers them only when identity
-// names both operations, and the whole set is written each time.
-
-export type LanguagesOffer = "offered" | "not-offered" | "failed";
-
-// Whether this server keeps languages: identity names both operations.
-export async function languagesOffered(signal: AbortSignal): Promise<LanguagesOffer> {
-  const answer = await callServer("identity", { signal });
-  if (answer.kind !== "ok") return "failed";
-  try {
-    const served = decodeIdentity(answer.body).versions.find((version) => version.version === "v1");
-    const both = ["getLanguagePreferences", "setLanguagePreferences"].every((name) => served?.operations.includes(name));
-    return both ? "offered" : "not-offered";
-  } catch {
-    return "failed";
-  }
-}
+// The languages of the profile this browser acts as, which the server keeps. The whole set is written each time.
 
 function readKept(body: unknown): LanguagePreferencesRequest | null {
   try {
