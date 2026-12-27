@@ -43,7 +43,7 @@ test("Copy details copies the About rows and nothing of the account or address",
   await expect(page.getByRole("status").filter({ hasText: "Details copied." })).toBeVisible();
   if (browserName !== "chromium") return;
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toBe(`Octave: development\nServer: Unknown\nContract: Unknown`);
+  expect(copied).toBe(`Octave: development\nJellyscale: Unknown\nContract: Unknown`);
   expect(copied).not.toContain(new URL(appAddress).host);
 });
 

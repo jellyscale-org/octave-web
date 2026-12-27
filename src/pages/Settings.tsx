@@ -137,7 +137,7 @@ const licenses: readonly string[] = [
 ];
 
 interface AboutDetails {
-  server: string;
+  release: string;
   contract: string;
 }
 
@@ -156,7 +156,7 @@ function AboutSettings() {
         const identity = decodeIdentity(answer.body);
         const served = identity.versions.find((version) => version.version === "v1") ?? identity.versions.at(0);
         setDetails({
-          server: `${identity.service} ${identity.release}`,
+          release: identity.release,
           contract: served ? words["settings.contractVersion"]({ version: served.version }) : words["settings.unknown"](),
         });
       } catch {
@@ -171,7 +171,7 @@ function AboutSettings() {
   const unknown = words["settings.unknown"]();
   const rows = [
     { term: words["settings.octave"](), value: __OCTAVE_VERSION__ },
-    { term: words["settings.server"](), value: details?.server ?? unknown },
+    { term: words["settings.jellyscale"](), value: details?.release ?? unknown },
     { term: words["settings.contract"](), value: details?.contract ?? unknown },
   ];
 
