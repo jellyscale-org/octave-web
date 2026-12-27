@@ -154,7 +154,7 @@ test("a resumed film taken back to its start stays there through a move", async 
   // Play asks for a place 4 s into the stream, as resuming does.
   await page.route("**/api/v1/playbacks", (route) => route.continue({ postData: { ...route.request().postDataJSON() as object, startMs: 6_000 } }));
   const playlists = sent(page, "/main.m3u8");
-  // Twelve segments from that place and the first one come from p; the second is where it has moved.
+  // p answers 13 segments, those from that place on and at most one of the start, so it moves before the start is read.
   await playConverted(page, { "fake-move-after": "13", "fake-move-wait": "2000" });
   const bufferedTo = () => video(page).evaluate((element: HTMLVideoElement) => element.buffered.end(0));
   await expect.poll(bufferedTo, { timeout: 15_000 }).toBeGreaterThan(27);
