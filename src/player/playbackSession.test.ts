@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
-import type { Playback } from "../contract/answers.ts";
+import type { Playback, PlaybackDelivery } from "../contract/answers.ts";
 import type { CannotPlay, DeviceStatement, PlayRequest, PlaybackReport, Track } from "../contract/models.ts";
 import type { CatalogResult } from "../data/catalog.ts";
 import type { KeptPicks } from "../data/keptPicks.ts";
@@ -37,6 +37,8 @@ class FakeVideo extends EventTarget {
 interface FakeOptions {
   // The answer to each report, by its count from 0.
   reportAnswer?: (count: number) => ReportResult;
+  // What the read of what a playback delivers answers, and when.
+  delivery?: () => Promise<PlaybackDelivery>;
   linkAnswers?: boolean;
   // Holds Play's answer until the test lets it go.
   holdPlay?: Promise<void>;
@@ -118,6 +120,7 @@ function fakeServer(options: FakeOptions = {}) {
       inFlight -= 1;
       return options.reportAnswer?.(count) ?? { kind: "live", endsSoon: false };
     },
+    delivery: async () => options.delivery?.(),
     end: async (id, keepalive = false) => {
       const count = ended.length;
       ended.push({ id, keepalive });
@@ -1268,6 +1271,21 @@ test("Pause asked while the server is yet to answer the Play that replaces a hel
   await settle();
   assert.equal(startsPaused(states.at(-1)), true);
   assert.equal(video.paused, true);
+  session.close();
+}));
+
+test("what a playback delivers, answered only after the film started again, changes nothing", withTimers(async () => {
+  let answer: (delivery: PlaybackDelivery) => void = () => undefined;
+  const late = new Promise<PlaybackDelivery>((resolve) => { answer = resolve; });
+  const { started, states, session } = await heldFilm({ delivery: () => late, reportAnswer: () => ({ kind: "live", endsSoon: false, revision: 1 }) });
+  await passSeconds(10);
+  session.chooseAudio("french");
+  await settle();
+  assert.equal(started.length, 2);
+  const before = states.length;
+  answer({ revision: 1, versionId: "another", selectedAudioTrackId: null, how: playback("late", 0).how });
+  await settle();
+  assert.equal(states.length, before);
   session.close();
 }));
 

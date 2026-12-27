@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-import { decodeContinueWatching, decodeDevice, decodeDeviceList, decodeEpisodeDetails, decodeFilmDetails, decodeFilmList, decodeIdentity, decodeLanguagePreferences, decodeLetterList, decodeMe, decodePlayback, decodePlayabilityAnswer, decodeProfileList, decodeRefusal, decodeSearchResults, decodeSeasonDetails, decodeShowDetails, decodeShowList, decodeTrackPicks, decodeTvApproval, decodeTvSignIn, decodeTvSignInWaiting, decodeWebDevice, nextAction } from "../src/contract/answers.ts";
+import { decodeContinueWatching, decodeDevice, decodeDeviceList, decodeEpisodeDetails, decodeFilmDetails, decodeFilmList, decodeIdentity, decodeLanguagePreferences, decodeLetterList, decodeMe, decodePlayback, decodePlaybackDelivery, decodePlayabilityAnswer, decodeProfileList, decodeRefusal, decodeSearchResults, decodeSeasonDetails, decodeShowDetails, decodeShowList, decodeTrackPicks, decodeTvApproval, decodeTvSignIn, decodeTvSignInWaiting, decodeWebDevice, nextAction } from "../src/contract/answers.ts";
 import { readManifest } from "../src/player/bitmapManifest.ts";
 import { renderContractModels } from "./emit-contract.mjs";
 import { readJson, root } from "./token-source.mjs";
@@ -72,7 +72,7 @@ test("an identity, a playback or a title's details reads the same in the simplif
 });
 
 // Answers to operations the app does not call.
-const notRead = new Set(["PersonalCollection", "PersonalCollectionList", "PersonalCollectionSummary", "PlaybackDelivery"]
+const notRead = new Set(["PersonalCollection", "PersonalCollectionList", "PersonalCollectionSummary"]
   .map((name) => `#/components/schemas/${name}`));
 
 test("every published example answer decodes", () => {
@@ -173,6 +173,8 @@ test("every published example answer decodes", () => {
       assert.deepEqual(decodeContinueWatching(example), example);
     } else if (schema === "#/components/schemas/Playback") {
       assert.deepEqual(decodePlayback(example), asRead(example));
+    } else if (schema === "#/components/schemas/PlaybackDelivery") {
+      assert.deepEqual(decodePlaybackDelivery(example), { ...example, how: asRead(example).how });
     } else if (schema === "#/components/schemas/TvSignIn") {
       assert.deepEqual(decodeTvSignIn(example), example);
     } else if (schema === "#/components/schemas/TvSignInWaiting") {

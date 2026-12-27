@@ -1,4 +1,4 @@
-import type { Playback } from "../contract/answers.ts";
+import type { Playback, PlaybackDelivery } from "../contract/answers.ts";
 import type { CannotPlay, DeviceStatement } from "../contract/models.ts";
 import type { SessionAudio } from "./audioChoices.ts";
 import type { Languages } from "../data/languagePreferences.ts";
@@ -8,6 +8,7 @@ import { keptChoices } from "./keptChoices.ts";
 import { tracksOfVersions, hintsFor, neededSubtitles, savedSound, type Hints } from "./languageHints.ts";
 import { soundNotSent, atAccountLimit, interrupts, leavesFilmPlaying, playable, readAnswer, sourceOf, startOf, trackRefused, unavailable, type Refused } from "./playbackAnswer.ts";
 import { forcedAhead, withSigns, type Answered } from "./forcedSubtitles.ts";
+import { sameSubtitle, soleSound } from "./movedVersion.ts";
 import { createReporting } from "./playbackReports.ts";
 import type { PlaybackServer, PlaybackTarget, Session, SessionState, SessionSubtitles, SessionVideo, SubtitleOutcome } from "./playbackSessionTypes.ts";
 import type { Stop } from "./watchdog.ts";
@@ -196,6 +197,7 @@ export function createSession(
       quickRestarts = 0;
     },
     ended: () => endedCurrent,
+    delivered: (playback, delivery) => delivered(playback, delivery),
     endsSoon: (soon) => {
       if (soon && !warned) forecasts += 1;
       warned = soon;
@@ -361,6 +363,21 @@ export function createSession(
     const audio = { versionId: playback.versionId, tracks: playback.audio, how: playback.how, plays };
     shown = { source, audio, pickedId: playback.selectedSubtitleTrackId };
     set({ status: "playing", source: shown.source, audio: { ...audio, refusedId: refusedPick }, subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids() });
+  }
+
+  // What plays has changed under the film, as when the server moves it to another version: the menus, the facts and
+  // later Plays follow. The source stays as it is, or the player would start the film again.
+  function delivered(playback: Playback, { versionId: now, how, selectedAudioTrackId }: PlaybackDelivery) {
+    if (!shown) return;
+    if (now !== playback.versionId) {
+      shown.pickedId = sameSubtitle(target.subtitlesOf, shown.pickedId, now);
+      playback.versionId = now;
+      playback.audio = soleSound(selectedAudioTrackId);
+    }
+    playback.how = how;
+    versionId = now;
+    shown.audio = { ...shown.audio, versionId: now, tracks: playback.audio, how };
+    showPlaying();
   }
 
   function begin(fromMs: number | undefined, paused: boolean) {

@@ -1,4 +1,4 @@
-import type { Playback } from "../contract/answers.ts";
+import type { Playback, PlaybackDelivery } from "../contract/answers.ts";
 import type { PlaybackReport } from "../contract/models.ts";
 import type { ReportResult } from "../data/playbacks.ts";
 import { filmTime, isFilmComing, knowsFilmStart } from "./filmClock.ts";
@@ -28,7 +28,7 @@ function settlesWithin(promise: Promise<unknown>, limitMs: number): Promise<bool
 }
 
 export interface ReportingOptions {
-  readonly server: Pick<PlaybackServer, "report" | "end">;
+  readonly server: Pick<PlaybackServer, "report" | "end" | "delivery">;
   readonly video: () => SessionVideo | null;
   readonly awaitingPicture: () => boolean;
   readonly refused: (refusal: Refused) => void;
@@ -36,6 +36,8 @@ export interface ReportingOptions {
   readonly steady: () => void;
   // Told whether each report the server kept forecasts a stop, so a notice can come and go with the answers.
   readonly endsSoon: (soon: boolean) => void;
+  // Told what the playback delivers, once a report says that has changed.
+  readonly delivered: (playback: Playback, delivery: PlaybackDelivery) => void;
   // Whether the current playback already ended for a replacement Play: a late answer for it then says nothing.
   readonly ended: () => boolean;
 }
@@ -66,6 +68,9 @@ export function createReporting(options: ReportingOptions): Reporting {
   let startedAt = 0;
   // The playback whose film failed: from then on only the failure's own report decides what follows.
   let failing: Playback | undefined;
+  // The last change to what plays that has been read, and whether a read is in flight.
+  let revision = 0;
+  let reading = false;
 
   function position(): number | undefined {
     const video = options.video();
@@ -104,12 +109,23 @@ export function createReporting(options: ReportingOptions): Reporting {
     }
   }
 
+  // A read that fails is made again once the next report says the same.
+  async function readDelivery(playback: Playback) {
+    reading = true;
+    const delivery = await options.server.delivery(playback.id);
+    reading = false;
+    if (!delivery || playback !== current || options.ended()) return;
+    revision = delivery.revision;
+    options.delivered(playback, delivery);
+  }
+
   function answered(result: ReportResult) {
     if (options.ended()) return;
     if (failing === current) return;
     if (interrupts(result)) return options.refused(result);
     if (result.kind !== "live") return;
     options.endsSoon(result.endsSoon);
+    if (current && !reading && (result.revision ?? 0) > revision) void readDelivery(current);
     if (Date.now() - startedAt >= steadyMs) options.steady();
   }
 
@@ -151,6 +167,7 @@ export function createReporting(options: ReportingOptions): Reporting {
   function start(playback: Playback) {
     current = playback;
     startedAt = Date.now();
+    revision = 0;
     positionMs = playback.startMs;
     clearInterval(ticker);
     lastReportAt = Date.now();
