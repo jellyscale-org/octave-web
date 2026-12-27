@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
+import { captionBox } from "./captionBoxes.ts";
 import { filmOpened, screenReady, showTheBand } from "./ready.ts";
 import { appAddress, fakeServerAddress, probeAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
@@ -467,24 +468,6 @@ for (const size of desktopSizes) {
       expect(apart).toBe(true);
     }
   });
-}
-
-// Where the browser draws the caption on the page: the box of the cue inside the video's own shadow tree, which
-// only Chrome's DevTools protocol can reach.
-async function captionBox(page: Page): Promise<{ top: number; bottom: number } | undefined> {
-  const session = await page.context().newCDPSession(page);
-  const { root } = await session.send("DOM.getDocument", { depth: -1, pierce: true });
-  type Node = { backendNodeId: number; attributes?: string[]; children?: Node[]; shadowRoots?: Node[] };
-  const find = (node: Node): Node | undefined => {
-    const attributes = node.attributes ?? [];
-    if (attributes[attributes.indexOf("pseudo") + 1] === "cue" && attributes.includes("pseudo")) return node;
-    return [...(node.children ?? []), ...(node.shadowRoots ?? [])].map(find).find(Boolean);
-  };
-  const cue = find(root as Node);
-  if (!cue) return undefined;
-  const { model } = await session.send("DOM.getBoxModel", { backendNodeId: cue.backendNodeId });
-  const ys = model.border.filter((_value: number, index: number) => index % 2 === 1);
-  return { top: Math.min(...ys), bottom: Math.max(...ys) };
 }
 
 for (const size of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
