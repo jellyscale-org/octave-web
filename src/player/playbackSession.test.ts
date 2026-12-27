@@ -4529,12 +4529,12 @@ function endingPlayback() {
 }
 
 // A kept sound and subtitle play, the server ends the playback, and from then on it refuses what `refuses` says.
-async function restartedWith(refuses: (request: PlayRequest) => CatalogResult<Playback> | undefined, serving: (server: PlaybackServer) => PlaybackServer = (server) => server, before: (session: Session) => Promise<unknown> = async () => undefined) {
+async function restartedWith(refuses: (request: PlayRequest) => CatalogResult<Playback> | undefined, serving: (server: PlaybackServer) => PlaybackServer = (server) => server, before: (session: Session) => Promise<unknown> = async () => undefined, target: Partial<Parameters<typeof createSession>[0]> = {}) {
   let restarting = false;
   const server = endingPlayback();
   const fake = fakeServer({ kept: showKept, reportAnswer: server.reportAnswer, refuseRequest: (request) => (restarting ? refuses(request) : undefined) });
   const states: SessionState[] = [];
-  const session = createSession(episode, serving(fake.server), (state) => states.push(state), [], origin);
+  const session = createSession({ ...episode, ...target }, serving(fake.server), (state) => states.push(state), [], origin);
   session.attach(new FakeVideo());
   session.open();
   await settle();
@@ -4588,6 +4588,58 @@ test("a kept subtitle the viewer turned off and on again is told of where a rest
   };
   const { session, states } = await restartedWith(keptEnglishGone, undefined, offAndOn);
   assert.deepEqual(playingSubtitles(states)?.undeliverable, { id: "e2-sub" });
+  // It is told of as the kept subtitle, not marked as a pick of this visit that failed.
+  assert.equal(playingSubtitles(states)?.refusedId, undefined);
+  session.close();
+}));
+
+test("a restart tells of the subtitle it was refused, not one the profile came to keep while it asked", withTimers(async () => {
+  let kept: KeptPicks = showKept;
+  let land = () => undefined as void;
+  const landed = new Promise<void>((resolve) => (land = resolve));
+  let saves = 0;
+  let hold: ReturnType<typeof holdingPlay> | undefined;
+  // The first pick reaches the profile while the restart is being refused; the second is still on its way.
+  const slowToKeep = (server: PlaybackServer): PlaybackServer => ({
+    ...(hold = holdingPlay(server, 4)).gated,
+    keptPicks: async () => kept,
+    keepPick: async () => {
+      saves += 1;
+      if (saves > 1) return new Promise<boolean>(() => undefined);
+      await landed;
+      kept = { ...showKept, subtitles: { trackId: "e2-other" } };
+      return true;
+    },
+  });
+  const anotherThenBack = async (session: Session) => {
+    await session.chooseSubtitles("e2-other");
+    await session.chooseSubtitles("e2-sub");
+  };
+  const twoSubtitles = { subtitlesOf: [subtitleList([["e2-sub", "eng"], ["e2-other", "jpn"]])] };
+  const { session, states } = await restartedWith(keptEnglishGone, slowToKeep, anotherThenBack, twoSubtitles);
+  await hold?.asked;
+  land();
+  await settle();
+  hold?.release();
+  await settle();
+  assert.deepEqual(playingSubtitles(states)?.undeliverable, { id: "e2-sub" });
+  session.close();
+}));
+
+test("a kept subtitle that came back with Try again is told of again where a later restart refuses it", withTimers(async () => {
+  const server = endingPlayback();
+  let refusing = true;
+  const { session, states } = await episodeOpen({ refuseRequest: (request) => (refusing ? keptEnglishGone(request) : undefined), reportAnswer: server.reportAnswer });
+  const told = playingSubtitles(states)?.undeliverable;
+  refusing = false;
+  session.retry(false);
+  await settle();
+  assert.equal(playingSubtitles(states)?.pickedId, "e2-sub");
+  refusing = true;
+  server.end(session);
+  await settle();
+  assert.deepEqual(playingSubtitles(states)?.undeliverable, { id: "e2-sub" });
+  assert.notEqual(playingSubtitles(states)?.undeliverable, told);
   session.close();
 }));
 
