@@ -63,6 +63,10 @@ function filmSegment(type: string | undefined): boolean {
   return type === "main" || type === "audio";
 }
 
+// What the link's playback no longer has or never offered. hls.js, with no other rendition to turn to, would ask for it
+// again all the same.
+const gone: ReadonlySet<number | undefined> = new Set([404, 410]);
+
 // The server answers a segment still being made unavailable (503) with Retry-After: a wait that will pass. A 503 with
 // no Retry-After may come from anything on the way, so it says nothing about the server.
 function saysNotReady(details: string, code: number | undefined, response: unknown): boolean {
@@ -279,6 +283,14 @@ export function startStream(
     listener.failed(code);
   };
 
+  // Nothing more is asked for, and the film fails once what is buffered runs out: the app may have ended this playback
+  // itself, to make room for the Play that takes over from it.
+  const runOut = () => {
+    hls.stopLoad();
+    if (video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) return fail();
+    video.addEventListener("waiting", () => fail(), { once: true });
+  };
+
   // One hls.js player, at this place in the stream.
   const connect = (position: number): Hls => {
     const next = new Hls({
@@ -315,6 +327,7 @@ export function startStream(
         if (data.fatal) hls.startLoad();
         return;
       }
+      if (kind !== "subtitles" && gone.has(data.response?.code)) return runOut();
       if (!data.fatal) return;
       if (!cannotDecode.has(data.details)) return fail();
       fail(video.error?.code ?? decodeError);
