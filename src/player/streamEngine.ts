@@ -349,12 +349,13 @@ export function startStream(
   // The server can retire a stream and carry on in another one that the same link names. A new player takes over the
   // element with what it has buffered, where loading the link again on this one would empty it.
   let moves = 0;
+  // Until a player has started, the element's 0 is not a place: it is still going to the one it was given.
+  const place = () => (video.currentTime > 0 || hls.hasEnoughToStart ? video.currentTime : hls.config.startPosition);
   const move = () => {
     moves += 1;
     // A stream that keeps moving before any of it arrives is going nowhere.
     if (moves > mostMoves) return fail();
-    // Until a player has started, the element's 0 is not a place: it is still going to the one it was given.
-    const position = video.currentTime > 0 || hls.hasEnoughToStart ? video.currentTime : hls.config.startPosition;
+    const position = place();
     const media = hls.transferMedia();
     hls.destroy();
     hls = connect(position);
@@ -378,6 +379,8 @@ export function startStream(
     const code = video.error?.code;
     if (destroyed || code !== decodeError || recovered) return fail(code);
     recovered = true;
+    // Recovering empties the element, so a move found before it is back needs the place from before.
+    hls.config.startPosition = place();
     hls.recoverMediaError();
   };
   // The film's clock is known once the first picture is in, after hls.js has moved to where it starts.

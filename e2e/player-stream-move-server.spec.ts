@@ -105,6 +105,42 @@ test("a film that moves before any of it has come starts on the new stream", asy
   expect(playlists).toHaveLength(2);
 });
 
+// A segment whose boxes hls.js reads but whose pictures and sound no decoder takes.
+function undecodable(segment: Buffer): Buffer {
+  const copy = Buffer.from(segment);
+  copy.fill(0xff, copy.indexOf("mdat") + 4);
+  return copy;
+}
+
+test("a move found while the film recovers from a decode error carries on from the same place", async ({ page }) => {
+  const playlists = sent(page, "/main.m3u8");
+  const starts = sent(page, "/p/0.mp4");
+  let spoiled = false;
+  let refused = false;
+  const failed = async () => (await video(page).getAttribute("data-failed")) !== null;
+  // Segment 4, 8 s into the stream, decodes wrong the first time. The first segment asked for after that error, while
+  // the element is still empty, finds the stream moved.
+  await page.route(/\/api\/stream\/.+\/p\/\d+\.mp4$/, async (route) => {
+    if (!spoiled && route.request().url().endsWith("/4.mp4")) {
+      spoiled = true;
+      const response = await route.fetch();
+      return route.fulfill({ response, body: undecodable(await response.body()) });
+    }
+    if (refused || !spoiled || !(await failed())) return route.continue();
+    refused = true;
+    await route.fulfill({ status: 409, json: { reason: "stream-moved", action: "reload-playlist" } });
+  });
+  await playConverted(page, {});
+  await video(page).evaluate((element) => element.addEventListener("error", () => element.setAttribute("data-failed", "true")));
+
+  await expect.poll(() => currentTime(page), { timeout: 30_000 }).toBeGreaterThan(11);
+  expect(refused).toBe(true);
+  expect(playlists).toHaveLength(2);
+  // A film taken back to its start would ask for it again.
+  expect(starts).toHaveLength(1);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("a paused film stays paused at its place through a move, and its reports keep that place", async ({ page }) => {
   const reports = sent(page, "/reports");
   const playlists = sent(page, "/main.m3u8");
