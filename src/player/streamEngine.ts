@@ -2,6 +2,7 @@ import Hls, { FetchLoader, type LoaderResponse, type MediaPlaylist } from "hls.j
 import type { Engine, EngineListener, SeparateSound, SubtitleLink, TrackKind, Tracks } from "./engine.ts";
 import { forgetFilmStart, noteStreamStart } from "./filmClock.ts";
 import { languageName, sortedChoices, trackLabels, type TrackMarks } from "./labels.ts";
+import { leftToPlay } from "./leftToPlay.ts";
 import type { MediaScope } from "./linkGuard.ts";
 import { mediaRequest } from "./mediaFetch.ts";
 import { renditionIndex } from "./separateSound.ts";
@@ -118,6 +119,8 @@ export function startStream(
 ): Engine {
   let refused = false;
   let destroyed = false;
+  // The link has said that a part of the film is gone or was never offered, so nothing more is asked of it.
+  let ranOut = false;
   // The server's last answer for a picture or sound segment said it is still being made.
   let notReady = false;
   // A refused or reset connection (status 0) while the browser says it is online is no reason for hls.js to ask again.
@@ -272,6 +275,8 @@ export function startStream(
   const stop = () => {
     if (destroyed) return;
     destroyed = true;
+    video.removeEventListener("waiting", failIfDry);
+    video.removeEventListener("seeking", failIfDry);
     showOnly();
     hls.destroy();
   };
@@ -283,12 +288,17 @@ export function startStream(
     listener.failed(code);
   };
 
-  // Nothing more is asked for, and the film fails once what is buffered runs out: the app may have ended this playback
+  // The film fails once nothing is left to play where the viewer is, not before: the app may have ended this playback
   // itself, to make room for the Play that takes over from it.
+  const failIfDry = () => {
+    if (!leftToPlay(video)) fail();
+  };
   const runOut = () => {
+    ranOut = true;
     hls.stopLoad();
-    if (video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) return fail();
-    video.addEventListener("waiting", () => fail(), { once: true });
+    video.addEventListener("waiting", failIfDry);
+    video.addEventListener("seeking", failIfDry);
+    failIfDry();
   };
 
   // One hls.js player, at this place in the stream.
@@ -316,6 +326,8 @@ export function startStream(
     // after it played goes off. Only a sound that was playing is needed to play on.
     next.on(Hls.Events.ERROR, (_event, data) => {
       if (refused) return fail();
+      // What hls.js says after that would only have it ask again.
+      if (ranOut) return;
       // On a media link this answer means only that the stream moved.
       if (data.response?.code === streamMoved) return move();
       if (filmSegment(data.frag?.type)) notReady = saysNotReady(data.details, data.response?.code, data.networkDetails);
@@ -390,7 +402,7 @@ export function startStream(
   // Until a player that took over has buffered a segment, it still means to start where the film was at the move, and
   // would pull a seek back into what is buffered forward again, so it is told the new place.
   const onSeeking = () => {
-    if (moves === 0) return;
+    if (moves === 0 || ranOut) return;
     hls.config.startPosition = video.currentTime;
     hls.startLoad(video.currentTime);
   };
@@ -401,7 +413,8 @@ export function startStream(
   let recovered = false;
   const onError = () => {
     const code = video.error?.code;
-    if (destroyed || code !== decodeError || recovered) return fail(code);
+    // Recovering would start loading again.
+    if (destroyed || ranOut || code !== decodeError || recovered) return fail(code);
     recovered = true;
     // Recovering empties the element, so a move found before it is back needs the place from before.
     hls.config.startPosition = place();

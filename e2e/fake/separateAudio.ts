@@ -20,11 +20,14 @@ function nameOf(track: Track): string {
   return track.commentary === true ? `${language} commentary` : `${language} (Stereo)`;
 }
 
+// As in the contract, a rendition's id is not its track's.
+const renditionId = (track: Track) => `${String(track.id)}.opus`;
+
 export function separateDeliveries(tracks: readonly Track[]) {
   const playable = sounds(tracks);
   return tracks.filter((track) => track.kind === "audio").map((track) => {
     if (!playable.includes(track)) return { trackId: track.id, delivery: "unavailable", fileOrder: null, reason: "not-yet" };
-    const rendition = { hlsRenditionId: track.id, groupId, name: nameOf(track), codec: "opus", channels: 2 };
+    const rendition = { hlsRenditionId: renditionId(track), groupId,name: nameOf(track), codec: "opus", channels: 2 };
     return { trackId: track.id, delivery: "separate-stream", fileOrder: null, reason: null, hlsRenditions: [rendition] };
   });
 }
@@ -35,7 +38,7 @@ export function separatePlaylist(tracks: readonly Track[], selected: string, off
     const autoselect = isDefault || track.commentary !== true;
     const language = String(track.language).slice(0, 2);
     return `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="${groupId}",NAME="${nameOf(track)}",LANGUAGE="${language}",CHANNELS="2",` +
-      `DEFAULT=${isDefault ? "YES" : "NO"},AUTOSELECT=${autoselect ? "YES" : "NO"},STABLE-RENDITION-ID="${String(track.id)}",URI="a${index}/index.m3u8"`;
+      `DEFAULT=${isDefault ? "YES" : "NO"},AUTOSELECT=${autoselect ? "YES" : "NO"},STABLE-RENDITION-ID="${renditionId(track)}",URI="a${index}/index.m3u8"`;
   });
   return [
     "#EXTM3U",
