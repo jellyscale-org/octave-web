@@ -1,0 +1,62 @@
+/*
+ * Settings under 600 px wide: smaller type, closer sections, and every group's words on the page's one edge. Its top bar
+ * is in tabBar.css.
+ */
+
+@media (max-width: @breakpoint(ref.breakpoint.width.tab-bar-max)) {
+  .settings {
+    gap: var(--ref-space-32);
+  }
+
+  /* What comes first sits closer under the bar than one section does under another. */
+  .settings > .settings__bar {
+    margin-block-end: calc(var(--ref-space-16) - var(--ref-space-32));
+  }
+
+  .settings__group {
+    margin-block-end: calc(var(--sys-space-m) - var(--ref-space-32));
+  }
+
+  /* A new group stands further from the section before it. */
+  .settings__section + .settings__group {
+    margin-block-start: var(--ref-space-16);
+  }
+
+  .settings__section-heading {
+    font-size: 1.25rem;
+    font-weight: var(--sys-type-label-font-weight);
+    line-height: 1.2;
+  }
+
+  /* The page's own words, part by part: its menus and dialogs, which sit inside it, keep the size they have elsewhere.
+     The words in the selects and the name field stay as they are, since Safari on a phone zooms in on a field under
+     16 px. */
+  .settings__group,
+  .settings__message,
+  .settings .error-line__words,
+  .setting__words,
+  .setting__label,
+  .setting__help,
+  .skip-pill,
+  .switch,
+  .devices__intro,
+  .devices__name,
+  .devices__dates,
+  .devices__this,
+  .about__row,
+  .about__more summary,
+  .about__licenses,
+  .about__credit {
+    font-size: 0.9375rem;
+  }
+
+  /* Browsers inset a legend by 2 px. */
+  .skip-step legend {
+    padding-inline: 0;
+  }
+
+  /* Its words start on the page's edge; its target reaches past them. */
+  .settings__every-shortcut {
+    margin-inline-start: calc((var(--sys-space-s) + var(--ref-border-rule)) * -1);
+  }
+}
