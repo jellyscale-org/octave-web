@@ -80,7 +80,7 @@ for (const size of [
     await expect(copy).toBeFocused();
     await expectFocusedInView(page);
     await expect(page.getByText("Octave", { exact: true })).toBeVisible();
-    await expect(page.getByText("Server", { exact: true })).toBeVisible();
+    await expect(page.getByText("Jellyscale", { exact: true })).toBeVisible();
     await expect(page.getByText("Contract", { exact: true })).toBeVisible();
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
