@@ -122,6 +122,12 @@
       "property": "padding-block-end",
       "value": "48px",
       "reason": "The board's gap between the stacked lead's words and the stage's foot; the spacing steps stop at 40."
+    },
+    {
+      "path": "src/lettered.css",
+      "property": "margin-inline-end",
+      "value": "-100cqi",
+      "reason": "Not a gap: a printed title may run as wide as the page without widening the words under it, and so the scrim."
     }
   ]
 }
