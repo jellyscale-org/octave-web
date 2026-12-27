@@ -71,6 +71,15 @@ export function LineDescription({ text }: { text: string }) {
     };
   }, [open, text]);
 
+  // A window made narrower takes the button away: focus on it goes to the title, printed again there, not to nothing.
+  useLayoutEffect(() => {
+    const box = line.current;
+    return () => {
+      if (!box?.contains(document.activeElement)) return;
+      box.closest(".title-card")?.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
+    };
+  }, []);
+
   function close(box: HTMLElement, printed: HTMLElement) {
     const from = standing(box, printed);
     for (const motion of opening.current) motion.cancel();

@@ -127,8 +127,8 @@ export function useStage(form: StageForm, picture: RefObject<HTMLImageElement | 
     });
     observer.observe(outer);
     observer.observe(inner);
-    // An open description can take the title's held place, which leaves the words as tall together as they were.
-    const intro = outer.dataset.lettering === undefined ? null : inner.querySelector(".title-card__intro");
+    // A description opening into the title's held place leaves the words as tall together as they were.
+    const intro = inner.querySelector(".title-card__intro");
     if (intro) observer.observe(intro);
     if (form === "wide" && picture.current) void read(picture.current);
 

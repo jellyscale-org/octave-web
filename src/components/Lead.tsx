@@ -10,12 +10,12 @@ import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
 import { PlayButton } from "./PlayButton.tsx";
-import { PrintedTitle } from "./PrintedTitle.tsx";
 import { factDetail, resumeDetail, startDetail, type PlayDetail } from "./playDetail.ts";
 import { StackedStage, Stage } from "./Stage.tsx";
 import { TitleMenu } from "./TitleMenu.tsx";
 import { useMinuteClock } from "./useClock.ts";
 import { TitleColor } from "./useTitleColor.ts";
+import { useTitleInPicture } from "./useTitleInPicture.ts";
 import { useWideTitle } from "./useWideTitle.ts";
 
 // The lead's line under its title: its kind and its year, as the first release's Home draws it ("Film · 2022").
@@ -52,6 +52,7 @@ export function Lead({ title }: { title: DisplayTitle }) {
   // The place names the length of what plays; the lead's button never shows the place line itself.
   const place = hasPlace ? title.place : undefined;
   const { wide, compact, probe, compactProbe } = useWideTitle();
+  const { inPicture, art } = useTitleInPicture(title);
   // The lead is the title most likely opened next; Home's own lists are asked for first.
   useEffect(() => {
     const timer = window.setTimeout(() => askAhead(title.id), askAheadPause);
@@ -101,7 +102,7 @@ export function Lead({ title }: { title: DisplayTitle }) {
   const body = (
     <>
       <div className="title-card__intro">
-        <h2 className={title.art?.lettered ? "visually-hidden" : "title-card__name"} id="lead-title">{title.name}</h2>
+        <h2 className={inPicture ? "visually-hidden" : "title-card__name"} id="lead-title">{title.name}</h2>
         {!title.resume && <p className="title-card__facts">{leadFacts(title)}</p>}
       </div>
       <div className="title-card__actions">{actions}</div>
@@ -114,7 +115,7 @@ export function Lead({ title }: { title: DisplayTitle }) {
       <span className="title-layout-probe title-layout-probe--compact" ref={compactProbe} aria-hidden="true" />
       {stacked
         ? <StackedStage title={title}>{body}</StackedStage>
-        : <Stage title={title} compact={compact}><PrintedTitle title={title} />{body}</Stage>}
+        : <Stage title={title} compact={compact} inPicture={inPicture} art={art}>{body}</Stage>}
     </section>
   );
 

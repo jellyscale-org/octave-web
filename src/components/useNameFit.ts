@@ -10,7 +10,7 @@ function runsPast(heading: HTMLElement): boolean {
 // where it still would, the third line is cut. Measured again when the window or the font changes.
 export function useNameFit(intro: RefObject<HTMLElement | null>, active: boolean, name: string) {
   useLayoutEffect(() => {
-    const heading = intro.current?.closest(".title-card")?.querySelector<HTMLElement>(".title-card__name");
+    const heading = intro.current?.querySelector<HTMLElement>(".title-card__name");
     if (!active || !heading) return;
     function fit() {
       if (!heading) return;

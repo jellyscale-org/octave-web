@@ -1,11 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { brightLowLeft, expectArtInstead, failArt, holdArt, letteredPicture, printedTitle, serveArt } from "./lettered.ts";
+import { brightLowLeft, expectArtInstead, expectTitlePrinted, failArt, holdArt, letteredPicture, printedTitle, serveArt } from "./lettered.ts";
 import { brightBelow, faintWords, scrimRests } from "./paintedWords.ts";
 import { black } from "./pictures.ts";
 import { fadesEnded, screenReady, wordsInFont } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
-import { changeTitle, doubleText, expectNoSidewaysScroll, openTitle, sidewaysPhones, twoLineName, widePicture, wordsBelowBar } from "./sideways.ts";
+import { changeTitle, doubleText, expectNoSidewaysScroll, openTitle, sidewaysPhones, widePicture, wordsBelowBar } from "./sideways.ts";
 import { seedSignIn } from "./signIn.ts";
 
 // A title's page over a wide picture whose own art shows the title, against the local fake of jellyscale: the page
@@ -276,38 +276,55 @@ test("where there is no room above, an open description pushes the stage down an
   await expectNoSidewaysScroll(page);
 });
 
-for (const size of sidewaysPhones) {
-  test(`in a ${size.width} by ${size.height} window the facts and Play stand at the foot of the first screen, then the whole description`, async ({ page }) => {
-    await page.setViewportSize(size);
-    await serveArt(page, black);
-    for (const name of ["12 Rooms", twoLineName]) {
-      await openRooms(page, { name });
-      await expectArtInstead(page);
-      await expect(page.locator(".title-card__meta")).toBeInViewport({ ratio: 1 });
-      await expect(play(page)).toBeInViewport({ ratio: 1 });
-      const foot = await topOf(page) + ((await play(page).boundingBox())?.height ?? 0);
-      expect(size.height - foot).toBeLessThanOrEqual(24);
-      expect(await topOf(page, page.locator(".title-card__description"))).toBeGreaterThan(foot);
-      await expect(more(page)).toHaveCount(0);
-      await expectNoSidewaysScroll(page);
-    }
-  });
-}
-
-for (const size of [{ width: 390, height: 844 }, { width: 320, height: 700 }]) {
-  test(`in a ${size.width} by ${size.height} window only the printed title goes`, async ({ page }) => {
+// Too narrow, too short, or a stage taller than the picture's shape, which cuts its sides: the lettering can't be counted on.
+for (const size of [{ width: 390, height: 844 }, { width: 320, height: 700 }, ...sidewaysPhones, { width: 768, height: 1024 }]) {
+  test(`in a ${size.width} by ${size.height} window the page prints its title, as over any picture`, async ({ page }) => {
     await page.setViewportSize(size);
     await serveArt(page, brightLowLeft);
     await openRooms(page);
-    await expectArtInstead(page);
-    await screenReady(page, "12 Rooms");
-    await expect(more(page)).toHaveCount(0);
+    await expectTitlePrinted(page, heading(page));
+    await expect(heading(page)).toBeInViewport({ ratio: 1 });
     await expect(play(page)).toBeInViewport({ ratio: 1 });
     await expectNoSidewaysScroll(page);
-    await fadesEnded(page);
+    await scrimRests(page);
     expect(await faintWords(page, ".title-card")).toEqual([]);
   });
 }
+
+test("a picture wider than the stage's shape has its sides cut, so the title is printed", async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await serveArt(page, black);
+  await openRooms(page, { widePicture: { ...letteredPicture, width: 2560, height: 1080 } });
+  await expectTitlePrinted(page, heading(page));
+});
+
+test("opening the description never brings the title back, and making the window narrower does, until it is wide again", async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await serveArt(page, black);
+  await openRooms(page, { description: Array.from({ length: 8 }, () => longDescription).join(" ") });
+  const stage = page.locator(".title-card");
+  const picture = await page.locator(".title-card__art").boundingBox();
+  // The narrowest window that shows the whole of a picture this tall.
+  const least = Math.ceil((picture?.height ?? 0) * letteredPicture.width / letteredPicture.height);
+  await page.setViewportSize({ ...desktop, width: least });
+  await expectArtInstead(page);
+  const closed = await stage.boundingBox();
+
+  await more(page).click();
+  await fadesEnded(page);
+  expect((await stage.boundingBox())?.height).toBeGreaterThan(closed?.height ?? 0);
+  await expectArtInstead(page);
+  await expect(less(page)).toBeFocused();
+
+  await page.setViewportSize({ ...desktop, width: least - 16 });
+  await expectTitlePrinted(page, heading(page));
+  await expect(heading(page)).toBeFocused();
+
+  await page.setViewportSize({ ...desktop, width: least });
+  await expectArtInstead(page);
+  await expect(more(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(heading(page)).toBeFocused();
+});
 
 test("a picture without lettering keeps the title printed as the page's heading", async ({ page }) => {
   await openRooms(page, { widePicture });

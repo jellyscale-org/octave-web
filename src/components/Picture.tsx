@@ -73,7 +73,8 @@ function TypeCard({ title, shape, wordless }: { title: DisplayTitle; shape: "wid
 export function Picture({ title, shape, priority = false, wordless = false }: PictureProps) {
   // A stage, the wordless slot, shows the title's poster whole once its wide link is stale; a card never does.
   const replacement = wordless ? "poster" : shape;
-  const { source, onError } = usePictureSource(title.id, pictureFor(title, shape), replacement);
+  const own = pictureFor(title, shape) ?? (wordless ? title.art?.lettered?.address : undefined);
+  const { source, onError } = usePictureSource(title.id, own, replacement);
 
   if (source.status === "none") return <TypeCard title={title} shape={shape} wordless={wordless} />;
   const slot = `picture picture--${shape}`;

@@ -61,8 +61,8 @@ export interface Season {
 export interface TitleArt {
   wide?: string;
   poster?: string;
-  // In place of a wide picture, one that already shows the title in its art: a stage alone draws it.
-  lettered?: string;
+  // In place of a wide picture, one that already shows the title in its art, with its size: a stage alone draws it.
+  lettered?: { address: string; width: number; height: number };
 }
 
 export interface DisplayTitle {
