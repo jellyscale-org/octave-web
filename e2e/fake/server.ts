@@ -1184,6 +1184,7 @@ interface Statement {
   audio?: { codec?: unknown; maxChannels?: unknown }[];
   cannotPlay?: { versionId?: unknown; trackId?: unknown }[];
   subtitles?: { externalText?: unknown; externalBitmap?: unknown };
+  hls?: { streamMove?: unknown };
 }
 
 function list(value: unknown): unknown[] {
@@ -1339,6 +1340,8 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   if (explicitSubtitle?.image === true && !draws) return refuse(response, "track-unavailable");
   if (explicitSubtitle?.text === true && beside !== undefined && !list(beside.externalText).includes("webvtt")) return refuse(response, "track-unavailable");
   if (!plays(file, body.device)) return refuse(response, picked ? "track-unavailable" : "device-cannot-play");
+  // As the contract has it, no stream is moved for an app that didn't say it can follow.
+  const follows = body.device.hls?.streamMove === true;
   const fileStartMs = file === "late" ? lateStartMs : 0;
   // Before the file's own start is taken as its start, past its end as its end, as the contract says.
   const from = typeof body.startMs === "number"
@@ -1356,9 +1359,9 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     ended: false,
     stalledSegment: cookies(request).get("fake-stalled-segment"),
     stream: "p",
-    segmentsBeforeMove: Number(cookies(request).get("fake-move-after") ?? Infinity),
+    segmentsBeforeMove: Number((follows && cookies(request).get("fake-move-after")) || Infinity),
     moveWaitMs: cookieNumber(request, "fake-move-wait", 0),
-    movesForever: cookies(request).has("fake-move-forever"),
+    movesForever: follows && cookies(request).has("fake-move-forever"),
     revision: 0,
     delivery: {},
     afterMove: {},

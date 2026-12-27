@@ -113,8 +113,9 @@ function covers(found: readonly object[], wanted: readonly object[]): boolean {
   return wanted.every((entry) => foundKeys.has(JSON.stringify(entry)));
 }
 
-// The statement without cannotPlay, which changes as files fail. A browser whose Media Source Extensions decode less
-// than its files, as Safari's may, states its stream lists in hls.
+// The statement without cannotPlay, which changes as files fail. A browser that takes streams says in hls that the
+// server may move one under it, and, where its Media Source Extensions decode less than its files, as Safari's may,
+// states its stream lists there too.
 export async function readStatement(report: BrowserReport): Promise<DeviceStatement> {
   // canPlayType's "" means the browser can't play the type; "maybe" and "probably" both mean it may.
   const containers = containerProbes.filter((probe) => report.canPlayType(probe.type) !== "").map((probe) => probe.container);
@@ -123,8 +124,8 @@ export async function readStatement(report: BrowserReport): Promise<DeviceStatem
   const whole = { file: { containers, choosesAudio: false, subtitlesByContainer: {} }, subtitles, ...file };
   const stream = await streamLists(report);
   if (stream === undefined) return { delivery: ["file"], ...whole };
-  if (streamsAll(stream, file)) return { delivery: ["file", "hls"], ...whole };
-  return { delivery: ["file", "hls"], ...whole, hls: stream };
+  const lists = streamsAll(stream, file) ? {} : stream;
+  return { delivery: ["file", "hls"], ...whole, hls: { ...lists, streamMove: true } };
 }
 
 // What the browser decodes doesn't change while the app runs, so each configuration is asked about once.
