@@ -8,6 +8,10 @@
 @media (max-width: @breakpoint(ref.breakpoint.width.tab-bar-max)) {
   .title-page .title-card {
     --picture-height: 63svh;
+    /* The ground laid over the picture's foot below hides more of it than this at every height, so the scrim holds. */
+    --foot-share: 40%;
+    --foot-share-at: 14%;
+    --foot-whole-at: 34%;
     /* The first screen less the room the tab bar takes and 20 px above it, so the stack's foot is 20 px above the bar at
        the top of the page, and what comes below starts right under the choices. */
     --stage-height: calc(100svh - var(--foot-reach) - var(--ref-space-20));

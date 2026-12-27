@@ -15,8 +15,12 @@ const readLimit = 2000;
 
 function placement(image: HTMLImageElement): Placement {
   const rect = image.getBoundingClientRect();
-  const [across = 0.5, down = 0.5] = [...getComputedStyle(image).objectPosition.matchAll(/(-?[\d.]+)%/g)].map((match) => Number(match[1]) / 100);
-  return { width: rect.width, height: rect.height, naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight, across, down };
+  const style = getComputedStyle(image);
+  const [across = 0.5, down = 0.5] = [...style.objectPosition.matchAll(/(-?[\d.]+)%/g)].map((match) => Number(match[1]) / 100);
+  const part = (name: string) => Number.parseFloat(style.getPropertyValue(name)) / 100;
+  // The steps the stylesheet paints the fade with, so the two can't part.
+  const foot = { share: part("--foot-share"), shareAt: part("--foot-share-at"), wholeAt: part("--foot-whole-at") };
+  return { width: rect.width, height: rect.height, naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight, across, down, foot };
 }
 
 function shifted(box: Mark["box"], left: number, top: number): Box {
