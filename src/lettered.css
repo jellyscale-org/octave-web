@@ -52,7 +52,7 @@
 
 .title-card__description--line:not([data-open]) {
   display: flex;
-  gap: 0.35em;
+  gap: var(--sys-space-xs);
 }
 
 .title-card__description--line:not([data-open]) > .title-card__said {
@@ -108,10 +108,10 @@
   content: "";
   position: absolute;
   z-index: -1;
-  inset: -4rem calc(-1 * var(--page-edge)) calc(-1 * var(--sys-space-l));
+  inset: calc(-1 * var(--sys-space-2xl)) calc(-1 * var(--page-edge)) calc(-1 * var(--sys-space-l));
   background: var(--sys-color-ground);
   opacity: 0.94;
-  mask-image: linear-gradient(to top, #000 calc(100% - 3rem), transparent);
+  mask-image: linear-gradient(to top, #000 calc(100% - var(--sys-space-xl)), transparent);
 }
 
 @media (max-width: @breakpoint(ref.breakpoint.width.lead-stacked-max)) {
@@ -135,7 +135,7 @@
   }
 
   /* The picture runs on behind the words here, and its lettering can be bright right under them: the title's ground
-     stands behind every word, easing out over 6 rem above them. */
+     stands behind every word, easing out above them. */
   .stacked[data-lettering] .stacked__words {
     isolation: isolate;
   }
@@ -144,14 +144,14 @@
     content: "";
     position: absolute;
     z-index: -1;
-    inset: -7rem 0 0;
+    inset: calc(-1 * (var(--sys-space-2xl) + 2 * var(--sys-space-l))) 0 0;
     background: var(--sys-color-ground);
     opacity: 0.94;
     mask-image: linear-gradient(
       to top,
-      #000 calc(100% - 6rem),
-      rgb(0 0 0 / 72%) calc(100% - 4rem),
-      rgb(0 0 0 / 20%) calc(100% - 1.5rem),
+      #000 calc(100% - var(--sys-space-2xl) - var(--sys-space-xl)),
+      rgb(0 0 0 / 72%) calc(100% - var(--sys-space-2xl)),
+      rgb(0 0 0 / 20%) calc(100% - var(--sys-space-l)),
       transparent
     );
     pointer-events: none;
