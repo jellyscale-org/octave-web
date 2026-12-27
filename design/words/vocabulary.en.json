@@ -88,6 +88,7 @@
     "action.backToShow": "Back to the show",
     "action.howItPlays": "How it plays",
     "action.more": "More",
+    "action.less": "Less",
     "action.tryAgain": "Try again",
     "action.chooseAnotherVersion": "Choose another version",
     "action.playFrom": "Play from {place}",
@@ -570,6 +571,8 @@
     "a11y.timeLeft": "{time} left",
     "a11y.typeCard": "{title}, no picture",
     "a11y.tmdbRating": "TMDB rating {rating} out of 10",
-    "a11y.jumpToLetter": "Jump to {letter}"
+    "a11y.jumpToLetter": "Jump to {letter}",
+    "a11y.moreDescription": "More of the description",
+    "a11y.lessDescription": "Less of the description"
   }
 }

@@ -109,9 +109,12 @@ function ringMarks(element: Element, root: Element, ring: Rgb, reach: number): M
   return [{ box: grown(ringed.getBoundingClientRect(), reach), color: ring, ratio: 3, fill }];
 }
 
+// Words kept for a screen reader, and a title whose place is held while the picture shows it: neither is seen.
+const unseen = ".visually-hidden, [data-lettering]:not([data-lettering='failed']) .title-card__printed";
+
 function shown(element: Element): boolean {
   const rect = element.getBoundingClientRect();
-  return rect.width > 2 && rect.height > 2 && !element.closest(".visually-hidden");
+  return rect.width > 2 && rect.height > 2 && !element.closest(unseen);
 }
 
 // Every word, strong edge and focus ring in `root` that the picture could lie behind.

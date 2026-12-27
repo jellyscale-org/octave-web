@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 import { brightestUnder, drawnDensity, readingScale, type BrightMap, type Box, type Placement } from "./brightMap.ts";
 import { brighter, leastStrength } from "./contrast.ts";
 import { marksIn, toneBounds, type Mark } from "./marks.ts";
@@ -50,13 +50,23 @@ async function readMap(image: HTMLImageElement): Promise<BrightMap | undefined> 
   }
 }
 
+// The box the scrim's corner holds: every word. Over a picture that shows the title, the words begin under the title's
+// held place, or with the title where that picture failed and it is printed.
+function wordsBox(outer: HTMLElement, inner: HTMLElement): Pick<DOMRect, "left" | "right" | "top"> {
+  const box = inner.getBoundingClientRect();
+  if (outer.dataset.lettering === undefined) return box;
+  const first = inner.querySelector(outer.dataset.lettering === "failed" ? ".title-card__printed" : ".title-card__intro");
+  if (!first) return box;
+  const top = first.getBoundingClientRect();
+  return { left: Math.min(box.left, top.left), right: Math.max(box.right, top.right), top: top.top };
+}
+
 // The stage: sizes the scrim's soft corner to the words and, over a wide picture, sets its strength to the least the
-// pixels under the words allow.
-export function useStage(form: StageForm) {
+// pixels under the words allow. It starts over for another picture, and when a picture that shows the title fails.
+export function useStage(form: StageForm, picture: RefObject<HTMLImageElement | null>, given: string | undefined, failed: boolean) {
   const stage = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
-  const picture = useRef<HTMLImageElement>(null);
 
   useLayoutEffect(() => {
     const [outer, inner, shade] = [stage.current, body.current, scrim.current];
@@ -67,12 +77,15 @@ export function useStage(form: StageForm) {
       shade.toggleAttribute("data-ease", eased);
       shade.style.opacity = String(value);
     });
+    // Safe until this picture is read, whatever the one before it allowed.
+    shade.style.removeProperty("opacity");
+    shade.removeAttribute("data-ease");
     let map: BrightMap | undefined;
     let live = true;
 
     const sizeCorner = () => {
       const box = outer.getBoundingClientRect();
-      const words = inner.getBoundingClientRect();
+      const words = wordsBox(outer, inner);
       const across = getComputedStyle(outer).direction === "rtl" ? box.right - words.left : words.right - box.left;
       shade.style.setProperty("--words-across", `${across}px`);
       shade.style.setProperty("--words-tall", `${box.bottom - words.top}px`);
@@ -114,6 +127,9 @@ export function useStage(form: StageForm) {
     });
     observer.observe(outer);
     observer.observe(inner);
+    // An open description can take the title's held place, which leaves the words as tall together as they were.
+    const intro = outer.dataset.lettering === undefined ? null : inner.querySelector(".title-card__intro");
+    if (intro) observer.observe(intro);
     if (form === "wide" && picture.current) void read(picture.current);
 
     return () => {
@@ -121,7 +137,7 @@ export function useStage(form: StageForm) {
       observer.disconnect();
       scrimStrength.stop();
     };
-  }, [form]);
+  }, [form, picture, given, failed]);
 
-  return { stage, body, scrim, picture };
+  return { stage, body, scrim };
 }

@@ -13,7 +13,7 @@ function useBarSolid(bar: RefObject<HTMLElement | null>, active: boolean): boole
   useEffect(() => {
     if (!active) return;
     function check() {
-      const name = document.querySelector(".title-page .title-card__name");
+      const name = document.querySelector(".title-page h1");
       if (!name || !bar.current) return;
       setGone(name.getBoundingClientRect().bottom <= bar.current.getBoundingClientRect().bottom);
     }

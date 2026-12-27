@@ -15,11 +15,19 @@ export function posterArt(poster: string | null): TitleArt | undefined {
   return address === undefined ? undefined : { poster: address };
 }
 
-// The stage prints the title over the picture's foot, so a file that already carries the lettering is not used.
 // A file no wider than it is tall is a poster, not a background: sending one as wide would crop it over the words.
+function backdrop(picture: WidePicture): string | undefined {
+  return picture.width <= picture.height ? undefined : posterAddress(picture.link);
+}
+
+// A card and the player print the title beside or over their picture, so a file that already carries it is not used.
 export function wideArt(picture: WidePicture | null | undefined): string | undefined {
-  if (!picture || picture.lettering || picture.width <= picture.height) return undefined;
-  return posterAddress(picture.link);
+  return picture && !picture.lettering ? backdrop(picture) : undefined;
+}
+
+// A wide picture that already shows the title in its art, for a stage, which then prints no title over it.
+export function letteredArt(picture: WidePicture | null | undefined): string | undefined {
+  return picture?.lettering ? backdrop(picture) : undefined;
 }
 
 // How long to wait before trying a picture again: twice as long each time, up to half a minute, each wait spread
