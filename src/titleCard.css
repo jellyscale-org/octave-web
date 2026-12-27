@@ -156,7 +156,8 @@
 }
 
 /* Lighter only with an ease (at once with reduced motion, when the duration is zero); stronger at once. */
-.title-card__scrim[data-ease] {
+.title-card__scrim[data-ease],
+.stacked__ground[data-ease] {
   transition: opacity var(--sys-motion-duration-crossfade) var(--sys-motion-easing-standard);
 }
 
@@ -295,19 +296,27 @@
   }
 }
 
+/* How far up from its foot the fade is whole; a length, so script reads it in pixels (useStage.ts). */
+@property --fade-whole {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 /*
  * The words begin 3.25 rem up into the picture's foot, where it fades into the title's ground: at least 94% from the
  * foot to past the top of the words over it, then clear by 55% of the place's height. Set in rem with the overlap, so
  * at any text size no word sits on less.
  */
 .stacked__fade {
+  --fade-whole: calc(var(--stacked-overlap) + 1.5rem);
   position: absolute;
   inset-inline: 0;
   inset-block-end: 0;
   block-size: 55%;
   background: var(--sys-color-ground);
   opacity: 0.94;
-  mask-image: linear-gradient(to top, #000 calc(var(--stacked-overlap) + 1.5rem), transparent);
+  mask-image: linear-gradient(to top, #000 var(--fade-whole), transparent);
   pointer-events: none;
 }
 

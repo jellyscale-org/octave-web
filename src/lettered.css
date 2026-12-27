@@ -69,30 +69,3 @@
   font-weight: var(--ref-font-weight-semibold);
   cursor: pointer;
 }
-
-/* ---------- Home's lead in the stacked form, which prints its title ---------- */
-
-@media (max-width: @breakpoint(ref.breakpoint.width.lead-stacked-max)) {
-  .lead--stacked .stacked--lettered .stacked__words {
-    isolation: isolate;
-  }
-
-  /* The lettering can be bright right under the words, and the fade at the picture's foot reaches only the last of
-     them: the title's ground stands behind every word, however many lines the title takes, easing out above them. */
-  .lead--stacked .stacked--lettered .stacked__words::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: calc(-1 * (var(--sys-space-2xl) + var(--sys-space-l))) 0 0;
-    background: var(--sys-color-ground);
-    opacity: 0.94;
-    mask-image: linear-gradient(
-      to top,
-      #000 calc(100% - var(--sys-space-2xl) - var(--sys-space-l)),
-      rgb(0 0 0 / 72%) calc(100% - var(--sys-space-2xl)),
-      rgb(0 0 0 / 20%) calc(100% - var(--sys-space-l)),
-      transparent
-    );
-    pointer-events: none;
-  }
-}
