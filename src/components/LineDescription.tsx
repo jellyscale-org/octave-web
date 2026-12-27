@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { words } from "../words.ts";
 import { milliseconds } from "./stage/strength.ts";
 
@@ -13,15 +14,38 @@ function liftFor(line: HTMLElement, printed: HTMLElement): number {
   return Math.min(line.scrollHeight - Number.parseFloat(getComputedStyle(line).lineHeight), printed.offsetHeight);
 }
 
+interface Standing {
+  height: string;
+  // The title's margin over the words, which lets them rise into its kept place.
+  margin: string;
+}
+
+function standing(line: HTMLElement, printed: HTMLElement): Standing {
+  return { height: `${line.offsetHeight}px`, margin: getComputedStyle(printed).marginBlockEnd };
+}
+
+// Grows or shrinks the description from its foot, so what stands below stays.
+function move(line: HTMLElement, printed: HTMLElement, from: Standing, to: Standing): Animation[] {
+  const timing = { duration: milliseconds(rootToken("--sys-motion-duration-crossfade"), 0), easing: rootToken("--sys-motion-easing-standard").trim() };
+  return [
+    line.animate({ height: [from.height, to.height], overflow: ["hidden", "hidden"] }, timing),
+    printed.animate({ marginBlockEnd: [from.margin, to.margin] }, timing),
+  ];
+}
+
 // A description on one line, cut where the line ends, with More as part of it. More opens it where it is: it grows
-// upward, so Play below stays, and Less at its end, the same button, closes it. One that fits has no button.
+// upward, so Play below stays, and Less at its end, the same button, closes it the same way back, the whole text there
+// until the one line takes its place. One that fits has no button.
 export function LineDescription({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   const [cut, setCut] = useState(false);
   const line = useRef<HTMLParagraphElement>(null);
   const said = useRef<HTMLSpanElement>(null);
-  // How the line stood as it was pressed, for it to grow or shrink from.
-  const before = useRef<{ height: number; margin: string } | undefined>(undefined);
+  const button = useRef<HTMLButtonElement>(null);
+  // How the line stood as More was pressed, for it to grow from.
+  const before = useRef<Standing | undefined>(undefined);
+  const opening = useRef<Animation[]>([]);
+  const closing = useRef<Animation[]>([]);
   const printedTitle = () => line.current?.closest(".title-card")?.querySelector<HTMLElement>(".title-card__printed");
 
   useLayoutEffect(() => {
@@ -40,21 +64,41 @@ export function LineDescription({ text }: { text: string }) {
     observer.observe(box);
     const from = before.current;
     before.current = undefined;
-    if (from) {
-      const timing = { duration: milliseconds(rootToken("--sys-motion-duration-crossfade"), 0), easing: rootToken("--sys-motion-easing-standard").trim() };
-      box.animate({ height: [`${from.height}px`, `${box.offsetHeight}px`], overflow: ["hidden", "hidden"] }, timing);
-      printed.animate({ marginBlockEnd: [from.margin, getComputedStyle(printed).marginBlockEnd] }, timing);
-    }
+    if (from) opening.current = move(box, printed, from, standing(box, printed));
     return () => {
       live = false;
       observer.disconnect();
     };
   }, [open, text]);
 
+  function close(box: HTMLElement, printed: HTMLElement) {
+    const from = standing(box, printed);
+    for (const motion of opening.current) motion.cancel();
+    const lift = Number.parseFloat(printed.style.getPropertyValue("--lift")) || 0;
+    const margin = Number.parseFloat(getComputedStyle(printed).marginBlockEnd) + lift;
+    // The button is as tall as the one line it ends.
+    const motions = move(box, printed, from, { height: `${button.current?.offsetHeight ?? 0}px`, margin: `${margin}px` });
+    closing.current = motions;
+    const [shrinking] = motions;
+    if (!shrinking) return;
+    shrinking.onfinish = () => {
+      closing.current = [];
+      // At once, or the open text would show for a frame. Played backward, it has opened again.
+      if (shrinking.playbackRate > 0) flushSync(() => setOpen(false));
+    };
+  }
+
   function toggle() {
+    const box = line.current;
     const printed = printedTitle();
-    if (line.current && printed) before.current = { height: line.current.offsetHeight, margin: getComputedStyle(printed).marginBlockEnd };
-    setOpen(!open);
+    if (!box || !printed) return;
+    if (!open) {
+      before.current = standing(box, printed);
+      setOpen(true);
+      return;
+    }
+    if (closing.current.length === 0) close(box, printed);
+    else for (const motion of closing.current) motion.reverse();
   }
 
   return (
@@ -65,6 +109,7 @@ export function LineDescription({ text }: { text: string }) {
           {" "}
           <button
             className="title-card__more"
+            ref={button}
             type="button"
             aria-expanded={open}
             aria-label={words[open ? "a11y.lessDescription" : "a11y.moreDescription"]()}
