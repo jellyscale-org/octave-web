@@ -35,7 +35,13 @@ You need mise 2026.12.7 or newer and installed Google Chrome and Playwright's Fi
 - The tests' probe page is built apart, into `dist-probe/`; a release holds no debug page.
 - Sample titles and written art live in `src/data/sample.ts`. They ship only in the dev server or a build made with `VITE_SAMPLE_DATA=true`; `pnpm e2e` and `pnpm budgets` make such a build. A plain `pnpm build` removes the module, checked against `dist/` after building.
 - No React Aria component that announces is used: its `innerHTML` assignment is refused by Trusted Types, and no default policy is created. Search uses a native combobox and a plain throttled status element.
-- Recent searches last for this open app only, each person's apart. `src/data/preferences.ts` is the one storage boundary: it validates and persists only single-key shortcuts, autoplay, the skip step, the separate Films and Shows sorts, filters and Finish by, and for Who's watching? the account id this browser goes straight to and whether that person's history was last hidden. Nothing else of anyone's is stored but the place each tab was left in, kept apart for each profile by its id: its scroll and the key of the control that had focus, never a name or an address, and signing out clears every one. `/` focuses Search while single-key shortcuts are on.
+- Only four modules store anything in this browser. Each checks what it reads back and keeps its own kind of thing; whatever is kept for a profile is kept by the profile's id, never a name.
+  - `src/data/preferences.ts`: single-key shortcuts and the skip step, the same for every profile; each profile's own sorts, filters and Finish by, for Films and for Shows; and, for each title whose audio or subtitles a profile picked, the title's id with the track's id, language and kind.
+  - `src/data/keptColors.ts`: each poster's color, by the server's origin and the poster's link.
+  - `src/data/tabPlaces.ts`: where each profile left Home, Films and Shows: the scroll, and the key of the control that had focus.
+  - `src/signIn/pageKey.ts`: the sign-in, and a TV's approval while it waits or has just ended.
+- Signing out clears all of it but the single-key shortcuts and the skip step. Switching profile clears the poster colors and the picked tracks.
+- `/` focuses Search while single-key shortcuts are on.
 - Who's watching? (`src/pages/WhosWatching.tsx`) is shown only to someone signed in: after a new sign-in to an account with two or more profiles, and at `#/profiles`. The server keeps which profile this browser acts as (`src/signIn/profiles.ts`), so nothing of it is stored here; after a switch Home loads afresh. A release build signs in only through the server's web sign-in (`src/signIn/`); without a server it shows the sign-in screen at every address, and pressing Sign in says the server couldn't do it. A sample build signs in one invented person without a server (`src/data/people.ts`).
 
 ## A release
