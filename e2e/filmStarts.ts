@@ -51,6 +51,9 @@ export async function watchStarts(page: Page) {
       };
       film.requestVideoFrameCallback(next);
       film.addEventListener("play", () => starts.playedAt.push(performance.now()));
+      // On a busy computer the frame at a paused film's new place can be drawn without being told of. Once the seek is
+      // over it is the one on the page, so an earlier frame told of before no longer counts.
+      film.addEventListener("seeked", () => presented.set(film, film.currentTime));
       film.addEventListener("emptied", () => presented.delete(film));
     };
     const note = () => {
