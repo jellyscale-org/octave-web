@@ -7,6 +7,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { extname, join, normalize, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { contentSecurityPolicy } from "../../security-policy.ts";
+import { isSeparatePart, separateDeliveries, separatePlaylist } from "./separateAudio.ts";
 
 interface Reason {
   action: string;
@@ -1094,12 +1095,13 @@ function getTitle(request: IncomingMessage, response: ServerResponse, id: string
 // as it is to a device that states it plays them. Tests steer it per browser with cookies: `fake-play` refuses with
 // that reason (or with an action no app knows), `fake-film=broken` sends bytes no player decodes,
 // `fake-film=late` sends a film whose own clock starts at 2 s, `fake-film=converted` is a film whose sound no browser
-// plays, sent converted as an HLS stream to a device that lists hls and refused to any other (`fake-film=converted-broken`:
+// plays, sent converted as an HLS stream to a device that lists hls and refused to any other (`fake-film=separate`: its
+// picture and sounds apart, to a device that says it plays them; `fake-film=converted-broken`:
 // the same, its playlist naming a picture no browser here decodes, and sent again whatever cannotPlay says), `fake-delivery` answers
 // with that delivery, `fake-pick=refused` refuses any audio or subtitle pick as track-unavailable, `fake-pick=audio-refused` refuses only an audio pick, `fake-pick=audio-too-slow` and `fake-pick=audio-fails` refuse only an audio pick as too slow to convert or as a failure, and any other value refuses a subtitle pick with that reason, `fake-length=0` says a length of 0, `fake-report-every` and `fake-silence` set the answer's times, and
 // `fake-stalled-segment` names a converted segment whose first half comes and then nothing more. `fake-how` changes only
 // what a converted answer says it did, for How it plays (see convertedHow).
-type FilmFile = "film" | "broken" | "late" | "converted" | "converted-broken";
+type FilmFile = "film" | "broken" | "late" | "converted" | "converted-broken" | "separate";
 
 interface FakePlayback {
   id: string;
@@ -1116,7 +1118,10 @@ interface FakePlayback {
   // A converted playback's active stream. `fake-move-after=N` retires p once it has served N segments, for p1;
   // `fake-move-wait` holds each refusal that long, so a move can land mid-film, and `fake-move-forever` retires every
   // stream as soon as it is asked for a segment.
-  stream: "p" | "p1";
+  // A converted playback sent separately plays v, with a sound beside it, and moves to the combined p1.
+  stream: "p" | "p1" | "v";
+  // The sound a separate playback starts with.
+  soundId: string;
   segmentsBeforeMove: number;
   moveWaitMs: number;
   movesForever: boolean;
@@ -1159,12 +1164,12 @@ const streamStartMs = 2_000;
 
 function filmFile(request: IncomingMessage): FilmFile {
   const asked = cookies(request).get("fake-film");
-  const files: FilmFile[] = ["broken", "late", "converted", "converted-broken"];
+  const files: FilmFile[] = ["broken", "late", "converted", "converted-broken", "separate"];
   return files.find((file) => file === asked) ?? "film";
 }
 
 function isConverted(file: FilmFile): boolean {
-  return file === "converted" || file === "converted-broken";
+  return file === "converted" || file === "converted-broken" || file === "separate";
 }
 
 function filmName(file: FilmFile): string {
@@ -1184,7 +1189,7 @@ interface Statement {
   audio?: { codec?: unknown; maxChannels?: unknown }[];
   cannotPlay?: { versionId?: unknown; trackId?: unknown }[];
   subtitles?: { externalText?: unknown; externalBitmap?: unknown };
-  hls?: { streamMove?: unknown };
+  hls?: { streamMove?: unknown; separateAudio?: unknown };
 }
 
 function list(value: unknown): unknown[] {
@@ -1331,7 +1336,10 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   const beside = body.device.subtitles;
   const draws = list(beside?.externalBitmap).includes("bitmap-cues-png");
   const pictureSet = draws ? pictureSetOf(request) : undefined;
-  const file = heard && !heard.default ? "converted" : filmFile(request);
+  const file = heard && !heard.default && filmFile(request) !== "separate" ? "converted" : filmFile(request);
+  // Only a device that says it plays them gets separate streams.
+  const separate = file === "separate" && body.device.hls?.separateAudio === true;
+  const selected = separate ? (heard ?? source) : heard;
   const pickedSubtitle = body.subtitleTrackId === undefined
     ? hintedSubtitle(version, body.preferredSubtitleLanguage, draws && isConverted(file))
     : explicitSubtitle;
@@ -1358,7 +1366,8 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     startMs,
     ended: false,
     stalledSegment: cookies(request).get("fake-stalled-segment"),
-    stream: "p",
+    stream: separate ? "v" : "p",
+    soundId: String(selected?.id ?? ""),
     segmentsBeforeMove: Number((follows && cookies(request).get("fake-move-after")) || Infinity),
     moveWaitMs: cookieNumber(request, "fake-move-wait", 0),
     movesForever: follows && cookies(request).has("fake-move-forever"),
@@ -1389,7 +1398,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     startMs,
     reportEveryMs: cookieNumber(request, "fake-report-every", 10_000),
     endsAfterSilenceMs: cookieNumber(request, "fake-silence", 120_000),
-    ...(heard ? { selectedAudioTrackId: heard.id } : {}),
+    ...(selected ? { selectedAudioTrackId: selected.id } : {}),
     ...(pickedSubtitle ? { selectedSubtitleTrackId: pickedSubtitle.id } : {}),
   };
   if (isConverted(file)) {
@@ -1397,7 +1406,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     const movedTo = ready.find((candidate) => candidate.id === cookies(request).get("fake-move-version")) ?? version;
     const movedSound = movedTo === version ? heard : originalSound(movedTo, body.preferredAudioLanguage);
     const sent = (of: Shaped, picked?: Shaped) => streamDeliveries(of, "audio", picked).find((track) => track.delivery === "in-stream")?.trackId ?? null;
-    playback.delivery = { versionId: version.id, selectedAudioTrackId: sent(version, heard), how };
+    playback.delivery = { versionId: version.id, selectedAudioTrackId: separate ? playback.soundId : sent(version, heard), how };
     playback.afterMove = { versionId: movedTo.id, selectedAudioTrackId: sent(movedTo, movedSound), how: convertedHow("picture-and-sound", picture, source) };
     return json(response, 201, {
       ...common,
@@ -1405,7 +1414,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
       mimeType: "application/vnd.apple.mpegurl",
       streamStartMs,
       how,
-      audio: streamDeliveries(version, "audio", heard),
+      audio: separate ? separateDeliveries(list(version.tracks) as Shaped[]) : streamDeliveries(version, "audio", heard),
       subtitles: asPictures(streamDeliveries(version, "subtitle", pickedSubtitle, subtitleLink, playback.linksOnUnselected), pickedSubtitle, pictureLink),
     });
   }
@@ -1507,6 +1516,10 @@ const mediaHeaders = { "Cache-Control": "private, no-store", "Referrer-Policy": 
 // A playback with a subtitle rendition carries one subtitle, marked as the stream's default as a server's may be.
 function sendPlaylist(response: ServerResponse, playback: FakePlayback) {
   const offset = (playback.startMs - streamStartMs) / 1000;
+  if (playback.stream === "v") {
+    response.writeHead(200, { ...mediaHeaders, "Content-Type": "application/vnd.apple.mpegurl" });
+    return void response.end(separatePlaylist(soundsOf(playback), playback.soundId, offset));
+  }
   // Dolby Vision profile 5, which neither browser decodes.
   const codecs = playback.file === "converted-broken" ? "dvh1.05.06,opus" : "vp09.00.10.08,opus";
   const subtitle = playback.subtitleLanguage === undefined
@@ -1589,12 +1602,18 @@ function sendSubtitle(response: ServerResponse, secret: string, name: string) {
   response.end(lines.join("\n"));
 }
 
+function soundsOf(playback: FakePlayback): Shaped[] {
+  const versions = versionsOf(titleDetails.get(playback.titleId) ?? {});
+  return list(versions.find((version) => version.id === playback.versionId)?.tracks) as Shaped[];
+}
+
 // A retired stream's playlist, init segment and segments answer that it moved.
 function retired(playback: FakePlayback, stream: string, name: string): boolean {
-  if (stream !== playback.stream) return true;
+  const separate = playback.stream === "v";
+  if (separate ? !isSeparatePart(stream) : stream !== playback.stream) return true;
   if (!/^\d+\.mp4$/.test(name)) return false;
   if (playback.movesForever) return true;
-  if (stream !== "p") return false;
+  if (stream !== "p" && stream !== "v") return false;
   if (playback.segmentsBeforeMove > 0) {
     playback.segmentsBeforeMove -= 1;
     return false;
@@ -1667,7 +1686,7 @@ async function playbackRoutes(request: IncomingMessage, response: ServerResponse
     sendFilm(request, response, stream[1], stream[2]);
     return true;
   }
-  const part = /^\/api\/stream\/v1\/playbacks\/([A-Za-z0-9_-]{43})\/(p1?)\/([^/]+)$/.exec(address.pathname);
+  const part = /^\/api\/stream\/v1\/playbacks\/([A-Za-z0-9_-]{43})\/(p1?|v|a\d)\/([^/]+)$/.exec(address.pathname);
   if (request.method === "GET" && part?.[1] && part[2] && part[3]) {
     sendStream(response, part[1], part[2], part[3]);
     return true;
