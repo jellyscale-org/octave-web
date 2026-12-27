@@ -116,8 +116,8 @@ export function createSession(
   // The server refused the signs: they aren't asked for again until Try again.
   let forcedRefused = false;
   let missedSigns: { readonly id: string } | undefined;
-  // The signs said not to have come, by track, until they show: a notice tells each record once.
-  const toldSigns = new Map<string, { readonly id: string }>();
+  // The subtitles said not to have come, by track, until they show: a notice tells each record once.
+  const toldSubtitles = new Map<string, { readonly id: string }>();
   // The picks a new Play is on its way with, while that Play is still the latest thing asked: a pick made meanwhile
   // asks one Play for both.
   // joined: the subtitle that shares its Play with a pick of sound, whose row is checked before the Play lands.
@@ -315,8 +315,8 @@ export function createSession(
   }
 
   function toldOf(id: string) {
-    const record = toldSigns.get(id) ?? { id };
-    toldSigns.set(id, record);
+    const record = toldSubtitles.get(id) ?? { id };
+    toldSubtitles.set(id, record);
     return record;
   }
 
@@ -349,8 +349,8 @@ export function createSession(
   }
 
   function play(playback: Playback, source: PlayerSource, device: DeviceStatement, hints: Hints) {
-    // Signs that show are lost anew the next time they don't come.
-    if (playback.selectedSubtitleTrackId !== undefined) toldSigns.delete(playback.selectedSubtitleTrackId);
+    // Subtitles that show are lost anew the next time they don't come.
+    if (playback.selectedSubtitleTrackId !== undefined) toldSubtitles.delete(playback.selectedSubtitleTrackId);
     hinted = hints;
     endedCurrent = false;
     endsSoon = false;
@@ -389,13 +389,15 @@ export function createSession(
     return enqueuePlay(() => beginBody(asked, fromMs, paused));
   }
 
-  async function beginBody(asked: number, fromMs: number | undefined, paused: boolean, withoutKeptSubtitle = false, refusedSigns: string | undefined = undefined) {
+  // keptRefusedAt: set where the kept subtitle is left out, as the count of Offs when the refused Play was asked.
+  async function beginBody(asked: number, fromMs: number | undefined, paused: boolean, keptRefusedAt: number | undefined = undefined, refusedSigns: string | undefined = undefined) {
     if (asked !== generation) return;
+    const withoutKeptSubtitle = keptRefusedAt !== undefined;
     const device = await server.statement(cannotPlay);
     if (asked !== generation) return;
     const pickedAudio = pick;
     // Held here, as Off can clear the pick while the kept choice and the languages are still being read.
-    const pickedSubtitle = subtitlePick;
+    const pickedSubtitle = withoutKeptSubtitle ? undefined : subtitlePick;
     const clearedBefore = subtitlesCleared;
     const found = await kept.find(versionId);
     if (asked !== generation) return;
@@ -436,7 +438,7 @@ export function createSession(
     if (ahead !== undefined && trackRefused(answer)) {
       generation += 1;
       beginAsked = generation;
-      return beginBody(generation, fromMs, paused, withoutKeptSubtitle, ahead);
+      return beginBody(generation, fromMs, paused, keptRefusedAt, ahead);
     }
     // Signs named ahead that the server can't send now: ask without them, so the film never waits on them.
     const missedAhead = ahead !== undefined && leavesFilmPlaying(answer) ? ahead : undefined;
@@ -447,11 +449,12 @@ export function createSession(
         return;
       }
     }
-    // A refusal that may be the kept subtitle's, which the viewer didn't just choose: ask without it, saying nothing.
-    if (keptSubtitle !== undefined && unavailable(answer)) {
+    // A refusal that may be the kept subtitle's, which the viewer didn't just choose, carried from an earlier Play or
+    // not: ask without it, and say so only once that plays.
+    if (subtitleTrackId !== undefined && subtitleTrackId === listedSubtitle && unavailable(answer)) {
       generation += 1;
       beginAsked = generation;
-      return beginBody(generation, fromMs, paused, true);
+      return beginBody(generation, fromMs, paused, clearedBefore);
     }
     // The profile's sound the server won't send: the viewer didn't choose it just now, so the film plays with its own
     // sound, and that sound's row says so. Any other refusal or failure is the film's, and stands.
@@ -501,7 +504,9 @@ export function createSession(
     profileSound = audioTrackId === pickedAudio ? undefined : audioTrackId;
     refusedKeptSubtitle ||= withoutKeptSubtitle;
     // Only now that the film plays without it: a sound refused beside it may have been the cause.
-    if (withoutKeptSubtitle && listedSubtitle !== undefined) undeliverable = { id: listedSubtitle };
+    // Off chosen since the refused Play was asked leaves nothing to say.
+    if (keptRefusedAt === subtitlesCleared && listedSubtitle !== undefined) undeliverable = toldOf(listedSubtitle);
+    if (withoutKeptSubtitle) subtitlePick = undefined;
     // The kept subtitle goes with this visit's later Plays, as a pick does, unless Off was chosen meanwhile.
     if (!subtitlesChosen) subtitlePick ??= keptSubtitle;
     const resuming = fromMs === undefined && target.resumeAt !== undefined;
@@ -565,6 +570,7 @@ export function createSession(
     pending = { ...wanted, joined: wanted.audio === undefined ? undefined : wanted.subtitles, asked };
     if (kind === "subtitles") {
       refusedSubtitlePick = undefined;
+      undeliverable = undefined;
       missedSigns = undefined;
     }
     // The Subtitles row shows what is asked at once, and again when an audio pick joins a subtitle on its way.
@@ -910,6 +916,7 @@ export function createSession(
       }
       subtitlePick = undefined;
       refusedSubtitlePick = undefined;
+      undeliverable = undefined;
       missedSigns = undefined;
       subtitlesChosen = true;
       subtitlesCleared += 1;
