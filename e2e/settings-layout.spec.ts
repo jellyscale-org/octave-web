@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { screenReady } from "./ready.ts";
+import { screenReady, wordsInFont } from "./ready.ts";
 import { appAddress, emptyBrowser } from "./servers.ts";
+import { doubleText } from "./sideways.ts";
 import { watchPolicy } from "./violations.ts";
 
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -110,3 +111,48 @@ test("narrow Settings keep controls reachable without sideways scrolling", async
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+const skipChoices = (page: Page) => page.getByRole("group", { name: "Skip back and forward by" }).locator("label");
+
+test("on a 390 px phone the three skip choices share one line", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${appAddress}#/settings`);
+  await screenReady(page, "Settings");
+  await wordsInFont(page);
+  const tops = await skipChoices(page).evaluateAll((choices) => choices.map((choice) => Math.round(choice.getBoundingClientRect().top)));
+  expect(tops).toHaveLength(3);
+  expect(new Set(tops).size).toBe(1);
+});
+
+for (const width of [320, 390]) {
+  test(`at ${width} wide with 200% text, Settings cuts off no skip choice and no focus ring`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`${appAddress}#/settings`);
+    await screenReady(page, "Settings");
+    await doubleText(page);
+
+    const choices = await skipChoices(page).evaluateAll((labels) => labels.map((label) => {
+      const box = label.getBoundingClientRect();
+      return { inside: box.left >= 0 && box.right <= window.innerWidth, cut: label.scrollWidth > label.clientWidth };
+    }));
+    expect(choices).toEqual(Array(3).fill({ inside: true, cut: false }));
+
+    await page.getByRole("switch", { name: "Single-key shortcuts" }).focus();
+    await page.keyboard.press("Tab");
+    const everyShortcut = page.getByRole("button", { name: "Every shortcut" });
+    await expect(everyShortcut).toBeFocused();
+    const target = await everyShortcut.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      const style = getComputedStyle(button);
+      const ring = Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset);
+      return { ring, left: box.left - ring, right: box.right + ring, height: box.height };
+    });
+    expect(target.ring).toBeGreaterThan(0);
+    expect(target.left).toBeGreaterThanOrEqual(0);
+    expect(target.right).toBeLessThanOrEqual(width);
+    expect(target.height).toBeGreaterThanOrEqual(44);
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+}
