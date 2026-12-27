@@ -101,7 +101,17 @@ function makeConvertedStreams() {
   convertedStream("p1", ["-i", "../p/index.m3u8", "-vf", "scale=160:90", ...vp9, "-c:a", "copy"]);
 }
 
-const outputs = ["hls/master.m3u8", "file/film.mp4", "file/late.webm", "converted/p/index.m3u8", "converted/p1/index.m3u8"];
+// The same film as separate streams: v is p's picture and a0 its sound, cut from the same file; a1 and a2 are two other
+// sounds. A sound ends a little before or after the picture, as a film's may.
+function makeSeparateStreams() {
+  const film = ["-ss", "2", "-i", join(out, "file", "film.webm")];
+  convertedStream("v", [...film, "-map", "0:v", "-c", "copy"]);
+  convertedStream("a0", [...film, "-map", "0:a", "-c", "copy", "-t", "27.8"]);
+  convertedStream("a1", [...tone(660), ...opus, "-t", "28.3"]);
+  convertedStream("a2", [...tone(880), ...opus, "-t", "28"]);
+}
+
+const outputs = ["hls/master.m3u8", "file/film.mp4", "file/late.webm", "converted/p/index.m3u8", "converted/p1/index.m3u8", "converted/a2/index.m3u8"];
 const made = outputs.every((path) => existsSync(join(out, path)));
 if (made && !process.argv.includes("--force")) process.exit(0);
 rmSync(out, { recursive: true, force: true });
@@ -110,3 +120,4 @@ makeFile();
 makeLateFile();
 makeStream();
 makeConvertedStreams();
+makeSeparateStreams();
