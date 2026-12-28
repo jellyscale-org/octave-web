@@ -803,7 +803,9 @@ export function createSession(
     profileSound = undefined;
   }
 
-  async function videoFailed(code: number | undefined, stop?: Stop) {
+  async function videoFailed(code: number | undefined, stop?: Stop, link = currentLink) {
+    // A pick's playback takes over before the player lets go of the source it replaces, whose stream then ends.
+    if (link !== currentLink) return;
     const playback = reports.current;
     if (!playback || endedCurrent) return;
     reports.markFailing(playback);

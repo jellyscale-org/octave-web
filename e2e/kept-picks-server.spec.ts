@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 import { untrusted } from "../src/data/untrusted.ts";
 import { words } from "../src/words.ts";
 import { filmOpened, screenReady, showTheBand } from "./ready.ts";
@@ -100,6 +100,63 @@ test("a sound and a subtitle chosen for one episode play again, and in the next,
   await expect(subtitleRow(page, "English")).toHaveAttribute("aria-checked", "true");
   const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+});
+
+// Holds what React has yet to draw, as on a device too busy to draw at once, from `hold` until `draw`. React asks for its
+// turns through a message channel.
+async function drawingHeld(page: Page) {
+  await page.addInitScript(() => {
+    const post = MessagePort.prototype.postMessage;
+    const waiting: (() => void)[] = [];
+    let held = false;
+    MessagePort.prototype.postMessage = function (this: MessagePort, ...message: unknown[]) {
+      const send = () => Reflect.apply(post, this, message) as void;
+      if (held) waiting.push(send);
+      else send();
+    };
+    const hold = () => (held = true);
+    const draw = () => {
+      held = false;
+      waiting.splice(0).forEach((send) => send());
+    };
+    Object.assign(window, { drawing: { hold, draw } });
+  });
+  const tell = (what: "hold" | "draw") => page.evaluate((name) => (window as unknown as { drawing: Record<string, () => void> }).drawing[name]?.(), what);
+  return { hold: () => tell("hold"), draw: () => tell("draw") };
+}
+
+test("a subtitle chosen while the sound chosen before it still loads plays on, though that sound's stream then ends", async ({ page }) => {
+  const drawing = await drawingHeld(page);
+  await signedIn(page);
+  await play(page, episode(1));
+  await openTracks(page);
+  const firstSegment = new Promise<Route>((resolve) => void page.route(/\/p\/\d+\.mp4$/, resolve, { times: 1 }));
+  const soundPlay = page.waitForResponse((response) => isPlay(response.request()));
+  await chooseAndKeep(page, audioRow(page, /^French/));
+  const sound = await (await soundPlay).json() as { id: string };
+  const segment = await firstSegment;
+
+  const ends: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "DELETE") ends.push(new URL(request.url()).pathname);
+  });
+  const soundEnded = page.waitForResponse((response) => response.request().method() === "DELETE" && response.url().endsWith(sound.id));
+  const refused = page.waitForResponse((response) => response.url() === segment.request().url());
+  await drawing.hold();
+  await chooseAndKeep(page, subtitleRow(page, "English"));
+  await soundEnded;
+  await segment.continue();
+  expect((await refused).status()).toBe(410);
+  // The player hears of it before the page's next frames.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await drawing.draw();
+
+  await expect(keptLine(page)).toHaveText(keptForShow);
+  await expect(audioRow(page, /^French/)).toHaveAttribute("aria-checked", "true");
+  await expect(subtitleRow(page, "English")).toHaveAttribute("aria-checked", "true");
+  const from = await showing(page);
+  await expect.poll(() => showing(page)).toBeGreaterThan(from + 0.5);
+  expect(ends).toEqual([`/api/v1/playbacks/${sound.id}`]);
 });
 
 test("the next episode taken from the player starts on what the show keeps", async ({ page }) => {
