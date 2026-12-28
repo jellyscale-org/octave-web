@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { screenReady } from "./ready.ts";
-import { changesSent, chooseHarbourLights, chooseRow, field, film, heard, holdAnswers, loseAnswers, matchAndQuery, matchWindow, moreButton, openAsOperator, openWindow, row, show, steer, suggestionsAddress, useButton, windowButton } from "./rightFilm.ts";
+import { changesSent, chooseHarbourLights, chooseRow, field, film, heard, holdAnswers, loseAnswers, matchAndQuery, matchWindow, moreButton, openAsOperator, openWindow, phone, row, show, steer, suggestionsAddress, useButton, windowButton } from "./rightFilm.ts";
 import { fakeServerAddress } from "./servers.ts";
 import { endAtServer, recordRequests, signInButton } from "./signIn.ts";
 
@@ -143,13 +143,13 @@ test("a title changed meanwhile closes the open row and reads the match and the 
   await screenReady(page, "Harbour Lights");
 });
 
-test("a film the provider no longer has leaves the list for good, and focus goes to the next", async ({ page }) => {
+test("a film the provider no longer has leaves the list for good, a message stands in its place, and focus goes to the next", async ({ page }) => {
   await openAsOperator(page, film, { "fake-match-apply": "match-not-found" });
   await openWindow(page);
   await chooseHarbourLights(page);
   const message = matchWindow(page).getByRole(alert);
   await expect(message).toHaveText("TMDB no longer has ⁨Harbour Lights (2019)⁩. Nothing was changed. Choose another.");
-  await expect(row(page, /^Harbour Lights 2019/)).toHaveCount(0);
+  await expect(matchWindow(page).getByRole("listitem")).toHaveText([/^TMDB no longer has/, /^Harbour Lights 2021/, /^The Quiet Coast 1994/]);
   await expect(row(page, /^Harbour Lights 2021/)).toBeFocused();
   await row(page, /^Harbour Lights 2021/).click();
   await expect(message).toHaveCount(0);
@@ -157,6 +157,38 @@ test("a film the provider no longer has leaves the list for good, and focus goes
   await expect(matchWindow(page).getByRole("heading", { name: "Results from TMDB" })).toBeVisible();
   await expect(row(page, /^Harbour Lights 2019/)).toHaveCount(0);
   await expect(row(page, /^Harbour Lights 2021/)).toBeVisible();
+});
+
+for (const size of [{ width: 1440, height: 900 }, phone]) {
+  test(`at ${size.width} px, far down a long list, what became of a film and the row focus goes to are both in view`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openAsOperator(page, film, { "fake-match-apply": "match-not-found", "fake-match-suggestions": "many" });
+    await openWindow(page);
+    await row(page, /^Ferry Night 8 /).click();
+    await useButton(page).click();
+    const items = matchWindow(page).getByRole("listitem");
+    await expect(items.filter({ hasText: "TMDB no longer has" })).toBeInViewport({ ratio: 0.99 });
+    await expect(row(page, /^Ferry Night 9 /)).toBeFocused();
+    await expect(row(page, /^Ferry Night 9 /)).toBeInViewport({ ratio: 0.99 });
+
+    // The last one has none after it, so focus goes to the one before.
+    await row(page, /^Ferry Night 12 /).click();
+    await useButton(page).click();
+    await expect(items.last()).toHaveText(/^TMDB no longer has ⁨Ferry Night 12 /);
+    await expect(items.last()).toBeInViewport({ ratio: 0.99 });
+    await expect(row(page, /^Ferry Night 11 /)).toBeFocused();
+    await expect(row(page, /^Ferry Night 11 /)).toBeInViewport({ ratio: 0.99 });
+  });
+}
+
+test("when the only film suggested is no longer there, focus goes to the search field", async ({ page }) => {
+  await openAsOperator(page, film, { "fake-match-apply": "match-not-found", "fake-match-suggestions": "one" });
+  await openWindow(page);
+  await chooseHarbourLights(page);
+  await expect(field(page)).toBeFocused();
+  await expect(matchWindow(page).getByRole("listitem")).toHaveText([/^TMDB no longer has/]);
+  // It was suggested, so nothing says or reads out that there were no suggestions.
+  await expect(matchWindow(page)).not.toContainText("No suggestions");
 });
 
 test("someone no longer an operator is told so, and the row leaves More", async ({ page }) => {

@@ -156,6 +156,25 @@ test("the ID in the file's name is told before the choice and after it, and matc
   await expect(windowButton(page, "Match automatically")).toHaveCount(0);
 });
 
+test("a show's window speaks of its folder, never of a file", async ({ page }) => {
+  await openAsOperator(page, show, { "fake-match-file-id": "30002" });
+  await openWindow(page);
+  await row(page, /^Harbour Town 2015/).click();
+  await expect(matchWindow(page)).toContainText("The ID in the folder’s name is for another show, ⁨The Harbour (1987)⁩. Your choice is used instead, and the folder isn’t renamed.");
+  await useButton(page).click();
+  await expect(matchWindow(page)).toHaveCount(0);
+  await openWindow(page);
+  await expect(matchWindow(page)).toContainText("You chose this. The ID in the folder’s name is for ⁨The Harbour (1987)⁩.");
+});
+
+test("a show with no match and nothing suggested speaks of its folder too", async ({ page }) => {
+  await openAsOperator(page, show, { "fake-match": "none", "fake-match-suggestions": "none" });
+  await openWindow(page);
+  await expect(matchWindow(page)).toContainText("No match yet, so the page has only the folder’s name.");
+  await expect(matchWindow(page).getByRole("heading", { name: "No suggestions for this folder" })).toBeVisible();
+  await expect(heard(page, "No suggestions for this folder")).toHaveCount(1);
+});
+
 test("an ID no film is known for says nothing", async ({ page }) => {
   await openAsOperator(page, film, { "fake-match-file-id": "unnamed" });
   await openWindow(page);
@@ -251,7 +270,7 @@ test("suggestion pictures are drawn as local copies, and let go when they are re
   await field(page).fill("signal");
   await expect(matchWindow(page).getByRole("listitem")).toHaveCount(1);
   await expect.poll(held).toBe(before + 1);
-  await page.keyboard.press("Escape");
+  await windowButton(page, "Close").click();
   await expect(matchWindow(page)).toHaveCount(0);
   await expect.poll(held).toBe(before);
 });
@@ -309,6 +328,26 @@ test("the keyboard alone picks a film, and focus never leaves the window until i
   await chooseByKeyboard(page);
   await expect(moreButton(page)).toBeFocused();
   await screenReady(page, "Harbour Lights");
+});
+
+test("Escape in the search field clears what is typed first, and then closes the window", async ({ page }) => {
+  await openAsOperator(page);
+  await openWindow(page);
+  await field(page).fill("signal");
+  await expect(row(page, /^Signal Fires/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(field(page)).toHaveValue("");
+  await expect(field(page)).toBeFocused();
+  await expect(row(page, /^Harbour Lights 2019/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(moreButton(page)).toBeFocused();
+
+  // From anywhere else in the window it closes at once, whatever is typed.
+  await openWindow(page);
+  await field(page).fill("signal");
+  await row(page, /^Signal Fires/).focus();
+  await page.keyboard.press("Escape");
+  await expect(matchWindow(page)).toHaveCount(0);
 });
 
 for (const width of [phone.width, 320]) {

@@ -41,9 +41,10 @@ export function MatchField({ text, fieldRef, waits, onType, onClose }: MatchFiel
         onChange={(event) => onType(event.target.value)}
         onKeyDown={(event) => {
           if (event.key !== "Escape" || event.nativeEvent.isComposing || text === "") return;
-          // Some browsers would only empty the field; Escape closes the window from everywhere in it.
+          // The first Escape clears, as in the top bar, and the next closes; while a change is under way none clears.
           event.preventDefault();
-          onClose();
+          if (waits) onClose();
+          else onType("");
         }}
       />
       {text && (

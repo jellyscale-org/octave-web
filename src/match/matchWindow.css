@@ -49,6 +49,7 @@
   min-block-size: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scroll-padding-block: var(--ref-space-12);
   padding: 0 var(--match-inset) var(--match-inset);
   font-size: 0.9375rem;
   line-height: 1.5;
@@ -230,6 +231,11 @@
 
 button.suggestion__row {
   cursor: pointer;
+}
+
+/* Stands where a row was, as far in as one. */
+.suggestion__gone {
+  padding: var(--ref-space-12);
 }
 
 .suggestion__more {
