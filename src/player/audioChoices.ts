@@ -16,6 +16,8 @@ export interface SessionAudio {
   readonly plays: readonly AudioCapability[];
   // The track last picked, when the server refused it.
   readonly refusedId?: string;
+  // How many picks have been refused, so the same track refused again changes something.
+  readonly refusals?: number;
   // The film is starting again and the new Play has not answered, so which track plays isn't known yet.
   readonly asking?: boolean;
   // The track picked that a new Play is on its way with; the one playing goes on until it answers.
@@ -36,6 +38,7 @@ export interface AudioChoice {
   readonly playingId?: string;
   // The track last picked, when the server refused it.
   readonly refusedId?: string;
+  readonly refusals?: number;
   // The track picked that has waited long enough for its Play to say so.
   readonly waitingId?: string;
   choose(id: string): void;
