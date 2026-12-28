@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     env:
       # Firefox refuses to run as root when HOME belongs to another user, as the runner's /github/home does.
       HOME: /root
