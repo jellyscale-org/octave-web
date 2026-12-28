@@ -101,7 +101,8 @@ export interface Session {
   retry(paused: boolean): void;
   // While the film is held for the O to open, whether it is to wait paused after; undefined once it is let go.
   filmHeld(waitsPaused: boolean | undefined): void;
-  videoFailed(code: number | undefined, stop?: Stop): Promise<void>;
+  // The link says which source failed, and one already replaced changes nothing; without it, what plays now failed.
+  videoFailed(code: number | undefined, stop?: Stop, link?: string): Promise<void>;
   // The viewer picked this audio track: once it plays, it is the profile's choice for the film or show.
   chooseAudio(trackId: string): void;
   // The viewer picked one of the title's subtitles, which plays in a new Play. thisPlayOnly keeps nothing.

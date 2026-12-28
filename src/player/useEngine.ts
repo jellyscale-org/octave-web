@@ -20,9 +20,9 @@ export interface EngineHandle {
   fetching(): boolean;
 }
 
-// Told of a media element's error first, or of a bound the player gave up at, with the stop if there is one; true when
-// it handles the failure itself, so the player shows none.
-export type ErrorTaker = (code: number | undefined, stop?: Stop) => boolean;
+// Told of a media element's error first, or of a bound the player gave up at, with the stop if there is one, and of
+// which source by its link; true when it handles the failure itself, so the player shows none.
+export type ErrorTaker = (link: string, code: number | undefined, stop?: Stop) => boolean;
 
 const fromTheStart: PlayerStart = { at: 0, paused: false };
 
@@ -66,7 +66,7 @@ export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, 
         controller.abort();
         video.pause();
         setStopped({ source, attempt });
-        if (errorTaker.current?.(code, stop)) return;
+        if (errorTaker.current?.(source.link, code, stop)) return;
         setFailure({ source, attempt, stop });
       },
     };
@@ -98,7 +98,7 @@ export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, 
     startup.current?.abort();
     video?.pause();
     setStopped({ source, attempt });
-    if (errorTaker.current?.(undefined, stop)) return;
+    if (errorTaker.current?.(source.link, undefined, stop)) return;
     setFailure({ source, attempt, stop });
   }, [video, source, attempt]);
 

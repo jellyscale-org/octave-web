@@ -1351,6 +1351,34 @@ test("once the film is let go, a sound picked waits paused where the film itself
   }
 }));
 
+test("a replaced film that fails before the player lets it go leaves the pick that replaced it playing", withTimers(async () => {
+  const { server, reports, ended } = fakeServer();
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  const playingLink = () => {
+    const last = states.at(-1);
+    return last?.status === "playing" ? last.source.link : undefined;
+  };
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  const replaced = playingLink();
+  session.chooseAudio("french");
+  await settle();
+  assert.notEqual(playingLink(), replaced);
+
+  await session.videoFailed(undefined, undefined, replaced);
+  await session.videoFailed(undefined, { bound: "stall", cause: "unknown" }, replaced);
+  assert.equal(states.at(-1)?.status, "playing");
+  assert.deepEqual(ended.map(({ id }) => id), ["p1"]);
+  assert.equal(reports.some(({ id }) => id === "p2"), false);
+
+  await session.videoFailed(undefined, undefined, playingLink());
+  assert.equal(states.at(-1)?.status, "failed");
+  assert.deepEqual(ended.map(({ id }) => id), ["p1", "p2"]);
+  session.close();
+}));
+
 test("a refused audio pick keeps the playback playing, its source unchanged, and names the refused track", withTimers(async () => {
   const { server, started, ended } = fakeServer({ refusePick: () => true });
   const states: SessionState[] = [];

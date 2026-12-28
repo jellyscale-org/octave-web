@@ -7,7 +7,8 @@ import { failedHere } from "./failedHere.ts";
 import { mediaScope } from "./linkGuard.ts";
 import { fetchMediaText, linkAnswers, withTimeout } from "./mediaFetch.ts";
 import { createSession, type PlaybackServer, type PlaybackTarget, type SessionState, type SubtitleOutcome } from "./playbackSession.ts";
-import { offlineStop, type Stop } from "./watchdog.ts";
+import type { ErrorTaker } from "./useEngine.ts";
+import { offlineStop } from "./watchdog.ts";
 
 // How long a picked subtitle's WebVTT holds back its Play. The new Play's player waits out the rest.
 const subtitleHoldMs = 2_000;
@@ -52,7 +53,7 @@ export interface PlaybackHandle {
   clearSubtitlePick: (thisPlayOnly?: boolean) => void;
   filmHeld: (waitsPaused: boolean | undefined) => void;
   // Takes every media error, so the session decides what the viewer sees.
-  takeError: (code: number | undefined, stop?: Stop) => boolean;
+  takeError: ErrorTaker;
 }
 
 // A Play or a film that failed with the device offline, read as it fails: the connection was lost, whatever else failed.
@@ -88,8 +89,8 @@ export function usePlayback(target: PlaybackTarget, video: HTMLVideoElement | nu
     chooseSubtitles: session.chooseSubtitles,
     clearSubtitlePick: session.clearSubtitlePick,
     filmHeld: session.filmHeld,
-    takeError: (code, stop) => {
-      void session.videoFailed(code, stop);
+    takeError: (link, code, stop) => {
+      void session.videoFailed(code, stop, link);
       return true;
     },
   };
