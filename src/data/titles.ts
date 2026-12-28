@@ -5,6 +5,7 @@ import { forgetKeptContinue } from "./continueWatching.ts";
 import { answersEra, keptAnswers, leavesKept } from "./keptAnswers.ts";
 import { sampleDetails } from "./sampleDetails.ts";
 import { listsFromServer } from "./serverLists.ts";
+import { useTitleChanges } from "./titleChanges.ts";
 
 // One title's details for its page: from the signed-in server, or from the sample in a sample build.
 
@@ -93,20 +94,23 @@ function forgetPlayed(ids: readonly string[]): void {
 export function useTitle(id: string, historyOf: string | null, attempt: number): TitleState {
   const [state, setState] = useState<{ key: string; value: TitleState }>({ key: "", value: { status: "loading" } });
   const key = `${id} ${historyOf ?? ""} ${attempt}`;
+  const changes = useTitleChanges();
   useEffect(() => {
     let current = true;
-    const showingKept = attempt === 0 && keptTitle(id) !== undefined;
+    const kept = attempt === 0 ? keptTitle(id) : undefined;
+    // Held here too, so it stays shown when what was kept is cleared.
+    if (kept) setState((before) => (before.key === key ? before : { key, value: { status: "ok", details: kept } }));
     void loadTitle(id, historyOf).then((value) => {
       if (!current) return;
       const problem = value.status === "failed" || value.status === "refused" ? value : undefined;
-      if (showingKept && problem && leavesKept(problem)) return;
-      if (value.status === "refused") keptTitles.forget(id);
-      setState({ key, value });
+      const stays = problem !== undefined && leavesKept(problem);
+      if (value.status === "refused" && !(kept && stays)) keptTitles.forget(id);
+      setState((before) => (stays && before.key === key && before.value.status === "ok" ? before : { key, value }));
     });
     return () => {
       current = false;
     };
-  }, [id, historyOf, key, attempt]);
+  }, [id, historyOf, key, attempt, changes]);
   if (state.key === key) return state.value;
   const kept = attempt === 0 ? keptTitle(id) : undefined;
   return kept ? { status: "ok", details: kept } : { status: "loading" };
@@ -205,20 +209,25 @@ function dropWaitingEpisodes(owner: object): string[] {
 // `askAgain` asks once more for the episodes whose problem asking again may solve; what is known meanwhile stays.
 export function useEpisodeDetails(ids: readonly string[], historyOf: string | null): EpisodesKnown & { askAgain: () => void } {
   const [episodes, setEpisodes] = useState<EpisodesKnown>(() => keptEpisodes(ids));
-  const [asked] = useState(() => new Set<string>());
+  // Each episode asked for, and how many changes to titles there had been: after another, it is asked for again.
+  const [asked] = useState(() => new Map<string, number>());
+  const changes = useTitleChanges();
   const [owner] = useState(() => ({}));
   const [round, setRound] = useState(0);
   const wanted = ids.join("\n");
 
   useEffect(() => {
-    const fresh = [...new Set(wanted.split("\n"))].filter((id) => id !== "" && !asked.has(id));
-    fresh.forEach((id) => asked.add(id));
-    const ask = (id: string) => loadTitle(id, historyOf).then((state) => setEpisodes((before) => answer(before, id, state)));
+    const fresh = [...new Set(wanted.split("\n"))].filter((id) => id !== "" && asked.get(id) !== changes);
+    fresh.forEach((id) => asked.set(id, changes));
+    const ask = (id: string) => loadTitle(id, historyOf).then((state) => {
+      // One asked for before the last change says what no longer holds.
+      if (asked.get(id) === changes) setEpisodes((before) => answer(before, id, state));
+    });
     waitingEpisodes.push(...fresh.map((id) => ({ id, owner, ask: () => ask(id) })));
     askWaitingEpisodes();
     // An answer already asked for is kept even after the season changes; only what wasn't asked yet is dropped.
     return () => dropWaitingEpisodes(owner).forEach((id) => asked.delete(id));
-  }, [wanted, historyOf, asked, owner, round]);
+  }, [wanted, historyOf, asked, owner, round, changes]);
 
   function askAgain() {
     const retried = [...episodes.problems].filter(([, problem]) => worthAskingAgain(problem)).map(([id]) => id);

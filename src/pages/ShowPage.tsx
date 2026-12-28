@@ -265,10 +265,10 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   }
 
   const primary = action();
-  // Version is chosen in More, and only where the episode that plays has another to choose.
-  const more = playVersions.length > 1 && (
+  // The versions are those of the episode that plays.
+  const more = (
     <TitleMore
-      name={details.name}
+      title={{ id: details.id, kind: "show", name: details.name, seasons: seasons.length, episodes: seasons.reduce((sum, { episodes: listed }) => sum + listed.length, 0) }}
       versions={versionRows(playVersions, playNames, playVersion, cannot)}
       onPick={chooseVersion}
     />

@@ -120,11 +120,11 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
       />
     </div>
   );
+  const readyAction = unplayable ? cantPlay : play;
   const choices = ready.length > 0 && !unplayable && (kept.pending ? <TrackChoicesWaiting /> : rows);
-  // Version is chosen in More, and only where there is another to choose.
-  const more = ready.length > 1 && (
+  const more = (
     <TitleMore
-      name={details.name}
+      title={{ id: details.id, kind: "film", name: details.name }}
       versions={versionRows(ready, names, version, cannot)}
       onPick={chooseVersion}
       openAt={openAt}
@@ -141,7 +141,7 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
         facts={facts}
         phoneFacts={phoneFacts}
         enriched={enriched}
-        actions={ready.length === 0 ? notReady : <>{unplayable ? cantPlay : play}{more}</>}
+        actions={<>{ready.length === 0 ? notReady : readyAction}{more}</>}
         choices={choices || undefined}
         hold={waited ? "keep" : undefined}
       />

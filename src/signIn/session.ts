@@ -9,7 +9,7 @@ import { stillHoldsSignIn } from "./heldSignIn.ts";
 import { signOutOutcome, type SignOutOutcome } from "./signOutOutcome.ts";
 import { deviceName } from "./deviceName.ts";
 import { adoptProfiles, dropSwitch, forgetProfiles, noteNewSignIn, readProfiles, watchForSwitchElsewhere } from "./profiles.ts";
-import { accountNameOf, askWho, offerOf, problemOf, signedInAtOf, type Answers, type SessionNotice } from "./sessionAnswers.ts";
+import { accountOf, askWho, offerOf, problemOf, signedInAtOf, type Answers, type SessionNotice } from "./sessionAnswers.ts";
 import { returnAddress } from "./returnAddress.ts";
 import {
   beginPending,
@@ -59,6 +59,8 @@ export interface SessionState {
   readonly addressStep: boolean;
   // The signed-in account's own name, when the server gives one.
   readonly accountName: string | null;
+  // The signed-in person runs the server, so the app offers what only an operator may do.
+  readonly isOperator: boolean;
 }
 
 function noticeOf(notice: Notice | null): SessionNotice | null {
@@ -67,7 +69,7 @@ function noticeOf(notice: Notice | null): SessionNotice | null {
 }
 
 function startingState(): SessionState {
-  const quiet = { otherTab: false, addressStep: false, accountName: null };
+  const quiet = { otherTab: false, addressStep: false, accountName: null, isOperator: false };
   if (useSample) return { status: "sample", notice: null, ...quiet };
   const notice = noticeOf(takeNotice());
   const otherTab = otherTabSigningIn();
@@ -174,14 +176,19 @@ function settle(answers: Answers, from: From) {
     set({ status: "unreachable", notice: problemOf(answer) });
     return;
   }
-  const accountName = accountNameOf(answers.me.body);
+  const account = accountOf(answers.me.body);
   const listed = readProfiles(answer.body);
-  if (accountName === undefined || listed === null) {
+  if (account === undefined || listed === null) {
     set({ status: "unreachable", notice: { kind: "foreign" } });
     return;
   }
   if (adoptProfiles(listed) === "reloading") return;
-  set({ status: "signed-in", notice: null, otherTab: false, accountName });
+  set({ status: "signed-in", notice: null, otherTab: false, ...account });
+}
+
+// The server said this person no longer runs it: what only an operator may do goes.
+export function noteNotOperator(): void {
+  set({ isOperator: false });
 }
 
 // While the server doesn't answer, Octave asks again by itself every 15 seconds, keeping the error's words up, so a

@@ -19,7 +19,7 @@ export function array(value: unknown, name: string): unknown[] {
   return value;
 }
 
-function text(value: unknown, name: string): string {
+export function text(value: unknown, name: string): string {
   if (typeof value !== "string") throw new Error(`${name} is not a string`);
   return value;
 }
@@ -34,7 +34,7 @@ export function wholeNumber(value: unknown, name: string): number {
   return value;
 }
 
-function numberValue(value: unknown, name: string): number {
+export function numberValue(value: unknown, name: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(`${name} is not a number`);
   return value;
 }
@@ -53,7 +53,7 @@ function jellyscaleAnswer(body: unknown, name: string): Record<string, unknown> 
   return answer;
 }
 
-function texts(value: unknown, name: string): string[] {
+export function texts(value: unknown, name: string): string[] {
   return array(value, name).map((item) => text(item, name));
 }
 

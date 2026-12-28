@@ -31,10 +31,18 @@ export async function askWho(signal?: AbortSignal): Promise<Answers> {
   return { me, profiles: await callServer("listProfiles", { signal, ownEnd: true }) };
 }
 
-// The account's own name, or null when it has none; undefined when the answer can't be read.
-export function accountNameOf(body: unknown): string | null | undefined {
+export interface Account {
+  // The account's own name, or null when it has none.
+  accountName: string | null;
+  // Whether this person runs the server, and so may correct what it holds.
+  isOperator: boolean;
+}
+
+// Undefined when the answer can't be read.
+export function accountOf(body: unknown): Account | undefined {
   try {
-    return decodeMe(body).accountName ?? null;
+    const { accountName = null, isOperator } = decodeMe(body);
+    return { accountName, isOperator };
   } catch {
     return undefined;
   }

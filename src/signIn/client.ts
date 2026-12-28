@@ -38,6 +38,10 @@ const operations = {
   selectProfile: { method: "PUT", path: "/api/v1/profiles/selected" },
   renameProfile: { method: "PUT", path: "/api/v1/profiles/{profileId}/name" },
   getTrackPicks: { method: "GET", path: "/api/v1/titles/{titleId}/track-picks" },
+  getTitleMatch: { method: "GET", path: "/api/v1/titles/{titleId}/match" },
+  applyTitleMatch: { method: "PUT", path: "/api/v1/titles/{titleId}/match" },
+  resetTitleMatch: { method: "DELETE", path: "/api/v1/titles/{titleId}/match" },
+  getTitleMatchSuggestions: { method: "GET", path: "/api/v1/titles/{titleId}/match/suggestions" },
   setTrackPicks: { method: "PUT", path: "/api/v1/titles/{titleId}/track-picks" },
   getLanguagePreferences: { method: "GET", path: "/api/v1/preferences/languages" },
   setLanguagePreferences: { method: "PUT", path: "/api/v1/preferences/languages" },
@@ -134,13 +138,25 @@ function refusalOf(body: unknown): Refusal | null {
   }
 }
 
+// How an answer that went well is asked for and read; a refusal is always JSON.
+interface Reader {
+  accept: string;
+  body: (response: Response) => Promise<unknown>;
+}
+
+const jsonReader: Reader = { accept: "application/json", body: readBody };
+
 async function send(operation: Operation, options: CallOptions, key: string | null): Promise<Answer> {
   const { method, path } = operations[operation];
   const filled = operationPath(path, options);
   const address = filled === null ? null : ownAddress(filled);
   if (!address) return { kind: "no-answer" };
   for (const [name, value] of Object.entries(options.query ?? {})) address.searchParams.set(name, value);
-  const headers = new Headers({ Accept: "application/json" });
+  return sendTo(address, method, options, key, jsonReader);
+}
+
+async function sendTo(address: URL, method: string, options: CallOptions, key: string | null, reader: Reader): Promise<Answer> {
+  const headers = new Headers({ Accept: reader.accept });
   if (key) headers.set(pageKeyHeader, key);
   if (options.body) headers.set("Content-Type", "application/json");
   let response: Response;
@@ -161,23 +177,23 @@ async function send(operation: Operation, options: CallOptions, key: string | nu
   } catch {
     return { kind: "no-answer" };
   }
-  const answer = await answerOf(response);
+  const answer = await answerOf(response, reader);
   if (answer.kind === "ok" && key) noteAccepted(key);
   return answer;
 }
 
-async function answerOf(response: Response): Promise<Answer> {
+async function answerOf(response: Response, reader: Reader = jsonReader): Promise<Answer> {
   // A redirect or an opaque answer is never followed or read.
   if (response.status === 0 || response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
     return { kind: "no-answer" };
   }
-  const body = await readBody(response);
   if (response.ok) {
+    const body = await reader.body(response);
     const endsSoon = response.status === noContent ? response.headers.get(endsSoonHeader) : null;
     const revision = response.status === noContent ? response.headers.get(revisionHeader) : null;
     return { kind: "ok", status: response.status, body, ...(endsSoon === null ? {} : { endsSoon }), ...(revision === null ? {} : { revision }) };
   }
-  const refusal = refusalOf(body);
+  const refusal = refusalOf(await readBody(response));
   if (!refusal) return { kind: "foreign", status: response.status };
   return { kind: "refused", status: response.status, refusal };
 }
@@ -233,8 +249,38 @@ function notSignedIn(answer: Answer): boolean {
 }
 
 export async function callServer(operation: Operation, options: CallOptions = {}): Promise<Answer> {
+  return askSignedIn(options, (key) => send(operation, options, key));
+}
+
+const matchPosters = "/api/v1/titles/match/posters/";
+const pictureTypes = ["image/jpeg", "image/png", "image/webp"];
+
+const pictureReader: Reader = {
+  accept: pictureTypes.join(", "),
+  async body(response) {
+    const [type = ""] = (response.headers.get("Content-Type") ?? "").split(";");
+    if (!pictureTypes.includes(type.trim().toLowerCase())) return undefined;
+    try {
+      return await response.blob();
+    } catch {
+      return undefined;
+    }
+  },
+};
+
+// The picture of a suggested match, which only a signed-in operator may see: its body is a Blob, or undefined where
+// what came is no picture. The link comes in an answer, so it is followed only where the contract puts these pictures.
+export async function askMatchPoster(path: string, signal: AbortSignal): Promise<Answer> {
+  const own = posterAddress(path);
+  const address = own === undefined ? null : new URL(own);
+  if (!address?.pathname.startsWith(matchPosters)) return { kind: "no-answer" };
+  return askSignedIn({}, (key) => sendTo(address, "GET", { signal }, key, pictureReader));
+}
+
+// Asks with the key this browser holds, and acts on the server no longer accepting it.
+async function askSignedIn(options: CallOptions, ask: (key: string | null) => Promise<Answer>): Promise<Answer> {
   const sent = options.boundKey ?? options.key ?? readKey();
-  const answer = await send(operation, options, sent);
+  const answer = await ask(sent);
   if (!notSignedIn(answer) || sent === null || options.key) return answer;
   const current = readKey();
   if (options.boundKey !== undefined) {
@@ -242,7 +288,7 @@ export async function callServer(operation: Operation, options: CallOptions = {}
     return answer;
   }
   // Another tab signed in meanwhile: its key is this browser's now.
-  if (current !== null && current !== sent) return send(operation, options, current);
+  if (current !== null && current !== sent) return ask(current);
   if (current === sent && !options.ownEnd) endedListeners.forEach((listener) => listener(sent));
   return answer;
 }

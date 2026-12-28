@@ -1,0 +1,365 @@
+/* The window an operator picks the right film or show in (MatchWindow.tsx). */
+
+/* Over the page, 32 clear of the window's top and foot whatever it holds, so it never jumps as answers come. */
+.sheet-dialog--window {
+  --match-inset: var(--ref-space-32);
+  inline-size: min(720px, 100vw);
+  block-size: calc(100dvh - 2 * var(--ref-space-32));
+  margin: auto;
+}
+
+.sheet-dialog--window .sheet-dialog__body {
+  block-size: 100%;
+  overflow: hidden;
+  padding: 0;
+  border-radius: var(--ref-radius-sheet);
+}
+
+/* With suggestions off there is little to say, and the window is as tall as that. */
+.sheet-dialog--window:has(.match[data-off]) {
+  block-size: fit-content;
+  max-block-size: calc(100dvh - 2 * var(--ref-space-32));
+}
+
+.sheet-dialog--window .sheet-dialog__head {
+  flex: none;
+  align-items: flex-start;
+  margin-block-end: 0;
+  padding: var(--ref-space-24) var(--ref-space-24) var(--ref-space-16) var(--match-inset);
+}
+
+.sheet-dialog--window .sheet__title {
+  line-height: 1.25;
+}
+
+.sheet-dialog__line {
+  min-block-size: 1lh;
+  margin: var(--ref-space-4) 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* Everything under the heading scrolls. */
+.match {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--match-inset) var(--match-inset);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.match > * {
+  flex: none;
+}
+
+.match p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.match__quiet {
+  color: var(--sys-color-text-secondary);
+}
+
+/* Goes to the next line whole. */
+.match__size {
+  display: inline-block;
+}
+
+.match__label {
+  margin: 0;
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-label-font-family);
+  font-size: 0.8125rem;
+  font-weight: var(--sys-type-label-font-weight);
+  line-height: 1.5;
+}
+
+/* ---------- One film or show ---------- */
+
+.match-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ref-space-20);
+  inline-size: 100%;
+}
+
+.match-poster {
+  display: block;
+  inline-size: 72px;
+  flex: none;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--ref-radius-small);
+  object-fit: cover;
+}
+
+/* A line for each fact. */
+.match-entry__facts {
+  display: grid;
+  min-inline-size: 0;
+  flex: 1 1 auto;
+  gap: var(--ref-space-4);
+  color: var(--sys-color-text-secondary);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.match-entry__title {
+  color: var(--sys-color-text-primary);
+  font-family: var(--sys-type-label-font-family);
+  font-size: 1.0625rem;
+  font-weight: var(--sys-type-label-font-weight);
+  line-height: 1.25;
+}
+
+.match-entry__year {
+  margin-inline-start: var(--ref-space-4);
+  color: var(--sys-color-text-secondary);
+  font-weight: var(--ref-font-weight-regular);
+}
+
+.match-entry__length {
+  color: var(--sys-color-text-primary);
+  font-weight: var(--sys-type-label-font-weight);
+}
+
+/* ---------- Shown now ---------- */
+
+.match__now {
+  display: grid;
+  gap: var(--ref-space-12);
+  margin-block-end: var(--ref-space-20);
+}
+
+.match__now--none {
+  gap: var(--ref-space-8);
+  margin-block-end: var(--ref-space-16);
+}
+
+/* A match chosen by hand says so right under its facts, beside its poster. */
+.match__now:has(> .match__by-hand) {
+  grid-template: auto auto 1fr / auto minmax(0, 1fr);
+  gap: 0 var(--ref-space-20);
+}
+
+.match__now:has(> .match__by-hand) > .match__label {
+  grid-column: 1 / -1;
+  margin-block-end: var(--ref-space-12);
+}
+
+.match__now:has(> .match__by-hand) > .match-entry {
+  display: contents;
+}
+
+.match__now:has(> .match__by-hand) .match-poster {
+  grid-row: 2 / span 2;
+}
+
+.match__by-hand {
+  display: grid;
+  grid-column: 2;
+  align-content: start;
+  justify-items: start;
+  gap: var(--ref-space-12);
+  margin-block-start: var(--ref-space-8);
+}
+
+.match__automatically {
+  min-inline-size: 0;
+  min-block-size: 40px;
+  padding-inline: var(--ref-space-20);
+}
+
+/* ---------- The search ---------- */
+
+.match__field {
+  flex: none;
+  min-block-size: 48px;
+  margin-block-end: var(--ref-space-20);
+  padding-inline-start: var(--ref-space-16);
+  border-color: transparent;
+  border-radius: var(--ref-radius-row);
+  background: color-mix(in srgb, var(--sys-color-text-primary) 14%, transparent);
+}
+
+.match__field input {
+  font-size: 1rem;
+}
+
+/* ---------- Suggestions ---------- */
+
+/* An open row's fill reaches 12 past what it holds. */
+.match__rows {
+  display: grid;
+  margin: var(--ref-space-8) calc(var(--ref-space-12) * -1) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.suggestion {
+  min-inline-size: 0;
+  border-radius: var(--ref-radius-row);
+}
+
+.suggestion[data-open] {
+  background: color-mix(in srgb, var(--sys-color-text-primary) 7%, transparent);
+}
+
+.suggestion__row {
+  display: block;
+  inline-size: 100%;
+  padding: var(--ref-space-12);
+  border: 0;
+  border-radius: var(--ref-radius-row);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+button.suggestion__row {
+  cursor: pointer;
+}
+
+.suggestion__more {
+  display: grid;
+  justify-items: start;
+  gap: var(--ref-space-12);
+  padding: 0 var(--ref-space-12) var(--ref-space-20) calc(var(--ref-space-12) + 72px + var(--ref-space-20));
+}
+
+.suggestion__description {
+  max-inline-size: 33rem;
+}
+
+.suggestion__more .button {
+  margin-block-start: var(--ref-space-4);
+}
+
+/* The alert icon, then what happened. */
+.match-message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sys-space-s);
+}
+
+.match-message .icon,
+.match__heading .icon {
+  --sys-size-icon: 1.25rem;
+  flex: none;
+  margin-block-start: calc((1lh - var(--sys-size-icon)) / 2);
+}
+
+.match-message strong {
+  font-weight: var(--sys-type-label-font-weight);
+}
+
+.match > .match-message {
+  margin-block-end: var(--ref-space-16);
+}
+
+/* ---------- Nothing to choose from ---------- */
+
+.match__state {
+  display: grid;
+  justify-items: start;
+  gap: var(--ref-space-8);
+  margin-block-start: var(--ref-space-8);
+}
+
+.match__heading {
+  display: flex;
+  gap: var(--sys-space-s);
+  margin: 0;
+  font-family: var(--sys-type-label-font-family);
+  font-size: 1.0625rem;
+  font-weight: var(--sys-type-label-font-weight);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.match__state .button {
+  margin-block-start: var(--ref-space-12);
+}
+
+/* Pressed and waiting for its answer: it keeps focus. */
+.match .button[aria-disabled="true"] {
+  cursor: progress;
+}
+
+/* ---------- A small window ---------- */
+
+/* It fills a window under 600 wide or 500 tall. */
+@media (max-width: @breakpoint(ref.breakpoint.width.menu-sheet-max)), (max-height: @breakpoint(ref.breakpoint.height.player-short-max)) {
+  .sheet-dialog--window,
+  .sheet-dialog--window:has(.match[data-off]) {
+    --match-inset: var(--ref-space-16);
+    inline-size: 100vw;
+    block-size: 100dvh;
+    max-block-size: 100dvh;
+  }
+
+  .sheet-dialog--window .sheet-dialog__body {
+    border-radius: 0;
+  }
+
+  .sheet-dialog--window .sheet-dialog__head {
+    padding: calc(var(--ref-space-16) + env(safe-area-inset-top, 0px)) max(var(--ref-space-16), env(safe-area-inset-right, 0px)) var(--ref-space-12) max(var(--ref-space-16), env(safe-area-inset-left, 0px));
+  }
+
+  .match {
+    padding-inline: max(var(--ref-space-16), env(safe-area-inset-left, 0px)) max(var(--ref-space-16), env(safe-area-inset-right, 0px));
+    padding-block-end: calc(var(--ref-space-16) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: @breakpoint(ref.breakpoint.width.menu-sheet-max)) {
+  .match-entry {
+    gap: var(--ref-space-16);
+  }
+
+  .match-poster {
+    inline-size: 64px;
+  }
+
+  .match__now {
+    margin-block-end: var(--ref-space-12);
+  }
+
+  .match__field {
+    margin-block-end: var(--ref-space-16);
+  }
+
+  .match__now:has(> .match__by-hand) {
+    column-gap: var(--ref-space-16);
+  }
+
+  /* What an open row holds takes the row's whole width. */
+  .suggestion__more {
+    padding: 0 var(--ref-space-12) var(--ref-space-16);
+  }
+
+  .suggestion__more .button {
+    inline-size: 100%;
+    min-block-size: 52px;
+    font-size: 1.0625rem;
+  }
+}
+
+/* Forced colors: lines set the window, its field and the open row apart, as their fills no longer do. */
+@media (forced-colors: active) {
+  .sheet-dialog--window .sheet-dialog__body {
+    border: var(--ref-border-hairline) solid ButtonText;
+  }
+
+  .match__field,
+  .suggestion[data-open] {
+    border: var(--ref-border-hairline) solid ButtonText;
+  }
+}
