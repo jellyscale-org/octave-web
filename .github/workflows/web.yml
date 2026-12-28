@@ -38,8 +38,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Fail unless every shard passed
-        if: needs.e2e.result != 'success'
-        run: exit 1
+        if: ${{ always() }}
+        env:
+          SHARDS: ${{ needs.e2e.result }}
+        run: test "$SHARDS" = success
 
   web-size:
     runs-on: ubuntu-22.04
