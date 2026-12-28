@@ -64,6 +64,13 @@ function withLoadingLine(row: PlayerTrack, lateId: string | undefined, heldId: s
   return { ...row, note: row.id === lateId ? words["player.loading"]() : "\u00a0" };
 }
 
+// A sound that waits says so in place of its note. Every row that has said so keeps the line until the menu closes.
+function withSoundLine(row: AudioRow, waitingId: string | undefined, held: readonly string[]): AudioRow {
+  if (row.id === waitingId) return { ...row, note: words["player.loading"]() };
+  if (row.note !== undefined || !held.includes(row.id)) return row;
+  return { ...row, note: "\u00a0" };
+}
+
 // Down and Up move in a list; Right reaches Audio and Left returns to Subtitles, on the track in use.
 function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
   const item = event.target instanceof HTMLElement ? event.target.closest("[role=menuitemradio]") : null;
@@ -142,9 +149,13 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, keptLine, on
   const [heldId, setHeldId] = useState(lateId);
   if (lateId !== undefined && lateId !== heldId) setHeldId(lateId);
   const subtitles = [{ id: off, label: words["tracks.off"]() }, ...tracks.subtitles.map((row) => withLoadingLine(row, lateId, heldId))];
-  const sounds = audio?.rows ?? tracks.audio;
+  const waitingId = audio?.waitingId;
+  const [heldSounds, setHeldSounds] = useState<readonly string[]>([]);
+  if (waitingId !== undefined && !heldSounds.includes(waitingId)) setHeldSounds([...heldSounds, waitingId]);
+  const sounds = audio?.rows.map((row) => withSoundLine(row, waitingId, heldSounds)) ?? tracks.audio;
   const playingSound = audio ? audio.playingId : tracks.audioId;
-  const refused = audio?.rows.find((row) => row.id === audio.refusedId);
+  // A refused sound picked again says nothing of the last try while it waits, so a second refusal is said anew.
+  const refused = audio?.rows.find((row) => row.id === audio.refusedId && row.id !== waitingId);
   // A picked subtitle that didn't load says so under its row, as a refused sound does.
   const [failedBefore, setFailedBefore] = useState<readonly string[]>([]);
   const failedIds = inOrderOfFailing(failedBefore, tracks.subtitles);
@@ -167,6 +178,9 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, keptLine, on
   // Keyed by the row, so the same words about another row are read out again.
   const [announced, setAnnounced] = useState<{ readonly of?: string; readonly said: string }>({ said: "" });
   useEffect(() => setAnnounced({ of: spoken?.id, said }), [spoken?.id, said]);
+  // The wait is said beside the rest, not in its place, so nothing already said is read out again when it ends.
+  const [saidWaiting, setSaidWaiting] = useState<string>();
+  useEffect(() => setSaidWaiting(waitingId), [waitingId]);
   const note = notLoadedNote(tracks) ?? (refusedSubtitle ? words["tracks.unavailable"]() : undefined);
   // Said after a choice, which has the focus: it stays in view.
   useLayoutEffect(() => clearOfNote(document.activeElement), [note]);
@@ -205,7 +219,10 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, keptLine, on
       <p className="player-tracks__note" role="status">{note}</p>
       {/* A pick the server refused is said as well as shown under its row, where focus already is; inside the menu, as
           a modal sheet hides the rest of the page, and no status of its own, as the menu's one status is the note. */}
-      <span className="visually-hidden" aria-live="polite"><span key={announced.of}>{announced.said}</span></span>
+      <span className="visually-hidden" aria-live="polite">
+        <span key={announced.of}>{announced.said}</span>
+        {saidWaiting !== undefined && <span key={saidWaiting}>{words["player.loading"]()}</span>}
+      </span>
     </Popover>
   );
 }

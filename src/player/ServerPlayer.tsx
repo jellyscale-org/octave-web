@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useBackToTitle } from "../components/goBack.ts";
+import { usePatience } from "../components/usePatience.ts";
 import { TitleColor } from "../components/useTitleColor.ts";
 import { posterArt, wideArt } from "../data/posters.ts";
 import { choosablePick } from "../data/subtitleRule.ts";
@@ -97,6 +98,9 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const picksTitleId = details.kind === "episode" ? details.showId : details.id;
   const playback = usePlayback({ titleId: details.id, versionId, resumeAt, audioTrackId: picks.audioTrackId, subtitleTrackId: choosablePick(details.versions, picks.subtitleTrackId), subtitlesOff: picks.subtitlesOff, subtitles, audioOf: tracksByVersion(ready, "audio"), subtitlesOf: tracksByVersion(ready, "subtitle"), picksTitleId }, video);
   const { state } = playback;
+  // Timed here, not in the menu, so closing and opening the menu doesn't start the wait again.
+  const pickedSound = state.status === "playing" ? state.audio.pendingId : undefined;
+  const waitingId = usePatience(pickedSound ?? false) ? pickedSound : undefined;
   // The sound whose failure the viewer has been told of, kept here so Play from a stop doesn't tell it again.
   const [soundTold, setSoundTold] = useState<string>();
   // Subtitles said not to have loaded, kept here for the same reason.
@@ -138,7 +142,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
     : showArt;
   const playing = details.versions.find((version) => version.id === state.audio.versionId);
   const tracks = playing?.tracks ?? [];
-  const audio = audioChoice(tracks, state.audio, playback.chooseAudio);
+  const audio = { ...audioChoice(tracks, state.audio, playback.chooseAudio), waitingId };
   if (soundTold !== undefined && state.audio.refusedId === undefined) setSoundTold(undefined);
   const mayTell = audio !== undefined && state.audio.refusedId !== soundTold;
   const refusedSound = mayTell ? refusedSoundOf(details.versions.map((version) => version.tracks ?? []), tracks, state.audio) : undefined;
