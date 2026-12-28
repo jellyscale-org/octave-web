@@ -142,7 +142,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
     : showArt;
   const playing = details.versions.find((version) => version.id === state.audio.versionId);
   const tracks = playing?.tracks ?? [];
-  const audio = { ...audioChoice(tracks, state.audio, playback.chooseAudio), waitingId };
+  const audio = { ...audioChoice(tracks, state.audio, playback.chooseAudio), refusals: state.audio.refusals, waitingId };
   if (soundTold !== undefined && state.audio.refusedId === undefined) setSoundTold(undefined);
   const mayTell = audio !== undefined && state.audio.refusedId !== soundTold;
   const refusedSound = mayTell ? refusedSoundOf(details.versions.map((version) => version.tracks ?? []), tracks, state.audio) : undefined;

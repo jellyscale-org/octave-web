@@ -103,6 +103,8 @@ export function createSession(
   let pick: string | undefined = target.audioTrackId;
   let subtitlePick: string | undefined = target.subtitleTrackId;
   let refusedPick: string | undefined;
+  // How many picked sounds have been refused: the same one refused again is told anew.
+  let soundRefusals = 0;
   // The sound the profile kept or saved, which the server couldn't send or the browser couldn't play: no later Play of
   // this visit asks for it again unless the viewer does, by choosing it or by Try again.
   let refusedProfileSound: string | undefined;
@@ -342,13 +344,12 @@ export function createSession(
   }
 
   function audioNow(audio: SessionAudio): SessionAudio {
-    return { ...audio, refusedId: refusedPick, pendingId: inFlight()?.audio };
+    return { ...audio, refusedId: refusedPick, refusals: soundRefusals, pendingId: inFlight()?.audio };
   }
 
-  // soundPicked: the wait moves to the row just picked even where the account limit ended the playback the film is
-  // still playing from.
-  function showPlaying(soundPicked = false) {
-    if (closed || (endedCurrent && !soundPicked)) return;
+  // soundChanged: the Audio rows say so even where the account limit ended the playback the film is still playing from.
+  function showPlaying(soundChanged = false) {
+    if (closed || (endedCurrent && !soundChanged)) return;
     if (shown && playing) {
       set({ status: "playing", source: shown.source, audio: audioNow(shown.audio), subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids() });
     }
@@ -686,7 +687,8 @@ export function createSession(
       // A subtitle still wanted goes on in its own Play, so its row stays checked.
       pending = pending && { ...pending, audio: undefined };
       refusedPick = trackId;
-      showPlaying();
+      soundRefusals += 1;
+      showPlaying(true);
       return "overtaken";
     }
     // Any other failed Play ends the film as it does for any Play, keeping the pick for Try again.

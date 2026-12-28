@@ -14,6 +14,7 @@ const french = "French 5.1, Opus";
 const german = "German 7.1, DTS-HD MA";
 // The one sound here with a note before it is picked.
 const spanish = "Spanish 7.1, Dolby TrueHD Atmos";
+const deaf = "English · Deaf & hard of hearing";
 const loading = words["player.loading"]();
 const notPlayed = words["tracks.soundNotPlayed"]();
 
@@ -112,11 +113,10 @@ test("a sound that answers quickly never reads Loading", async ({ page }) => {
   expect(await said()).toEqual([]);
 });
 
+const refused = (route: Route) => route.fulfill({ status: 409, json: { service: "jellyscale", reason: "track-unavailable", action: "retry" } });
+
 const failures = [
-  {
-    name: "refused",
-    answer: (route: Route) => route.fulfill({ status: 409, json: { service: "jellyscale", reason: "track-unavailable", action: "retry" } }),
-  },
+  { name: "refused", answer: refused },
   { name: "failed", answer: (route: Route) => route.abort() },
 ];
 
@@ -138,6 +138,35 @@ for (const failure of failures) {
     await expect(row(page, english)).toHaveAttribute("aria-checked", "true");
   });
 }
+
+test("while a refused sound waits again, only Loading is read, not an older note", async ({ page }) => {
+  const answer = await ready(page);
+  const subtitle = page.getByRole("group", { name: words["heading.subtitles"]() }).getByRole("menuitemradio", { name: deaf, exact: true });
+  await subtitle.click();
+  await answer(refused);
+  await expect(subtitle).toHaveAccessibleDescription(/./);
+  await row(page, french).click();
+  await answer(refused);
+  await expect(row(page, french)).toHaveAccessibleDescription(notPlayed);
+
+  const said = await watchSaid(page);
+  await row(page, french).click();
+  await page.clock.runFor(600);
+  await expect(row(page, french)).toHaveAccessibleDescription(loading);
+  expect(await said()).toEqual([loading]);
+});
+
+test("a sound refused again before it reads Loading is read out again", async ({ page }) => {
+  const answer = await ready(page);
+  const said = await watchSaid(page);
+  for (const attempt of [1, 2]) {
+    await row(page, french).click();
+    // French's signs were named with it, so it is asked again without them.
+    await answer(refused);
+    await answer(refused);
+    await expect.poll(said).toEqual(Array.from({ length: attempt }, () => notPlayed));
+  }
+});
 
 test("a second pick moves Loading to its row after its own half second, whatever the first one's answer", async ({ page }) => {
   const answer = await ready(page);

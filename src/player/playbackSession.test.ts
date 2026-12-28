@@ -4790,3 +4790,21 @@ test("a second pick of sound takes the wait after the account limit ended the fi
   assert.equal(waitingSound(states), "german");
   session.close();
 }));
+
+// At the account limit the film's playback is ended for the two picks' Play; refused together, each is asked alone,
+// in the order they were made.
+test("a refused sound stops waiting at once where the account limit ended the film for it and a subtitle", withTimers(async () => {
+  const unavailable: CatalogResult<Playback> = { kind: "refused", reason: "track-unavailable", action: "retry" };
+  // The sound asked alone is the third Play after the film's where it was picked first, and the fourth where not.
+  for (const [order, soundAsked] of [["sound first", 3], ["subtitle first", 4]] as const) {
+    const { session, states, answer } = await filmWithHeldPlays({ accountLimit: 1, startRefusal: (count) => (count >= 2 && count <= 4 ? unavailable : undefined) });
+    if (order === "sound first") session.chooseAudio("french");
+    void session.chooseSubtitles("sdh");
+    if (order === "subtitle first") session.chooseAudio("french");
+    await settle();
+    for (let play = 1; play <= soundAsked; play++) await answer();
+    assert.equal(waitingSound(states), undefined, order);
+    assert.equal(playingAudio(states)?.refusedId, "french", order);
+    session.close();
+  }
+}));

@@ -154,8 +154,7 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, keptLine, on
   if (waitingId !== undefined && !heldSounds.includes(waitingId)) setHeldSounds([...heldSounds, waitingId]);
   const sounds = audio?.rows.map((row) => withSoundLine(row, waitingId, heldSounds)) ?? tracks.audio;
   const playingSound = audio ? audio.playingId : tracks.audioId;
-  // A refused sound picked again says nothing of the last try while it waits, so a second refusal is said anew.
-  const refused = audio?.rows.find((row) => row.id === audio.refusedId && row.id !== waitingId);
+  const refused = audio?.rows.find((row) => row.id === audio.refusedId);
   // A picked subtitle that didn't load says so under its row, as a refused sound does.
   const [failedBefore, setFailedBefore] = useState<readonly string[]>([]);
   const failedIds = inOrderOfFailing(failedBefore, tracks.subtitles);
@@ -175,9 +174,11 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, keptLine, on
   // menu opened.
   const spoken = refused ?? failedSubtitle;
   const said = spoken?.note ?? unmetLines;
-  // Keyed by the row, so the same words about another row are read out again.
-  const [announced, setAnnounced] = useState<{ readonly of?: string; readonly said: string }>({ said: "" });
-  useEffect(() => setAnnounced({ of: spoken?.id, said }), [spoken?.id, said]);
+  // Keyed by the row and by the sounds refused so far, so the same words about another row, or about another try, are
+  // read out again.
+  const about = `${spoken?.id} ${audio?.refusals}`;
+  const [announced, setAnnounced] = useState({ about: "", said: "" });
+  useEffect(() => setAnnounced({ about, said }), [about, said]);
   // The wait is said beside the rest, not in its place, so nothing already said is read out again when it ends.
   const [saidWaiting, setSaidWaiting] = useState<string>();
   useEffect(() => setSaidWaiting(waitingId), [waitingId]);
@@ -220,7 +221,7 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, keptLine, on
       {/* A pick the server refused is said as well as shown under its row, where focus already is; inside the menu, as
           a modal sheet hides the rest of the page, and no status of its own, as the menu's one status is the note. */}
       <span className="visually-hidden" aria-live="polite">
-        <span key={announced.of}>{announced.said}</span>
+        <span key={announced.about}>{announced.said}</span>
         {saidWaiting !== undefined && <span key={saidWaiting}>{words["player.loading"]()}</span>}
       </span>
     </Popover>
