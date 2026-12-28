@@ -2,6 +2,9 @@
 export const stallLimitMs = 15_000;
 // Mid-film, the engine still fetching what the film waits for, retrying or waiting to be back online, gets this long.
 export const fetchingLimitMs = 60_000;
+// The engine stops fetching before the film moves on what came, which it is still adding: this long after, the longer
+// bound still holds.
+const settleMs = 2_500;
 
 // Which bound passed: the start's, with no first frame yet, or the stall's, mid-film.
 export type Bound = "start" | "stall";
@@ -34,26 +37,28 @@ export interface WatchSample {
   fetching: boolean;
 }
 
-// Where the film was at the last check, and when it last made progress.
+// Where the film was at the last check, when it last made progress, and when the engine was last fetching mid-film.
 export interface Watched {
   time: number;
   progressAt: number;
+  fetchedAt: number;
 }
 
 export function startWatching(time: number, now: number): Watched {
-  return { time, progressAt: now };
+  return { time, progressAt: now, fetchedAt: -Infinity };
 }
 
 // Any movement, a pause by the viewer, or the end counts as progress, so each wait is timed on its own and waits that
-// each end before the bound never add up to one that passes it. Only mid-film does the engine still fetching get the
-// longer bound.
+// each end before the bound never add up to one that passes it. Only mid-film does the engine fetching, or just done,
+// get the longer bound.
 export function checkProgress(watched: Watched, sample: WatchSample): { watched: Watched; passed?: Bound } {
   const moved = sample.time !== watched.time;
   if (sample.hasSource && (moved || (sample.paused && !sample.starting) || sample.ended)) {
     return { watched: startWatching(sample.time, sample.now) };
   }
-  const next = { time: sample.time, progressAt: watched.progressAt };
-  const limit = !sample.starting && sample.fetching ? fetchingLimitMs : stallLimitMs;
+  const fetchedAt = !sample.starting && sample.fetching ? sample.now : watched.fetchedAt;
+  const next = { time: sample.time, progressAt: watched.progressAt, fetchedAt };
+  const limit = sample.now - fetchedAt < settleMs ? fetchingLimitMs : stallLimitMs;
   if (sample.now - watched.progressAt < limit) return { watched: next };
   return { watched: next, passed: sample.starting ? "start" : "stall" };
 }

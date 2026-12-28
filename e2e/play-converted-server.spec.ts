@@ -86,6 +86,21 @@ async function expectNoSeriousFinding(page: Page) {
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 }
 
+// The browser takes this long over the next piece of film handed to it, as a slow device may.
+async function holdNextAppend(page: Page, milliseconds: number) {
+  await page.evaluate((wait) => {
+    const append = SourceBuffer.prototype.appendBuffer;
+    SourceBuffer.prototype.appendBuffer = function (data) {
+      SourceBuffer.prototype.appendBuffer = append;
+      Object.defineProperty(this, "updating", { configurable: true, get: () => true });
+      window.setTimeout(() => {
+        Reflect.deleteProperty(this, "updating");
+        append.call(this, data);
+      }, wait);
+    };
+  }, milliseconds);
+}
+
 // A click on the timeline at a place in the film, as a viewer makes it.
 async function clickTimeline(page: Page, seconds: number, lengthSeconds: number) {
   const box = await page.getByRole("slider", { name: words["player.timeline"]() }).boundingBox();
@@ -187,6 +202,9 @@ test("a segment whose first byte takes longer than 15 s keeps the film waiting u
   await page.waitForTimeout(17_000);
   await expect(page.getByRole("alert")).toHaveCount(0);
 
+  // The part has come but the film cannot move on it until it is added. That moment is held open past one of the
+  // player's once-a-second checks.
+  await holdNextAppend(page, 1_200);
   release();
   await expect.poll(() => currentTime(page), { timeout: 20_000 }).toBeGreaterThan(4.5);
   await expect(page.getByRole("alert")).toHaveCount(0);

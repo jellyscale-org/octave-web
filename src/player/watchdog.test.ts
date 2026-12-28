@@ -42,6 +42,18 @@ test("mid-film, the engine still fetching what the film waits for gets the longe
   assert.deepEqual({ passed: result.passed, at: result.at }, { passed: "stall", at: fetchingLimitMs });
 });
 
+test("mid-film, what the engine has just fetched gets a moment to move the film", () => {
+  // Fetching for 30 s, then done: the film moves two checks later.
+  const result = run(startWatching(10, 0), 60, (second) => ({ ...playing, time: second < 33 ? 10 : second, fetching: second <= 30 }));
+  assert.equal(result.passed, undefined);
+});
+
+test("a film that stays stopped once the engine is done fetching still stalls within seconds, never past the longer bound", () => {
+  const stopsFetching = (after: number) => run(startWatching(10, 0), 120, (second) => ({ ...playing, time: 10, fetching: second <= after })).at;
+  assert.equal(stopsFetching(30), 33_000);
+  assert.equal(stopsFetching(59), fetchingLimitMs);
+});
+
 test("waits that each end before the bound never add up to one that passes it", () => {
   // Ten seconds waiting, then a second of play, over and over for five minutes.
   const result = run(startWatching(0, 0), 300, (second) => ({ ...playing, time: Math.floor(second / 11) }));
