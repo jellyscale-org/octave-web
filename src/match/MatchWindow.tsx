@@ -14,7 +14,7 @@ import { MatchField } from "./MatchField.tsx";
 import { MatchMessage } from "./MatchMessage.tsx";
 import { FailedState, PlainState, RowPlaceholders } from "./MatchStates.tsx";
 import { ShownNow } from "./ShownNow.tsx";
-import { answerSaid, Suggestions } from "./Suggestions.tsx";
+import { answerSaid, Suggestions, type GoneRow } from "./Suggestions.tsx";
 import type { Choice } from "./titleMatch.ts";
 import { useSuggestions, useTitleMatch } from "./useMatchAnswers.ts";
 import { useMatchChange } from "./useMatchChange.ts";
@@ -27,11 +27,11 @@ interface MatchWindowProps {
   onChanged: (shownAs: { title?: string; year?: number }) => void;
 }
 
-// What stands above everything else in the window until the next step.
-type Banner =
+// Told until the next step: above everything else in the window, or in the list where a row was.
+type Notice =
   | { about: "changed" }
-  // The provider has this one no longer; focus goes to the row after it.
-  | { about: "gone"; name: string; nextId: string | undefined };
+  // Focus goes to the row beside it.
+  | { about: "gone"; row: GoneRow; besideId: string | undefined };
 
 function refusedAs(answer: CatalogResult<unknown> | undefined, reason: string): boolean {
   return answer?.kind === "refused" && answer.reason === reason;
@@ -46,12 +46,12 @@ export function MatchWindow({ title, onClose, onChanged }: MatchWindowProps) {
   const suggestions = useSuggestions(title.id, query);
   const [openId, setOpenId] = useState<string>();
   const [goneIds, setGoneIds] = useState<readonly string[]>([]);
-  const [banner, setBanner] = useState<Banner>();
+  const [notice, setNotice] = useState<Notice>();
   const [refusedChange, setRefusedChange] = useState(false);
   const patient = usePatience(asked.loading && !asked.answer && "match");
   const content = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const bannerLine = useRef<HTMLParagraphElement>(null);
+  const noticeLine = useRef<HTMLParagraphElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const lastFocused = useRef<Element>(null);
 
@@ -85,7 +85,8 @@ export function MatchWindow({ title, onClose, onChanged }: MatchWindowProps) {
     const at = rows.findIndex(({ id }) => id === choice);
     setGoneIds([...goneIds, choice]);
     setOpenId(undefined);
-    setBanner({ about: "gone", name: nameInSentence(rows[at]?.title, rows[at]?.year) ?? "", nextId: rows[at + 1]?.id });
+    const name = nameInSentence(rows[at]?.title, rows[at]?.year) ?? "";
+    setNotice({ about: "gone", row: { id: choice, name, at }, besideId: (rows[at + 1] ?? rows[at - 1])?.id });
     return true;
   }
 
@@ -93,7 +94,7 @@ export function MatchWindow({ title, onClose, onChanged }: MatchWindowProps) {
   function startAgain() {
     setText("");
     setOpenId(undefined);
-    setBanner({ about: "changed" });
+    setNotice({ about: "changed" });
     asked.readAgain();
     suggestions.askAgain();
   }
@@ -101,14 +102,14 @@ export function MatchWindow({ title, onClose, onChanged }: MatchWindowProps) {
   function type(typed: string) {
     setText(typed);
     setOpenId(undefined);
-    setBanner(undefined);
+    setNotice(undefined);
     change.forget();
   }
 
   function toggle(id: string) {
     if (change.busy) return;
     setOpenId(openId === id ? undefined : id);
-    setBanner(undefined);
+    setNotice(undefined);
     change.forget();
   }
 
@@ -128,12 +129,15 @@ export function MatchWindow({ title, onClose, onChanged }: MatchWindowProps) {
   }, [titleGone]);
 
   useLayoutEffect(() => {
-    if (!banner) return;
-    bannerLine.current?.scrollIntoView({ block: "nearest" });
-    if (banner.about === "changed") return bannerLine.current?.focus();
-    const next = banner.nextId === undefined ? null : content.current?.querySelector<HTMLElement>(`[data-suggestion="${CSS.escape(banner.nextId)}"]`);
-    (next ?? field.current)?.focus();
-  }, [banner]);
+    if (!notice) return;
+    noticeLine.current?.scrollIntoView({ block: "nearest" });
+    if (notice.about === "changed") return noticeLine.current?.focus();
+    const beside = notice.besideId === undefined ? null : content.current?.querySelector<HTMLElement>(`[data-suggestion="${CSS.escape(notice.besideId)}"]`);
+    const next = beside ?? field.current;
+    // No further than it takes to show it, so what became of the row stays in view beside it.
+    next?.focus({ preventScroll: true });
+    next?.scrollIntoView({ block: "nearest" });
+  }, [notice]);
 
   // What had focus went with an answer, as Try again does: focus stays in the window, on the first to choose.
   useLayoutEffect(() => {
@@ -142,12 +146,7 @@ export function MatchWindow({ title, onClose, onChanged }: MatchWindowProps) {
     (dialog?.querySelector<HTMLElement>("[data-suggestion]") ?? dialog?.querySelector("button"))?.focus();
   });
 
-  function bannerWords(): ReactNode {
-    if (!banner) return null;
-    if (banner.about === "changed") return <MatchMessage lead={words["match.changedMeanwhile"]()} rest={words["match.changedMeanwhileBody"]()} messageRef={bannerLine} />;
-    return <MatchMessage key={banner.name} lead={words["match.gone"]({ provider, name: banner.name })} rest={words["match.goneBody"]()} messageRef={bannerLine} />;
-  }
-
+  const gone = notice?.about === "gone" ? notice.row : undefined;
   const close = <button className="button button--secondary" type="button" ref={closeButton} onClick={onClose}>{words["action.close"]()}</button>;
 
   function body(): ReactNode {
@@ -176,7 +175,7 @@ export function MatchWindow({ title, onClose, onChanged }: MatchWindowProps) {
     }
     return (
       <>
-        {bannerWords()}
+        {notice?.about === "changed" && <MatchMessage lead={words["match.changedMeanwhile"]()} rest={words["match.changedMeanwhileBody"]()} messageRef={noticeLine} />}
         <ShownNow kind={kind} match={match} suggested={suggestions.suggested} provider={provider} change={change} />
         {off
           ? <PlainState heading={words["match.off"]()} line={words["match.offBody"]({ provider, address: window.location.host })}>{close}</PlainState>
@@ -190,6 +189,8 @@ export function MatchWindow({ title, onClose, onChanged }: MatchWindowProps) {
                 query={query}
                 asked={suggestions}
                 rows={rows}
+                gone={gone}
+                goneRef={noticeLine}
                 openId={openId}
                 change={change}
                 onToggle={toggle}
@@ -208,7 +209,7 @@ export function MatchWindow({ title, onClose, onChanged }: MatchWindowProps) {
       <span className="match__quiet">{name && size && " · "}{size && <span className="match__size">{size}</span>}</span>
     </>
   );
-  const said = off ? words["match.off"]() : answerSaid(suggestions, provider, rows.length);
+  const said = off ? words["match.off"]() : answerSaid(kind, suggestions, provider, rows.length + (gone ? 1 : 0));
   return (
     <Sheet title={words["match.choose"]({ kind })} place="window" line={line ?? null} onClose={onClose}>
       {() => (

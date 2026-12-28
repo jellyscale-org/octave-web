@@ -4,8 +4,9 @@
 //   `fake-operator=yes` makes the account an operator; everyone else is refused.
 //   `fake-match=none` starts with no match; `older` with one that has no title, year or running time; `older-unlisted`
 //   with such a one that no suggestion names.
-//   `fake-match-file-id` puts that record's ID in the file's name; `unnamed` puts one that isn't known.
-//   `fake-match-files` is how many files the film has. `fake-match-suggestions=none` suggests nothing.
+//   `fake-match-file-id` puts that record's ID in the film's file name or the show's folder name; `unnamed` puts one that isn't known.
+//   `fake-match-files` is how many files the film has.
+//   `fake-match-suggestions=none` suggests nothing, `one` a single other film or show, `many` a long list.
 //   `fake-match-tokens=first-expired` expires the pictures of the first suggestions, `expired` those of all.
 //   `fake-match-get`, `-suggest`, `-search`, `-apply`, `-reset` and `-picture` refuse with that reason.
 import { createHash, randomBytes } from "node:crypto";
@@ -37,6 +38,7 @@ const records: Record<string, RecordFacts> = {
   20003: { kind: "film", title: "The Quiet Coast", year: 1994 },
   20004: { kind: "film", title: "Signal Fires", year: 2008, minutes: 97, art: "p-marrow-bay.webp", director: "Ines Varga" },
   67890: { kind: "show", title: "The Harbour", year: 2012, minutes: 45, art: "p-cartographer.webp", originalTitle: "The Harbour", creator: "Creator A", cast: ["Performer B"], seasonCount: 3, episodeCount: 24, description: "Life along a working northern port." },
+  ...Object.fromEntries(Array.from({ length: 12 }, (_, at) => [String(21001 + at), { kind: "film", title: `Ferry Night ${at + 1}`, year: 1970 + at, minutes: 90 + at, director: "Jonah Pell", description: "A night on the ferry." }])),
   30001: { kind: "show", title: "Harbour Town", year: 2015, minutes: 45, art: "p-understudies.webp", creator: "Mara Quill", cast: ["Performer B", "Tomas Reyes"], seasonCount: 5, episodeCount: 41, description: "Three families share one quay." },
   30002: { kind: "show", title: "The Harbour", year: 1987, seasonCount: 1, episodeCount: 6 },
 };
@@ -45,6 +47,15 @@ const filmId = "5eb97db7-0e14-4f7e-a883-38f7173f875f";
 const showId = "0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4e11";
 const automatic: Record<string, string> = { [filmId]: "12345", [showId]: "67890" };
 const suggested: Record<string, string[]> = { [filmId]: ["12345", "20001", "20002", "20003"], [showId]: ["67890", "30001", "30002"] };
+
+const long = Object.keys(records).filter((id) => id.startsWith("21"));
+
+function offers(titleId: string, steering: string | undefined): string[] {
+  const all = suggested[titleId] ?? [];
+  if (steering === "none") return [];
+  if (steering === "one") return all.slice(0, 2);
+  return steering === "many" ? [...all, ...long] : all;
+}
 
 function posterPath(titleId: string, recordId: string): string | undefined {
   if (!records[recordId]?.art) return undefined;
@@ -129,11 +140,12 @@ export function matchRoutes(host: MatchHost) {
     const held = heldFor(request, session, titleId);
     const film = titleId === filmId;
     const named = host.cookies(request).get("fake-match-file-id");
+    const tag = named ? `{tmdb-${records[named] ? named : "99999"}}` : "";
     const listed = asMatched(session, { id: titleId, name: film ? "The Quiet Coast" : "The Harbour", year: film ? 1961 : 2012 });
     return {
       titleId, kind: film ? "film" : "show", name: listed.name, year: listed.year,
-      fileName: film ? `The.Quiet.Coast.1961${named ? `.{tmdb-${records[named] ? named : "99999"}}` : ""}.mkv` : null,
-      folderName: film ? "The Quiet Coast (1961)" : "The Harbour (2012)",
+      fileName: film ? `The.Quiet.Coast.1961${tag && `.${tag}`}.mkv` : null,
+      folderName: film ? "The Quiet Coast (1961)" : `The Harbour (2012)${tag && ` ${tag}`}`,
       fileCount: film ? Number(host.cookies(request).get("fake-match-files") ?? 1) : null,
       runtimeMs: film ? 114 * 60_000 : null,
       providerName: "TMDB", chosenByHand: held.byHand, matchVersion: held.version,
@@ -164,7 +176,7 @@ export function matchRoutes(host: MatchHost) {
     if (query !== null && (!query.trim() || [...query.trim()].length > 100 || /\p{Cc}/u.test(query))) return host.refuse(response, "invalid-request");
     suggestionsGiven.set(session, (suggestionsGiven.get(session) ?? 0) + 1);
     const unlisted = host.cookies(request).get("fake-match") === "older-unlisted" ? automatic[titleId] : undefined;
-    const offered = host.cookies(request).get("fake-match-suggestions") === "none" ? [] : (suggested[titleId] ?? []).filter((id) => id !== unlisted);
+    const offered = offers(titleId, host.cookies(request).get("fake-match-suggestions")).filter((id) => id !== unlisted);
     const ids = query === null ? offered : found(titleId, query.trim());
     host.json(response, 200, {
       titleId, kind: titleId === filmId ? "film" : "show", providerName: "TMDB", query: query ?? "The Quiet Coast", year: null,

@@ -12,7 +12,7 @@ function fileIdWords(kind: Kind, match: TitleMatch, providerId: string): string 
   const named = otherFileId(match, providerId);
   if (!named) return undefined;
   const name = nameInSentence(named.title, named.year);
-  return name === undefined ? words["match.fileIdIsForAnother"]({ kind }) : words["match.fileIdIsFor"]({ name });
+  return name === undefined ? words["match.fileIdIsForAnother"]({ kind }) : words["match.fileIdIsFor"]({ kind, name });
 }
 
 interface ShownNowProps {
@@ -39,7 +39,7 @@ export function ShownNow({ kind, match, suggested, provider, change }: ShownNowP
           fileRuntimeMs={match.runtimeMs}
           poster={<MatchPoster address={current.poster === undefined ? undefined : posterAddress(current.poster)} />}
         />
-      ) : <p>{words["match.none"]()}</p>}
+      ) : <p>{words["match.none"]({ kind })}</p>}
       {current && match.chosenByHand && (
         <div className="match__by-hand">
           <p className="match__quiet">{[words["match.youChose"](), fileIdWords(kind, match, current.providerId)].filter(Boolean).join(" ")}</p>
