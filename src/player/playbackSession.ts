@@ -341,11 +341,16 @@ export function createSession(
     return { pickedId: shown?.pickedId, pendingId: wanted?.subtitles, joinedId: wanted?.joined, refusedId: refusedSubtitlePick, undeliverable, missed: missedSigns };
   }
 
-  function showPlaying() {
-    if (closed || endedCurrent) return;
+  function audioNow(audio: SessionAudio): SessionAudio {
+    return { ...audio, refusedId: refusedPick, pendingId: inFlight()?.audio };
+  }
+
+  // soundPicked: the wait moves to the row just picked even where the account limit ended the playback the film is
+  // still playing from.
+  function showPlaying(soundPicked = false) {
+    if (closed || (endedCurrent && !soundPicked)) return;
     if (shown && playing) {
-      const audio = { ...shown.audio, refusedId: refusedPick };
-      set({ status: "playing", source: shown.source, audio, subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids() });
+      set({ status: "playing", source: shown.source, audio: audioNow(shown.audio), subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids() });
     }
   }
 
@@ -374,7 +379,7 @@ export function createSession(
     const plays = device.audio ?? [];
     const audio = { versionId: playback.versionId, tracks: playback.audio, how: playback.how, plays };
     shown = { source: withSound(playback, source), audio, pickedId: playback.selectedSubtitleTrackId };
-    set({ status: "playing", source: shown.source, audio: { ...audio, refusedId: refusedPick }, subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids() });
+    set({ status: "playing", source: shown.source, audio: audioNow(audio), subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids() });
   }
 
   // What plays has changed under the film, as when the server moves it to another version: the menus, the facts and
@@ -586,8 +591,8 @@ export function createSession(
       undeliverable = undefined;
       missedSigns = undefined;
     }
-    // The Subtitles row shows what is asked at once, and again when an audio pick joins a subtitle on its way.
-    if (wanted.subtitles !== undefined) showPlaying();
+    // The rows show what is asked at once: the subtitle checked, the sound waiting.
+    showPlaying(kind === "audio");
     const run = enqueuePlay(() => repickBody(playback, asked, kind, trackId, wanted)).finally(() => settleEnded(playback, asked));
     latestPick = run;
     return endedWithCarrier(run, kind, trackId);

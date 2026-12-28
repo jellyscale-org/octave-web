@@ -18,6 +18,8 @@ export interface SessionAudio {
   readonly refusedId?: string;
   // The film is starting again and the new Play has not answered, so which track plays isn't known yet.
   readonly asking?: boolean;
+  // The track picked that a new Play is on its way with; the one playing goes on until it answers.
+  readonly pendingId?: string;
 }
 
 export interface AudioRow {
@@ -34,6 +36,8 @@ export interface AudioChoice {
   readonly playingId?: string;
   // The track last picked, when the server refused it.
   readonly refusedId?: string;
+  // The track picked that has waited long enough for its Play to say so.
+  readonly waitingId?: string;
   choose(id: string): void;
 }
 
