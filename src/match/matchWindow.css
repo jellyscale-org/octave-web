@@ -42,6 +42,7 @@
 
 /* Everything under the heading scrolls. */
 .match {
+  --match-poster: 72px;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -91,7 +92,7 @@
 
 .match-poster {
   display: block;
-  inline-size: 72px;
+  inline-size: var(--match-poster);
   flex: none;
   aspect-ratio: 2 / 3;
   border-radius: var(--ref-radius-small);
@@ -188,6 +189,10 @@
   background: color-mix(in srgb, var(--sys-color-text-primary) 14%, transparent);
 }
 
+.match__field > .icon {
+  color: var(--sys-color-text-primary);
+}
+
 .match__field input {
   font-size: 1rem;
 }
@@ -231,7 +236,7 @@ button.suggestion__row {
   display: grid;
   justify-items: start;
   gap: var(--ref-space-12);
-  padding: 0 var(--ref-space-12) var(--ref-space-20) calc(var(--ref-space-12) + 72px + var(--ref-space-20));
+  padding: 0 var(--ref-space-12) var(--ref-space-20) calc(var(--ref-space-12) + var(--match-poster) + var(--ref-space-20));
 }
 
 .suggestion__description {
@@ -324,8 +329,8 @@ button.suggestion__row {
     gap: var(--ref-space-16);
   }
 
-  .match-poster {
-    inline-size: 64px;
+  .match {
+    --match-poster: 64px;
   }
 
   .match__now {
