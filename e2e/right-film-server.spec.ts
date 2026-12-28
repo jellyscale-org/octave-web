@@ -295,6 +295,26 @@ test("pictures that never come leave their rows whole, and are not asked for wit
   await screenReady(page, "Harbour Lights");
 });
 
+test("a picture's link is followed only to the server's own suggestion pictures, and only a picture is drawn", async ({ page }) => {
+  await openAsOperator(page);
+  const picturePath = "/api/v1/titles/match/posters/not-a-picture";
+  const links = [`https://elsewhere.example${picturePath}`, "/api/v1/titles/match/posters/../../elsewhere", picturePath];
+  await page.route(suggestionsAddress, async (route) => {
+    const body = await (await route.fetch()).json() as { suggestions: { id: string }[] };
+    const [inUse, ...others] = body.suggestions;
+    await route.fulfill({ json: { ...body, suggestions: [inUse, ...others.map((other, at) => ({ ...other, poster: links[at] }))] } });
+  });
+  await page.route(`**${picturePath}`, (route) => route.fulfill({ contentType: "image/svg+xml", body: "<svg xmlns='http://www.w3.org/2000/svg'/>" }));
+  const sent = recordRequests(page);
+  const answered = page.waitForResponse(`**${picturePath}`);
+  await openWindow(page);
+  await answered;
+  await expect(matchWindow(page).getByRole("listitem")).toHaveCount(3);
+  await page.waitForLoadState("networkidle");
+  expect(sent.filter(({ url }) => url.includes("elsewhere"))).toEqual([]);
+  await expect(matchWindow(page).getByRole("listitem").locator("img")).toHaveCount(0);
+});
+
 async function chooseByKeyboard(page: Page) {
   await moreButton(page).focus();
   await page.keyboard.press("Enter");
