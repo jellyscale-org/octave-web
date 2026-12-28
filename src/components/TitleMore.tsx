@@ -23,8 +23,8 @@ interface TitleMoreProps {
 }
 
 // A title's More: Version, where there is another to choose, which applies at once; and for an operator the window that
-// corrects what the title is matched to. With neither it shows nothing. The page always holds it, so an open window
-// outlives a change of what More offers.
+// corrects what the title is matched to. With neither it draws nothing. The page always holds it, and an open window
+// keeps its place, so the window outlives a change of what More offers.
 export function TitleMore({ title, versions, onPick, openAt }: TitleMoreProps) {
   const { isOperator } = useSession();
   const asSheet = useMenuSheet();
@@ -57,6 +57,7 @@ export function TitleMore({ title, versions, onPick, openAt }: TitleMoreProps) {
     matchWindow.open();
   }
 
+  if (!offered && !matchWindow.drawn) return null;
   return (
     <div className="title-more">
       {offered && (

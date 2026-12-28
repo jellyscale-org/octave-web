@@ -4,7 +4,7 @@ import type { MatchTitle } from "../components/useMatchWindow.tsx";
 import { usePatience } from "../components/usePatience.ts";
 import type { CatalogResult } from "../data/catalog.ts";
 import { cleanQuery } from "../data/search.ts";
-import { useSettledQuery } from "../data/searchResults.ts";
+import { searchNow, useSettledQuery } from "../data/searchResults.ts";
 import { noteTitleChange } from "../data/titleChanges.ts";
 import { cleanName } from "../data/untrusted.ts";
 import { noteNotOperator } from "../signIn/session.ts";
@@ -15,7 +15,7 @@ import { MatchMessage } from "./MatchMessage.tsx";
 import { FailedState, PlainState, RowPlaceholders } from "./MatchStates.tsx";
 import { ShownNow } from "./ShownNow.tsx";
 import { answerSaid, Suggestions, type GoneRow } from "./Suggestions.tsx";
-import type { Choice } from "./titleMatch.ts";
+import { mayHaveChanged, type Choice } from "./titleMatch.ts";
 import { useSuggestions, useTitleMatch } from "./useMatchAnswers.ts";
 import { useMatchChange } from "./useMatchChange.ts";
 import "./matchWindow.css";
@@ -43,7 +43,6 @@ export function MatchWindow({ title, onClose, onChanged }: MatchWindowProps) {
   const [text, setText] = useState("");
   const query = useSettledQuery(cleanQuery(text), true);
   const asked = useTitleMatch(title.id);
-  const suggestions = useSuggestions(title.id, query);
   const [openId, setOpenId] = useState<string>();
   const [goneIds, setGoneIds] = useState<readonly string[]>([]);
   const [notice, setNotice] = useState<Notice>();
@@ -55,6 +54,16 @@ export function MatchWindow({ title, onClose, onChanged }: MatchWindowProps) {
   const closeButton = useRef<HTMLButtonElement>(null);
   const lastFocused = useRef<Element>(null);
 
+  const change = useMatchChange(title, {
+    onDone: onClose,
+    onChanged: (changed) => onChanged({ title: changed.currentMatch?.title ?? changed.name, year: changed.currentMatch?.year ?? changed.year ?? undefined }),
+    onRead: asked.adopt,
+    onRefused: refused,
+  });
+  // The one being changed to stays in view until what came of it has been dealt with, whatever a search finds.
+  const held = change.busy || typeof change.attempt?.choice === "string" || notice?.about === "gone";
+  const suggestions = useSuggestions(title.id, query, held);
+
   const match = asked.answer?.kind === "ok" ? asked.answer.value : undefined;
   const listed = suggestions.answered?.answer;
   const provider = cleanName(match?.providerName ?? "");
@@ -62,15 +71,6 @@ export function MatchWindow({ title, onClose, onChanged }: MatchWindowProps) {
   // The one in use is no suggestion, though a search that finds it says so.
   const rows = (listed?.kind === "ok" ? listed.value.suggestions : [])
     .filter(({ id }) => !goneIds.includes(id) && (suggestions.answered?.query !== "" || id !== inUse));
-
-  const change = useMatchChange(title, {
-    onChanged: (changed) => {
-      onClose();
-      onChanged({ title: changed.currentMatch?.title ?? changed.name, year: changed.currentMatch?.year ?? changed.year ?? undefined });
-    },
-    onRead: asked.adopt,
-    onRefused: refused,
-  });
 
   function refused(reason: string, choice: Choice): boolean {
     if (reason === "operator-required") {
@@ -104,6 +104,12 @@ export function MatchWindow({ title, onClose, onChanged }: MatchWindowProps) {
     setOpenId(undefined);
     setNotice(undefined);
     change.forget();
+  }
+
+  // Enter lets go of a choice that failed, to show what is typed.
+  function searchTyped() {
+    if (cleanQuery(text) !== suggestions.answered?.query) type(text);
+    searchNow();
   }
 
   function toggle(id: string) {
@@ -155,7 +161,7 @@ export function MatchWindow({ title, onClose, onChanged }: MatchWindowProps) {
         <>
           {match && <ShownNow kind={kind} match={match} suggested={suggestions.suggested} provider={provider} />}
           <div className="match__state">
-            <MatchMessage lead={words["match.notAllowed"]()} rest={words["match.notAllowedBody"]()} />
+            <MatchMessage lead={words["match.notAllowed"]()} rest={mayHaveChanged(title.id) ? words["match.unknown"]({ kind }) : words["match.notAllowedBody"]()} />
             {close}
           </div>
         </>
@@ -181,7 +187,7 @@ export function MatchWindow({ title, onClose, onChanged }: MatchWindowProps) {
           ? <PlainState heading={words["match.off"]()} line={words["match.offBody"]({ provider, address: window.location.host })}>{close}</PlainState>
           : (
             <>
-              <MatchField text={text} fieldRef={field} waits={change.busy} onType={type} onClose={onClose} />
+              <MatchField text={text} fieldRef={field} waits={change.busy} onType={type} onSearch={searchTyped} onClose={onClose} />
               <Suggestions
                 kind={kind}
                 match={match}

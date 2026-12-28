@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { MatchSuggestion, TitleMatch, TitleMatchSuggestions } from "../contract/models.ts";
 import type { CatalogResult } from "../data/catalog.ts";
 import { findsNothing } from "../data/search.ts";
-import { readMatch, readSuggestions } from "./titleMatch.ts";
+import { readSettledMatch, readSuggestions } from "./titleMatch.ts";
 
 export interface TitleMatchAsked {
   // The last answer, which stays while the match is read again.
@@ -21,7 +21,7 @@ export function useTitleMatch(titleId: string): TitleMatchAsked {
 
   useEffect(() => {
     const asking = new AbortController();
-    void readMatch(titleId, asking.signal).then((answer) => {
+    void readSettledMatch(titleId, asking.signal).then((answer) => {
       if (!asking.signal.aborted) setAnswered({ round, answer });
     });
     return () => asking.abort();
@@ -43,7 +43,7 @@ export interface AnsweredSuggestions {
 }
 
 export interface SuggestionsAsked {
-  // The last answer, which stays while the next is asked for.
+  // The last answer, which stays while the next is asked for, and while it is held.
   answered: AnsweredSuggestions | undefined;
   // What is being asked for, or false.
   loading: string | false;
@@ -65,13 +65,16 @@ function ask(titleId: string, query: string, signal: AbortSignal): Promise<Catal
   return readSuggestions(titleId, query, signal);
 }
 
-export function useSuggestions(titleId: string, query: string): SuggestionsAsked {
+// While `held`, what is shown stays as it is: what arrives meanwhile shows once it is let go.
+export function useSuggestions(titleId: string, query: string, held: boolean): SuggestionsAsked {
   const [round, setRound] = useState(0);
   const [answered, setAnswered] = useState<AnsweredSuggestions>();
+  const [shown, setShown] = useState<AnsweredSuggestions>();
   const [suggested, setSuggested] = useState<readonly MatchSuggestion[]>([]);
   const [renewed, setRenewed] = useState<string>();
   const key = `${round} ${query}`;
   const renewing = renewed === key;
+  if (!held && shown !== answered) setShown(answered);
 
   // A later search ends the one before it, so an earlier answer never takes its place.
   useEffect(() => {
@@ -86,10 +89,10 @@ export function useSuggestions(titleId: string, query: string): SuggestionsAsked
   }, [titleId, query, key, renewing]);
 
   return {
-    answered,
-    loading: answered?.key === key ? false : key,
+    answered: shown,
+    loading: held || answered?.key === key ? false : key,
     suggested,
     askAgain: () => setRound((count) => count + 1),
-    renew: () => setRenewed(answered?.key),
+    renew: () => setRenewed(shown?.key),
   };
 }

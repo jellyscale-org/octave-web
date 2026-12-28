@@ -1,7 +1,6 @@
 import { useId, type Ref } from "react";
 import { Icon } from "../components/Icons.tsx";
 import { queryLimit } from "../data/search.ts";
-import { searchNow } from "../data/searchResults.ts";
 import { words } from "../words.ts";
 
 interface MatchFieldProps {
@@ -10,11 +9,13 @@ interface MatchFieldProps {
   // A change is under way: what is typed waits for it.
   waits: boolean;
   onType: (text: string) => void;
+  // Asks for what is typed at once.
+  onSearch: () => void;
   onClose: () => void;
 }
 
 // The search for a title, in the shape of the one in the top bar.
-export function MatchField({ text, fieldRef, waits, onType, onClose }: MatchFieldProps) {
+export function MatchField({ text, fieldRef, waits, onType, onSearch, onClose }: MatchFieldProps) {
   const id = useId();
   return (
     <form
@@ -23,7 +24,7 @@ export function MatchField({ text, fieldRef, waits, onType, onClose }: MatchFiel
       aria-label={words["match.field"]()}
       onSubmit={(event) => {
         event.preventDefault();
-        searchNow();
+        if (!waits) onSearch();
       }}
     >
       <Icon name="search" />

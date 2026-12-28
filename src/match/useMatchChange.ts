@@ -28,6 +28,9 @@ export interface MatchChange {
 }
 
 interface Handlers {
+  // It changed while the window was open, which has nothing more to do.
+  onDone: () => void;
+  // It changed, whether or not the window is still open.
   onChanged: (match: TitleMatch) => void;
   // The match as it stands, read since a change that didn't happen.
   onRead: (match: TitleMatch) => void;
@@ -38,13 +41,13 @@ interface Handlers {
 // What an outcome says of the title's page, whether or not the window is still open.
 function noteOutcome(outcome: Outcome) {
   if (outcome.kind === "refused" && outcome.reason === "operator-required") noteNotOperator();
-  const stale = outcome.kind !== "refused" || outcome.reason === "match-changed" || outcome.reason === "title-not-found";
+  const stale = outcome.kind !== "refused" || outcome.unsure || outcome.reason === "match-changed" || outcome.reason === "title-not-found";
   if (stale) noteTitleChange();
 }
 
 // A change of a title's match, which goes on after the window closes: the page updates either way, and a failure
 // nobody saw in the window is told in a notice.
-export function useMatchChange(title: MatchTitle, { onChanged, onRead, onRefused }: Handlers): MatchChange {
+export function useMatchChange(title: MatchTitle, { onDone, onChanged, onRead, onRefused }: Handlers): MatchChange {
   const viewer = useViewer();
   const [attempt, setAttempt] = useState<Attempt>();
   const running = useRef(false);
@@ -62,11 +65,15 @@ export function useMatchChange(title: MatchTitle, { onChanged, onRead, onRefused
     // Signed out, the app itself says so.
     if (outcome.kind === "refused" && outcome.reason === "not-signed-in") return;
     const about = { kind: title.kind, name: untrusted(title.name) ?? "" };
-    viewer.notify(outcome.kind === "unknown" ? words["match.toastUnknown"](about) : words["match.toastNotChanged"](about));
+    const unsure = outcome.kind === "unknown" || (outcome.kind === "refused" && outcome.unsure);
+    viewer.notify(unsure ? words["match.toastUnknown"](about) : words["match.toastNotChanged"](about));
   }
 
   function settle(outcome: Outcome, { id, choice }: Attempt) {
-    if (outcome.kind === "changed") return onChanged(outcome.match);
+    if (outcome.kind === "changed") {
+      onDone();
+      return onChanged(outcome.match);
+    }
     if (outcome.kind === "unknown") return setAttempt({ id, choice, stage: "unsure" });
     if (outcome.kind === "unchanged") {
       onRead(outcome.match);
