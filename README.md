@@ -97,3 +97,10 @@ docker run -p 8080:8080 --read-only -e JELLYSCALE_ADDRESS=http://jellyscale:8420
 ## License
 
 Octave is free software under the [GNU General Public License, version 3](LICENSE).
+
+## Performance targets
+
+- Treat every target in this section as provisional: it blocks nothing until measured and agreed by the owner.
+- Playback at home, median: show the first picture within 1.5 s (original file), 2.5 s (repackaged) or 5 s (re-encoded).
+- Playback at home, median: seek within 0.8 s (original file) or 3 s (converted stream, to a part not yet made).
+- Switch subtitles within 0.3 s; switch audio with at most 1 s (original) or 2 s (converted) of silence; never restart the picture for either.
