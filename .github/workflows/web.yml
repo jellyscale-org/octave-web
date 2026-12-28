@@ -38,7 +38,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        # Playwright splits by number of tests, in file order, and the slow player specs sit together, so
+        # more shards can make the slowest one slower. Measure each shard before changing the count.
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     env:
       # Firefox refuses to run as root when HOME belongs to another user, as the runner's /github/home does.
       HOME: /root
