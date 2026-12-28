@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { decodeContinueWatching } from "../contract/answers.ts";
 import type { ContinueWatchingEntry, Episode } from "../contract/models.ts";
 import { answerWait, callServer } from "../signIn/client.ts";
@@ -6,6 +6,7 @@ import { decoded } from "./catalog.ts";
 import { placeOf, type DisplayTitle, type ResumeEpisode } from "./display.ts";
 import { answersEra, keptAnswers, leavesKept } from "./keptAnswers.ts";
 import { displayed, problemOf, type ListProblem } from "./serverLists.ts";
+import { useTitleChanges } from "./titleChanges.ts";
 import { episodeNumbers, episodeTitle, resumeAction, spansNumbers } from "./episodeWords.ts";
 import { words } from "../words.ts";
 
@@ -133,30 +134,41 @@ export function forgetKeptContinue(): void {
 // place of one shown changes only once every page is in, so the row never shrinks and grows back.
 export function useContinueWatching(historyOf: string | null, attempt: number): ContinueShelf {
   const [answer, setAnswer] = useState<{ person: string; attempt: number; shelf: ContinueShelf }>();
+  // The answer as last set, for the next time the list is asked for.
+  const shown = useRef(answer);
+  const changes = useTitleChanges();
 
   useEffect(() => {
     if (historyOf === null) return;
     let current = true;
     const era = answersEra();
     const playsAsked = plays;
-    const showingKept = keptShelf(historyOf, attempt) !== undefined;
+    const put = (shelf: ContinueShelf) => {
+      shown.current = { person: historyOf, attempt, shelf };
+      setAnswer(shown.current);
+    };
+    const isShown = () => shown.current?.person === historyOf && shown.current.attempt === attempt;
+    const kept = keptShelf(historyOf, attempt);
+    // Held here too, so it stays shown when what was kept is cleared.
+    if (kept && !isShown()) put(kept);
+    const inPlace = isShown() && shown.current?.shelf.status === "ready";
     let latest: ContinueShelf | undefined;
     const show = (shelf: ContinueShelf) => {
       latest = shelf;
-      if (!showingKept) setAnswer({ person: historyOf, attempt, shelf });
+      if (!inPlace) put(shelf);
     };
     void loadContinueWatching(show, () => current).then(() => {
       if (!current || latest === undefined || latest.status === "loading") return;
-      // A problem is already shown, or leaves the kept list shown.
-      if (latest.status !== "ready" && (!showingKept || leavesKept(latest))) return;
+      // A problem is already shown, or leaves the list shown.
+      if (latest.status !== "ready" && (!inPlace || leavesKept(latest))) return;
       if (latest.status === "ready" && playsAsked === plays) keptShelves.keep(historyOf, latest, era);
       else keptShelves.forget(historyOf);
-      if (showingKept) setAnswer({ person: historyOf, attempt, shelf: latest });
+      if (inPlace) put(latest);
     });
     return () => {
       current = false;
     };
-  }, [historyOf, attempt]);
+  }, [historyOf, attempt, changes]);
 
   if (historyOf === null) return { status: "ready", titles: [] };
   if (answer?.person === historyOf && answer.attempt === attempt) return answer.shelf;

@@ -4,6 +4,7 @@ import type { DisplayTitle } from "./display.ts";
 import { answersEra, keptAnswers } from "./keptAnswers.ts";
 import { findsNothing, sampleMatches } from "./search.ts";
 import { displayed, listsFromServer, problemOf, type ListProblem } from "./serverLists.ts";
+import { useTitleChanges } from "./titleChanges.ts";
 
 // The server's own page size for a search, asked for by name.
 const pageSize = 60;
@@ -196,6 +197,7 @@ const keptSearches = keptAnswers<SearchLoader>(4);
 export function useSearchResults(query: string, attempt: number, historyOf: string | null): { list: SearchList; loader: SearchLoader | undefined; of: string } {
   const [loader, setLoader] = useState<SearchLoader | undefined>(() => (attempt === 0 ? keptSearches.kept(query) : undefined));
   const shown = useRef<SearchLoader | undefined>(loader);
+  const changes = useTitleChanges();
 
   useEffect(() => {
     // Nothing searched for: the next search has no earlier results to keep in place.
@@ -218,7 +220,7 @@ export function useSearchResults(query: string, attempt: number, historyOf: stri
     keptSearches.keep(query, fresh, answersEra());
     fresh.start();
     return () => fresh.stop();
-  }, [query, attempt, historyOf]);
+  }, [query, attempt, historyOf, changes]);
 
   const store = loader ?? noLoader;
   const list = useSyncExternalStore(store.subscribe, store.read);

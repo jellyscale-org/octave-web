@@ -6,28 +6,35 @@ import { useDismissOnOutsidePress } from "./menuDismiss.ts";
 import { closeSheet, MenuPanel } from "./MenuPanel.tsx";
 import { endInsideRow, pointAround, showRow, type MenuPoint } from "./menuPlacement.ts";
 import { useMenuSheet } from "./useMedia.ts";
+import { useMatchWindow, type MatchTitle } from "./useMatchWindow.tsx";
+import { useSession } from "../signIn/session.ts";
 
 function versionInUse(versions: readonly Choice[]): Choice | undefined {
   return versions.find((choice) => choice.selected) ?? versions[0];
 }
 
 interface TitleMoreProps {
-  // The title whose versions these are: the menu's name.
-  name: string;
+  // The title this is for; its name is the menu's.
+  title: MatchTitle;
   versions: readonly Choice[];
   onPick: (id: string) => void;
   // Opened to choose another version: More starts open at its versions, with focus on this one.
   openAt?: string;
 }
 
-// A title's More: Version alone, and only where there is a version to choose. Choosing one applies at once.
-export function TitleMore({ name, versions, onPick, openAt }: TitleMoreProps) {
+// A title's More: Version, where there is another to choose, which applies at once; and for an operator the window that
+// corrects what the title is matched to. With neither it shows nothing. The page always holds it, so an open window
+// outlives a change of what More offers.
+export function TitleMore({ title, versions, onPick, openAt }: TitleMoreProps) {
+  const { isOperator } = useSession();
   const asSheet = useMenuSheet();
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   // The version focus starts on, for the first opening alone.
   const [focusId, setFocusId] = useState(openAt);
+  const matchWindow = useMatchWindow(title, button);
+  const offered = isOperator || versions.length > 1;
 
   useLayoutEffect(() => {
     if (openAt !== undefined) setOpen(true);
@@ -45,44 +52,54 @@ export function TitleMore({ name, versions, onPick, openAt }: TitleMoreProps) {
     close();
   }
 
+  function correct() {
+    close();
+    matchWindow.open();
+  }
+
   return (
     <div className="title-more">
-      <button
-        className="icon-button"
-        type="button"
-        ref={button}
-        aria-label={words["action.more"]()}
-        title={words["action.more"]()}
-        aria-haspopup={asSheet ? "dialog" : "menu"}
-        aria-expanded={open}
-        onClick={() => (open ? close() : setOpen(true))}
-        onKeyDown={(event) => {
-          if (event.key !== "ArrowDown") return;
-          event.preventDefault();
-          setOpen(true);
-        }}
-      >
-        <Icon name="more" />
-      </button>
-      {open && (
+      {offered && (
+        <button
+          className="icon-button"
+          type="button"
+          ref={button}
+          aria-label={words["action.more"]()}
+          title={words["action.more"]()}
+          aria-haspopup={asSheet ? "dialog" : "menu"}
+          aria-expanded={open}
+          onClick={() => (open ? close() : setOpen(true))}
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowDown") return;
+            event.preventDefault();
+            setOpen(true);
+          }}
+        >
+          <Icon name="more" />
+        </button>
+      )}
+      {offered && open && (
         <MoreMenu
-          name={name}
+          title={title}
           versions={versions}
           focusId={focusId}
           menu={menu}
           asSheet={asSheet}
           anchor={() => pointAround(button.current)}
           onPick={pick}
+          onCorrect={isOperator ? correct : undefined}
           onClose={close}
           onBack={() => setFocusId(undefined)}
         />
       )}
+      {isOperator && <span className="visually-hidden" role="status">{matchWindow.said}</span>}
+      {matchWindow.drawn}
     </div>
   );
 }
 
 interface MoreMenuProps {
-  name: string;
+  title: MatchTitle;
   versions: readonly Choice[];
   // Opens at the versions, with focus on this one.
   focusId?: string;
@@ -90,14 +107,17 @@ interface MoreMenuProps {
   asSheet: boolean;
   anchor: () => MenuPoint;
   onPick: (id: string) => void;
+  // Opens the window that corrects the title's match; only an operator has it.
+  onCorrect?: () => void;
   onClose: () => void;
   onBack: () => void;
 }
 
-// The Version row, then the versions it opens, in the same panel. Escape goes back to the row before it closes.
-function MoreMenu({ name, versions, focusId, menu, asSheet, anchor, onPick, onClose, onBack }: MoreMenuProps) {
+// The rows, then the versions that Version opens, in the same panel. Escape goes back to the rows before it closes.
+function MoreMenu({ title, versions, focusId, menu, asSheet, anchor, onPick, onCorrect, onClose, onBack }: MoreMenuProps) {
   const [listing, setListing] = useState(focusId !== undefined);
   const inUse = versionInUse(versions);
+  const rowClass = asSheet ? "sheet-row" : "menu__item menu__item--more";
   const focusAt = versions.findIndex((choice) => choice.id === focusId);
 
   useLayoutEffect(() => {
@@ -143,18 +163,29 @@ function MoreMenu({ name, versions, focusId, menu, asSheet, anchor, onPick, onCl
   }
 
   return (
-    <MenuPanel menu={menu} asSheet={asSheet} name={name} anchor={anchor} onKeyDown={onKeyDown} onClose={onClose}>
+    <MenuPanel menu={menu} asSheet={asSheet} name={title.name} anchor={anchor} onKeyDown={onKeyDown} onClose={onClose}>
       <ul className="menu__list" role="none">
         {listing ? (
           versions.map((choice) => <MenuChoice key={choice.id} choice={choice} asSheet={asSheet} onChoose={onPick} />)
         ) : (
-          <li role="none">
-            <button className={asSheet ? "sheet-row" : "menu__item menu__item--more"} type="button" role="menuitem" onClick={() => setListing(true)}>
-              <span>{words["heading.version"]()}</span>{" "}
-              <span className="menu__help">{inUse?.label ?? ""}</span>
-              <Icon name="caret-right" />
-            </button>
-          </li>
+          <>
+            {versions.length > 1 && (
+              <li role="none">
+                <button className={rowClass} type="button" role="menuitem" onClick={() => setListing(true)}>
+                  <span>{words["heading.version"]()}</span>{" "}
+                  <span className="menu__help">{inUse?.label ?? ""}</span>
+                  <Icon name="caret-right" />
+                </button>
+              </li>
+            )}
+            {onCorrect && (
+              <li role="none">
+                <button className={asSheet ? "sheet-row" : "menu__item"} type="button" role="menuitem" onClick={onCorrect}>
+                  {words["match.choose"]({ kind: title.kind })}
+                </button>
+              </li>
+            )}
+          </>
         )}
       </ul>
     </MenuPanel>

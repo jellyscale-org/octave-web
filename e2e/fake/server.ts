@@ -7,6 +7,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { extname, join, normalize, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { contentSecurityPolicy } from "../../security-policy.ts";
+import { asMatched, endMatches, matchPosters, matchRoutes } from "./match.ts";
 import { isSeparatePart, separateDeliveries, separatePlaylist } from "./separateAudio.ts";
 
 interface Reason {
@@ -529,6 +530,7 @@ const posterFiles = new Map([
   [harbourPoster, "p-cartographer.webp"],
   [birchPoster, "p-ironwood.webp"],
   [cinderPoster, "p-ironwood.webp"],
+  ...matchPosters,
 ]);
 const listedPosters = new Map([
   ["5eb97db7-0e14-4f7e-a883-38f7173f875f", `/api/stream/v1/pictures/5eb97db7-0e14-4f7e-a883-38f7173f875f/poster/${createHash("sha256").update("old").digest("base64url")}`],
@@ -553,11 +555,15 @@ function getPicture(request: IncomingMessage, response: ServerResponse, pathname
   const file = posterFiles.get(pathname);
   notePosterAsked(request, pathname, file !== undefined);
   if (!file) return refuse(response, "picture-not-found");
+  sendPicture(response, file, "public, max-age=31536000, immutable");
+}
+
+function sendPicture(response: ServerResponse, file: string, caching: string) {
   const bytes = readFileSync(fileURLToPath(new URL(`../../src/data/sample-art/${file}`, import.meta.url)));
   response.writeHead(200, {
     "Content-Type": "image/webp",
     "Content-Length": String(bytes.length),
-    "Cache-Control": "public, max-age=31536000, immutable",
+    "Cache-Control": caching,
     "X-Content-Type-Options": "nosniff",
   });
   response.end(bytes);
@@ -580,8 +586,13 @@ function compareText(first: string, second: string): number {
   return first < second ? -1 : 1;
 }
 
-function ordered(kind: "films" | "shows", sort: string, order: string): Listed[] {
-  const titles = catalog[kind].map((title, added) => ({ title, added }));
+// A title as a list tells it to one browser, with the match an operator chose there.
+function listedFor(session: string, title: Listed): Listed & { poster: string | null } {
+  return { poster: listedPosters.get(title.id) ?? null, ...asMatched(session, title) };
+}
+
+function ordered(session: string, kind: "films" | "shows", sort: string, order: string): (Listed & { poster: string | null })[] {
+  const titles = catalog[kind].map((title, added) => ({ title: listedFor(session, title), added }));
   titles.sort((first, second) => {
     if (sort === "added") return first.added - second.added;
     return compareText(nameKey(first.title.name), nameKey(second.title.name)) || compareText(first.title.id, second.title.id);
@@ -607,7 +618,8 @@ function cursorStart(titles: Listed[], sort: string, order: string, from: string
 }
 
 function listTitles(request: IncomingMessage, response: ServerResponse, kind: "films" | "shows", query: URLSearchParams) {
-  if (!signedIn(request)) return refuse(response, "not-signed-in");
+  const session = signedIn(request);
+  if (!session) return refuse(response, "not-signed-in");
   const sort = query.get("sort") ?? "name";
   const order = query.get("order") ?? "asc";
   const limitText = query.get("limit") ?? "60";
@@ -616,24 +628,22 @@ function listTitles(request: IncomingMessage, response: ServerResponse, kind: "f
   }
   const limit = Number(limitText);
   if (limit > 200) return refuse(response, "invalid-request");
-  const titles = ordered(kind, sort, order);
+  const titles = ordered(session, kind, sort, order);
   const start = cursorStart(titles, sort, order, query.get("from"));
   if (start < 0) return refuse(response, "invalid-request");
   const page = titles.slice(start, start + limit);
   const after = titles[start + limit];
-  const entries = page.map((title) => {
-    const poster = listedPosters.get(title.id) ?? null;
-    return kind === "films" ? { ...title, label: null, poster, widePicture: null } : { ...title, poster, widePicture: null };
-  });
+  const entries = page.map((title) => (kind === "films" ? { ...title, label: null, widePicture: null } : { ...title, widePicture: null }));
   json(response, 200, { [kind]: entries, next: after ? cursor(sort, order, after.id) : null });
 }
 
 function listLetters(request: IncomingMessage, response: ServerResponse, kind: "films" | "shows", query: URLSearchParams) {
-  if (!signedIn(request)) return refuse(response, "not-signed-in");
+  const session = signedIn(request);
+  if (!session) return refuse(response, "not-signed-in");
   const order = query.get("order") ?? "asc";
   if (!["asc", "desc"].includes(order)) return refuse(response, "invalid-request");
   const letters: { letter: string; from: string }[] = [];
-  for (const title of ordered(kind, "name", order)) {
+  for (const title of ordered(session, kind, "name", order)) {
     const letter = letterOf(title.name);
     if (!letters.some((entry) => entry.letter === letter)) letters.push({ letter, from: cursor("name", order, title.id) });
   }
@@ -666,7 +676,8 @@ function searchRank(title: Listed, query: string): number {
 }
 
 function searchTitles(request: IncomingMessage, response: ServerResponse, query: URLSearchParams) {
-  if (!signedIn(request)) return refuse(response, "not-signed-in");
+  const session = signedIn(request);
+  if (!session) return refuse(response, "not-signed-in");
   const asked = query.get("q") ?? "";
   const limitText = query.get("limit") ?? "60";
   if (!asked.trim() || [...asked].length > 100 || /\p{Cc}/u.test(asked) || !/^[1-9]\d*$/.test(limitText) || Number(limitText) > 200) {
@@ -674,7 +685,10 @@ function searchTitles(request: IncomingMessage, response: ServerResponse, query:
   }
   const needle = searchKey(asked);
   const found = (["films", "shows"] as const)
-    .flatMap((kind) => catalog[kind].map((title) => ({ kind, title, rank: needle ? searchRank(title, needle) : -1 })))
+    .flatMap((kind) => catalog[kind].map((listed) => {
+      const title = listedFor(session, listed);
+      return { kind, title, rank: needle ? searchRank(title, needle) : -1 };
+    }))
     .filter((entry) => entry.rank >= 0)
     .sort((first, second) => first.rank - second.rank
       || compareText(nameKey(first.title.name), nameKey(second.title.name))
@@ -685,9 +699,8 @@ function searchTitles(request: IncomingMessage, response: ServerResponse, query:
   const limit = Number(limitText);
   const after = found[start + limit];
   const entries = found.slice(start, start + limit).map(({ kind, title }) => {
-    const poster = listedPosters.get(title.id) ?? null;
-    if (kind === "films") return { film: { ...title, label: null, poster, widePicture: null } };
-    return { show: { ...title, poster, widePicture: null } };
+    if (kind === "films") return { film: { ...title, label: null, widePicture: null } };
+    return { show: { ...title, widePicture: null } };
   });
   json(response, 200, { entries, next: after ? cursor("search", needle, after.title.id) : null });
 }
@@ -1007,17 +1020,17 @@ const continueEntries = [
   { filmId: "film-rooms", positionMs: 4_000_000, lengthMs: 6_720_000 },
 ];
 
-function continueEntry(entry: (typeof continueEntries)[number]): Shaped {
+function continueEntry(session: string, entry: (typeof continueEntries)[number]): Shaped {
   const place = { positionMs: entry.positionMs, lengthMs: entry.lengthMs };
   if (entry.filmId) {
     const listed = catalog.films.find((film) => film.id === entry.filmId);
-    return { film: { ...listed, label: null, poster: listedPosters.get(entry.filmId) ?? null, widePicture: null }, ...place };
+    return { film: { ...(listed && listedFor(session, listed)), label: null, widePicture: null }, ...place };
   }
   const details = titleDetails.get(entry.episodeId ?? "") ?? {};
   const episodeFields = ["id", "number", "lastNumber", "name", "ready", "seasonName", "seasonNumber", "seasonSpecials", "showName"];
   const episode = Object.fromEntries(episodeFields.map((name) => [name, details[name]]));
   const listed = catalog.shows.find((show) => show.id === details.showId);
-  return { show: { ...listed, poster: listedPosters.get(String(details.showId)) ?? null, widePicture: null }, episode, ...place };
+  return { show: { ...(listed && listedFor(session, listed)), widePicture: null }, episode, ...place };
 }
 
 // The cookie fake-continue-page makes pages smaller, so the app is seen to ask for every page. With
@@ -1057,20 +1070,22 @@ function listContinueWatching(request: IncomingMessage, response: ServerResponse
   const cursorAfter = (end: number) => Buffer.from(String(end)).toString("base64url");
   if (endless && start > 0) {
     const moved = [{ episodeId: "harbour-2-1", positionMs: 60_000, lengthMs: 2_400_000 }, listed[1]].filter((entry) => entry !== undefined);
-    return json(response, 200, { entries: moved.map(continueEntry), next: cursorAfter(start + limit) });
+    return json(response, 200, { entries: moved.map((entry) => continueEntry(session, entry)), next: cursorAfter(start + limit) });
   }
   if (start >= listed.length && start > 0) return refuse(response, "invalid-request");
   const end = start + limit;
   const more = endless || end < listed.length;
-  json(response, 200, { entries: listed.slice(start, end).map(continueEntry), next: more ? cursorAfter(end) : null });
+  json(response, 200, { entries: listed.slice(start, end).map((entry) => continueEntry(session, entry)), next: more ? cursorAfter(end) : null });
 }
 
 function getTitle(request: IncomingMessage, response: ServerResponse, id: string) {
-  if (!signedIn(request)) return refuse(response, "not-signed-in");
+  const session = signedIn(request);
+  if (!session) return refuse(response, "not-signed-in");
   const details = titleDetails.get(id.toLowerCase()) ?? titleDetails.get(id);
   if (!details) return refuse(response, "title-not-found");
   const poster = detailPosters.get(String(details.id));
-  json(response, 200, poster === undefined ? details : { ...details, poster });
+  const known = { ...details, ...(poster === undefined ? {} : { poster }) } as Shaped & { id: string; name: string; year: number | null };
+  json(response, 200, asMatched(session, known));
 }
 
 // Play, as the contract describes it: the fake has one film, VP9 and Opus in MP4, which any title that plays sends
@@ -1860,6 +1875,8 @@ function serveFile(response: ServerResponse, pathname: string) {
   }
 }
 
+const correctMatch = matchRoutes({ signedIn, cookies, json, refuse, forcedRefusal, readBody, picture: (response, file) => sendPicture(response, file, "no-store") });
+
 async function handle(request: IncomingMessage, response: ServerResponse) {
   const address = new URL(request.url ?? "/", origin);
   const route = `${request.method} ${address.pathname}`;
@@ -1873,7 +1890,8 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
       return finishWebSignIn(request, response);
     case "GET /api/v1/me": {
       const accountName = cookies(request).get("fake-account-name");
-      const me = accountName === undefined ? { isOperator: false } : { isOperator: false, accountName: decodeURIComponent(accountName) };
+      const isOperator = cookies(request).get("fake-operator") === "yes";
+      const me = accountName === undefined ? { isOperator } : { isOperator, accountName: decodeURIComponent(accountName) };
       return signedIn(request) ? json(response, 200, me) : refuse(response, "not-signed-in");
     }
     case "GET /api/v1/films":
@@ -1906,6 +1924,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
       sessions.delete(query.get("session") ?? "");
       deviceLists.delete(query.get("session") ?? "");
       profileLists.delete(query.get("session") ?? "");
+      endMatches(query.get("session") ?? "");
       for (const key of languageLists.keys()) if (key.startsWith(`${query.get("session") ?? ""}/`)) languageLists.delete(key);
       return json(response, 200, {});
     case "GET /fake/posters-asked":
@@ -1924,6 +1943,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   if (await languageRoutes(request, response, address)) return;
   if (await trackPickRoutes(request, response, address)) return;
   if (await playabilityRoutes(request, response, address)) return;
+  if (await correctMatch(request, response, address)) return;
   if (request.method === "GET" && address.pathname === "/api/v1/devices") return listDevicesHandler(request, response);
   const devicePath = /^\/api\/v1\/devices\/([^/]+)$/.exec(address.pathname);
   if (request.method === "DELETE" && devicePath?.[1]) return signOutDeviceHandler(request, response, decodeURIComponent(devicePath[1]));

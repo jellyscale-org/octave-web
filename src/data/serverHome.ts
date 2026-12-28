@@ -3,6 +3,7 @@ import type { BrowseKind } from "./browse.ts";
 import type { DisplayTitle } from "./display.ts";
 import { answersEra, keptAnswers, leavesKept } from "./keptAnswers.ts";
 import { listPage, listsFromServer, problemOf, type ListProblem } from "./serverLists.ts";
+import { useTitleChanges } from "./titleChanges.ts";
 
 // What Home can show from the server today: each kind's newest titles. Without watch history there is no
 // Continue watching, and the lists carry no date added, so films and shows can't share one row.
@@ -29,18 +30,21 @@ function keptShelf(kind: BrowseKind, attempt: number): ReadyShelf | undefined {
 export function useNewest(kind: BrowseKind, attempt: number): NewestShelf {
   const key = `${kind} ${attempt}`;
   const [answer, setAnswer] = useState<{ key: string; shelf: NewestShelf }>();
+  const changes = useTitleChanges();
 
   useEffect(() => {
     let current = true;
     const era = answersEra();
-    const showingKept = keptShelf(kind, attempt) !== undefined;
+    const kept = keptShelf(kind, attempt);
+    // Held here too, so it stays shown when what was kept is cleared.
+    if (kept) setAnswer((before) => (before?.key === key ? before : { key, shelf: kept }));
     void listPage(kind, { sort: "added", order: "desc", limit: rowSize }).then((result) => {
       if (!current) return;
       if (result.kind !== "ok") {
         const problem = problemOf(result);
-        if (showingKept && leavesKept(problem)) return;
-        keptShelves.forget(kind);
-        return setAnswer({ key, shelf: problem });
+        const stays = leavesKept(problem);
+        if (!(kept && stays)) keptShelves.forget(kind);
+        return setAnswer((before) => (stays && before?.key === key && before.shelf.status === "ready" ? before : { key, shelf: problem }));
       }
       const shelf: ReadyShelf = { status: "ready", titles: result.value.titles, more: result.value.next !== null };
       keptShelves.keep(kind, shelf, era);
@@ -49,7 +53,7 @@ export function useNewest(kind: BrowseKind, attempt: number): NewestShelf {
     return () => {
       current = false;
     };
-  }, [kind, key, attempt]);
+  }, [kind, key, attempt, changes]);
 
   if (answer?.key === key) return answer.shelf;
   return keptShelf(kind, attempt) ?? { status: "loading" };

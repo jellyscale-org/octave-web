@@ -90,7 +90,8 @@ export function TitlePage() {
   if (details.kind !== "film" && details.kind !== "show") return null;
   return (
     <>
-      <TitleColor key={details.id} title={sample ?? displayed(details, details.kind)} />
+      {/* Another picture or name, once its match is corrected, gives the page another color. */}
+      <TitleColor key={`${details.id} ${details.poster ?? details.name}`} title={sample ?? displayed(details, details.kind)} />
       <TitleBack parent={parent} name={details.name} />
       {details.kind === "film"
         ? <FilmPage key={details.id} details={details} sample={sample} entry={entry} waited={waited} tried={choice.titleId === details.id ? choice.tried : undefined} />

@@ -5,6 +5,7 @@ import { letterOf, type BrowseKind, type SortId } from "./browse.ts";
 import type { DisplayTitle } from "./display.ts";
 import { answersEra, keptAnswers, leavesKept } from "./keptAnswers.ts";
 import { letteredArt, posterArt, wideArt } from "./posters.ts";
+import { onTitleChange } from "./titleChanges.ts";
 import { cleanName } from "./untrusted.ts";
 
 // Vite replaces this at build time: sample builds keep their invented library, every other build asks the server.
@@ -122,6 +123,8 @@ export class ListLoader {
   private wanted: string | undefined;
   private firstPageIn = false;
   private stopped = false;
+  // A title changed while an answer was on its way: everything is asked for again once it is in.
+  private outdated = false;
   private version = 0;
   snapshot: ServerList = { status: "loading" };
   private readonly listeners = new Set<() => void>();
@@ -200,6 +203,19 @@ export class ListLoader {
     this.endRefresh();
   }
 
+  // A title's own facts changed: what is shown stays until every page is in again.
+  titleChanged = () => {
+    if (this.loading) this.outdated = true;
+    else void this.refresh();
+  };
+
+  private refreshOutdated(): boolean {
+    if (!this.outdated) return false;
+    this.outdated = false;
+    void this.refresh();
+    return this.loading;
+  }
+
   private endRefresh(problem?: ListProblem) {
     this.loading = false;
     if (problem && !leavesKept(problem)) {
@@ -209,6 +225,7 @@ export class ListLoader {
       this.problem = problem;
       return this.publish();
     }
+    if (this.refreshOutdated()) return;
     this.check();
   }
 
@@ -292,6 +309,7 @@ export class ListLoader {
     const wanted = this.wanted;
     this.wanted = undefined;
     if (wanted) this.jump(wanted);
+    if (this.refreshOutdated()) return;
     this.check();
   }
 
@@ -343,7 +361,14 @@ export function useServerList(kind: BrowseKind, sort: SortId, attempt: number): 
       keptLists.keep(`${kind} ${sort}`, loader, answersEra());
       void loader.start();
     }
-    return () => loader.stop();
+    const stopListening = onTitleChange(() => {
+      keptLists.keep(`${kind} ${sort}`, loader, answersEra());
+      loader.titleChanged();
+    });
+    return () => {
+      stopListening();
+      loader.stop();
+    };
   }, [kind, sort, attempt, key]);
   const loader = held.loader;
   const list = useSyncExternalStore(loader.subscribe, loader.read);

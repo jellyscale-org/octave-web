@@ -4,6 +4,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { decodeContinueWatching, decodeDevice, decodeDeviceList, decodeEpisodeDetails, decodeFilmDetails, decodeFilmList, decodeIdentity, decodeLanguagePreferences, decodeLetterList, decodeMe, decodePlayback, decodePlaybackDelivery, decodePlayabilityAnswer, decodeProfileList, decodeRefusal, decodeSearchResults, decodeSeasonDetails, decodeShowDetails, decodeShowList, decodeTrackPicks, decodeTvApproval, decodeTvSignIn, decodeTvSignInWaiting, decodeWebDevice, nextAction } from "../src/contract/answers.ts";
+import { decodeTitleMatch, decodeTitleMatchSuggestions } from "../src/contract/matchAnswers.ts";
 import { readManifest } from "../src/player/bitmapManifest.ts";
 import { renderContractModels } from "./emit-contract.mjs";
 import { readJson, root } from "./token-source.mjs";
@@ -41,7 +42,7 @@ function exampleAnswers() {
 
 
 // Answers to operations the app does not call.
-const notRead = new Set(["PersonalCollection", "PersonalCollectionList", "PersonalCollectionSummary", "TitleMatch", "TitleMatchSuggestions"]
+const notRead = new Set(["PersonalCollection", "PersonalCollectionList", "PersonalCollectionSummary"]
   .map((name) => `#/components/schemas/${name}`));
 
 test("every published example answer decodes", () => {
@@ -66,6 +67,10 @@ test("every published example answer decodes", () => {
       const list = decodeDeviceList(example);
       assert.equal(list.devices.length, example.devices.length);
       assert.equal(list.devices[0].id, example.devices[0].id);
+    } else if (schema === "#/components/schemas/TitleMatch") {
+      assert.deepEqual(decodeTitleMatch(example), example);
+    } else if (schema === "#/components/schemas/TitleMatchSuggestions") {
+      assert.deepEqual(decodeTitleMatchSuggestions(example), example);
     } else if (schema === "#/components/schemas/WebDevice") {
       assert.equal(decodeWebDevice(example).device.id, example.device.id);
     } else if (schema === "#/components/schemas/FilmList") {

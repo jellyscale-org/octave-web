@@ -5,8 +5,10 @@ import { useKeyboardReach } from "./useKeyboardReach.ts";
 
 interface SheetProps {
   title: string;
-  // "full" fills a narrow window; "bottom" rises from the foot of it.
-  place: "full" | "bottom";
+  // "full" fills a narrow window; "bottom" rises from the foot of it; "window" stands over the page, and fills a small one.
+  place: "full" | "bottom" | "window";
+  // A line under the heading. Its room is kept while there is nothing to say in it yet.
+  line?: ReactNode;
   // The words read with the heading as the sheet opens, where it holds words rather than controls.
   describedBy?: string;
   onClose: () => void;
@@ -25,7 +27,7 @@ function tabStops(dialog: HTMLElement): { stops: HTMLElement[]; row: HTMLElement
 // A modal sheet: Tab and Shift+Tab go round inside it, never out to the browser's own controls; Escape or Close closes
 // it, and focus returns to what opened it. It opens before its parents' own effects run, so a menu can put focus on
 // its row in use rather than on Close. The page underneath stays still while it is open (sheet.css).
-export function Sheet({ title, place, describedBy, onClose, children }: SheetProps) {
+export function Sheet({ title, place, line, describedBy, onClose, children }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
   const pressOnShade = useRef(false);
@@ -72,9 +74,12 @@ export function Sheet({ title, place, describedBy, onClose, children }: SheetPro
       onClick={(event) => { if (pressOnShade.current && event.target === event.currentTarget) close(); }}
     >
       <div className="sheet-dialog__body">
-        <span className="sheet-dialog__handle" aria-hidden="true" />
+        {place !== "window" && <span className="sheet-dialog__handle" aria-hidden="true" />}
         <div className="sheet-dialog__head">
-          <h2 className="sheet__title" id={heading}>{title}</h2>
+          <div>
+            <h2 className="sheet__title" id={heading}>{title}</h2>
+            {line !== undefined && <p className="sheet-dialog__line">{line}</p>}
+          </div>
           <button className="icon-button sheet-dialog__close" type="button" aria-label={words["action.close"]()} onClick={close}>
             <Icon name="close" />
           </button>
