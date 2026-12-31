@@ -127,7 +127,13 @@ test("a film's poster is marked from its menu, which says so and closes, and a s
   const before = await cards();
   await inRow.press("Shift+F10");
   await item(page, "Mark as watched").press("Enter");
+  // Focus moved on while the row reads "Watched", as a screen reader can move it, is not pulled back when the menu
+  // closes itself. A press outside or Tab would have closed the menu at once.
+  await expect(item(page, "Watched")).toBeFocused();
+  const search = page.getByRole("searchbox");
+  await search.focus();
   await expect(page.getByRole("menuitem")).toHaveCount(0);
+  await expect(search).toBeFocused();
   await inRow.press("Shift+F10");
   await expect(page.getByRole("menuitem")).toHaveText(unmarkRows);
   await item(page, "Mark as not watched").press("Enter");
@@ -225,6 +231,16 @@ test("a show's button marks an episode at once, and a season or the whole show a
   await expect(question).toHaveCount(0);
   await expect(check).toBeFocused();
   expect(sent).toHaveLength(0);
+
+  // With nothing to forget there is no line under the question, and nothing is named as describing it.
+  await page.getByRole("tab", { name: "The Last Winter" }).click();
+  await check.click();
+  await rows.filter({ hasText: "The Last Winter" }).click();
+  await expect(cancel).toBeFocused();
+  await expect(question).not.toHaveAttribute("aria-describedby");
+  await cancel.click();
+  await firstSeason.click();
+  await check.focus();
 
   await page.keyboard.press("Enter");
   await rows.first().press("Enter");

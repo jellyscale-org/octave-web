@@ -143,7 +143,7 @@ function ShowWatchedMenu({ rows, menu, asSheet, anchor, onAsk, onClose }: ShowWa
 
   return (
     <MenuPanel menu={menu} asSheet={asSheet} name={heading} rowsApart anchor={anchor} onKeyDown={onKeyDown} onClose={onClose}>
-      {!asSheet && <p className="menu__heading" aria-hidden="true">{heading}</p>}
+      {!asSheet && <p className="watch-menu__heading" aria-hidden="true">{heading}</p>}
       {failure && <p className="menu__failure menu__alert" role="alert" key={failure.attempt}><Icon name="alert" />{failure.message}</p>}
       <div className="menu__body" role="menu" aria-label={heading}>
         <ul className="menu__list" role="none">
@@ -175,6 +175,7 @@ function AskDialog({ row, question, onClose }: AskDialogProps) {
   const shown = useRef(true);
   const [waiting, setWaiting] = useState(false);
   const [failures, setFailures] = useState(0);
+  const described = Boolean(question.body) || failures > 0;
 
   useEffect(() => {
     shown.current = true;
@@ -208,7 +209,7 @@ function AskDialog({ row, question, onClose }: AskDialogProps) {
       ref={dialog}
       className="sheet confirm"
       aria-labelledby="watch-question"
-      aria-describedby="watch-question-body"
+      aria-describedby={described ? "watch-question-body" : undefined}
       onCancel={(event) => {
         event.preventDefault();
         close();
