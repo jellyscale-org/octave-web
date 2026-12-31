@@ -289,7 +289,7 @@ function renditionsOf(request: IncomingMessage) {
   if (listed === "own") return [own];
   const encoded = (id: string, width: number, height: number, range: string) =>
     ({ id, delivery: "hls", picture: { sent: "re-encoded", codec: "h264", width, height, hdr: range, shown: range } });
-  const sizes = [[1920, 1080], [1280, 720], [960, 540], [640, 360], [426, 240]];
+  const sizes = [[1920, 1080], [1280, 720], [960, 540], [640, 360], [426, 240]] as const;
   return [
     own,
     ...(listed === "hdr" ? [encoded("rendition-720-hdr", 1280, 720, "hdr10")] : []),
