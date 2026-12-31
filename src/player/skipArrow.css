@@ -11,9 +11,13 @@
   opacity: 0;
 }
 
+/* The picture fits the window whole and centered; the player measures the black beside and under it. */
 .skip-arrow {
   --skip-color: var(--sys-color-player-text-primary);
+  --third-middle: calc(var(--picture-side, 0px) + (100% - 2 * var(--picture-side, 0px)) / 6);
   position: absolute;
+  inset-block-start: 50%;
+  left: var(--third-middle);
   display: grid;
   place-items: center;
   /* 200 of the drawing's units at the phone's scale, 40 to the TV's 72. */
@@ -21,6 +25,10 @@
   block-size: 111.1px;
   translate: -50% -50%;
   filter: drop-shadow(0 2px 6px rgb(0 0 0 / 50%));
+}
+
+.skip-arrow[data-side="forward"] {
+  left: calc(100% - var(--third-middle));
 }
 
 .skip-arrow[data-loading] {
@@ -86,6 +94,9 @@
 
 .skip-line {
   position: absolute;
+  bottom: var(--picture-margin, 0px);
+  left: var(--picture-side, 0px);
+  inline-size: calc((100% - 2 * var(--picture-side, 0px)) * var(--place));
   block-size: 4px;
   background: var(--ref-color-rose-300);
 }

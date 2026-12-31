@@ -317,7 +317,9 @@ export function Player({ title, episode, artwork, kind, back, source, how, audio
   const resumedAt = useResumedAt(resumed, starting, band.shown);
   const phone = usePhone();
   const toggleBar = () => (band.shown ? band.hide() : band.show());
-  const skips = useDoubleTap(video, controls.skip, toggleBar);
+  const skips = useDoubleTap(video, { skip: controls.skip, toggleBar, barShown: band.shown, opening: starting });
+  // A skip's arrow is the loader while it shows; with the bar up, the O takes a slow skip over, paused too.
+  const midLoading = startingAgain || (skips.taken ? skips.slow || buffering : buffering && (!skips.arrow || band.shown));
   const smallWindow = controls.pictureInPicture && engine.tracks.subtitleId === pictureRowId;
   const notice = useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, lost, keptTold: toldLost, slow: slowToTell(tracks, chosenSubtitle.current), smallWindow, opened: !starting, menuOpen: menu !== undefined, bandShown: band.shown });
   usePanelSize(panelBox, container, video);
@@ -495,10 +497,9 @@ export function Player({ title, episode, artwork, kind, back, source, how, audio
         {canSay && !engine.failed && (opening === "waiting" || ((buffering || startingAgain) && !starting) || skips.slow) ? words["player.loading"]() : ""}
       </span>
       {step && <Loader step={step} />}
-      {/* While a skip's arrow shows it is the loader; the O takes over if the bar comes up. */}
-      {!starting && (startingAgain || (buffering && (!skips.shown || band.shown))) && !engine.failed && <Loader step="mid" />}
-      {skips.shown && !engine.failed && !(skips.slow && band.shown) && (
-        <SkipArrow {...skips} shown={skips.shown} place={band.shown || state.duration <= 0 ? undefined : state.time / state.duration} />
+      {!starting && midLoading && !engine.failed && <Loader step="mid" />}
+      {!starting && skips.arrow && !engine.failed && (
+        <SkipArrow shown={skips.arrow} fading={skips.fading} loading={skips.loading} onTurnEnd={skips.turnEnded} place={band.shown || state.duration <= 0 ? undefined : state.time / state.duration} />
       )}
       {engine.failed && <CantPlay kind={kind} {...failureNames} back={back} stop={engine.stop} onRetry={onRetry ?? engine.retry} />}
       {!engine.failed && (

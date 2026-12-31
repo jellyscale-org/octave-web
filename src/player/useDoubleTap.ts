@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { pictureBox, tapSide, type Box, type Side } from "./doubleTap.ts";
+import { pictureBox, tapSide, type Side } from "./doubleTap.ts";
 import { filmTime } from "./filmClock.ts";
 import { phoneScreen } from "./sideways.ts";
 
@@ -15,7 +15,14 @@ export interface SkipShown {
   readonly seconds: number;
   // Counts the skips, so each one turns the arrow anew.
   readonly presses: number;
-  readonly picture: Box;
+}
+
+interface Player {
+  readonly skip: (direction: 1 | -1) => void;
+  readonly toggleBar: () => void;
+  readonly barShown: boolean;
+  // The film is still opening, behind the opening's own loader.
+  readonly opening: boolean;
 }
 
 function subscribeToPhone(change: () => void): () => void {
@@ -52,13 +59,26 @@ function useSlowSkip(video: HTMLVideoElement | null, presses: number | undefined
 
 // Taps on a phone's picture: two on a side skip that way, each further one once more; one alone shows or hides the
 // bar, on a side only once no second has come.
-export function useDoubleTap(video: HTMLVideoElement | null, skip: (direction: 1 | -1) => void, toggleBar: () => void) {
+export function useDoubleTap(video: HTMLVideoElement | null, player: Player) {
   const [shown, setShown] = useState<SkipShown>();
   const [expired, setExpired] = useState(false);
-  const waiting = useRef<{ side: Side; timer: number }>(undefined);
-  const toggle = useRef(toggleBar);
-  toggle.current = toggleBar;
+  // The loading arrow is rose until the turn it is on when the film comes back has ended.
+  const [turningRose, setTurningRose] = useState(false);
+  // The skip whose loading the bar's loader took over: its arrow does not come back.
+  const [handedOver, setHandedOver] = useState<number>();
+  const waiting = useRef<{ side: Side; timer: number; toggle: () => void }>(undefined);
   const slow = useSlowSkip(video, shown?.presses);
+  const taken = shown !== undefined && (handedOver === shown.presses || (slow && player.barShown));
+  const arrow = taken ? undefined : shown;
+
+  useEffect(() => {
+    if (slow) setTurningRose(true);
+  }, [slow]);
+  useEffect(() => {
+    if (!taken) return;
+    setHandedOver(shown?.presses);
+    setTurningRose(false);
+  }, [taken, shown?.presses]);
 
   useEffect(() => () => window.clearTimeout(waiting.current?.timer), []);
 
@@ -69,7 +89,7 @@ export function useDoubleTap(video: HTMLVideoElement | null, skip: (direction: 1
     return () => window.clearTimeout(timer);
   }, [shown]);
 
-  const fading = expired && !slow;
+  const fading = expired && !slow && !turningRose;
   useEffect(() => {
     if (!fading) return;
     const timer = window.setTimeout(() => setShown(undefined), fadeMs);
@@ -77,22 +97,23 @@ export function useDoubleTap(video: HTMLVideoElement | null, skip: (direction: 1
   }, [fading]);
 
   // The distance really moved, which the film's start and end cut short.
-  function skipOnce(element: HTMLVideoElement, side: Side, picture: Box) {
+  function skipOnce(element: HTMLVideoElement, side: Side) {
     const from = filmTime(element);
-    skip(side === "back" ? -1 : 1);
+    player.skip(side === "back" ? -1 : 1);
+    if (player.opening) return;
     const moved = Math.round(Math.abs(filmTime(element) - from));
     setShown((before) => {
-      const adds = before?.side === side && !fading;
-      return { side, picture, seconds: moved + (adds ? before.seconds : 0), presses: (before?.presses ?? 0) + 1 };
+      const adds = before?.side === side && !fading && !taken;
+      return { side, seconds: moved + (adds ? before.seconds : 0), presses: (before?.presses ?? 0) + 1 };
     });
   }
 
-  // Ends a wait for a second tap, giving the side it was on.
-  function stopWaiting(): Side | undefined {
+  // Ends a wait for a second tap, giving the one that was waiting.
+  function stopWaiting() {
     const before = waiting.current;
     window.clearTimeout(before?.timer);
     waiting.current = undefined;
-    return before?.side;
+    return before;
   }
 
   function tap(clientX: number, clientY: number) {
@@ -102,15 +123,28 @@ export function useDoubleTap(video: HTMLVideoElement | null, skip: (direction: 1
     const side = tapSide(picture, clientX - element.left, clientY - element.top);
     const first = stopWaiting();
     // A first tap that no second one followed on its side was a single tap.
-    if (first !== undefined && first !== side) toggle.current();
-    if (side === undefined) return toggle.current();
-    if (first === side || (shown?.side === side && !fading)) return skipOnce(video, side, picture);
+    if (first !== undefined && first.side !== side) first.toggle();
+    if (side === undefined) return player.toggleBar();
+    if (first?.side === side || (arrow?.side === side && !fading)) return skipOnce(video, side);
+    // A single tap does what it meant when it was made, though the bar may hide itself during the wait.
+    const toggle = player.toggleBar;
     const timer = window.setTimeout(() => {
       waiting.current = undefined;
-      toggle.current();
+      toggle();
     }, secondTapMs);
-    waiting.current = { side, timer };
+    waiting.current = { side, timer, toggle };
   }
 
-  return { tap, shown, fading, slow };
+  return {
+    tap,
+    arrow,
+    fading,
+    slow,
+    loading: slow || turningRose,
+    // The bar's loader has this skip.
+    taken,
+    turnEnded: () => {
+      if (!slow) setTurningRose(false);
+    },
+  };
 }

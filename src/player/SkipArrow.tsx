@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { clock } from "./time.ts";
 import type { SkipShown } from "./useDoubleTap.ts";
 import "./skipArrow.css";
@@ -16,33 +16,19 @@ function sizeClass(seconds: number): string {
 
 // One arrow in the middle of the third that was tapped, counting how far the film has moved, and a line along the
 // picture's foot to where it is. A slow film turns the arrow rose until it is back, and it ends its turn.
-export function SkipArrow({ shown, fading, slow, place }: {
+export function SkipArrow({ shown, fading, loading, onTurnEnd, place }: {
   shown: SkipShown;
   fading: boolean;
-  slow: boolean;
+  loading: boolean;
+  onTurnEnd: () => void;
   // How far into the title the film is, from 0 to 1; none while the bar shows its own timeline.
   place: number | undefined;
 }) {
-  const [turningRose, setTurningRose] = useState(false);
-  useEffect(() => {
-    if (slow) setTurningRose(true);
-  }, [slow]);
-
-  const { picture, side } = shown;
-  const middle = picture.left + picture.width * (side === "back" ? 1 / 6 : 5 / 6);
-  const box: CSSProperties = { left: middle, top: picture.top + picture.height / 2 };
-
   return (
     <div className="skip" data-fading={fading || undefined} aria-hidden="true">
-      <div className="skip-arrow" data-side={side} data-loading={turningRose || undefined} style={box}>
+      <div className="skip-arrow" data-side={shown.side} data-loading={loading || undefined}>
         <svg viewBox="-100 -100 200 200">
-          <g
-            key={shown.presses}
-            className="skip-arrow__turn"
-            onAnimationIteration={() => {
-              if (!slow) setTurningRose(false);
-            }}
-          >
+          <g key={shown.presses} className="skip-arrow__turn" onAnimationIteration={onTurnEnd}>
             <path className="skip-arrow__edge" d={`${ring}${head}`} />
             <path className="skip-arrow__ring" d={ring} />
             <path className="skip-arrow__head" d={head} />
@@ -50,12 +36,7 @@ export function SkipArrow({ shown, fading, slow, place }: {
         </svg>
         <span className={sizeClass(shown.seconds)}>{shown.seconds < 60 ? shown.seconds : clock(shown.seconds)}</span>
       </div>
-      {place !== undefined && (
-        <div
-          className="skip-line"
-          style={{ left: picture.left, top: picture.top + picture.height - 4, width: picture.width * Math.min(1, Math.max(0, place)) }}
-        />
-      )}
+      {place !== undefined && <div className="skip-line" style={{ "--place": Math.min(1, Math.max(0, place)) } as CSSProperties} />}
     </div>
   );
 }

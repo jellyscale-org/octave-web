@@ -221,7 +221,7 @@
 }
 
 /* Too narrow for the row at the 16 px sides: 12 px sides and the 48 px targets side by side, the icons 24 apart, so
-   seven fit on one line from 360 wide; narrower, Controls.tsx leaves out Next episode, so six fit from 312. */
+   seven fit on one line from 360 wide, and a phone's five from 264. */
 @media (max-width: 369.98px) {
   .player-top--upright,
   .player-panel--upright {
@@ -269,6 +269,11 @@
     pointer-events: none;
   }
 
+  /* With the skip buttons out of the row, its groups would share the width unevenly: every button spreads alike. */
+  .player-panel--upright .player-row__group {
+    display: contents;
+  }
+
   .player__controls .player-row .player-icon--skip-back {
     inset-inline-start: max(8px, env(safe-area-inset-left), var(--picture-side, 0px) + 8px);
   }
@@ -280,6 +285,24 @@
   .player__controls .player-row .player-icon--skip:focus-visible {
     opacity: 1;
     pointer-events: auto;
+  }
+
+  /* The next episode's card takes its own taps, so a near miss of its buttons never skips. */
+  .player__controls .player-next {
+    pointer-events: auto;
+  }
+
+  /* Held sideways, the focused Forward button stands beside the offer instead of over it. */
+  @media (orientation: landscape) {
+    .player:has(.player-next) .player__controls .player-row .player-icon--skip-forward {
+      inset-inline-end: max(8px, min(100% - var(--target) - 8px, var(--side-end) + min(26rem, 100% - var(--side-start) - var(--side-end)) + 8px));
+    }
+
+    /* Its name ends where the button does, so it stays off the offer too. */
+    .player:has(.player-next) .player__controls .player-row .player-icon--skip-forward > .player-tip {
+      inset-inline: auto 0;
+      translate: var(--shift, 0px) 0;
+    }
   }
 
   /* A double-tap never zooms the page; a pinch still does. */
