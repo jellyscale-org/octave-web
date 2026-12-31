@@ -239,16 +239,16 @@ test.describe("Resume's second line", () => {
   });
 
   test("led by a version's name joins what shares its row by a dot, and starts no row with one", async ({ page }) => {
-    await page.setViewportSize(phone);
+    await page.setViewportSize({ width: 340, height: 740 });
     await page.context().addCookies([{ name: "fake-cannot-play", value: "reef-4k", url: fakeServerAddress }]);
     await seedSignIn(page, page.request);
     await page.goto(`${fakeServerAddress}#/title/show-reef`);
     const play = page.locator("[data-focus-key='title/primary']");
     await expect(play).toHaveAccessibleName(/, 1080p · Season 1, episode 1/);
     await wordsInFont(page);
-    // Beside the check and More, a 390 px phone's Play holds one part a row: each is whole, with no dot.
+    // Beside More, a 340 px phone's Play holds one part a row: each is whole, with no dot.
     expect(await rowsSeen(play)).toEqual(["1080p", "Season 1, episode 1", expect.stringMatching(/^\d+ min$/)]);
-    await page.setViewportSize({ width: 460, height: 844 });
+    await page.setViewportSize(phone);
     const [first, ...rest] = await rowsSeen(play);
     expect(first).toBe("1080p · Season 1, episode 1");
     expect(rest.filter((line) => line.startsWith("·") || line.endsWith("·"))).toEqual([]);

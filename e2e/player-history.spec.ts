@@ -20,6 +20,12 @@ const backTo = (page: Page, screen: string) => page.getByRole("link", { name: wo
 const filmBack = (page: Page) => backTo(page, "Glasshouse");
 const homeBack = (page: Page) => backTo(page, words["nav.home"]());
 
+// The film's page is a row of the menu that the lead's dots open.
+async function openDetailsFromLead(page: Page) {
+  await button(page, words["action.moreFor"]({ title: "Glasshouse" })).click();
+  await page.getByRole("menuitem", { name: words["action.details"](), exact: true }).click();
+}
+
 // Where the browser will not start a film with sound, the player waits on Play, which it shows in the bar. A start that
 // comes a moment after the O opens leaves no Play to press, so the press is made only while the player offers one.
 async function startPlaying(page: Page) {
@@ -54,7 +60,7 @@ async function playFromHomesLeadUntilItFails(page: Page) {
 async function playFromFilmPage(page: Page) {
   await page.goto(home);
   await leadPlay(page).waitFor();
-  await page.getByRole("region", { name: "Glasshouse" }).getByRole("link", { name: words["action.details"]() }).click();
+  await openDetailsFromLead(page);
   await expect(page).toHaveURL(filmPage);
   await filmPlay(page).click();
   await expect(page).toHaveURL(film);
@@ -96,7 +102,7 @@ test("the player's Back is named, in its tooltip too, for where it goes: Home fr
   await homeBack(page).click();
   await expect(page).toHaveURL(home);
 
-  await page.getByRole("region", { name: "Glasshouse" }).getByRole("link", { name: words["action.details"]() }).click();
+  await openDetailsFromLead(page);
   await filmPlay(page).click();
   await startPlaying(page);
   await showTheBand(page);
@@ -190,7 +196,7 @@ test("Can't play's Back to the title opens the film's page in the player's place
   await expect(page).toHaveURL(home);
   await expect(leadPlay(page)).toBeFocused();
 
-  await page.getByRole("region", { name: "Glasshouse" }).getByRole("link", { name: words["action.details"]() }).click();
+  await openDetailsFromLead(page);
   await filmPlay(page).click();
   await expect(page.getByRole("alert")).toBeVisible();
   await filmBack(page).click();
@@ -203,7 +209,7 @@ test("Can't play's Back to the title opens the film's page in the player's place
 test("a player address typed into the same tab plays", async ({ page }) => {
   await page.goto(home);
   await leadPlay(page).waitFor();
-  await page.getByRole("region", { name: "Glasshouse" }).getByRole("link", { name: words["action.details"]() }).click();
+  await openDetailsFromLead(page);
   await expect(page).toHaveURL(filmPage);
 
   // What the HTML Standard asks of an address typed into the same page: a new entry carrying the film page's history
