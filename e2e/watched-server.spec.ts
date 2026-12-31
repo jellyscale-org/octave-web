@@ -39,12 +39,15 @@ test("a film is marked and unmarked in place: focus and picks stay, and Resume t
 
   const check = page.getByRole("button", { name: "Mark as watched", exact: true });
   await check.focus();
+  const stood = await check.boundingBox();
   await page.keyboard.press("Enter");
   await says(page, "Marked as watched.");
   const watched = page.getByRole("button", { name: "Watched", exact: true });
   await expect(watched).toBeFocused();
   await expect(watched).not.toHaveAttribute("aria-pressed");
   await expect(primary(page)).not.toContainText("Resume");
+  // The same place for a second press, though Play's words are now shorter.
+  expect(await watched.boundingBox()).toEqual(stood);
   await expect(page.getByRole("button", { name: /^Audio French/ })).toBeVisible();
 
   // A double press unmarks once, and marks nothing back.
