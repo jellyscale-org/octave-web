@@ -53,7 +53,7 @@ test("a film is marked and unmarked in place: focus and picks stay, and Resume t
   await expect(check).toBeVisible();
   expect(sent).toHaveLength(2);
 
-  // In the narrowest window the check starts its own row, and the failure line under it stays in the window.
+  // In the narrowest window the failure line under the check stays in the window.
   await page.setViewportSize({ width: 320, height: 700 });
   await fakeCookie(page, "fake-refuse-watching", "failed");
   await check.press("Enter");
@@ -240,4 +240,13 @@ test("a show's button marks an episode at once, and a season or the whole show a
   expect(results.violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical")).toEqual([]);
   await cancel.click();
   await expect(watched).toBeFocused();
+});
+
+test("on the narrowest phone, a show's Play keeps its whole name beside the check and More", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await open(page, "#/title/show-reef");
+  await expect(page.getByRole("button", { name: "More", exact: true })).toBeVisible();
+  const name = primary(page).locator(".play-button__action");
+  await expect(name).toContainText("Play episode 1");
+  expect(await name.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 });
