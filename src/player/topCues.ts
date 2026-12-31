@@ -7,12 +7,12 @@ import { placementOf, restore, sitsAtTop, stylesMoveCaptions, type Placement } f
 // it, and lower while the top band would cover it. The lift's easing is off while one shows, so the lines at the foot
 // reach their raised place at once and these keep pace with it.
 
-// The height of one line of a cue, which Chrome draws at the viewer's caption size; this is its size by default (a
-// twentieth of the video's shorter side, at the font's normal line spacing), so a line number past 0 is placed by
-// this estimate and sits off by that number times the difference where the viewer has changed the size.
-function lineStep(video: HTMLVideoElement): number {
+// The height of one line of a cue: the size player.css gives it, at the font's normal line spacing. The viewer's own
+// caption size is drawn in its place and is out of the page's reach, so a line number past 0 then sits off by that
+// number times the difference.
+function lineStep(style: CSSStyleDeclaration, video: HTMLVideoElement): number {
   const { width, height } = video.getBoundingClientRect();
-  return Math.min(width, height) * 0.05 * 1.33;
+  return (pixels(style, "--subtitle-size") || Math.min(width, height) * 0.05) * 1.33;
 }
 
 function pixels(style: CSSStyleDeclaration, name: string): number {
@@ -49,7 +49,7 @@ function holdTopCues(player: HTMLElement, video: HTMLVideoElement): () => void {
     const style = getComputedStyle(player);
     const margin = pixels(style, "--picture-margin");
     const start = pixels(style, "--foot-lift") + margin + pixels(style, "--top-drop");
-    const step = lineStep(video);
+    const step = lineStep(style, video);
     const asking = (original: Placement) => (original.snapToLines ? Number(original.line) * step : (Number(original.line) / 100) * (high - margin * 2));
     // The lines go top down as they are asked for, whatever order the file lists them in.
     const active = activeCues(video);
