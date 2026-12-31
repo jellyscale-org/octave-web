@@ -19,6 +19,8 @@ interface MenuPanelProps {
   anchor: () => MenuPoint;
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
   onFocus?: (event: FocusEvent<HTMLDivElement>) => void;
+  // The sheet is one level in, with a way back.
+  onBack?: () => void;
   // The sheet's Close, a tap beside it, or Escape outside its rows.
   onClose: () => void;
   children: ReactNode;
@@ -41,7 +43,7 @@ function followSize(menu: HTMLElement): () => void {
 }
 
 // The one shape every menu opened from a button takes: the same rows in a bottom sheet or in a panel by the button.
-export function MenuPanel({ menu, asSheet, name, heading = name, hasFilter = false, rowsApart = false, textId, anchor, onKeyDown, onFocus, onClose, children }: MenuPanelProps) {
+export function MenuPanel({ menu, asSheet, name, heading = name, hasFilter = false, rowsApart = false, textId, anchor, onKeyDown, onFocus, onBack, onClose, children }: MenuPanelProps) {
   // Placed again each time its rows change, so a panel above its button stays by it and its edges are marked afresh.
   useLayoutEffect(() => {
     if (!menu.current) return;
@@ -60,7 +62,7 @@ export function MenuPanel({ menu, asSheet, name, heading = name, hasFilter = fal
   if (!asSheet && rowsApart) return <div {...shared} className="menu" popover="manual">{children}</div>;
   if (!asSheet) return <div {...shared} className="menu" role={holdsRows ? "menu" : "dialog"} aria-label={name} aria-describedby={textId} popover="manual">{children}</div>;
   return (
-    <Sheet title={heading} place="bottom" describedBy={textId} onClose={onClose}>
+    <Sheet title={heading} place="bottom" describedBy={textId} onBack={onBack} onClose={onClose}>
       {() => <div {...shared} className="menu-sheet" role={holdsRows ? "menu" : undefined} aria-label={holdsRows ? name : undefined}>{children}</div>}
     </Sheet>
   );

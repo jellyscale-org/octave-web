@@ -10,8 +10,9 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { Link, useMatch, useNavigate } from "react-router";
-import { stateSearch, type BrowseKind } from "../data/browse.ts";
+import { sortSearch, type BrowseKind } from "../data/browse.ts";
 import type { BrowseChoices } from "../data/preferences.ts";
+import { forgetUnwatchedList } from "../data/useServerList.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { useCurrentPerson } from "../data/people.ts";
 import { leaveSideways } from "../player/sideways.ts";
@@ -67,7 +68,7 @@ function headerClass(overStage: boolean, searching: boolean): string {
 }
 
 function browseAddress(kind: BrowseKind, choices: Readonly<BrowseChoices>) {
-  return { pathname: `/${kind}`, search: stateSearch({ sort: choices[`${kind}Sort`], filters: [] }) };
+  return { pathname: `/${kind}`, search: sortSearch(choices[`${kind}Sort`]) };
 }
 
 export function Shell({ children, mainRef }: ShellProps) {
@@ -147,6 +148,14 @@ export function Shell({ children, mainRef }: ShellProps) {
     if (wasOnPlayer.current) void checkElsewhere();
     wasOnPlayer.current = false;
   }, [onPlayer]);
+
+  // Only coming back from a title's page finds a list of titles not watched yet as it was left.
+  const onTitlePages = onTitle || onPlayer;
+  useEffect(() => {
+    if (onTitlePages) return;
+    if (!onFilms) forgetUnwatchedList("films");
+    if (!onShows) forgetUnwatchedList("shows");
+  }, [onTitlePages, onFilms, onShows]);
 
   function closeShortcuts() {
     // Unmount first: a modal dialog still open would refuse focus outside itself.

@@ -5,12 +5,14 @@ import { useKeyboardReach } from "./useKeyboardReach.ts";
 
 interface SheetProps {
   title: string;
-  // "full" fills a narrow window; "bottom" rises from the foot of it; "window" stands over the page, and fills a small one.
-  place: "full" | "bottom" | "window";
+  // "bottom" rises from the foot of a narrow window; "window" stands over the page, and fills a small one.
+  place: "bottom" | "window";
   // A line under the heading. Its room is kept while there is nothing to say in it yet.
   line?: ReactNode;
   // The words read with the heading as the sheet opens, where it holds words rather than controls.
   describedBy?: string;
+  // The sheet is one level in: a way back leads its heading, and Escape steps back before it closes.
+  onBack?: () => void;
   onClose: () => void;
   children: (close: () => void) => ReactNode;
 }
@@ -27,7 +29,7 @@ function tabStops(dialog: HTMLElement): { stops: HTMLElement[]; row: HTMLElement
 // A modal sheet: Tab and Shift+Tab go round inside it, never out to the browser's own controls; Escape or Close closes
 // it, and focus returns to what opened it. It opens before its parents' own effects run, so a menu can put focus on
 // its row in use rather than on Close. The page underneath stays still while it is open (sheet.css).
-export function Sheet({ title, place, line, describedBy, onClose, children }: SheetProps) {
+export function Sheet({ title, place, line, describedBy, onBack, onClose, children }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
   const pressOnShade = useRef(false);
@@ -40,6 +42,15 @@ export function Sheet({ title, place, line, describedBy, onClose, children }: Sh
   function close() {
     dialog.current?.close();
     onClose();
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.key === "Escape" && onBack && !event.defaultPrevented) {
+      event.preventDefault();
+      onBack();
+      return;
+    }
+    keepTabInside(event);
   }
 
   function keepTabInside(event: KeyboardEvent<HTMLDialogElement>) {
@@ -63,10 +74,11 @@ export function Sheet({ title, place, line, describedBy, onClose, children }: Sh
       aria-describedby={describedBy}
       onCancel={(event) => {
         event.preventDefault();
-        close();
+        if (onBack) onBack();
+        else close();
       }}
       onClose={onClose}
-      onKeyDown={keepTabInside}
+      onKeyDown={onKeyDown}
       // A tap on the shade around the sheet closes it. A press that only starts or ends there, as when selecting text
       // out past a field, clicks the dialog too, and leaves it open.
       onMouseDown={(event) => { pressOnShade.current = event.target === event.currentTarget; }}
@@ -76,6 +88,11 @@ export function Sheet({ title, place, line, describedBy, onClose, children }: Sh
       <div className="sheet-dialog__body">
         {place !== "window" && <span className="sheet-dialog__handle" aria-hidden="true" />}
         <div className="sheet-dialog__head">
+          {onBack && (
+            <button className="icon-button sheet-dialog__back" type="button" aria-label={words["action.back"]()} onClick={onBack}>
+              <Icon name="caret-left" />
+            </button>
+          )}
           <div>
             <h2 className="sheet__title" id={heading}>{title}</h2>
             {line !== undefined && <p className="sheet-dialog__line">{line}</p>}

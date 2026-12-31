@@ -603,20 +603,31 @@ function ordered(session: string, kind: "films" | "shows", sort: string, order: 
   return titles.map(({ title }) => title);
 }
 
-function cursor(sort: string, order: string, id: string): string {
-  return Buffer.from(JSON.stringify({ sort, order, id })).toString("base64url");
+function cursor(sort: string, order: string, id: string, filters = ""): string {
+  return Buffer.from(JSON.stringify({ sort, order, id, filters })).toString("base64url");
 }
 
-// A cursor for another sort or order, or one the server never gave, is an invalid request.
-function cursorStart(titles: Listed[], sort: string, order: string, from: string | null): number {
+// Where a cursor starts among all the titles. One for another sort, order or set of filters, or one the server never
+// gave, is an invalid request.
+function cursorStart(titles: Listed[], sort: string, order: string, filters: string, from: string | null): number {
   if (from === null) return 0;
   try {
-    const read = JSON.parse(Buffer.from(from, "base64url").toString("utf8")) as { sort?: string; order?: string; id?: string };
-    if (read.sort !== sort || read.order !== order) return -1;
+    const read = JSON.parse(Buffer.from(from, "base64url").toString("utf8")) as { sort?: string; order?: string; id?: string; filters?: string };
+    if (read.sort !== sort || read.order !== order || read.filters !== filters) return -1;
     return titles.findIndex((title) => title.id === read.id);
   } catch {
     return -1;
   }
+}
+
+// The filters a list was asked for, as its cursors name them, and whether a title passes them.
+function filtersOf(request: IncomingMessage, session: string, query: URLSearchParams) {
+  const genre = query.get("genre");
+  const watched = query.get("watched");
+  const profile = profileOf(request, session);
+  const passes = ({ id }: Listed) => (genre === null || inGenre(genre, id, cookies(request).get("fake-genres")))
+    && (watched === null || watchingChanges.isWatchedWhole(profile, id) === (watched === "true"));
+  return { name: JSON.stringify([genre, watched]), passes };
 }
 
 function listTitles(request: IncomingMessage, response: ServerResponse, kind: "films" | "shows", query: URLSearchParams) {
@@ -630,26 +641,24 @@ function listTitles(request: IncomingMessage, response: ServerResponse, kind: "f
   }
   const limit = Number(limitText);
   if (limit > 200) return refuse(response, "invalid-request");
-  const genre = query.get("genre");
-  const watched = query.get("watched");
+  const filters = filtersOf(request, session, query);
   const profile = profileOf(request, session);
-  const titles = ordered(session, kind, sort, order)
-    .filter((title) => genre === null || (cookies(request).get("fake-genres") === "yes" && inGenre(genre, title.id)))
-    .filter((title) => watched === null || watchingChanges.isWatched(profile, title.id) === (watched === "true"));
-  const start = cursorStart(titles, sort, order, query.get("from"));
+  const titles = ordered(session, kind, sort, order);
+  const start = cursorStart(titles, sort, order, filters.name, query.get("from"));
   if (start < 0) return refuse(response, "invalid-request");
-  const page = titles.slice(start, start + limit);
-  const after = titles[start + limit];
+  // Filtered from the cursor on, so one whose own title was watched since still leads to the titles after it.
+  const rest = titles.slice(start).filter(filters.passes);
+  const page = rest.slice(0, limit);
+  const after = rest[limit];
   const entries = page.map((title) => (kind === "films"
     ? { ...title, label: null, widePicture: null, watched: watchingChanges.isWatched(profile, title.id) }
     : { ...title, widePicture: null }));
-  json(response, 200, { [kind]: entries, next: after ? cursor(sort, order, after.id) : null });
+  json(response, 200, { [kind]: entries, next: after ? cursor(sort, order, after.id, filters.name) : null });
 }
 
 function listFilters(request: IncomingMessage, response: ServerResponse, kind: "films" | "shows") {
   if (!signedIn(request)) return refuse(response, "not-signed-in");
-  const genres = cookies(request).get("fake-genres") === "yes" ? genresOf(catalog[kind]) : [];
-  json(response, 200, { audioLanguages: [], genres, subtitleLanguages: [] });
+  json(response, 200, { audioLanguages: [], genres: genresOf(catalog[kind], cookies(request).get("fake-genres")), subtitleLanguages: [] });
 }
 
 function listLetters(request: IncomingMessage, response: ServerResponse, kind: "films" | "shows", query: URLSearchParams) {
@@ -658,9 +667,10 @@ function listLetters(request: IncomingMessage, response: ServerResponse, kind: "
   const order = query.get("order") ?? "asc";
   if (!["asc", "desc"].includes(order)) return refuse(response, "invalid-request");
   const letters: { letter: string; from: string }[] = [];
-  for (const title of ordered(session, kind, "name", order)) {
+  const filters = filtersOf(request, session, query);
+  for (const title of ordered(session, kind, "name", order).filter(filters.passes)) {
     const letter = letterOf(title.name);
-    if (!letters.some((entry) => entry.letter === letter)) letters.push({ letter, from: cursor("name", order, title.id) });
+    if (!letters.some((entry) => entry.letter === letter)) letters.push({ letter, from: cursor("name", order, title.id, filters.name) });
   }
   json(response, 200, { letters });
 }

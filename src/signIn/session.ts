@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { clearKeptAnswers } from "../data/keptAnswers.ts";
 import { clearBrowseChoices, clearKeptTracks } from "../data/preferences.ts";
 import { clearTabPlaces } from "../data/tabPlaces.ts";
+import { clearTitleFilters } from "../data/titleFilters.ts";
 import { clearKeptColors } from "../data/keptColors.ts";
 import { forgetGenreRows } from "../data/serverGenreRows.ts";
 import { approvalRoute, arrival } from "./arrival.ts";
@@ -128,6 +129,7 @@ function end(notice: Notice, addressStep = false) {
   clearKeptAnswers();
   clearTabPlaces();
   clearBrowseChoices();
+  clearTitleFilters();
   clearKeptTracks();
   forgetGenreRows();
   forgetProfiles();
@@ -247,6 +249,7 @@ async function finish(code: string, pending: PendingSignIn) {
   clearKeptAnswers();
   clearTabPlaces();
   clearBrowseChoices();
+  clearTitleFilters();
   clearKeptTracks();
   forgetGenreRows();
   noteNewSignIn();
@@ -324,6 +327,7 @@ export async function signInAfresh(tvCode: string): Promise<void> {
   clearKeptAnswers();
   clearTabPlaces();
   clearBrowseChoices();
+  clearTitleFilters();
   clearKeptTracks();
   forgetGenreRows();
   forgetProfiles();

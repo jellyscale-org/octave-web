@@ -93,6 +93,21 @@ test("a list request names the genre as written and asks for unwatched titles", 
   assert.equal(askedAt(0).searchParams.get("watched"), "false");
 });
 
+test("a genre with a comma, an accent and capitals goes to the server whole, for the list and for its letters", async () => {
+  const genre = "Comédie, ROMANCE & Musique";
+  const filters = { genre, watched: false };
+  asked.length = 0;
+  replies = [{ status: 200, body: { films: [], next: null } }, { status: 200, body: { letters: [] } }, { status: 200, body: { letters: [] } }];
+  await filmPage(filters);
+  assert.equal((await filmLetters("desc", filters)).kind, "ok");
+  assert.equal((await showLetters("asc", filters)).kind, "ok");
+  assert.deepEqual([askedAt(1).pathname, askedAt(2).pathname], ["/api/v1/films/letters", "/api/v1/shows/letters"]);
+  for (const index of [0, 1, 2]) {
+    assert.deepEqual(askedAt(index).searchParams.getAll("genre"), [genre]);
+    assert.equal(askedAt(index).searchParams.get("watched"), "false");
+  }
+});
+
 test("each library's genres are asked of its own path", async () => {
   const filters = (genres: string[]) => ({ audioLanguages: [], genres, subtitleLanguages: [] });
   asked.length = 0;

@@ -3,8 +3,9 @@ import { isProfileKey, profileKey, profilesKeptAtMost } from "./profileKey.ts";
 
 // The place each tab was left in, for the person whose library is showing: kept so a tab opened again is where they left
 // it, after a reload too — the key of the control that had focus, the page's scroll and each scrolling row's. Nothing else
-// is kept: no name, no address, no link, and only the three tabs. Each profile's places stand apart, by its id alone, so a
-// profile switched to never finds another's card or place; they all go when the sign-in ends.
+// is kept but whether the list was narrowed: no name, no address, no link, and only the three tabs. Each profile's
+// places stand apart, by its id alone, so a profile switched to never finds another's card or place; they all go when
+// the sign-in ends.
 
 const storageKey = "octave.web.tab-places";
 // A key names a card or a control on the page; anything longer was not made here.
@@ -21,6 +22,8 @@ export interface TabPlace {
   scrollY: number;
   // Each scrolling row's place, by the row's key.
   rows: Record<string, number>;
+  // The list was narrowed by a filter: its place means nothing in the whole list.
+  narrowed?: true;
 }
 
 // The places of each profile, by its id, and the shared ones, for no profile showing.
@@ -79,7 +82,7 @@ export function placeOr(value: unknown): TabPlace | undefined {
   const scrollY = scrolledTo(kept["scrollY"]);
   const rows = rowsOr(kept["rows"]);
   if (focusKey === undefined || card === undefined || scrollY === undefined || rows === undefined) return undefined;
-  return { focusKey, card, scrollY, rows };
+  return { focusKey, card, scrollY, rows, ...(kept["narrowed"] === true ? { narrowed: true } : {}) };
 }
 
 // A profile's places: one for each tab this app has, and nothing else.

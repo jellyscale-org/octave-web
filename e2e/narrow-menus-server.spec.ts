@@ -26,7 +26,6 @@ const menus: readonly NarrowMenu[] = [
   subtitles,
   { name: "Audio", address: "title/film-rooms", opener: /^Audio /, inUse: "English 5.1", other: /^French/ },
   { name: "Seasons", address: "title/show-atlas/season/6", opener: /, 6 seasons$/, inUse: /^Season 6/, other: /^Season 2/ },
-  { name: "Sort by", address: "films", opener: /^Sort: /, inUse: "Title, A to Z", other: "Newest added" },
   audioLanguage,
   { name: "Subtitles", address: "settings", opener: /^Subtitles: /, inUse: off, other: "Always" },
 ];
