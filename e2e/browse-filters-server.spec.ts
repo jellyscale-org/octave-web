@@ -10,9 +10,9 @@ test.use({ storageState: emptyBrowser, viewport: { width: 1440, height: 900 } })
 
 const phone = { width: 390, height: 844 };
 const western = ["film-32", "film-33", "film-34"];
-// Every film from Willow 1, and from Zephyr 1: each name comes again 24 films on.
+// Every film from Willow 1, and from Zephyr 1 with the one after them all: each name comes again 24 films on.
 const willows = Array.from({ length: 9 }, (_, index) => `film-${21 + index * 24}`);
-const zephyrs = Array.from({ length: 9 }, (_, index) => `film-${23 + index * 24}`);
+const zephyrsAndLast = [...Array.from({ length: 9 }, (_, index) => `film-${23 + index * 24}`), "film-tokyo"];
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function cookie(page: Page, name: string, value: string) {
@@ -179,7 +179,7 @@ test("a letter whose last films were watched elsewhere leads to the films after 
   await expect(page.getByRole("link", { name: "Yarrow 1, 1972, no picture", exact: true })).toBeFocused();
   await expect(jump("W")).toHaveCount(0);
 
-  await watchElsewhere(page, key, zephyrs);
+  await watchElsewhere(page, key, zephyrsAndLast);
   await jump("Z").click();
   await expect(page.getByRole("link", { name: "12 Rooms, 2004, no picture", exact: true })).toBeFocused();
   await expect(jump("Z")).toHaveCount(0);
