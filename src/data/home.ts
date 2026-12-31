@@ -1,23 +1,9 @@
 import { watchControlsOffered } from "./browse.ts";
 import type { DisplayTitle, HomeRow } from "./display.ts";
-import { allSampleTitles, browseTitles, crowdTitles, sampleCapabilities, sampleHistoryOwner, sampleRows } from "./sample.ts";
+import { allSampleTitles, browseTitles, crowdTitles, sampleHistoryOwner, sampleRows } from "./sample.ts";
 
 // Vite replaces this at build time, so a release build drops the sample module entirely.
 const useSample = import.meta.env.DEV || import.meta.env.VITE_SAMPLE_DATA === "true";
-
-export interface ServerCapabilities {
-  placeActions: boolean;
-  keepPlaceWhenMarking: boolean;
-  markWholeShow: boolean;
-}
-
-const noCapabilities: ServerCapabilities = {
-  placeActions: false,
-  keepPlaceWhenMarking: false,
-  markWholeShow: false,
-};
-
-export const serverCan: ServerCapabilities = useSample ? sampleCapabilities : noCapabilities;
 
 // Every seam takes whose history may show: nobody's until someone is signed in.
 // The sample invents one person's history.
@@ -72,11 +58,4 @@ export function sampleLibrary(historyOf: string | null): readonly DisplayTitle[]
 
 export function findTitle(id: string | undefined, historyOf: string | null): DisplayTitle | undefined {
   return sampleLibrary(historyOf).find((title) => title.id === id);
-}
-
-export function onContinue(id: string, historyOf: string | null): boolean {
-  // Checked here, not only in showsHistory, so the bundler drops the sample rows from a release build.
-  if (!useSample) return false;
-  if (!showsHistory(historyOf)) return false;
-  return sampleRows[0]?.titles.some((title) => title.id === id) ?? false;
 }

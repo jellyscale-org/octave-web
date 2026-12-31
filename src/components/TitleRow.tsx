@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { Link, type To } from "react-router";
 import type { DisplayTitle, HomeRow } from "../data/display.ts";
-import { cardName, placeKey, placeWatched, posterMeta, resumes, titleMeta, watchPath } from "../data/display.ts";
-import { onContinue } from "../data/home.ts";
+import { cardKey, cardName, posterMeta, resumes, titleMeta, watchPath } from "../data/display.ts";
 import { noteCard } from "../data/serverLists.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { goSideways } from "../player/sideways.ts";
@@ -23,13 +22,13 @@ interface TitleRowProps {
   seeAll?: To;
   // False while the row holds only the first of more titles than the server counts.
   countKnown?: boolean;
+  // The server marked one of these titles as watched, or removed it from Continue watching.
+  onAccepted?: (title: DisplayTitle) => void;
 }
 
 // A shelf: one line of cards that scrolls sideways, with no scrollbar.
-export function TitleRow({ row, note, seeAll, countKnown = true }: TitleRowProps) {
-  const viewer = useViewer();
+export function TitleRow({ row, note, seeAll, countKnown = true, onAccepted }: TitleRowProps) {
   const track = useRef<HTMLUListElement>(null);
-  const section = useRef<HTMLElement>(null);
   const cards = useRef<(HTMLAnchorElement | null)[]>([]);
   const [active, setActive] = useState(0);
   const [atEnds, setAtEnds] = useState({ back: true, forward: false });
@@ -106,7 +105,7 @@ export function TitleRow({ row, note, seeAll, countKnown = true }: TitleRowProps
     (link.closest("li") ?? link).scrollIntoView({ inline: "nearest", block: "nearest" });
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLAnchorElement>, index: number) {
+  function onKeyDown(event: KeyboardEvent<HTMLElement>, index: number) {
     const keys: Record<string, () => void> = {
       ArrowRight: () => focusCard(index + 1),
       ArrowLeft: () => focusCard(index - 1),
@@ -121,22 +120,28 @@ export function TitleRow({ row, note, seeAll, countKnown = true }: TitleRowProps
     action();
   }
 
-  function onFocus(event: FocusEvent<HTMLAnchorElement>, index: number) {
+  function onFocus(event: FocusEvent<HTMLElement>, index: number) {
     setActive(index);
     // Keyboard only: scrolling under a pressed pointer would lose its click.
     if (!event.currentTarget.matches(":focus-visible")) return;
     revealCard(event.currentTarget);
   }
 
-  function bindCard(index: number, part: "picture" | "title" = "picture"): CardBinding {
+  function bindStop(index: number, part: "picture" | "title" | "more"): StopBinding {
     return {
-      ref: part === "picture" ? (element: HTMLAnchorElement | null) => { cards.current[index] = element; } : () => {},
       tabIndex: active === index ? 0 : -1,
-      "data-title-focus": "",
       // A title can be in several rows, so its address can't say which link had focus.
       "data-focus-key": `${row.id}/${titles[index] ? cardKey(titles[index]) : ""}/${part}`,
-      onFocus: (event: FocusEvent<HTMLAnchorElement>) => onFocus(event, index),
-      onKeyDown: (event: KeyboardEvent<HTMLAnchorElement>) => onKeyDown(event, index),
+      onFocus: (event) => onFocus(event, index),
+      onKeyDown: (event) => onKeyDown(event, index),
+    };
+  }
+
+  function bindCard(index: number, part: "picture" | "title" = "picture"): CardBinding {
+    return {
+      ...bindStop(index, part),
+      ref: part === "picture" ? (element: HTMLAnchorElement | null) => { cards.current[index] = element; } : () => {},
+      "data-title-focus": "",
     };
   }
 
@@ -145,20 +150,8 @@ export function TitleRow({ row, note, seeAll, countKnown = true }: TitleRowProps
     { direction: 1 as const, name: words["action.scrollForward"]({ row: heading }), icon: "caret-right" as const, disabled: atEnds.forward },
   ];
 
-  function afterRemove(index: number) {
-    const remaining = Array.from(track.current?.querySelectorAll<HTMLElement>("[data-title-focus][data-focus-key$='/picture']") ?? []);
-    const next = remaining[Math.min(index, remaining.length - 1)];
-    if (next) {
-      next.focus();
-      return;
-    }
-    const rows = Array.from(document.querySelectorAll<HTMLElement>("[data-title-row]"));
-    const position = section.current ? rows.indexOf(section.current) : -1;
-    rows[position + 1]?.querySelector<HTMLElement>("[data-title-focus]")?.focus();
-  }
-
   return (
-    <section className={`shelf shelf--${row.layout}`} data-title-row aria-labelledby={headingId} ref={section}>
+    <section className={`shelf shelf--${row.layout}`} data-title-row aria-labelledby={headingId}>
       <div className="shelf__head">
         <h2 className="shelf__heading" id={headingId} tabIndex={-1}>{heading}</h2>
         {note && <span className="shelf__note">{note}</span>}
@@ -192,27 +185,15 @@ export function TitleRow({ row, note, seeAll, countKnown = true }: TitleRowProps
       <ul className="shelf__track" ref={track} onScroll={updateEnds} data-scroll-key={row.id} aria-labelledby={headingId} tabIndex={-1}>
         {titles.map((title, index) => {
           const card = row.layout === "wide"
-            ? <WideCard title={title} bind={bindCard(index)} titleBind={bindCard(index, "title")} />
+            ? <WideCard title={title} bind={bindCard(index)} titleBind={bindCard(index, "title")} moreBind={bindStop(index, "more")} />
             : <PosterCard title={title} bind={bindCard(index)} />;
           return (
             <li className="shelf__item" key={cardKey(title)}>
-              {/* shortcut: a server's title has no title menu, since the server keeps no marks or removals yet;
-                  give it the menu once it does. */}
-              {title.listOnly && card}
-              {!title.listOnly && <TitleMenu
-                target={{
-                  title,
-                  key: placeKey(title),
-                  watched: placeWatched(title),
-                  standsForEpisode: row.id === "continue-watching",
-                  onContinue: onContinue(title.id, viewer.historyOf),
-                  hasPlace: Boolean(title.place),
-                  showDetails: true,
-                  afterRemove: () => afterRemove(index),
-                }}
-              >
-                {card}
-              </TitleMenu>}
+              {/* shortcut: a server's title has its menu in Continue watching alone; give its posters one once they can be
+                  marked. */}
+              {title.listOnly && !title.resume
+                ? card
+                : <TitleMenu target={{ title, hasPlace: Boolean(title.place), showDetails: true, onAccepted: () => onAccepted?.(title) }}>{card}</TitleMenu>}
             </li>
           );
         })}
@@ -221,23 +202,22 @@ export function TitleRow({ row, note, seeAll, countKnown = true }: TitleRowProps
   );
 }
 
-// A show can be in Continue watching twice, at its next episode and at a special, so its card is keyed by what it plays.
-function cardKey(title: DisplayTitle): string {
-  return title.resume?.playId ?? title.id;
+// One of a card's stops for the keyboard: the row's arrows move from any of them.
+interface StopBinding {
+  tabIndex: number;
+  "data-focus-key": string;
+  onFocus: (event: FocusEvent<HTMLElement>) => void;
+  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
 }
 
-interface CardBinding {
+interface CardBinding extends StopBinding {
   ref: (element: HTMLAnchorElement | null) => void;
-  tabIndex: number;
   "data-title-focus": string;
-  "data-focus-key": string;
-  onFocus: (event: FocusEvent<HTMLAnchorElement>) => void;
-  onKeyDown: (event: KeyboardEvent<HTMLAnchorElement>) => void;
 }
 
 function PosterCard({ title, bind }: { title: DisplayTitle; bind: CardBinding }) {
   const viewer = useViewer();
-  const hasPlace = viewer.hasPlace(placeKey(title), Boolean(title.place));
+  const hasPlace = viewer.hasPlace(Boolean(title.place));
   return (
     <Link className="poster-card" to={`/title/${title.id}`} onClick={() => noteCard(title)} data-ask-ahead={title.id} aria-label={pictureName(title, "poster", cardName(title, hasPlace))} {...bind}>
       <Picture title={title} shape="poster" />
@@ -247,11 +227,11 @@ function PosterCard({ title, bind }: { title: DisplayTitle; bind: CardBinding })
   );
 }
 
-// Two targets: the picture resumes, and the title opens the title's page. The place line rides on the picture, at its
-// foot; the caption is the title and the year, as any card's.
-function WideCard({ title, bind, titleBind }: { title: DisplayTitle; bind: CardBinding; titleBind: CardBinding }) {
+// The picture resumes, the title opens the title's page, and the dots open its menu. The place line rides on the
+// picture, at its foot; the caption is the title and the year, as any card's.
+function WideCard({ title, bind, titleBind, moreBind }: { title: DisplayTitle; bind: CardBinding; titleBind: CardBinding; moreBind: StopBinding }) {
   const viewer = useViewer();
-  const hasPlace = viewer.hasPlace(placeKey(title), Boolean(title.place));
+  const hasPlace = viewer.hasPlace(Boolean(title.place));
   const play = resumes(title, hasPlace) ? words["action.resume"]() : words["action.play"]();
   const place = hasPlace ? title.place : undefined;
   return (
@@ -260,6 +240,9 @@ function WideCard({ title, bind, titleBind }: { title: DisplayTitle; bind: CardB
         <Picture title={title} shape="wide" />
         {place && <span className="wide-card__place"><PlaceBar title={title} place={place} /></span>}
       </Link>
+      <button className="wide-card__more" type="button" data-menu-open="" aria-label={words["action.moreFor"]({ title: title.name })} {...moreBind}>
+        <Icon name="more" />
+      </button>
       <div className="wide-card__title-room">
         <Link className="wide-card__title" to={`/title/${title.id}`} onClick={() => noteCard(title)} data-ask-ahead={title.id} title={title.name} {...titleBind}>
           <span className="wide-card__title-words">{title.name}</span>

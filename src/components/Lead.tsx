@@ -2,9 +2,8 @@ import { useEffect } from "react";
 import { Link, useNavigate } from "react-router";
 import { askAhead, askAheadPause, stopAskingAhead } from "../data/askAhead.ts";
 import type { DisplayTitle, Place } from "../data/display.ts";
-import { factLine, nextEpisode, placeKey, placeWatched, watchPath } from "../data/display.ts";
+import { factLine, nextEpisode, watchPath } from "../data/display.ts";
 import { durationWord } from "../data/display.ts";
-import { onContinue } from "../data/home.ts";
 import { noteCard } from "../data/serverLists.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
@@ -14,6 +13,7 @@ import { factDetail, resumeDetail, startDetail, type PlayDetail } from "./playDe
 import { StackedStage, Stage } from "./Stage.tsx";
 import { TitleMenu } from "./TitleMenu.tsx";
 import { useMinuteClock } from "./useClock.ts";
+import { useMenuSheet } from "./useMedia.ts";
 import { TitleColor } from "./useTitleColor.ts";
 import { useTitleInPicture } from "./useTitleInPicture.ts";
 import { useWideTitle } from "./useWideTitle.ts";
@@ -44,11 +44,11 @@ function entryButton(now: number, title: DisplayTitle, place: Place | undefined)
 
 // The first title in Continue watching, or with nothing to continue the newest, large. It never follows focus or the
 // pointer.
-export function Lead({ title }: { title: DisplayTitle }) {
+export function Lead({ title, onAccepted }: { title: DisplayTitle; onAccepted?: () => void }) {
   const navigate = useNavigate();
   const viewer = useViewer();
   const now = useMinuteClock();
-  const hasPlace = viewer.hasPlace(placeKey(title), Boolean(title.place));
+  const hasPlace = viewer.hasPlace(Boolean(title.place));
   // The place names the length of what plays; the lead's button never shows the place line itself.
   const place = hasPlace ? title.place : undefined;
   const { wide, compact, probe, compactProbe } = useWideTitle();
@@ -61,16 +61,13 @@ export function Lead({ title }: { title: DisplayTitle }) {
       stopAskingAhead(title.id);
     };
   }, [title.id]);
-  // Removing the lead makes the next title the lead, under the same Resume; with none left, the next row's first card.
-  const afterRemove = () => {
-    const resume = document.querySelector<HTMLElement>("[data-focus-key='lead/resume']");
-    const nextRow = document.querySelector<HTMLElement>("[data-title-row] [data-title-focus][tabindex='0']");
-    (resume ?? nextRow)?.focus();
-  };
-
   const button = title.resume
     ? entryButton(now, title, place)
     : { action: words["action.play"](), detail: startDetail(now, leadMinutes(title, place)) };
+  // Only a title to continue has a dots button. On a phone it takes the place of Details, the first row of its sheet.
+  const asSheet = useMenuSheet();
+  const hasMore = title.resume !== undefined;
+  const hasDetails = !hasMore || !asSheet;
   const actions = (
     <>
       <PlayButton
@@ -82,16 +79,23 @@ export function Lead({ title }: { title: DisplayTitle }) {
         focusKey="lead/resume"
         onClick={() => navigate(watchPath(title))}
       />
-      <Link
-        className="icon-button lead__details"
-        to={`/title/${title.id}`}
-        onClick={() => noteCard(title)}
-        data-focus-key="lead/details"
-        aria-label={words["action.details"]()}
-      >
-        <Icon name="article" />
-        <span className="lead__details-tip" aria-hidden="true">{words["action.details"]()}</span>
-      </Link>
+      {hasDetails && (
+        <Link
+          className="icon-button lead__details"
+          to={`/title/${title.id}`}
+          onClick={() => noteCard(title)}
+          data-focus-key="lead/details"
+          aria-label={words["action.details"]()}
+        >
+          <Icon name="article" />
+          <span className="lead__details-tip" aria-hidden="true">{words["action.details"]()}</span>
+        </Link>
+      )}
+      {hasMore && (
+        <button className="icon-button lead__more" type="button" data-menu-open="" data-focus-key="lead/more" aria-label={words["action.moreFor"]({ title: title.name })}>
+          <Icon name="more" />
+        </button>
+      )}
     </>
   );
 
@@ -119,23 +123,8 @@ export function Lead({ title }: { title: DisplayTitle }) {
     </section>
   );
 
-  // shortcut: a server's title has no title menu, since the server keeps no marks or removals yet;
-  // give it the menu once it does.
-  if (title.listOnly) return lead;
-  return (
-    <TitleMenu
-      target={{
-        title,
-        key: placeKey(title),
-        watched: placeWatched(title),
-        standsForEpisode: true,
-        onContinue: onContinue(title.id, viewer.historyOf),
-        hasPlace: Boolean(title.place),
-        showDetails: true,
-        afterRemove,
-      }}
-    >
-      {lead}
-    </TitleMenu>
-  );
+  // shortcut: a server's title has its menu in Continue watching alone; give a recently added lead one once it can be
+  // marked.
+  if (title.listOnly && !title.resume) return lead;
+  return <TitleMenu target={{ title, hasPlace: Boolean(title.place), showDetails: true, onAccepted }}>{lead}</TitleMenu>;
 }

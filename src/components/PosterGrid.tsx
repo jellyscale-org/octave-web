@@ -4,8 +4,7 @@ import { Link } from "react-router";
 import type { BrowseKind } from "../data/browse.ts";
 import { letterOf, minutesToGo } from "../data/browse.ts";
 import type { DisplayTitle } from "../data/display.ts";
-import { durationWord, placeKey, placeWatched, timeLeft } from "../data/display.ts";
-import { onContinue } from "../data/home.ts";
+import { durationWord, timeLeft } from "../data/display.ts";
 import { noteCard } from "../data/serverLists.ts";
 import { useViewer, type ViewerValue } from "../data/viewer.tsx";
 import { words } from "../words.ts";
@@ -55,7 +54,7 @@ interface PosterGridProps {
 }
 
 function isStarted(title: DisplayTitle, viewer: ViewerValue): boolean {
-  return viewer.hasPlace(placeKey(title), Boolean(title.place));
+  return viewer.hasPlace(Boolean(title.place));
 }
 
 // A card draws its place line for a started title that has its title menu.
@@ -384,14 +383,7 @@ function PosterCell({ title, kind, index, place, tabStop, endsFrom, watchControl
   }
   return (
     <TitleMenu
-      target={{
-        title,
-        key: placeKey(title),
-        watched: placeWatched(title),
-        hasPlace: started,
-        onContinue: onContinue(title.id, viewer.historyOf),
-        showDetails: true,
-      }}
+      target={{ title, hasPlace: started, showDetails: true }}
     >
       <Link
         className="poster-card"

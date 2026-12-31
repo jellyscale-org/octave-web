@@ -11,6 +11,8 @@ interface MenuPanelProps {
   heading?: string;
   // The rows stand under a field that narrows them, in a menu of their own.
   hasFilter?: boolean;
+  // The rows are a menu of their own, named there, so that a line said above them is no part of it.
+  rowsApart?: boolean;
   // Set where it holds words to read, not rows to choose: it is a dialog and not a menu, described by these.
   textId?: string;
   // Where the small panel stands, read afresh as the page moves.
@@ -39,7 +41,7 @@ function followSize(menu: HTMLElement): () => void {
 }
 
 // The one shape every menu opened from a button takes: the same rows in a bottom sheet or in a panel by the button.
-export function MenuPanel({ menu, asSheet, name, heading = name, hasFilter = false, textId, anchor, onKeyDown, onFocus, onClose, children }: MenuPanelProps) {
+export function MenuPanel({ menu, asSheet, name, heading = name, hasFilter = false, rowsApart = false, textId, anchor, onKeyDown, onFocus, onClose, children }: MenuPanelProps) {
   // Placed again each time its rows change, so a panel above its button stays by it and its edges are marked afresh.
   useLayoutEffect(() => {
     if (!menu.current) return;
@@ -54,7 +56,8 @@ export function MenuPanel({ menu, asSheet, name, heading = name, hasFilter = fal
   }, [asSheet]);
 
   const shared = { ref: menu, onKeyDown, onFocus, onScrollCapture: () => { if (menu.current) markEdges(menu.current); } };
-  const holdsRows = !hasFilter && !textId;
+  const holdsRows = !hasFilter && !rowsApart && !textId;
+  if (!asSheet && rowsApart) return <div {...shared} className="menu" popover="manual">{children}</div>;
   if (!asSheet) return <div {...shared} className="menu" role={holdsRows ? "menu" : "dialog"} aria-label={name} aria-describedby={textId} popover="manual">{children}</div>;
   return (
     <Sheet title={heading} place="bottom" describedBy={textId} onClose={onClose}>

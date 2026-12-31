@@ -322,8 +322,42 @@
 .wide-card__picture {
   position: relative;
   display: block;
-  grid-row: 1;
+  grid-area: 1 / 1;
   container-type: inline-size;
+}
+
+/* The menu's dots lie over the picture, 12 px in from its top right, beside its link and not inside it. They show under
+   a pointer anywhere on the card, on keyboard focus anywhere in it, and while the menu is open. */
+.wide-card__more {
+  --pressed-tone: rgb(16 16 16 / 14%);
+  z-index: 1;
+  display: grid;
+  grid-area: 1 / 1;
+  place-items: center;
+  place-self: start end;
+  inline-size: 40px;
+  block-size: 40px;
+  margin: calc(var(--sys-space-s) + var(--sys-space-xs));
+  padding: 0;
+  border: 0;
+  border-radius: var(--ref-radius-full);
+  color: var(--sys-color-ground);
+  background: var(--sys-color-text-primary);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.wide-card:hover > .wide-card__more,
+.wide-card:has(:focus-visible) > .wide-card__more,
+.wide-card__more[aria-expanded="true"] {
+  opacity: 1;
+}
+
+/* A touch screen has no pointer to show them: holding a finger on the card opens the same menu. */
+@media (hover: none) {
+  .wide-card__more {
+    display: none;
+  }
 }
 
 .wide-card__title-room {

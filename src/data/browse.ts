@@ -1,6 +1,6 @@
 import type { DisplayTitle, PlainWordKey } from "./display.ts";
 import { filterIds, sortIds, type FilterId, type SortId } from "./preferences.ts";
-import { nextEpisode, placeKey, withoutArticle } from "./display.ts";
+import { nextEpisode, withoutArticle } from "./display.ts";
 import { sampleLibrary } from "./home.ts";
 import type { ViewerValue } from "./viewer.tsx";
 import { words } from "../words.ts";
@@ -61,7 +61,7 @@ export function library(kind: BrowseKind, historyOf: string | null): readonly Di
 
 // How long the title still runs if started now: from the viewer's place, or a show's next episode.
 export function minutesToGo(title: DisplayTitle, viewer: ViewerValue): number {
-  const place = viewer.hasPlace(placeKey(title), Boolean(title.place)) ? title.place : undefined;
+  const place = viewer.hasPlace(Boolean(title.place)) ? title.place : undefined;
   if (place) return place.leftMinutes;
   if (title.kind === "show") return nextEpisode(title)?.episode.minutes ?? title.minutes;
   return title.minutes;
@@ -83,12 +83,12 @@ export function filterOptions(titles: readonly DisplayTitle[], viewer: ViewerVal
       {
         id: "not-watched",
         label: words["filter.notWatched"](),
-        matches: (title) => !viewer.isWatched(placeKey(title), title.watched),
+        matches: (title) => !viewer.isWatched(title.watched),
       },
       {
         id: "in-progress",
         label: words["filter.inProgress"](),
-        matches: (title) => viewer.hasPlace(placeKey(title), Boolean(title.place)) && !viewer.isWatched(placeKey(title), title.watched),
+        matches: (title) => viewer.hasPlace(Boolean(title.place)) && !viewer.isWatched(title.watched),
       },
     );
   }

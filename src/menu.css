@@ -136,6 +136,12 @@
   cursor: default;
 }
 
+/* A link's words stand in the middle of its row, as a button's do. */
+a.menu__item {
+  display: flex;
+  align-items: center;
+}
+
 /* Its note sits under the name, at the name's edge, in the regular weight. */
 .menu__item--choice[aria-disabled="true"] .menu__detail {
   padding: 0;
@@ -156,6 +162,17 @@
   inline-size: 1.25em;
   block-size: 1.25em;
   flex: none;
+}
+
+/* What went wrong with the row just chosen, above them all. */
+.menu__failure {
+  flex: none;
+  margin: 0;
+  padding: var(--sys-space-s) var(--sys-space-m);
+}
+
+.menu-sheet > .menu__failure {
+  padding: 0 0 var(--sys-space-s);
 }
 
 .menu__text {

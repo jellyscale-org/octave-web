@@ -1,33 +1,34 @@
 import type { To } from "react-router";
 import type { DisplayTitle, Episode, Season } from "../data/display.ts";
-import { placeEpisode } from "../data/display.ts";
+import { placeEpisode, watchPath as resumePath } from "../data/display.ts";
 import { watchControlsOffered } from "../data/browse.ts";
-import { serverCan } from "../data/home.ts";
 import type { ViewerValue } from "../data/viewer.tsx";
+import type { WatchAction } from "../data/watchActions.ts";
 import { words } from "../words.ts";
 
 export interface MenuTarget {
   title: DisplayTitle;
   season?: Season;
   episode?: Episode;
-  key: string;
-  watched?: boolean;
-  onContinue?: boolean;
-  // A Continue watching card for a show acts on the episode it names.
-  standsForEpisode?: boolean;
   hasPlace?: boolean;
   showDetails?: boolean;
-  afterRemove?: () => void;
+  // The server took the mark or the removal, and the lists are being asked for again.
+  onAccepted?: () => void;
 }
 
-export type MenuAction = "remove" | "mark" | "details" | "openNewTab" | "resume" | "startOver" | "clear";
-
-export interface MenuItem {
-  action: MenuAction;
+interface MenuLink {
+  action: "details" | "openNewTab" | "resume" | "startOver";
   label: string;
-  to?: To;
+  to: To;
   external?: boolean;
 }
+
+interface MenuChange {
+  action: WatchAction;
+  label: string;
+}
+
+export type MenuItem = MenuLink | MenuChange;
 
 export function detailsPath(target: MenuTarget): To {
   const current = target.episode ? undefined : placeEpisode(target.title);
@@ -50,21 +51,23 @@ export function watchPath(target: MenuTarget, fromStart = false): To {
   return { pathname: `/watch/${target.title.id}`, search: search.size ? `?${search}` : "" };
 }
 
+// A title in Continue watching, from the server: it is marked or removed by what its entry plays.
+function continueItems(title: DisplayTitle, resume: NonNullable<DisplayTitle["resume"]>): MenuItem[] {
+  const page = `/title/${title.id}`;
+  return [
+    { action: "details", label: words["action.details"](), to: page },
+    { action: "mark", label: resume.episode?.mark ?? words["action.markWatched"]() },
+    { action: "remove", label: words["action.removeFromContinue"]() },
+    { action: "openNewTab", label: words["action.openInNewTab"](), to: page, external: true },
+    { action: "resume", label: resume.episode?.action ?? words[resume.started ? "action.resume" : "action.play"](), to: resumePath(title) },
+  ];
+}
+
 // One order, everywhere: what does not apply is left out, and nothing shows disabled.
 export function menuItems(target: MenuTarget, viewer: ViewerValue): MenuItem[] {
+  if (target.title.resume) return continueItems(target.title, target.title.resume);
   const items: MenuItem[] = [];
-  const watched = viewer.isWatched(target.key, target.watched);
-  const hasPlace = viewer.hasPlace(target.key, target.hasPlace);
-  const onContinue = viewer.isOnContinue(target.title.id, target.onContinue ?? false);
-  // The first release hides every watched control: no place kept, nothing marked, nothing removed from Continue watching.
-  if (watchControlsOffered && onContinue && serverCan.placeActions) {
-    items.push({ action: "remove", label: words["action.removeFromContinue"]() });
-  }
-  const cardEpisode = target.standsForEpisode && onContinue && placeEpisode(target.title) !== undefined;
-  const canBeMarked = target.title.kind === "film" || target.episode !== undefined || cardEpisode;
-  if (watchControlsOffered && canBeMarked && serverCan.placeActions && (serverCan.keepPlaceWhenMarking || !hasPlace)) {
-    items.push({ action: "mark", label: watched ? words["action.markNotWatched"]() : words["action.markWatched"]() });
-  }
+  const hasPlace = viewer.hasPlace(target.hasPlace);
   if (target.showDetails) {
     items.push({ action: "details", label: words["action.details"](), to: detailsPath(target) });
     items.push({ action: "openNewTab", label: words["action.openInNewTab"](), to: detailsPath(target), external: true });
@@ -90,9 +93,5 @@ export function menuItems(target: MenuTarget, viewer: ViewerValue): MenuItem[] {
   if (watchControlsOffered && hasPlace) {
     items.push({ action: "startOver", label: words["action.startOver"](), to: watchPath(target, true) });
   }
-  if (watchControlsOffered && hasPlace && serverCan.placeActions) {
-    items.push({ action: "clear", label: words["action.clearPlace"]() });
-  }
-
   return items;
 }

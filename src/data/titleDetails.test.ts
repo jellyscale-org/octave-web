@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Episode, FilmDetails, Season, Track, Version } from "../contract/models.ts";
-import { episodeAction, episodeTitle, resumeAction } from "./episodeWords.ts";
+import { episodeAction, episodeTitle, markAction, resumeAction } from "./episodeWords.ts";
 import {
   episodeNotReady,
   lengthMinutes,
@@ -233,6 +233,13 @@ test("Resume names a started episode by its own name, and otherwise says what th
   assert.equal(resumeAction(episode({ number: 2, name: "\u202E" }), true), "Resume episode 2");
   assert.equal(resumeAction(episode({ number: 2, name: "Low Tide" }), false), "Play episode 2");
   assert.equal(resumeAction(episode({ number: 1, name: null }), true, { number: 0, specials: true }), "Resume Specials, episode 1");
+});
+
+test("marking names the episode a show's card acts on by its number, and one without a plain number by no number at all", () => {
+  assert.equal(markAction(episode({ number: 4, name: "Low Tide" })), "Mark episode 4 as watched");
+  assert.equal(markAction(episode({ number: 4, lastNumber: 5 })), "Mark episodes 4 and 5 as watched");
+  assert.equal(markAction(episode({ number: null, name: "Pilot" })), "Mark as watched");
+  assert.equal(markAction({ ...episode({ number: 1 }), seasonSpecials: true }), "Mark as watched");
 });
 
 test("names the server sends are cleaned of controls and isolated, alone and inside sentences", () => {

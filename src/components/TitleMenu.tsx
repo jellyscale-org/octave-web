@@ -7,12 +7,15 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
+import { noteCard } from "../data/serverLists.ts";
 import { useViewer } from "../data/viewer.tsx";
+import { changeWatching, type WatchAction } from "../data/watchActions.ts";
 import { goSideways } from "../player/sideways.ts";
 import { words } from "../words.ts";
+import { Icon } from "./Icons.tsx";
 import { swallow, swallowRestOfPress } from "./menuDismiss.ts";
-import { menuItems, type MenuItem, type MenuTarget } from "./menuItems.ts";
+import { menuItems, type MenuTarget } from "./menuItems.ts";
 import { closeSheet, MenuPanel } from "./MenuPanel.tsx";
 import { pointAround, type MenuPoint } from "./menuPlacement.ts";
 import { useMenuSheet } from "./useMedia.ts";
@@ -25,14 +28,41 @@ interface Point {
   y: number;
 }
 
-// A card, an episode row or a More button: the same menu opens from each.
+const accepted = {
+  mark: words["toast.markedWatched"],
+  remove: words["toast.removedFromContinue"],
+};
+const refused = {
+  mark: words["error.markWatched"],
+  remove: words["error.removeFromContinue"],
+};
+
+function isDrawn(control: HTMLElement): boolean {
+  return control.getClientRects().length > 0;
+}
+
+// Focus goes back here when the menu closes: the control pressed, else the one that has focus, else the menu's own
+// button, or the first control where that button isn't drawn, as on a touch screen.
+function openerIn(anchor: HTMLElement | null, pressed?: HTMLElement): HTMLElement | null {
+  if (pressed) return pressed;
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && anchor?.contains(active)) return active;
+  const button = anchor?.querySelector<HTMLElement>("[data-menu-open]");
+  if (button && isDrawn(button)) return button;
+  return anchor?.querySelector<HTMLElement>("a, button") ?? null;
+}
+
+// Under the control that opened it, as the wrapper has no box of its own; under a dots button, their right edges level.
+function pointBy(opener: HTMLElement | null): MenuPoint {
+  return pointAround(opener, opener?.hasAttribute("data-menu-open"));
+}
+
+// A card, the lead or a More button: the same menu opens from each.
 export function TitleMenu({ target, children }: { target: MenuTarget; children: ReactNode }) {
   const viewer = useViewer();
-  const navigate = useNavigate();
   const asSheet = useMenuSheet();
   const anchor = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const dialog = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const hold = useRef<number | null>(null);
   const holdStart = useRef<Point>({ x: 0, y: 0 });
@@ -41,10 +71,15 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
   const openingEvent = useRef<Event | null>(null);
   const openingGesture = useRef(false);
   const [open, setOpen] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  // One change at a time: another press waits for the answer to the first.
+  const asking = useRef(false);
+  // Each failure is a new line, so the same words are heard again.
+  const [failure, setFailure] = useState<{ message: string; attempt: number } | null>(null);
   const [point, setPoint] = useState<MenuPoint>({ x: 0, y: 0, flipY: 0 });
 
   const items = menuItems(target, viewer);
+  const rowClass = asSheet ? "sheet-row" : "menu__item";
+  const name = words["action.moreFor"]({ title: target.title.name });
 
   function stopHold() {
     document.removeEventListener("scroll", stopHold, true);
@@ -55,20 +90,18 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
 
   useEffect(() => stopHold, []);
 
-  function openAt(location?: Point, keepRelease = false) {
+  function openAt(location?: Point, keepRelease = false, pressed?: HTMLElement) {
     ignoreRelease.current = keepRelease;
-    const active = document.activeElement;
-    const inside = active instanceof HTMLElement && anchor.current?.contains(active);
-    opener.current = inside ? active : anchor.current?.querySelector<HTMLElement>("a, button") ?? null;
-    // At the pointer that opened it; else under the control that did, as the wrapper has no box of its own.
-    setPoint(location ? { x: location.x, y: location.y, flipY: location.y } : pointAround(opener.current));
+    opener.current = openerIn(anchor.current, pressed);
+    // At the pointer that opened it; else by the control that did.
+    setPoint(location ? { x: location.x, y: location.y, flipY: location.y } : pointBy(opener.current));
+    setFailure(null);
     setOpen(true);
   }
 
   function close(returnFocus = true) {
     closeSheet(menu.current);
     setOpen(false);
-    setConfirming(false);
     openingGesture.current = false;
     if (returnFocus) opener.current?.focus({ preventScroll: true });
   }
@@ -85,18 +118,13 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
   }, [open, asSheet]);
 
   useEffect(() => {
-    if (confirming) {
-      dialog.current?.querySelector<HTMLElement>("button")?.focus();
-      return;
-    }
     if (open) menu.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus();
-  }, [open, confirming, asSheet]);
+  }, [open, asSheet]);
 
   // The event that dismissed the menu may not also press what was underneath it.
   useEffect(() => {
-    if (!open && !confirming) return;
     // A sheet's shade takes the presses beside it.
-    if (open && asSheet) return;
+    if (!open || asSheet) return;
     function guard(event: Event) {
       if (event === openingEvent.current) {
         openingEvent.current = null;
@@ -107,7 +135,7 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
       if (event.type === "click") openingGesture.current = false;
       const node = event.target;
       if (!(node instanceof Node)) return;
-      if (menu.current?.contains(node) || dialog.current?.contains(node)) return;
+      if (menu.current?.contains(node)) return;
       if (anchor.current?.contains(node) && ignoreRelease.current && event.type !== "pointerdown") {
         if (event.type === "click") {
           event.preventDefault();
@@ -126,7 +154,7 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
     return () => {
       for (const name of names) document.removeEventListener(name, guard, true);
     };
-  }, [open, confirming, asSheet]);
+  }, [open, asSheet]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
@@ -140,7 +168,7 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
   function onContextMenu(event: MouseEvent<HTMLDivElement>) {
     if (event.shiftKey) return;
     event.preventDefault();
-    if (open || confirming) return;
+    if (open) return;
     // Some browsers send this for a held finger, before or instead of the timed hold.
     if (hold.current !== null) {
       stopHold();
@@ -176,10 +204,11 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
 
   function onClickCapture(event: MouseEvent<HTMLDivElement>) {
     const node = event.target;
-    if (node instanceof Element && node.closest("[data-menu-open]") && !suppressClick.current) {
+    const button = node instanceof Element ? node.closest<HTMLElement>("[data-menu-open]") : null;
+    if (button && !suppressClick.current) {
       event.preventDefault();
       event.stopPropagation();
-      openAt();
+      openAt(undefined, false, button);
       return;
     }
     if (!suppressClick.current) return;
@@ -215,41 +244,23 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
     }
   }
 
-  function onDialogKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      close();
+  // Nothing changes until the server says yes. A failure keeps the menu open and says so above its rows; one that comes
+  // once the viewer has closed the menu is said as a message instead.
+  async function change(action: WatchAction) {
+    const playId = target.title.resume?.playId;
+    if (playId === undefined || asking.current) return;
+    asking.current = true;
+    const outcome = await changeWatching(action, playId);
+    asking.current = false;
+    if (outcome === "stale") return;
+    const stillOpen = menu.current !== null;
+    if (outcome === "failed" && stillOpen) {
+      setFailure((last) => ({ message: refused[action](), attempt: (last?.attempt ?? 0) + 1 }));
       return;
     }
-    if (event.key !== "Tab") return;
-    const buttons = Array.from(dialog.current?.querySelectorAll<HTMLElement>("button") ?? []);
-    const index = buttons.indexOf(document.activeElement as HTMLElement);
-    event.preventDefault();
-    const step = event.shiftKey ? -1 : 1;
-    buttons[(index + step + buttons.length) % buttons.length]?.focus();
-  }
-
-  function act(item: MenuItem) {
-    if (item.action === "clear") {
-      setOpen(false);
-      setConfirming(true);
-      return;
-    }
-    if (item.action === "remove") {
-      // Continue watching lists the title, even when an episode's menu removes it.
-      viewer.remove(target.title.id);
-      close(false);
-      if (target.afterRemove) window.requestAnimationFrame(target.afterRemove);
-      else opener.current?.focus({ preventScroll: true });
-      return;
-    }
-    if (item.action === "mark") {
-      viewer.mark(target.key, !viewer.isWatched(target.key, target.watched));
-      close();
-      return;
-    }
-    close(false);
-    if (item.to) navigate(item.to);
+    viewer.notify(outcome === "done" ? accepted[action]() : refused[action]());
+    if (stillOpen) close();
+    if (outcome === "done") target.onAccepted?.();
   }
 
   return (
@@ -270,69 +281,43 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
         <MenuPanel
           menu={menu}
           asSheet={asSheet}
-          name={`${words["action.more"]()}: ${target.title.name}`}
+          name={name}
+          rowsApart
           heading={target.title.name}
-          anchor={() => (atPointer ? point : pointAround(opener.current))}
+          anchor={() => (atPointer ? point : pointBy(opener.current))}
           onKeyDown={onMenuKeyDown}
           onClose={() => close()}
         >
-          <ul className="menu__list" role="none">
-            {items.map((item) => (
-              <li key={item.action} role="none">
-                {item.to ? (
-                  <Link
-                    className={asSheet ? "sheet-row" : "menu__item"}
-                    role="menuitem"
-                    to={item.to}
-                    target={item.external ? "_blank" : undefined}
-                    rel={item.external ? "noopener noreferrer" : undefined}
-                    onClick={(event) => {
-                      if (item.action === "resume" || item.action === "startOver") goSideways(event);
-                      close(Boolean(item.external));
-                    }}
-                  >
-                    {item.label}
-                  </Link>
-                ) : (
-                  <button className={asSheet ? "sheet-row" : "menu__item"} role="menuitem" type="button" onClick={() => act(item)}>
-                    {item.label}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </MenuPanel>
-      )}
-      {confirming && (
-        <div className="sheet-scrim">
-          <div
-            className="sheet"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="clear-place-title"
-            aria-describedby="clear-place-body"
-            ref={dialog}
-            onKeyDown={onDialogKeyDown}
-          >
-            <h2 className="sheet__title" id="clear-place-title">
-              {words["clearPlace.title"]({ title: target.title.name })}
-            </h2>
-            <p className="sheet__body" id="clear-place-body">{words["clearPlace.body"]()}</p>
-            <div className="sheet__actions">
-              <button className="button button--secondary" type="button" onClick={() => close()}>{words["action.cancel"]()}</button>
-              <button
-                className="button button--primary"
-                type="button"
-                onClick={() => {
-                  viewer.clear(target.key);
-                  close();
-                }}
-              >
-                {words["action.clearPlace"]()}
-              </button>
-            </div>
+          {failure && <p className="menu__failure menu__alert" role="alert" key={failure.attempt}><Icon name="alert" />{failure.message}</p>}
+          <div className="menu__body" role="menu" aria-label={name}>
+            <ul className="menu__list" role="none">
+              {items.map((item) => (
+                <li key={item.action} role="none">
+                  {"to" in item ? (
+                    <Link
+                      className={rowClass}
+                      role="menuitem"
+                      to={item.to}
+                      target={item.external ? "_blank" : undefined}
+                      rel={item.external ? "noopener noreferrer" : undefined}
+                      onClick={(event) => {
+                        if (item.action === "resume" || item.action === "startOver") goSideways(event);
+                        if (item.action === "details") noteCard(target.title);
+                        close(Boolean(item.external));
+                      }}
+                    >
+                      {item.label}
+                    </Link>
+                  ) : (
+                    <button className={rowClass} role="menuitem" type="button" onClick={() => void change(item.action)}>
+                      {item.label}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
           </div>
-        </div>
+        </MenuPanel>
       )}
     </div>
   );
