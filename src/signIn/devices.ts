@@ -1,5 +1,4 @@
-import { decodeDeviceList } from "../contract/answers.ts";
-import type { SignedInDevice } from "../contract/models.ts";
+import { decodeDeviceList, type SignedInDevice } from "../contract/answers.ts";
 import { callServer } from "./client.ts";
 import { readKey, subscribeSignIn } from "./pageKey.ts";
 

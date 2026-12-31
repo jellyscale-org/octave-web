@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import type { FilmDetails } from "../contract/models.ts";
+import type { FilmDetails } from "../contract/answers.ts";
 import type { DisplayTitle } from "../data/display.ts";
 import { durationWord, factLine, phoneFactLine } from "../data/display.ts";
 import { nonePlays, versionNamed } from "../data/playability.ts";

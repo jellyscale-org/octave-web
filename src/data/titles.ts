@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import type { Action, EpisodeDetails } from "../contract/models.ts";
+import type { EpisodeDetails } from "../contract/answers.ts";
+import type { Action } from "../contract/models.ts";
 import { getTitle, type CatalogResult, type TitleDetails } from "./catalog.ts";
 import { forgetKeptContinue } from "./continueWatching.ts";
 import { answersEra, keptAnswers, leavesKept } from "./keptAnswers.ts";

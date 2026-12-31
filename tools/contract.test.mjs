@@ -42,7 +42,7 @@ function exampleAnswers() {
 
 
 // Answers to operations the app does not call.
-const notRead = new Set(["PersonalCollection", "PersonalCollectionList", "PersonalCollectionSummary"]
+const notRead = new Set(["PersonalCollection", "PersonalCollectionList", "PersonalCollectionSummary", "LibraryFilters", "ManagementSession", "ProtectionStatus", "SignedInDevice"]
   .map((name) => `#/components/schemas/${name}`));
 
 test("every published example answer decodes", () => {

@@ -1,10 +1,20 @@
-import { actions, service, type Action, type AudioHLSRendition, type Chapter, type Chosen, type DeliveredPicture, type ContinueWatching, type ContinueWatchingEntry, type Device as PinnedDevice, type DeviceList, type Episode, type EpisodeDetails, type Film, type FilmDetails, type FilmList, type How as PinnedHow, type HowSound, type Identity, type IdentityVersion, type LanguagePreferencesRequest, type LetterList, type LetterListLetter, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type Playback as PinnedPlayback, type PlaybackDelivery as PinnedDelivery, type Profile, type ProfileList, type Refusal, type Rendition, type SearchEntry, type SearchResults, type Season, type SeasonDetails, type Show, type ShowDetails, type ShowList, type SignedInDevice, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WebDevice, type WidePicture } from "./models.ts";
+import { actions, service, type Action, type AudioHLSRendition, type Chapter, type Chosen, type DeliveredPicture, type ContinueWatching, type ContinueWatchingEntry, type Device as PinnedDevice, type Episode, type EpisodeDetails as PinnedEpisodeDetails, type Film, type FilmDetails as PinnedFilmDetails, type FilmList, type How as PinnedHow, type HowSound, type Identity, type IdentityVersion, type LanguagePreferencesRequest, type LetterList, type LetterListLetter, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type Playback as PinnedPlayback, type PlaybackDelivery as PinnedDelivery, type Profile as PinnedProfile, type Refusal, type Rendition, type SearchEntry, type SearchResults, type Season, type SeasonDetails, type Show, type ShowContinueEpisode, type ShowDetails as PinnedShowDetails, type ShowList, type SignedInDevice as PinnedSignedInDevice, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WidePicture } from "./models.ts";
 
 // What the app can do without is optional here, so an answer that leaves it out still reads.
 export type ShownPicture = Omit<DeliveredPicture, "rangePreservation"> & { rangePreservation?: string };
 export type How = Omit<PinnedHow, "picture"> & { picture: ShownPicture };
 export type Playback = Omit<PinnedPlayback, "how" | "renditionId"> & { how: How; renditionId?: string };
-export type PlaybackDelivery = Omit<PinnedDelivery, "how"> & { how: How };
+export type PlaybackDelivery = Omit<PinnedDelivery, "how" | "selectedSubtitleTrackId"> & { how: How; selectedSubtitleTrackId?: string | null };
+type OptionalIn<Pinned, Name extends keyof Pinned> = Omit<Pinned, Name> & Partial<Pick<Pinned, Name>>;
+export type FilmDetails = OptionalIn<PinnedFilmDetails, "lengthMs" | "positionMs" | "watched">;
+export type EpisodeDetails = OptionalIn<PinnedEpisodeDetails, "lengthMs" | "positionMs" | "watched">;
+export type ShowDetails = OptionalIn<PinnedShowDetails, "continueEpisode">;
+export type Profile = OptionalIn<PinnedProfile, "limited" | "pinRequired" | "protected">;
+export interface ProfileList { profiles: readonly Profile[] }
+// The app has no household PIN, so it reads nothing of one from a device.
+export type SignedInDevice = Omit<PinnedSignedInDevice, "pinRequired" | "shared">;
+export interface DeviceList { devices: readonly SignedInDevice[] }
+export interface WebDevice { device: SignedInDevice }
 export type Device = Omit<PinnedDevice, "device"> & { device?: SignedInDevice };
 
 export function object(value: unknown, name: string): Record<string, unknown> {
@@ -147,10 +157,16 @@ export function decodeWebDevice(body: unknown): WebDevice {
 // A profile alone, as adding or renaming one answers.
 export function decodeProfile(value: unknown): Profile {
   const entry = object(value, "a profile");
+  const limited = field(entry, "limited");
+  const pinRequired = field(entry, "pinRequired");
+  const isProtected = field(entry, "protected");
   return {
     id: text(field(entry, "id"), "profile.id"),
     name: text(field(entry, "name"), "profile.name"),
     current: bool(field(entry, "current"), "profile.current"),
+    ...(absent(limited) ? {} : { limited: bool(limited, "profile.limited") }),
+    ...(absent(pinRequired) ? {} : { pinRequired: bool(pinRequired, "profile.pinRequired") }),
+    ...(absent(isProtected) ? {} : { protected: bool(isProtected, "profile.protected") }),
   };
 }
 
@@ -232,6 +248,7 @@ function widePicture(value: unknown): WidePicture | null {
 
 function film(value: unknown): Film {
   const entry = object(value, "a film");
+  const watched = field(entry, "watched");
   const label = field(entry, "label");
   const year = field(entry, "year");
   const poster = field(entry, "poster");
@@ -242,6 +259,7 @@ function film(value: unknown): Film {
     year: year === null ? null : wholeNumber(year, "film.year"),
     poster: poster === null ? null : text(poster, "film.poster"),
     widePicture: widePicture(field(entry, "widePicture")),
+    ...(absent(watched) ? {} : { watched: bool(watched, "film.watched") }),
   };
 }
 
@@ -388,6 +406,7 @@ function episode(value: unknown): Episode {
   const name = field(entry, "name");
   const number = field(entry, "number");
   const seasonName = field(entry, "seasonName");
+  const watched = field(entry, "watched");
   return {
     id: text(field(entry, "id"), "episode.id"),
     number: number === null ? null : wholeNumber(number, "episode.number"),
@@ -398,6 +417,7 @@ function episode(value: unknown): Episode {
     seasonName: seasonName === null ? null : text(seasonName, "episode.seasonName"),
     showName: text(field(entry, "showName"), "episode.showName"),
     ready: bool(field(entry, "ready"), "episode.ready"),
+    ...(absent(watched) ? {} : { watched: bool(watched, "episode.watched") }),
   };
 }
 
@@ -456,6 +476,18 @@ function enrichedFacts(entry: Record<string, unknown>, prefix: string) {
   };
 }
 
+// Where the person is in the title. An unknown length is null, as the server gives it.
+function placeFacts(entry: Record<string, unknown>, prefix: string) {
+  const lengthMs = field(entry, "lengthMs");
+  const positionMs = field(entry, "positionMs");
+  const watched = field(entry, "watched");
+  return {
+    ...(lengthMs === undefined ? {} : { lengthMs: lengthMs === null ? null : wholeNumber(lengthMs, `${prefix}.lengthMs`) }),
+    ...(absent(positionMs) ? {} : { positionMs: wholeNumber(positionMs, `${prefix}.positionMs`) }),
+    ...(absent(watched) ? {} : { watched: bool(watched, `${prefix}.watched`) }),
+  };
+}
+
 export function decodeFilmDetails(body: unknown): FilmDetails {
   const answer = object(body, "the film details");
   const label = field(answer, "label");
@@ -471,7 +503,19 @@ export function decodeFilmDetails(body: unknown): FilmDetails {
     widePicture: widePicture(field(answer, "widePicture")),
     ready: bool(field(answer, "ready"), "film.ready"),
     versions: array(field(answer, "versions"), "film.versions").map(version),
+    ...placeFacts(answer, "film"),
     ...enrichedFacts(answer, "film"),
+  };
+}
+
+function continueEpisode(value: unknown): ShowContinueEpisode | null {
+  if (value === null) return null;
+  const entry = object(value, "the episode to continue");
+  const lengthMs = field(entry, "lengthMs");
+  return {
+    episode: episode(field(entry, "episode")),
+    positionMs: wholeNumber(field(entry, "positionMs"), "continueEpisode.positionMs"),
+    lengthMs: lengthMs === null ? null : wholeNumber(lengthMs, "continueEpisode.lengthMs"),
   };
 }
 
@@ -480,6 +524,7 @@ export function decodeShowDetails(body: unknown): ShowDetails {
   const year = field(answer, "year");
   const poster = field(answer, "poster");
   const creator = field(answer, "creator");
+  const next = field(answer, "continueEpisode");
   return {
     id: text(field(answer, "id"), "show.id"),
     kind: text(field(answer, "kind"), "show.kind"),
@@ -488,6 +533,7 @@ export function decodeShowDetails(body: unknown): ShowDetails {
     poster: poster === null ? null : text(poster, "show.poster"),
     widePicture: widePicture(field(answer, "widePicture")),
     seasons: array(field(answer, "seasons"), "show.seasons").map(season),
+    ...(next === undefined ? {} : { continueEpisode: continueEpisode(next) }),
     ...(absent(creator) ? {} : { creator: text(creator, "show.creator") }),
     ...enrichedFacts(answer, "show"),
   };
@@ -530,6 +576,7 @@ export function decodeEpisodeDetails(body: unknown): EpisodeDetails {
     seasonId: text(field(answer, "seasonId"), "episode.seasonId"),
     versions: array(field(answer, "versions"), "episode.versions").map(version),
     ...(absent(still) ? {} : { still: text(still, "episode.still") }),
+    ...placeFacts(answer, "episode"),
     ...enrichedFacts(answer, "episode"),
   };
 }
@@ -663,10 +710,12 @@ export function decodePlayback(body: unknown): Playback {
 export function decodePlaybackDelivery(body: unknown): PlaybackDelivery {
   const answer = object(body, "the delivery");
   const sound = field(answer, "selectedAudioTrackId");
+  const subtitle = field(answer, "selectedSubtitleTrackId");
   return {
     revision: wholeNumber(field(answer, "revision"), "delivery.revision"),
     versionId: text(field(answer, "versionId"), "delivery.versionId"),
     selectedAudioTrackId: sound === null ? null : text(sound, "delivery.selectedAudioTrackId"),
+    ...(subtitle === undefined ? {} : { selectedSubtitleTrackId: subtitle === null ? null : text(subtitle, "delivery.selectedSubtitleTrackId") }),
     how: how(field(answer, "how")),
   };
 }

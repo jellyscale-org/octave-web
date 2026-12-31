@@ -4,7 +4,7 @@ import { usePatience } from "../components/usePatience.ts";
 import { TitleColor } from "../components/useTitleColor.ts";
 import { posterArt, wideArt } from "../data/posters.ts";
 import { choosablePick } from "../data/subtitleRule.ts";
-import type { EpisodeDetails, FilmDetails } from "../contract/models.ts";
+import type { EpisodeDetails, FilmDetails } from "../contract/answers.ts";
 import { episodeNumbers, episodeTitle } from "../data/episodeWords.ts";
 import { everySubtitle, readyVersions, seasonSlug } from "../data/titleDetails.ts";
 import { useTitle } from "../data/titles.ts";

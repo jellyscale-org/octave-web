@@ -1,4 +1,7 @@
 import {
+  type EpisodeDetails,
+  type FilmDetails,
+  type ShowDetails,
   decodeEpisodeDetails,
   decodeFilmDetails,
   decodeFilmList,
@@ -11,15 +14,12 @@ import {
 } from "../contract/answers.ts";
 import type {
   Action,
-  EpisodeDetails,
   Film,
-  FilmDetails,
   FilmList,
   LetterListLetter,
   SearchResults,
   SeasonDetails,
   Show,
-  ShowDetails,
   ShowList,
 } from "../contract/models.ts";
 import { callServer, type Answer } from "../signIn/client.ts";

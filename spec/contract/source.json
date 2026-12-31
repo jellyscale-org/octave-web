@@ -1,6 +1,6 @@
 {
   "$description": "Where the pinned contract came from. The update script fetches these fragments at this jellyscale commit and joins them the way its server does.",
-  "commit": "6b82d5795d987b1269befec3aa4c6aa08e357ffd",
+  "commit": "7128a5a68b59ca4de3e3bf6967d092e5f87fa123",
   "fragments": [
     "contract.json",
     "finding.json",

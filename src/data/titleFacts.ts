@@ -1,4 +1,4 @@
-import type { FilmDetails } from "../contract/models.ts";
+import type { FilmDetails } from "../contract/answers.ts";
 import { cleanName } from "./untrusted.ts";
 
 // The facts a server may add to a film or an episode from TMDB, each optional.
