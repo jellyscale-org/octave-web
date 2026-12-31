@@ -3,9 +3,10 @@ import { words } from "../src/words.ts";
 import { screenReady } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
+import { expectInUse, moreButton, moreRow, openList } from "./titleMore.ts";
 
-// A release build signed in to the local fake of jellyscale: what a title page's Audio and Subtitles pills say Play
-// will start with, before anything is chosen there.
+// A release build signed in to the local fake of jellyscale: what a title's More says of the audio and subtitles
+// Play will start with, before anything is chosen there.
 test.use({ storageState: emptyBrowser, locale: "en-US" });
 
 interface PlayBody {
@@ -27,8 +28,9 @@ const whenNeeded = (language: string): Languages => ({ ...none, subtitleMode: "w
 const sounding = (language: string): Partial<Languages> => ({ audioMode: "preferred", preferredAudioLanguage: language });
 
 const titleOf = (id: string) => `${fakeServerAddress}#/title/${id}`;
-const pill = (page: Page, heading: "audio" | "subtitles", value: string) =>
-  page.getByRole("button", { name: `${words[`heading.${heading}`]()} ${value}`, exact: true });
+const audioRow = (value: string) => `${words["heading.audio"]()} ${value}`;
+const subtitlesRow = (value: string) => `${words["heading.subtitles"]()} ${value}`;
+const startsWith = (row: string) => new RegExp(`^${row}`);
 const choice = (page: Page, name: string) => page.getByRole("menuitemradio", { name, exact: true });
 
 async function keepLanguages(page: Page, key: string, languages: Languages) {
@@ -58,13 +60,14 @@ const alike = [
 ];
 
 for (const { language, title, saved, starts, pictures } of alike) {
-  test(`${title} in ${saved}: the pill names the subtitle a converted Play starts, ${pictures ? "pictures" : "text"}`, async ({ page }) => {
+  test(`${title} in ${saved}: More names the subtitle a converted Play starts, ${pictures ? "pictures" : "text"}`, async ({ page }) => {
     await page.context().addCookies([{ name: "fake-film", value: "converted", url: fakeServerAddress }]);
     await signedInWith(page, always(language));
     await page.goto(titleOf(`film-${title.toLowerCase()}`));
-    await pill(page, "subtitles", saved).click();
+    await openList(page, subtitlesRow(saved));
     const named = page.getByRole("menuitemradio", { checked: true });
     await expect(named).toHaveAccessibleDescription(pictures ? words["tracks.subtitlesAsPictures"]() : "");
+    await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
 
     const answered = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/v1/playbacks"));
@@ -76,7 +79,7 @@ for (const { language, title, saved, starts, pictures } of alike) {
 test("Subtitles reads Off where the profile wants none, although the file marks a default, and Play picks nothing", async ({ page }) => {
   await signedInWith(page, none);
   await page.goto(titleOf("film-reels"));
-  await expect(pill(page, "subtitles", words["tracks.off"]())).toBeVisible();
+  await expectInUse(page, subtitlesRow(words["tracks.off"]()));
   const body = await played(page, "Reels");
   expect(body.subtitleTrackId).toBeUndefined();
   expect(body.preferredSubtitleLanguage).toBeUndefined();
@@ -85,7 +88,7 @@ test("Subtitles reads Off where the profile wants none, although the file marks 
 test("Subtitles names the saved language's track where the film has it, and Play carries it as a hint, not a pick", async ({ page }) => {
   await signedInWith(page, always("eng"));
   await page.goto(titleOf("film-rooms"));
-  await expect(pill(page, "subtitles", "English")).toBeVisible();
+  await expectInUse(page, subtitlesRow("English"));
   const body = await played(page, "12 Rooms");
   expect(body.preferredSubtitleLanguage).toBe("eng");
   expect(body.subtitleTrackId).toBeUndefined();
@@ -94,24 +97,24 @@ test("Subtitles names the saved language's track where the film has it, and Play
 test("Subtitles reads Off where the film lacks the saved language, although the file marks a default", async ({ page }) => {
   await signedInWith(page, always("deu"));
   await page.goto(titleOf("film-reels"));
-  await expect(pill(page, "subtitles", words["tracks.off"]())).toBeVisible();
+  await expectInUse(page, subtitlesRow(words["tracks.off"]()));
   expect((await played(page, "Reels")).subtitleTrackId).toBeUndefined();
 });
 
 test("a saved language the film lacks leaves Subtitles Off and Audio on the server's choice", async ({ page }) => {
   await signedInWith(page, { ...always("deu"), ...sounding("kor") });
   await page.goto(titleOf("film-dubbed"));
-  await expect(page.getByRole("button", { name: new RegExp(`^${words["heading.audio"]()} Japanese`) })).toBeVisible();
-  await expect(pill(page, "subtitles", words["tracks.off"]())).toBeVisible();
+  await expectInUse(page, startsWith(audioRow("Japanese")), subtitlesRow(words["tracks.off"]()));
 });
 
-test("the Audio pill and its menu call the marked Japanese sound original, not the default English dub, on a narrow screen", async ({ page }) => {
+test("More's Audio row and its list call the marked Japanese sound original, not the default English dub, on a narrow screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signedInWith(page, none);
   await page.goto(titleOf("film-dubbed"));
-  const audio = pill(page, "audio", "Japanese 5.1, AAC, original");
-  await audio.focus();
+  await moreButton(page).focus();
   await page.keyboard.press("Enter");
+  const audio = moreRow(page, audioRow("Japanese 5.1, AAC, original"));
+  await audio.press("Enter");
   await expect(page.getByRole("menuitemradio", { checked: true })).toContainText("Japanese 5.1, AAC, original");
   await expect(choice(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "false");
   await page.keyboard.press("Escape");
@@ -122,33 +125,31 @@ test("the Audio pill and its menu call the marked Japanese sound original, not t
 test("subtitles for when needed follow the sound on the page, as it is changed there", async ({ page }) => {
   await signedInWith(page, whenNeeded("eng"));
   await page.goto(titleOf("film-dubbed"));
-  const audio = page.getByRole("button", { name: new RegExp(`^${words["heading.audio"]()} `) });
-  await expect(audio).toContainText("Japanese");
-  await expect(pill(page, "subtitles", "English")).toBeVisible();
+  await expectInUse(page, startsWith(audioRow("Japanese")), subtitlesRow("English"));
 
-  await audio.click();
+  await openList(page, startsWith(audioRow("Japanese")));
   await page.getByRole("menuitemradio", { name: /^English/ }).click();
-  await expect(pill(page, "subtitles", words["tracks.off"]())).toBeVisible();
+  await expectInUse(page, subtitlesRow(words["tracks.off"]()));
 
-  await audio.click();
+  await openList(page, startsWith(audioRow("English")));
   await page.getByRole("menuitemradio", { name: /^Japanese/ }).click();
-  await expect(pill(page, "subtitles", "English")).toBeVisible();
+  await expectInUse(page, subtitlesRow("English"));
   expect((await played(page, "Paper Lanterns")).subtitleTrackId).toBeUndefined();
 });
 
 test("a kept subtitle choice is named before the saved language, and an Off picked here holds for this Play", async ({ page }) => {
   await signedInWith(page, always("eng"));
   await page.goto(titleOf("film-rooms"));
-  await pill(page, "subtitles", "English").click();
+  await openList(page, subtitlesRow("English"));
   const kept = page.waitForResponse((response) => response.request().method() === "PUT" && response.url().endsWith("/track-picks"));
   await choice(page, "French · Signs & foreign").click();
   await kept;
   await page.reload();
-  await expect(pill(page, "subtitles", "French · Signs & foreign")).toBeVisible();
+  await expectInUse(page, subtitlesRow("French · Signs & foreign"));
 
-  await pill(page, "subtitles", "French · Signs & foreign").click();
+  await openList(page, subtitlesRow("French · Signs & foreign"));
   await choice(page, words["tracks.off"]()).click();
-  await expect(pill(page, "subtitles", words["tracks.off"]())).toBeVisible();
+  await expectInUse(page, subtitlesRow(words["tracks.off"]()));
   const body = await played(page, "12 Rooms");
   expect(body.subtitleTrackId).toBeUndefined();
   expect(body.preferredSubtitleLanguage).toBeUndefined();
@@ -158,7 +159,7 @@ test("another profile's page shows that profile's own", async ({ page }) => {
   await page.context().addCookies([{ name: "fake-profiles", value: "Maya,Sam", url: fakeServerAddress }]);
   await signedInWith(page, always("eng"));
   await page.goto(titleOf("film-rooms"));
-  await expect(pill(page, "subtitles", "English")).toBeVisible();
+  await expectInUse(page, subtitlesRow("English"));
 
   await page.goto(fakeServerAddress);
   await screenReady(page, "Home");
@@ -168,23 +169,21 @@ test("another profile's page shows that profile's own", async ({ page }) => {
   await screenReady(page, "Home");
   await expect(page.getByRole("button", { name: "Account", exact: true })).toHaveText("S");
   await page.goto(titleOf("film-rooms"));
-  await expect(pill(page, "subtitles", words["tracks.off"]())).toBeVisible();
+  await expectInUse(page, subtitlesRow(words["tracks.off"]()));
 });
 
-test("a show's pills name what its next episode would start: the saved sound, and subtitles for it when needed", async ({ page }) => {
+test("a show's More names what its next episode would start: the saved sound, and subtitles for it when needed", async ({ page }) => {
   await signedInWith(page, { ...whenNeeded("eng"), ...sounding("fra") });
   await page.goto(titleOf("show-saltmarsh"));
-  await expect(page.getByRole("button", { name: new RegExp(`^${words["heading.audio"]()} French`) })).toBeVisible();
-  await expect(pill(page, "subtitles", "English")).toBeVisible();
+  await expectInUse(page, startsWith(audioRow("French")), subtitlesRow("English"));
 });
 
 test("each of a film's versions names what it would start itself", async ({ page }) => {
   await signedInWith(page, always("fra"));
   await page.goto(titleOf("film-accents"));
   // The first version has no French subtitle.
-  await expect(pill(page, "subtitles", words["tracks.off"]())).toBeVisible();
-  await page.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("menuitem", { name: /^Version / }).click();
+  await expectInUse(page, subtitlesRow(words["tracks.off"]()));
+  await openList(page, /^Version /);
   await page.getByRole("menuitemradio", { name: /^720p/ }).click();
-  await expect(page.getByRole("button", { name: new RegExp(`^${words["heading.subtitles"]()} French`) })).toBeVisible();
+  await expectInUse(page, startsWith(subtitlesRow("French")));
 });

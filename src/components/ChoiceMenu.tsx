@@ -42,8 +42,6 @@ interface ChoiceMenuProps {
   className?: string;
   // Where the button's words alone don't say what it chooses.
   buttonName?: string;
-  // A title page's choice rows close on Tab, unchanged, as the title menu does.
-  closesOnTab?: boolean;
   filter?: ChoiceFilter;
   // A bottom sheet at any width, as Films' and Shows' sort is wherever its pill shows.
   alwaysSheet?: boolean;
@@ -99,7 +97,7 @@ export function MenuChoice({ choice, asSheet, onChoose, buttonId }: MenuChoicePr
 }
 
 // A button with a menu of choices, one of them in use.
-export function ChoiceMenu({ name, button, choices, onPick, className, buttonName, closesOnTab = false, filter, alwaysSheet = false, foot, tall, tabStop = false }: ChoiceMenuProps) {
+export function ChoiceMenu({ name, button, choices, onPick, className, buttonName, filter, alwaysSheet = false, foot, tall, tabStop = false }: ChoiceMenuProps) {
   const narrow = useMenuSheet();
   const asSheet = alwaysSheet || narrow;
   const ids = useId();
@@ -180,8 +178,6 @@ export function ChoiceMenu({ name, button, choices, onPick, className, buttonNam
       } else if (event.key === "Escape") {
         event.preventDefault();
         close();
-      } else if (event.key === "Tab" && closesOnTab) {
-        close();
       } else if (event.key === "ArrowUp" || event.key === "Tab") {
         event.preventDefault();
       }
@@ -207,9 +203,8 @@ export function ChoiceMenu({ name, button, choices, onPick, className, buttonNam
       event.preventDefault();
       close();
     } else if (event.key === "Tab") {
-      // A menu keeps focus until it is closed; only the title menu and a title page's choices close on Tab.
+      // A menu keeps focus until it is closed; only the title menu and a title's More close on Tab.
       event.preventDefault();
-      if (closesOnTab) close();
     }
   }
 

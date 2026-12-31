@@ -4,6 +4,7 @@ import { words } from "../src/words.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
+import { expectInUse, openList } from "./titleMore.ts";
 
 // A release build signed in to the local fake of jellyscale, which keeps each profile's languages and takes them on Play
 // as hints. 12 Rooms has English and French sound and an English subtitle; Lines has one English sound, an English
@@ -138,8 +139,8 @@ test("a sound picked on the title page, even the film's own, wins over the saved
   const bodies = playBodies(page);
   await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "fra", subtitleMode: "off", preferredSubtitleLanguage: null });
   await page.goto(`${fakeServerAddress}#/title/film-rooms`);
-  // The pill opens on what Play would use, so the film's own sound is the change here.
-  await page.getByRole("button", { name: "Audio French 5.1, Opus", exact: true }).click();
+  // The list opens on what Play would use, so the film's own sound is the change here.
+  await openList(page, "Audio French 5.1, Opus");
   await page.getByRole("menuitemradio", { name: /^English 5\.1/ }).click();
   await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
   await startPlaying(page);
@@ -299,7 +300,7 @@ test("subtitles for when needed follow a foreign original that plays over the de
   const bodies = playBodies(page);
   await signedInWith(page, { ...original, subtitleMode: "when-needed", preferredSubtitleLanguage: "eng" });
   await page.goto(titleDubbed);
-  await expect(page.getByRole("button", { name: new RegExp(`${words["heading.audio"]()}.*Japanese`) })).toBeVisible();
+  await expectInUse(page, new RegExp(`^${words["heading.audio"]()}.*Japanese`));
 
   await page.goto(watchDubbed);
   await startPlaying(page);
@@ -325,7 +326,7 @@ test("a saved audio language the default already plays keeps the dub, with no su
   const bodies = playBodies(page);
   await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "eng", subtitleMode: "when-needed", preferredSubtitleLanguage: "eng" });
   await page.goto(titleDubbed);
-  await expect(page.getByRole("button", { name: new RegExp(`${words["heading.audio"]()}.*English`) })).toBeVisible();
+  await expectInUse(page, new RegExp(`^${words["heading.audio"]()}.*English`));
 
   await page.goto(watchDubbed);
   await startPlaying(page);

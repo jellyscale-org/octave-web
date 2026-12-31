@@ -102,25 +102,15 @@
   visibility: hidden;
 }
 
-/* Details keeps Play's line at every width: the play button shrinks and wraps its second line rather than push it down,
-   and it is sized to its words at every width, as on a title's page (decision 72), never stretched to fill the line. */
-.lead .title-card__actions {
-  flex-wrap: nowrap;
-}
-
-.lead .title-card__actions > .play-button {
-  min-inline-size: 0;
-}
-
 /* The dots are light while their menu is open. */
-.lead__more[aria-expanded="true"] {
+.lead__more[aria-expanded="true"],
+.title-more > .icon-button[aria-expanded="true"] {
   color: var(--sys-color-ground);
   background: var(--sys-color-text-primary);
 }
 
-/* Details and the dots name themselves in a tooltip for the pointer and the keyboard, never on touch; it is held inside
-   the window from the button's own trailing edge, as either may sit at the end of the line. */
-.lead__details,
+/* The dots name themselves in a tooltip for the pointer and the keyboard, never on touch; it is held inside the window
+   from the button's own trailing edge, as they may sit at the end of the line. */
 .lead__more {
   position: relative;
 }

@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { recordRequests, seedSignIn } from "./signIn.ts";
+import { expectInUse, moreButton, moreRow } from "./titleMore.ts";
 
 // A release build signed in to the local fake of jellyscale: a title's page while its details are on their way, and
 // when they, or the tracks of the episode Play plays, don't come.
@@ -73,9 +74,6 @@ test("a film opened from its card shows its name, kind and year at once, placeho
   await expect(page.locator(".placeholder--play")).toBeVisible();
   // A placeholder carries no words.
   await expect(page.locator(".placeholder--play .play-button__words")).toBeHidden();
-  // Audio and Subtitles stand as still pills where their choices will be.
-  await expect(page.locator(".placeholder--choice")).toHaveCount(2);
-  for (const pill of await page.locator(".placeholder--choice").all()) await expect(pill).toBeVisible();
 
   release();
   await page.clock.resume();
@@ -146,7 +144,7 @@ test("a title whose details don't come keeps its card's name, with Try again whe
   await expect(page.getByRole("link", { name: roomsCard, exact: true })).toBeVisible();
 });
 
-test("a show whose first episode's tracks don't come says so in their place, and Try again asks only for what failed", async ({ page }) => {
+test("a show whose first episode's tracks don't come says so in More, and Try again asks only for what failed", async ({ page }) => {
   // The show answers; its episodes' own answers fail until let through.
   let failing = true;
   await page.route((address) => address.pathname.startsWith("/api/v1/titles/") && !address.pathname.endsWith(harbour), async (route) => {
@@ -157,20 +155,22 @@ test("a show whose first episode's tracks don't come says so in their place, and
   await page.goto(`${fakeServerAddress}#/title/${harbour}`);
 
   const play = page.getByRole("button", { name: /^The Harbour, Play episode 1/ });
+  await expect(play).toBeVisible();
+  await moreButton(page).click();
   await expect(page.getByRole("alert")).toHaveText("Couldn’t load audio and subtitles.");
+  await expect(moreRow(page, /^Audio|^Subtitles/)).toHaveCount(0);
   // Play works without them, and its running time is only left out.
   await expect(play).toHaveAccessibleName(/^The Harbour, Play episode 1, Season 1, episode 1$/);
   await expect(page.locator(".episode-row").first()).toBeVisible();
 
   failing = false;
   const sent = recordRequests(page);
-  const tryAgain = page.getByRole("button", { name: "Try again" });
-  await tryAgain.focus();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("button", { name: "Try again" })).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.locator(".card-choices")).toContainText("English 5.1");
+  // Try again went with the line, so the keyboard is on the first of the rows it brought.
+  await expect(moreRow(page, /^Audio English 5\.1/)).toBeFocused();
   await expect(page.getByRole("alert")).toHaveCount(0);
-  // Try again went with the line, so the keyboard is back on Play.
-  await expect(play).toBeFocused();
   await expect(play).toHaveAccessibleName(/^The Harbour, Play episode 1, Season 1, episode 1 · 41 min$/);
   // Asked again for the episodes that failed alone; never the show.
   const asked = titlesAsked(sent);
@@ -184,7 +184,7 @@ const headingTop = (page: Page, name: string) =>
 for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
   const titles = [
     { list: "films", card: "Cinder 1, 1952, no picture", name: "Cinder 1", play: /^Cinder 1, Play/, is: "a film with no picture" },
-    // Its label, and a More beside Audio and Subtitles that its card can't know of.
+    // Its label is one its card can't know of.
     { list: "films", card: roomsCard, name: "12 Rooms", play: /^12 Rooms, Play/, is: "a film with two versions" },
     { list: "shows", card: /^The Harbour, 2012/, name: "The Harbour", play: /^The Harbour, Play/, is: "a show with a poster" },
   ] as const;
@@ -243,14 +243,16 @@ const playEpisode = "/api/v1/titles/9a1c2e4f-6b7d-4c88-9d3e-2f4a6b8c0d12";
 // Neither the show's own details nor what the profile keeps for it is an episode.
 const isEpisode = (address: URL) => address.pathname.startsWith("/api/v1/titles/") && !address.pathname.endsWith(harbour) && !address.pathname.endsWith("/track-picks");
 
-test("a refusal for the episode that feeds Audio and Subtitles says so in their place, with the refusal's next step", async ({ page }) => {
+test("a refusal for the episode that feeds Audio and Subtitles says so in More, with the refusal's next step", async ({ page }) => {
   await page.route((address) => address.pathname === playEpisode, (route: Route) =>
     route.fulfill({ status: 403, json: { service: "jellyscale", reason: "wrong-origin", action: "ask-operator" } }));
   await seedSignIn(page, page.request);
   await page.goto(`${fakeServerAddress}#/title/${harbour}`);
+  await moreButton(page).click();
   await expect(page.getByRole("alert")).toHaveText("Couldn’t load audio and subtitles. Ask whoever runs the server.");
   // Asking again would get the same answer, so nothing offers it.
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: /^The Harbour, Play episode 1/ })).toBeVisible();
 });
 
@@ -276,6 +278,7 @@ test("Try again for Audio and Subtitles waits its turn: never more than four epi
   await seedSignIn(page, page.request);
   await page.goto(`${fakeServerAddress}#/title/${harbour}`);
   const tryAgain = page.getByRole("button", { name: "Try again" });
+  await moreButton(page).click();
   await tryAgain.click();
   await expect(tryAgain).toHaveAttribute("aria-disabled", "true");
   await expect.poll(() => asking).toBe(4);
@@ -283,14 +286,14 @@ test("Try again for Audio and Subtitles waits its turn: never more than four epi
   await page.waitForTimeout(500);
   expect(most).toBe(4);
   release();
-  await expect(page.locator(".card-choices")).toContainText("English 5.1");
+  await expect(moreRow(page, /^Audio English 5\.1/)).toBeVisible();
 });
 
 test("a failed refresh keeps the Audio and Subtitles already shown, with no line", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(`${fakeServerAddress}#/shows`);
   await page.getByRole("link", { name: /^The Harbour, 2012/ }).click();
-  await expect(page.locator(".card-choices")).toContainText("English 5.1");
+  await expectInUse(page, /^Audio English 5\.1/);
   await page.goBack();
 
   const refused = page.waitForRequest((request) => new URL(request.url()).pathname === playEpisode);
@@ -298,7 +301,8 @@ test("a failed refresh keeps the Audio and Subtitles already shown, with no line
   await page.getByRole("link", { name: /^The Harbour, 2012/ }).click();
   await refused;
   await page.waitForTimeout(300);
-  await expect(page.locator(".card-choices")).toContainText("English 5.1");
+  await moreButton(page).click();
+  await expect(moreRow(page, /^Audio English 5\.1/)).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
@@ -329,12 +333,14 @@ test("tracks the server has refused never come back from memory on a later visit
   await seedSignIn(page, page.request);
   await page.goto(`${fakeServerAddress}#/shows`);
   await page.getByRole("link", { name: harbourCard }).click();
-  await expect(page.locator(".card-choices")).toContainText("English 5.1");
+  await expectInUse(page, /^Audio English 5\.1/);
   await page.goBack();
 
   await page.route((address) => address.pathname === playEpisode, (route: Route) => route.fulfill(askOperator));
   await page.getByRole("link", { name: harbourCard }).click();
+  await moreButton(page).click();
   await expect(page.getByRole("alert")).toContainText("Couldn’t load audio and subtitles.");
+  await page.keyboard.press("Escape");
   await page.goBack();
 
   // The next answer waits: nothing of the refused tracks shows meanwhile.
@@ -349,10 +355,11 @@ test("tracks the server has refused never come back from memory on a later visit
   });
   await page.getByRole("link", { name: harbourCard }).click();
   await expect(page.getByRole("button", { name: /^The Harbour, Play episode 1/ })).toBeVisible();
+  await moreButton(page).click();
   await page.waitForTimeout(300);
-  await expect(page.getByText("English 5.1")).toHaveCount(0);
+  await expect(moreRow(page, "Audio")).toBeVisible();
   release();
-  await expect(page.locator(".card-choices")).toContainText("English 5.1");
+  await expect(moreRow(page, /^Audio English 5\.1/)).toBeVisible();
 });
 
 test("Try again asks again only for the episodes whose problem asking again may solve", async ({ page }) => {
@@ -367,13 +374,14 @@ test("Try again asks again only for the episodes whose problem asking again may 
   await seedSignIn(page, page.request);
   await page.goto(`${fakeServerAddress}#/title/${harbour}`);
   const tryAgain = page.getByRole("button", { name: "Try again" });
+  await moreButton(page).click();
   await expect(tryAgain).toBeVisible();
   // Every episode's first answer has come, the last asked for included, so only asking again is recorded.
   await expect(page.locator(".episode-row .visually-hidden").last()).toHaveText("Unnumbered episode, 49 min");
 
   const sent = recordRequests(page);
   await tryAgain.click();
-  await expect(page.locator(".card-choices")).toContainText("English 5.1");
+  await expect(moreRow(page, /^Audio English 5\.1/)).toBeVisible();
   // With the episode Play would play now known, the page asks which of its versions play here.
   await expect.poll(() => titlesAsked(sent)).toEqual([playEpisode, `${playEpisode}/playability`]);
 });
@@ -420,10 +428,15 @@ test("a failed refresh with no tracks already shown says so in their place", asy
   await page.goto(`${fakeServerAddress}#/shows`);
   await page.getByRole("link", { name: harbourCard }).click();
   await expect(page.getByRole("button", { name: /^The Harbour, Play episode 1, Season 1, episode 1 · 41 min$/ })).toBeVisible();
+  await moreButton(page).click();
+  await expect(moreRow(page, /^Mark/).first()).toBeVisible();
+  await expect(moreRow(page, /^Audio/)).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await page.goBack();
 
   await page.getByRole("link", { name: harbourCard }).click();
+  await moreButton(page).click();
   await expect(page.getByRole("alert")).toHaveText("Couldn’t load audio and subtitles.");
 });
 

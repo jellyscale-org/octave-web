@@ -5,6 +5,7 @@ import { words } from "../src/words.ts";
 import { filmOpened, screenReady, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
+import { expectInUse, openList } from "./titleMore.ts";
 
 // A release build signed in to the local fake of jellyscale, which keeps each profile's audio and subtitle choice for a
 // title and never applies it. Saltmarsh Radio's episodes name their tracks apart.
@@ -229,14 +230,14 @@ test("a choice on a title page is kept as the player's is, for a film or for the
   const bodies = playBodies(page);
   const key = await signedIn(page);
   await page.goto(`${fakeServerAddress}#/title/film-rooms`);
-  await page.getByRole("button", { name: "Audio English 5.1, AAC", exact: true }).click();
+  await openList(page, "Audio English 5.1, AAC");
   await chooseAndKeep(page, page.getByRole("menuitemradio", { name: /^French/ }));
   expect(await keptOnServer(page, key, "film-rooms")).toEqual({ audioTrackId: "rooms-fr", subtitleTrackId: null });
   await page.reload();
-  await expect(page.getByRole("button", { name: /^Audio French/ })).toBeVisible();
+  await expectInUse(page, /^Audio French/);
 
   await page.goto(`${fakeServerAddress}#/title/show-saltmarsh`);
-  await page.getByRole("button", { name: /^Audio English/ }).click();
+  await openList(page, /^Audio English/);
   await chooseAndKeep(page, page.getByRole("menuitemradio", { name: /^French/ }));
   await play(page, episode(2));
   expect(sent(bodies)).toEqual(["salt2-fr", undefined]);
@@ -250,8 +251,7 @@ test("a title page shows the choice Play will use, one kept for another episode'
   await chooseAndKeep(page, subtitleRow(page, "English"));
 
   await page.goto(`${fakeServerAddress}#/title/show-saltmarsh`);
-  await expect(page.getByRole("button", { name: /^Audio French/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Subtitles English", exact: true })).toBeVisible();
+  await expectInUse(page, /^Audio French/, "Subtitles English");
 });
 
 test("with nothing kept, a title page's Audio shows the profile's language, and a kept choice comes before it", async ({ page }) => {
@@ -263,15 +263,15 @@ test("with nothing kept, a title page's Audio shows the profile's language, and 
   });
   expect(saved.ok()).toBe(true);
   await page.goto(`${fakeServerAddress}#/title/show-saltmarsh`);
-  await expect(page.getByRole("button", { name: /^Audio French/ })).toBeVisible();
+  await expectInUse(page, /^Audio French/);
   await play(page, episode(1));
   expect(sent(bodies)).toEqual(["salt1-fr", undefined]);
 
   await page.goto(`${fakeServerAddress}#/title/show-saltmarsh`);
-  await page.getByRole("button", { name: /^Audio French/ }).click();
+  await openList(page, /^Audio French/);
   await chooseAndKeep(page, page.getByRole("menuitemradio", { name: /^English/ }));
   await page.reload();
-  await expect(page.getByRole("button", { name: /^Audio English/ })).toBeVisible();
+  await expectInUse(page, /^Audio English/);
 });
 
 test("another profile has its own choices, and switching forgets what this browser knew of the first's", async ({ page }) => {
@@ -329,7 +329,7 @@ test("a save the server doesn't take keeps nothing and says nothing, and the cho
   await expect(keptLine(page)).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await page.goto(`${fakeServerAddress}#/title/show-saltmarsh`);
-  await expect(page.getByRole("button", { name: /^Audio English/ })).toBeVisible();
+  await expectInUse(page, /^Audio English/);
   expect(sent(bodies)).toEqual(["salt1-fr", undefined]);
   expect(await keptOnServer(page, key, "show-saltmarsh")).toEqual(nothingKept);
 });

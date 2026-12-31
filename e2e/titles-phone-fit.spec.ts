@@ -4,9 +4,9 @@ import { white } from "./pictures.ts";
 import { screenReady } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
+import { moreButton } from "./titleMore.ts";
 
-// The phone title page at its hardest: a three-line title, a cut label, four genres, a long description and three
-// choices, over a picture white throughout, in the small windows a phone has.
+// The phone title page at its hardest: a three-line title, a cut label, four genres and a long description, over a picture white throughout, in the small windows a phone has.
 test.use({ storageState: emptyBrowser, hasTouch: true });
 
 const servedWide = `/api/stream/v1/pictures/film-1/poster/${createHash("sha256").update("birch").digest("base64url")}`;
@@ -87,12 +87,7 @@ for (const size of windows) {
   test.describe(`in a ${size.width} by ${size.height} window`, () => {
     test.use({ viewport: size });
 
-    // Only Play is promised never to be under the tab bar. In the smallest window the check and More stand under Play and
-    // push Subtitles beneath the bar, so it has to be reached by scrolling.
-    const scrolledTo = size.width === 320 ? "Subtitles" : undefined;
-    const shown = scrolledTo ? "Audio are whole above the tab bar, with Subtitles reached by scrolling" : "every choice are whole and above the tab bar";
-
-    test(`the title stands clear of Back, and Play, the check, More and ${shown}`, async ({ page }) => {
+    test("the title stands clear of Back, and Play and More are whole and above the tab bar", async ({ page }) => {
       await openHardest(page);
       const back = await page.getByRole("link", { name: "Back to Films", exact: true }).boundingBox();
       const title = await page.getByRole("heading", { level: 1, name }).boundingBox();
@@ -100,19 +95,7 @@ for (const size of windows) {
       expect(title.y).toBeGreaterThanOrEqual(back.y + back.height);
 
       await expectUncovered(page.getByRole("button", { name: /, Play/ }));
-      await expectUncovered(page.getByRole("button", { name: "Mark as watched", exact: true }));
-      // More is a round button of 56.
-      const more = page.getByRole("button", { name: "More", exact: true });
-      await expectUncovered(more);
-      const moreBox = await more.boundingBox();
-      expect([moreBox?.width, moreBox?.height]).toEqual([56, 56]);
-      const choices = page.locator(".card-choices button");
-      expect(await choices.count()).toBeGreaterThanOrEqual(2);
-      // The one scrolled to comes last, so the others are judged with the page at its top.
-      for (const choice of await choices.all()) {
-        if (scrolledTo && (await choice.innerText()).startsWith(scrolledTo)) await choice.evaluate((element) => element.scrollIntoView({ block: "center" }));
-        await expectUncovered(choice);
-      }
+      await expectUncovered(moreButton(page));
     });
 
     test("over a white picture, the title and its words keep their contrast", async ({ page }) => {

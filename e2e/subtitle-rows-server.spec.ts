@@ -3,6 +3,7 @@ import { words } from "../src/words.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
+import { openList } from "./titleMore.ts";
 
 // A release build signed in to the local fake of jellyscale. Accents has subtitle tracks told apart only by their
 // files' titles, two English tracks alike in every way, and two alike French tracks only its second version has.
@@ -14,7 +15,7 @@ const rows = ["Off", "English", deaf, "Spanish (Spain)", "Spanish (Latin America
 
 // The checked row's name ends in its mark.
 const checked = (page: Page) => page.getByRole("menuitemradio", { checked: true });
-const subtitlesPill = (page: Page, value: string) => page.getByRole("button", { name: `${words["heading.subtitles"]()} ${value}`, exact: true });
+const openSubtitles = (page: Page, value: string) => openList(page, `${words["heading.subtitles"]()} ${value}`);
 
 function isPlay(request: Request): boolean {
   return request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/playbacks";
@@ -33,9 +34,10 @@ async function openWithKept(page: Page, subtitleTrackId: string) {
 
 test("the title page and the player name the same rows, and the kept one of two alike tracks is the one row, checked", async ({ page }) => {
   await openWithKept(page, "accents-deaf-again");
-  await subtitlesPill(page, deaf).click();
+  await openSubtitles(page, deaf);
   await expect(page.getByRole("menuitemradio")).toHaveText(rows);
   await expect(checked(page)).toHaveText(deaf);
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
   const asked = page.waitForRequest(isPlay);
@@ -52,6 +54,6 @@ test("the title page and the player name the same rows, and the kept one of two 
 
 test("a kept track only another version has, alike with one before it, is still offered and checked", async ({ page }) => {
   await openWithKept(page, "accents-french-again");
-  await subtitlesPill(page, "French").click();
+  await openSubtitles(page, "French");
   await expect(checked(page)).toHaveText("French");
 });

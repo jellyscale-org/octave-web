@@ -46,16 +46,6 @@ function PlayWaiting() {
   );
 }
 
-// Audio and Subtitles, as pills of the placeholder tone where the choices will be.
-function ChoicesWaiting() {
-  return (
-    <div className="card-choices" aria-hidden="true">
-      <Placeholder className="placeholder--choice" />
-      <Placeholder className="placeholder--choice" />
-    </div>
-  );
-}
-
 export type TitleProblemState = Extract<TitleState, { status: "refused" | "failed" }>;
 
 interface TitleWaitingProps {
@@ -104,7 +94,6 @@ export function TitleWaiting({ card, failure, parent }: TitleWaitingProps) {
           facts={factLine({ kind: card.kind, year: card.year || null })}
           phoneFacts={phoneFactLine({ genres: [], year: card.year || null })}
           actions={actions}
-          choices={failure ? undefined : <ChoicesWaiting />}
           hold="note"
         />
         {card.kind === "show" && !failure && <EpisodesWaiting />}

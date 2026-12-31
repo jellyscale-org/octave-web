@@ -102,7 +102,9 @@ test.describe("Home", () => {
     await expect(resume(page)).toContainText(/Season 1, episode 2 · 42 min left, ends at \d/);
     // A title to continue has no kind and year under its name: Resume says where it is.
     await expect(lead(page).locator(".title-card__facts")).toHaveCount(0);
-    await expect(lead(page).getByRole("link", { name: "Details" })).toHaveAttribute("href", `#/title/${harbourId}`);
+    await lead(page).getByRole("button", { name: "More for The Harbour" }).click();
+    await expect(page.getByRole("menuitem", { name: "Details" })).toHaveAttribute("href", `#/title/${harbourId}`);
+    await page.keyboard.press("Escape");
 
     const row = continueRow(page);
     const plays = row.locator(".wide-card__picture");

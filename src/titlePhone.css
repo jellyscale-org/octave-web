@@ -1,8 +1,8 @@
 /*
  * A title's page under 600 px wide: the picture fills the top of the first screen, and the words stand at its foot,
- * bottom-anchored so the last row (Audio and Subtitles) sits 20 px above the floating tab bar. The stack: the title, one
- * plain line, two lines of the description, Play and More, then the choices. The whole description and the rest come
- * below. The wide form is in titleCard.css and title.css.
+ * bottom-anchored so the last row (Play and More) sits 20 px above the floating tab bar. The stack: the title, one plain
+ * line, two lines of the description, then Play and More. The whole description and the rest come below. The wide form
+ * is in titleCard.css and title.css. Home's lead lays out its own Play and More as this page does.
  */
 
 @media (max-width: @breakpoint(ref.breakpoint.width.tab-bar-max)) {
@@ -13,7 +13,7 @@
     --foot-share-at: 14%;
     --foot-whole-at: 34%;
     /* The first screen less the room the tab bar takes and 20 px above it, so the stack's foot is 20 px above the bar at
-       the top of the page, and what comes below starts right under the choices. */
+       the top of the page, and what comes below starts right under Play. */
     --stage-height: calc(100svh - var(--foot-reach) - var(--ref-space-20));
     /* Never taller than the first screen, whatever a waiting page held: the stack's foot stays above the tab bar. */
     min-block-size: var(--stage-height);
@@ -31,7 +31,7 @@
   }
 
   /* The scrim under the words (its strength is read from the picture, as in a wide window) runs the whole width and
-     eases out over 7 rem above the words, so it rises with them wherever the title, a label or the choices lift them. */
+     eases out over 7 rem above the words, so it rises with them wherever the title or a label lifts them. */
   .title-page .title-card .title-card__scrim,
   .title-page .title-card--poster .title-card__scrim {
     --across: 100vw;
@@ -90,44 +90,23 @@
     margin-block-start: var(--ref-space-20);
   }
 
-  /* The check and More stay beside Play only while it has 200 px, more with larger text, and its whole name: Play's
-     second line wraps first. Else both move under it. */
-  .title-page .title-card__actions > .play-button {
+  /* More stays beside Play only while Play has 200 px, more with larger text, and its whole name: Play's second line
+     wraps first. Else More moves under it. */
+  :is(.title-page, .lead) .title-card__actions > .play-button {
     flex: 1 1 auto;
     min-inline-size: min(12.5rem, 100%);
     inline-size: min-content;
     max-inline-size: max-content;
+    padding-inline-end: calc(var(--ref-space-12) + var(--ref-space-6));
   }
 
   /* So that Play's smallest width holds its name, which is still cut in a row narrower than the name itself. */
-  .title-page .play-button__words {
+  :is(.title-page, .lead) .play-button__words {
     grid-template-columns: minmax(auto, 100%);
   }
 
-  .title-page .play-button__action {
+  :is(.title-page, .lead) .play-button__action {
     overflow: clip;
-  }
-
-  /* Narrow windows: less room between them and inside Play, so that a 360 px window holds all three. */
-  @media (max-width: 369.98px) {
-    .title-page .title-card__actions {
-      gap: var(--sys-space-s);
-    }
-
-    .title-page .title-card__actions > .play-button {
-      padding-inline-end: var(--sys-space-s);
-    }
-  }
-
-  /* More is a 56 px round button beside Play. */
-  .title-page .title-more > .icon-button,
-  .title-page .watched-button > .icon-button {
-    inline-size: var(--ref-space-56);
-    block-size: var(--ref-space-56);
-  }
-
-  .title-page .card-choices {
-    margin-block-start: var(--ref-space-12);
   }
 
   /* A short window: the description goes, and the title steps down, so Play stays above the tab bar. */

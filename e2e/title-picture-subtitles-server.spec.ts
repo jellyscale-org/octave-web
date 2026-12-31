@@ -4,6 +4,7 @@ import { words } from "../src/words.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
+import { openList } from "./titleMore.ts";
 
 // A release build signed in to the local fake of jellyscale. Reels lists English subtitles of pictures, which are the
 // file's default, French subtitles of pictures that are forced, and French subtitles of text.
@@ -15,7 +16,7 @@ const english = "English";
 const off = words["tracks.off"]();
 const forced = "French · Signs & foreign";
 
-const subtitlesPill = (page: Page, value: string) => page.getByRole("button", { name: `${words["heading.subtitles"]()} ${value}`, exact: true });
+const openSubtitles = (page: Page, value: string) => openList(page, `${words["heading.subtitles"]()} ${value}`);
 const choice = (page: Page, name: string) => page.getByRole("menuitemradio", { name, exact: true });
 
 function isPlay(request: Request): boolean {
@@ -27,7 +28,7 @@ test("the title page offers subtitles of pictures like any other, described for 
   await page.goto(titleReels);
   await expect(page.getByRole("heading", { level: 1, name: "Reels" })).toBeVisible();
 
-  await subtitlesPill(page, off).click();
+  await openSubtitles(page, off);
   await expect(page.getByRole("menuitemradio")).toHaveText([words["tracks.off"](), english, "French", forced]);
   // The profile wants no subtitles, so Off is checked whatever the file marks.
   await expect(page.getByRole("menuitemradio", { name: new RegExp(`^${off}`) })).toHaveAttribute("aria-checked", "true");
@@ -48,7 +49,7 @@ test("the title page offers subtitles of pictures like any other, described for 
 test("a text subtitle chosen on the title page still goes with the Play", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(titleReels);
-  await subtitlesPill(page, off).click();
+  await openSubtitles(page, off);
   await page.getByRole("menuitemradio", { name: "French", exact: true }).click();
   const asked = page.waitForRequest(isPlay);
   await page.getByRole("button", { name: /^Reels, Play, Ends at / }).click();

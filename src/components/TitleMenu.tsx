@@ -76,6 +76,7 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
   // Each failure is a new line, so the same words are heard again.
   const [failure, setFailure] = useState<{ message: string; attempt: number } | null>(null);
   const [point, setPoint] = useState<MenuPoint>({ x: 0, y: 0, flipY: 0 });
+  const [openerKey, setOpenerKey] = useState<string>();
 
   const items = menuItems(target, viewer);
   const rowClass = asSheet ? "sheet-row" : "menu__item";
@@ -99,6 +100,7 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
   function openAt(location?: Point, keepRelease = false, pressed?: HTMLElement) {
     ignoreRelease.current = keepRelease;
     opener.current = openerIn(anchor.current, pressed);
+    setOpenerKey(opener.current?.dataset.focusKey);
     // At the pointer that opened it; else by the control that did.
     setPoint(location ? { x: location.x, y: location.y, flipY: location.y } : pointBy(opener.current));
     forgetConfirmation();
@@ -319,6 +321,8 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
                     <Link
                       className={rowClass}
                       role="menuitem"
+                      // Back from the page it opens returns focus to the control the menu opened from.
+                      data-opener-key={openerKey}
                       to={item.to}
                       target={item.external ? "_blank" : undefined}
                       rel={item.external ? "noopener noreferrer" : undefined}

@@ -19,8 +19,8 @@ const mixed = png(1280, 720, (column) => {
 });
 
 const scrimStrength = (page: Page) => page.locator(".title-card__scrim").evaluate((scrim) => Number(getComputedStyle(scrim).opacity));
-const details = (page: Page) => page.locator(".lead").getByRole("link", { name: "Details" });
-const label = (page: Page) => details(page).getByText("Details");
+const dots = (page: Page) => page.locator(".lead").getByRole("button", { name: "More for North 10" });
+const label = (page: Page) => dots(page).getByText("More", { exact: true });
 
 async function openHome(page: Page, picture: Buffer) {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -56,21 +56,23 @@ for (const { kind, picture } of [{ kind: "mixed", picture: mixed }, { kind: "whi
   });
 }
 
-test("the label of Details reads while it shows, and the scrim stays as it was, on a resize and on coming back", async ({ page }) => {
+test("the label of the lead's dots reads while it shows, and the scrim stays as it was, on a resize and on coming back", async ({ page }) => {
   await openHome(page, white);
   await expect.poll(() => scrimStrength(page)).toBeLessThan(strongest);
   const before = await scrimStrength(page);
   await page.locator(".lead").getByRole("button", { name: /^Play/ }).focus();
   await page.keyboard.press("Tab");
-  await expect(details(page)).toBeFocused();
+  await expect(dots(page)).toBeFocused();
   await expect(label(page)).toBeVisible();
   await fadesEnded(page);
   expect(await faintWords(page, ".lead")).toEqual([]);
 
   await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Details" })).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: "North 10" })).toBeVisible();
   await page.goBack();
-  await expect(details(page)).toBeFocused();
+  await expect(dots(page)).toBeFocused();
   await expect(label(page)).toBeVisible();
   await expect.poll(() => scrimStrength(page)).toBe(before);
 

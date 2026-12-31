@@ -233,12 +233,11 @@ test("Home's lead is asked for ahead once, and its Details opens drawn at once",
   await seedSignIn(page, page.request);
   await page.goto(fakeServerAddress);
   await page.waitForResponse(titleAsked("film-229"));
-  const details = page.locator("[data-focus-key='lead/details']");
-  await expect(details).toBeVisible();
+  await page.getByRole("button", { name: "More for North 10" }).click();
   expect(titlesAsked(sent).filter((path) => path === "/api/v1/titles/film-229")).toHaveLength(1);
 
   const release = await holdTitles(page);
-  await details.click();
+  await page.getByRole("menuitem", { name: "Details" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "North 10" })).toBeVisible();
   release();
   await expect.poll(() => titlesAsked(sent).filter((path) => path === "/api/v1/titles/film-229")).toHaveLength(2);

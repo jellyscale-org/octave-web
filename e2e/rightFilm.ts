@@ -2,6 +2,7 @@ import { expect, type Page, type Route } from "@playwright/test";
 import { screenReady } from "./ready.ts";
 import { fakeServerAddress } from "./servers.ts";
 import { seedSignIn, type Sent } from "./signIn.ts";
+import { moreButton } from "./titleMore.ts";
 
 // The window an operator corrects a title's match in, over a release build signed in to the fake server
 // (e2e/fake/match.ts says what its cookies do).
@@ -23,7 +24,6 @@ export async function openAsOperator(page: Page, title: { id: string; name: stri
   return seed;
 }
 
-export const moreButton = (page: Page) => page.getByRole("button", { name: "More", exact: true });
 export const matchWindow = (page: Page) => page.getByRole("dialog", { name: /^Choose the right (film|show)$/ });
 export const chooseRow = (page: Page) => page.getByRole("menuitem", { name: /^Choose the right (film|show)$/ });
 export const field = (page: Page) => matchWindow(page).getByRole("searchbox", { name: "Title, or title and year" });

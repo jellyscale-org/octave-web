@@ -1,4 +1,4 @@
-export type IconName = "add" | "article" | "back" | "caret-left" | "caret-right" | "search" | "account" | "more" | "play" | "check" | "check-fill" | "down" | "alert" | "start-over" | "mark-not-watched" | "subtitles-and-audio" | "sort" | "filter" | "close" | "chosen" | "home" | "home-fill" | "film" | "film-fill" | "show" | "show-fill" | "search-fill" | "clock";
+export type IconName = "add" | "back" | "caret-left" | "caret-right" | "search" | "account" | "more" | "play" | "check" | "check-fill" | "down" | "alert" | "start-over" | "mark-not-watched" | "subtitles-and-audio" | "sort" | "filter" | "close" | "chosen" | "home" | "home-fill" | "film" | "film-fill" | "show" | "show-fill" | "search-fill" | "clock";
 
 // An error screen's icons are drawn in the page, never fetched: it may show them first after the connection is gone.
 // Their paths are those of design/brand/icons/alert.svg and back.svg.

@@ -4,6 +4,7 @@ import { untrusted } from "../src/data/untrusted.ts";
 import { words } from "../src/words.ts";
 import { appAddress, emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
+import { expectInUse, moreButton, moreRow, openList } from "./titleMore.ts";
 
 // What a title page does with the server's answer about which versions play on this device.
 test.use({ storageState: emptyBrowser });
@@ -59,8 +60,7 @@ async function open(page: Page, address: string, noes: readonly string[] = []) {
 }
 
 async function openVersions(page: Page) {
-  await page.getByRole("button", { name: words["action.more"](), exact: true }).click();
-  await page.getByRole("menuitem", { name: new RegExp(`^${words["heading.version"]()}`) }).click();
+  await openList(page, new RegExp(`^${words["heading.version"]()}`));
 }
 
 async function closeVersions(page: Page) {
@@ -361,7 +361,7 @@ test("a late answer that moves Play to another version drops the track picked in
   await cookie(page, "fake-cannot-play", film.first);
   const answer = await holdAnswer(page);
   await page.goto(film.address);
-  await page.getByRole("button", { name: new RegExp(`^${words["heading.audio"]()}`) }).click();
+  await openList(page, new RegExp(`^${words["heading.audio"]()} `));
   await page.getByRole("menuitemradio", { name: /French/ }).click();
   await answer();
   await expect(primary(page)).toHaveAccessibleName(/1080p/);
@@ -385,12 +385,11 @@ test("a late answer that moves Play to another version keeps Subtitles Off", asy
   await cookie(page, "fake-cannot-play", film.first);
   const answer = await holdAnswer(page);
   await page.goto(film.address);
-  const subtitles = page.getByRole("button", { name: new RegExp(`^${words["heading.subtitles"]()}`) });
-  await subtitles.click();
+  await openList(page, new RegExp(`^${words["heading.subtitles"]()} `));
   await page.getByRole("menuitemradio", { name: new RegExp(`^${words["tracks.off"]()}`) }).click();
   await answer();
   await expect(primary(page)).toHaveAccessibleName(/1080p/);
-  await expect(subtitles).toHaveAccessibleName(new RegExp(words["tracks.off"]()));
+  await expectInUse(page, `${words["heading.subtitles"]()} ${words["tracks.off"]()}`);
   await primary(page).click();
   await expect.poll(() => plays.length).toBe(1);
   expect(plays[0]?.body.versionId).toBe(film.second);
@@ -414,16 +413,19 @@ test("after this browser fails to play a film, its page and Play still state the
 });
 
 test("a film's Audio and Subtitles go where nothing plays, and a show's stay for its episode cards", async ({ page }) => {
-  const choices = page.locator(".card-choices");
+  const audio = moreRow(page, new RegExp(`^${words["heading.audio"]()}`));
   await open(page, film.address, [film.first, film.second]);
   await expect(primary(page)).toHaveAccessibleName(new RegExp(cannot));
-  await expect(choices).toHaveCount(0);
+  await moreButton(page).click();
+  await expect(moreRow(page, new RegExp(`^${words["heading.version"]()}`))).toBeVisible();
+  await expect(audio).toHaveCount(0);
 
   await cookie(page, "fake-cannot-play", `${episode.first}|${episode.second}`);
   await page.goto(episode.address);
   await expect(primary(page)).toHaveAccessibleName(new RegExp(cannot));
-  await expect(choices).toContainText(words["heading.audio"]());
   await expect(page.getByRole("link", { name: /High Water/ })).toBeVisible();
+  await moreButton(page).click();
+  await expect(audio).toBeVisible();
 });
 
 test("an episode with no number is named by its name, and a season change asks nothing again", async ({ page }) => {

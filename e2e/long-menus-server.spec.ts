@@ -4,6 +4,7 @@ import { words } from "../src/words.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
+import { expectInUse, moreButton, moreRow, openList } from "./titleMore.ts";
 
 // A release build signed in to the local fake of jellyscale. Thirty Voices has thirty subtitles, so its Subtitles
 // menus are longer than any window.
@@ -16,7 +17,10 @@ const off = words["tracks.off"]();
 // A pixel's rounding either way.
 const slack = 1;
 
-const pill = (page: Page) => page.getByRole("button", { name: new RegExp(`^${words["heading.subtitles"]()} `) });
+const subtitlesRow = new RegExp(`^${words["heading.subtitles"]()} `);
+const inUse = (name: string) => `${words["heading.subtitles"]()} ${name}`;
+// The panel by the button, which holds the menu.
+const panel = (page: Page) => page.locator(".menu:popover-open");
 const menu = (page: Page) => page.getByRole("menu", { name: words["heading.subtitles"]() });
 const choice = (page: Page, name: string) => menu(page).getByRole("menuitemradio", { name });
 
@@ -55,7 +59,7 @@ async function openOnTitle(page: Page, size: { width: number; height: number }) 
 
 // The menu stands 8 from its button on one side, never over it, at most 360 tall, and 8 clear of the header and the
 // window's edges.
-async function expectClearOfButtonAndHeader(page: Page, size: { width: number; height: number }, opened = menu(page), opener = pill(page)) {
+async function expectClearOfButtonAndHeader(page: Page, size: { width: number; height: number }, opened = panel(page), opener = moreButton(page)) {
   const [shown, button, header] = [await box(opened), await box(opener), await box(page.locator(".header"))];
   return clearOf(shown, button, header, size);
 }
@@ -77,29 +81,31 @@ test.describe("on a title page in a wide window", () => {
 
   test("a long Subtitles menu opens on the chosen track, clear of its button and the header, and Off stays one click away", async ({ page }) => {
     await openOnTitle(page, size);
-    await pill(page).click();
+    await openList(page, subtitlesRow);
     await choice(page, "Polish").click();
-    await expect(pill(page)).toHaveAccessibleName(`${words["heading.subtitles"]()} Polish`);
 
-    // Down opens the menu on the chosen track, scrolled into view; the page itself never scrolls.
+    // The list opens on the chosen track, scrolled into view; the page itself never scrolls.
     const scrolled = await page.evaluate(() => window.scrollY);
-    await pill(page).focus();
+    await moreButton(page).focus();
     await page.keyboard.press("ArrowDown");
+    await moreRow(page, inUse("Polish")).press("Enter");
     await expect(choice(page, "Polish")).toBeFocused();
     expect(await wholeInList(choice(page, "Polish"))).toBe(true);
     expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
-    // The pill sits low on the stage, with less than five rows' room below it, so the menu opens above, at full height.
+    // More sits low on the stage, with less than five rows' room below it, so the menu opens above, at full height.
     expect(await expectClearOfButtonAndHeader(page, size)).toBe(false);
-    expect((await box(menu(page))).height).toBeCloseTo(360, 0);
+    expect((await box(panel(page))).height).toBeCloseTo(360, 0);
     // Off is above the scrolled tracks, in reach of a pointer, and nothing covers it.
     expect(await pressable(choice(page, off))).toBe(true);
 
-    // The keyboard keeps the focused track in view; Off stays where it was, still first for Home and Up.
+    // The keyboard keeps the focused track in view; Back and Off stay where they were, still first for Home and Up.
     await page.keyboard.press("End");
     await expect(choice(page, "Ukrainian")).toBeFocused();
     expect(await wholeInList(choice(page, "Ukrainian"))).toBe(true);
     expect(await pressable(choice(page, off))).toBe(true);
     await page.keyboard.press("Home");
+    await expect(moreRow(page, words["action.back"]())).toBeFocused();
+    await page.keyboard.press("ArrowDown");
     await expect(choice(page, off)).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(choice(page, "English")).toBeFocused();
@@ -114,14 +120,14 @@ test.describe("on a title page in a wide window", () => {
     await page.keyboard.press("End");
     await choice(page, off).click();
     await expect(menu(page)).toHaveCount(0);
-    await expect(pill(page)).toHaveAccessibleName(`${words["heading.subtitles"]()} ${off}`);
-    await expect(pill(page)).toBeFocused();
+    await expect(moreButton(page)).toBeFocused();
+    await expectInUse(page, inUse(off));
   });
 
   test("with little room under its button, a long menu opens above it, capped and clear of the header", async ({ page }) => {
     const short = { width: 1440, height: 600 };
     await openOnTitle(page, short);
-    await pill(page).click();
+    await openList(page, subtitlesRow);
     await expect(choice(page, off)).toBeFocused();
     expect(await expectClearOfButtonAndHeader(page, short)).toBe(false);
     expect(await pressable(choice(page, off))).toBe(true);
@@ -129,14 +135,14 @@ test.describe("on a title page in a wide window", () => {
     await page.keyboard.press("End");
     expect(await wholeInList(choice(page, "Ukrainian"))).toBe(true);
     await choice(page, "Ukrainian").click();
-    await expect(pill(page)).toHaveAccessibleName(`${words["heading.subtitles"]()} Ukrainian`);
+    await expectInUse(page, inUse("Ukrainian"));
   });
 });
 
 test("from 600 px wide a long Subtitles menu is placed and capped, not a sheet", async ({ page }) => {
   const size = { width: 650, height: 900 };
   await openOnTitle(page, size);
-  await pill(page).click();
+  await openList(page, subtitlesRow);
   await expect(choice(page, off)).toBeFocused();
   await expectClearOfButtonAndHeader(page, size);
   expect(await pressable(choice(page, off))).toBe(true);
@@ -160,12 +166,12 @@ test("the Seasons menu keeps the same rules: clear of its button and the header,
 
 test("an open menu follows its button when the window resizes, staying clear of it and the header", async ({ page }) => {
   await openOnTitle(page, { width: 1440, height: 1000 });
-  await pill(page).click();
+  await openList(page, subtitlesRow);
   await expect(choice(page, off)).toBeFocused();
   const smaller = { width: 1440, height: 600 };
   await page.setViewportSize(smaller);
-  // The pill moved up as the stage shrank; the menu went with it, still on the screen.
-  await expect.poll(async () => (await box(menu(page))).bottom).toBeLessThanOrEqual(smaller.height - 8 + slack);
+  // More moved up as the stage shrank; the menu went with it, still on the screen.
+  await expect.poll(async () => (await box(panel(page))).bottom).toBeLessThanOrEqual(smaller.height - 8 + slack);
   await expectClearOfButtonAndHeader(page, smaller);
   expect(await pressable(choice(page, off))).toBe(true);
   await expect(choice(page, off)).toBeFocused();
@@ -178,7 +184,7 @@ test.describe("an open menu widened from a sheet past 600 px lands by its button
   test("Subtitles", async ({ page }) => {
     const wide = { width: 650, height: 900 };
     await openOnTitle(page, narrow);
-    await pill(page).click();
+    await openList(page, subtitlesRow);
     await expect(choice(page, off)).toBeFocused();
     await page.setViewportSize(wide);
     await expect(async () => {
@@ -192,13 +198,11 @@ test.describe("an open menu widened from a sheet past 600 px lands by its button
     await page.setViewportSize(narrow);
     await seedSignIn(page, page.request);
     await page.goto(`${fakeServerAddress}#/title/film-rooms`);
-    const more = page.getByRole("button", { name: words["action.more"](), exact: true });
-    await more.click();
+    await moreButton(page).click();
     await page.setViewportSize(wide);
-    const opened = page.getByRole("menu", { name: "12 Rooms" });
-    await expect(opened.getByRole("menuitem").first()).toBeFocused();
+    await expect(page.getByRole("menu", { name: "12 Rooms" }).getByRole("menuitem").first()).toBeFocused();
     await expect(async () => {
-      await expectClearOfButtonAndHeader(page, wide, opened, more);
+      await expectClearOfButtonAndHeader(page, wide);
     }).toPass();
   });
 });
@@ -238,9 +242,9 @@ test("the account menu hangs under its button, 8 clear of the header's foot", as
 
 test("under 600 px wide a long Subtitles menu is a sheet at the foot, on the chosen track, with Off still in reach", async ({ page }) => {
   await openOnTitle(page, { width: 390, height: 844 });
-  await pill(page).click();
+  await openList(page, subtitlesRow);
   await choice(page, "Polish").click();
-  await pill(page).click();
+  await openList(page, subtitlesRow);
   await expect(choice(page, "Polish")).toBeFocused();
   expect(await wholeInList(choice(page, "Polish"))).toBe(true);
   const sheet = await box(page.getByRole("dialog", { name: words["heading.subtitles"]() }));
@@ -251,7 +255,7 @@ test("under 600 px wide a long Subtitles menu is a sheet at the foot, on the cho
   expect(await wholeInList(choice(page, "Ukrainian"))).toBe(true);
   expect(await pressable(choice(page, off))).toBe(true);
   await choice(page, off).click();
-  await expect(pill(page)).toHaveAccessibleName(`${words["heading.subtitles"]()} ${off}`);
+  await expectInUse(page, inUse(off));
 });
 
 for (const [shape, size] of [["menu", { width: 1440, height: 1000 }], ["sheet", { width: 390, height: 844 }]] as const) {

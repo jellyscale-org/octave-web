@@ -210,8 +210,8 @@ test.describe("a title's stage in a wide window", () => {
     expect(after).toEqual(before);
   });
 
-  test("a show's words never move once seen, though its episode's audio and subtitles arrive late and wrap the action row", async ({ page }) => {
-    // Beside the poster the words' column is narrow enough that the choices start a second line.
+  test("a show's words never move once seen, though its episode's running time arrives late and widens Play", async ({ page }) => {
+    // Beside the poster the words' column is narrow, so a wider Play has little room.
     await page.setViewportSize({ width: 1001, height: 1000 });
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => { release = resolve; });
@@ -236,10 +236,12 @@ test.describe("a title's stage in a wide window", () => {
     // Only what arrives after the words are drawn in their own font counts as movement; until then, the fallback's
     // metrics may have wrapped a line of them.
     await wordsInFont(page);
+    const play = page.locator(".title-card .play-button");
+    await expect(play).not.toHaveAccessibleName(/min/);
     await page.evaluate(() => (window as unknown as { headingPlaces: Set<number> }).headingPlaces.clear());
     await page.waitForTimeout(300);
     release();
-    await expect(page.locator(".card-choices")).toBeVisible();
+    await expect(play).toHaveAccessibleName(/41 min/);
     await page.waitForTimeout(300);
     const places = await page.evaluate(() => [...(window as unknown as { headingPlaces: Set<number> }).headingPlaces]);
     expect(places).toHaveLength(1);

@@ -1,10 +1,9 @@
 import type { Episode, Season } from "../contract/models.ts";
 import { words } from "../words.ts";
-import { episodeTitle } from "./episodeWords.ts";
-import { episodeCaptions, seasonLabel } from "./titleDetails.ts";
+import { episodeTitle, markAction } from "./episodeWords.ts";
 import { untrusted } from "./untrusted.ts";
 
-// What counts as watched on a show, and what its check button offers. Specials never count, and nothing with no
+// What counts as watched on a show, and the rows its page's menu marks it by. Specials never count, and nothing with no
 // regular episodes is watched.
 
 function regularEpisodes(seasons: readonly Season[]): Episode[] {
@@ -21,26 +20,40 @@ export function showWatched(seasons: readonly Season[]): boolean {
 }
 
 export interface WatchRow {
-  scope: "episode" | "season" | "show";
+  scope: "film" | "episode" | "season" | "show";
   id: string;
+  // What choosing it does: "Mark episode 4 as watched", or as not watched where it is.
   label: string;
   watched: boolean;
   // The season's number, for its row.
   season?: number;
 }
 
-// The menu's rows: the episode Play names, the season showing and the whole show. An episode that isn't ready offers
+export function filmWatchRow(id: string, watched: boolean): WatchRow {
+  return { scope: "film", id, label: words[watched ? "action.markNotWatched" : "action.markWatched"](), watched };
+}
+
+function seasonAction(season: Season, watched: boolean): string {
+  const name = untrusted(season.name);
+  if (name) return words[watched ? "action.markSeasonNamedNotWatched" : "action.markSeasonNamedWatched"]({ name });
+  return words[watched ? "action.markSeasonNotWatched" : "action.markSeasonWatched"]({ season: season.number });
+}
+
+// A show's rows: the episode Play names, the season showing and the whole show. An episode that isn't ready offers
 // nothing, and the specials are marked one at a time.
 export function showWatchRows(showId: string, seasons: readonly Season[], shown: Season | undefined, playing: Episode | undefined): WatchRow[] {
   const rows: WatchRow[] = [];
   if (playing?.ready) {
-    rows.push({ scope: "episode", id: playing.id, label: episodeCaptions(playing).shown, watched: playing.watched === true });
+    const watched = playing.watched === true;
+    rows.push({ scope: "episode", id: playing.id, label: markAction(playing, watched), watched });
   }
   if (shown && !shown.specials && shown.episodes.length > 0) {
-    rows.push({ scope: "season", id: shown.id, label: seasonLabel(shown), watched: seasonWatched(shown), season: shown.number });
+    const watched = seasonWatched(shown);
+    rows.push({ scope: "season", id: shown.id, label: seasonAction(shown, watched), watched, season: shown.number });
   }
   if (regularEpisodes(seasons).length > 0) {
-    rows.push({ scope: "show", id: showId, label: words["title.wholeShow"](), watched: showWatched(seasons) });
+    const watched = showWatched(seasons);
+    rows.push({ scope: "show", id: showId, label: words[watched ? "action.markShowNotWatched" : "action.markShowWatched"](), watched });
   }
   return rows;
 }

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { appAddress } from "./servers.ts";
+import { expectInUse, moreButton, moreRow } from "./titleMore.ts";
 
 // A film's and a show's page in a wide window: a stage edge to edge, the picture behind the words. The same page in a
 // narrow window is in titles.spec.ts and titles-phone.spec.ts.
@@ -36,10 +37,11 @@ test("a film's stage says its facts, genres and description, its credits below, 
   // The sample keeps a place in this film; the first release shows none and plays from the start.
   await expect(page.getByRole("button", { name: /^Glasshouse, Play, Ends at \d/ })).toBeVisible();
   await expect(page.getByText(/min left/)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Mark as watched", exact: true })).toHaveCount(0);
-  // Two versions: More holds the choice. No Quality anywhere on the page.
-  await expect(page.getByRole("button", { name: "More", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Quality|^Version/ })).toHaveCount(0);
+  // More holds every choice. No Quality anywhere on the page, and no mark in the sample.
+  await expect(page.getByRole("button", { name: /^Quality|^Version|^Audio|^Subtitles/ })).toHaveCount(0);
+  await moreButton(page).click();
+  await expect(page.getByRole("menuitem", { name: /^Audio/ })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /watched$/ })).toHaveCount(0);
 });
 
 test.describe("at a known time", () => {
@@ -82,32 +84,39 @@ for (const { width, height } of [{ width: 1440, height: 900 }, { width: 2560, he
 test("a film's stage works from the keyboard alone, in screen order", async ({ page }) => {
   await openCard(page, film);
   await page.getByRole("heading", { level: 1, name: "Glasshouse" }).focus();
-  const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const more = button("More");
-  const order = [page.getByRole("button", { name: /^Glasshouse, Play/ }), more, button("Audio English 5.1, Dolby Digital Plus"), button("Subtitles Off")];
-  for (const control of order) {
+  const more = moreButton(page);
+  for (const control of [page.getByRole("button", { name: /^Glasshouse, Play/ }), more]) {
     await page.keyboard.press("Tab");
     await expect(control).toBeFocused();
   }
-  // More opens on its Version row, under the button, as Down does everywhere; Escape closes it back to the button.
-  await more.focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitem", { name: "Version 4K" })).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(more).toBeFocused();
-  await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("menuitem", { name: "Version 4K" })).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(more).toBeFocused();
+  // More opens on its first row, as Down does everywhere; Escape closes it back to the button.
+  for (const key of ["Enter", "ArrowDown"]) {
+    await page.keyboard.press(key);
+    await expect(moreRow(page, "Audio English 5.1, Dolby Digital Plus")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+  }
 
-  // The choices open their menus as everywhere: focus on the one in use, Escape back to the button.
-  const audio = page.getByRole("button", { name: "Audio English 5.1" });
-  await audio.focus();
+  // A row opens its choices on the one in use. Escape and Back go back to the row; choosing closes the menu.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitemradio", { name: "Off" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(moreRow(page, "Subtitles Off")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitemradio", { name: "English 5.1, Dolby Digital Plus" })).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(moreRow(page, "Back")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(moreRow(page, "Audio English 5.1, Dolby Digital Plus")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menuitemradio", { name: "English 5.1, Dolby Digital Plus" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Audio English stereo" })).toBeFocused();
+  await expect(more).toBeFocused();
+  await expectInUse(page, /^Audio English stereo/);
 });
 
 test("a title with no picture keeps the same stage, and with no facts no credits, details or footnote", async ({ page }) => {
@@ -128,7 +137,7 @@ test("the page keeps one layout at every width, keeping focus as the window chan
   for (const size of [{ width: 1000, height: 900 }, { width: 599, height: 900 }, { width: 900, height: 1000 }, { width: 320, height: 640 }]) {
     await page.setViewportSize(size);
     await expect(page.locator(".title-card")).toHaveCount(1);
-    await expect(page.getByRole("button", { name: "Audio English 5.1" })).toBeVisible();
+    await expect(moreButton(page)).toBeVisible();
     await expect(play).toBeFocused();
   }
 });
@@ -137,7 +146,7 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
   test(`with More open at ${size.width} px there is no serious accessibility finding`, async ({ page }) => {
     await page.setViewportSize(size);
     await openCard(page, film);
-    await page.getByRole("button", { name: "More", exact: true }).click();
+    await moreButton(page).click();
     await expect(page.getByRole("menu")).toBeVisible();
     const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
     expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);

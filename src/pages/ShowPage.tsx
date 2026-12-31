@@ -23,6 +23,7 @@ import {
 import { useTitleChanges } from "../data/titleChanges.ts";
 import { useEpisodeDetails } from "../data/titles.ts";
 import { isolate } from "../data/untrusted.ts";
+import { showWatchRows, watchQuestion } from "../data/watched.ts";
 import { posterAddress } from "../signIn/client.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { useKeptTitle } from "../components/useKeptTitle.ts";
@@ -36,11 +37,11 @@ import { factDetail, resumeDetail, versionFirst } from "../components/playDetail
 import { useMinuteClock } from "../components/useClock.ts";
 import { ListProblem } from "../components/ListStates.tsx";
 import { chosenSubtitle, subtitlesOff } from "../components/subtitleChoices.ts";
-import { chosenTrack, TrackChoicesWaiting, TrackRows, useDisplayShowsHdr } from "../components/TrackChoices.tsx";
-import { ShowWatched } from "../components/ShowWatched.tsx";
+import { trackLists, versionLists, waitingTrackLists } from "../components/titleLists.ts";
+import { chosenTrack, useDisplayShowsHdr } from "../components/trackChoices.ts";
 import { TitleMore } from "../components/TitleMore.tsx";
 import { Seasons, seasonsAsTabs, seasonTabId } from "../components/Seasons.tsx";
-import { CardChoice, TitleCard } from "../components/TitleCard.tsx";
+import { TitleCard } from "../components/TitleCard.tsx";
 import { TitleCredits } from "../components/TitleFacts.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import { useLimitLead } from "../components/usePictureLimit.ts";
@@ -165,9 +166,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   const kept = useKeptTitle(sample ? undefined : details.id, playVersions, named, picked);
   const audio = kept.rows("audio", playVersion);
   const subtitles = kept.rows("subtitle", playVersion);
-  // Audio and subtitles come with the episode's own answer, after the show's; until then their room is kept.
-  const tracksPending = Boolean(toPlay?.episode.ready) && !answered.has(toPlay?.episode.id ?? "");
-  // An episode's running time, too: until then its card keeps room for it.
+  // An episode's running time comes with its own answer, after the show's: until then its card keeps room for it.
   const timePending = (episode: Episode) => episode.ready && !answered.has(episode.id);
   const playAt = toPlay ? own.get(toPlay.episode.id) : undefined;
 
@@ -218,7 +217,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   }
 
   // A sample plays its own episode; a server plays the episode itself, by its id, with the version named here and the
-  // tracks the viewer chose in the pills beside Play.
+  // tracks the viewer chose in More.
   function playFirst() {
     if (!toPlay) return;
     if (!sample) {
@@ -276,59 +275,45 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   }
 
   const primary = action();
-  // The versions are those of the episode that plays.
-  const more = (
-    <TitleMore
-      title={{ id: details.id, kind: "show", name: details.name, seasons: seasons.length, episodes: seasons.reduce((sum, { episodes: listed }) => sum + listed.length, 0) }}
-      versions={versionRows(playVersions, playNames, playVersion, cannot)}
-      onPick={chooseVersion}
-    />
-  );
-  const tracks = primary && audio.length > 0 && toPlay?.episode.ready && (
-    <div className="card-choices">
-      <TrackRows
-        audio={audio}
-        subtitles={subtitles}
-        chosenAudio={chosenTrack(audio, chosenAudio ?? kept.plays(playVersion))?.track.id}
-        chosenSubtitles={chosenSubtitle(subtitles, chosenSubtitles ?? kept.subtitles)}
-        onAudio={(id) => {
-          setChosenAudio(id);
-          kept.keep("audio", audio, id);
-        }}
-        onSubtitles={(id) => {
-          setChosenSubtitles(id);
-          kept.keep("subtitle", subtitles, id);
-        }}
-        Row={CardChoice}
-      />
-    </div>
-  );
   // Audio and Subtitles that didn't come leave their line and the way forward in their place, unless tracks already
   // shown stay through the problem; a running time that didn't come is only left out.
   const playId = toPlay?.episode.id ?? "";
-  const playProblem = primary && toPlay?.episode.ready && audio.length === 0 ? problems.get(playId) : undefined;
+  const playReady = Boolean(primary) && toPlay?.episode.ready === true;
+  const playProblem = playReady && audio.length === 0 ? problems.get(playId) : undefined;
   const tracksProblem = playProblem && (
-    <ListProblem
-      problem={playProblem}
-      failed={words["error.loadTracks"]()}
-      retrying={again.has(playId)}
-      placement="end"
-      onRetry={() => {
-        tracksAskedAgain.current = true;
-        askAgain();
-      }}
+    <ListProblem problem={playProblem} failed={words["error.loadTracks"]()} retrying={again.has(playId)} placement="end" onRetry={askAgain} />
+  );
+
+  // Those of the episode that plays.
+  function tracks() {
+    if (!playReady) return [];
+    if (!answered.has(playId) || (audio.length > 0 && kept.pending)) return waitingTrackLists();
+    return trackLists({
+      audio,
+      subtitles,
+      chosenAudio: chosenTrack(audio, chosenAudio ?? kept.plays(playVersion))?.track.id,
+      chosenSubtitles: chosenSubtitle(subtitles, chosenSubtitles ?? kept.subtitles),
+      onAudio: (id) => {
+        setChosenAudio(id);
+        kept.keep("audio", audio, id);
+      },
+      onSubtitles: (id) => {
+        setChosenSubtitles(id);
+        kept.keep("subtitle", subtitles, id);
+      },
+    });
+  }
+
+  const more = (
+    <TitleMore
+      title={{ id: details.id, kind: "show", name: details.name, seasons: seasons.length, episodes: seasons.reduce((sum, { episodes: listed }) => sum + listed.length, 0) }}
+      // A sample build has no server to tell.
+      marks={sample ? [] : showWatchRows(details.id, details.seasons, season, toPlay?.episode)}
+      questionFor={(row) => watchQuestion(row, details.seasons, details.continueEpisode)}
+      lists={[...tracks(), ...versionLists(versionRows(playVersions, playNames, playVersion, cannot), chooseVersion)]}
+      problem={tracksProblem}
     />
   );
-  // Try again that brings the tracks takes its own button away: the keyboard goes back to Play beside it.
-  const tracksAskedAgain = useRef(false);
-  const tracksMissing = Boolean(playProblem);
-  useLayoutEffect(() => {
-    if (tracksMissing || !tracksAskedAgain.current) return;
-    tracksAskedAgain.current = false;
-    if (document.activeElement !== document.body) return;
-    document.querySelector<HTMLElement>('[data-focus-key="title/primary"]')?.focus();
-  }, [tracksMissing]);
-  const choices = tracksPending || (tracks && kept.pending) ? <TrackChoicesWaiting /> : tracksProblem || tracks || undefined;
 
   return (
     <article className="title-page title-page--card">
@@ -339,8 +324,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
         facts={facts}
         phoneFacts={phoneFacts}
         enriched={enriched}
-        actions={<>{primary}<div className="title-card__marks">{!sample && <ShowWatched details={details} season={season} playing={toPlay?.episode} />}{more}</div></>}
-        choices={choices}
+        actions={<>{primary}{more}</>}
         hold={waited ? "keep" : undefined}
       />
       <section className="title-section" aria-labelledby="episodes-heading">

@@ -72,9 +72,9 @@ export function resumeAction(
 
 // Marking names the episode by its number alone, as a show's card stands for one episode. One with no number, and a
 // special, whose number would read as a regular episode's, is marked by no name.
-export function markAction(episode: Pick<Episode, "number" | "lastNumber" | "seasonSpecials">): string {
+export function markAction(episode: Pick<Episode, "number" | "lastNumber" | "seasonSpecials">, watched = false): string {
   const numbers = episodeNumbers(episode);
-  if (numbers === undefined || episode.seasonSpecials) return words["action.markWatched"]();
-  if (spansNumbers(episode)) return words["action.markEpisodesWatched"]({ numbers });
-  return words["action.markEpisodeWatched"]({ episode: numbers });
+  if (numbers === undefined || episode.seasonSpecials) return words[watched ? "action.markNotWatched" : "action.markWatched"]();
+  if (spansNumbers(episode)) return words[watched ? "action.markEpisodesNotWatched" : "action.markEpisodesWatched"]({ numbers });
+  return words[watched ? "action.markEpisodeNotWatched" : "action.markEpisodeWatched"]({ episode: numbers });
 }

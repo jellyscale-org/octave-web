@@ -28,14 +28,28 @@ test("a season or show with no regular episodes is not watched", () => {
   assert.equal(showWatched([]), false);
 });
 
-test("a show's menu names the episode Play names, the season showing and the whole show", () => {
+test("a show's rows name what each one marks: the episode Play names, the season showing and the whole show", () => {
   const second = season(2, [true, true]);
   const rows = showWatchRows("show", [season(1, [false]), second], second, episode("play", 4, { name: "Storm Signal" }));
   assert.deepEqual(rows, [
-    { scope: "episode", id: "play", label: "4 · \u2068Storm Signal\u2069", watched: false },
-    { scope: "season", id: "season-2", label: "Season 2", watched: true, season: 2 },
-    { scope: "show", id: "show", label: "Whole show", watched: false },
+    { scope: "episode", id: "play", label: "Mark episode 4 as watched", watched: false },
+    { scope: "season", id: "season-2", label: "Mark season 2 as not watched", watched: true, season: 2 },
+    { scope: "show", id: "show", label: "Mark whole show as watched", watched: false },
   ]);
+});
+
+test("each row says which way it marks, for several episodes in one file, a season with its own name and the whole show", () => {
+  const labels = (watched: boolean) => {
+    const named = { ...season(2, [watched]), name: "The Last Winter" };
+    return showWatchRows("show", [named], named, episode("play", 4, { lastNumber: 5, watched })).map((row) => row.label);
+  };
+  assert.deepEqual(labels(false), ["Mark episodes 4 and 5 as watched", "Mark \u2068The Last Winter\u2069 as watched", "Mark whole show as watched"]);
+  assert.deepEqual(labels(true), ["Mark episodes 4 and 5 as not watched", "Mark \u2068The Last Winter\u2069 as not watched", "Mark whole show as not watched"]);
+});
+
+test("a watched special is unmarked by no name, as its number would read as a regular episode's", () => {
+  const [row] = showWatchRows("show", [], undefined, episode("play", 4, { seasonSpecials: true, watched: true }));
+  assert.equal(row?.label, "Mark as not watched");
 });
 
 test("with the specials showing there is no season row, and an episode not ready has none", () => {

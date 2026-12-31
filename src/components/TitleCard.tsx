@@ -2,34 +2,13 @@ import { useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
 import type { DisplayTitle } from "../data/display.ts";
 import type { TitleFacts } from "../data/titleFacts.ts";
 import { isolate } from "../data/untrusted.ts";
-import { ChoiceMenu } from "./ChoiceMenu.tsx";
-import { Icon } from "./Icons.tsx";
 import { LineDescription } from "./LineDescription.tsx";
-import type { ChoiceRowProps } from "./TrackChoices.tsx";
 import { Stage } from "./Stage.tsx";
 import { GenreChips } from "./TitleFacts.tsx";
 import { useTabBar } from "./TabBar.tsx";
 import { useNameFit } from "./useNameFit.ts";
 import { useSideways } from "./useSideways.ts";
 import { useTitleInPicture } from "./useTitleInPicture.ts";
-
-// A quiet choice on the card: what it chooses in secondary text, the value in use, a chevron. With nothing else to
-// choose it is only words.
-export function CardChoice({ label, value, oneLine, choices, onPick }: ChoiceRowProps) {
-  const name = <span className="card-choice__label">{label}</span>;
-  const shown = <span className={oneLine ? "card-choice__line" : undefined}>{value}</span>;
-  if (choices.length < 2) return <span className="card-choice card-choice--fixed">{name} {shown}</span>;
-  return (
-    <ChoiceMenu
-      name={label}
-      className="card-choice"
-      closesOnTab
-      button={<>{name}{" "}{shown}<Icon name="down" /></>}
-      choices={choices}
-      onPick={onPick}
-    />
-  );
-}
 
 // Where a waiting page's words stood on its stage, by title, so the page that follows keeps them there.
 const heldWords = new Map<string, number>();
@@ -69,10 +48,8 @@ interface TitleCardProps {
   phoneFacts: string;
   // What the server's enrichment says of the title: its genres and description show here, the rest below.
   enriched?: Pick<TitleFacts, "genres" | "description">;
-  // Play, or the words that take its place.
+  // Play, or the words that take its place, and More.
   actions: ReactNode;
-  // Audio, Subtitles and Version, on their own line beneath.
-  choices?: ReactNode;
   // A page waiting for its details notes where its words stand; the page drawn after it keeps them there.
   hold?: "note" | "keep";
 }
@@ -101,12 +78,12 @@ function Details({ label, phoneFacts, enriched, narrow, oneLine }: DetailsProps)
 }
 
 // A film's or show's page on its stage. In a window at least 600 px wide: the facts, the title, its genres and
-// description, then Play and the choices. Under 600 px: the title, one plain line, and a teaser of the description,
+// description, then Play and More. Under 600 px: the title, one plain line, and a teaser of the description,
 // which is read in full below the stage. On a phone held sideways Play comes straight after the title, and the genres
-// and description after Play. They are one tree: the title, Play and the choices never move in it, so they keep the
+// and description after Play. They are one tree: the title, Play and More never move in it, so they keep the
 // viewer's focus and an open menu as the window changes. Where the title is left to a picture whose own art shows it, the
 // heading is for a screen reader and the description keeps to one line.
-export function TitleCard({ name, headingRef, title, label, facts, phoneFacts, enriched, actions, choices, hold }: TitleCardProps) {
+export function TitleCard({ name, headingRef, title, label, facts, phoneFacts, enriched, actions, hold }: TitleCardProps) {
   const narrow = useTabBar();
   const sideways = useSideways();
   const { inPicture, judged, art } = useTitleInPicture(title);
@@ -126,7 +103,6 @@ export function TitleCard({ name, headingRef, title, label, facts, phoneFacts, e
       </div>
       <div className="title-card__actions">{actions}</div>
       {sideways && <div className="title-card__details">{details}</div>}
-      {choices}
     </Stage>
   );
 }
