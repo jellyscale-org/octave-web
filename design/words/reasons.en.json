@@ -32,6 +32,9 @@
     "ask-operator": {"label": "action.ok", "sentence": "{serverNamed, select, yes {Ask whoever runs {serverName}.} other {Ask whoever runs the server.}}", "meaning": "Only whoever runs the server can change this."},
     "check-address": {"label": "action.ok", "sentence": "{serverNamed, select, yes {Check the address with whoever runs {serverName}.} other {Check the address with whoever runs the server.}}", "meaning": "The viewer needs the server’s correct address."},
     "update-app": {"label": "action.ok", "sentence": "Updating Octave may fix it.", "meaning": "This server will not accept the request as sent."},
+    "enter-pin": {"label": "action.ok", "meaning": "The household’s PIN must be entered first; Octave has no place to enter it yet.", "designReview": true},
+    "sign-in-again": {"label": "action.ok", "meaning": "The person must sign in afresh to manage the account; Octave has no way to do that yet.", "designReview": true},
+    "switch-profile": {"label": "action.ok", "meaning": "A profile without limits must be chosen first.", "designReview": true},
     "none": {"label": "action.ok", "meaning": "Nothing to do; the viewer goes on.", "workingName": true},
     "unknown": {"label": "action.tryAgain", "meaning": "An action Octave does not know: treated as retry."}
   },
@@ -384,6 +387,46 @@
     },
     "metadata-provider-unavailable": {
       "when": "The service that titles’ details come from didn’t answer.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "access-changed": {
+      "when": "The playback ended because what this profile or device may play changed.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "limited-profile": {
+      "when": "A limited profile may not do this.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "management-required": {
+      "when": "Managing the account needs a fresh sign-in.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "pin-invalid": {
+      "when": "The household’s PIN entered was wrong.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "pin-not-valid": {
+      "when": "A new household PIN isn’t 4 to 8 digits.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "pin-rate-limited": {
+      "when": "Too many wrong PINs were entered; the server says how long to wait.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "pin-required": {
+      "when": "This profile or action needs the household’s PIN.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "subtitle-preparing": {
+      "when": "The server is still reading this subtitle out of the film.",
       "use": "octave.unknown-reason",
       "designReview": true
     }
