@@ -49,3 +49,34 @@ test("another sound is named by the table alone, never by the file's title", () 
   const sound = commentary("A very long note the file carries", { commentary: false });
   assert.deepEqual(rows(sound, { ...sound, id: "second" }), [[stereo, undefined], [`${stereo} (2)`, undefined]]);
 });
+
+test("a sound detail leaves a commentary's name, however the file writes it", () => {
+  const speaker = "Commentary with Mira Holt";
+  for (const details of [
+    "Dolby Digital Audio / 2.0 / 48 kHz / 192 kbps / DN -31dB",
+    "DTS-HD Master Audio / 2.0 / 48 kHz / 1509 kbps / 24-bit (DTS Core: 2.0 / 48 kHz / 768 kbps / 24-bit)",
+    "DTS Audio / LPCM Audio / Stereo Audio / MPEG Audio / MP2 / AAC LC",
+    "DD2.0 / DDP5.1 / AAC2.0 / 1,509 kbps / Dual Mono / 2-channel",
+    "ENG / (eng) / Catalan / Cantonese / Mandarin / Tamil / Persian / English (US)",
+  ]) assert.deepEqual(lines(commentary(`${speaker} / ${details}`)), [speaker], details);
+  assert.deepEqual(lines(commentary(`${speaker} (DTS-HD MA / 24-bit)`)), [speaker]);
+  for (const title of ["Commentary (eng)", "Commentary AAC LC 2.0", "2-channel commentary"]) {
+    assert.deepEqual(lines(commentary(title), commentary())[0], "Commentary 1", title);
+  }
+});
+
+test("a part that may name a person or a subject stays", () => {
+  for (const title of [
+    "Commentary by Mira French / the French cut",
+    "Commentary by Mira Holt / Ben",
+    "Commentary by Mira Holt / 1998",
+    "Commentary by Mira Holt (JK) / Part (2)",
+    "Commentary by Mira Holt (restored / 2.0 print)",
+  ]) assert.deepEqual(lines(commentary(title)), [title]);
+});
+
+test("names that show the same words are numbered", () => {
+  assert.deepEqual(lines(commentary("Same words"), commentary("Commentary: Same words", { id: "second" })), [
+    "Commentary: Same words", "Commentary: Same words (2)",
+  ]);
+});

@@ -1,5 +1,5 @@
 import type { Track } from "../contract/models.ts";
-import { languageName, languageNames, withPurposes } from "../player/labels.ts";
+import { knownLanguage, languageName, languageNames, withPurposes } from "../player/labels.ts";
 import { words } from "../words.ts";
 import { cleanName, isolate } from "./untrusted.ts";
 
@@ -81,16 +81,17 @@ function tableName(track: Track, language: string): string {
   return withPurposes(named, { audioDescription: track.audioDescription, forHardOfHearing: track.hearingImpaired });
 }
 
-const languageCodes = ["ar", "cs", "da", "de", "el", "en", "es", "fi", "fr", "he", "hi", "hu", "id", "it", "ja", "ko", "nl", "no", "pl", "pt", "ro", "ru", "sv", "th", "tr", "uk", "vi", "zh"];
+const letters = [..."abcdefghijklmnopqrstuvwxyz"];
+// Every language the platform names by two letters.
+const platformLanguages = new Set(letters.flatMap((first) => letters.flatMap((second) => knownLanguage(first + second) ?? [])));
 
 // What a title says of the sound itself: a language, a format, a channel count, a sample or bit rate, a dialogue level.
 const soundDetail = [
-  String.raw`\d+(?:\.\d+)? ?(?:[km]bps|[km]b/s|k?hz|ch(?:annels?)?|-?bits?|db)`,
+  String.raw`\d+(?:[.,]\d+)?[ -]?(?:[km]bps|[km]b/s|k?hz|ch(?:annels?)?|bits?|db)`,
   String.raw`(?:dn|dialnorm|dialog(?:ue)? (?:normali[sz]ation|level))(?: ?-?\d+)?(?: ?db)?`,
-  String.raw`\d\.\d|mono|stereo|surround`,
-  String.raw`dolby|digital|plus|truehd|atmos|dts(?:-?hd)?(?:[ :]?(?:ma|hra|x))?|master audio|e-?ac-?3|ac-?3|dd\+?|ddp|ex`,
-  "aac|flac|opus|alac|mp3|vorbis|l?pcm",
-  ...languageCodes.map((code) => languageName(code)),
+  String.raw`(?:dolby|digital|plus|truehd|atmos|dts(?:-?hd)?(?:[ :]?(?:ma|hra|x))?|e-?ac-?3|ac-?3|dd\+?|ddp|aac|flac|opus|alac|mp[23]|vorbis|l?pcm)(?: ?\d\.\d)?`,
+  String.raw`\d\.\d|dual|mono|stereo|surround|master|audio|core|mpeg|lc|ex`,
+  String.raw`(?:${[...platformLanguages, "Cantonese", "Mandarin"].join("|")})(?: \([a-z]{2}\))?`,
 ].join("|");
 
 const wholeWords = (alternatives: string) => new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${alternatives})(?![\p{L}\p{N}])`, "giu");
@@ -98,11 +99,20 @@ const wholeWords = (alternatives: string) => new RegExp(String.raw`(?<![\p{L}\p{
 const soundDetails = wholeWords(soundDetail);
 const namesNobody = wholeWords("commentary|audio|track");
 
-const onlySound = (part: string) => !/[\p{L}\p{N}]/u.test(part.replace(soundDetails, " "));
+// A three-letter language code counts only alone and in one case, as "Ben" and "Sam" are codes too.
+const isCode = (part: string) => /^(?:[a-z]{3}|[A-Z]{3})$/.test(part) && knownLanguage(part) !== undefined;
+
+const onlySound = (part: string) => isCode(part) || !/[\p{L}\p{N}]/u.test(part.replace(soundDetails, " "));
+
+const bracketed = /\s*(?:\(([^()]*)\)|\[([^[\]]*)\])/g;
+// Between parts, never inside a bracket, so no name ends with half of one.
+const betweenParts = / \/ (?![^()[\]]*[)\]])/;
 
 // The title's words without its sound details; none where what is left names nobody.
 function speakerWords(title: string | null | undefined): string | undefined {
-  const kept = cleanName(title ?? "").split(" / ").filter((part) => !onlySound(part)).join(" / ");
+  const spoken = cleanName(title ?? "").replace(bracketed, (group: string, round?: string, square?: string) =>
+    (round ?? square ?? "").split(" / ").every(onlySound) ? "" : group);
+  const kept = spoken.split(betweenParts).filter((part) => !onlySound(part)).join(" / ");
   return /\p{L}/u.test(kept.replace(soundDetails, " ").replace(namesNobody, " ")) ? kept : undefined;
 }
 
@@ -119,6 +129,8 @@ export interface SoundName {
   label: string;
   // The table's label, beneath a commentary's first line.
   detail?: string;
+  // A commentary's first line as shown, before any number tells it from an equal one.
+  line?: string;
 }
 
 // The audio tracks of one version in its file's order, numbered where two read the same, both lines compared.
@@ -130,9 +142,11 @@ export function soundNames(tracks: readonly Track[]): SoundName[] {
     const table = tableName(track, languages[index] ?? languageName(track.language));
     const label = track.commentary ? speakerLine(track.title, commentaries.indexOf(track) + 1, commentaries.length) : table;
     const detail = track.commentary ? table : undefined;
-    const alike = `${label}\n${detail}`;
+    // Compared as shown, without the marks that isolate a title's words.
+    const line = label.replace(/[\u2068\u2069]/g, "");
+    const alike = `${line}\n${detail}`;
     const count = (seen.get(alike) ?? 0) + 1;
     seen.set(alike, count);
-    return { track, label: count === 1 ? label : words["tracks.numbered"]({ name: label, number: count }), ...(detail && { detail }) };
+    return { track, label: count === 1 ? label : words["tracks.numbered"]({ name: label, number: count }), ...(detail && { detail, line }) };
   });
 }

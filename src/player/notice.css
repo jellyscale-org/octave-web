@@ -72,6 +72,13 @@
   font-weight: var(--ref-font-weight-semibold);
 }
 
+.player-notice__panel--clamped p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 @media (forced-colors: active) {
   .player-notice__panel {
     border: 1px solid ButtonText;

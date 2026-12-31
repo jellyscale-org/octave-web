@@ -474,8 +474,11 @@
   -webkit-line-clamp: 2;
 }
 
-.sheet-row .menu__words .menu__detail {
+/* It sits at the name's edge, in regular weight. */
+.menu__words .menu__detail {
   max-inline-size: none;
+  padding: 0;
+  font-weight: var(--ref-font-weight-regular);
 }
 
 @media (hover: hover) and (pointer: fine) {

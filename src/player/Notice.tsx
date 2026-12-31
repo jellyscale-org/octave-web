@@ -5,9 +5,10 @@ import { IconButton } from "./IconButton.tsx";
 import { serverAddress } from "./tooSlow.ts";
 import type { NoticeHandle } from "./useNotice.ts";
 
-function Panel({ name, icon, title, body }: { name: string; icon: ReactNode; title: string; body?: string }) {
+// `clamped` holds each line to two, for a track name the file made long. A screen reader still gets it whole.
+function Panel({ name, icon, title, body, clamped }: { name: string; icon: ReactNode; title: string; body?: string; clamped?: boolean }) {
   return (
-    <div className={`player-notice__panel player-notice__panel--${name}`}>
+    <div className={`player-notice__panel player-notice__panel--${name}${clamped ? " player-notice__panel--clamped" : ""}`}>
       {icon}
       <p className="player-notice__title">{title}</p>
       {body !== undefined && <p className="player-notice__body">{body}</p>}
@@ -58,6 +59,7 @@ export function Notice({ notice, kind, onFocusLost }: {
           {showing === "refusedSound" && sound && (
             <Panel
               name="note"
+              clamped
               icon={info}
               title={words["player.refusedSound.picked"]({ picked: sound.picked })}
               body={sound.previous === undefined ? undefined : words["player.refusedSound.playing"]({ previous: sound.previous })}
