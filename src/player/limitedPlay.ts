@@ -5,6 +5,8 @@ import type { PlayRequest } from "../contract/models.ts";
 import type { CatalogResult } from "../data/catalog.ts";
 import { askOrder, ceilingOf, effectiveLimit, isAbove, refusalAfterAll, type PictureAsk, type PictureLimit, type PlayFacts } from "../data/pictureLimit.ts";
 import { sizeName } from "../data/titleDetails.ts";
+import { tracksByVersion } from "./languageHints.ts";
+import { sameSubtitle } from "./movedVersion.ts";
 import type { LimitFacts, PlaybackServer, PlaybackTarget, UnmetLimit } from "./playbackSessionTypes.ts";
 
 // The limit a playback was asked with.
@@ -28,22 +30,40 @@ function holding(target: PlaybackTarget, trackId: string | undefined): string | 
   return target.versions?.find((version) => version.tracks?.some((track) => track.id === trackId))?.id;
 }
 
-function factsFor(saved: PictureLimit, request: PlayRequest, target: PlaybackTarget, facts: LimitFacts, larger?: Playback): PlayFacts {
-  const byHand = target.versionPicked ? target.versionId : undefined;
-  const picked = holding(target, request.audioTrackId ?? request.subtitleTrackId) ?? byHand;
+// The tracks the viewer picked by hand in this visit. Any other the Play names came from what the profile saved or kept,
+// and another version may play its own.
+type ByHand = ReadonlySet<string | undefined>;
+
+function factsFor(saved: PictureLimit, request: PlayRequest, target: PlaybackTarget, byHand: ByHand, facts: LimitFacts, larger?: Playback): PlayFacts {
+  const held = [request.audioTrackId, request.subtitleTrackId].find((trackId) => byHand.has(trackId) && trackId !== undefined);
+  const picked = holding(target, held) ?? (target.versionPicked ? target.versionId : undefined);
   // A version that came back too large is that large, whatever the title said of it.
   const versions = (target.versions ?? []).map((version) =>
     version.id === larger?.versionId ? { ...version, picture: larger.how.picture } : version);
   return { ...facts, limit: saved, versions, picked, asked: larger?.versionId ?? request.versionId };
 }
 
-function planned(request: PlayRequest, limit: PictureLimit, { versionId, renditionId }: PictureAsk): PlayRequest {
-  return {
+const trackKinds = [["audioTrackId", "audio"], ["subtitleTrackId", "subtitle"]] as const;
+
+// The Play for one picture. A saved or kept track goes as that version's own, or not at all where it has none.
+function planned(request: PlayRequest, limit: PictureLimit, { versionId, renditionId }: PictureAsk, target: PlaybackTarget, byHand: ByHand) {
+  const asked: PlayRequest = {
     ...request,
     maxBitrate: ceilingOf(limit),
     ...(versionId === undefined ? {} : { versionId }),
     ...(renditionId === undefined ? {} : { renditionId }),
   };
+  let lacks = false;
+  for (const [field, kind] of trackKinds) {
+    const trackId = asked[field];
+    if (trackId === undefined || byHand.has(trackId) || asked.versionId === undefined) continue;
+    const own = sameSubtitle(tracksByVersion(target.versions ?? [], kind), trackId, asked.versionId);
+    if (own === undefined) {
+      delete asked[field];
+      lacks ||= kind === "audio";
+    } else asked[field] = own;
+  }
+  return { asked, lacks };
 }
 
 // The refusals that say this picture can't be made, where a smaller one may.
@@ -96,22 +116,27 @@ export async function startWithin(
   end: (playbackId: string) => Promise<void>,
   signal: AbortSignal,
   superseded: () => boolean,
+  byHand: ByHand,
 ): Promise<WithinLimit> {
   const facts = await server.limitFacts(target.titleId, request.device, signal);
   if (!facts || superseded()) return { answer: { kind: "failed" } };
   const limit = effectiveLimit(saved, facts.minimum);
   if (limit === null) return { answer: await server.start(request) };
-  const planFacts = factsFor(limit, request, target, facts);
+  const planFacts = factsFor(limit, request, target, byHand, facts);
   let larger: Playback | undefined;
   const overLimit = () => ({ answer: cannotMeet, unmet: unmetLimit(limit, target, planFacts, larger) });
   const sent: PlayRequest[] = [];
   const send = (ask: PictureAsk) => {
-    const asked = planned(request, limit, ask);
+    const { asked } = planned(request, limit, ask, target, byHand);
     sent.push(asked);
     return server.start(asked);
   };
+  // Versions with the saved or kept sound are asked before those without: hearing the film in that language matters more
+  // than its picture's size.
+  const inOrder = (asks: readonly PictureAsk[]) =>
+    [...asks].sort((first, second) => Number(planned(request, limit, first, target, byHand).lacks) - Number(planned(request, limit, second, target, byHand).lacks));
   const reasons: string[] = [];
-  let made = await firstMade(askOrder(planFacts), send, reasons, superseded);
+  let made = await firstMade(inOrder(askOrder(planFacts)), send, reasons, superseded);
   // A superseded answer goes back as it is, for the session to end.
   if (superseded()) return { answer: made?.answer ?? { kind: "failed" } };
   if (made?.answer.kind === "ok" && isAbove(made.answer.value.how.picture, limit)) {
@@ -120,7 +145,7 @@ export async function startWithin(
     // A rendition was already named: asking again could only repeat it.
     if (made.ask.renditionId !== undefined) return overLimit();
     const { versionId: largerVersion } = larger;
-    const again = askOrder(factsFor(limit, request, target, facts, larger))
+    const again = inOrder(askOrder(factsFor(limit, request, target, byHand, facts, larger)))
       .filter((ask) => ask.renditionId !== undefined || (ask.versionId !== undefined && ask.versionId !== largerVersion))
       .filter((ask) => !sent.some((asked) => asked.versionId === ask.versionId && asked.renditionId === ask.renditionId));
     if (again.length === 0) return overLimit();

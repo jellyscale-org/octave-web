@@ -94,7 +94,22 @@ function needsNoConverting({ id }: Version, playability: PlayFacts["playability"
   return playability.get(id)?.renditions?.some((rendition) => rendition.picture.sent === "as-it-is") === true;
 }
 
-export function planPlay({ limit: saved, minimum, versions, playability, showsHdr, picked, asked }: PlayFacts): PlayPlan {
+// 720p or more. A picture of unknown size counts as the limit's.
+function isHd(picture: Size | null, limit: PictureLimit): boolean {
+  return picture === null ? limit >= 720 : picture.width >= 1280 || picture.height >= 720;
+}
+
+// The versions within the limit: HD ones needing no converting, then the other HD ones, then the smaller ones.
+function preferred(versions: readonly Version[], limit: PictureLimit, { showsHdr, playability }: PlayFacts): Version[] {
+  const rank = (version: Version) =>
+    2 * Number(isHd(version.picture, limit)) + Number(needsNoConverting(version, playability));
+  return versions.filter((version) => !isAbove(version.picture, limit))
+    .sort(bestFirst(showsHdr))
+    .sort((first, second) => rank(second) - rank(first));
+}
+
+export function planPlay(facts: PlayFacts): PlayPlan {
+  const { limit: saved, minimum, versions, playability, showsHdr, picked, asked } = facts;
   const limit = effectiveLimit(saved, minimum);
   const named = picked ?? asked;
   if (limit === null) return { kind: "send", versionId: named };
@@ -102,19 +117,20 @@ export function planPlay({ limit: saved, minimum, versions, playability, showsHd
   const playable = versions.filter((version) => playability.get(version.id)?.playable !== false);
   const candidates = picked === undefined ? playable : versions.filter((version) => version.id === picked);
   if (candidates.length === 0) return { kind: "send", maxBitrate, versionId: named };
-  const within = candidates.filter((version) => !isAbove(version.picture, limit)).sort(bestFirst(showsHdr))
-    .sort((first, second) => Number(needsNoConverting(second, playability)) - Number(needsNoConverting(first, playability)));
-  if (within[0]) {
-    // With one version there is nothing to choose, so the Play names no more than it would.
-    const versionId = versions.length > 1 ? within[0].id : named;
-    return { kind: "send", maxBitrate, versionId };
-  }
+  const [best] = preferred(candidates, limit, facts);
+  // With one version there is nothing to choose, so the Play names no more than it would.
+  const sendBest = (): PlayPlan => ({ kind: "send", maxBitrate, versionId: versions.length > 1 ? best?.id : named });
+  if (best && (limit < 720 || isHd(best.picture, limit))) return sendBest();
+  // A version below HD waits for any HD picture the server can convert to.
+  const sizes = best ? pictureLimits.filter((size) => size <= limit && size >= 720) : [limit];
   const askedFirst = [...candidates].sort((first, second) => Number(second.id === asked) - Number(first.id === asked));
-  for (const version of askedFirst) {
-    const renditionId = renditionFor(playability.get(version.id)?.renditions ?? [], limit, showsHdr);
-    if (renditionId !== undefined) return { kind: "send", maxBitrate, versionId: version.id, renditionId };
+  for (const size of sizes) {
+    for (const version of askedFirst) {
+      const renditionId = renditionFor(playability.get(version.id)?.renditions ?? [], size, showsHdr);
+      if (renditionId !== undefined) return { kind: "send", maxBitrate, versionId: version.id, renditionId };
+    }
   }
-  return { kind: "cannot-meet" };
+  return best ? sendBest() : { kind: "cannot-meet" };
 }
 
 export interface PictureAsk {
@@ -130,7 +146,9 @@ function playableVersions({ versions, playability, picked }: PlayFacts): Version
 // Every picture of this size: the versions that are that size, those needing no converting first, then an SDR re-encode
 // of each other version. A picture of unknown size counts as the limit's.
 function picturesOf(candidates: readonly Version[], size: PictureLimit, limit: PictureLimit, facts: PlayFacts): PictureAsk[] {
-  const ofSize = ({ picture }: Version) => (picture === null ? size === limit : !isAbove(picture, limit) && sizeHolding(picture) === size);
+  // A picture below HD that only the 720p box holds, as a PAL one does, is asked among the smaller ones.
+  const sizeOf = (picture: Size) => (sizeHolding(picture) === 720 && !isHd(picture, limit) ? 540 : sizeHolding(picture));
+  const ofSize = ({ picture }: Version) => (picture === null ? size === limit : !isAbove(picture, limit) && sizeOf(picture) === size);
   const natives = candidates.filter(ofSize)
     .sort(bestFirst(facts.showsHdr))
     .sort((first, second) => Number(needsNoConverting(second, facts.playability)) - Number(needsNoConverting(first, facts.playability)));
@@ -152,7 +170,10 @@ export function askOrder(facts: PlayFacts): PictureAsk[] {
   if (limit === null) return first;
   const candidates = playableVersions(facts);
   const sizes = pictureLimits.slice(pictureLimits.indexOf(limit));
-  const all: PictureAsk[] = [...first, ...sizes.flatMap((size) => picturesOf(candidates, size, limit, facts))];
+  const unconvertedHd = preferred(candidates, limit, facts)
+    .filter((version) => isHd(version.picture, limit) && needsNoConverting(version, facts.playability))
+    .map((version) => ({ versionId: version.id }));
+  const all: PictureAsk[] = [...first, ...unconvertedHd, ...sizes.flatMap((size) => picturesOf(candidates, size, limit, facts))];
   // A film with one version may be asked without naming it.
   const only = facts.versions.length === 1 ? facts.versions[0]?.id : undefined;
   const key = ({ versionId, renditionId }: PictureAsk) => `${versionId ?? only ?? ""}/${renditionId ?? ""}`;

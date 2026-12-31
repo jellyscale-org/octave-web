@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import type { Playback, PlaybackDelivery } from "../contract/answers.ts";
-import type { CannotPlay, DeviceStatement, PlayRequest, PlaybackReport, Track } from "../contract/models.ts";
+import type { CannotPlay, DeviceStatement, PlayRequest, PlaybackReport, Track, Version } from "../contract/models.ts";
 import type { CatalogResult } from "../data/catalog.ts";
 import type { KeptPicks } from "../data/keptPicks.ts";
 import type { Languages } from "../data/languagePreferences.ts";
@@ -12,6 +12,7 @@ import { mediaLink } from "./playbackAnswer.ts";
 import { createSession, type PlaybackServer, type Session, type SessionState } from "./playbackSession.ts";
 import type { LimitFacts } from "./playbackSessionTypes.ts";
 import type { PictureLimit } from "../data/pictureLimit.ts";
+import { tracksByVersion } from "./languageHints.ts";
 
 const origin = "https://films.example";
 
@@ -5022,4 +5023,63 @@ test("a picture picked by hand is called larger than the limit only where it is"
     assert.equal((states.at(-1) as { unmet?: { picked: boolean } }).unmet?.picked, picked);
     session.close();
   }
+}));
+
+function track(id: string, kind: "audio" | "subtitle", language: string, described = false) {
+  return { id, kind, language, default: language === "eng", forced: false, hearingImpaired: false, commentary: false, audioDescription: described, text: true } as unknown as Track;
+}
+
+const cannotConvert: CatalogResult<Playback> = { kind: "refused", reason: "machines-too-slow", action: "choose-another" };
+
+// A 4K version the server is too slow to convert, and a smaller one it sends as it is.
+function largeAndSmall(largeTracks: Track[], smallTracks: Track[], height: 720 | 480 = 720) {
+  const picture = { ...largeFilm.picture, width: height === 720 ? 1280 : 854, height };
+  const versions = [{ ...largeFilm, tracks: largeTracks }, { ...largeFilm, id: "other", picture, tracks: smallTracks }] as Version[];
+  const listed = factsWithRenditions(720).playability.get("version")?.renditions ?? [];
+  const playability = new Map([["version", { playable: true, renditions: listed.slice(1) }], ["other", { playable: true, renditions: listed.slice(0, 1) }]]);
+  return {
+    target: { titleId: "film", versions, audioOf: tracksByVersion(versions, "audio"), subtitlesOf: tracksByVersion(versions, "subtitle") },
+    options: {
+      languages: frenchSaved,
+      limit: () => 720 as const,
+      limitFacts: { playability, showsHdr: false },
+      answer: (value: Playback, request: PlayRequest) => ({ ...sentAt(1280, 720)(value), versionId: request.versionId ?? value.versionId }),
+      refuseRequest: (request: PlayRequest) => (request.versionId === "other" ? undefined : cannotConvert),
+    },
+  };
+}
+
+const englishAndFrench = (id: string) => [track(`${id}-en`, "audio", "eng"), track(`${id}-fr`, "audio", "fra")];
+
+test("a saved sound does not tie the film to one version: the others are asked with their own track", withTimers(async () => {
+  const described = track("other-described", "audio", "fra", true);
+  const { target, options } = largeAndSmall(englishAndFrench("large"), [described, ...englishAndFrench("other")]);
+  const { session, started, states } = await openLimited(options, target);
+  assert.deepEqual(started.map(({ versionId, audioTrackId }) => [versionId, audioTrackId]), [["other", "other-fr"]]);
+  assert.equal(states.at(-1)?.status, "playing");
+  session.close();
+
+  // The same film with the sound picked by hand on the large version stays with that version.
+  const byHand = await openLimited(options, { ...target, audioTrackId: "large-fr" });
+  assert.equal(byHand.started.some(({ versionId }) => versionId === "other"), false);
+  byHand.session.close();
+}));
+
+test("a smaller copy with the saved sound goes before a version without it", withTimers(async () => {
+  const { target, options } = largeAndSmall([track("large-en", "audio", "eng")], englishAndFrench("other"), 480);
+  const { session, started } = await openLimited(options, target);
+  assert.deepEqual(started.map(({ versionId, audioTrackId }) => [versionId, audioTrackId]), [["other", "other-fr"]]);
+  session.close();
+}));
+
+test("a kept subtitle goes by the id of the version the limit played", withTimers(async () => {
+  let limit: PictureLimit | null = 720;
+  const { target, options } = largeAndSmall([track("large-sub", "subtitle", "fra")], [track("other-sub", "subtitle", "fra")]);
+  const { session, started } = await openLimited({ ...options, languages: undefined, kept: { subtitles: { trackId: "large-sub" } }, limit: () => limit, refuseRequest: undefined }, { ...target, versionId: "version" });
+  assert.equal(started[0]?.subtitleTrackId, "other-sub");
+  limit = null;
+  session.limitChanged();
+  await settle();
+  assert.equal(started.at(-1)?.subtitleTrackId, "other-sub");
+  session.close();
 }));

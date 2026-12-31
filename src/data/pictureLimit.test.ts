@@ -158,3 +158,31 @@ test("what plays without the limit is named only where just one size could", () 
   // Converted without the limit too: its size isn't known.
   assert.equal(widthWithoutLimit({ versions: [film], playability: new Map([["film", playable(reencoded(1280, 720))]]) }), undefined);
 });
+
+function onlyOwn(width: number, height: number): PlayableHere {
+  const rendition = reencoded(width, height);
+  return playable({ ...rendition, id: "own", picture: { ...rendition.picture, sent: "as-it-is" } });
+}
+
+function askedInOrder(versions: Version[], playability: PlayFacts["playability"], limit: 1080 | 720 = 1080) {
+  return askOrder({ limit, versions, playability, showsHdr: false }).map(({ versionId, renditionId }) => [versionId, renditionId]);
+}
+
+test("a version below HD never goes before an HD one that can be converted within the limit", () => {
+  const small = version("small", 854, 480);
+  const hd = version("hd", 1920, 1080);
+  assert.deepEqual(askedInOrder([hd, small], new Map([["small", onlyOwn(854, 480)]])), [["hd", undefined], ["small", undefined]]);
+  // A PAL picture is below HD too, though it is taller than the 540p box.
+  const pal = version("pal", 720, 576);
+  assert.deepEqual(askedInOrder([hd, pal], new Map([["pal", onlyOwn(720, 576)]])), [["hd", undefined], ["pal", undefined]]);
+  // A larger version converted to HD goes before it as well.
+  const toHd = new Map([["film", playable(reencoded(1920, 1080), reencoded(1280, 720))], ["small", onlyOwn(854, 480)]]);
+  assert.deepEqual(askedInOrder([film, small], toHd), [["film", "1920x1080-sdr"], ["film", "1280x720-sdr"], ["small", undefined]]);
+  assert.deepEqual(askedInOrder([film, pal], new Map([["film", playable(reencoded(1280, 720))], ["pal", onlyOwn(720, 576)]])), [["film", "1280x720-sdr"], ["pal", undefined]]);
+});
+
+test("an unconverted version of 720p or more goes before one that needs converting", () => {
+  const versions = [version("hd", 1920, 1080), version("middle", 1280, 720), version("spare", 1280, 720)];
+  const playability = new Map([["middle", onlyOwn(1280, 720)], ["spare", onlyOwn(1280, 720)]]);
+  assert.deepEqual(askedInOrder(versions, playability), [["middle", undefined], ["spare", undefined], ["hd", undefined]]);
+});

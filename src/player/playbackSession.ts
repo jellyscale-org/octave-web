@@ -111,6 +111,8 @@ export function createSession(
   let outOfDate = false;
   // The viewer's audio pick: sent with every Play of this visit, restarts included, and never stored. The title page's
   // picks start it.
+  // The tracks the viewer picked by hand in this visit: only these tie a Picture limit to one version.
+  const byHand = new Set([target.audioTrackId, target.subtitleTrackId]);
   let pick: string | undefined = target.audioTrackId;
   let subtitlePick: string | undefined = target.subtitleTrackId;
   let refusedPick: string | undefined;
@@ -319,7 +321,7 @@ export function createSession(
 
   async function askWithin(saved: NonNullable<ReturnType<PlaybackServer["savedLimit"]>>, request: PlayRequest) {
     const asked = generation;
-    const within = await startWithin(saved, request, target, server, endPlayback, leaving.signal, () => closed || asked !== generation);
+    const within = await startWithin(saved, request, target, server, endPlayback, leaving.signal, () => closed || asked !== generation, byHand);
     unmet = within.unmet;
     tried = within.tried;
     if (within.answer.kind === "ok" && within.limited) limits.set(within.answer.value.id, within.limited);
@@ -420,6 +422,7 @@ export function createSession(
     if (now !== playback.versionId) {
       shown.pickedId = sameSubtitle(target.subtitlesOf, shown.pickedId, now);
       pick = sameSound(pick, selectedAudioTrackId);
+      byHand.add(pick);
       profileSound = sameSound(profileSound, selectedAudioTrackId);
       playback.versionId = now;
       playback.audio = soleSound(selectedAudioTrackId);
@@ -557,7 +560,8 @@ export function createSession(
     if (keptRefused?.clearedAt === subtitlesCleared) undeliverable = toldOf(keptRefused.id);
     if (withoutKeptSubtitle) subtitlePick = undefined;
     // The kept subtitle goes with this visit's later Plays, as a pick does, unless Off was chosen meanwhile.
-    if (!subtitlesChosen) subtitlePick ??= keptSubtitle;
+    // A Picture limit may have played another version than the kept subtitle's: it goes by that one's id.
+    if (!subtitlesChosen) subtitlePick ??= sameSubtitle(target.subtitlesOf, keptSubtitle, playback.versionId);
     const resuming = fromMs === undefined && target.resumeAt !== undefined;
     const start = resuming ? { at: target.resumeAt ?? 0, paused: true } : startOf(playback, waitsPaused ?? paused);
     const needed = neededSubtitles(playback, settled.hints, languages, target.audioOf, subtitlesCleared !== clearedBefore);
@@ -611,6 +615,7 @@ export function createSession(
   async function repick(kind: Kind, trackId: string): Promise<SubtitleOutcome> {
     const playback = reports.current;
     if (!playback) return "overtaken";
+    byHand.add(trackId);
     const before = inFlight();
     generation += 1;
     const asked = generation;
