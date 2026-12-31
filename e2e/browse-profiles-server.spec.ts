@@ -32,12 +32,26 @@ async function switchTo(page: Page, name: string) {
   await screenReady(page, "Home");
 }
 
-const sortPill = (page: Page) => page.getByRole("button", { name: /^Sort: / });
+async function openSheet(page: Page) {
+  await page.getByRole("button", { name: /^Filter and sort/ }).click();
+  return page.getByRole("dialog", { name: "Filter and sort" });
+}
+
+async function closeSheet(page: Page) {
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
 
 async function pickOnSheet(page: Page, order: string) {
-  await sortPill(page).click();
-  await page.getByRole("menuitemradio", { name: order, exact: true }).click();
-  await expect(sortPill(page)).toContainText(order);
+  const row = (await openSheet(page)).getByRole("radio", { name: order, exact: true });
+  await row.click();
+  await expect(row).toBeChecked();
+  await closeSheet(page);
+}
+
+async function expectOnSheet(page: Page, order: string) {
+  await expect((await openSheet(page)).getByRole("radio", { name: order, exact: true })).toBeChecked();
+  await closeSheet(page);
 }
 
 // Under 600 px the person's page offers Switch profile, which opens Who's watching.
@@ -99,16 +113,16 @@ test("Shows keeps its own sort for each profile, under 600 px too, apart from Fi
 
   await switchNarrowTo(page, "Sam");
   await openNarrow(page, "Shows");
-  await expect(sortPill(page)).toContainText("Title, A to Z");
+  await expectOnSheet(page, "Title, A to Z");
   await pickOnSheet(page, "Title, Z to A");
   await openNarrow(page, "Films");
-  await expect(sortPill(page)).toContainText("Title, A to Z");
+  await expectOnSheet(page, "Title, A to Z");
 
   await switchNarrowTo(page, "Maya");
   await openNarrow(page, "Shows");
-  await expect(sortPill(page)).toContainText("Newest added");
+  await expectOnSheet(page, "Newest added");
   await openNarrow(page, "Films");
-  await expect(sortPill(page)).toContainText("Title, A to Z");
+  await expectOnSheet(page, "Title, A to Z");
 });
 
 test("a sort chosen in one tab shows in another tab open on the same profile, without a reload", async ({ context, page }) => {

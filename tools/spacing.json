@@ -128,6 +128,18 @@
       "property": "margin-inline-end",
       "value": "-100cqi",
       "reason": "Not a gap: a printed title may run as wide as the page without widening the words under it, and so the scrim."
+    },
+    {
+      "path": "src/browse.css",
+      "property": "gap",
+      "value": "10px",
+      "reason": "The design's gap between the pills over Films and Shows; the table has no step there."
+    },
+    {
+      "path": "src/sheet.css",
+      "property": "padding-inline",
+      "value": "18px",
+      "reason": "The design's side padding inside a pill of Filter and sort, a size rather than a gap."
     }
   ]
 }

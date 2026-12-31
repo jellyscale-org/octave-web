@@ -37,7 +37,7 @@ async function loadToEnd(page: Page, count: RegExp) {
   await expect(page.getByText(count)).toBeVisible();
 }
 
-test("Films loads the server's pages only as the viewer nears the end, in its title order, with no filters it can't answer", async ({ page }) => {
+test("Films loads the server's pages only as the viewer nears the end, in its title order, with no filter on", async ({ page }) => {
   const sent = recordRequests(page);
   await openSignedIn(page, films);
   const grid = page.getByRole("grid", { name: "Films" });
@@ -48,7 +48,7 @@ test("Films loads the server's pages only as the viewer nears the end, in its ti
   await expect(page.getByText(/^\d+ films$/)).toHaveCount(0);
   expect(listRequests(sent, "/api/v1/films")).toHaveLength(1);
   await expect(page.getByRole("button", { name: sortName })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Not watched yet" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Not watched yet" })).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("button", { name: "Clear all" })).toHaveCount(0);
 
   await loadToEnd(page, /^354 films$/);
@@ -753,12 +753,12 @@ test("a sign-in the server ends while the trip is under way leaves the viewer si
   expect(await storedSignIn(page)).toBeNull();
 });
 
-test("the faint wordmark steps aside from the sort pill at the window's foot in a narrow window", async ({ page }) => {
+test("the faint wordmark steps aside from the pill at the window's foot in a narrow window", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await page.route((address) => address.pathname === "/api/v1/films", refusal("unavailable", "retry", 503));
   await openSignedIn(page, films);
   await expect(page.getByRole("alert")).toHaveText("Couldn’t load your films.");
-  await expect(page.getByRole("button", { name: /^Sort/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: words["action.filters"]() })).toBeVisible();
   const mark = page.locator(".faint-wordmark");
   await expect(mark).toBeHidden();
 
@@ -767,7 +767,7 @@ test("the faint wordmark steps aside from the sort pill at the window's foot in 
 });
 
 const windows = [
-  { name: "on a phone", viewport: { width: 390, height: 844 }, sort: words["sort.pill"]({ order: words["sort.titleAscending"]() }) },
+  { name: "on a phone", viewport: { width: 390, height: 844 }, sort: words["action.filters"]() },
   { name: "in a wide window", viewport: { width: 1280, height: 720 }, sort: sortName },
 ];
 

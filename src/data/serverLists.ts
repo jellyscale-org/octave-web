@@ -1,11 +1,10 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Action, Film, LetterListLetter, Show } from "../contract/models.ts";
-import { filmLetters, filmPage, showLetters, showPage, type CatalogOrder, type CatalogRequest, type CatalogResult } from "./catalog.ts";
+import { filmLetters, filmPage, showLetters, showPage, type CatalogOrder, type CatalogRequest, type CatalogResult, type ListFilters } from "./catalog.ts";
 import { letterOf, type BrowseKind, type SortId } from "./browse.ts";
 import type { DisplayTitle } from "./display.ts";
 import { answersEra, keptAnswers, leavesKept } from "./keptAnswers.ts";
 import { letteredArt, posterArt, wideArt } from "./posters.ts";
-import { onTitleChange } from "./titleChanges.ts";
+import { filterQuery, type TitleFilters } from "./titleFilters.ts";
 import { cleanName } from "./untrusted.ts";
 
 // Vite replaces this at build time: sample builds keep their invented library, every other build asks the server.
@@ -90,12 +89,12 @@ export async function listPage(kind: BrowseKind, request: CatalogRequest): Promi
   return { kind: "ok", value: { titles: shows.value.shows.map((show) => displayed(show, "show")), next: shows.value.next } };
 }
 
-async function letterStarts(kind: BrowseKind, order: CatalogOrder): Promise<readonly LetterListLetter[] | undefined> {
-  const answer = kind === "films" ? await filmLetters(order) : await showLetters(order);
+async function letterStarts(kind: BrowseKind, order: CatalogOrder, filters: ListFilters): Promise<readonly LetterListLetter[] | undefined> {
+  const answer = kind === "films" ? await filmLetters(order, filters) : await showLetters(order, filters);
   return answer.kind === "ok" ? answer.value : undefined;
 }
 
-// One list for one kind and order, always one unbroken stretch from where it starts: the start of the list, or
+// One list for one kind, order and set of filters, always one unbroken stretch from where it starts: the start of the list, or
 // where a letter begins. Pages load on only as the viewer nears the end. A letter not loaded yet starts the list
 // again at the server's place for it; the letters are the way back to anything before it, so no title is skipped.
 export class ListLoader {
@@ -131,10 +130,12 @@ export class ListLoader {
 
   private readonly kind: BrowseKind;
   private readonly sort: SortId;
+  private readonly filters: ListFilters;
 
-  constructor(kind: BrowseKind, sort: SortId) {
+  constructor(kind: BrowseKind, sort: SortId, filters: TitleFilters) {
     this.kind = kind;
     this.sort = sort;
+    this.filters = filterQuery(filters);
   }
 
   subscribe = (listener: () => void) => {
@@ -147,7 +148,11 @@ export class ListLoader {
   // Letter positions belong to name order; in another order they only say which letters have titles.
   private askStarts(): Promise<readonly LetterListLetter[] | undefined> {
     const order = serverOrder[this.sort];
-    return letterStarts(this.kind, order.sort === "name" ? order.order : "asc");
+    return letterStarts(this.kind, order.sort === "name" ? order.order : "asc", this.filters);
+  }
+
+  private askPage(from: string | undefined) {
+    return listPage(this.kind, { ...serverOrder[this.sort], ...this.filters, from, limit: pageSize });
   }
 
   async start() {
@@ -185,7 +190,7 @@ export class ListLoader {
     let next: string | null;
     do {
       if (from !== undefined) asked.add(from);
-      const answer = await listPage(this.kind, { ...serverOrder[this.sort], from, limit: pageSize });
+      const answer = await this.askPage(from);
       if (generation !== this.generation) return;
       if (answer.kind !== "ok") return this.endRefresh(problemOf(answer));
       fresh.push(...answer.value.titles);
@@ -208,6 +213,13 @@ export class ListLoader {
     if (this.loading) this.outdated = true;
     else void this.refresh();
   };
+
+  // A mark the server has taken changes that one fact on the title, and nothing else in the list.
+  noteWatched(titleId: string, watched: boolean) {
+    if (!this.titles.some((title) => title.id === titleId)) return;
+    this.titles = this.titles.map((title) => (title.id === titleId ? { ...title, watched } : title));
+    this.publish();
+  }
 
   private refreshOutdated(): boolean {
     if (!this.outdated) return false;
@@ -289,7 +301,7 @@ export class ListLoader {
     if (from !== undefined) this.asked.add(from);
     this.resume = from;
     this.loading = true;
-    const answer = await listPage(this.kind, { ...serverOrder[this.sort], from, limit: pageSize });
+    const answer = await this.askPage(from);
     // The first page shows with its letters, so a letter chosen at once can use the server's place for it.
     await this.startsKnown;
     if (generation !== this.generation) return;
@@ -331,48 +343,4 @@ export class ListLoader {
     }
     this.listeners.forEach((listener) => listener());
   }
-}
-
-const idle = new ListLoader("films", "titleAsc");
-// Each kind in the two orders a viewer is most likely to come back to.
-const keptLists = keptAnswers<ListLoader>(4);
-
-// A list already shown here shows at once, as far as it was loaded, while it is asked for again. A list asked for
-// again after a problem starts afresh.
-function keptList(kind: BrowseKind, sort: SortId, attempt: number): ListLoader | undefined {
-  if (!listsFromServer || attempt > 0) return undefined;
-  const kept = keptLists.kept(`${kind} ${sort}`);
-  return kept?.snapshot.status === "ready" ? kept : undefined;
-}
-
-// The server's list for one kind and order; `attempt` changes to ask again after the first page failed.
-export function useServerList(kind: BrowseKind, sort: SortId, attempt: number): { list: ServerList; loader: ListLoader } {
-  const key = `${kind} ${sort} ${attempt}`;
-  const [held, setHeld] = useState(() => ({ key, loader: keptList(kind, sort, attempt) ?? idle }));
-  useEffect(() => {
-    if (!listsFromServer) return;
-    const kept = keptList(kind, sort, attempt);
-    const loader = kept ?? new ListLoader(kind, sort);
-    setHeld({ key, loader });
-    if (kept) {
-      kept.resumePaging();
-      void kept.refresh();
-    } else {
-      keptLists.keep(`${kind} ${sort}`, loader, answersEra());
-      void loader.start();
-    }
-    const stopListening = onTitleChange(() => {
-      keptLists.keep(`${kind} ${sort}`, loader, answersEra());
-      loader.titleChanged();
-    });
-    return () => {
-      stopListening();
-      loader.stop();
-    };
-  }, [kind, sort, attempt, key]);
-  const loader = held.loader;
-  const list = useSyncExternalStore(loader.subscribe, loader.read);
-  // A loader for another order or an earlier try is never drawn as this one, not even for the render before it starts.
-  if (held.key !== key) return { list: { status: "loading" }, loader };
-  return { list, loader };
 }

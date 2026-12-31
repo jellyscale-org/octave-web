@@ -3,7 +3,8 @@ import { switchingProfile } from "../signIn/profiles.ts";
 import { words } from "../words.ts";
 import { currentPerson } from "./people.ts";
 import { noteGenreRowsWatched } from "./serverGenreRows.ts";
-import { noteTitleChange } from "./titleChanges.ts";
+import { noteListsWatched } from "./useServerList.ts";
+import { noteWatchChange } from "./titleChanges.ts";
 import { inTurn } from "./watchQueue.ts";
 
 export type WatchAction = "mark" | "unmark" | "remove";
@@ -27,7 +28,7 @@ function acting(): string | undefined {
 
 // Marks a film, an episode, a season or a show as watched or not watched, or takes what it stands for out of Continue
 // watching, for the profile showing. Once the server has said yes, the lists and pages are asked again; Home's genre
-// rows, which stay as they are, take the one new fact instead.
+// rows and a list of titles not watched yet, which stay as they are, take the one new fact instead.
 // Changes go one at a time. "stale": one for this title is already on its way, or the profile is changing or has changed,
 // so there is no answer to tell anyone.
 // shortcut: a yes that comes while a switch of profile is out leaves the row as it was, even if that switch then fails;
@@ -38,7 +39,10 @@ export async function changeWatching(action: WatchAction, titleId: string): Prom
   const answer = await inTurn(titleId, acting, () => ask(action, titleId));
   if (answer === "stale" || acting() !== person) return "stale";
   if (answer.kind !== "ok") return "failed";
-  if (action !== "remove") noteGenreRowsWatched(titleId, action === "mark");
-  noteTitleChange();
+  if (action !== "remove") {
+    noteGenreRowsWatched(titleId, action === "mark");
+    noteListsWatched(titleId, action === "mark");
+  }
+  noteWatchChange();
   return "done";
 }

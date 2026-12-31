@@ -1,48 +1,66 @@
-import type { ReactNode } from "react";
-import type { FilterId, FilterOption, SortId } from "../data/browse.ts";
-import { finishChoices, finishInstant, sortWord } from "../data/browse.ts";
+import { sortWord, type BrowseKind, type SortId } from "../data/browse.ts";
 import { sortIds } from "../data/preferences.ts";
+import type { TitleFilters } from "../data/titleFilters.ts";
+import { cleanName, isolate } from "../data/untrusted.ts";
 import { words } from "../words.ts";
-import { ChoiceMenu } from "./ChoiceMenu.tsx";
+import { ChoiceMenu, type Choice } from "./ChoiceMenu.tsx";
 import { Icon } from "./Icons.tsx";
-import { clockTime } from "./useClock.ts";
 
-export interface FinishBy {
-  // Minutes since midnight, or nothing for any time.
-  chosen: number | undefined;
-  now: number;
-  onPick: (finishBy: number | undefined) => void;
+export interface Filtering {
+  kind: BrowseKind;
+  filters: TitleFilters;
+  // What Genre offers, as the library writes them; with none there is no Genre control.
+  genres: readonly string[];
+  onFilter: (filters: TitleFilters) => void;
 }
 
-const anyTime = "any";
+const anyGenre = "any";
 
-// A menu button: its label carries the time chosen, with the check while one is set.
-export function FinishByMenu({ chosen, now, onPick }: FinishBy) {
-  const timeWord = (finishBy: number) => clockTime(new Date(finishInstant(finishBy, now)));
-  const label = chosen === undefined ? words["filter.finishByAny"]() : words["filter.finishBy"]({ time: timeWord(chosen) });
-  const choices = [
-    { id: anyTime, label: words["filter.finishByAny"](), selected: chosen === undefined },
-    ...finishChoices(now).map((finishBy) => ({ id: String(finishBy), label: timeWord(finishBy), selected: finishBy === chosen })),
+// Any genre, then the library's own. Each is known by its place in the list, as its name may hold anything.
+export function genreChoices({ filters, genres }: Filtering): Choice[] {
+  return [
+    { id: anyGenre, label: words["filter.anyGenre"](), selected: filters.genre === undefined },
+    ...genres.map((genre, index) => ({ id: String(index), label: cleanName(genre), selected: genre === filters.genre })),
   ];
-  // A chosen time stays offered even once the next ones have moved on.
-  if (chosen !== undefined && !choices.some((choice) => choice.selected)) {
-    choices.splice(1, 0, { id: String(chosen), label: timeWord(chosen), selected: true });
-  }
+}
+
+export function pickGenre({ filters, genres, onFilter }: Filtering, id: string) {
+  onFilter({ ...filters, genre: id === anyGenre ? undefined : genres[Number(id)] });
+}
+
+// What a screen reader hears of the Genre pill: its name with the genre in use.
+function genreWord(genre: string | undefined): string {
+  if (genre === undefined) return words["filter.genreAny"]();
+  return words["filter.genreChosen"]({ genre: isolate(cleanName(genre)) });
+}
+
+// Not watched yet and Genre, each a pill that applies at once, and they combine.
+export function WideFilters(filtering: Filtering) {
+  const { filters, genres, onFilter } = filtering;
+  const { genre, notWatched } = filters;
   return (
-    <div data-control="finish">
-      <ChoiceMenu
-        name={label}
-        className={chosen === undefined ? "chip" : "chip chip--selected"}
-        button={(
-          <>
-            {chosen !== undefined && <Icon name="check" />}
-            <span>{label}</span>
-            <Icon name="down" />
-          </>
-        )}
-        choices={choices}
-        onPick={(id) => onPick(id === anyTime ? undefined : Number(id))}
-      />
+    <div className="browse__filters" role="group" aria-label={words["heading.filters"]()}>
+      <button
+        className="chip"
+        type="button"
+        data-control="not-watched"
+        aria-pressed={notWatched}
+        onClick={() => onFilter({ ...filters, notWatched: !notWatched })}
+      >
+        {words["filter.notWatched"]()}
+      </button>
+      {genres.length > 0 && (
+        <div className="browse__genre" data-control="genre">
+          <ChoiceMenu
+            name={words["filter.genre"]()}
+            buttonName={genreWord(genre)}
+            className={genre === undefined ? "chip" : "chip chip--selected"}
+            button={<><span>{genre === undefined ? words["filter.genre"]() : cleanName(genre)}</span><Icon name="down" /></>}
+            choices={genreChoices(filtering)}
+            onPick={(id) => pickGenre(filtering, id)}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -51,7 +69,7 @@ export function FinishByMenu({ chosen, now, onPick }: FinishBy) {
 export function SortMenu({ sort, onPick, className }: { sort: SortId; onPick: (sort: SortId) => void; className: string }) {
   const label = words["sort.current"]({ order: sortWord(sort) });
   return (
-    <div data-control="sort">
+    <div className="browse__sort" data-control="sort">
       <ChoiceMenu
         name={words["action.sortBy"]()}
         buttonName={words["sort.trigger"]({ order: sortWord(sort) })}
@@ -64,59 +82,5 @@ export function SortMenu({ sort, onPick, className }: { sort: SortId; onPick: (s
         }}
       />
     </div>
-  );
-}
-
-interface QuickFiltersProps {
-  options: readonly FilterOption[];
-  selected: readonly FilterId[];
-  onToggle: (id: FilterId) => void;
-  // Only where the list carries running times.
-  finish?: FinishBy;
-  // What ends the line, such as Clear all.
-  end?: ReactNode;
-}
-
-// The quick filters: each applies at once, and they combine.
-export function QuickFilters({ options, selected, onToggle, finish, end }: QuickFiltersProps) {
-  if (options.length === 0 && !finish) return null;
-  return (
-    <div className="quick-filters" role="group" aria-label={words["heading.filters"]()}>
-      {options.map((option) => {
-        const pressed = selected.includes(option.id);
-        return (
-          <button
-            className="chip"
-            type="button"
-            key={option.id}
-            data-control={`filter-${option.id}`}
-            aria-pressed={pressed}
-            onClick={() => onToggle(option.id)}
-          >
-            {pressed && <Icon name="check" />}
-            <span>{option.label}</span>
-          </button>
-        );
-      })}
-      {finish && <FinishByMenu {...finish} />}
-      {end}
-    </div>
-  );
-}
-
-// Always there, so the line never changes shape; unavailable while nothing is on.
-export function ClearAll({ anyOn, onClear, className }: { anyOn: boolean; onClear: () => void; className: string }) {
-  return (
-    <button
-      className={className}
-      type="button"
-      data-control="clear"
-      aria-disabled={!anyOn}
-      onClick={() => {
-        if (anyOn) onClear();
-      }}
-    >
-      {words["action.clearAll"]()}
-    </button>
   );
 }

@@ -125,5 +125,11 @@ export function watching({ titleDetails, signedIn, profileOf, refuse, forcedRefu
     return watched.has(`${profile} ${id}`);
   }
 
-  return { isWatched, moved, routes, seen };
+  // A film watched, or a show whose every regular episode is; a show with none is never watched.
+  function isWatchedWhole(profile: string, id: string): boolean {
+    const whole = covered(id);
+    return whole.length > 0 && whole.every((each) => isWatched(profile, each));
+  }
+
+  return { isWatched, isWatchedWhole, moved, routes, seen };
 }

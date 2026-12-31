@@ -43,6 +43,8 @@ export interface CatalogRequest {
   watched?: boolean;
 }
 
+export type ListFilters = Pick<CatalogRequest, "genre" | "watched">;
+
 export type CatalogResult<T> =
   | { kind: "ok"; value: T }
   | { kind: "refused"; reason: string; action: Action }
@@ -168,15 +170,16 @@ async function genres(operation: "listFilmFilters" | "listShowFilters"): Promise
 export const filmGenres = () => genres("listFilmFilters");
 export const showGenres = () => genres("listShowFilters");
 
-// Where each first letter begins, for a jump into the list in name order.
-export async function filmLetters(order: CatalogOrder = "asc"): Promise<CatalogResult<readonly LetterListLetter[]>> {
-  const letters = decoded(await callServer("listFilmLetters", { query: { order } }), decodeLetterList);
+// Where each first letter begins, for a jump into the list in name order. A list's filters go here too: a place belongs
+// to one order and one set of filters.
+export async function filmLetters(order: CatalogOrder = "asc", filters: ListFilters = {}): Promise<CatalogResult<readonly LetterListLetter[]>> {
+  const letters = decoded(await callServer("listFilmLetters", { query: listQuery({ order, ...filters }) }), decodeLetterList);
   if (letters.kind !== "ok") return letters;
   return { kind: "ok", value: letters.value.letters };
 }
 
-export async function showLetters(order: CatalogOrder = "asc"): Promise<CatalogResult<readonly LetterListLetter[]>> {
-  const letters = decoded(await callServer("listShowLetters", { query: { order } }), decodeLetterList);
+export async function showLetters(order: CatalogOrder = "asc", filters: ListFilters = {}): Promise<CatalogResult<readonly LetterListLetter[]>> {
+  const letters = decoded(await callServer("listShowLetters", { query: listQuery({ order, ...filters }) }), decodeLetterList);
   if (letters.kind !== "ok") return letters;
   return { kind: "ok", value: letters.value.letters };
 }

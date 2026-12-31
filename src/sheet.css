@@ -28,16 +28,6 @@
   background: var(--comp-sheet-fill);
 }
 
-/* Filters fills the window; its list scrolls and its buttons stay in view. */
-.sheet-dialog--full {
-  inline-size: 100vw;
-  block-size: 100dvh;
-}
-
-.sheet-dialog--full .sheet-dialog__body {
-  block-size: 100%;
-}
-
 /* A menu's sheet rises from the foot of the window, as tall as its rows need, up to 78% of the window. A long list
    takes less than a row off that, so that its last row in view is cut (menuPlacement.ts). */
 .sheet-dialog--bottom {
@@ -143,64 +133,100 @@
   min-block-size: calc(var(--sys-size-target-min) * 4 + var(--menu-edge) * 2);
 }
 
-.filter-sheet__list {
+/* Filter and sort: what it holds scrolls, and its buttons stay at its foot. */
+.filter-sheet {
   display: grid;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   align-content: start;
-  gap: var(--sys-space-l);
-  min-block-size: 0;
-  /* Room at each side for a pressed row's fill, which the scrolling would cut off. */
+  gap: var(--ref-space-16);
+  min-block-size: calc(var(--sys-size-target-min) * 4);
+  /* Room at each side for a pressed row's fill and a focus ring, which the scrolling would cut off. */
   margin-inline: calc(var(--ref-space-8) * -1);
-  padding-inline: var(--ref-space-8);
+  padding: var(--ref-space-4) var(--ref-space-8);
   overflow-y: auto;
-}
-
-.filter-sheet__ticks {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.filter-sheet__menu {
-  padding-block: var(--sys-space-s);
-}
-
-.filter-sheet__menu .chip {
-  min-block-size: calc(var(--sys-size-target-min) * 2);
+  overscroll-behavior: contain;
 }
 
 .filter-sheet__group {
   display: grid;
+  min-inline-size: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
 .filter-sheet__legend {
-  margin-block-end: var(--sys-space-xs);
+  margin-block-end: var(--sys-space-s);
   padding: 0;
   color: var(--sys-color-text-secondary);
   font-family: var(--sys-type-label-font-family);
-  font-size: var(--sys-type-label-font-size);
+  font-size: 0.8125rem;
+  font-weight: var(--sys-type-label-font-weight);
+  line-height: var(--sys-type-label-line-height);
+}
+
+.filter-sheet__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sys-space-s);
+}
+
+/* 44 on a touch screen too. */
+.filter-sheet__pills .skip-pill {
+  min-block-size: var(--sys-size-control);
+  padding-inline: 18px;
+  font-size: 0.9375rem;
+}
+
+.filter-sheet__genre,
+.sheet-row[data-checked] {
   font-weight: var(--sys-type-label-font-weight);
 }
 
-/* A tick: the whole row is the target. */
-.tick {
-  display: flex;
-  min-block-size: calc(var(--sys-size-target-min) * 2);
-  align-items: center;
-  gap: var(--sys-space-m);
+/* The genre in use is set as large as the row's name. */
+.filter-sheet__genre .menu__detail {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* The row is the radio: its own mark is the check at the row's end. */
+.filter-sheet__radio {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
   cursor: pointer;
 }
 
-.tick input {
-  inline-size: max(var(--sys-size-icon), 1.15em);
-  block-size: max(var(--sys-size-icon), 1.15em);
+.sheet-row:has(> .filter-sheet__radio:focus-visible) {
+  outline: var(--sys-focus-ring-width) solid var(--sys-color-focus-ring);
+  outline-offset: calc(var(--sys-focus-ring-width) * -1);
+}
+
+.filter-sheet__foot {
+  display: flex;
   flex: none;
-  margin: 0;
-  accent-color: var(--sys-color-accent-mark);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ref-space-16);
+  padding-block: var(--ref-space-12) calc(var(--ref-space-16) + env(safe-area-inset-bottom, 0px));
+}
+
+.filter-sheet__clear {
+  padding-inline: var(--ref-space-12);
+}
+
+/* Unavailable while nothing is on, yet still there, so the foot keeps its shape. */
+.filter-sheet__clear[aria-disabled="true"] {
+  color: var(--sys-color-text-disabled);
+  text-decoration: none;
+  cursor: default;
+}
+
+.filter-sheet__close {
+  flex: 1 1 auto;
+  min-block-size: 3.25rem;
+  font-size: var(--sys-type-body-font-size);
 }
 
 /* A sheet's head: a handle, the heading at 20 SemiBold and a 44 round Close. */
@@ -225,6 +251,21 @@
   margin: 0;
   font-size: 1.25rem;
   font-weight: var(--sys-type-label-font-weight);
+}
+
+/* One level in, the way back stands before the heading. */
+.sheet-dialog__back {
+  inline-size: var(--sys-size-control);
+  block-size: var(--sys-size-control);
+  min-inline-size: 0;
+  min-block-size: 0;
+  /* The caret, not its circle, lines up with the rows. */
+  margin-inline: calc(var(--ref-space-12) * -1);
+  background: transparent;
+}
+
+.sheet-dialog__back + div {
+  margin-inline-end: auto;
 }
 
 .sheet-dialog__close {
@@ -303,7 +344,7 @@
     border: 2px solid Canvas;
   }
 
-  .sheet-row[aria-checked="true"] {
+  .sheet-row:is([aria-checked="true"], [data-checked]) {
     border-color: Highlight;
   }
 }

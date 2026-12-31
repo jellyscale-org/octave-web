@@ -26,6 +26,13 @@ test("a tab's place is kept for the profile that left it, and a later page load 
   assert.equal(later.place(null, "films"), undefined);
 });
 
+test("a place left in a narrowed list says so after a reload, and nothing else can say it", () => {
+  const area = storage();
+  tabPlaceStore(area).keep("robin", "films", { ...robin, narrowed: true });
+  assert.deepEqual(tabPlaceStore(area).place("robin", "films"), { ...robin, narrowed: true });
+  assert.deepEqual(placeOr({ ...robin, narrowed: "yes" }), robin);
+});
+
 test("one profile's place is never another's, whatever each was left with", () => {
   const area = storage();
   const store = tabPlaceStore(area);
