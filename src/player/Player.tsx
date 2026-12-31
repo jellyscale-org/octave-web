@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import type { PictureLimit } from "../data/pictureLimit.ts";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
 import type { Track } from "../contract/models.ts";
@@ -60,6 +61,8 @@ export interface PlayerProps {
   versionTracks?: readonly Track[];
   // Which version plays, when the server chose another, for How it plays.
   version?: string;
+  limit?: PictureLimit;
+  onLimit?: () => void;
   // How it plays says why for each subtitle of pictures this browser can't show.
   // The title's subtitles to choose from.
   subtitles?: SubtitleChoice;
@@ -195,7 +198,7 @@ function keptLine(kept: PlayerProps["kept"], tracks: Tracks): string | undefined
   return words["tracks.keptFor"]({ title: kept.title });
 }
 
-export function Player({ title, episode, artwork, kind, back, source, how, audio, playingSound, versionTracks, version, subtitles, kept, subtitlesOff, pickedSubtitle, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, toldLost, next, id, onVideo, onHeld, takeError, onRetry, failureNames }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, how, audio, playingSound, versionTracks, version, limit, onLimit, subtitles, kept, subtitlesOff, pickedSubtitle, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, toldLost, next, id, onVideo, onHeld, takeError, onRetry, failureNames }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -502,6 +505,8 @@ export function Player({ title, episode, artwork, kind, back, source, how, audio
             refusedSubtitle={refusedSubtitle}
             unmet={unmet}
             how={how ?? source.how}
+            limit={limit}
+            onLimit={onLimit}
             sourceKind={source.kind}
             versionTracks={versionTracks}
             version={version}

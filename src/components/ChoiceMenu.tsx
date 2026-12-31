@@ -45,6 +45,10 @@ interface ChoiceMenuProps {
   filter?: ChoiceFilter;
   // A bottom sheet at any width, as Films' and Shows' sort is wherever its pill shows.
   alwaysSheet?: boolean;
+  // One line under the rows about what a choice does.
+  foot?: string;
+  // The button is a stop for the Tab key of the panel around it.
+  tabStop?: boolean;
 }
 
 interface MenuChoiceProps {
@@ -86,7 +90,7 @@ export function MenuChoice({ choice, asSheet, onChoose, buttonId }: MenuChoicePr
 }
 
 // A button with a menu of choices, one of them in use.
-export function ChoiceMenu({ name, button, choices, onPick, className, buttonName, closesOnTab = false, filter, alwaysSheet = false }: ChoiceMenuProps) {
+export function ChoiceMenu({ name, button, choices, onPick, className, buttonName, closesOnTab = false, filter, alwaysSheet = false, foot, tabStop = false }: ChoiceMenuProps) {
   const narrow = useMenuSheet();
   const asSheet = alwaysSheet || narrow;
   const ids = useId();
@@ -225,6 +229,7 @@ export function ChoiceMenu({ name, button, choices, onPick, className, buttonNam
         type="button"
         ref={trigger}
         aria-label={buttonName}
+        data-tab-stop={tabStop ? "" : undefined}
         aria-haspopup={filter || asSheet ? "dialog" : "menu"}
         aria-expanded={open}
         onClick={toggle}
@@ -242,6 +247,7 @@ export function ChoiceMenu({ name, button, choices, onPick, className, buttonNam
           asSheet={asSheet}
           name={name}
           hasFilter={filter !== undefined}
+          rowsApart={foot !== undefined}
           anchor={() => pointAround(trigger.current)}
           onKeyDown={onKeyDown}
           onClose={close}
@@ -264,13 +270,14 @@ export function ChoiceMenu({ name, button, choices, onPick, className, buttonNam
               />
             </div>
           )}
-          {filter ? (
+          {filter || foot ? (
             <div className="menu__body" role="menu" aria-label={name}>
               {lists}
             </div>
           ) : (
             lists
           )}
+          {foot && <p className="menu__foot">{foot}</p>}
           {filter && scrolling.length === 0 && <p className="menu__empty" role="status">{filter.none(text.trim())}</p>}
         </MenuPanel>
       )}

@@ -41,6 +41,7 @@ import { Seasons, seasonsAsTabs, seasonTabId } from "../components/Seasons.tsx";
 import { CardChoice, TitleCard } from "../components/TitleCard.tsx";
 import { TitleCredits } from "../components/TitleFacts.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
+import { useLimitLead } from "../components/usePictureLimit.ts";
 import type { Picks } from "../player/picks.ts";
 import { cardAfter, columnsOf, gridKeys } from "./episodeGrid.ts";
 
@@ -150,6 +151,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   useDroppedPicks(playVersion?.id, setChosenAudio, setChosenSubtitles);
   const unplayable = nonePlays(playVersions, cannot);
   const playNames = versionNames(playVersions, showsHdr);
+  const limitLead = useLimitLead();
   const minutesOf = (id: string) => (id === toPlay?.episode.id ? lengthMinutes(playVersion) : firstMinutesOf(id));
   // Kept for the whole show, and shown as the episode Play starts has it.
   const picked = { audio: chosenAudio, subtitle: chosenSubtitles };
@@ -218,6 +220,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
         ...(chosenAudio === undefined ? {} : { audioTrackId: chosenAudio }),
         ...(chosenSubtitles === undefined || chosenSubtitles === subtitlesOff ? {} : { subtitleTrackId: chosenSubtitles }),
         ...(chosenSubtitles === subtitlesOff ? { subtitlesOff: true } : {}),
+        ...(chosenVersion !== undefined && named === chosenVersion ? { versionPicked: true } : {}),
       };
       return navigate(`/watch/${toPlay.episode.id}${search}`, { state: picks });
     }
@@ -235,7 +238,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
       const which = where ?? episodeTitle(toPlay.episode);
       return <CantPlayPill title={details.name} episode={which} reason={cannot.get(playVersion?.id ?? "")} />;
     }
-    const lead = leadingName(playVersions, playNames, playVersion, cannot);
+    const lead = limitLead ?? leadingName(playVersions, playNames, playVersion, cannot);
     // With another season open, Play names its season, unless its second line already does.
     const otherSeason = season === toPlay.season || where ? undefined : toPlay.season;
     if (resumed) {

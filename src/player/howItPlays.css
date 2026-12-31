@@ -122,6 +122,13 @@
   border-block-start: var(--ref-border-hairline) solid #2e2e2e;
 }
 
+.player-how__current {
+  display: flex;
+  align-items: center;
+  gap: var(--ref-space-6);
+  color: var(--sys-color-player-text-secondary);
+}
+
 .player-how__back {
   justify-content: flex-start;
   font-weight: var(--ref-font-weight-semibold);
@@ -197,7 +204,8 @@
   .player-how__table tbody th,
   .player-how__why,
   .player-how__row dt,
-  .player-how__film {
+  .player-how__film,
+  .player-how__current {
     color: var(--sys-color-player-text-primary);
   }
 }
