@@ -225,6 +225,30 @@ test("with no key at the server the window says suggestions are off, and offers 
   await expect(moreButton(page)).toBeFocused();
 });
 
+const chooseAtServer = (page: Page, session: string, titleId: string, record: string) =>
+  page.request.post(`${fakeServerAddress}fake/match?session=${session}&title=${titleId}&record=${record}`);
+
+for (const [title, record, named] of [[film, "20001", "file"], [show, "30001", "folder"]] as const) {
+  test(`with no key at the server, a ${title.kind} chosen by hand says matching it automatically leaves only the ${named}’s name`, async ({ page }) => {
+    const seed = await openAsOperator(page, title, { "fake-match-suggest": "metadata-provider-not-configured" });
+    await chooseAtServer(page, seed.session, title.id, record);
+    await openWindow(page);
+    await expect(matchWindow(page).getByRole("region", { name: "Shown now" })).toMatchAriaSnapshot(`
+      - paragraph: With no TMDB key, this leaves only the ${named}’s name.
+      - button "Match automatically"
+    `);
+  });
+}
+
+test("with a key at the server, a film chosen by hand has no such warning", async ({ page }) => {
+  const seed = await openAsOperator(page);
+  await chooseAtServer(page, seed.session, film.id, "20001");
+  await openWindow(page);
+  await expect(row(page, /^The Quiet Coast 1961/)).toBeVisible();
+  await expect(windowButton(page, "Match automatically")).toBeVisible();
+  await expect(matchWindow(page)).not.toContainText("this leaves only");
+});
+
 test("an operator picks the right show, and its episodes are read again", async ({ page }) => {
   await openAsOperator(page, show);
   await openWindow(page);
