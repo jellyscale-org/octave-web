@@ -1014,7 +1014,7 @@ addShow("show-mirror", "Mirror", 2020, [
 ]);
 titleDetails.set("film-mirror", film("film-mirror", "Mirror", 2020, [
   ready("mirror-version", 90, 1920, "sdr", [
-    track("mirror-a", "audio", "heb", { default: true, title: "\u202Bראשי\u202C" }),
+    track("mirror-a", "audio", "heb", { default: true, commentary: true, title: "\u202Bראשי\u202C" }),
     track("mirror-b", "audio", "heb", { title: "\u05E4\u05E8\u05E9\u05E0\u05D5\u05EA" }),
   ]),
 ], "\u202Eтuc s’rotcerid"));

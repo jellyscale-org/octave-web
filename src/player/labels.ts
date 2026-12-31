@@ -94,17 +94,15 @@ export interface TrackPurposes {
   readonly original?: boolean;
   readonly audioDescription?: boolean;
   readonly forHardOfHearing?: boolean;
-  readonly commentary?: boolean;
 }
 
 // A sound track's marks add to its name in the design's order: original and audio description come before its
-// audience, and commentary comes last.
+// audience. A commentary is named by who is speaking instead.
 export function withPurposes(language: string, purposes: TrackPurposes): string {
   let label = language;
   if (purposes.original) label = words["tracks.original"]({ name: label });
   if (purposes.audioDescription) label = words["tracks.audioDescription"]({ language: label });
   if (purposes.forHardOfHearing) label = words["tracks.forHardOfHearing"]({ language: label });
-  if (purposes.commentary) label = words["tracks.commentary"]({ language: label });
   return label;
 }
 

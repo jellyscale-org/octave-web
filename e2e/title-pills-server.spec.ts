@@ -109,11 +109,11 @@ test("the Audio pill and its menu call the marked Japanese sound original, not t
   await page.setViewportSize({ width: 390, height: 844 });
   await signedInWith(page, none);
   await page.goto(titleOf("film-dubbed"));
-  const audio = pill(page, "audio", "Japanese 5.1, original");
+  const audio = pill(page, "audio", "Japanese 5.1, AAC, original");
   await audio.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitemradio", { checked: true })).toContainText("Japanese 5.1, original");
-  await expect(choice(page, "English 5.1")).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("menuitemradio", { checked: true })).toContainText("Japanese 5.1, AAC, original");
+  await expect(choice(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "false");
   await page.keyboard.press("Escape");
   await expect(audio).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

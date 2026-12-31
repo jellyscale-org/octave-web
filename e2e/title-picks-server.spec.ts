@@ -112,8 +112,8 @@ async function cookies(page: Page, pairs: readonly { name: string; value: string
 test("a sound chosen in the title page's Audio pill goes with the Play it starts, and the player marks it", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
-  await pick(page, "Audio English 5.1", "French 5.1");
-  await expect(page.getByRole("button", { name: "Audio French 5.1", exact: true })).toBeVisible();
+  await pick(page, "Audio English 5.1, AAC", "French 5.1, Opus");
+  await expect(page.getByRole("button", { name: "Audio French 5.1, Opus", exact: true })).toBeVisible();
 
   const body = await playFromTitle(page);
   expect(body.audioTrackId).toBe("rooms-fr");
@@ -139,7 +139,7 @@ test("a title page's pick the server refuses keeps the film playing, its row say
   const bodies = playBodies(page);
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
-  await pick(page, "Audio English 5.1", "French 5.1");
+  await pick(page, "Audio English 5.1, AAC", "French 5.1, Opus");
   await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
   await filmOpened(page);
   // The refused pick gives way to the server's own choice, so the film still plays.
@@ -155,7 +155,7 @@ test("a title page's pick the server refuses keeps the film playing, its row say
 test("a reload of the player keeps the pick, and the next Play from the title page asks for the kept sound", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
-  await pick(page, "Audio English 5.1", "French 5.1");
+  await pick(page, "Audio English 5.1, AAC", "French 5.1, Opus");
   expect((await playFromTitle(page)).audioTrackId).toBe("rooms-fr");
 
   await filmOpened(page);
@@ -165,7 +165,7 @@ test("a reload of the player keeps the pick, and the next Play from the title pa
 
   // Opened afresh from the title page, the pill shows the kept sound and Play asks for it.
   await page.goto(titleRooms);
-  await expect(page.getByRole("button", { name: "Audio French 5.1", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Audio French 5.1, Opus", exact: true })).toBeVisible();
   expect((await playFromTitle(page)).audioTrackId).toBe("rooms-fr");
 });
 
@@ -199,10 +199,10 @@ test("an Off chosen in the title page's Subtitles pill starts the film with subt
 test("a version chosen after a pick starts the Play with no pick, since the new version's tracks are its own", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
-  await pick(page, "Audio English 5.1", "French 5.1");
+  await pick(page, "Audio English 5.1, AAC", "French 5.1, Opus");
   await chooseVersion(page, "1080p");
   // The 1080p version has one sound and no subtitle to choose, so the pills are words rather than menus.
-  await expect(page.getByText("Audio English 5.1", { exact: true })).toBeVisible();
+  await expect(page.getByText("Audio English 5.1, Dolby Digital Plus", { exact: true })).toBeVisible();
   await expect(page.locator(".card-choices")).toContainText(words["details.noSubtitlesInFile"]());
 
   const body = await playFromTitle(page);
@@ -238,7 +238,7 @@ test("a refused sound and a refused subtitle are each told over the film, one af
   await cookies(page, [...streamedSubtitles, { name: "fake-pick", value: "refused" }]);
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
-  await pick(page, "Audio English 5.1", "French 5.1");
+  await pick(page, "Audio English 5.1, AAC", "French 5.1, Opus");
   // The French sound brings the film's French signs, and the pill names them.
   await pick(page, "Subtitles French · Signs & foreign", "English · Deaf & hard of hearing");
   await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
@@ -299,7 +299,7 @@ test("a player address opened on its own carries no pick from another visit", as
     route.request().method() === "PUT" ? route.fulfill({ status: 503, json: { service: "jellyscale", reason: "unavailable", action: "retry" } }) : route.continue());
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
-  await pick(page, "Audio English 5.1", "French 5.1");
+  await pick(page, "Audio English 5.1, AAC", "French 5.1, Opus");
   expect((await playFromTitle(page)).audioTrackId).toBe("rooms-fr");
 
   // A copied address, or one typed into a fresh tab: the same screen, without what the title page handed the player.
@@ -589,7 +589,7 @@ test("a subtitle that gives up after Off was chosen leaves no note on a converte
 test("Back leaves the player and Forward opens the title page rather than playing the film again", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
-  await pick(page, "Audio English 5.1", "French 5.1");
+  await pick(page, "Audio English 5.1, AAC", "French 5.1, Opus");
   expect((await playFromTitle(page)).audioTrackId).toBe("rooms-fr");
   await filmOpened(page);
 

@@ -25,6 +25,8 @@ export function useDisplayShowsHdr(): boolean {
 export interface ChoiceRowProps {
   label: string;
   value: string;
+  // The value is kept to one line and cut where it doesn't fit, as a sound's name is.
+  oneLine?: boolean;
   choices: readonly Choice[];
   onPick: (id: string) => void;
 }
@@ -52,7 +54,10 @@ export function TrackRows({ audio, subtitles, chosenAudio, chosenSubtitles, onAu
         <Row
           label={words["heading.audio"]()}
           value={playingAudio.name}
-          choices={audio.map((named) => ({ id: named.track.id, label: named.name, selected: named === playingAudio }))}
+          oneLine
+          choices={audio.map((named) => ({
+            id: named.track.id, label: named.name, detail: named.detail, stacked: named.detail !== undefined, selected: named === playingAudio,
+          }))}
           onPick={onAudio}
         />
       )}

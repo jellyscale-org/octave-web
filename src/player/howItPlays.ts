@@ -1,8 +1,8 @@
 import type { How } from "../contract/answers.ts";
 import type { Chosen, Picture, Track } from "../contract/models.ts";
-import { channelWords, sizeName } from "../data/titleDetails.ts";
+import { channelWords, formatName, formatOf, hasAtmos } from "../data/soundNames.ts";
+import { sizeName } from "../data/titleDetails.ts";
 import { words } from "../words.ts";
-import { formatName, formatOf, hasAtmos } from "./audioChoices.ts";
 import { knownLanguage } from "./labels.ts";
 
 // How it plays: the film beside this device, from the Play answer's how. A fact the answer doesn't give is left out,

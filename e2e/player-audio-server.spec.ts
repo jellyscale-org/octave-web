@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
@@ -85,7 +85,7 @@ test("with no pick, Play sends no audio track; the column marks the file's own t
   // A track the server converts without losing channels or Atmos has no note, and a track whose label shows Atmos says
   // Atmos is lost.
   await expect(row(page, "French 5.1, Opus")).toHaveAccessibleDescription("");
-  await expect(row(page, "English stereo, Dolby Digital Plus, commentary")).toHaveAccessibleDescription("");
+  await expect(row(page, "Commentary")).toHaveAccessibleDescription("English stereo, Dolby Digital Plus");
   await expect(row(page, "English 5.1, AAC")).toHaveAccessibleDescription("");
   await expect(row(page, "German 7.1, DTS-HD MA")).toHaveAccessibleDescription("");
   await expect(row(page, "Spanish 7.1, Dolby TrueHD Atmos")).toHaveAccessibleDescription(words["tracks.playsWithoutAtmos"]());
@@ -250,11 +250,59 @@ test("at 390 wide the sheet shows every track with its note, each reachable from
   await expect(sheet).toBeVisible();
 
   await row(page, "English 5.1, AAC").focus();
-  for (const name of ["French 5.1, Opus", "English stereo, Dolby Digital Plus, commentary", "German 7.1, DTS-HD MA", "Spanish 7.1, Dolby TrueHD Atmos"]) {
+  for (const name of ["French 5.1, Opus", "Commentary", "German 7.1, DTS-HD MA", "Spanish 7.1, Dolby TrueHD Atmos"]) {
     await page.keyboard.press("ArrowDown");
     await expect(row(page, name)).toBeFocused();
     await expect(row(page, name)).toBeInViewport();
   }
   await expect(row(page, "Spanish 7.1, Dolby TrueHD Atmos").getByText(words["tracks.playsWithoutAtmos"]())).toBeVisible();
   expect(await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+});
+
+// 12 Rooms with three commentaries of one language and format, which only their titles tell apart.
+const longSpeaker = "Jon Vale and the sound team on how every one of the twelve rooms was built, lit and recorded over one long winter";
+
+async function threeCommentaries(page: Page) {
+  await page.route("**/api/v1/titles/film-rooms", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const tracks: { id: string; title: string | null }[] = body.versions[0].tracks;
+    const at = tracks.findIndex((track) => track.id === "rooms-commentary");
+    const listed = tracks[at] as { id: string; title: string | null };
+    tracks.splice(at, 1,
+      { ...listed, title: `${longSpeaker} / AC3 2.0` },
+      { ...listed, id: "rooms-commentary-2", title: "Commentary by Mira Holt" },
+      { ...listed, id: "rooms-commentary-3", title: null });
+    await route.fulfill({ response, json: body });
+  });
+}
+
+// The long name is cut at two lines in a row, and at one in the pill, and is still said whole.
+const lines = (locator: Locator) => locator.evaluate((element) => Math.round(element.clientHeight / parseFloat(getComputedStyle(element).lineHeight)));
+
+test("commentaries alike in language and format are told apart by who speaks, on the title page and in the player", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedSignIn(page, page.request);
+  await threeCommentaries(page);
+  const long = `Commentary: \u2068${longSpeaker}\u2069`;
+  const named = ["\u2068Commentary by Mira Holt\u2069", long, "Commentary 3"];
+  const beneath = "English stereo, Dolby Digital Plus";
+  await page.goto(`${fakeServerAddress}#/title/${rooms}`);
+
+  const pill = (value: string) => page.getByRole("button", { name: `${words["heading.audio"]()} ${value}`, exact: true });
+  await pill("English 5.1, AAC").click();
+  for (const name of named) await expect(page.getByRole("menuitemradio", { name, exact: true })).toHaveAccessibleDescription(beneath);
+  expect(await lines(page.getByRole("menuitemradio", { name: long }).getByText(longSpeaker))).toBe(2);
+  const kept = page.waitForResponse((response) => response.request().method() === "PUT" && response.url().endsWith("/track-picks"));
+  await page.getByRole("menuitemradio", { name: long }).click();
+  await kept;
+  expect(await lines(pill(long).getByText(longSpeaker))).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await page.goto(watchRooms);
+  await startPlaying(page);
+  await openAudio(page);
+  for (const name of named) await expect(row(page, name)).toHaveAccessibleDescription(beneath);
+  await expect(row(page, long)).toHaveAttribute("aria-checked", "true");
+  expect(await lines(row(page, long).getByText(longSpeaker))).toBe(2);
 });

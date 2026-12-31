@@ -30,7 +30,7 @@ export interface PlaybackServer {
   // is kept or it can't be read.
   keptPicks(titleId: string, signal: AbortSignal): Promise<KeptPicks>;
   // Keeps the track as the profile's choice of its kind for a film or a show, or with null none; false where it wasn't.
-  keepPick(titleId: string, kind: "audio" | "subtitle", track: Track | null): Promise<boolean>;
+  keepPick(titleId: string, kind: "audio" | "subtitle", track: Track | null, among?: readonly Track[]): Promise<boolean>;
   // A subtitle's WebVTT at a link inside the media link, asked without any credential; none if it doesn't load.
   subtitleText(mediaLink: string, link: string, signal: AbortSignal): Promise<string | undefined>;
 }
