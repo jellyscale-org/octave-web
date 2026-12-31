@@ -11,6 +11,9 @@ import { seedSignIn } from "./signIn.ts";
 // tall, Play comes straight after the title, on the first screen, and the rest of the words follow it.
 test.use({ storageState: emptyBrowser });
 
+// A test can end while the page still asks for a title that changeTitle answers.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const quietCoast = "5eb97db7-0e14-4f7e-a883-38f7173f875f";
 const harbour = "0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4e11";
