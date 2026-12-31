@@ -90,9 +90,9 @@ for (const size of windows) {
     // Only Play is promised never to be under the tab bar. In the smallest window the check and More stand under Play and
     // push Subtitles beneath the bar, so it has to be reached by scrolling.
     const scrolledTo = size.width === 320 ? "Subtitles" : undefined;
-    const choicesShown = scrolledTo ? "Audio whole above the tab bar, with Subtitles reached by scrolling" : "every choice are whole and above the tab bar";
+    const shown = scrolledTo ? "Audio are whole above the tab bar, with Subtitles reached by scrolling" : "every choice are whole and above the tab bar";
 
-    test(`the title stands clear of Back, with Play, the check, More and ${choicesShown}`, async ({ page }) => {
+    test(`the title stands clear of Back, and Play, the check, More and ${shown}`, async ({ page }) => {
       await openHardest(page);
       const back = await page.getByRole("link", { name: "Back to Films", exact: true }).boundingBox();
       const title = await page.getByRole("heading", { level: 1, name }).boundingBox();

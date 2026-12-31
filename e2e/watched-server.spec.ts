@@ -83,11 +83,12 @@ test("a film's refused mark is said under Play, until the next press or ten seco
   await page.getByRole("heading", { level: 1 }).click();
   await expect(line).toHaveCount(0);
 
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
   await check.dispatchEvent("click");
   await expect(line).toBeVisible();
-  await page.clock.runFor(9_000);
+  await page.clock.runFor(9_999);
   await expect(line).toBeVisible();
-  await page.clock.runFor(1_000);
+  await page.clock.runFor(1);
   await expect(line).toHaveCount(0);
 });
 
