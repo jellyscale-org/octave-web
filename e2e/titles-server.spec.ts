@@ -41,7 +41,7 @@ test("a film's card in Films opens its page from the server, with only what the 
   // so the stage holds the title's hue alone, and nothing invented stands in for the rest.
   await expect(page.getByRole("button", { name: /^12 Rooms, Play, 1 hour, 52 minutes, ends at / })).toBeVisible();
   await expect(page.locator(".title-card .type-card")).toBeVisible();
-  await expect(page.locator(".title-card__description, .title-rating, .genre-chips, .title-facts")).toHaveCount(0);
+  await expect(page.locator(".title-card__description, .genre-chips, .title-facts")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Watched", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^12 Rooms, Play, 1 hour, 52 minutes, ends at \d/ })).toBeVisible();
 });
@@ -49,20 +49,39 @@ test("a film's card in Films opens its page from the server, with only what the 
 test("a film's enriched facts show as the server sends them, read-only, with where they come from", async ({ page }) => {
   await openSignedIn(page, titleAddress(quietCoast));
   await expect(page.getByRole("heading", { level: 1, name: "The Quiet Coast" })).toBeVisible();
-  // The genres are in the one line under the title, not chips, and the score waits with the details below.
+  // The genres are in the one line under the title, not chips.
   await expect(page.locator(".title-card__facts")).toHaveText("\u2068Drama\u2069, \u2068Mystery\u2069 · 1961");
   await expect(page.getByRole("list", { name: "Genres" })).toHaveCount(0);
   await expect(page.locator(".title-facts__description")).toHaveText("\u2068A keeper returns to a coast lashed by storms.\u2069");
   const credits = page.getByRole("region", { name: "Cast & Crew" });
   await expect(credits.getByRole("listitem")).toHaveText([/Director A\u2069 Director$/, /Performer A/, /Performer B/]);
-  await expect(page.getByRole("term")).toHaveText(["Directed by", "Studio", "TMDB rating"]);
-  await expect(page.getByRole("definition")).toHaveText(["\u2068Director A\u2069", "\u2068Studio One\u2069", "7.8 / 10"]);
+  await expect(page.getByRole("term")).toHaveText(["Directed by", "Studio"]);
+  await expect(page.getByRole("definition")).toHaveText(["\u2068Director A\u2069", "\u2068Studio One\u2069"]);
   await expect(page.getByText(`Facts and pictures come from ${new URL(fakeServerAddress).host}, which may take them from TMDB.`, { exact: true })).toBeVisible();
   // None of it is a link or a button; under 600 px the one row of people is the only focus stop, so the keyboard can
   // scroll it sideways.
-  await expect(page.locator(".title-rating, .genre-chips, .title-facts").locator("a, button")).toHaveCount(0);
-  await expect(page.locator(".title-rating, .genre-chips, .title-facts").locator("[tabindex]")).toHaveCount(1);
+  await expect(page.locator(".genre-chips, .title-facts").locator("a, button")).toHaveCount(0);
+  await expect(page.locator(".genre-chips, .title-facts").locator("[tabindex]")).toHaveCount(1);
   await expect(credits.getByRole("list", { name: "Cast & Crew" })).toHaveAttribute("tabindex", "0");
+  // The server sends a score of 7.8, and the page shows it at neither width.
+  const score = page.getByText(/TMDB rating|\/ 10|7\.8/);
+  await expect(score).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByRole("list", { name: "Genres" })).toBeVisible();
+  await expect(score).toHaveCount(0);
+});
+
+test("a film whose score is its only fact shows no credits, details or source note", async ({ page }) => {
+  await page.route(`**/api/v1/titles/${quietCoast}`, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const facts = { rating: 7.8, genres: [], description: null, director: null, cast: [], studio: null };
+    await route.fulfill({ status: 200, json: { ...body, ...facts } });
+  });
+  await openSignedIn(page, titleAddress(quietCoast));
+  await expect(page.getByRole("button", { name: /^The Quiet Coast, Play/ })).toBeVisible();
+  await expect(page.locator(".title-facts")).toHaveCount(0);
+  await expect(page.getByText(/TMDB|\/ 10/)).toHaveCount(0);
 });
 
 test("facts that are absent, blank or out of range are left out, and the rest show cleaned of controls", async ({ page }) => {
@@ -74,7 +93,7 @@ test("facts that are absent, blank or out of range are left out, and the rest sh
   });
   await openSignedIn(page, titleAddress(quietCoast));
   await expect(page.getByRole("heading", { level: 1, name: "The Quiet Coast" })).toBeVisible();
-  await expect(page.locator(".title-rating, .genre-chips, .title-card__description")).toHaveCount(0);
+  await expect(page.locator(".genre-chips, .title-card__description")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /^Cast/ })).toHaveCount(0);
   await expect(page.getByRole("term")).toHaveText(["Studio"]);
   await expect(page.getByRole("definition")).toHaveText(["\u2068Studio One\u2069"]);

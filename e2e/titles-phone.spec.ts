@@ -151,8 +151,8 @@ test("on a phone, the keyboard scrolls Cast & Crew sideways to its last person, 
   }).toBe(true);
 
   const details = page.getByRole("region", { name: "Details" });
-  await expect(details.getByRole("term")).toHaveText(["Directed by", "Studio", "TMDB rating"]);
-  await expect(details.getByRole("definition")).toHaveCount(3);
+  await expect(details.getByRole("term")).toHaveText(["Directed by", "Studio"]);
+  await expect(details.getByRole("definition")).toHaveCount(2);
   for (const value of await details.getByRole("definition").all()) await expect(value).not.toBeEmpty();
   await context.close();
 });

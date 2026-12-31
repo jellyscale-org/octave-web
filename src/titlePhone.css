@@ -1,8 +1,8 @@
 /*
  * A title's page under 600 px wide: the picture fills the top of the first screen, and the words stand at its foot,
  * bottom-anchored so the last row (Audio and Subtitles) sits 20 px above the floating tab bar. The stack: the title, one
- * plain line, two lines of the description, Play and More, then the choices. The whole description, the score and the
- * rest come below. The wide form is in titleCard.css and title.css.
+ * plain line, two lines of the description, Play and More, then the choices. The whole description and the rest come
+ * below. The wide form is in titleCard.css and title.css.
  */
 
 @media (max-width: @breakpoint(ref.breakpoint.width.tab-bar-max)) {
