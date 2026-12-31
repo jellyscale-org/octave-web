@@ -279,6 +279,16 @@ async function trackPickRoutes(request: IncomingMessage, response: ServerRespons
   return true;
 }
 
+// The `fake-renditions` cookie lists the server's smaller re-encodes of each version, one of each size.
+function renditionsOf(request: IncomingMessage) {
+  if (!cookies(request).has("fake-renditions")) return undefined;
+  return [[1920, 1080], [1280, 720], [960, 540], [640, 360], [426, 240]].map(([width, height]) => ({
+    id: `rendition-${height}`,
+    delivery: "hls",
+    picture: { sent: "re-encoded", codec: "h264", width, height, hdr: "sdr", shown: "sdr" },
+  }));
+}
+
 // Which of a title's ready versions play on the device stated: all, but those the `fake-cannot-play` cookie names,
 // with `|` between them.
 async function playabilityRoutes(request: IncomingMessage, response: ServerResponse, address: URL): Promise<boolean> {
@@ -297,7 +307,7 @@ async function playabilityRoutes(request: IncomingMessage, response: ServerRespo
   const cannot = cookies(request).get("fake-cannot-play")?.split("|") ?? [];
   const ready = ((details.versions ?? []) as Shaped[]).filter((version) => version.state === "ready");
   const no = { playable: false, reason: "device-cannot-play", action: "choose-another" };
-  json(response, 200, { versions: ready.map(({ id }) => ({ id, playableHere: cannot.includes(String(id)) ? no : { playable: true } })) });
+  json(response, 200, { versions: ready.map(({ id }) => ({ id, playableHere: cannot.includes(String(id)) ? no : { playable: true, renditions: renditionsOf(request) } })) });
   return true;
 }
 

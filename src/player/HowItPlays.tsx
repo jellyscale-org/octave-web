@@ -91,7 +91,6 @@ function LimitSelect({ current, choices, onPick }: {
     }}>
       <ChoiceMenu
         name={name}
-        buttonName={words["settings.rowValue"]({ name, value: current })}
         className="player-choice"
         button={<><span>{name}</span><span className="player-how__current">{current}<Icon name="down" /></span></>}
         choices={choices}
