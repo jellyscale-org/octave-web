@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
-import type { SignedInDevice } from "../contract/models.ts";
+import type { SignedInDevice } from "../contract/answers.ts";
 import {
   deviceDatesLine,
   deviceName,

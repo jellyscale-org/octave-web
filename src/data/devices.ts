@@ -1,5 +1,4 @@
-import { decodeDeviceList } from "../contract/answers.ts";
-import type { SignedInDevice } from "../contract/models.ts";
+import { decodeDeviceList, type SignedInDevice } from "../contract/answers.ts";
 import { untrusted } from "./untrusted.ts";
 import { words } from "../words.ts";
 

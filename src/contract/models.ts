@@ -107,6 +107,8 @@ export interface CurrentMatch {
 
 export interface DeliveredPicture {
   codec: string;
+  deliveredProfile?: string;
+  enhancementLayer?: string;
   filmCodec?: string;
   filmHeight?: number;
   filmWidth?: number;
@@ -115,6 +117,8 @@ export interface DeliveredPicture {
   rangePreservation: string;
   sent: string;
   shown: string;
+  sourceProfile?: string;
+  transform?: string;
   width: number;
 }
 
@@ -133,6 +137,10 @@ export interface DeviceRequest {
   verifier: string;
 }
 
+export interface DeviceSharedRequest {
+  shared: boolean;
+}
+
 export interface DeviceStatementFile {
   choosesAudio: boolean;
   containers: readonly string[];
@@ -149,16 +157,25 @@ export interface DeviceStatementHl {
 export interface DeviceStatementSubtitle {
   externalBitmap?: readonly string[];
   externalText?: readonly string[];
+  unselectedText?: boolean;
 }
 
 export interface DeviceStatement {
   audio: readonly AudioCapability[];
   cannotPlay?: readonly CannotPlay[];
   delivery: readonly string[];
+  failedTransformations?: readonly FailedTransformation[];
   file?: DeviceStatementFile;
   hls?: DeviceStatementHl;
   subtitles?: DeviceStatementSubtitle;
   video: readonly VideoCapability[];
+}
+
+export interface DolbyVisionTransformation {
+  containers: readonly string[];
+  enhancementLayers?: readonly string[];
+  from: string;
+  to: string;
 }
 
 export interface Episode {
@@ -171,6 +188,7 @@ export interface Episode {
   seasonNumber: number;
   seasonSpecials: boolean;
   showName: string;
+  watched?: boolean;
 }
 
 export interface EpisodeDetails {
@@ -181,8 +199,10 @@ export interface EpisodeDetails {
   id: string;
   kind: string;
   lastNumber: number | null;
+  lengthMs: number | null;
   name: string | null;
   number: number | null;
+  positionMs: number;
   rating?: number;
   ready: boolean;
   seasonId: string;
@@ -194,6 +214,14 @@ export interface EpisodeDetails {
   still?: string;
   studio?: string;
   versions: readonly Version[];
+  watched: boolean;
+}
+
+export interface FailedTransformation {
+  from: string;
+  reason?: string;
+  to: string;
+  versionId: string;
 }
 
 export interface FileId {
@@ -210,6 +238,7 @@ export interface Film {
   label: string | null;
   name: string;
   poster: string | null;
+  watched?: boolean;
   widePicture: WidePicture | null;
   year: number | null;
 }
@@ -222,12 +251,15 @@ export interface FilmDetails {
   id: string;
   kind: string;
   label: string | null;
+  lengthMs: number | null;
   name: string;
+  positionMs: number;
   poster: string | null;
   rating?: number;
   ready: boolean;
   studio?: string;
   versions: readonly Version[];
+  watched: boolean;
   widePicture: WidePicture | null;
   year: number | null;
 }
@@ -287,6 +319,21 @@ export interface LetterList {
   letters: readonly LetterListLetter[];
 }
 
+export interface LibraryFilters {
+  audioLanguages: readonly string[];
+  genres: readonly string[];
+  subtitleLanguages: readonly string[];
+}
+
+export interface ManagementSession {
+  managementUntil?: string;
+  pinLockoutReset: boolean;
+}
+
+export interface ManagementSessionRequest {
+  proof: string;
+}
+
 export interface MatchSuggestion {
   cast?: readonly string[];
   creator?: string;
@@ -332,6 +379,10 @@ export interface Picture {
   hdr: string;
   height: number;
   width: number;
+}
+
+export interface PinRequest {
+  pin: string;
 }
 
 export interface PlayRequest {
@@ -393,6 +444,7 @@ export interface PlaybackDelivery {
   how: How;
   revision: number;
   selectedAudioTrackId: string | null;
+  selectedSubtitleTrackId: string | null;
   versionId: string;
 }
 
@@ -405,7 +457,14 @@ export interface PlaybackReport {
 export interface Profile {
   current: boolean;
   id: string;
+  limited: boolean;
   name: string;
+  pinRequired: boolean;
+  protected: boolean;
+}
+
+export interface ProfileLimitsRequest {
+  limited: boolean;
 }
 
 export interface ProfileList {
@@ -417,13 +476,31 @@ export interface ProfileName {
 }
 
 export interface ProfileSelection {
+  pin?: string;
   profileId: string;
+}
+
+export interface ProtectionStatus {
+  householdGuard: string;
+  limited: boolean;
+  lockedUntil?: string;
+  managementPeriodSeconds: number;
+  managementUntil?: string;
+  maxPinDelaySeconds: number;
+  pinEnabled: boolean;
+  pinRequired: boolean;
+  shared: boolean;
+  sharedIdleSeconds: number;
 }
 
 export interface Refusal {
   action: string;
   reason: string;
   service: string;
+}
+
+export interface RemovePinRequest {
+  proof?: string;
 }
 
 export interface Rendition {
@@ -473,8 +550,15 @@ export interface Show {
   year: number | null;
 }
 
+export interface ShowContinueEpisode {
+  episode: Episode;
+  lengthMs: number | null;
+  positionMs: number;
+}
+
 export interface ShowDetails {
   cast?: readonly string[];
+  continueEpisode: ShowContinueEpisode | null;
   creator?: string;
   description?: string;
   genres?: readonly string[];
@@ -500,6 +584,8 @@ export interface SignedInDevice {
   id: string;
   lastUsedAt: string;
   name: string | null;
+  pinRequired: boolean;
+  shared: boolean;
   signedInAt: string;
 }
 
@@ -526,6 +612,10 @@ export interface TitleMatchSuggestions {
   suggestions: readonly MatchSuggestion[];
   titleId: string;
   year: number | null;
+}
+
+export interface TitleWatchedRequest {
+  watched: boolean;
 }
 
 export interface Track {
@@ -578,6 +668,8 @@ export interface TvApproval {
 }
 
 export interface TvApprovalRequest {
+  pin?: string;
+  profileId?: string;
   proof?: string;
 }
 
@@ -617,6 +709,7 @@ export interface Version {
 export interface VideoCapability {
   codec: string;
   dolbyVisionProfiles?: readonly number[];
+  dolbyVisionTransformations?: readonly DolbyVisionTransformation[];
   interlaced: boolean;
   maxFrameRate: number;
   maxHeight: number;
@@ -644,6 +737,6 @@ export interface WidePicture {
 }
 
 export const service = "jellyscale";
-export const actions = ["ask-operator", "check-address", "choose-another", "play-again", "reload", "reload-playlist", "retry", "sign-in", "update-app"] as const;
+export const actions = ["ask-operator", "check-address", "choose-another", "enter-pin", "play-again", "reload", "reload-playlist", "retry", "sign-in", "sign-in-again", "switch-profile", "update-app"] as const;
 export type Action = (typeof actions)[number];
-export const reasons = ["account-off", "account-stream-limit", "cannot-approve", "cannot-convert-now", "cannot-play-yet", "code-ended", "collection-changed", "collection-full", "collection-not-found", "conversion-stopped", "data-cap-not-met", "device-cannot-play", "device-not-found", "failed", "film-changed", "film-gone", "film-unreadable", "invalid-range", "invalid-request", "last-person", "list-changed", "machines-busy", "machines-too-slow", "match-changed", "match-not-found", "metadata-provider-not-configured", "metadata-provider-unavailable", "name-not-valid", "name-taken", "no-access", "not-allowed", "not-offered", "not-ready", "not-signed-in", "operator-required", "permission-left-out", "picture-not-found", "playback-ended", "proof-other-person", "provider-cannot-renew", "provider-did-not-ask", "provider-refused", "provider-unavailable", "rendition-unavailable", "request-timed-out", "sign-in-ended", "stream-moved", "title-not-found", "too-busy", "too-many-codes", "too-many-collections", "too-many-people", "track-not-found", "track-unavailable", "unavailable", "unknown-address", "version-not-found", "version-not-served", "wrong-origin"] as const;
+export const reasons = ["access-changed", "account-off", "account-stream-limit", "cannot-approve", "cannot-convert-now", "cannot-play-yet", "code-ended", "collection-changed", "collection-full", "collection-not-found", "conversion-stopped", "data-cap-not-met", "device-cannot-play", "device-not-found", "failed", "film-changed", "film-gone", "film-unreadable", "invalid-range", "invalid-request", "last-person", "limited-profile", "list-changed", "machines-busy", "machines-too-slow", "management-required", "match-changed", "match-not-found", "metadata-provider-not-configured", "metadata-provider-unavailable", "name-not-valid", "name-taken", "no-access", "not-allowed", "not-offered", "not-ready", "not-signed-in", "operator-required", "permission-left-out", "picture-not-found", "pin-invalid", "pin-not-valid", "pin-rate-limited", "pin-required", "playback-ended", "proof-other-person", "provider-cannot-renew", "provider-did-not-ask", "provider-refused", "provider-unavailable", "rendition-unavailable", "request-timed-out", "sign-in-ended", "stream-moved", "subtitle-preparing", "title-not-found", "too-busy", "too-many-codes", "too-many-collections", "too-many-people", "track-not-found", "track-unavailable", "unavailable", "unknown-address", "version-not-found", "version-not-served", "wrong-origin"] as const;

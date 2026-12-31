@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { SignedInDevice } from "../contract/models.ts";
+import type { SignedInDevice } from "../contract/answers.ts";
 import { decodeDevices, deviceDatesLine, deviceDate, deviceName, deviceSignOutName, lastUsedText, orderedDevices, rfc3339Instant } from "./devices.ts";
 
 const one = "5eb97db7-0e14-4f7e-a883-38f7173f875f";

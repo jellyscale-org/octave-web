@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { useLocation, useNavigate, useNavigationType } from "react-router";
-import type { Episode, Season, ShowDetails } from "../contract/models.ts";
+import type { ShowDetails } from "../contract/answers.ts";
+import type { Episode, Season } from "../contract/models.ts";
 import type { DisplayTitle, EpisodeAt } from "../data/display.ts";
 import { durationWord, factLine, phoneFactLine } from "../data/display.ts";
 import { nonePlays, versionNamed } from "../data/playability.ts";

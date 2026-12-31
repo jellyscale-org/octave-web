@@ -1,4 +1,4 @@
-import type { SignedInDevice } from "../contract/models.ts";
+import type { SignedInDevice } from "../contract/answers.ts";
 
 // The sample build's invented devices, matching the reference Settings screen. Never shipped in a release build.
 const day = 24 * 60 * 60_000;

@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { decodeProfile, decodeProfileList } from "../contract/answers.ts";
-import type { Profile, ProfileList } from "../contract/models.ts";
+import { decodeProfile, decodeProfileList, type Profile, type ProfileList } from "../contract/answers.ts";
 import { clearKeptColors } from "../data/keptColors.ts";
 import { clearKeptTracks } from "../data/preferences.ts";
 import { callServer, type Answer } from "./client.ts";

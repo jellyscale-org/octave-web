@@ -1,4 +1,5 @@
-import type { EpisodeDetails, Episode as ServerEpisode, FilmDetails, ShowDetails, Track, Version } from "../contract/models.ts";
+import type { EpisodeDetails, FilmDetails, ShowDetails } from "../contract/answers.ts";
+import type { Episode as ServerEpisode, Track, Version } from "../contract/models.ts";
 import type { DisplayTitle, EpisodeAt, Season } from "./display.ts";
 import { episodeKey } from "./display.ts";
 import { sampleLibrary } from "./home.ts";
