@@ -49,6 +49,10 @@ for (const size of [
     await expect(tenSeconds).toBeChecked();
 
     await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: /^Picture limit/ })).toBeFocused();
+    await expectFocusedInView(page);
+
+    await page.keyboard.press("Tab");
     const singleKeys = page.getByRole("switch", { name: "Single-key shortcuts" });
     await expect(singleKeys).toBeFocused();
     await expectFocusedInView(page);

@@ -1,4 +1,5 @@
 import { useSyncExternalStore, type CSSProperties, type Ref } from "react";
+import type { PictureLimit } from "../data/pictureLimit.ts";
 import { breakpoints } from "../breakpoints.generated.ts";
 import type { How } from "../contract/answers.ts";
 import type { Track } from "../contract/models.ts";
@@ -46,6 +47,10 @@ export interface ControlsProps {
   versionTracks?: readonly Track[];
   // Which version plays, when the server chose another.
   version?: string;
+  // The Picture limit the film was asked with, and what starts it again under another.
+  limit?: PictureLimit;
+  onLimit?: () => void;
+  startingAgain?: boolean;
   menu: PlayerMenu;
   onMenu: (menu: PlayerMenu) => void;
   onSubtitles: (id: string | undefined) => void;
@@ -251,6 +256,9 @@ export function PlayerControls(props: ControlsProps) {
                   showing={props.tracks.subtitleId}
                   tracks={props.versionTracks ?? []}
                   version={props.version}
+                  limit={props.limit}
+                  startingAgain={props.startingAgain}
+                  onLimit={props.onLimit}
                   onClose={close}
                 />
               )}

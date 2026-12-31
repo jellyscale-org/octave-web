@@ -9,17 +9,20 @@ export interface Picks {
   readonly subtitlesOff?: boolean;
   // The versions this play has tried that the server couldn't convert fast enough, carried from Choose another version.
   readonly tried?: readonly string[];
+  // The viewer chose the version by hand, so the Picture limit converts it and never swaps it.
+  readonly versionPicked?: boolean;
 }
 
 // The picks this player entry holds; a reload keeps them, a link opened elsewhere has none, and anything malformed is
 // no pick at all.
 export function picksOf(state: unknown): Picks {
   if (typeof state !== "object" || state === null) return {};
-  const { audioTrackId, subtitleTrackId, subtitlesOff, tried } = state as Record<string, unknown>;
+  const { audioTrackId, subtitleTrackId, subtitlesOff, tried, versionPicked } = state as Record<string, unknown>;
   return {
     ...(typeof audioTrackId === "string" ? { audioTrackId } : {}),
     ...(typeof subtitleTrackId === "string" ? { subtitleTrackId } : {}),
     ...(subtitlesOff === true ? { subtitlesOff } : {}),
+    ...(versionPicked === true ? { versionPicked } : {}),
     ...(Array.isArray(tried) && tried.every((id) => typeof id === "string") ? { tried: tried as string[] } : {}),
   };
 }
@@ -29,7 +32,7 @@ export function picksOf(state: unknown): Picks {
 export function keepSubtitles(subtitles: Pick<Picks, "subtitleTrackId" | "subtitlesOff">): void {
   const state: unknown = window.history.state;
   const entry = typeof state === "object" && state !== null ? (state as Record<string, unknown>) : {};
-  const { audioTrackId, tried } = picksOf(entry.usr);
-  const usr = { ...(audioTrackId === undefined ? {} : { audioTrackId }), ...(tried === undefined ? {} : { tried }), ...subtitles };
+  const { audioTrackId, tried, versionPicked } = picksOf(entry.usr);
+  const usr = { ...(audioTrackId === undefined ? {} : { audioTrackId }), ...(tried === undefined ? {} : { tried }), ...(versionPicked ? { versionPicked } : {}), ...subtitles };
   window.history.replaceState({ ...entry, usr }, "");
 }

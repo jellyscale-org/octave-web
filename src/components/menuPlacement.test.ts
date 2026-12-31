@@ -128,3 +128,12 @@ test("the space after a list's last row is no hidden row", () => {
   assert.deepEqual(scrollEdges(fits, 24), { scrolls: true, above: false, below: false });
   assert.deepEqual(scrollEdges({ ...fits, scrollHeight: 340 }, 24), { scrolls: true, above: false, below: true });
 });
+
+test("a tall menu passes the cap where the room above its button allows, and no further", () => {
+  const long = { width: 260, height: 480 };
+  const fits = menuBox({ ...button(850), tall: true }, long, view);
+  assert.deepEqual([fits.maxHeight >= 480, fits.y + 480], [true, 842]);
+  // Above: from 80 to 402.
+  const short = menuBox({ ...button(410), tall: true }, long, { ...view, height: 500 });
+  assert.equal(short.maxHeight, 322);
+});

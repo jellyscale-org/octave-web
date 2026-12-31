@@ -18,10 +18,12 @@ export function sameSound(inForce: string | undefined, playing: string | null): 
 function alike(track: Track, like: Track): boolean {
   return primaryLanguage(track.language) === primaryLanguage(like.language) && track.forced === like.forced
     && track.hearingImpaired === like.hearingImpaired && track.commentary === like.commentary
+    && Boolean(track.audioDescription) === Boolean(like.audioDescription)
     && (track.derivedFrom === undefined) === (like.derivedFrom === undefined);
 }
 
-// The server keeps the subtitle it sends through a move, so the version moved to lists it, maybe under another id.
+// A version's own track like this one, maybe under another id: the server keeps the subtitle it sends through a move, and
+// a Picture limit asks another version for a saved sound or kept subtitle.
 export function sameSubtitle(versions: readonly VersionTracks[] | undefined, id: string | undefined, versionId: string): string | undefined {
   const was = versions?.flatMap((version) => version.tracks).find((track) => track.id === id);
   const listed = versions?.find((version) => version.versionId === versionId)?.tracks;

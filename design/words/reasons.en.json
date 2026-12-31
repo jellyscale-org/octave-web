@@ -15,7 +15,11 @@
     "resumeAt": "That place, as h:mm:ss or m:ss",
     "repeated": "‘yes’ after the same reason three times in a row",
     "titleNamed": "‘yes’ when the title’s name is readable; anything else names it by its kind",
-    "title": "The title’s cleaned name, wrapped in a direction isolate by the platform"
+    "title": "The title’s cleaned name, wrapped in a direction isolate by the platform",
+    "picked": "‘yes’ when the picture the viewer picked by hand is larger than their limit",
+    "size": "The viewer’s limit, as ‘720p’",
+    "known": "‘yes’ when the film’s own picture size is known",
+    "filmSize": "That size, as ‘4K’"
   },
   "presentations": {
     "screen": "Replaces the screen: a heading, sentences and buttons, with the title’s plate beside them when there is one",
@@ -224,9 +228,12 @@
       "designReview": true
     },
     "data-cap-not-met": {
-      "when": "The viewer’s data cap can’t be met for this film on this device.",
-      "use": "octave.unknown-reason",
-      "designReview": true
+      "when": "The viewer’s Picture limit can’t be met for this film on this device.",
+      "shown": "start",
+      "title": "{titleNamed, select, yes {{title} can’t play within your limit} other {{kind, select, episode {This episode can’t play within your limit} other {This film can’t play within your limit}}}}",
+      "body": "{picked, select, yes {That picture is larger than your limit.} other {Couldn’t convert it to {size} for this device.{known, select, yes { Without the limit, it plays in {filmSize}.} other {}}}}",
+      "actions": [{"key": "limit.playWithout", "role": "primary", "does": "Plays this time with no limit; the setting stays."}, {"key": "action.backToTitle", "role": "secondary", "does": "Returns to the title’s page."}],
+      "behavior": ["The cause is the limit or the server, never the device alone."]
     },
     "device-cannot-play": {
       "when": "This device can’t play the film or its sound as it is, and the server can’t convert it.",

@@ -153,6 +153,9 @@ test("while a refused sound waits again, only Loading is read, not an older note
   await row(page, french).click();
   await page.clock.runFor(600);
   await expect(row(page, french)).toHaveAccessibleDescription(loading);
+  // The live region takes its line just after the row does, with no time passing.
+  await expect.poll(said).toEqual([loading]);
+  await page.clock.runFor(2_000);
   expect(await said()).toEqual([loading]);
 });
 

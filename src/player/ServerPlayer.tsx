@@ -96,7 +96,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const ready = readyVersions(details.versions);
   // A show keeps one choice for all its episodes.
   const picksTitleId = details.kind === "episode" ? details.showId : details.id;
-  const playback = usePlayback({ titleId: details.id, versionId, resumeAt, audioTrackId: picks.audioTrackId, subtitleTrackId: choosablePick(details.versions, picks.subtitleTrackId), subtitlesOff: picks.subtitlesOff, subtitles, audioOf: tracksByVersion(ready, "audio"), subtitlesOf: tracksByVersion(ready, "subtitle"), picksTitleId }, video);
+  const playback = usePlayback({ titleId: details.id, versionId, resumeAt, audioTrackId: picks.audioTrackId, subtitleTrackId: choosablePick(details.versions, picks.subtitleTrackId), subtitlesOff: picks.subtitlesOff, subtitles, audioOf: tracksByVersion(ready, "audio"), subtitlesOf: tracksByVersion(ready, "subtitle"), picksTitleId, versions: ready, versionPicked: picks.versionPicked }, video);
   const { state } = playback;
   // Timed here, not in the menu, so closing and opening the menu doesn't start the wait again.
   const pickedSound = state.status === "playing" ? state.audio.pendingId : undefined;
@@ -109,13 +109,13 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const kind = details.kind;
   const next = useNextUp(details.kind === "episode" ? details.showId : undefined, details.id);
   const showArt = useShowArt(details.kind === "episode" ? details.showId : undefined);
-  const chooseVersion = useChooseVersion(details, versionId, state.status === "refused" ? state.versionId : undefined, picks.tried ?? [], back.to);
+  const chooseVersion = useChooseVersion(details, versionId, state.status === "refused" ? state.versionId : undefined, [...(picks.tried ?? []), ...(state.status === "refused" ? (state.tried ?? []) : [])], back.to);
 
   if (state.status === "starting") return <Starting />;
   if (state.status === "refused") {
     return (
       <div className="player">
-        <CantPlay kind={kind} {...cantPlayNames(details)} back={back} refusal={state} onRetry={playback.retry} onChooseVersion={chooseVersion} />
+        <CantPlay kind={kind} {...cantPlayNames(details)} back={back} refusal={state} onRetry={playback.retry} onPlayWithoutLimit={playback.playWithoutLimit} onChooseVersion={chooseVersion} />
       </div>
     );
   }
@@ -171,6 +171,9 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
         playingSound={playingSound}
         versionTracks={tracks}
         version={version}
+        limit={state.limit}
+        startingAgain={state.startingAgain}
+        onLimit={playback.limitChanged}
         subtitles={subtitleColumn}
         kept={{ title, sound: soundId !== undefined && state.kept.audio === soundId, subtitleId: state.kept.subtitles }}
         unmet={unmet}

@@ -1,3 +1,4 @@
+import { pictureLimits, type PictureLimit } from "./pictureLimit.ts";
 import { isProfileKey, profileKey, profilesKeptAtMost } from "./profileKey.ts";
 import type { KeptChoice, TrackTraits } from "./trackTraits.ts";
 
@@ -11,6 +12,8 @@ export type FilterId = (typeof filterIds)[number];
 export interface Preferences {
   singleKeys: boolean;
   skipStep: SkipStep;
+  // Absent: no limit, the best for this device.
+  pictureLimit?: PictureLimit;
 }
 
 export const defaultPreferences: Readonly<Preferences> = {
@@ -96,7 +99,9 @@ function attemptWrite(key: string, value: unknown): boolean {
 export function loadPreferences(): Preferences {
   const stored = parseStored(storageKey);
   if (!isRecord(stored)) return { ...defaultPreferences };
+  const pictureLimit = pictureLimits.find((limit) => limit === stored["pictureLimit"]);
   return {
+    ...(pictureLimit && { pictureLimit }),
     singleKeys: booleanOr(stored["singleKeys"], defaultPreferences.singleKeys),
     skipStep: skipSteps.includes(stored["skipStep"]) ? stored["skipStep"] as SkipStep : defaultPreferences.skipStep,
   };
@@ -104,8 +109,10 @@ export function loadPreferences(): Preferences {
 
 // Refuses, without writing, any value outside the fixed set, so a cast cannot store free text.
 export function savePreferences(preferences: Readonly<Preferences>): boolean {
-  if (typeof preferences.singleKeys !== "boolean" || !skipSteps.includes(preferences.skipStep)) return false;
-  return attemptWrite(storageKey, { singleKeys: preferences.singleKeys, skipStep: preferences.skipStep });
+  const { singleKeys, skipStep, pictureLimit } = preferences;
+  if (typeof singleKeys !== "boolean" || !skipSteps.includes(skipStep)) return false;
+  if (pictureLimit !== undefined && !pictureLimits.includes(pictureLimit)) return false;
+  return attemptWrite(storageKey, { singleKeys, skipStep, ...(pictureLimit && { pictureLimit }) });
 }
 
 function choicesOr(value: unknown): BrowseChoices {

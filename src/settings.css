@@ -77,6 +77,12 @@
 
 /* ---------- Skip step pills ---------- */
 
+.picture-limit {
+  display: grid;
+  gap: var(--sys-space-s);
+  margin-block-start: var(--sys-space-l);
+}
+
 .skip-step {
   margin: 0;
   padding: 0;

@@ -250,3 +250,15 @@ test("a title with nothing kept any more holds no place among the kept ones", ()
   saveKeptTraits("robin", "show-1", "audio", null);
   assert.deepEqual(JSON.parse(stored.get("octave.web.kept-tracks.1") ?? ""), []);
 });
+
+test("the picture limit is kept, cleared by choosing none, and only a listed size is read or written", () => {
+  assert.equal(loadPreferences().pictureLimit, undefined);
+  assert.equal(savePreferences({ ...defaultPreferences, pictureLimit: 720 }), true);
+  assert.equal(loadPreferences().pictureLimit, 720);
+  assert.equal(savePreferences({ ...defaultPreferences, pictureLimit: 480 as 540 }), false);
+  assert.equal(loadPreferences().pictureLimit, 720);
+  assert.equal(savePreferences({ ...defaultPreferences, pictureLimit: undefined }), true);
+  assert.equal(loadPreferences().pictureLimit, undefined);
+  store({ pictureLimit: "720" });
+  assert.equal(loadPreferences().pictureLimit, undefined);
+});

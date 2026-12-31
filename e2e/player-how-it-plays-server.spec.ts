@@ -129,6 +129,8 @@ test("on a short screen the keyboard scrolls How it plays' facts into view, thou
   await expectNoSeriousFinding(page);
 
   // Technical details scrolls the same way, with the keyboard on its back row.
+  // Picture limit is the first row, Technical details the second.
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(technicalRow(page)).toBeFocused();
   await expectHidden(menu, { above: true, below: false });
@@ -176,6 +178,8 @@ test("with the keyboard alone, Technical details opens in place, and Escape goes
   await page.setViewportSize(wide);
   const menu = await openHowItPlays(page, "picture-and-sound");
   await expect(menu).toBeFocused();
+  // Picture limit is the first row, Technical details the second.
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(technicalRow(page)).toBeFocused();
   await page.keyboard.press("Enter");
@@ -212,6 +216,8 @@ test("beside its button, Tab past Technical details closes How it plays, and Shi
   await page.keyboard.press("Tab");
   await page.keyboard.press("Shift+Tab");
   await expect(menu).toBeFocused();
+  // Picture limit is the first row, Technical details the second.
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(technicalRow(page)).toBeFocused();
   await page.keyboard.press("Tab");
@@ -223,6 +229,8 @@ test("on the narrowest screen Technical details stacks in the sheet, which keeps
   await page.setViewportSize({ width: 320, height: 640 });
   const sheet = await openHowItPlays(page, "picture-and-sound");
   const close = sheet.getByRole("button", { name: words["action.close"]() });
+  // Picture limit is the first row, Technical details the second.
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(technicalRow(page)).toBeFocused();
   await page.keyboard.press("Tab");

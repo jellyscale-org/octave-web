@@ -5,6 +5,7 @@ import { picksOf } from "./picks.ts";
 test("a player entry holds the tracks the title page's pills chose, and an Off", () => {
   assert.deepEqual(picksOf({ audioTrackId: "french", subtitleTrackId: "sdh" }), { audioTrackId: "french", subtitleTrackId: "sdh" });
   assert.deepEqual(picksOf({ subtitlesOff: true }), { subtitlesOff: true });
+  assert.deepEqual(picksOf({ versionPicked: true }), { versionPicked: true });
 });
 
 test("an entry with no picks, or one it cannot read, is no pick at all", () => {

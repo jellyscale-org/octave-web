@@ -67,11 +67,20 @@ export function texts(value: unknown, name: string): string[] {
   return array(value, name).map((item) => text(item, name));
 }
 
+function minimumsOf(value: unknown): NonNullable<IdentityVersion["minimums"]> {
+  return Object.fromEntries(Object.entries(object(value, "version.minimums")).map(([operation, fields]) => {
+    const smallest = Object.entries(object(fields, "version.minimums of an operation"));
+    return [operation, Object.fromEntries(smallest.map(([name, least]) => [name, wholeNumber(least, "a minimum")]))];
+  }));
+}
+
 function identityVersion(value: unknown): IdentityVersion {
   const entry = object(value, "a version");
+  const minimums = field(entry, "minimums");
   return {
     version: text(field(entry, "version"), "version.version"),
     operations: texts(field(entry, "operations"), "version.operations"),
+    ...(absent(minimums) ? {} : { minimums: minimumsOf(minimums) }),
   };
 }
 

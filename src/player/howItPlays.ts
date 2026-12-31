@@ -1,5 +1,6 @@
 import type { How } from "../contract/answers.ts";
 import type { Chosen, Picture, Track } from "../contract/models.ts";
+import { sizeHolding, type PictureLimit } from "../data/pictureLimit.ts";
 import { channelWords, sizeName } from "../data/titleDetails.ts";
 import { words } from "../words.ts";
 import { formatName, formatOf, hasAtmos } from "./audioChoices.ts";
@@ -95,8 +96,9 @@ function soundReason(how: How, track: Track | undefined): Reason | undefined {
 
 function reasonFor(code: string, how: How, track: Track | undefined): Reason | undefined {
   switch (code) {
+    // The viewer's own limit: said by limitCauses, under each part it changed.
     case "data-cap":
-      return { place: "picture", text: words["info.dataCap"]() };
+      return undefined;
     case "rendition-chosen":
       return { place: "picture", text: words["info.renditionChosen"]() };
     case "picture-not-played":
@@ -173,6 +175,46 @@ function reasonsConvert({ why }: How): boolean {
   return why.some((code) => code !== "range-not-played" && code !== "sound-did-not-start" && !(leftOut && code === "picture-not-played"));
 }
 
+// What the viewer's Picture limit changed, by part. A part sent as it is, or repackaged, is not one of them.
+interface LimitCauses {
+  // The limit in the setting's words, "720p".
+  readonly size: string;
+  readonly picture: boolean;
+  readonly range: boolean;
+  readonly sound: boolean;
+}
+
+export const limitSize = (limit: PictureLimit) => words["limit.size"]({ lines: String(limit) });
+
+function limitCauses(how: How, limit: PictureLimit | undefined): LimitCauses | undefined {
+  // Only the limit asks for a rendition, so rendition-chosen under one is the limit's too.
+  const capped = how.why.includes("data-cap");
+  if (limit === undefined || !(capped || how.why.includes("rendition-chosen"))) return undefined;
+  const picture = !asItIs(how.picture.sent);
+  const range = picture && how.picture.shown === "sdr" && hdrName(how.picture.hdr) !== undefined && !how.why.includes("range-not-played");
+  const forDevice = how.why.includes("sound-not-played") || how.why.includes("sound-did-not-start");
+  const sound = capped && !asItIs(how.sound.sent) && !forDevice;
+  return picture || sound ? { size: limitSize(limit), picture, range, sound } : undefined;
+}
+
+// The limit is the cause of each part it changed, in place of what the server says of the same change.
+function withLimit(placed: Record<Place, string[]>, limit: LimitCauses): Record<Place, string[]> {
+  const fits = words["info.fitWhy"]();
+  return {
+    picture: limit.picture ? [words["info.fitPictureWhy"]({ size: limit.size })] : placed.picture,
+    range: limit.range ? [fits] : placed.range,
+    sound: limit.sound ? [fits] : placed.sound,
+    file: placed.file,
+  };
+}
+
+function limitSummary(how: How, limit: LimitCauses): string | undefined {
+  const size = limit.size;
+  if (limit.picture && limit.sound) return words["info.fitPictureAndSound"]({ size });
+  if (limit.picture) return asItIs(how.sound.sent) ? words["info.fitPicture"]({ size }) : words["info.fitPictureSoundForDevice"]({ size });
+  return asItIs(how.picture.sent) ? words["info.fitSound"]() : undefined;
+}
+
 function summary(how: How): string {
   const picture = !asItIs(how.picture.sent);
   const sound = !asItIs(how.sound.sent);
@@ -243,7 +285,7 @@ function row(part: string, film: string | undefined, here: string | undefined, w
 // A row with nothing known is left out.
 const known = (entry: HowRow) => entry.film !== undefined || entry.here !== undefined || entry.why !== undefined;
 
-export function howItPlays({ how, sound, subtitles, version }: {
+export function howItPlays({ how, sound, subtitles, version, limit }: {
   how: How | undefined;
   // The film's track that plays, where the answer names it.
   sound: Track | undefined;
@@ -251,19 +293,25 @@ export function howItPlays({ how, sound, subtitles, version }: {
   subtitles: string | undefined;
   // Which version plays, when the server chose another.
   version?: string;
+  // The Picture limit this playback was asked with.
+  limit?: PictureLimit;
 }): HowItPlaysView {
   const subtitleRow = row(words["heading.subtitles"](), subtitles, subtitles);
   if (!how) return { notes: version ? [version] : [], rows: [subtitleRow].filter(known) };
-  const placed = reasons(how, sound);
-  const here = size(how.picture.width);
-  const film = asItIs(how.picture.sent) ? here : size(how.picture.filmWidth);
+  const causes = limitCauses(how, limit);
+  const placed = causes ? withLimit(reasons(how, sound), causes) : reasons(how, sound);
+  const delivered = size(how.picture.width);
+  // A picture the limit converted is named as the setting names sizes, 540p and below included.
+  const holds = causes?.picture ? sizeHolding(how.picture) : undefined;
+  const here = holds === undefined ? delivered : limitSize(holds);
+  const film = asItIs(how.picture.sent) ? delivered : size(how.picture.filmWidth);
   const rows = [
     row(words["info.picture"](), film, here, placed.picture),
     row(words["info.range"](), filmRange(how), rangeName(how.picture.shown), placed.range),
     row(words["info.sound"](), sound && !soundReplaced(how) ? filmSound(sound) : undefined, sound && soundHere(how, sound), placed.sound),
     subtitleRow,
   ];
-  const said = summary(how);
+  const said = (causes && limitSummary(how, causes)) ?? summary(how);
   return {
     summary: said,
     notes: [...placed.file.filter((reason) => reason !== said), ...(version ? [version] : [])],

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { keepPick, loadKeptPicks } from "../data/keptPicks.ts";
+import { minimumCap, playabilityHere } from "../data/playability.ts";
+import { loadPreferences } from "../data/preferences.ts";
 import { endPlayback, playbackDelivery, playLanguages, reportPlayback, startPlayback } from "../data/playbacks.ts";
-import { deviceStatement } from "./deviceStatement.ts";
+import { deviceStatement, displayShowsHdr } from "./deviceStatement.ts";
 import { mediaSourcePlays } from "./engine.ts";
 import { failedHere } from "./failedHere.ts";
 import { mediaScope } from "./linkGuard.ts";
@@ -23,6 +25,11 @@ const server: PlaybackServer = {
   languages: playLanguages,
   keptPicks: loadKeptPicks,
   keepPick,
+  savedLimit: () => loadPreferences().pictureLimit ?? null,
+  limitFacts: async (titleId, device, signal) => {
+    const [playability, minimum] = await Promise.all([playabilityHere(titleId, device, signal), minimumCap(signal)]);
+    return playability && { playability, minimum, showsHdr: displayShowsHdr() };
+  },
   linkAnswers: async (link, kind) => {
     const scope = mediaScope(link);
     return scope ? linkAnswers(scope, kind === "stream" ? "GET" : "HEAD") : false;
@@ -48,6 +55,8 @@ window.addEventListener("pageshow", () => (pageLeaving = false), { capture: true
 export interface PlaybackHandle {
   state: SessionState;
   retry: () => void;
+  limitChanged: () => void;
+  playWithoutLimit: () => void;
   chooseAudio: (trackId: string) => void;
   chooseSubtitles: (trackId: string, thisPlayOnly?: boolean) => Promise<SubtitleOutcome>;
   clearSubtitlePick: (thisPlayOnly?: boolean) => void;
@@ -85,6 +94,8 @@ export function usePlayback(target: PlaybackTarget, video: HTMLVideoElement | nu
   return {
     state,
     retry: () => session.retry(false),
+    limitChanged: session.limitChanged,
+    playWithoutLimit: session.playWithoutLimit,
     chooseAudio: session.chooseAudio,
     chooseSubtitles: session.chooseSubtitles,
     clearSubtitlePick: session.clearSubtitlePick,

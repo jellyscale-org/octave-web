@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link } from "react-router";
+import { ChoiceMenu } from "../components/ChoiceMenu.tsx";
 import { Icon } from "../components/Icons.tsx";
 import { ProfileSettings } from "../components/ProfileSettings.tsx";
 import { ShortcutsDialog } from "../components/ShortcutsDialog.tsx";
@@ -8,6 +9,7 @@ import { SignedInDevices } from "../components/SignedInDevices.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import { backWord, useGoBack } from "../components/goBack.ts";
 import { useTabBar } from "../components/TabBar.tsx";
+import { usePictureLimit } from "../components/usePictureLimit.ts";
 import { decodeIdentity } from "../contract/answers.ts";
 import type { SkipStep } from "../data/preferences.ts";
 import { useViewer } from "../data/viewer.tsx";
@@ -60,6 +62,27 @@ function SavingError() {
   );
 }
 
+function PictureLimitSetting() {
+  const { current, choices, pick } = usePictureLimit();
+  const label = words["limit.name"]();
+  return (
+    <div className="picture-limit">
+      <div className="languages__row">
+        <span className="setting__label">{label}</span>
+        <ChoiceMenu
+          name={label}
+          buttonName={words["settings.rowValue"]({ name: label, value: current })}
+          className="languages__select"
+          button={<><span>{current}</span><Icon name="down" /></>}
+          choices={choices}
+          onPick={pick}
+        />
+      </div>
+      <p className="setting__help">{words["limit.note"]()}</p>
+    </div>
+  );
+}
+
 function PlaybackSettings() {
   const viewer = useViewer();
   return (
@@ -83,6 +106,7 @@ function PlaybackSettings() {
           ))}
         </div>
       </fieldset>
+      <PictureLimitSetting />
     </section>
   );
 }

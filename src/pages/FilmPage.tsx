@@ -13,6 +13,7 @@ import { CantPlayPill } from "../components/CantPlayPill.tsx";
 import { leadingName, versionRows } from "../components/cantPlayVersions.ts";
 import { PlayButton } from "../components/PlayButton.tsx";
 import { playDetail, resumeDetail, startDetail, versionFirst } from "../components/playDetail.ts";
+import { useLimitLead } from "../components/usePictureLimit.ts";
 import { useTabBar } from "../components/TabBar.tsx";
 import { chosenSubtitle, subtitlesOff } from "../components/subtitleChoices.ts";
 import { chosenTrack, TrackChoicesWaiting, TrackRows, useDisplayShowsHdr } from "../components/TrackChoices.tsx";
@@ -48,6 +49,7 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
   const now = useMinuteClock();
   const showsHdr = useDisplayShowsHdr();
   const narrow = useTabBar();
+  const limitLead = useLimitLead();
   const [chosenVersion, setChosenVersion] = useState<string>();
   const [chosenAudio, setChosenAudio] = useState<string>();
   const [chosenSubtitles, setChosenSubtitles] = useState<string>();
@@ -82,6 +84,7 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
     ...(chosenAudio === undefined ? {} : { audioTrackId: chosenAudio }),
     ...(chosenSubtitles === undefined || chosenSubtitles === subtitlesOff ? {} : { subtitleTrackId: chosenSubtitles }),
     ...(chosenSubtitles === subtitlesOff ? { subtitlesOff: true } : {}),
+    ...(chosenVersion !== undefined && named === chosenVersion ? { versionPicked: true } : {}),
     ...(tried === undefined ? {} : { tried }),
   };
   // A film stopped part-way resumes there, with the time left where its length is known; Play with no start carries on
@@ -94,7 +97,7 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
       action={words[resumed ? "action.resume" : "action.play"]()}
       title={details.name}
       titleFirst
-      detail={versionFirst(leadingName(ready, names, version, cannot), resumed ? resumeDetail(now, undefined, resumed.place) : fresh)}
+      detail={versionFirst(limitLead ?? leadingName(ready, names, version, cannot), resumed ? resumeDetail(now, undefined, resumed.place) : fresh)}
       place={resumed?.place}
       focusKey="title/primary"
       onClick={() => navigate(watch, { state: sample ? null : picks })}

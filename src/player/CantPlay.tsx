@@ -1,10 +1,13 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { refusalWords } from "../components/ListStates.tsx";
+import { sizeName } from "../data/titleDetails.ts";
 import { useBackToTitle } from "../components/goBack.ts";
 import { WholeScreenError } from "../components/States.tsx";
 import { startSignIn } from "../signIn/session.ts";
 import { words } from "../words.ts";
+import { limitSize } from "./howItPlays.ts";
+import type { UnmetLimit } from "./playbackSessionTypes.ts";
 import { clock } from "./time.ts";
 import { serverAddress } from "./tooSlow.ts";
 import type { Stop } from "./watchdog.ts";
@@ -14,6 +17,8 @@ export interface Refusal {
   action: string;
   // Where the film stopped, in seconds, when the server stopped converting it.
   placeSeconds?: number;
+  // The Picture limit that could not be met.
+  unmet?: UnmetLimit;
 }
 
 interface Problem {
@@ -22,7 +27,7 @@ interface Problem {
   // The line above the heading, where the problem's own words put one.
   context?: string;
   // The way forward offered beside the way back, if any.
-  offer?: "try-again" | "sign-in" | "choose-version" | "play-from";
+  offer?: "try-again" | "sign-in" | "choose-version" | "play-from" | "without-limit";
   // Where Play from plays again, as the offer's words give it.
   place?: string;
   // The way back's words where this problem has its own, unless the show's name is there to use.
@@ -66,9 +71,20 @@ function stoppedProblem(kind: string, title: string | undefined, placeSeconds: n
   };
 }
 
+// The viewer's own limit can't be met: the way forward is this one play without it.
+function unmetProblem({ limit, picked, plays }: UnmetLimit, kind: string, title: string | undefined): Problem {
+  const filmSize = plays === undefined ? "" : sizeName(plays);
+  return {
+    heading: words["reason.server.data-cap-not-met.title"](named(kind, title)),
+    body: words["reason.server.data-cap-not-met.body"]({ picked: picked ? "yes" : "other", size: limitSize(limit), known: filmSize ? "yes" : "other", filmSize }),
+    offer: "without-limit",
+  };
+}
+
 // A refusal's words: only one saying this device can't play it names the device, and as it lasts the way back is
 // the primary, with Try again beside it whatever its action; any other has its reason's words and its action.
 function refusalProblem(refusal: Refusal, kind: string, title: string | undefined, another: boolean): Problem {
+  if (refusal.reason === "data-cap-not-met" && refusal.unmet) return unmetProblem(refusal.unmet, kind, title);
   if (refusal.reason === "device-cannot-play") {
     return {
       heading: words["reason.server.device-cannot-play.title"](named(kind, title)),
@@ -144,6 +160,7 @@ interface CantPlayProps {
   stop?: Stop;
   // Opens the title's page to choose a version this play hasn't tried; given only where there is one.
   onChooseVersion?: () => void;
+  onPlayWithoutLimit?: () => void;
 }
 
 function buttonClass(primary: boolean): string {
@@ -175,6 +192,9 @@ export function CantPlay(props: CantPlayProps) {
           )}
           {offer === "choose-version" && (
             <button ref={forward} className={buttonClass(offerFirst)} type="button" onClick={onChooseVersion}>{words["action.chooseAnotherVersion"]()}</button>
+          )}
+          {offer === "without-limit" && (
+            <button ref={forward} className={buttonClass(offerFirst)} type="button" onClick={props.onPlayWithoutLimit}>{words["limit.playWithout"]()}</button>
           )}
           {offer === "sign-in" && (
             <button ref={forward} className={buttonClass(offerFirst)} type="button" onClick={() => void startSignIn()}>{words["action.signIn"]()}</button>

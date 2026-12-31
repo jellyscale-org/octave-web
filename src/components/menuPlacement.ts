@@ -16,6 +16,8 @@ export interface MenuPoint {
   flipY: number;
   // x is the menu's right edge, for a menu that ends at its trigger's right edge.
   alignRight?: boolean;
+  // May grow past the usual cap, as far as the room on its side.
+  tall?: boolean;
 }
 
 export interface MenuView {
@@ -39,9 +41,10 @@ export function menuBox(point: MenuPoint, size: { width: number; height: number 
   const top = Math.max(point.y, ceiling);
   const below = view.height - windowMargin - top;
   const above = point.flipY - ceiling;
-  const wanted = Math.min(size.height, menuCap);
+  const cap = point.tall ? Infinity : menuCap;
+  const wanted = Math.min(size.height, cap);
   const downward = below >= wanted || below >= leastBelow || below >= above;
-  const maxHeight = Math.max(0, Math.min(menuCap, downward ? below : above));
+  const maxHeight = Math.max(0, Math.min(cap, downward ? below : above));
   const y = downward ? top : point.flipY - Math.min(wanted, maxHeight);
   const start = point.alignRight ? point.x - size.width : point.x;
   const x = Math.max(windowMargin, Math.min(start, view.width - windowMargin - size.width));

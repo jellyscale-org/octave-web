@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import type { PictureLimit } from "../data/pictureLimit.ts";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
 import type { Track } from "../contract/models.ts";
@@ -60,6 +61,10 @@ export interface PlayerProps {
   versionTracks?: readonly Track[];
   // Which version plays, when the server chose another, for How it plays.
   version?: string;
+  limit?: PictureLimit;
+  // The film is starting again under a new Picture limit: the loader shows over it until the answer comes.
+  startingAgain?: boolean;
+  onLimit?: () => void;
   // How it plays says why for each subtitle of pictures this browser can't show.
   // The title's subtitles to choose from.
   subtitles?: SubtitleChoice;
@@ -195,7 +200,7 @@ function keptLine(kept: PlayerProps["kept"], tracks: Tracks): string | undefined
   return words["tracks.keptFor"]({ title: kept.title });
 }
 
-export function Player({ title, episode, artwork, kind, back, source, how, audio, playingSound, versionTracks, version, subtitles, kept, subtitlesOff, pickedSubtitle, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, toldLost, next, id, onVideo, onHeld, takeError, onRetry, failureNames }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, how, audio, playingSound, versionTracks, version, limit, startingAgain, onLimit, subtitles, kept, subtitlesOff, pickedSubtitle, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, toldLost, next, id, onVideo, onHeld, takeError, onRetry, failureNames }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -479,10 +484,10 @@ export function Player({ title, episode, artwork, kind, back, source, how, audio
       />
       {/* Always there, so the wait is announced as it starts. */}
       <span className="visually-hidden" role="status">
-        {canSay && !engine.failed && (opening === "waiting" || (buffering && !starting)) ? words["player.loading"]() : ""}
+        {canSay && !engine.failed && (opening === "waiting" || ((buffering || startingAgain) && !starting)) ? words["player.loading"]() : ""}
       </span>
       {step && <Loader step={step} />}
-      {!starting && buffering && !engine.failed && <Loader step="mid" />}
+      {!starting && (buffering || startingAgain) && !engine.failed && <Loader step="mid" />}
       {engine.failed && <CantPlay kind={kind} {...failureNames} back={back} stop={engine.stop} onRetry={onRetry ?? engine.retry} />}
       {!engine.failed && (
         <Notice notice={notice} kind={kind} onFocusLost={() => pause.current?.focus()} />
@@ -502,6 +507,9 @@ export function Player({ title, episode, artwork, kind, back, source, how, audio
             refusedSubtitle={refusedSubtitle}
             unmet={unmet}
             how={how ?? source.how}
+            limit={limit}
+            startingAgain={startingAgain}
+            onLimit={onLimit}
             sourceKind={source.kind}
             versionTracks={versionTracks}
             version={version}

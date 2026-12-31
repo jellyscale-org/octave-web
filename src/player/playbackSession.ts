@@ -11,7 +11,9 @@ import { forcedAhead, withSigns, type Answered } from "./forcedSubtitles.ts";
 import { sameSound, sameSubtitle, soleSound } from "./movedVersion.ts";
 import { createReporting } from "./playbackReports.ts";
 import { heardSounds, selectedRenditions } from "./separateSound.ts";
-import type { PlaybackServer, PlaybackTarget, Session, SessionState, SessionSubtitles, SessionVideo, SubtitleOutcome } from "./playbackSessionTypes.ts";
+import type { PlaybackServer, PlaybackTarget, Session, SessionState, SessionSubtitles, SessionVideo, SubtitleOutcome, UnmetLimit } from "./playbackSessionTypes.ts";
+import { startWithin, type Limited } from "./limitedPlay.ts";
+import type { PlayRequest } from "../contract/models.ts";
 import type { Stop } from "./watchdog.ts";
 
 export type { KeptIds, PlaybackServer, PlaybackTarget, Session, SessionState, SessionSubtitles, SessionVideo, SubtitleOutcome } from "./playbackSessionTypes.ts";
@@ -87,6 +89,15 @@ export function createSession(
   const applyingPlays = new Set<string>();
   let currentLink = "";
   let currentKind: PlayerSource["kind"] = "file";
+  // The viewer asked to play without the Picture limit, for this play only.
+  let unlimited = false;
+  // What the Picture limit did to each playback it was sent with, by its id.
+  const limits = new Map<string, Limited>();
+  // The limit the last Play couldn't be held to, and where that Play was to start.
+  let unmet: UnmetLimit | undefined;
+  // The versions the last Play asked for under the limit, where none could be converted fast enough.
+  let tried: readonly string[] | undefined;
+  let askedFrom: number | undefined;
   let versionId = target.versionId;
   let video: SessionVideo | null = null;
   // Played with no picture in yet, as a browser that loads nothing until play() is: it says paused until the
@@ -100,6 +111,8 @@ export function createSession(
   let outOfDate = false;
   // The viewer's audio pick: sent with every Play of this visit, restarts included, and never stored. The title page's
   // picks start it.
+  // The tracks the viewer picked by hand in this visit: only these tie a Picture limit to one version.
+  const byHand = new Set([target.audioTrackId, target.subtitleTrackId]);
   let pick: string | undefined = target.audioTrackId;
   let subtitlePick: string | undefined = target.subtitleTrackId;
   let refusedPick: string | undefined;
@@ -138,7 +151,7 @@ export function createSession(
   let subtitlesCleared = 0;
   // The languages the latest Play asked for.
   let hinted: Hints = {};
-  let shown: { source: PlayerSource; audio: SessionAudio; pickedId?: string } | undefined;
+  let shown: { source: PlayerSource; audio: SessionAudio; pickedId?: string; startingAgain?: boolean } | undefined;
   // The current playback was already ended to free its account-limit place for a replacement Play: it is no
   // longer live, so nothing may present it as playing, report on it, or end it again until a new Play takes over.
   let endedCurrent = false;
@@ -214,10 +227,10 @@ export function createSession(
     playing = state.status === "playing";
     outOfDate = state.status === "refused" && state.action === "reload";
     // The version this play asked for, or the Play answer named: machines-too-slow needs it to know what it tried.
-    const refused = state.status === "refused" && state.reason === "machines-too-slow" && versionId !== undefined
-      ? { ...state, versionId }
+    const refused = state.status === "refused" && state.reason === "machines-too-slow"
+      ? { ...state, ...(versionId === undefined ? {} : { versionId }), ...(tried === undefined ? {} : { tried }) }
       : state;
-    onState(refused);
+    onState(refused.status === "refused" && refused.reason === "data-cap-not-met" && unmet ? { ...refused, unmet } : refused);
   };
 
   const viewerPaused = () => waitsPaused ?? video?.paused ?? false;
@@ -285,7 +298,7 @@ export function createSession(
   }
 
   function ask(device: DeviceStatement, fromMs: number | undefined, audioTrackId: string | undefined, subtitleTrackId: string | undefined, hints: Hints, version = versionId) {
-    const answer = server.start({
+    const request: PlayRequest = {
       titleId: target.titleId,
       device,
       ...(version === undefined ? {} : { versionId: version }),
@@ -294,11 +307,25 @@ export function createSession(
       ...(subtitleTrackId === undefined ? {} : { subtitleTrackId }),
       ...(hints.audio === undefined ? {} : { preferredAudioLanguage: hints.audio }),
       ...(hints.subtitles === undefined ? {} : { preferredSubtitleLanguage: hints.subtitles }),
-    });
+    };
+    askedFrom = fromMs;
+    unmet = undefined;
+    tried = undefined;
+    const saved = unlimited ? null : server.savedLimit();
+    const answer = saved === null ? server.start(request) : askWithin(saved, request);
     // Tracked until it answers, across sessions on this server: an answer arriving after this session closed
     // ends its playback, and a replacement the limit refuses meanwhile waits for that end below.
     trackPending(pendingPlaysByServer, server, answer);
     return answer;
+  }
+
+  async function askWithin(saved: NonNullable<ReturnType<PlaybackServer["savedLimit"]>>, request: PlayRequest) {
+    const asked = generation;
+    const within = await startWithin(saved, request, target, server, endPlayback, leaving.signal, () => closed || asked !== generation, byHand);
+    unmet = within.unmet;
+    tried = within.tried;
+    if (within.answer.kind === "ok" && within.limited) limits.set(within.answer.value.id, within.limited);
+    return within.answer;
   }
 
   // Signs show only where nothing else decided the subtitles: not a pick, a kept choice or Off.
@@ -347,11 +374,16 @@ export function createSession(
     return { ...audio, refusedId: refusedPick, refusals: soundRefusals, pendingId: inFlight()?.audio };
   }
 
+  function limitNow() {
+    const limited = limits.get(reports.current?.id ?? "");
+    return limited ? { limit: limited.limit } : {};
+  }
+
   // soundChanged: the Audio rows say so even where the account limit ended the playback the film is still playing from.
   function showPlaying(soundChanged = false) {
     if (closed || (endedCurrent && !soundChanged)) return;
     if (shown && playing) {
-      set({ status: "playing", source: shown.source, audio: audioNow(shown.audio), subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids() });
+      set({ status: "playing", source: shown.source, audio: audioNow(shown.audio), subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids(), startingAgain: shown.startingAgain, ...limitNow() });
     }
   }
 
@@ -380,7 +412,7 @@ export function createSession(
     const plays = device.audio ?? [];
     const audio = { versionId: playback.versionId, tracks: playback.audio, how: playback.how, plays };
     shown = { source: withSound(playback, source), audio, pickedId: playback.selectedSubtitleTrackId };
-    set({ status: "playing", source: shown.source, audio: audioNow(audio), subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids() });
+    set({ status: "playing", source: shown.source, audio: audioNow(audio), subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids(), ...limitNow() });
   }
 
   // What plays has changed under the film, as when the server moves it to another version: the menus, the facts and
@@ -390,6 +422,7 @@ export function createSession(
     if (now !== playback.versionId) {
       shown.pickedId = sameSubtitle(target.subtitlesOf, shown.pickedId, now);
       pick = sameSound(pick, selectedAudioTrackId);
+      byHand.add(pick);
       profileSound = sameSound(profileSound, selectedAudioTrackId);
       playback.versionId = now;
       playback.audio = soleSound(selectedAudioTrackId);
@@ -527,7 +560,8 @@ export function createSession(
     if (keptRefused?.clearedAt === subtitlesCleared) undeliverable = toldOf(keptRefused.id);
     if (withoutKeptSubtitle) subtitlePick = undefined;
     // The kept subtitle goes with this visit's later Plays, as a pick does, unless Off was chosen meanwhile.
-    if (!subtitlesChosen) subtitlePick ??= keptSubtitle;
+    // A Picture limit may have played another version than the kept subtitle's: it goes by that one's id.
+    if (!subtitlesChosen) subtitlePick ??= sameSubtitle(target.subtitlesOf, keptSubtitle, playback.versionId);
     const resuming = fromMs === undefined && target.resumeAt !== undefined;
     const start = resuming ? { at: target.resumeAt ?? 0, paused: true } : startOf(playback, waitsPaused ?? paused);
     const needed = neededSubtitles(playback, settled.hints, languages, target.audioOf, subtitlesCleared !== clearedBefore);
@@ -581,6 +615,7 @@ export function createSession(
   async function repick(kind: Kind, trackId: string): Promise<SubtitleOutcome> {
     const playback = reports.current;
     if (!playback) return "overtaken";
+    byHand.add(trackId);
     const before = inFlight();
     generation += 1;
     const asked = generation;
@@ -784,13 +819,24 @@ export function createSession(
   }
 
   // After any end, Play again from where the viewer was, saying nothing unless Play is refused.
-  function restart(paused: boolean) {
+  // sendPlace: the old playback's last place goes before its end, so leaving before the new one starts keeps it.
+  function restart(paused: boolean, sendPlace = false) {
     // The viewer may still ask otherwise before the server answers.
     if (waitsPaused !== undefined) waitsPaused = paused;
     const from = reports.position();
     const old = reports.current;
+    const last = reports.body(true);
+    const pending = reports.pending;
     reports.stop();
-    if (old && !endedCurrent) void endPlayback(old.id);
+    if (old && !endedCurrent) {
+      if (sendPlace) {
+        // Ended by the leave, so nothing else ends it again.
+        endedIds.add(old.id);
+        void trackPendingEnd(server, reports.leave(old, last, pending));
+      } else {
+        void endPlayback(old.id);
+      }
+    }
     if (!playing) {
       warned = false;
       set({ status: "starting" });
@@ -798,7 +844,7 @@ export function createSession(
     // The notice belonged to the playback that ended.
     endsSoon = false;
     // No track is known to play until the new answer says which.
-    if (shown) shown = { ...shown, audio: { ...shown.audio, tracks: [], asking: true } };
+    if (shown) shown = { ...shown, ...(sendPlace ? { startingAgain: true } : {}), audio: { ...shown.audio, tracks: [], asking: true } };
     showPlaying();
     void begin(from, paused);
   }
@@ -915,6 +961,15 @@ export function createSession(
         subtitlePick = undefined;
       }
       restart(paused);
+    },
+    limitChanged: () => {
+      unlimited = false;
+      restart(viewerPaused(), true);
+    },
+    playWithoutLimit: () => {
+      unlimited = true;
+      set({ status: "starting" });
+      void begin(askedFrom, false);
     },
     filmHeld: (paused) => {
       waitsPaused = paused;

@@ -409,3 +409,12 @@ button > .menu__alert {
     display: none;
   }
 }
+
+.menu__foot {
+  max-inline-size: 18rem;
+  margin: 0;
+  padding: var(--sys-space-s) var(--sys-space-m);
+  color: var(--sys-color-text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
