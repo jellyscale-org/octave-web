@@ -22,10 +22,12 @@ interface ShownNowProps {
   provider: string;
   // Takes back a choice made by hand; none for someone who may no longer change it.
   change?: MatchChange;
+  // Suggestions are off for want of a key, so matching automatically would find nothing.
+  noKey?: boolean;
 }
 
 // What the title is matched to now, laid out as a suggestion is, and the way back from a choice made by hand.
-export function ShownNow({ kind, match, suggested, provider, change }: ShownNowProps) {
+export function ShownNow({ kind, match, suggested, provider, change, noKey }: ShownNowProps) {
   const heading = useId();
   const current = match.currentMatch;
   const attempt = change?.attempt?.choice === null ? change.attempt : undefined;
@@ -43,6 +45,7 @@ export function ShownNow({ kind, match, suggested, provider, change }: ShownNowP
       {current && match.chosenByHand && (
         <div className="match__by-hand">
           <p className="match__quiet">{[words["match.youChose"](), fileIdWords(kind, match, current.providerId)].filter(Boolean).join(" ")}</p>
+          {change && noKey && <p className="match__quiet">{words["match.leavesOnlyName"]({ kind, provider })}</p>}
           {change && (
             <AttemptButton
               className="button--secondary match__automatically"

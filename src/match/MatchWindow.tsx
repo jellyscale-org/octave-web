@@ -182,7 +182,7 @@ export function MatchWindow({ title, onClose, onChanged }: MatchWindowProps) {
     return (
       <>
         {notice?.about === "changed" && <MatchMessage lead={words["match.changedMeanwhile"]()} rest={words["match.changedMeanwhileBody"]()} messageRef={noticeLine} />}
-        <ShownNow kind={kind} match={match} suggested={suggestions.suggested} provider={provider} change={change} />
+        <ShownNow kind={kind} match={match} suggested={suggestions.suggested} provider={provider} change={change} noKey={off} />
         {off
           ? <PlainState heading={words["match.off"]()} line={words["match.offBody"]({ provider, address: window.location.host })}>{close}</PlainState>
           : (

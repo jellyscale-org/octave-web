@@ -102,7 +102,7 @@ test("checking again finds a change that never happened, and offers it once more
 const refusals = {
   "too-busy": "Try again in a moment.",
   "metadata-provider-unavailable": "TMDB may be busy. Try again in a moment.",
-  "metadata-provider-not-configured": `${new URL(fakeServerAddress).host} has no TMDB key any more. Add one in its settings, then try again.`,
+  "metadata-provider-not-configured": `${new URL(fakeServerAddress).host} has no TMDB key any more. Add one to its deployment, then try again.`,
   "invalid-request": "Try again in a moment.",
 };
 for (const [reason, why] of Object.entries(refusals)) {
