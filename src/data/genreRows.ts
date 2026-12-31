@@ -1,6 +1,7 @@
 // Which genre rows Home shows: the order of the day, what a row holds and when to stop. serverGenreRows.ts asks the
 // server; nothing here does, and nothing here is stored.
 
+import type { CatalogResult } from "./catalog.ts";
 import type { DisplayTitle, HomeRow } from "./display.ts";
 import { cleanName, isolate } from "./untrusted.ts";
 
@@ -19,6 +20,11 @@ export interface Choosing {
   order: readonly string[];
   tried: number;
   rows: readonly HomeRow[];
+}
+
+// Films and shows answer apart. One without the other would make a row unlike the day's others, so both count as failed.
+export function bothAnswered<Films, Shows>(films: CatalogResult<Films>, shows: CatalogResult<Shows>): [Films, Shows] | undefined {
+  return films.kind === "ok" && shows.kind === "ok" ? [films.value, shows.value] : undefined;
 }
 
 export function localDay(now: Date): string {
@@ -41,18 +47,23 @@ function ordered<Value>(profile: string, day: string, values: readonly Value[], 
   return placed.sort((left, right) => left.place - right.place || left.key.localeCompare(right.key)).map((each) => each.value);
 }
 
+// What a viewer can tell names apart by: not by capitals, what is never drawn, or how an accented letter is stored.
+function seenName(genre: string): string {
+  return cleanName(genre.replace(/\p{Default_Ignorable_Code_Point}/gu, "")).normalize("NFC").toLowerCase();
+}
+
 // Films and shows list their genres apart, and may not write one alike.
 function joined(filmGenres: readonly string[], showGenres: readonly string[]): string[] {
   const written = new Map<string, string>();
   for (const genre of [...filmGenres, ...showGenres]) {
-    const key = genre.toLowerCase();
-    if (cleanName(genre) !== "" && !written.has(key)) written.set(key, genre);
+    const key = seenName(genre);
+    if (key !== "" && !written.has(key)) written.set(key, genre);
   }
   return [...written.values()];
 }
 
 export function dayChoosing(profile: string, day: string, leftOut: ReadonlySet<string>, filmGenres: readonly string[], showGenres: readonly string[]): Choosing {
-  const order = ordered(profile, day, joined(filmGenres, showGenres), (genre) => genre.toLowerCase());
+  const order = ordered(profile, day, joined(filmGenres, showGenres), seenName);
   return { profile, day, leftOut, order, tried: 0, rows: [] };
 }
 
@@ -71,7 +82,7 @@ export function tryGenre(choosing: Choosing, titles: readonly DisplayTitle[] | u
   if (free.length < titlesAtLeast) return { ...choosing, tried };
   const row: HomeRow = {
     // Not the name itself: a row's id is kept with Home's place, where no name goes.
-    id: `genre-${hash(genre.toLowerCase()).toString(36)}`,
+    id: `genre-${hash(seenName(genre)).toString(36)}`,
     heading: { genre: isolate(cleanName(genre)) },
     layout: "poster",
     titles: ordered(choosing.profile, choosing.day, free, (title) => title.id).slice(0, titlesAtMost),

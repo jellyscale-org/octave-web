@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DisplayTitle } from "./display.ts";
-import { dayChoosing, localDay, nextGenre, tryGenre, type Choosing } from "./genreRows.ts";
+import { bothAnswered, dayChoosing, localDay, nextGenre, tryGenre, type Choosing } from "./genreRows.ts";
 
 const film = (id: string): DisplayTitle => ({ id, name: id, kind: "film", year: 2020, minutes: 90, seed: 0 });
 const films = (count: number, prefix = "film") => Array.from({ length: count }, (_, index) => film(`${prefix}-${index + 1}`));
@@ -79,6 +79,22 @@ test("genres stop after eight tried, a failed one among them", () => {
 test("films' and shows' genres are one list without regard to capitals, as the library writes them", () => {
   const { order } = start({ filmGenres: ["Drama", "Sci-Fi"], showGenres: ["drama", "Kids", "⁦ "] });
   assert.deepEqual([...order].sort(), ["Drama", "Kids", "Sci-Fi"]);
+});
+
+test("films or shows failing alone fails both, so no row is made of one kind for want of the other", () => {
+  const ok = { kind: "ok", value: "titles" } as const;
+  const failed = { kind: "failed" } as const;
+  assert.deepEqual(bothAnswered(ok, ok), ["titles", "titles"]);
+  assert.equal(bothAnswered(ok, failed), undefined);
+  assert.equal(bothAnswered(failed, ok), undefined);
+});
+
+test("genres a viewer couldn't tell apart are one, and a name with nothing to see is none", () => {
+  const { order } = start({
+    filmGenres: [" Drama", "Sci\u200B-Fi", "Com\u00E9die", "\u200B"],
+    showGenres: ["Dra\u0007ma", "sci-fi", "Come\u0301die", "\u00AD \u2060"],
+  });
+  assert.deepEqual([...order].sort(), [" Drama", "Com\u00E9die", "Sci\u200B-Fi"]);
 });
 
 test("each row is headed by its genre, cleaned and set apart from the words around it", () => {
