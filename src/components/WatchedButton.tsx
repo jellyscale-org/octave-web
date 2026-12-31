@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useViewer } from "../data/viewer.tsx";
-import { changeWatching } from "../data/watchActions.ts";
+import { changeWatching, refusedWords } from "../data/watchActions.ts";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
 
@@ -9,12 +9,13 @@ export function WatchedButton({ titleId, watched }: { titleId: string; watched: 
   const viewer = useViewer();
   const [failed, setFailed] = useState(false);
   const name = words[watched ? "title.watched" : "action.markWatched"]();
+  const action = watched ? "unmark" : "mark";
 
   async function toggle(event: MouseEvent) {
     // A double click is one press, however fast the server answers.
     if (event.detail > 1) return;
     setFailed(false);
-    const outcome = await changeWatching(watched ? "unmark" : "mark", titleId);
+    const outcome = await changeWatching(action, titleId);
     if (outcome === "failed") setFailed(true);
     if (outcome === "done") viewer.notify(words[watched ? "toast.markedNotWatched" : "toast.markedWatched"]());
   }
@@ -40,7 +41,7 @@ export function WatchedButton({ titleId, watched }: { titleId: string; watched: 
       {failed && (
         <span className="menu__alert watched-button__failure" role="alert">
           <Icon name="alert" />
-          {words["error.markWatched"]()}
+          {refusedWords(action)}
         </span>
       )}
     </span>

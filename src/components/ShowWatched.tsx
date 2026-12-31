@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import type { ShowDetails } from "../contract/answers.ts";
 import type { Episode, Season } from "../contract/models.ts";
 import { useViewer } from "../data/viewer.tsx";
-import { changeWatching, type WatchAction } from "../data/watchActions.ts";
+import { changeWatching, refusedWords, type WatchAction } from "../data/watchActions.ts";
 import { showWatched, showWatchRows, watchQuestion, type Question, type WatchRow } from "../data/watched.ts";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
@@ -100,7 +100,8 @@ interface ShowWatchedMenuProps {
 // An episode is marked at once; a failure keeps the menu open and says so above its rows.
 function ShowWatchedMenu({ rows, menu, asSheet, anchor, onAsk, onClose }: ShowWatchedMenuProps) {
   const viewer = useViewer();
-  const [failures, setFailures] = useState(0);
+  // Each failure is a new line, so the same words are heard again.
+  const [failure, setFailure] = useState<{ message: string; attempt: number }>();
   const heading = words["action.markWatched"]();
   const rowClass = asSheet ? "sheet-row watched-row" : "menu__item watched-row";
 
@@ -115,8 +116,9 @@ function ShowWatchedMenu({ rows, menu, asSheet, anchor, onAsk, onClose }: ShowWa
     const outcome = await changeWatching(actionFor(row), row.id);
     if (outcome === "stale") return;
     const stillOpen = menu.current !== null;
-    if (outcome === "failed" && stillOpen) return setFailures((count) => count + 1);
-    viewer.notify(outcome === "done" ? doneMessage(row) : words["error.markWatched"]());
+    const refused = refusedWords(actionFor(row));
+    if (outcome === "failed" && stillOpen) return setFailure((last) => ({ message: refused, attempt: (last?.attempt ?? 0) + 1 }));
+    viewer.notify(outcome === "done" ? doneMessage(row) : refused);
     if (stillOpen) onClose();
   }
 
@@ -142,7 +144,7 @@ function ShowWatchedMenu({ rows, menu, asSheet, anchor, onAsk, onClose }: ShowWa
   return (
     <MenuPanel menu={menu} asSheet={asSheet} name={heading} rowsApart anchor={anchor} onKeyDown={onKeyDown} onClose={onClose}>
       {!asSheet && <p className="menu__heading" aria-hidden="true">{heading}</p>}
-      {failures > 0 && <p className="menu__failure menu__alert" role="alert" key={failures}><Icon name="alert" />{words["error.markWatched"]()}</p>}
+      {failure && <p className="menu__failure menu__alert" role="alert" key={failure.attempt}><Icon name="alert" />{failure.message}</p>}
       <div className="menu__body" role="menu" aria-label={heading}>
         <ul className="menu__list" role="none">
           {rows.map((row) => (
@@ -193,7 +195,7 @@ function AskDialog({ row, question, onClose }: AskDialogProps) {
     const outcome = await changeWatching(actionFor(row), row.id);
     if (outcome === "stale") return;
     // Canceling leaves the request to land; what it came to is then said as a message.
-    if (!shown.current) return viewer.notify(outcome === "done" ? doneMessage(row) : words["error.markWatched"]());
+    if (!shown.current) return viewer.notify(outcome === "done" ? doneMessage(row) : refusedWords(actionFor(row)));
     setWaiting(false);
     if (outcome === "failed") return setFailures((count) => count + 1);
     viewer.notify(doneMessage(row));
@@ -213,8 +215,8 @@ function AskDialog({ row, question, onClose }: AskDialogProps) {
     >
       <h2 className="sheet__title" id="watch-question">{question.title}</h2>
       <div className="confirm__body" id="watch-question-body">
-        <p>{question.body}</p>
-        {failures > 0 && <p className="confirm__problem" role="alert" key={failures}><Icon name="alert" /><span>{words["error.markWatched"]()}</span></p>}
+        {question.body && <p>{question.body}</p>}
+        {failures > 0 && <p className="confirm__problem" role="alert" key={failures}><Icon name="alert" /><span>{refusedWords(actionFor(row))}</span></p>}
       </div>
       <div className="sheet__actions">
         <button className="button button--secondary" type="button" ref={cancelButton} onClick={close}>

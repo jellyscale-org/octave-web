@@ -10,7 +10,7 @@ import {
 import { Link } from "react-router";
 import { noteCard } from "../data/serverLists.ts";
 import { useViewer } from "../data/viewer.tsx";
-import { changeWatching } from "../data/watchActions.ts";
+import { changeWatching, refusedWords } from "../data/watchActions.ts";
 import { goSideways } from "../player/sideways.ts";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
@@ -34,11 +34,6 @@ const accepted = {
   mark: words["toast.markedWatched"],
   unmark: words["toast.markedNotWatched"],
   remove: words["toast.removedFromContinue"],
-};
-const refused = {
-  mark: words["error.markWatched"],
-  unmark: words["error.markWatched"],
-  remove: words["error.removeFromContinue"],
 };
 
 function isDrawn(control: HTMLElement): boolean {
@@ -268,10 +263,10 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
     if (outcome === "stale") return;
     const stillOpen = menu.current !== null;
     if (outcome === "failed" && stillOpen) {
-      setFailure((last) => ({ message: refused[action](), attempt: (last?.attempt ?? 0) + 1 }));
+      setFailure((last) => ({ message: refusedWords(action), attempt: (last?.attempt ?? 0) + 1 }));
       return;
     }
-    viewer.notify(outcome === "done" ? accepted[action]() : refused[action]());
+    viewer.notify(outcome === "done" ? accepted[action]() : refusedWords(action));
     if (stillOpen && outcome === "done" && confirms) {
       setFailure(null);
       setConfirmed(true);

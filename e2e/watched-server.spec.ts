@@ -67,6 +67,7 @@ const rows = ["Details", "Mark as watched", "Open in new tab", "Play"];
 const unmarkRows = ["Details", "Mark as not watched", "Open in new tab", "Play"];
 
 test("a film's poster is marked from its menu, which says so and closes, and a show's has no mark row", async ({ page }) => {
+  await fakeCookie(page, "fake-genres", "yes");
   await open(page, "");
   const added = page.getByRole("region", { name: "Recently added" });
   await added.getByRole("link", { name: /^The Harbour/ }).click({ button: "right" });
@@ -88,6 +89,24 @@ test("a film's poster is marked from its menu, which says so and closes, and a s
   await item(page, "Mark as not watched").press("Enter");
   await says(page, "Marked as not watched.");
   await expect(poster).toBeFocused();
+
+  // A genre row is not asked for again, so it keeps its titles; the one marked still offers the way back.
+  const drama = page.getByRole("region", { name: /Drama.* you haven’t watched yet$/ });
+  const cards = () => drama.getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  const inRow = drama.getByRole("link").first();
+  await expect(drama).toBeVisible();
+  const before = await cards();
+  await inRow.press("Shift+F10");
+  await item(page, "Mark as watched").press("Enter");
+  await expect(page.getByRole("menuitem")).toHaveCount(0);
+  await inRow.press("Shift+F10");
+  await expect(page.getByRole("menuitem")).toHaveText(unmarkRows);
+  await item(page, "Mark as not watched").press("Enter");
+  await expect(page.getByRole("menuitem")).toHaveCount(0);
+  await inRow.press("Shift+F10");
+  await expect(page.getByRole("menuitem")).toHaveText(rows);
+  await page.keyboard.press("Escape");
+  expect(await cards()).toEqual(before);
 
   await page.goto(`${fakeServerAddress}#/films`);
   const listed = page.getByRole("link", { name: /^12 Rooms/ });
@@ -171,7 +190,7 @@ test("a show's button marks an episode at once, and a season or the whole show a
   await expect(rows).toHaveText([/^2 · .?Low Tide/, "Season 1", "Whole show"]);
   await rows.filter({ hasText: "Season 1" }).press("Enter");
   await expect(question.getByRole("heading")).toHaveText("Mark all of season 1 as watched?");
-  await expect(question).toContainText(/Octave will forget your place in .?Low Tide.? and which episodes you had already watched\./);
+  await expect(question).toContainText(/Octave will forget your place in .?Low Tide.?\./);
   await expect(cancel).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(question).toHaveCount(0);
@@ -209,12 +228,13 @@ test("a show's button marks an episode at once, and a season or the whole show a
   await fakeCookie(page, "fake-refuse-watching", "failed");
   await watched.press("Enter");
   await rows.first().click();
-  await expect(page.getByRole("alert")).toHaveText("Couldn’t mark it as watched. Try again.");
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t mark it as not watched. Try again.");
   await rows.filter({ hasText: "Season 1" }).click();
   await expect(question.getByRole("heading")).toHaveText("Mark all of season 1 as not watched?");
   await expect(question).toContainText("Octave will forget which episodes you have watched.");
   await question.getByRole("button", { name: "Mark as not watched" }).click();
-  await expect(question.getByRole("alert")).toHaveText("Couldn’t mark it as watched. Try again.");
+  await expect(question.getByRole("alert")).toHaveText("Couldn’t mark it as not watched. Try again.");
+  await expect(question.getByRole("button", { name: "Mark as not watched" })).toBeFocused();
   await fadesEnded(page);
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(results.violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical")).toEqual([]);

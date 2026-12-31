@@ -26,6 +26,18 @@ export function forgetGenreRows(): void {
   visit = undefined;
 }
 
+// A mark the server has taken changes that one fact on the title in the rows already built: nothing is asked for again,
+// and no title moves.
+// shortcut: a mark made while a genre's titles are on their way can leave the old fact in that one new row; note the
+// mark for the row on its way if anyone meets it.
+export function noteGenreRowsWatched(titleId: string, watched: boolean): void {
+  if (!visit?.choosing) return;
+  const marked = (title: DisplayTitle) => (title.id === titleId ? { ...title, watched } : title);
+  const changed = visit.choosing.rows.map((row) => ({ ...row, titles: row.titles.map(marked) }));
+  visit.choosing = { ...visit.choosing, rows: changed };
+  listeners.forEach((listener) => listener());
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => void listeners.delete(listener);
@@ -50,7 +62,9 @@ async function carryOn(open: Visit): Promise<void> {
   while (open.choosing && open.homeOpen && open === visit) {
     const genre = nextGenre(open.choosing);
     if (genre === undefined) break;
-    open.choosing = tryGenre(open.choosing, await genreTitles(genre));
+    // Awaited first: a mark made while the genre is on its way changes the rows this one is added to.
+    const titles = await genreTitles(genre);
+    open.choosing = tryGenre(open.choosing, titles);
     listeners.forEach((listener) => listener());
   }
   open.asking = false;
