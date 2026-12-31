@@ -53,31 +53,49 @@ function seasonRow(shown: Season) {
   return row;
 }
 
-test("a season asks before it is marked, naming the place Octave will forget", () => {
+test("a season asks before it is marked either way, in its own words", () => {
   const row = seasonRow(unwatched);
   assert.deepEqual(watchQuestion(row, [unwatched], partWay), {
     title: "Mark all of season 1 as watched?",
-    body: "Octave will forget your place in Episode 2 and which episodes you had already watched.",
+    body: "Octave will forget your place in Episode 2.",
     action: "Mark as watched",
   });
-});
-
-test("the question leaves the place out where the season has none", () => {
-  const row = seasonRow(unwatched);
-  const elsewhere = { episode: episode("other", 1), positionMs: 60_000 };
-  for (const continued of [null, { ...partWay, positionMs: 0 }, elsewhere]) {
-    assert.equal(watchQuestion(row, [unwatched], continued).body, "Octave will forget which episodes you had already watched.");
-  }
-});
-
-test("unmarking a season asks in its own words", () => {
   const watched = season(2, [true]);
-  const row = seasonRow(watched);
-  assert.deepEqual(watchQuestion(row, [watched], partWay), {
+  assert.deepEqual(watchQuestion(seasonRow(watched), [watched], null), {
     title: "Mark all of season 2 as not watched?",
     body: "Octave will forget which episodes you have watched.",
     action: "Mark as not watched",
   });
+});
+
+const started = season(1, [true, false]);
+const seenAll = season(1, [true, true]);
+const placeInSecond = { episode: episode("season-1-2", 2), positionMs: 60_000 };
+const elsewhere = { episode: episode("season-2-1", 1), positionMs: 60_000 };
+
+test("the line under the question names only what will really be forgotten", () => {
+  const body = (shown: Season, continued: Parameters<typeof watchQuestion>[2]) => watchQuestion(seasonRow(shown), [shown], continued).body;
+  assert.equal(body(started, placeInSecond), "Octave will forget your place in Episode 2 and which episodes you had already watched.");
+  assert.equal(body(unwatched, partWay), "Octave will forget your place in Episode 2.");
+  for (const continued of [null, { ...partWay, positionMs: 0 }, elsewhere]) {
+    assert.equal(body(started, continued), "Octave will forget which episodes you had already watched.");
+    assert.equal(body(unwatched, continued), undefined);
+    assert.equal(body(seenAll, continued), "Octave will forget which episodes you have watched.");
+  }
+  assert.equal(body(seenAll, placeInSecond), "Octave will forget your place in Episode 2 and which episodes you have watched.");
+});
+
+test("the whole show's question covers every regular season, and never the specials", () => {
+  const seasons = [unwatched, season(2, [false]), specials];
+  const row = showWatchRows("show", seasons, undefined, undefined).at(-1);
+  assert.ok(row);
+  assert.deepEqual(watchQuestion(row, seasons, elsewhere), {
+    title: "Mark the whole show as watched?",
+    body: "Octave will forget your place in Episode 1.",
+    action: "Mark as watched",
+  });
+  assert.equal(watchQuestion(row, seasons, { episode: episode("specials-1", 1), positionMs: 60_000 }).body, undefined);
+  assert.equal(watchQuestion({ ...row, watched: true }, seasons, null).title, "Mark the whole show as not watched?");
 });
 
 test("a show with nothing to mark has no rows", () => {

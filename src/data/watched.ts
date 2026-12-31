@@ -46,21 +46,30 @@ export function showWatchRows(showId: string, seasons: readonly Season[], shown:
 
 export interface Question {
   title: string;
-  body: string;
+  // None where nothing would be forgotten.
+  body?: string;
   action: string;
+}
+
+// The line under a question, naming only what the mark will really forget: a place, and which episodes were watched.
+function forgotten(unmarking: boolean, place: Episode | undefined, anyWatched: boolean): string | undefined {
+  const name = place && episodeTitle(place);
+  if (unmarking) return name ? words["watch.forgetsPlaceAndHaveWatched"]({ name }) : words["watch.forgetsWatched"]();
+  if (!name) return anyWatched ? words["watch.forgetsEarlierWatched"]() : undefined;
+  return anyWatched ? words["watch.forgetsPlaceAndWatched"]({ name }) : words["watch.forgetsPlace"]({ name });
 }
 
 // What a season or a whole show asks before it is marked either way, since what that replaces can't be brought back.
 // Its place is named where the server's carry-on episode is one it covers and was stopped part-way.
 export function watchQuestion(row: WatchRow, seasons: readonly Season[], continued: { episode: Episode; positionMs: number } | null | undefined): Question {
   const season = row.season;
+  const covered = season === undefined ? regularEpisodes(seasons) : seasons.find((item) => item.id === row.id)?.episodes ?? [];
+  const stopped = continued && continued.positionMs > 0 && covered.some((episode) => episode.id === continued.episode.id);
+  const body = forgotten(row.watched, stopped ? continued.episode : undefined, covered.some((episode) => episode.watched === true));
   if (row.watched) {
     const title = season === undefined ? words["watch.askShowNot"]() : words["watch.askSeasonNot"]({ season });
-    return { title, body: words["watch.forgetsWatched"](), action: words["action.markNotWatched"]() };
+    return { title, body, action: words["action.markNotWatched"]() };
   }
   const title = season === undefined ? words["watch.askShow"]() : words["watch.askSeason"]({ season });
-  const covered = season === undefined ? regularEpisodes(seasons) : seasons.find((item) => item.id === row.id)?.episodes ?? [];
-  const place = continued && continued.positionMs > 0 && covered.some((episode) => episode.id === continued.episode.id);
-  const body = place ? words["watch.forgetsPlaceAndWatched"]({ name: episodeTitle(continued.episode) }) : words["watch.forgetsEarlierWatched"]();
   return { title, body, action: words["action.markWatched"]() };
 }
