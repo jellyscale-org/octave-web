@@ -243,6 +243,9 @@ test.describe("Resume's second line", () => {
     const play = page.locator("[data-focus-key='title/primary']");
     await expect(play).toHaveAccessibleName(/, 1080p · Season 1, episode 1/);
     await wordsInFont(page);
+    // Beside the check and More, a 390 px phone's Play holds one part a row: each is whole, with no dot.
+    expect(await rowsSeen(play)).toEqual(["1080p", "Season 1, episode 1", expect.stringMatching(/^\d+ min$/)]);
+    await page.setViewportSize({ width: 460, height: 844 });
     const [first, ...rest] = await rowsSeen(play);
     expect(first).toBe("1080p · Season 1, episode 1");
     expect(rest.filter((line) => line.startsWith("·") || line.endsWith("·"))).toEqual([]);
