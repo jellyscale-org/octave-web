@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { hasSource } from "./engine.ts";
 import { checkProgress, startWatching, type Bound } from "./watchdog.ts";
 
 // duration.patience: the O shows mid-film only after this long.
 const patienceMs = 500;
-
-function hasSource(video: HTMLVideoElement): boolean {
-  return video.src !== "" || video.currentSrc !== "" || video.srcObject !== null;
-}
 
 // Says when to show the O mid-film, and calls onStall once, with the bound that passed, when playback stops moving or
 // never gets a source. A film held paused for its first frame (starting) is waiting, not paused by the viewer, so it

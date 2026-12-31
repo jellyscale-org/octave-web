@@ -517,6 +517,31 @@ test("a browser whose streams decode less than its files plays a converted film,
   await startPlaying(page);
 });
 
+// An iPhone has only the managed kind, where hls.js gives the video its address in a <source> child and leaves src
+// empty. Chrome's own MediaSource stands in for it.
+test("with only ManagedMediaSource, as on an iPhone, Pause and Play work from the bar and the keyboard", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, { ManagedMediaSource: window.MediaSource });
+    Reflect.deleteProperty(window, "MediaSource");
+  });
+  await cookie(page, "fake-film", "converted");
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+  await expect(video(page).locator("source")).toBeAttached();
+  await expect(video(page)).not.toHaveAttribute("src");
+  const paused = () => video(page).evaluate((element: HTMLVideoElement) => element.paused);
+
+  await showTheBand(page);
+  await page.getByRole("button", { name: words["action.pause"](), exact: true }).click();
+  await expect.poll(paused).toBe(true);
+  await page.getByRole("button", { name: words["action.play"](), exact: true }).click();
+  await expect.poll(paused).toBe(false);
+  await page.keyboard.press("k");
+  await expect.poll(paused).toBe(true);
+  await page.keyboard.press("k");
+  await expect.poll(paused).toBe(false);
+});
+
 test("a browser without Media Source Extensions lists no hls, and the converted film is refused as one this device can't play", async ({ page }) => {
   await page.addInitScript(() => {
     Reflect.deleteProperty(window, "MediaSource");
