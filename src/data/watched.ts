@@ -1,16 +1,21 @@
 import type { Episode, Season } from "../contract/models.ts";
 import { words } from "../words.ts";
+import { episodeTitle } from "./episodeWords.ts";
 import { episodeCaptions, seasonLabel } from "./titleDetails.ts";
 
 // What counts as watched on a show, and what its check button offers. Specials never count, and nothing with no
 // regular episodes is watched.
+
+function regularEpisodes(seasons: readonly Season[]): Episode[] {
+  return seasons.filter((season) => !season.specials).flatMap((season) => season.episodes);
+}
 
 export function seasonWatched(season: Season): boolean {
   return !season.specials && season.episodes.length > 0 && season.episodes.every((episode) => episode.watched === true);
 }
 
 export function showWatched(seasons: readonly Season[]): boolean {
-  const regular = seasons.filter((season) => !season.specials).flatMap((season) => season.episodes);
+  const regular = regularEpisodes(seasons);
   return regular.length > 0 && regular.every((episode) => episode.watched === true);
 }
 
@@ -19,6 +24,8 @@ export interface WatchRow {
   id: string;
   label: string;
   watched: boolean;
+  // The season's number, for its row.
+  season?: number;
 }
 
 // The menu's rows: the episode Play names, the season showing and the whole show. An episode that isn't ready offers
@@ -28,9 +35,32 @@ export function showWatchRows(showId: string, seasons: readonly Season[], shown:
   if (playing?.ready) {
     rows.push({ scope: "episode", id: playing.id, label: episodeCaptions(playing).shown, watched: playing.watched === true });
   }
-  if (shown && !shown.specials) {
-    rows.push({ scope: "season", id: shown.id, label: seasonLabel(shown), watched: seasonWatched(shown) });
+  if (shown && !shown.specials && shown.episodes.length > 0) {
+    rows.push({ scope: "season", id: shown.id, label: seasonLabel(shown), watched: seasonWatched(shown), season: shown.number });
   }
-  rows.push({ scope: "show", id: showId, label: words["title.wholeShow"](), watched: showWatched(seasons) });
+  if (regularEpisodes(seasons).length > 0) {
+    rows.push({ scope: "show", id: showId, label: words["title.wholeShow"](), watched: showWatched(seasons) });
+  }
   return rows;
+}
+
+export interface Question {
+  title: string;
+  body: string;
+  action: string;
+}
+
+// What a season or a whole show asks before it is marked either way, since what that replaces can't be brought back.
+// Its place is named where the server's carry-on episode is one it covers and was stopped part-way.
+export function watchQuestion(row: WatchRow, seasons: readonly Season[], continued: { episode: Episode; positionMs: number } | null | undefined): Question {
+  const season = row.season;
+  if (row.watched) {
+    const title = season === undefined ? words["watch.askShowNot"]() : words["watch.askSeasonNot"]({ season });
+    return { title, body: words["watch.forgetsWatched"](), action: words["action.markNotWatched"]() };
+  }
+  const title = season === undefined ? words["watch.askShow"]() : words["watch.askSeason"]({ season });
+  const covered = season === undefined ? regularEpisodes(seasons) : seasons.find((item) => item.id === row.id)?.episodes ?? [];
+  const place = continued && continued.positionMs > 0 && covered.some((episode) => episode.id === continued.episode.id);
+  const body = place ? words["watch.forgetsPlaceAndWatched"]({ name: episodeTitle(continued.episode) }) : words["watch.forgetsEarlierWatched"]();
+  return { title, body, action: words["action.markWatched"]() };
 }

@@ -330,7 +330,12 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
                     </Link>
                   ) : (
                     <button className={rowClass} role="menuitem" type="button" onClick={() => void change(item)}>
-                      {confirmed && item.action !== "remove" ? <><Icon name="check-fill" />{words["title.watched"]()}</> : item.label}
+                      {confirmed && item.action !== "remove" ? (
+                        <span className="menu__confirmed">
+                          <Icon name="check-fill" />
+                          {words["title.watched"]()}
+                        </span>
+                      ) : item.label}
                     </button>
                   )}
                 </li>

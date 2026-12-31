@@ -464,6 +464,8 @@
     "episode.numbersNotReadyToPlay": "Episodes {numbers} aren’t ready to play yet.",
     "episode.namedNotReadyToPlay": "“{name}” isn’t ready to play yet.",
     "episode.unnumberedNotReadyToPlay": "The unnumbered episode isn’t ready to play yet.",
+    "watch.askShow": "Mark the whole show as watched?",
+    "watch.askShowNot": "Mark the whole show as not watched?",
     "watch.askSeason": "Mark all of season {season} as watched?",
     "watch.askSeasonNot": "Mark all of season {season} as not watched?",
     "watch.forgetsPlaceAndWatched": "Octave will forget your place in {name} and which episodes you had already watched.",

@@ -415,6 +415,27 @@
   }
 }
 
+/* ---------- A show's check menu ---------- */
+
+.menu__heading {
+  margin: 0;
+  padding: var(--sys-space-s) var(--sys-space-m) var(--sys-space-xs);
+  color: var(--sys-color-text-secondary);
+  font-family: var(--sys-type-meta-font-family);
+  font-size: var(--sys-type-meta-font-size);
+  font-weight: var(--sys-type-label-font-weight);
+  line-height: var(--sys-type-meta-line-height);
+}
+
+/* A row already watched has a filled check at its end. */
+.menu__item.watched-row,
+.sheet-row.watched-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sys-space-m);
+}
+
 /* ---------- A season's episodes ---------- */
 
 .episodes__empty {

@@ -104,6 +104,13 @@
   visibility: visible;
 }
 
+/* The check and "Watched" stay together, in a menu's row and in a sheet's. */
+.menu__confirmed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sys-space-s);
+}
+
 .menu__item {
   display: block;
   inline-size: 100%;

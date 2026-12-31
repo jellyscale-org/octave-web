@@ -135,7 +135,7 @@ for (const size of sidewaysPhones) {
       await expectDrawnInOrder([page.locator(".title-card__meta"), heading(page), play(page), page.locator(".title-card__label"), genres, words, audio(page)]);
 
       await heading(page).focus();
-      for (const next of [play(page), more(page), audio(page), page.getByRole("button", { name: /^Subtitles / })]) {
+      for (const next of [play(page), page.getByRole("button", { name: "Mark as watched" }), more(page), audio(page), page.getByRole("button", { name: /^Subtitles / })]) {
         await page.keyboard.press("Tab");
         await expect(next).toBeFocused();
         // Nothing the keyboard reaches is under the bar, or cut by the window's edge.

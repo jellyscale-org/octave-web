@@ -42,7 +42,7 @@ test("a film's card in Films opens its page from the server, with only what the 
   await expect(page.getByRole("button", { name: /^12 Rooms, Play, 1 hour, 52 minutes, ends at / })).toBeVisible();
   await expect(page.locator(".title-card .type-card")).toBeVisible();
   await expect(page.locator(".title-card__description, .title-rating, .genre-chips, .title-facts")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Mark as/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Watched", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^12 Rooms, Play, 1 hour, 52 minutes, ends at \d/ })).toBeVisible();
 });
 
@@ -372,7 +372,7 @@ test("a film's page works from the keyboard alone, and its choices close on Tab 
   // The choices arrive after the rest of the page; a Tab pressed before then passes them by.
   await expect(page.getByRole("button", { name: "Audio English 5.1" })).toBeVisible();
   await page.getByRole("heading", { level: 1, name: "12 Rooms" }).focus();
-  for (const name of [/^12 Rooms, Play, 1 hour, 52 minutes, ends at /, "More", "Audio English 5.1", "Subtitles Off"]) {
+  for (const name of [/^12 Rooms, Play, 1 hour, 52 minutes, ends at /, "Mark as watched", "More", "Audio English 5.1", "Subtitles Off"]) {
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name })).toBeFocused();
   }
@@ -529,7 +529,7 @@ test.describe("in a wide window", () => {
     await expect(page.getByRole("region", { name: "About this film" })).toHaveCount(0);
     // The server remembers no place yet: Play, saying when the film would end, and no note, ring or mark.
     await expect(page.getByRole("button", { name: /^12 Rooms, Play, Ends at \d/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Mark as/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Watched", exact: true })).toHaveCount(0);
 
     await page.getByRole("button", { name: "More", exact: true }).click();
     await page.getByRole("menuitem", { name: "Version 4K" }).click();
@@ -750,6 +750,8 @@ test.describe("in a narrow window", () => {
     await heading.focus();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: /^The Quiet Coast, Play/ })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Mark as watched" })).toBeFocused();
     // The server's example film has several audio tracks, so Audio comes before Subtitles as a menu of its own.
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: /^Audio / })).toBeFocused();
