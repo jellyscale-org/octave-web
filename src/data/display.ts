@@ -118,7 +118,8 @@ export function cardKey(title: DisplayTitle): string {
 
 export interface HomeRow {
   id: string;
-  heading: PlainWordKey;
+  // A genre row is headed by its genre, ready to show.
+  heading: PlainWordKey | { genre: string };
   layout: "wide" | "poster";
   titles: readonly DisplayTitle[];
 }

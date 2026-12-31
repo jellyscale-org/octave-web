@@ -131,6 +131,7 @@ export const words = {
   "state.off": () => `Off`,
   "heading.continueWatching": () => `Continue watching`,
   "heading.recentlyAdded": () => `Recently added`,
+  "heading.unwatchedGenre": ({ genre }: { genre: string | number }) => `${genre} you haven’t watched yet`,
   "heading.films": () => `Films`,
   "heading.shows": () => `Shows`,
   "heading.seasons": () => `Seasons`,

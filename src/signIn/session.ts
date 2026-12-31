@@ -3,6 +3,7 @@ import { clearKeptAnswers } from "../data/keptAnswers.ts";
 import { clearBrowseChoices, clearKeptTracks } from "../data/preferences.ts";
 import { clearTabPlaces } from "../data/tabPlaces.ts";
 import { clearKeptColors } from "../data/keptColors.ts";
+import { forgetGenreRows } from "../data/serverGenreRows.ts";
 import { approvalRoute, arrival } from "./arrival.ts";
 import { callServer, leaveForSignIn, onSignInEnded } from "./client.ts";
 import { stillHoldsSignIn } from "./heldSignIn.ts";
@@ -128,6 +129,7 @@ function end(notice: Notice, addressStep = false) {
   clearTabPlaces();
   clearBrowseChoices();
   clearKeptTracks();
+  forgetGenreRows();
   forgetProfiles();
   if (held) {
     replaceWholePage(notice, addressStep);
@@ -246,6 +248,7 @@ async function finish(code: string, pending: PendingSignIn) {
   clearTabPlaces();
   clearBrowseChoices();
   clearKeptTracks();
+  forgetGenreRows();
   noteNewSignIn();
   settle(await askWho(), "finishing");
 }
@@ -322,6 +325,7 @@ export async function signInAfresh(tvCode: string): Promise<void> {
   clearTabPlaces();
   clearBrowseChoices();
   clearKeptTracks();
+  forgetGenreRows();
   forgetProfiles();
   if (await leave(tvCode, false)) return;
   end("signed-out");

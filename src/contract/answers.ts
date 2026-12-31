@@ -1,4 +1,4 @@
-import { actions, service, type Action, type AudioHLSRendition, type Chapter, type Chosen, type DeliveredPicture, type ContinueWatching, type ContinueWatchingEntry, type Device as PinnedDevice, type Episode, type EpisodeDetails as PinnedEpisodeDetails, type Film, type FilmDetails as PinnedFilmDetails, type FilmList, type How as PinnedHow, type HowSound, type Identity, type IdentityVersion, type LanguagePreferencesRequest, type LetterList, type LetterListLetter, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type Playback as PinnedPlayback, type PlaybackDelivery as PinnedDelivery, type Profile as PinnedProfile, type Refusal, type Rendition, type SearchEntry, type SearchResults, type Season, type SeasonDetails, type Show, type ShowContinueEpisode, type ShowDetails as PinnedShowDetails, type ShowList, type SignedInDevice as PinnedSignedInDevice, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WidePicture } from "./models.ts";
+import { actions, service, type Action, type AudioHLSRendition, type Chapter, type Chosen, type DeliveredPicture, type ContinueWatching, type ContinueWatchingEntry, type Device as PinnedDevice, type Episode, type EpisodeDetails as PinnedEpisodeDetails, type Film, type FilmDetails as PinnedFilmDetails, type FilmList, type How as PinnedHow, type HowSound, type Identity, type IdentityVersion, type LanguagePreferencesRequest, type LetterList, type LetterListLetter, type LibraryFilters, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type Playback as PinnedPlayback, type PlaybackDelivery as PinnedDelivery, type Profile as PinnedProfile, type Refusal, type Rendition, type SearchEntry, type SearchResults, type Season, type SeasonDetails, type Show, type ShowContinueEpisode, type ShowDetails as PinnedShowDetails, type ShowList, type SignedInDevice as PinnedSignedInDevice, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WidePicture } from "./models.ts";
 
 // What the app can do without is optional here, so an answer that leaves it out still reads.
 export type ShownPicture = Omit<DeliveredPicture, "rangePreservation"> & { rangePreservation?: string };
@@ -325,6 +325,12 @@ export function decodeShowList(body: unknown): ShowList {
 export function decodeLetterList(body: unknown): LetterList {
   const answer = object(body, "the letter list");
   return { letters: array(field(answer, "letters"), "letters").map(letter) };
+}
+
+// Only the genres are read; the languages are for filters this app doesn't offer yet.
+export function decodeLibraryFilters(body: unknown): Pick<LibraryFilters, "genres"> {
+  const answer = object(body, "the filters");
+  return { genres: texts(field(answer, "genres"), "genres") };
 }
 
 function picture(value: unknown): Picture {

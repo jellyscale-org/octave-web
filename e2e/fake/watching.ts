@@ -85,5 +85,7 @@ export function watching({ titleDetails, signedIn, profileOf, refuse, forcedRefu
     return true;
   }
 
-  return { moved, routes };
+  const isWatched = (profile: string, id: string) => watched.has(`${profile} ${id}`);
+
+  return { isWatched, moved, routes };
 }

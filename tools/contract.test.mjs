@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-import { decodeContinueWatching, decodeDevice, decodeDeviceList, decodeEpisodeDetails, decodeFilmDetails, decodeFilmList, decodeIdentity, decodeLanguagePreferences, decodeLetterList, decodeMe, decodePlayback, decodePlaybackDelivery, decodePlayabilityAnswer, decodeProfileList, decodeRefusal, decodeSearchResults, decodeSeasonDetails, decodeShowDetails, decodeShowList, decodeTrackPicks, decodeTvApproval, decodeTvSignIn, decodeTvSignInWaiting, decodeWebDevice, nextAction } from "../src/contract/answers.ts";
+import { decodeContinueWatching, decodeDevice, decodeDeviceList, decodeEpisodeDetails, decodeFilmDetails, decodeFilmList, decodeIdentity, decodeLanguagePreferences, decodeLetterList, decodeLibraryFilters, decodeMe, decodePlayback, decodePlaybackDelivery, decodePlayabilityAnswer, decodeProfileList, decodeRefusal, decodeSearchResults, decodeSeasonDetails, decodeShowDetails, decodeShowList, decodeTrackPicks, decodeTvApproval, decodeTvSignIn, decodeTvSignInWaiting, decodeWebDevice, nextAction } from "../src/contract/answers.ts";
 import { decodeTitleMatch, decodeTitleMatchSuggestions } from "../src/contract/matchAnswers.ts";
 import { readManifest } from "../src/player/bitmapManifest.ts";
 import { renderContractModels } from "./emit-contract.mjs";
@@ -42,7 +42,7 @@ function exampleAnswers() {
 
 
 // Answers to operations the app does not call.
-const notRead = new Set(["PersonalCollection", "PersonalCollectionList", "PersonalCollectionSummary", "LibraryFilters", "ManagementSession", "ProtectionStatus", "SignedInDevice"]
+const notRead = new Set(["PersonalCollection", "PersonalCollectionList", "PersonalCollectionSummary", "ManagementSession", "ProtectionStatus", "SignedInDevice"]
   .map((name) => `#/components/schemas/${name}`));
 
 test("every published example answer decodes", () => {
@@ -92,6 +92,8 @@ test("every published example answer decodes", () => {
       assert.equal(list.letters.length, example.letters.length);
       assert.equal(list.letters[0].letter, example.letters[0].letter);
       assert.equal(list.letters[0].from, example.letters[0].from);
+    } else if (schema === "#/components/schemas/LibraryFilters") {
+      assert.deepEqual(decodeLibraryFilters(example).genres, example.genres);
     } else if (schema === "#/components/schemas/FilmDetails") {
       const details = decodeFilmDetails(example);
       assert.equal(details.poster, example.poster);
