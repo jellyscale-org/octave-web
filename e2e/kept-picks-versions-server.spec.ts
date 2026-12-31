@@ -89,17 +89,17 @@ async function pickCommentaryThenVersion(page: Page, beforeCommentary: () => Pro
   await signedIn(page);
   await roomsVersions(page, (first) => [first, smallerCopy(first)]);
   await page.goto(`${fakeServerAddress}#/title/film-rooms`);
-  await page.getByRole("button", { name: "Audio English 5.1", exact: true }).click();
+  await page.getByRole("button", { name: "Audio English 5.1, AAC", exact: true }).click();
   await chooseAndKeep(page, /^French/);
   await beforeCommentary();
   await audioPill(page).click();
-  await chooseAndKeep(page, /commentary/);
+  await chooseAndKeep(page, /Commentary/);
   await chooseSmallerVersion(page);
 }
 
 test("after a pick and another version, a title page shows the pick just kept, which Play asks for", async ({ page }) => {
   await pickCommentaryThenVersion(page);
-  await expect(audioPill(page)).toHaveText(/commentary/);
+  await expect(audioPill(page)).toHaveText(/Commentary/);
   expect((await playAsked(page)).audioTrackId).toBe("rooms-commentary");
 });
 
@@ -114,7 +114,7 @@ test("a title page names and marks the kept sound only another version has, and 
   await expect(audioPill(page)).toHaveText(/French/);
   await expect(page.getByRole("button", { name: "Subtitles Off", exact: true })).toBeVisible();
   await audioPill(page).click();
-  await expect(rows(page)).toHaveText([/^French/, /^English 5\.1/, /commentary/, /^German/, /^Spanish/]);
+  await expect(rows(page)).toHaveText([/^French/, /^English 5\.1/, /Commentary/, /^German/, /^Spanish/]);
   await expect(checkedRows(page)).toHaveText(/^French/);
   // Choosing the added row keeps that sound, as choosing any other does.
   await chooseAndKeep(page, /^French/);

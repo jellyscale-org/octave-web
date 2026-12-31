@@ -194,6 +194,14 @@
   padding-block: var(--ref-space-8);
 }
 
+/* A commentary's first line is the file's own words, however long. */
+.player-choice__speaker {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .player-choice__note {
   color: var(--sys-color-player-text-secondary);
   font-size: 0.8125rem;

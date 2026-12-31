@@ -229,7 +229,7 @@ test("a choice on a title page is kept as the player's is, for a film or for the
   const bodies = playBodies(page);
   const key = await signedIn(page);
   await page.goto(`${fakeServerAddress}#/title/film-rooms`);
-  await page.getByRole("button", { name: "Audio English 5.1", exact: true }).click();
+  await page.getByRole("button", { name: "Audio English 5.1, AAC", exact: true }).click();
   await chooseAndKeep(page, page.getByRole("menuitemradio", { name: /^French/ }));
   expect(await keptOnServer(page, key, "film-rooms")).toEqual({ audioTrackId: "rooms-fr", subtitleTrackId: null });
   await page.reload();

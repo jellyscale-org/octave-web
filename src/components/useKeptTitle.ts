@@ -61,16 +61,17 @@ function offered(versions: readonly Version[], version: Version | undefined, kin
   const added = own[at];
   if (!added) return shown;
   // Each file names its own tracks, so a row here may already read the same: it then stands for the one Play asks for.
-  if (shown.some((entry) => entry.name === added.name)) return shown.map((entry) => (entry.name === added.name ? added : entry));
+  const same = (entry: NamedTrack) => entry.name === added.name && entry.detail === added.detail;
+  if (shown.some(same)) return shown.map((entry) => (same(entry) ? added : entry));
   return withTrack(shown, added, at);
 }
 
 // The word goes on once the rows are settled, so a sound two files name alike still takes one row. Each row is judged
 // by the sounds of the file it comes from.
 function originalsSaid(versions: readonly Version[], rows: readonly NamedTrack[]): NamedTrack[] {
-  return rows.map(({ track, name }) => {
+  return rows.map(({ track, name, detail }) => {
     const listed = versions.find((version) => version.tracks?.some((other) => other.id === track.id))?.tracks ?? [];
-    return { track, name: sayingOriginal(name, track, listed) };
+    return { track, name: sayingOriginal(name, track, listed), detail };
   });
 }
 
@@ -93,8 +94,9 @@ export function useKeptTitle(titleId: string | undefined, versions: readonly Ver
     if (titleId === undefined) return;
     const track = listed.find((named) => named.track.id === id)?.track ?? null;
     // Once saved it is what another version shows too, as Play asks for it; a save that fails changes nothing kept.
-    void keepPick(titleId, kind, track).then((saved) => {
-      if (saved) setFacts((now) => (now === undefined || now === "unread" ? now : { ...now, kept: keptWith(now.kept, kind, track) }));
+    const among = versions.find((version) => version.tracks?.some((other) => other.id === id))?.tracks ?? undefined;
+    void keepPick(titleId, kind, track, among).then((saved) => {
+      if (saved) setFacts((now) => (now === undefined || now === "unread" ? now : { ...now, kept: keptWith(now.kept, kind, track, among) }));
     });
   }
 

@@ -11,6 +11,8 @@ export interface Choice {
   detail?: string;
   // Said only to a screen reader.
   description?: string;
+  // The label is at most two lines, with the detail under it even in a sheet.
+  stacked?: boolean;
   // Why it can't be chosen, under its label and led by an alert.
   alert?: string;
   selected?: boolean;
@@ -65,6 +67,12 @@ export function MenuChoice({ choice, asSheet, onChoose, buttonId }: MenuChoicePr
   const detail = choice.detail ? `${id}-detail` : undefined;
   const about = choice.description ? `${id}-about` : undefined;
   const alert = choice.alert ? `${id}-alert` : undefined;
+  const lines = (
+    <>
+      <span id={`${id}-name`}>{choice.label}</span>
+      {choice.detail && <span className="menu__detail" id={detail}>{choice.detail}</span>}
+    </>
+  );
   return (
     <li role="none">
       <button
@@ -81,8 +89,7 @@ export function MenuChoice({ choice, asSheet, onChoose, buttonId }: MenuChoicePr
           if (!choice.disabled) onChoose(choice.id);
         }}
       >
-        <span id={`${id}-name`}>{choice.label}</span>
-        {choice.detail && <span className="menu__detail" id={detail}>{choice.detail}</span>}
+        {choice.stacked ? <span className="menu__words">{lines}</span> : lines}
         {choice.alert && <span className="menu__alert" id={alert}><Icon name="alert" />{choice.alert}</span>}
         {asSheet && choice.selected && <Icon name="chosen" />}
       </button>

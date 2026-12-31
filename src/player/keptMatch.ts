@@ -1,6 +1,6 @@
 import type { Track } from "../contract/models.ts";
 import { canChoose } from "../data/subtitleRule.ts";
-import type { KeptChoice, TrackTraits } from "../data/trackTraits.ts";
+import { commentaryLine, type KeptChoice, type TrackTraits } from "../data/trackTraits.ts";
 import { primaryLanguage } from "./labels.ts";
 
 // Which of a file's tracks a kept choice stands for. Only where the choice's traits come from matters here, not how
@@ -22,6 +22,7 @@ function closest(tracks: readonly Track[], like: TrackTraits): Track | undefined
   const alike = tracks.filter((track) => primaryLanguage(track.language) === language && samePurpose(track, like));
   const exact = alike.filter((track) => track.language?.toLowerCase() === like.language?.toLowerCase());
   const nearest = exact.length > 0 ? exact : alike;
+  if (like.commentary) return alike.find((track) => commentaryLine(track, tracks) === like.line) ?? nearest[0];
   // A subtitle of text follows the viewer's caption style, so it is taken before one of pictures.
   const written = nearest.filter((track) => track.text);
   const preferred = written.length > 0 ? written : nearest;

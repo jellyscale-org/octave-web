@@ -79,7 +79,8 @@ test("the column marks only the one track the answer sends, and notes every othe
   const choice = audioChoice([english, french, commentary], sessionAudio(sent, asItIs, "fr"), () => undefined);
   assert.equal(choice.playingId, "en");
   // Each label names the format where the design names one.
-  assert.deepEqual(choice.rows.map((row) => row.label), ["English 5.1, Dolby Digital Plus, original", "French 5.1, Opus", "English stereo, DTS, commentary"]);
+  assert.deepEqual(choice.rows.map((row) => row.label), ["English 5.1, Dolby Digital Plus, original", "French 5.1, Opus", "Commentary"]);
+  assert.equal(choice.rows[2]?.detail, "English stereo, DTS");
   const atmos = audioChoice([track("t", "truehd", 8, { profile: "Dolby TrueHD + Dolby Atmos", atmos: true })], sessionAudio([], asItIs), () => undefined);
   assert.equal(atmos.rows[0]?.label, "English 7.1, Dolby TrueHD Atmos");
   assert.deepEqual(choice.rows.map((row) => row.note), [undefined, "Couldn’t play on this device", undefined]);
@@ -136,15 +137,12 @@ test("a label names the format by its codec and profile, and adds Atmos only whe
   // A profile the design doesn't name, and a title that says Atmos, add nothing.
   assert.equal(labelOf(track("g", "dts", 6, { profile: "DTS 96/24", title: "English Atmos" })), "English 5.1, DTS");
   // A track's purpose follows its format.
-  assert.equal(labelOf(track("i", "ac3", 2, { commentary: true })), "English stereo, Dolby Digital, commentary");
   assert.equal(labelOf(track("j", "ac3", 2, { audioDescription: true })), "English stereo, Dolby Digital, audio description");
   assert.equal(labelOf(track("k", "ac3", 2, { hearingImpaired: true })), "English stereo, Dolby Digital, for hard of hearing");
 });
 
 test("every audio purpose shows in order after the format", () => {
   assert.equal(labelOf(track("l", "ac3", 2, { audioDescription: true, hearingImpaired: true })), "English stereo, Dolby Digital, audio description, for hard of hearing");
-  assert.equal(labelOf(track("m", "ac3", 2, { default: true, audioDescription: true, hearingImpaired: true, commentary: true })), "English stereo, Dolby Digital, audio description, for hard of hearing, commentary");
-  assert.equal(labelOf(track("n", "ac3", 2, { commentary: true, hearingImpaired: true })), "English stereo, Dolby Digital, for hard of hearing, commentary");
 });
 
 function labelsOf(...tracks: Track[]): string[] {
@@ -190,7 +188,7 @@ test("a commentary, description or hard of hearing sound keeps its own word, eve
 });
 
 test("sounds named alike are still told apart where neither is called original", () => {
-  assert.deepEqual(labelsOf(track("a", "aac", 6, { default: true }), track("b", "aac", 6), frenchDub), ["English 5.1, AAC", "English 5.1 (2), AAC", "French 5.1, Opus"]);
+  assert.deepEqual(labelsOf(track("a", "aac", 6, { default: true }), track("b", "aac", 6), frenchDub), ["English 5.1, AAC", "English 5.1, AAC (2)", "French 5.1, Opus"]);
 });
 
 test("a sound is not said to have failed when one of the same name plays, though only its own version calls it original", () => {

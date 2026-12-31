@@ -44,7 +44,8 @@ export function keptChoices(target: PlaybackTarget, server: PlaybackServer, sign
       const versions = kind === "audio" ? target.audioOf : target.subtitlesOf;
       const track = trackId === null ? null : versions?.flatMap((version) => version.tracks).find((listed) => listed.id === trackId);
       if (track === undefined) return;
-      if (!(await server.keepPick(titleId, kind === "audio" ? "audio" : "subtitle", track))) return;
+      const among = versions?.find((version) => version.tracks.some((listed) => listed.id === trackId))?.tracks;
+      if (!(await server.keepPick(titleId, kind === "audio" ? "audio" : "subtitle", track, among))) return;
       // The next Play reads it afresh.
       asked = undefined;
       ids = { ...ids, [kind]: track?.derivedFrom !== undefined ? undefined : track?.id };

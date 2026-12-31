@@ -14,6 +14,16 @@ test("the kept track itself is taken where a file lists it, with nothing remembe
   assert.equal(keptMatch({ trackId: "a" }, [[track("b", "audio", "eng")], [track("a", "audio", "eng")]]), "a");
 });
 
+test("among a language's commentaries the next file's one with the same first line is taken, else the first", () => {
+  const file = (name: string) => [["Mira Holt"], ["Jon Vale"], [null]].map(([who], index) =>
+    track(`${name}.${index}`, "audio", "eng", { commentary: true, title: who && `Commentary by ${who}` }));
+  const one = file("one");
+  const taken = (index: number, next: Track[]) => keptMatch({ trackId: `one.${index}`, like: traitsOf(one[index] as Track, one) }, [next]);
+  assert.equal(taken(1, file("two")), "two.1");
+  assert.equal(taken(2, file("two")), "two.2");
+  assert.equal(taken(1, file("two").slice(2)), "two.2");
+});
+
 test("another file's track is found by language and kind, never by language alone", () => {
   const commentary = track("one.2", "audio", "eng", { commentary: true });
   const spoken = track("two.0", "audio", "eng");

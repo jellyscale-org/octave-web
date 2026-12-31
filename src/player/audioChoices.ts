@@ -1,8 +1,8 @@
 import type { How } from "../contract/answers.ts";
 import type { AudioCapability, Track, TrackDelivery } from "../contract/models.ts";
-import { channelWords, sayingOriginal, trackName, trackNames } from "../data/titleDetails.ts";
+import { channelWords, hasAtmos, soundNames } from "../data/soundNames.ts";
+import { sayingOriginal } from "../data/titleDetails.ts";
 import { words } from "../words.ts";
-import { withPurposes } from "./labels.ts";
 
 // The Audio column of a playback from the server: every audio track of the version playing, the one known to play
 // marked, and under each track that loses channels or Atmos, a note saying so.
@@ -27,6 +27,8 @@ export interface SessionAudio {
 export interface AudioRow {
   readonly id: string;
   readonly label: string;
+  // The line beneath a commentary's name.
+  readonly detail?: string;
   readonly note?: string;
   // Listed but never chosen, as a subtitle this device can't show.
   readonly disabled?: boolean;
@@ -42,63 +44,6 @@ export interface AudioChoice {
   // The track picked that has waited long enough for its Play to say so.
   readonly waitingId?: string;
   choose(id: string): void;
-}
-
-// The format each codec names; dts and ac3 are named by their profile, and any pcm_* is PCM.
-const formats: Readonly<Record<string, () => string>> = {
-  eac3: words["tracks.formatEac3"],
-  truehd: words["tracks.formatTruehd"],
-  aac: words["tracks.formatAac"],
-  flac: words["tracks.formatFlac"],
-  opus: words["tracks.formatOpus"],
-  alac: words["tracks.formatAlac"],
-  mp3: words["tracks.formatMp3"],
-  vorbis: words["tracks.formatVorbis"],
-};
-
-// The profile ffprobe reports names DTS more precisely than the codec, which calls DTS:X and DTS-HD MA plain DTS.
-function dtsFormat(profile: string | undefined): string {
-  if (profile?.includes("DTS:X")) return words["tracks.formatDtsX"]();
-  if (profile === "DTS-HD MA") return words["tracks.formatDtsHdMa"]();
-  if (profile === "DTS-HD HRA") return words["tracks.formatDtsHdHra"]();
-  return words["tracks.formatDts"]();
-}
-
-// Dolby Digital EX only where the profile names it, never from 6.1 channels.
-function ac3Format(profile: string | undefined): string {
-  const named = profile?.split(/[^A-Za-z]+/).includes("EX") === true;
-  return named ? words["tracks.formatAc3Ex"]() : words["tracks.formatAc3"]();
-}
-
-// The format a codec and its profile name; none for a codec the design doesn't name, so no codec id shows raw.
-export function formatName(codec: string | undefined, profile?: string): string | undefined {
-  if (codec === undefined) return undefined;
-  if (codec === "dts") return dtsFormat(profile);
-  if (codec === "ac3") return ac3Format(profile);
-  if (codec.startsWith("pcm_")) return words["tracks.formatPcm"]();
-  if (!Object.hasOwn(formats, codec)) return undefined;
-  return formats[codec]?.();
-}
-
-function trackFormat(track: Track): string | undefined {
-  return formatName(track.codec, track.profile);
-}
-
-const atmosCodecs = new Set(["truehd", "eac3"]);
-
-// Only Dolby TrueHD and Dolby Digital Plus carry Atmos. The server's atmos field decides, false included; where it
-// says nothing, a profile that names Atmos does. Nothing is read from a track's title.
-export function hasAtmos(track: Track): boolean {
-  if (!atmosCodecs.has(track.codec)) return false;
-  if (typeof track.atmos === "boolean") return track.atmos;
-  return track.profile?.includes("Atmos") === true;
-}
-
-// "Dolby TrueHD Atmos"; none for a format the design doesn't name.
-export function formatOf(track: Track): string | undefined {
-  const format = trackFormat(track);
-  if (!format || !hasAtmos(track)) return format;
-  return words["tracks.formatAtmos"]({ format });
 }
 
 // The track that plays: the one the stream carries or, as a browser plays only a file's main sound, the one in the
@@ -143,35 +88,17 @@ function noteFor(track: Track, audio: SessionAudio, playingId: string | undefine
   return lost === undefined ? undefined : lossNote(lost, hasAtmos(track));
 }
 
-// The names from the title page put the purpose before the format; the Audio column puts it after.
-function withoutPurpose(track: Track): Track {
-  return { ...track, forced: false, hearingImpaired: false, audioDescription: false, commentary: false };
-}
-
-// The title page's name for the track, its format, then every purpose in the design's order.
-function labelOf(name: string, track: Track): string {
-  const format = formatOf(track);
-  const named = format ? words["tracks.withFormat"]({ name, format }) : name;
-  return withPurposes(named, {
-    audioDescription: track.audioDescription,
-    forHardOfHearing: track.hearingImpaired,
-    commentary: track.commentary,
-  });
-}
-
-// Each sound's label, and the name that says it is the same sound in another version's list.
-function namedSounds(tracks: readonly Track[]): { track: Track; name: string; label: string }[] {
+// Each sound's rows, and the name that says it is the same sound in another version's list.
+function namedSounds(tracks: readonly Track[]): { track: Track; name: string; label: string; detail?: string }[] {
   const sounds = tracks.filter((track) => track.kind === "audio");
-  const names = trackNames(sounds.map(withoutPurpose));
-  return sounds.map((track, index) => {
-    const name = labelOf(names[index] ?? trackName(track), track);
-    return { track, name, label: sayingOriginal(name, track, sounds) };
-  });
+  return soundNames(sounds).map(({ track, label, detail }) => (
+    { track, name: `${label}\n${detail}`, label: sayingOriginal(label, track, sounds), detail }
+  ));
 }
 
 export function audioChoice(tracks: readonly Track[], audio: SessionAudio, choose: (id: string) => void): AudioChoice {
   const playingId = playingTrack(audio.tracks);
-  const rows = namedSounds(tracks).map(({ track, label }) => ({ id: track.id, label, note: noteFor(track, audio, playingId) }));
+  const rows = namedSounds(tracks).map(({ track, label, detail }) => ({ id: track.id, label, detail, note: noteFor(track, audio, playingId) }));
   // The track already playing is no new pick.
   const pick = (id: string) => {
     if (id !== playingId) choose(id);
