@@ -4,7 +4,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { filmGenres, showGenres } from "./catalog.ts";
 import type { DisplayTitle, HomeRow } from "./display.ts";
-import { dayChoosing, localDay, nextGenre, tryGenre, type Choosing } from "./genreRows.ts";
+import { bothAnswered, dayChoosing, localDay, nextGenre, tryGenre, type Choosing } from "./genreRows.ts";
 import { listPage } from "./serverLists.ts";
 
 interface Visit {
@@ -32,17 +32,14 @@ function subscribe(listener: () => void): () => void {
 }
 
 async function startChoosing({ profile, day, leftOut }: Visit): Promise<Choosing | undefined> {
-  const [films, shows] = await Promise.all([filmGenres(), showGenres()]);
-  if (films.kind !== "ok" || shows.kind !== "ok") return undefined;
-  return dayChoosing(profile, day, leftOut, films.value, shows.value);
+  const names = bothAnswered(...await Promise.all([filmGenres(), showGenres()]));
+  return names && dayChoosing(profile, day, leftOut, ...names);
 }
 
 async function genreTitles(genre: string): Promise<DisplayTitle[] | undefined> {
   const asked = { genre, watched: false, sort: "added", order: "desc", limit: 200 } as const;
-  const [films, shows] = await Promise.all([listPage("films", asked), listPage("shows", asked)]);
-  // One kind alone would make a row unlike the day's others, so the genre counts as failed.
-  if (films.kind !== "ok" || shows.kind !== "ok") return undefined;
-  return [...films.value.titles, ...shows.value.titles];
+  const pages = bothAnswered(...await Promise.all([listPage("films", asked), listPage("shows", asked)]));
+  return pages?.flatMap((page) => page.titles);
 }
 
 // One genre at a time, so what an earlier row holds is known, and no new one once Home is left or the visit dropped.
