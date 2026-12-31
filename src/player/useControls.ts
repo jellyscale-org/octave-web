@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { hasSource } from "./engine.ts";
 import { seekFilm, skipFilm } from "./filmClock.ts";
 
 const volumeStep = 0.1;
@@ -70,7 +71,7 @@ export function useControls(video: HTMLVideoElement | null, container: HTMLEleme
     skipSeconds,
     playPause: () => {
       // Before the engine gives the element its source, play() would leave it stuck at the start.
-      if (!video?.src) return;
+      if (!video || !hasSource(video)) return;
       const pauses = !video.paused;
       if (pauses) video.pause();
       else play(video);

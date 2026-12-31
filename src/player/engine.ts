@@ -133,6 +133,12 @@ const idle: Engine = {
   destroy: () => undefined,
 };
 
+// Whether the element has been given something to play. On an iPhone hls.js gives it in a <source> child and leaves src
+// empty. currentSrc is not asked, as it keeps the address of a source since removed.
+export function hasSource(video: HTMLVideoElement): boolean {
+  return video.src !== "" || video.querySelector("source") !== null;
+}
+
 export function hasMediaSource(): boolean {
   return "MediaSource" in window || "ManagedMediaSource" in window;
 }
