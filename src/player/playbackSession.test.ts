@@ -4925,3 +4925,13 @@ test("where no picture can be made and the film would need converting anyway, a 
   assert.deepEqual(states.at(-1), { status: "refused", reason: "machines-busy", action: "retry" });
   session.close();
 }));
+
+test("a pick the server is too busy to make any picture for leaves the film playing", withTimers(async () => {
+  const busy: CatalogResult<Playback> = { kind: "refused", reason: "machines-busy", action: "retry" };
+  const { session, states } = await openLimited({ limit: () => 720, limitFacts: factsWithRenditions(720, 540), answer: sentAt(960, 540), startRefusal: (count) => (count >= 1 ? busy : undefined) });
+  session.chooseAudio("french");
+  await settle();
+  assert.equal(states.at(-1)?.status, "playing");
+  assert.equal(playingAudio(states)?.refusedId, "french");
+  session.close();
+}));
