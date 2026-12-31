@@ -4,7 +4,8 @@ import { fakeServerAddress } from "./servers.ts";
 import { endAtServer, seedSignIn, signInButton, storedSignIn } from "./signIn.ts";
 
 // What happens when the viewer, another tab or the server acts while a profile request is still out. Requests are held
-// in the browser until the test lets them go, so each answer arrives exactly when it is meant to.
+// in the browser until the test lets them go, so each answer arrives exactly when it is meant to. Chrome can let a
+// request sent right after a page's first route is added go past it, so a test that acts at once routes before loading.
 
 const colorsKey = "octave.web.colours";
 
@@ -247,42 +248,42 @@ test("a failed switch tried again says so afresh", async ({ page }) => {
 
 test("Add tried again after it failed takes its sentence away while it asks, and says it again when it fails again", async ({ page }) => {
   await signedInWith(page, ["Maya", "Sam"], { "fake-add-profile": "no-answer" });
+  const problem = addDialog(page).getByRole("alert");
+  const shownWhileAsking: number[] = [];
+  await page.route("**/api/v1/profiles", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    shownWhileAsking.push(await problem.count());
+    await route.continue();
+  });
   await page.goto(`${fakeServerAddress}#/profiles`);
   await screenReady(page, "Who’s watching?");
   await page.getByRole("main").getByRole("button", { name: "Add a profile" }).click();
   await addDialog(page).getByRole("textbox", { name: "Name" }).fill("Noor");
   await page.keyboard.press("Enter");
-  const problem = addDialog(page).getByRole("alert");
   await expect(problem).toHaveText("Couldn’t add a profile right now.");
 
-  let shownWhileAsking = -1;
-  await page.route("**/api/v1/profiles", async (route) => {
-    if (route.request().method() !== "POST") return route.fallback();
-    shownWhileAsking = await problem.count();
-    await route.continue();
-  });
   await page.keyboard.press("Enter");
-  await expect.poll(() => shownWhileAsking).toBe(0);
+  await expect.poll(() => shownWhileAsking).toEqual([0, 0]);
   await expect(problem).toHaveText("Couldn’t add a profile right now.");
 });
 
 test("Rename tried again after it failed takes its sentence away while it asks, and says it again when it fails again", async ({ page }) => {
   await signedInWith(page, ["Maya", "Sam"], { "fake-rename-profile": "no-answer" });
+  const problem = page.getByRole("alert");
+  const shownWhileAsking: number[] = [];
+  await page.route("**/api/v1/profiles/*/name", async (route) => {
+    shownWhileAsking.push(await problem.count());
+    await route.continue();
+  });
   await page.goto(`${fakeServerAddress}#/settings`);
   await screenReady(page, "Settings");
   await page.getByRole("textbox", { name: "Name" }).fill("Mia");
   const rename = page.getByRole("button", { name: "Rename", exact: true });
   await rename.click();
-  const problem = page.getByRole("alert");
   await expect(problem).toHaveText("Couldn’t rename this profile right now.");
 
-  let shownWhileAsking = -1;
-  await page.route("**/api/v1/profiles/*/name", async (route) => {
-    shownWhileAsking = await problem.count();
-    await route.continue();
-  });
   await rename.click();
-  await expect.poll(() => shownWhileAsking).toBe(0);
+  await expect.poll(() => shownWhileAsking).toEqual([0, 0]);
   await expect(problem).toHaveText("Couldn’t rename this profile right now.");
 });
 
