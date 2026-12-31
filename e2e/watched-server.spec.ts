@@ -53,13 +53,39 @@ test("a film is marked and unmarked in place: focus and picks stay, and Resume t
   await expect(check).toBeVisible();
   expect(sent).toHaveLength(2);
 
-  // In the narrowest window the failure line under the check stays in the window.
+  // In the narrowest window, where the check stands under Play, the failure line stays in the window.
   await page.setViewportSize({ width: 320, height: 700 });
   await fakeCookie(page, "fake-refuse-watching", "failed");
   await check.press("Enter");
   await expect(page.getByRole("alert")).toHaveText("Couldn’t mark it as watched. Try again.");
   await expect(page.getByRole("alert")).toBeInViewport({ ratio: 1 });
   await expect(check).toBeFocused();
+});
+
+// A tapped button need not take focus, as in Safari, so the line can't wait for focus to leave: a dispatched click
+// presses without focusing.
+test("a film's refused mark is said under Play, until the next press or ten seconds", async ({ page }) => {
+  await page.clock.install();
+  await fakeCookie(page, "fake-refuse-watching", "failed");
+  await open(page, "#/title/film-rooms");
+  const check = page.getByRole("button", { name: "Mark as watched", exact: true });
+  const line = page.getByRole("alert");
+
+  await check.dispatchEvent("click");
+  await expect(line).toBeVisible();
+  const [said, play] = await Promise.all([line.boundingBox(), primary(page).boundingBox()]);
+  if (!said || !play) throw new Error("the line or Play is not drawn");
+  expect(said.y).toBeCloseTo(play.y + play.height + 8, 0);
+
+  await page.getByRole("heading", { level: 1 }).click();
+  await expect(line).toHaveCount(0);
+
+  await check.dispatchEvent("click");
+  await expect(line).toBeVisible();
+  await page.clock.runFor(9_000);
+  await expect(line).toBeVisible();
+  await page.clock.runFor(1_000);
+  await expect(line).toHaveCount(0);
 });
 
 const item = (page: Page, name: string) => page.getByRole("menuitem", { name, exact: true });
@@ -242,11 +268,29 @@ test("a show's button marks an episode at once, and a season or the whole show a
   await expect(watched).toBeFocused();
 });
 
-test("on the narrowest phone, a show's Play keeps its whole name beside the check and More", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 700 });
+// The check and More stay beside Play only while Play has 200 px and its whole name: else both move under it, together.
+test("a show's check and More share Play's row from 360 px, and at 320 move under it together, the check first", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
   await open(page, "#/title/show-reef");
-  await expect(page.getByRole("button", { name: "More", exact: true })).toBeVisible();
+  const more = page.getByRole("button", { name: "More", exact: true });
+  await expect(more).toBeVisible();
   const name = primary(page).locator(".play-button__action");
   await expect(name).toContainText("Play episode 1");
+  const boxes = async () => {
+    const [play, check, rest] = await Promise.all([primary(page), page.getByRole("button", { name: "Mark as watched", exact: true }), more].map((part) => part.boundingBox()));
+    if (!play || !check || !rest) throw new Error("the action row is not drawn");
+    return { play, check, rest };
+  };
+
+  const beside = await boxes();
+  expect(beside.check.x).toBeGreaterThan(beside.play.x + beside.play.width);
+  expect(beside.check.y).toBeLessThan(beside.play.y + beside.play.height);
+  expect(beside.rest.y).toBe(beside.check.y);
+
+  await page.setViewportSize({ width: 320, height: 700 });
+  const under = await boxes();
+  expect(under.check.y).toBeGreaterThanOrEqual(under.play.y + under.play.height);
+  expect(under.rest.y).toBe(under.check.y);
+  expect(under.rest.x).toBeGreaterThan(under.check.x);
   expect(await name.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 });

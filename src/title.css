@@ -164,6 +164,7 @@
 }
 
 .title-page .title-card__actions {
+  position: relative;
   margin-block-start: var(--sys-space-l);
   gap: calc(var(--sys-space-s) + var(--sys-space-xs));
 }
@@ -267,9 +268,19 @@
 }
 
 /* More: a round button beside Play, kept at the play button's own height and clear of its words. */
-/* A refused mark shows under the check button, where its name would, and takes no room from the page. */
+/* The check and More move together, so More is never left alone under the check. */
+.title-card__marks {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+}
+
+.title-card__marks:empty {
+  display: none;
+}
+
+/* A refused mark shows under Play's row, over what follows, and takes no room from the page. */
 .watched-button {
-  position: relative;
   display: flex;
 }
 
@@ -277,7 +288,7 @@
   position: absolute;
   z-index: 3;
   inset-block-start: calc(100% + var(--sys-space-s));
-  inset-inline-end: 0;
+  inset-inline-start: 0;
   inline-size: max-content;
   max-inline-size: 13rem;
   padding: var(--sys-space-xs) var(--sys-space-s);

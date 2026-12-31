@@ -336,7 +336,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
         facts={facts}
         phoneFacts={phoneFacts}
         enriched={enriched}
-        actions={<>{primary}{!sample && <ShowWatched details={details} season={season} playing={toPlay?.episode} />}{more}</>}
+        actions={<>{primary}<div className="title-card__marks">{!sample && <ShowWatched details={details} season={season} playing={toPlay?.episode} />}{more}</div></>}
         choices={choices}
         hold={waited ? "keep" : undefined}
       />
