@@ -234,13 +234,17 @@ test("a show's button marks an episode at once, and a season or the whole show a
   expect(sent).toHaveLength(0);
 
   // With nothing to forget there is no line under the question, and nothing is named as describing it.
-  await page.getByRole("tab", { name: "The Last Winter" }).click();
+  // A chosen season's tab takes focus once its episodes are drawn, so each choice is waited for before moving on.
+  const lastWinter = page.getByRole("tab", { name: "The Last Winter" });
+  await lastWinter.click();
+  await expect(lastWinter).toBeFocused();
   await check.click();
   await rows.filter({ hasText: "The Last Winter" }).click();
   await expect(cancel).toBeFocused();
   await expect(question).not.toHaveAttribute("aria-describedby");
   await cancel.click();
   await firstSeason.click();
+  await expect(firstSeason).toBeFocused();
   await check.focus();
 
   await page.keyboard.press("Enter");
