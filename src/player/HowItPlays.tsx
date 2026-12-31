@@ -88,7 +88,7 @@ function LimitSelect({ current, choices, onPick }: {
     <div onKeyDown={(event) => {
       const inChoices = event.target instanceof Element && event.target.closest(".menu") !== null;
       if (inChoices && (event.key === "Escape" || event.key === "Tab")) event.stopPropagation();
-    }}>
+    }} className="player-limit">
       <ChoiceMenu
         name={name}
         className="player-choice"
