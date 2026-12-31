@@ -112,24 +112,20 @@
   min-inline-size: 0;
 }
 
-/* The dots are a size over Details, and light while their menu is open. */
-.lead__more {
-  inline-size: calc(var(--sys-size-target-min) * 2);
-  block-size: calc(var(--sys-size-target-min) * 2);
-}
-
+/* The dots are light while their menu is open. */
 .lead__more[aria-expanded="true"] {
   color: var(--sys-color-ground);
   background: var(--sys-color-text-primary);
 }
 
-/* Details names itself in a tooltip for the pointer and the keyboard, never on touch; it is held inside the window from
-   its own trailing edge, where it sits at the end of the line. */
-.lead__details {
+/* Details and the dots name themselves in a tooltip for the pointer and the keyboard, never on touch; it is held inside
+   the window from the button's own trailing edge, as either may sit at the end of the line. */
+.lead__details,
+.lead__more {
   position: relative;
 }
 
-.lead__details-tip {
+.lead__tip {
   position: absolute;
   z-index: 3;
   inset-block-end: calc(100% + var(--sys-space-s));
@@ -150,13 +146,18 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .lead__details:hover > .lead__details-tip {
+  .icon-button:hover > .lead__tip {
     visibility: visible;
     opacity: 1;
   }
 }
 
-.lead__details:focus-visible > .lead__details-tip {
+.icon-button:focus-visible > .lead__tip {
   visibility: visible;
   opacity: 1;
+}
+
+/* The open menu covers the tooltip but for an edge. */
+.lead__more[aria-expanded="true"] > .lead__tip {
+  visibility: hidden;
 }

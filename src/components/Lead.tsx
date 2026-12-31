@@ -88,12 +88,13 @@ export function Lead({ title, onAccepted }: { title: DisplayTitle; onAccepted?: 
           aria-label={words["action.details"]()}
         >
           <Icon name="article" />
-          <span className="lead__details-tip" aria-hidden="true">{words["action.details"]()}</span>
+          <span className="lead__tip" aria-hidden="true">{words["action.details"]()}</span>
         </Link>
       )}
       {hasMore && (
         <button className="icon-button lead__more" type="button" data-menu-open="" data-focus-key="lead/more" aria-label={words["action.moreFor"]({ title: title.name })}>
           <Icon name="more" />
+          <span className="lead__tip" aria-hidden="true">{words["action.more"]()}</span>
         </button>
       )}
     </>
