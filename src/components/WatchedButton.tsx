@@ -6,6 +6,16 @@ import { Icon } from "./Icons.tsx";
 
 const failureMilliseconds = 10_000;
 
+// Resume turning into Play would narrow and lower it, moving this button from under the pointer and More into its place:
+// Play keeps its size while the page stays.
+function holdPlaySize(button: Element) {
+  const play = button.closest(".title-card__actions")?.querySelector<HTMLElement>(".play-button");
+  if (!play) return;
+  const { width, height } = play.getBoundingClientRect();
+  play.style.minInlineSize = `min(${width}px, 100%)`;
+  play.style.minBlockSize = `${height}px`;
+}
+
 // A film's check button: a toggle that acts at once. Its name says which way it stands, so no pressed state is announced.
 export function WatchedButton({ titleId, watched }: { titleId: string; watched: boolean }) {
   const viewer = useViewer();
@@ -25,10 +35,11 @@ export function WatchedButton({ titleId, watched }: { titleId: string; watched: 
     };
   }, [failed]);
 
-  async function toggle(event: MouseEvent) {
+  async function toggle(event: MouseEvent<HTMLButtonElement>) {
     // A double click is one press, however fast the server answers.
     if (event.detail > 1) return;
     setFailed(false);
+    holdPlaySize(event.currentTarget);
     const outcome = await changeWatching(action, titleId);
     if (outcome === "failed") setFailed(true);
     if (outcome === "done") viewer.notify(words[watched ? "toast.markedNotWatched" : "toast.markedWatched"]());
