@@ -93,7 +93,8 @@
   }
 
   /* More is a 56 px round button beside Play. */
-  .title-page .title-more > .icon-button {
+  .title-page .title-more > .icon-button,
+  .title-page .watched-button > .icon-button {
     inline-size: var(--ref-space-56);
     block-size: var(--ref-space-56);
   }

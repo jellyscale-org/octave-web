@@ -355,9 +355,9 @@ function PosterCell({ title, kind, index, place, tabStop, endsFrom, watchControl
   const lines = caption(title, kind, viewer, started, endsFrom);
   const besideMeta = endsFrom === undefined ? title.label : undefined;
   const underMeta = endsFrom === undefined ? undefined : title.label;
-  // shortcut: a server's title opens its page but has no title menu, since nothing of it plays or is marked yet;
-  // give it the menu once the server serves playback or watched marks.
-  if (title.listOnly || !watchControls) {
+  // A server's film can be marked from its poster; a whole show is marked on its page.
+  const hasMenu = title.listOnly ? title.kind === "film" : watchControls;
+  if (!hasMenu) {
     return (
       <Link
         className="poster-card"

@@ -3,29 +3,10 @@ import { Link, type To } from "react-router";
 import type { Episode as ServerEpisode } from "../contract/models.ts";
 import type { DisplayTitle, EpisodeAt } from "../data/display.ts";
 import { dotted, durationWord } from "../data/display.ts";
-import { episodeNumbers, episodeTitle, spansNumbers } from "../data/episodeWords.ts";
-import { episodeWatchAddress } from "../data/titleDetails.ts";
-import { untrusted } from "../data/untrusted.ts";
+import { episodeCaptions, episodeNumberLabel, episodeWatchAddress } from "../data/titleDetails.ts";
 import { goSideways } from "../player/sideways.ts";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
-
-// "Episode 1", or "Episodes 4 and 5" for one file of both; none for an episode with no number.
-function numberLabel(episode: ServerEpisode): string | undefined {
-  const numbers = episodeNumbers(episode);
-  if (numbers === undefined) return undefined;
-  return spansNumbers(episode) ? words["episode.untitledNumbers"]({ numbers }) : words["format.episodeUntitled"]({ episode: numbers });
-}
-
-// An episode with a number and a name of its own: shown "1 · The Crossing", heard "Episode 1, The Crossing". Any other
-// is its title alone, "Episode 1" or "Pilot", so nothing is said twice.
-function captions(episode: ServerEpisode): { shown: string; heard: string } {
-  const numbers = episodeNumbers(episode);
-  const label = numberLabel(episode);
-  const name = episodeTitle(episode);
-  if (numbers === undefined || label === undefined || !untrusted(episode.name)) return { shown: name, heard: name };
-  return { shown: words["format.factPair"]({ first: numbers, rest: name }), heard: `${label}, ${name}` };
-}
 
 // Not ready, else its running time once known.
 function lengthWords(ready: boolean, minutes: number | undefined): string {
@@ -64,7 +45,7 @@ interface EpisodeProps {
 // screen reader hears.
 function episodeWords({ episode, minutes, sample }: EpisodeProps) {
   const plays = episode.ready || Boolean(sample);
-  const { shown, heard } = captions(episode);
+  const { shown, heard } = episodeCaptions(episode);
   // A sample episode can be marked new in its own data; a server's says nothing of it yet.
   const fresh = sample?.at.episode.isNew ? words["state.new"]() : undefined;
   const length = lengthWords(plays, minutes);
@@ -83,7 +64,7 @@ function EpisodeStill({ episode, still }: { episode: ServerEpisode; still: strin
   }
   return (
     <span className="episode-card__still episode-card__still--none" aria-hidden="true">
-      <span className="episode-card__number">{numberLabel(episode)}</span>
+      <span className="episode-card__number">{episodeNumberLabel(episode)}</span>
     </span>
   );
 }

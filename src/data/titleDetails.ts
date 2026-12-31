@@ -1,7 +1,7 @@
 import type { Episode, Picture, Season, Track, Version } from "../contract/models.ts";
 import { interfaceLanguage, languageName, languageNames, numberLabels, primaryLanguage, withPurposes } from "../player/labels.ts";
 import { words } from "../words.ts";
-import { episodeNumbers, spansNumbers } from "./episodeWords.ts";
+import { episodeNumbers, episodeTitle, spansNumbers } from "./episodeWords.ts";
 import { inSubtitleOrder, subtitleRows } from "./subtitleNames.ts";
 import { cleanName, isolate, untrusted } from "./untrusted.ts";
 
@@ -186,6 +186,23 @@ export function everySubtitle(version: Version | undefined, interfaceCode = inte
 }
 
 // ---------- Episodes and seasons ----------
+
+// "Episode 1", or "Episodes 4 and 5" for one file of both; none for an episode with no number.
+export function episodeNumberLabel(episode: Pick<Episode, "number" | "lastNumber">): string | undefined {
+  const numbers = episodeNumbers(episode);
+  if (numbers === undefined) return undefined;
+  return spansNumbers(episode) ? words["episode.untitledNumbers"]({ numbers }) : words["format.episodeUntitled"]({ episode: numbers });
+}
+
+// An episode with a number and a name of its own: shown "1 · The Crossing", heard "Episode 1, The Crossing". Any other
+// is its title alone, "Episode 1" or "Pilot", so nothing is said twice.
+export function episodeCaptions(episode: Pick<Episode, "number" | "lastNumber" | "name">): { shown: string; heard: string } {
+  const numbers = episodeNumbers(episode);
+  const label = episodeNumberLabel(episode);
+  const name = episodeTitle(episode);
+  if (numbers === undefined || label === undefined || !untrusted(episode.name)) return { shown: name, heard: name };
+  return { shown: words["format.factPair"]({ first: numbers, rest: name }), heard: `${label}, ${name}` };
+}
 
 // What takes the action's place when the episode it would play isn't ready.
 export function episodeNotReady(episode: Pick<Episode, "number" | "lastNumber" | "name">): string {

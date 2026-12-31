@@ -19,6 +19,7 @@ import { chosenTrack, TrackChoicesWaiting, TrackRows, useDisplayShowsHdr } from 
 import { TitleMore } from "../components/TitleMore.tsx";
 import { CardChoice, TitleCard } from "../components/TitleCard.tsx";
 import { TitleCredits } from "../components/TitleFacts.tsx";
+import { WatchedButton } from "../components/WatchedButton.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import { useMinuteClock } from "../components/useClock.ts";
 import { useKeptTitle } from "../components/useKeptTitle.ts";
@@ -122,6 +123,8 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
   );
   const readyAction = unplayable ? cantPlay : play;
   const choices = ready.length > 0 && !unplayable && (kept.pending ? <TrackChoicesWaiting /> : rows);
+  // A sample build has no server to tell.
+  const check = !sample && <WatchedButton titleId={details.id} watched={details.watched === true} />;
   const more = (
     <TitleMore
       title={{ id: details.id, kind: "film", name: details.name }}
@@ -141,7 +144,7 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
         facts={facts}
         phoneFacts={phoneFacts}
         enriched={enriched}
-        actions={<>{ready.length === 0 ? notReady : readyAction}{more}</>}
+        actions={<>{ready.length === 0 ? notReady : readyAction}{check}{more}</>}
         choices={choices || undefined}
         hold={waited ? "keep" : undefined}
       />

@@ -195,11 +195,10 @@ export function TitleRow({ row, note, seeAll, countKnown = true, onAccepted }: T
             : <PosterCard title={title} bind={bindCard(index)} />;
           return (
             <li className="shelf__item" key={cardKey(title)}>
-              {/* shortcut: a server's title has its menu in Continue watching alone; give its posters one once they can be
-                  marked. */}
-              {title.listOnly && !title.resume
+              {/* A server's film can be marked from its poster; a whole show is marked on its page. */}
+              {title.listOnly && !title.resume && title.kind === "show"
                 ? card
-                : <TitleMenu target={{ title, hasPlace: Boolean(title.place), showDetails: true, onAccepted: () => onAccepted?.(title) }}>{card}</TitleMenu>}
+                : <TitleMenu target={{ title, hasPlace: Boolean(title.place), showDetails: true, onAccepted: title.resume && (() => onAccepted?.(title)) }}>{card}</TitleMenu>}
             </li>
           );
         })}
