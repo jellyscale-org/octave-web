@@ -193,7 +193,8 @@ function AskDialog({ row, question, onClose }: AskDialogProps) {
   async function confirm() {
     setWaiting(true);
     const outcome = await changeWatching(actionFor(row), row.id);
-    if (outcome === "stale") return;
+    // One already on its way for this title: the button answers presses again.
+    if (outcome === "stale") return setWaiting(false);
     // Canceling leaves the request to land; what it came to is then said as a message.
     if (!shown.current) return viewer.notify(outcome === "done" ? doneMessage(row) : refusedWords(actionFor(row)));
     setWaiting(false);
