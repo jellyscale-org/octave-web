@@ -75,6 +75,8 @@ test("a season with its own name is asked about by it, cleaned as its tab shows 
   };
   assert.equal(ask("The Last Winter", false), "Mark all of \u2068The Last Winter\u2069 as watched?");
   assert.equal(ask("The Last\u202E Winter", true), "Mark all of \u2068The Last Winter\u2069 as not watched?");
+  const hebrew = "\u05D4\u05D7\u05D5\u05E8\u05E3 \u05D4\u05D0\u05D7\u05E8\u05D5\u05DF";
+  assert.equal(ask(hebrew, false), `Mark all of \u2068${hebrew}\u2069 as watched?`, "its direction stays inside the name");
   assert.equal(ask("\u202E", false), "Mark all of season 2 as watched?", "a name that cleans to nothing is no name");
 });
 
