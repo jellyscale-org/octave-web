@@ -16,7 +16,7 @@
 .shelf__head {
   display: flex;
   flex-wrap: nowrap;
-  align-items: baseline;
+  align-items: center;
   gap: var(--sys-space-xs) var(--sys-space-m);
   margin-inline: var(--page-inset);
 }
@@ -41,7 +41,6 @@
 
 .shelf__tools {
   display: flex;
-  align-self: center;
   align-items: center;
   gap: var(--sys-space-s);
   margin-inline-start: auto;

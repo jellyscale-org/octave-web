@@ -26,13 +26,13 @@ interface TitleRowProps {
   onAccepted?: (title: DisplayTitle) => void;
 }
 
-// A shelf: one line of cards that scrolls sideways, with no scrollbar.
 // A genre row's arrows are named by the genre alone: its whole heading doesn't read between "Scroll" and "back".
 function rowWords(heading: HomeRow["heading"]): { heading: string; arrowName: string } {
   if (typeof heading === "string") return { heading: words[heading](), arrowName: words[heading]() };
   return { heading: words["heading.unwatchedGenre"](heading), arrowName: heading.genre };
 }
 
+// A shelf: one line of cards that scrolls sideways, with no scrollbar.
 export function TitleRow({ row, note, seeAll, countKnown = true, onAccepted }: TitleRowProps) {
   const track = useRef<HTMLUListElement>(null);
   const cards = useRef<(HTMLAnchorElement | null)[]>([]);
