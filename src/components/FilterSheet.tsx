@@ -51,6 +51,18 @@ function closeWord({ kind, count }: FilterSheetProps): string {
 function FilterRows(props: FilterRowsProps) {
   const { kind, filters, genres, onFilter, sort, onSort, count, onClose, genreRow, onGenre } = props;
   const group = useId();
+  const box = useRef<HTMLDivElement>(null);
+
+  // Where its rows go on past the foot, the last one in view is cut, as in a menu's sheet.
+  useLayoutEffect(() => {
+    const fit = () => {
+      if (box.current) endInsideRow(box.current, box.current, box.current.querySelectorAll(".sheet-row"));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [genres.length]);
+
   const shows = [
     { notWatched: false, label: words["filter.all"]() },
     { notWatched: true, label: words["filter.notWatched"]() },
@@ -61,7 +73,7 @@ function FilterRows(props: FilterRowsProps) {
     <Sheet title={words["heading.filterAndSort"]()} place="bottom" onClose={onClose}>
       {(close) => (
         <>
-          <div className="filter-sheet">
+          <div className="filter-sheet" ref={box}>
             <fieldset className="filter-sheet__group">
               <legend className="filter-sheet__legend">{words["filter.show"]()}</legend>
               <div className="filter-sheet__pills">

@@ -110,13 +110,12 @@ export function rowScroll(room: Span, place: Span, edge: number, centered: boole
 
 // Shortens a sheet whose list goes on past its foot until two thirds of the last row in view shows, so that the row is
 // plainly cut and more can be seen to follow. It takes less than one row.
-export function endInsideRow(menu: HTMLElement): void {
+export function endInsideRow(menu: HTMLElement, list = menuList(menu), rows: ArrayLike<Element> = list?.children ?? []): void {
   const sheet = menu.closest<HTMLElement>(".sheet-dialog");
-  const list = menuList(menu);
   if (!sheet || !list) return;
   sheet.style.removeProperty("--sheet-trim");
   const foot = list.getBoundingClientRect().bottom;
-  const cuts = Array.from(list.children, (item) => item.getBoundingClientRect()).map((row) => ({ at: row.top + (row.height * 2) / 3, bottom: row.bottom }));
+  const cuts = Array.from(rows, (item) => item.getBoundingClientRect()).map((row) => ({ at: row.top + (row.height * 2) / 3, bottom: row.bottom }));
   const cut = cuts.findLast((row) => row.at <= foot);
   if (!cut || (cuts.at(-1)?.bottom ?? 0) <= foot) return;
   sheet.style.setProperty("--sheet-trim", `${foot - cut.at}px`);

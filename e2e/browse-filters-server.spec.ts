@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { screenReady } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
@@ -52,6 +52,16 @@ async function markFromMenu(page: Page, id: string) {
   await page.getByRole("menuitem", { name: "Mark as watched", exact: true }).press("Enter");
   await answered;
   await expect(page.getByRole("menuitem")).toHaveCount(0);
+}
+
+// How much of the last row in view shows above the sheet's buttons.
+function shownOfLastRow(sheet: Locator) {
+  return sheet.locator(".filter-sheet").evaluate((box) => {
+    const foot = box.getBoundingClientRect().bottom;
+    const rows = Array.from(box.querySelectorAll(".sheet-row"), (row) => row.getBoundingClientRect());
+    const last = rows.findLast((row) => row.top < foot);
+    return last ? Math.min(1, (foot - last.top) / last.height) : 0;
+  });
 }
 
 async function seriousFindings(page: Page) {
@@ -223,9 +233,12 @@ test("a chosen genre can still be seen and turned off once the genres can't be l
   const genres = (address: URL) => address.pathname === "/api/v1/films/filters";
   const withoutWestern = page.waitForResponse((response) => genres(new URL(response.url())));
   await page.route(genres, (route) => route.fulfill({ json: { audioLanguages: [], genres: ["Drama"], subtitleLanguages: [] } }));
+  const inGenre = (address: URL) => address.pathname === "/api/v1/films" && address.searchParams.has("genre");
+  await page.route(inGenre, (route) => route.fulfill({ json: { films: [], next: null } }));
   await goTo(page, "Home");
   await goTo(page, "Films");
   await withoutWestern;
+  await expect(page.getByRole("heading", { name: "No films match these filters", exact: true })).toBeVisible();
   await genreIs(page, "Western").click();
   await expect(page.getByRole("menuitemradio")).toHaveText(["Any genre", "Western", "Drama"]);
   await page.keyboard.press("Escape");
@@ -305,6 +318,8 @@ test("on a phone one sheet holds the filters and the sort: each applies at once,
   await page.setViewportSize({ width: 320, height: 640 });
   await pill.click();
   expect(await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  // The orders go on past the foot here, and the last one in view is cut so that it shows.
+  await expect.poll(() => shownOfLastRow(sheet)).toBeCloseTo(2 / 3, 1);
   await sheet.getByRole("button", { name: "Clear all" }).click();
   await expect(sheet.getByRole("radio", { name: "All", exact: true })).toBeChecked();
   await expect(genreRow).toHaveAccessibleName("Genre Any genre");
