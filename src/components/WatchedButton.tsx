@@ -1,8 +1,10 @@
-import { useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useViewer } from "../data/viewer.tsx";
 import { changeWatching, refusedWords } from "../data/watchActions.ts";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
+
+const failureMilliseconds = 10_000;
 
 // A film's check button: a toggle that acts at once. Its name says which way it stands, so no pressed state is announced.
 export function WatchedButton({ titleId, watched }: { titleId: string; watched: boolean }) {
@@ -10,6 +12,18 @@ export function WatchedButton({ titleId, watched }: { titleId: string; watched: 
   const [failed, setFailed] = useState(false);
   const name = words[watched ? "title.watched" : "action.markWatched"]();
   const action = watched ? "unmark" : "mark";
+
+  // The line goes at the next press anywhere, or by itself: a tapped button need not take focus, so no blur may come.
+  useEffect(() => {
+    if (!failed) return;
+    const dismiss = () => setFailed(false);
+    const timer = window.setTimeout(dismiss, failureMilliseconds);
+    document.addEventListener("pointerdown", dismiss, true);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("pointerdown", dismiss, true);
+    };
+  }, [failed]);
 
   async function toggle(event: MouseEvent) {
     // A double click is one press, however fast the server answers.

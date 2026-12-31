@@ -98,6 +98,7 @@
   }
 
   .title-page .title-card__actions:empty,
+  .title-page .title-card__actions:has(> .title-card__marks:only-child:empty),
   .title-card__details:empty {
     display: none;
   }

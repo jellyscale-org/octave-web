@@ -144,7 +144,7 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
         facts={facts}
         phoneFacts={phoneFacts}
         enriched={enriched}
-        actions={<>{ready.length === 0 ? notReady : readyAction}{check}{more}</>}
+        actions={<>{ready.length === 0 ? notReady : readyAction}<div className="title-card__marks">{check}{more}</div></>}
         choices={choices || undefined}
         hold={waited ? "keep" : undefined}
       />

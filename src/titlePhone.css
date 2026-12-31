@@ -90,11 +90,11 @@
     margin-block-start: var(--ref-space-20);
   }
 
-  /* Play, the check and More share a row: Play's second line wraps before a button drops under it. Only a name
-     that would be cut sends them down. */
+  /* The check and More stay beside Play only while it has 200 px, more with larger text, and its whole name: Play's
+     second line wraps first. Else both move under it. */
   .title-page .title-card__actions > .play-button {
     flex: 1 1 auto;
-    min-inline-size: 0;
+    min-inline-size: 12.5rem;
     inline-size: min-content;
     max-inline-size: max-content;
   }
@@ -108,7 +108,7 @@
     overflow: clip;
   }
 
-  /* The narrowest windows: less room between them and inside Play, so a film's three still share the row. */
+  /* Narrow windows: less room between them and inside Play, so that a 360 px window holds all three. */
   @media (max-width: 369.98px) {
     .title-page .title-card__actions {
       gap: var(--sys-space-s);
