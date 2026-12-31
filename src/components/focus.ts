@@ -98,7 +98,7 @@ export function savedCardIndex(): number | undefined {
   return entryState()?.view?.card ?? place?.card ?? undefined;
 }
 
-function controlFor(focusKey: string): HTMLElement | null {
+export function controlFor(focusKey: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(focusKey)}"]`);
 }
 
@@ -144,7 +144,7 @@ function waitForCard(view: SavedView, heading: HTMLElement | null, done: () => v
 }
 
 // Focus that went with the page it was on, or was never anywhere: the page's own to take back.
-function nothingHolds(focused: Element | null): boolean {
+export function nothingHolds(focused: Element | null): boolean {
   return focused === null || focused === document.body || !focused.isConnected;
 }
 

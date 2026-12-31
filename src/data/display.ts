@@ -100,12 +100,20 @@ export interface DisplayTitle {
 }
 
 // The episode a show's entry plays: "S2 E4" for its card's name, "Season 2, episode 4" where it sits (none for a
-// special or an episode with no number), Play's or Resume's words, and whether it is a special.
+// special or an episode with no number), Play's or Resume's words, the words that mark it as watched, and whether it is
+// a special.
 export interface ResumeEpisode {
   short: string;
   where?: string;
   action: string;
+  mark: string;
   special: boolean;
+}
+
+// A show can be in Continue watching twice, for its regular episodes and at a special. Its card stays the same one as the
+// show moves to its next episode.
+export function cardKey(title: DisplayTitle): string {
+  return title.resume?.episode?.special ? title.resume.playId : title.id;
 }
 
 export interface HomeRow {
@@ -232,15 +240,4 @@ export function posterMeta(title: DisplayTitle): string {
   if (title.listOnly) return title.year ? String(title.year) : "";
   if (title.kind === "film") return title.year ? String(title.year) : "";
   return words["format.seasonCount"]({ count: title.seasons?.length ?? 1 });
-}
-
-// What a title's own card stands for: a show with a place stands for that episode.
-export function placeKey(title: DisplayTitle): string {
-  const current = placeEpisode(title);
-  return current ? episodeKey(title, current.season, current.episode) : title.id;
-}
-
-export function placeWatched(title: DisplayTitle): boolean | undefined {
-  const current = placeEpisode(title);
-  return current ? current.episode.watched : title.watched;
 }

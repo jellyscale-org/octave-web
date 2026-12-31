@@ -351,10 +351,3 @@ function crowdFilms(size: number): DisplayTitle[] {
 
 // The invented person whose history the sample shows.
 export const sampleHistoryOwner = "robin";
-
-// This pretend server declares what it can do. A real server must say so too before these actions show.
-export const sampleCapabilities = {
-  placeActions: true,
-  keepPlaceWhenMarking: true,
-  markWholeShow: false,
-};

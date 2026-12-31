@@ -4,9 +4,10 @@ import { Lead } from "../components/Lead.tsx";
 import { canRetry, ListProblem, refusalWords } from "../components/ListStates.tsx";
 import { TitleRow } from "../components/TitleRow.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
+import { useFocusAfterLeaving } from "../components/useFocusAfterLeaving.ts";
 import type { BrowseKind } from "../data/browse.ts";
 import { useContinueWatching, type ContinueShelf } from "../data/continueWatching.ts";
-import type { DisplayTitle } from "../data/display.ts";
+import { cardKey, type DisplayTitle } from "../data/display.ts";
 import { useNewest, type NewestShelf } from "../data/serverHome.ts";
 import type { ListProblem as Problem } from "../data/serverLists.ts";
 import { useViewer } from "../data/viewer.tsx";
@@ -30,6 +31,12 @@ interface ContinueProps {
   onSettled: () => void;
 }
 
+interface ContinueRowProps extends ContinueProps {
+  onAccepted: (title: DisplayTitle) => void;
+}
+
+const noTitles: readonly DisplayTitle[] = [];
+
 // A row that isn't showing its cards: its heading, with what stands in their place.
 function RowWithHeading({ id, children }: { id: string; children: ReactNode }) {
   return (
@@ -44,7 +51,7 @@ function RowWithHeading({ id, children }: { id: string; children: ReactNode }) {
 
 // The titles after the lead's, as the first row; the row's error and Try again in its place; or, with nothing to
 // continue, no row at all.
-function ContinueRow({ shelf, retried, onRetry, onSettled }: ContinueProps) {
+function ContinueRow({ shelf, retried, onRetry, onSettled, onAccepted }: ContinueRowProps) {
   const id = "continue-watching";
 
   // Try again goes as the row asks again, so focus waits on the row's heading. The first answer moves it on: to the
@@ -73,7 +80,7 @@ function ContinueRow({ shelf, retried, onRetry, onSettled }: ContinueProps) {
   }
   const titles = shelf.titles.slice(1);
   if (titles.length === 0) return null;
-  return <TitleRow row={{ id, heading: "heading.continueWatching", layout: "wide", titles }} />;
+  return <TitleRow row={{ id, heading: "heading.continueWatching", layout: "wide", titles }} onAccepted={onAccepted} />;
 }
 
 // Every row failed: the reason's words as a screen, with Try again, which takes focus.
@@ -140,7 +147,9 @@ function Rows({ rows, continueRow, onRetryAll }: RowsProps) {
   const problems = [continueRow.shelf, ...shelves].filter(isProblem);
   // Continue watching asked again by its own Try again waits in its row, under the lead already shown.
   const continueWaits = continueRow.shelf.status === "loading" && !continueRow.retried;
-  const continued = continueRow.shelf.status === "ready" ? continueRow.shelf.titles[0] : undefined;
+  const toContinue = continueRow.shelf.status === "ready" ? continueRow.shelf.titles : noTitles;
+  const [continued] = toContinue;
+  const onAccepted = useFocusAfterLeaving(toContinue);
   // Films and shows both failing, with nothing to continue, gives the reason's words as the screen, with Try again,
   // which takes focus.
   if (shelves.every(isProblem) && !continued && !continueWaits) return <HomeProblem problems={problems} onRetry={onRetryAll} />;
@@ -164,9 +173,10 @@ function Rows({ rows, continueRow, onRetryAll }: RowsProps) {
   const failed = rows.find((row): row is Row & { shelf: Problem } => isProblem(row.shelf));
   return (
     <>
-      {lead && <Lead title={lead} />}
+      {/* Another title leads as a lead of its own, so focus never stays on a button that changed its title. */}
+      {lead && <Lead key={cardKey(lead)} title={lead} onAccepted={() => onAccepted(lead)} />}
       <div className="home__rows">
-        <ContinueRow {...continueRow} />
+        <ContinueRow {...continueRow} onAccepted={onAccepted} />
         {rest.length > 0 && (
           <TitleRow row={{ id: "recently-added", heading: "heading.recentlyAdded", layout: "poster", titles: rest }} />
         )}

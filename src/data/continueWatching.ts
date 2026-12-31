@@ -7,7 +7,7 @@ import { placeOf, type DisplayTitle, type ResumeEpisode } from "./display.ts";
 import { answersEra, keptAnswers, leavesKept } from "./keptAnswers.ts";
 import { displayed, problemOf, type ListProblem } from "./serverLists.ts";
 import { useTitleChanges } from "./titleChanges.ts";
-import { episodeNumbers, episodeTitle, resumeAction, spansNumbers } from "./episodeWords.ts";
+import { episodeNumbers, episodeTitle, markAction, resumeAction, spansNumbers } from "./episodeWords.ts";
 import { words } from "../words.ts";
 
 // Continue watching from the server: films, each show at its next or part-way episode, and part-way specials,
@@ -24,10 +24,11 @@ function resumeEpisode(episode: Episode, started: boolean): ResumeEpisode {
   const numbers = episodeNumbers(episode);
   const specials = { number: episode.seasonNumber, specials: true };
   const action = resumeAction(episode, started, episode.seasonSpecials ? specials : undefined);
+  const mark = markAction(episode);
   const special = episode.seasonSpecials;
-  if (special || numbers === undefined || spansNumbers(episode)) return { short: episodeTitle(episode), action, special };
+  if (special || numbers === undefined || spansNumbers(episode)) return { short: episodeTitle(episode), action, mark, special };
   const values = { season: episode.seasonNumber, episode: numbers };
-  return { short: words["format.episodeShort"](values), where: words["format.seasonEpisode"](values), action, special };
+  return { short: words["format.episodeShort"](values), where: words["format.seasonEpisode"](values), action, mark, special };
 }
 
 function entryTitle(entry: ContinueWatchingEntry): DisplayTitle | undefined {

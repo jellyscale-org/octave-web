@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { contentSecurityPolicy } from "../../security-policy.ts";
 import { asMatched, endMatches, matchPosters, matchRoutes } from "./match.ts";
 import { isSeparatePart, separateDeliveries, separatePlaylist } from "./separateAudio.ts";
+import { watching } from "./watching.ts";
 
 interface Reason {
   action: string;
@@ -1048,12 +1049,16 @@ function continuePlace(request: IncomingMessage, titleId: string): number | unde
   return continuing(request).find((entry) => (entry.episodeId ?? entry.filmId) === titleId)?.positionMs;
 }
 
-// The list as reports leave it: a title moves to its reported place, and one played to its end goes.
+const watchingChanges = watching({ titleDetails, signedIn, profileOf, refuse, forcedRefusal, readBody });
+
+// The list as reports, marks and removals leave it: a title moves to its reported place, one played to its end goes,
+// and a show whose episode was marked moves to its next.
 function continuingNow(request: IncomingMessage, session: string): typeof continueEntries {
   const profile = profileOf(request, session);
   return continuing(request)
     .filter((entry) => !finished.has(`${profile} ${entry.episodeId ?? entry.filmId}`))
-    .map((entry) => ({ ...entry, positionMs: places.get(`${profile} ${entry.episodeId ?? entry.filmId}`) ?? entry.positionMs }));
+    .map((entry) => ({ ...entry, positionMs: places.get(`${profile} ${entry.episodeId ?? entry.filmId}`) ?? entry.positionMs }))
+    .flatMap((entry) => watchingChanges.moved(profile, entry));
 }
 
 function listContinueWatching(request: IncomingMessage, response: ServerResponse, query: URLSearchParams) {
@@ -1944,6 +1949,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   if (await trackPickRoutes(request, response, address)) return;
   if (await playabilityRoutes(request, response, address)) return;
   if (await correctMatch(request, response, address)) return;
+  if (await watchingChanges.routes(request, response, address)) return;
   if (request.method === "GET" && address.pathname === "/api/v1/devices") return listDevicesHandler(request, response);
   const devicePath = /^\/api\/v1\/devices\/([^/]+)$/.exec(address.pathname);
   if (request.method === "DELETE" && devicePath?.[1]) return signOutDeviceHandler(request, response, decodeURIComponent(devicePath[1]));
