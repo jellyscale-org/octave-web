@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { fadesEnded } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
@@ -32,6 +32,8 @@ const primary = (page: Page) => page.locator("[data-focus-key='title/primary']")
 
 test("a film is marked and unmarked in place: focus and picks stay, and Resume turns into Play", async ({ page }) => {
   const sent = marks(page);
+  // Play says when the film ends, so its width follows the clock: at this time the check once moved in Firefox.
+  await page.clock.setFixedTime(new Date(2026, 0, 15, 9, 39));
   await open(page, "#/title/film-rooms");
   await expect(primary(page)).toContainText("Resume");
   await page.getByRole("button", { name: /^Audio/ }).click();
@@ -74,12 +76,32 @@ test("a film's refused mark is said under Play, until the next press or ten seco
   const check = page.getByRole("button", { name: "Mark as watched", exact: true });
   const line = page.getByRole("alert");
 
-  await check.dispatchEvent("click");
-  await expect(line).toBeVisible();
-  const [said, play] = await Promise.all([line.boundingBox(), primary(page).boundingBox()]);
-  if (!said || !play) throw new Error("the line or Play is not drawn");
-  expect(said.y).toBeCloseTo(play.y + play.height + 8, 0);
-
+  const drawn = async (part: Locator) => {
+    const box = await part.boundingBox();
+    if (!box) throw new Error("the part is not drawn");
+    return box;
+  };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(primary(page)).toContainText("Resume");
+  const unpressed = await drawn(primary(page));
+  // 8 px under Play, and ending where the check it came from ends.
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await check.dispatchEvent("click");
+    await expect(line).toBeVisible();
+    const [said, play, from] = await Promise.all([drawn(line), drawn(primary(page)), drawn(check)]);
+    expect(said.y).toBeCloseTo(play.y + play.height + 8, 0);
+    expect(said.x + said.width).toBeCloseTo(from.x + from.width, 0);
+    if (width === 390) break;
+    await page.getByRole("heading", { level: 1 }).click();
+    await expect(line).toHaveCount(0);
+  }
+  // A refused mark holds no size: pressed wide, Play is as it was on the phone.
+  const after = await drawn(primary(page));
+  expect([after.width, after.height]).toEqual([unpressed.width, unpressed.height]);
+  // Turned narrower while it shows, the check goes under Play, and the line back to where the row starts.
+  await page.setViewportSize({ width: 320, height: 844 });
+  await expect.poll(async () => (await drawn(line)).x - (await drawn(primary(page))).x).toBeCloseTo(0, 0);
   await page.getByRole("heading", { level: 1 }).click();
   await expect(line).toHaveCount(0);
 
