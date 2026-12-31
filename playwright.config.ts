@@ -15,7 +15,13 @@ export default defineConfig({
   testDir: "e2e",
   forbidOnly: Boolean(process.env.CI),
   // The app is going dark only, so its screens are checked as a viewer in a dark room sees them.
-  use: { colorScheme: "dark", storageState: emptyBrowser },
+  use: {
+    colorScheme: "dark",
+    storageState: emptyBrowser,
+    // Kept for a failed test only: its actions, console, page errors and requests, the unfinished ones too. DOM
+    // snapshots are on because requests are recorded only with them.
+    trace: { mode: "retain-on-failure", snapshots: { dom: true }, screenshots: false, sources: false },
+  },
   webServer: servers.map((server) => ({ ...server, reuseExistingServer: false })),
   projects: [
     { name: "chrome", use: { ...devices["Desktop Chrome"], channel: "chrome" } },
