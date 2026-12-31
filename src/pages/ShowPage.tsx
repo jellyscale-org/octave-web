@@ -20,6 +20,7 @@ import {
   seasonSlug,
   versionNames,
 } from "../data/titleDetails.ts";
+import { useTitleChanges } from "../data/titleChanges.ts";
 import { useEpisodeDetails } from "../data/titles.ts";
 import { isolate } from "../data/untrusted.ts";
 import { posterAddress } from "../signIn/client.ts";
@@ -36,6 +37,7 @@ import { useMinuteClock } from "../components/useClock.ts";
 import { ListProblem } from "../components/ListStates.tsx";
 import { chosenSubtitle, subtitlesOff } from "../components/subtitleChoices.ts";
 import { chosenTrack, TrackChoicesWaiting, TrackRows, useDisplayShowsHdr } from "../components/TrackChoices.tsx";
+import { ShowWatched } from "../components/ShowWatched.tsx";
 import { TitleMore } from "../components/TitleMore.tsx";
 import { Seasons, seasonsAsTabs, seasonTabId } from "../components/Seasons.tsx";
 import { CardChoice, TitleCard } from "../components/TitleCard.tsx";
@@ -64,8 +66,7 @@ const panelId = "season-episodes";
 const noSampleEpisodes: ReadonlyMap<string, EpisodeAt> = new Map();
 
 // What Play plays: the episode Continue watching carries on with, where the show lists it; otherwise the first listed.
-function episodeToPlay(seasons: readonly Season[], entry: DisplayTitle | undefined): Located | undefined {
-  const playId = entry?.resume?.playId;
+function episodeToPlay(seasons: readonly Season[], playId: string | undefined): Located | undefined {
   for (const listed of seasons) {
     const episode = listed.episodes.find((item) => item.id === playId);
     if (episode) return { season: listed, episode };
@@ -112,10 +113,16 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
     extent: words["format.seasonCount"]({ count: seasons.length }),
   });
   const own = sample ? sampleEpisodes(sample) : noSampleEpisodes;
-  const toPlay = episodeToPlay(seasons, entry);
+  // Else the server's carry-on episode, for a show that isn't in Continue watching.
+  const toPlay = episodeToPlay(seasons, entry?.resume?.playId ?? details.continueEpisode?.episode.id);
   // The episode Continue watching names was stopped part-way: Play resumes it.
   const resumed = entry?.resume?.started && entry.resume.playId === toPlay?.episode.id ? entry : undefined;
-  const season = seasonAt(seasons, seasonId ?? (toPlay ? seasonSlug(toPlay.season) : undefined));
+  // With no season in the address the tab follows Play, until something is marked: then the one showing stays.
+  const changes = useTitleChanges();
+  const playSeason = toPlay ? seasonSlug(toPlay.season) : undefined;
+  const [followed, setFollowed] = useState({ changes, slug: playSeason });
+  if (followed.changes === changes && followed.slug !== playSeason) setFollowed({ changes, slug: playSeason });
+  const season = seasonAt(seasons, seasonId ?? followed.slug);
   const episodes = orderedEpisodes(season?.episodes ?? []);
   // A sample's own episode always plays from its card; a server's only once ready.
   const reachable = episodes.flatMap((episode, index) => (episode.ready || (sample && own.has(episode.id)) ? [index] : []));
@@ -329,7 +336,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
         facts={facts}
         phoneFacts={phoneFacts}
         enriched={enriched}
-        actions={<>{primary}{more}</>}
+        actions={<>{primary}{!sample && <ShowWatched details={details} season={season} playing={toPlay?.episode} />}{more}</>}
         choices={choices}
         hold={waited ? "keep" : undefined}
       />

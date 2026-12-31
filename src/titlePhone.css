@@ -86,10 +86,32 @@
     line-height: 1.45;
   }
 
-  /* Play and More stay on one row: in a narrow window Play's second line wraps rather than More dropping under it. */
+  /* Play, the check and More stay on one row: in a narrow window Play's second line wraps rather than a button
+     dropping under it. */
   .title-page .title-card__actions {
     flex-wrap: nowrap;
     margin-block-start: var(--ref-space-20);
+  }
+
+  .title-page .title-card__actions > .play-button {
+    min-inline-size: 0;
+  }
+
+  /* Too narrow for all three without cutting Play's name: the two round buttons go under it. */
+  @media (max-width: 369.98px) {
+    .title-page .title-card__actions {
+      position: relative;
+      flex-wrap: wrap;
+    }
+
+    /* The check can now start its row, so its failure line is placed by the whole row and stays in the window. */
+    .title-page .watched-button {
+      position: static;
+    }
+
+    .title-page .watched-button__failure {
+      inset-inline: 0 auto;
+    }
   }
 
   /* More is a 56 px round button beside Play. */
