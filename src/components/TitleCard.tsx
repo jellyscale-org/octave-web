@@ -7,7 +7,7 @@ import { Icon } from "./Icons.tsx";
 import { LineDescription } from "./LineDescription.tsx";
 import type { ChoiceRowProps } from "./TrackChoices.tsx";
 import { Stage } from "./Stage.tsx";
-import { GenreChips, RatingBadge } from "./TitleFacts.tsx";
+import { GenreChips } from "./TitleFacts.tsx";
 import { useTabBar } from "./TabBar.tsx";
 import { useNameFit } from "./useNameFit.ts";
 import { useSideways } from "./useSideways.ts";
@@ -66,8 +66,8 @@ interface TitleCardProps {
   facts: string;
   // The one plain line under the title on a phone: genres and year, or a show's seasons.
   phoneFacts: string;
-  // What the server's enrichment says of the title: its score, genres and description show here, the rest below.
-  enriched?: Pick<TitleFacts, "rating" | "genres" | "description">;
+  // What the server's enrichment says of the title: its genres and description show here, the rest below.
+  enriched?: Pick<TitleFacts, "genres" | "description">;
   // Play, or the words that take its place.
   actions: ReactNode;
   // Audio, Subtitles and Version, on their own line beneath.
@@ -99,7 +99,7 @@ function Details({ label, phoneFacts, enriched, narrow, oneLine }: DetailsProps)
   );
 }
 
-// A film's or show's page on its stage. In a window at least 600 px wide: the facts and score, the title, its genres and
+// A film's or show's page on its stage. In a window at least 600 px wide: the facts, the title, its genres and
 // description, then Play and the choices. Under 600 px: the title, one plain line, and a teaser of the description,
 // which is read in full below the stage. On a phone held sideways Play comes straight after the title, and the genres
 // and description after Play. They are one tree: the title, Play and the choices never move in it, so they keep the
@@ -111,16 +111,13 @@ export function TitleCard({ name, headingRef, title, label, facts, phoneFacts, e
   const { inPicture, judged, art } = useTitleInPicture(title);
   const intro = useHeldWords(title.id, judged ? hold : undefined);
   useNameFit(intro, narrow, name);
-  const rating = enriched?.rating;
-  const wideMeta = !narrow && Boolean(facts || rating);
   const details = <Details label={label} phoneFacts={phoneFacts} enriched={enriched} narrow={narrow} oneLine={inPicture} />;
   return (
     <Stage title={title} inPicture={inPicture} art={art}>
       <div className="title-card__intro" ref={intro}>
-        {wideMeta && (
+        {!narrow && facts && (
           <div className="title-card__meta">
-            {facts && <p className="title-card__facts">{facts}</p>}
-            {rating && <RatingBadge rating={rating} />}
+            <p className="title-card__facts">{facts}</p>
           </div>
         )}
         <h1 className={inPicture ? "visually-hidden" : "title-card__name"} tabIndex={-1} ref={headingRef}>{name}</h1>

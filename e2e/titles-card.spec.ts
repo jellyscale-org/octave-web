@@ -21,11 +21,10 @@ test("a labeled cut keeps its label on its own page", async ({ page }) => {
   await expect(page.getByText(/Director's Cut/)).toBeVisible();
 });
 
-test("a film's stage says its facts, score, genres and description, its credits below, and nothing the first release hides", async ({ page }) => {
+test("a film's stage says its facts, genres and description, its credits below, and nothing the first release hides", async ({ page }) => {
   await openCard(page, film);
   // The meta line keeps the title's own facts; the genre is a chip beneath the title, never repeated in the line.
   await expect(page.getByText("Film · 2022 · 1 h 43 min", { exact: true })).toBeVisible();
-  await expect(page.getByText("TMDB rating 7.6 out of 10", { exact: true })).toBeAttached();
   await expect(page.getByRole("list", { name: "Genres" }).getByRole("listitem")).toHaveText(["\u2068Drama\u2069"]);
   await expect(page.getByText(/^\u2068A botanist inherits a greenhouse/)).toBeVisible();
   const credits = page.getByRole("region", { name: "Cast & Crew" });

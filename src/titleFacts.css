@@ -1,53 +1,17 @@
 /*
- * What a server's enrichment adds to a title's page, all quiet read-only text: TMDB's score beside the meta line,
- * genre chips beneath the title, then below the stage Cast & Crew as pills of names, the details strip, and where the
+ * What a server's enrichment adds to a title's page, all quiet read-only text: genre chips beneath the title, then below the stage Cast & Crew as pills of names, the details strip, and where the
  * facts come from; and the tile an episode card shows without a still. Fills are the text tone, never rose, so nothing
  * reads as a control or as focus.
  */
 
 /* ---------- On the stage ---------- */
 
-/* The meta line and TMDB's score share a line; the score wraps beneath it in a narrow window. */
 .title-card__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sys-space-xs) calc(var(--sys-space-s) + var(--sys-space-xs));
   margin-block-end: calc(var(--sys-space-s) + var(--sys-space-xs));
 }
 
 .title-page .title-card__meta .title-card__facts {
   margin-block-end: 0;
-}
-
-/* Its padding hangs over the line, so the pill makes the meta line no taller and the title below never moves. */
-.title-rating {
-  display: inline-flex;
-  align-items: baseline;
-  gap: calc(var(--sys-space-xs) * 1.5);
-  margin: calc(var(--sys-space-xs) / -2) 0;
-  padding: calc(var(--sys-space-xs) / 2) calc(var(--sys-space-s) + var(--sys-space-xs) / 2);
-  line-height: var(--sys-type-meta-line-height);
-  border-radius: var(--ref-radius-full);
-  background: color-mix(in srgb, var(--sys-color-text-primary) 12%, transparent);
-  font-family: var(--sys-type-meta-font-family);
-  white-space: nowrap;
-}
-
-.title-rating__score {
-  color: var(--sys-color-text-primary);
-  font-size: 0.9375rem;
-  font-weight: var(--sys-type-label-font-weight);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Quiet by its size, not its tone: secondary text on the pill's fill would need a far stronger scrim over a bright
-   picture than the words beside it do. */
-.title-rating__source {
-  color: var(--sys-color-text-primary);
-  font-size: 0.8125rem;
-  font-weight: var(--sys-type-label-font-weight);
-  letter-spacing: 0.04em;
 }
 
 .genre-chips {
@@ -313,7 +277,6 @@
 }
 
 @media (forced-colors: active) {
-  .title-rating,
   .genre-chips__chip,
   .person-pill,
   .person-pill__disc {

@@ -77,8 +77,7 @@ export interface DisplayTitle {
   label?: string;
   note?: string;
   genre?: string;
-  // A sample's own TMDB-like score and studio, as a server's enrichment would give them.
-  rating?: number;
+  // A sample's own studio, as a server's enrichment would give it.
   studio?: string;
   // A 4K HDR version besides the 1080p one.
   uhd?: boolean;

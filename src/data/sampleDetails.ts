@@ -57,7 +57,6 @@ export function sampleFacts(title: DisplayTitle): EnrichedFacts {
     genres: title.genre ? [title.genre] : undefined,
     director: directors.length > 0 ? directors.join(", ") : undefined,
     cast: people.filter((person) => person.credit !== "director").map((person) => person.name),
-    rating: title.rating,
     studio: title.studio,
   };
 }

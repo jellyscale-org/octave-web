@@ -76,9 +76,8 @@ for (const size of sizes) {
       expect(tops).toEqual([...tops].sort((first, second) => first - second));
       expect(new Set(tops).size).toBe(tops.length);
 
-      // No chips and no rating pill: the genres are in the meta line, and the score waits below with the details.
+      // No chips: the genres are in the meta line.
       await expect(page.getByRole("list", { name: "Genres" })).toHaveCount(0);
-      await expect(page.getByText("TMDB rating 7.8 out of 10", { exact: true })).toHaveCount(0);
 
       // Two lines of the description, cut, not its whole.
       const lines = await description.evaluate((element) => {
@@ -127,7 +126,7 @@ for (const size of sizes) {
       await expect(page.locator(".title-bar")).toBeHidden();
     });
 
-    test("below the fold come the whole description, then Cast & Crew, then Details with the score", async ({ page }) => {
+    test("below the fold come the whole description, then Cast & Crew, then Details", async ({ page }) => {
       await openCoast(page);
       const whole = page.locator(".title-facts__description");
       await whole.scrollIntoViewIfNeeded();
@@ -148,8 +147,7 @@ for (const size of sizes) {
       // The same plain gap lies between the whole description and Cast & Crew as between the other parts.
       const toCast = (castBox?.y ?? Number.NaN) - ((wholeBox?.y ?? Number.NaN) + (wholeBox?.height ?? Number.NaN));
       expect(Math.abs(toCast - 32)).toBeLessThanOrEqual(4);
-      await expect(details.getByRole("term")).toHaveText(["Directed by", "Studio", "TMDB rating"]);
-      await expect(details.getByRole("definition").last()).toHaveText("7.8 / 10");
+      await expect(details.getByRole("term")).toHaveText(["Directed by", "Studio"]);
     });
   });
 }

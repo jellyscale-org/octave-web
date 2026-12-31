@@ -179,7 +179,6 @@
     "format.waitSeconds": "{count, plural, one {# second} other {# seconds}}",
     "format.endsAt": "{length}, ends at {time}",
     "format.factPair": "{first} · {rest}",
-    "format.ratingOutOfTen": "{rating} / 10",
     "format.episodeList": "{count, plural, one {{first}} =2 {{first} and {last}} other {{first}, {middle} and {last}}}",
 
     "sort.titleAscending": "Title, A to Z",
@@ -327,8 +326,6 @@
     "details.directedBy": "Directed by",
     "details.studio": "Studio",
     "details.director": "Director",
-    "details.ratingSource": "TMDB",
-    "details.tmdbRating": "TMDB rating",
     "details.noSubtitlesInFile": "None in this file",
     "tonight.finishedBy": "{episodes}, finished by {time}",
 
@@ -643,7 +640,6 @@
     "a11y.progress": "{title}, {timeLeft}",
     "a11y.timeLeft": "{time} left",
     "a11y.typeCard": "{title}, no picture",
-    "a11y.tmdbRating": "TMDB rating {rating} out of 10",
     "a11y.jumpToLetter": "Jump to {letter}",
     "a11y.moreDescription": "More of the description",
     "a11y.lessDescription": "Less of the description"

@@ -81,8 +81,7 @@
     /* It holds its poster, where it has one, so what follows starts below that. */
     min-block-size: max(var(--stage-height), calc(var(--header-block-size) + var(--place-height, 0px) + 2 * var(--sys-space-s)));
     align-items: flex-start;
-    /* The rating's shape hangs 2 px over its line. */
-    padding-block: calc(var(--header-block-size) + var(--sys-space-s) + var(--sys-space-xs) / 2) var(--sys-space-xl);
+    padding-block: calc(var(--header-block-size) + var(--sys-space-s)) var(--sys-space-xl);
   }
 
   .title-page .title-card__meta {

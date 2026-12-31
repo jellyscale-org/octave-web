@@ -6,17 +6,6 @@ import { useTabBar } from "./TabBar.tsx";
 
 // What a server's enrichment adds to a title's page, all read-only text: no focus stops and no links.
 
-// TMDB's score beside the meta line, named as TMDB's so it reads as no age rating and no rating of the viewer's.
-export function RatingBadge({ rating }: { rating: string }) {
-  return (
-    <p className="title-rating">
-      <span className="visually-hidden">{words["a11y.tmdbRating"]({ rating })}</span>
-      <span className="title-rating__score" aria-hidden="true">★ {rating}</span>
-      <span className="title-rating__source" aria-hidden="true">{words["details.ratingSource"]()}</span>
-    </p>
-  );
-}
-
 // The genres beneath the title, as quiet chips.
 export function GenreChips({ genres }: { genres: readonly string[] }) {
   if (genres.length === 0) return null;
@@ -58,14 +47,13 @@ function CastAndCrew({ director, cast }: Pick<TitleFacts, "director" | "cast">) 
 }
 
 // The facts the rest of the page doesn't say, side by side: who directed it and its studio. Under 600 px they are rows
-// under their own heading, with TMDB's score, which the stage no longer carries.
-function DetailsStrip({ director, studio, rating }: Pick<TitleFacts, "director" | "studio" | "rating">) {
+// under their own heading.
+function DetailsStrip({ director, studio }: Pick<TitleFacts, "director" | "studio">) {
   const headingId = useId();
   const narrow = useTabBar();
   const columns = [
     { label: words["details.directedBy"](), value: director && isolate(director) },
     { label: words["details.studio"](), value: studio && isolate(studio) },
-    { label: words["details.tmdbRating"](), value: rating && words["format.ratingOutOfTen"]({ rating }) },
   ].filter((column) => column.value);
   if (columns.length === 0) return null;
   const list = (
@@ -99,20 +87,19 @@ function WholeDescription({ description }: { description: string }) {
   return <p className="title-facts__description">{isolate(description)}</p>;
 }
 
-// Below the title's stage: under 600 px the whole description first, then Cast & Crew, the details strip with TMDB's
-// score among them, and once, where the facts and pictures come from.
+// Below the title's stage: under 600 px the whole description first, then Cast & Crew, the details strip, and once,
+// where the facts and pictures come from.
 export function TitleCredits({ facts, sourced }: TitleCreditsProps) {
   const narrow = useTabBar();
   const { director, cast, studio } = facts;
-  const rating = narrow ? facts.rating : undefined;
   const description = narrow ? facts.description : undefined;
-  const credited = Boolean(director || studio || rating || description) || cast.length > 0;
+  const credited = Boolean(director || studio || description) || cast.length > 0;
   if (!credited && !sourced) return null;
   return (
     <div className="title-facts">
       {description && <WholeDescription description={description} />}
       <CastAndCrew director={director} cast={cast} />
-      <DetailsStrip director={director} studio={studio} rating={rating} />
+      <DetailsStrip director={director} studio={studio} />
       {sourced && <p className="title-facts__source">{words["details.sourcesNote"]({ address: window.location.host })}</p>}
     </div>
   );
