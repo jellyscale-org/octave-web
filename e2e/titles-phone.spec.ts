@@ -68,7 +68,7 @@ test("on a phone, Play and every choice are 44 px touch targets, reached in orde
   await page.goto(film);
   await screenReady(page);
   await page.getByRole("heading", { level: 1, name: "The Long Quiet" }).focus();
-  for (const name of [/^The Long Quiet, Play/, "Audio Spanish 5.1", "Subtitles English"]) {
+  for (const name of [/^The Long Quiet, Play/, "Audio Spanish 5.1, Dolby Digital Plus", "Subtitles English"]) {
     await page.keyboard.press("Tab");
     const control = page.getByRole("button", { name, exact: typeof name === "string" });
     await expect(control).toBeFocused();
@@ -179,6 +179,6 @@ test("on a phone, Shift+Tab up from the foot of a title page keeps every control
       return [middle, top].every((hit) => hit !== null && (element.contains(hit) || hit.contains(element)));
     }), { message: name }).toBe(true);
   }
-  expect(reached).toEqual(expect.arrayContaining(["Subtitles Off", "Audio English 5.1", "Back to Films"]));
+  expect(reached).toEqual(expect.arrayContaining(["Subtitles Off", "Audio English 5.1, Dolby Digital Plus", "Back to Films"]));
   await context.close();
 });

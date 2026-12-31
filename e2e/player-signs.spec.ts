@@ -418,8 +418,7 @@ test("the title page's pill names the signs Play would start, follows the Audio 
   await expect(pill).toContainText(signs);
 
   await page.getByRole("button", { name: new RegExp(`^${words["heading.audio"]()}`) }).click();
-  // The title page names a sound without its codec.
-  await page.getByRole("menuitemradio", { name: "French 5.1", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "French 5.1, Opus", exact: true }).click();
   await expect(pill).toContainText(frenchSigns);
 
   await pill.click();
