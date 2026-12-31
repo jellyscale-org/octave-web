@@ -28,7 +28,9 @@
 - Fetch public pictures through Session's client, without the credential.
 - Treat a temporary picture link like a media link.
 - Give Player a media link, track choices and a start position; let it know nothing of accounts or titles, and call no API.
-- Let the server decide what continues, what is next, what a viewer may see and how a title plays.
+- Let the server decide every rule that must give the same answer in each app: what plays and what it falls back to, what continues and what is next, what is watched, what a list or Home holds and in what order, and what a viewer may see. Show its answer; don't work it out again.
+- Keep in the app only what needs the device, must answer at once, must work without the server, or guards against a wrong answer from it; and drawing, input, wording and translation.
+- When the server doesn't answer such a rule yet, ask for it before writing it here. If the app can't wait, mark the code as temporary and say which answer replaces it.
 - Construct clients, stores and engines only where the app starts.
 
 ## Sharing
