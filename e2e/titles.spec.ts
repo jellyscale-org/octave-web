@@ -59,11 +59,11 @@ test("a film's choices say what will play, and its tracks can be changed there",
   await expect(moreButton(page)).toBeFocused();
   await expectInUse(page, "Subtitles French");
 
-  // A film with a single track names it with nothing to open, and with one version has no Version.
+  // A film with one version has no Version.
   await page.goto(titleAddress("browse-ash-and-amber"));
   await expect(page.getByRole("button", { name: /^Ash and Amber, Play, (\d+ hours?, )?\d+ minutes?, ends at \d/ })).toBeVisible();
   await moreButton(page).click();
-  await expect(moreRow(page, /^Audio /)).toBeDisabled();
+  await expect(moreRow(page, /^Audio /)).toBeVisible();
   await expect(moreRow(page, /^Version/)).toHaveCount(0);
 });
 

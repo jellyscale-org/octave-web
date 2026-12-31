@@ -10,7 +10,7 @@ export interface TitleList {
   label: string;
   // What is in use, said on the row. None until the title's tracks arrive.
   value?: string;
-  // With fewer than two there is nothing to choose, and the row only says what is in use.
+  // With none the row only says what is in use. A lone sound is still listed, as its row cuts a long name.
   choices: readonly Choice[];
   onPick: (id: string) => void;
 }

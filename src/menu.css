@@ -277,6 +277,13 @@ button > .menu__alert {
   text-align: end;
 }
 
+/* A sound can have a long name: one line here, and the whole of it in the list. */
+.menu__opens[data-list="audio"] > .menu__help {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .menu__opens:hover:where(:not(:active)) .menu__help {
     color: inherit;

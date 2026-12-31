@@ -70,7 +70,7 @@ export function TitleMoreMenu({ title, marks, questionFor, lists, problem, focus
   const lastFocused = useRef(-1);
   // Each failure is a new line, so the same words are heard again.
   const [failure, setFailure] = useState<{ message: string; attempt: number }>();
-  const list = lists.find((item) => item.key === listing && item.choices.length > 1);
+  const list = lists.find((item) => item.key === listing && item.choices.length > 0);
   const listed = list?.key;
   const name = list?.label ?? title.name;
   const rowClass = asSheet ? "sheet-row" : "menu__item";
@@ -209,7 +209,7 @@ export function TitleMoreMenu({ title, marks, questionFor, lists, problem, focus
 
 // The row that opens a list, with what is in use at its end. With nothing to choose it can still be reached and read.
 function ListRow({ list, rowClass, onOpen }: { list: TitleList; rowClass: string; onOpen: (key: TitleList["key"]) => void }) {
-  const opens = list.choices.length > 1;
+  const opens = list.choices.length > 0;
   const waiting = list.value === undefined;
   return (
     <li role="none">

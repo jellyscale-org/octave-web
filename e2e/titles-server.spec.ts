@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { createHash } from "node:crypto";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { fadesEnded } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { signInButton, recordRequests, seedSignIn } from "./signIn.ts";
@@ -122,10 +122,10 @@ test("a film's versions are named by their picture, and choosing one changes its
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(more).toBeFocused();
   await expect(page.getByRole("button", { name: /^12 Rooms, Play, 1 hour, 50 minutes, ends at \d/ })).toBeVisible();
-  // The value in use stands at each row's end; this version has one sound, so its row opens nothing.
+  // The value in use stands at each row's end; this version has no subtitles, so their row opens nothing.
   await more.click();
   await expect(moreRow(page, "Version 1080p")).toBeEnabled();
-  await expect(moreRow(page, /^Audio /)).toBeDisabled();
+  await expect(moreRow(page, /^Subtitles /)).toBeDisabled();
 });
 
 test("the contract's film has one ready version, so More has no Version", async ({ page }) => {
@@ -768,6 +768,37 @@ test.describe("in a narrow window", () => {
     // The ring, 3 px wide and 2 px out, stays inside the window too.
     const box = await chosen.boundingBox();
     expect((box?.x ?? 0) + (box?.width ?? 0) + 5).toBeLessThanOrEqual(320);
+  });
+
+  test("at 320 px a film's only sound is cut to one line on its row, which opens a list with its whole name, checked", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.route("**/api/v1/titles/film-rooms", async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      const [version] = body.versions;
+      const sound = { ...version.tracks[0], audioDescription: true, hearingImpaired: true };
+      await route.fulfill({ status: 200, json: { ...body, versions: [{ ...version, tracks: [sound] }] } });
+    });
+    await openSignedIn(page, titleAddress("film-rooms"));
+    const name = "English 5.1, audio description, for hard of hearing";
+    const shown = (words: Locator) => words.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const lines = new Set(Array.from(range.getClientRects(), (line) => Math.round(line.top))).size;
+      return { lines, cut: element.scrollWidth > element.clientWidth };
+    });
+    await moreButton(page).click();
+    const row = moreRow(page, `Audio ${name}`);
+    expect(await shown(row.getByText(name))).toEqual({ lines: 1, cut: true });
+    await row.click();
+    const sound = page.getByRole("menuitemradio");
+    await expect(sound).toHaveAccessibleName(name);
+    await expect(sound).toBeChecked();
+    await expect(sound).toBeFocused();
+    expect(await shown(sound.getByText(name))).toEqual({ lines: 2, cut: false });
+    expect(await overflow(page)).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(row).toBeFocused();
   });
 
   test("a poster-only film keeps Play and More reachable, with no serious accessibility finding", async ({ page }) => {
