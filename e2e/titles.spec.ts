@@ -70,16 +70,16 @@ test("a film's page works from the keyboard alone, in screen order", async ({ pa
   await page.goto(appAddress);
   await page.getByRole("region", { name: "Recently added" }).getByRole("link", { name: /^Paper Lanterns/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Paper Lanterns" })).toBeFocused();
-  for (const name of [/^Paper Lanterns, Play/, "Audio English 5.1", "Subtitles English"]) {
+  for (const name of [/^Paper Lanterns, Play/, "Audio English 5.1, Dolby Digital Plus", "Subtitles English"]) {
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name, exact: typeof name === "string" })).toBeFocused();
   }
-  await page.getByRole("button", { name: "Audio English 5.1" }).focus();
+  await page.getByRole("button", { name: "Audio English 5.1, Dolby Digital Plus" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitemradio", { name: "English 5.1" })).toBeFocused();
+  await expect(page.getByRole("menuitemradio", { name: "English 5.1, Dolby Digital Plus" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Audio French 5.1" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Audio French 5.1, Dolby Digital Plus" })).toBeFocused();
 });
 
 test("a film's Play opens the player at the film's own address", async ({ page }) => {
@@ -355,7 +355,7 @@ test("a show's page works from the keyboard alone: Play, choices, seasons, then 
   await page.getByRole("heading", { level: 1 }).focus();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: /^Saltmarsh Radio, Play episode 1/ })).toBeFocused();
-  for (const name of ["Audio English 5.1", "Subtitles Off"]) {
+  for (const name of ["Audio English 5.1, Dolby Digital Plus", "Subtitles Off"]) {
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name })).toBeFocused();
   }
