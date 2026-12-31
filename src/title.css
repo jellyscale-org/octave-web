@@ -298,6 +298,16 @@
   color: var(--sys-color-text-primary);
 }
 
+/* Beside Play the line ends where the check ends: an absolute child of a flex box, with no inline inset, stands where
+   justify-content would put it. Under Play it starts where the row does, so it stays in the window. */
+.watched-button[data-beside] {
+  justify-content: flex-end;
+}
+
+.watched-button[data-beside] > .watched-button__failure {
+  inset-inline-start: auto;
+}
+
 .title-more {
   display: contents;
 }
