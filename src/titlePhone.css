@@ -94,7 +94,7 @@
      second line wraps first. Else both move under it. */
   .title-page .title-card__actions > .play-button {
     flex: 1 1 auto;
-    min-inline-size: 12.5rem;
+    min-inline-size: min(12.5rem, 100%);
     inline-size: min-content;
     max-inline-size: max-content;
   }
