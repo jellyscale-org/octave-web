@@ -112,6 +112,12 @@ test("a write the server doesn't take remembers nothing, and the next one is sti
   assert.equal(await keepPick("title", "audio", track("fra", "audio", "fr")), true);
 });
 
+test("a kept commentary's first line is read back, numbered by its place among the file's commentaries", async () => {
+  const commentaries = ["one", "two"].map((id) => ({ ...track(id, "audio", "en"), commentary: true }));
+  assert.equal(await keepPick("title", "audio", commentaries[1] as Track, commentaries), true);
+  assert.equal((await load()).audio?.like?.line, "Commentary 2");
+});
+
 test("a text copy made of a picture subtitle is never kept: picking one keeps no subtitle", async () => {
   assert.equal(await keepPick("title", "subtitle", track("eng", "subtitle", "en")), true);
   assert.equal(await keepPick("title", "subtitle", { ...track("eng-text", "subtitle", "en"), derivedFrom: "eng-pictures" }), true);
