@@ -1,12 +1,15 @@
-import { useState, type FocusEvent, type KeyboardEvent } from "react";
+import { useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Link, type To } from "react-router";
 import type { Episode as ServerEpisode } from "../contract/models.ts";
 import type { DisplayTitle, EpisodeAt } from "../data/display.ts";
 import { dotted, durationWord } from "../data/display.ts";
+import { episodeTitle } from "../data/episodeWords.ts";
 import { episodeCaptions, episodeNumberLabel, episodeWatchAddress } from "../data/titleDetails.ts";
 import { goSideways } from "../player/sideways.ts";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
+import { watchedRow } from "./menuItems.ts";
+import { TitleMenu } from "./TitleMenu.tsx";
 
 // Not ready, else its running time once known.
 function lengthWords(ready: boolean, minutes: number | undefined): string {
@@ -46,10 +49,29 @@ interface EpisodeProps {
 function episodeWords({ episode, minutes, sample }: EpisodeProps) {
   const plays = episode.ready || Boolean(sample);
   const { shown, heard } = episodeCaptions(episode);
+  const watched = episode.watched === true;
   // A sample episode can be marked new in its own data; a server's says nothing of it yet.
   const fresh = sample?.at.episode.isNew ? words["state.new"]() : undefined;
-  const length = lengthWords(plays, minutes);
-  return { plays, shown, meta: dotted([length, fresh]), heard: [heard, length, fresh].filter(Boolean).join(", ") };
+  // "Watched" stands where the running time would, so the check on the picture is not the only sign.
+  const length = watched && plays ? words["title.watched"]() : lengthWords(plays, minutes);
+  return { plays, watched, shown, meta: dotted([length, fresh]), heard: [heard, length, fresh].filter(Boolean).join(", ") };
+}
+
+// A server's ready episode is marked from its own menu, opened by its dots, a right click, Shift+F10 or a hold. The dots
+// sit beside the link, never in it, so pressing them plays nothing.
+function EpisodeMenu({ children, ...props }: EpisodeProps & { children: ReactNode }) {
+  const { episode, sample, active, onKeyDown, onFocus } = props;
+  if (sample || !episode.ready) return children;
+  const name = episodeTitle(episode);
+  const title = { id: episode.id, name, kind: "show" as const, year: 0, minutes: 0, seed: 0 };
+  return (
+    <TitleMenu target={{ title, rows: [watchedRow(episode.id, episode.watched === true)] }}>
+      {children}
+      <button className="episode__more" type="button" data-menu-open="" aria-label={words["action.moreFor"]({ title: name })} tabIndex={active ? 0 : -1} onKeyDown={onKeyDown} onFocus={onFocus}>
+        <Icon name="more" />
+      </button>
+    </TitleMenu>
+  );
 }
 
 // The still, or, with none or one that doesn't load, a quiet tinted tile naming the episode's number.
@@ -72,27 +94,30 @@ function EpisodeStill({ episode, still }: { episode: ServerEpisode; still: strin
 // One of a season's episodes as a card: the still, its number and name, its running time and its description.
 export function EpisodeCard(props: EpisodeProps) {
   const { episode, timePending, sample, focusKey, active, onKeyDown, onFocus, still, about } = props;
-  const { plays, shown, meta, heard } = episodeWords(props);
+  const { plays, watched, shown, meta, heard } = episodeWords(props);
   return (
     <li className="episode-card">
-      <div className="episode-card__picture">
-        <EpisodeStill episode={episode} still={still} />
-      </div>
-      <h3 className="episode-card__name">
-        {plays ? (
-          <Link className="episode-card__play" to={playAddress(episode, sample)} onClick={goSideways} data-focus-key={focusKey} tabIndex={active ? 0 : -1} onKeyDown={onKeyDown} onFocus={onFocus}>
-            <span className="visually-hidden">{heard}</span>
-            <span aria-hidden="true">{shown}</span>
-          </Link>
-        ) : (
-          <>
-            <span className="visually-hidden">{heard}</span>
-            <span aria-hidden="true">{shown}</span>
-          </>
-        )}
-      </h3>
-      {(meta || timePending) && <p className="episode-card__meta" aria-hidden="true">{meta || " "}</p>}
-      {about && <p className="episode-card__about">{about}</p>}
+      <EpisodeMenu {...props}>
+        <div className="episode-card__picture">
+          <EpisodeStill episode={episode} still={still} />
+          {watched && <span className="episode-card__watched" aria-hidden="true"><Icon name="check-fill" /></span>}
+        </div>
+        <h3 className="episode-card__name">
+          {plays ? (
+            <Link className="episode-card__play" to={playAddress(episode, sample)} onClick={goSideways} data-focus-key={focusKey} tabIndex={active ? 0 : -1} onKeyDown={onKeyDown} onFocus={onFocus}>
+              <span className="visually-hidden">{heard}</span>
+              <span aria-hidden="true">{shown}</span>
+            </Link>
+          ) : (
+            <>
+              <span className="visually-hidden">{heard}</span>
+              <span aria-hidden="true">{shown}</span>
+            </>
+          )}
+        </h3>
+        {(meta || timePending) && <p className="episode-card__meta" aria-hidden="true">{meta || " "}</p>}
+        {about && <p className="episode-card__about">{about}</p>}
+      </EpisodeMenu>
     </li>
   );
 }
@@ -112,13 +137,15 @@ export function EpisodeRow(props: EpisodeProps) {
   );
   return (
     <li className="episode-row">
-      {plays ? (
-        <Link className="episode-row__play" to={playAddress(episode, sample)} onClick={goSideways} data-focus-key={focusKey} tabIndex={active ? 0 : -1} onKeyDown={onKeyDown} onFocus={onFocus}>
-          {inside}
-        </Link>
-      ) : (
-        <div className="episode-row__play episode-row__play--waiting">{inside}</div>
-      )}
+      <EpisodeMenu {...props}>
+        {plays ? (
+          <Link className="episode-row__play" to={playAddress(episode, sample)} onClick={goSideways} data-focus-key={focusKey} tabIndex={active ? 0 : -1} onKeyDown={onKeyDown} onFocus={onFocus}>
+            {inside}
+          </Link>
+        ) : (
+          <div className="episode-row__play episode-row__play--waiting">{inside}</div>
+        )}
+      </EpisodeMenu>
     </li>
   );
 }

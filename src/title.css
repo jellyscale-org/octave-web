@@ -454,6 +454,7 @@
 }
 
 .episode-card__picture {
+  position: relative;
   overflow: hidden;
   border-radius: var(--ref-radius-row);
 }
@@ -529,6 +530,66 @@
   line-height: 1.5;
 }
 
+/* A watched episode's check, on a dark disc at its picture's top right. The dots are centered on the same spot, so
+   they take its place when they show. */
+.episode-card__watched {
+  position: absolute;
+  inset-block-start: var(--sys-space-m);
+  inset-inline-end: var(--sys-space-m);
+  display: grid;
+  inline-size: 32px;
+  block-size: 32px;
+  place-items: center;
+  border-radius: var(--ref-radius-full);
+  color: var(--sys-color-text-primary);
+  background: var(--sys-color-ground);
+}
+
+/* An episode's dots lie beside its link, not inside it. With a pointer they show over the episode, on keyboard focus
+   in it and while their menu is open; a touch screen always shows them. */
+.episode__more {
+  --pressed-tone: rgb(16 16 16 / 14%);
+  z-index: 1;
+  display: grid;
+  inline-size: 40px;
+  block-size: 40px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ref-radius-full);
+  color: var(--sys-color-ground);
+  background: var(--sys-color-text-primary);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.episode-card .episode__more {
+  position: absolute;
+  inset-block-start: calc(var(--sys-space-s) + var(--sys-space-xs));
+  inset-inline-end: calc(var(--sys-space-s) + var(--sys-space-xs));
+}
+
+.episode-card:hover .episode__more,
+.episode-card:has(:focus-visible) .episode__more,
+.episode-row:hover .episode__more,
+.episode-row:has(:focus-visible) .episode__more,
+.episode__more[aria-expanded="true"] {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .episode__more {
+    inline-size: 44px;
+    block-size: 44px;
+    opacity: 1;
+  }
+
+  .episode-card .episode__more {
+    inset-block-start: var(--sys-space-s);
+    inset-inline-end: var(--sys-space-s);
+  }
+}
+
 /* ---------- A season's episodes with no stills: one column of rows ---------- */
 
 .episode-list {
@@ -541,6 +602,8 @@
 /* Rows repeat every 56 px, the hairline between them inside that height. */
 .episode-row {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   min-block-size: 56px;
   scroll-margin-block: var(--sys-space-s);
 }
@@ -584,6 +647,17 @@
 .episode-row__disc > .icon {
   inline-size: 18px;
   block-size: 18px;
+}
+
+/* With no dots, a row that isn't ready keeps their room, so its words end where the others do. */
+.episode-row__play--waiting {
+  margin-inline-end: var(--sys-space-xl);
+}
+
+@media (hover: none) {
+  .episode-row__play--waiting {
+    margin-inline-end: calc(var(--sys-space-xl) + var(--sys-space-xs));
+  }
 }
 
 /* Not ready: the disc's place stays, empty, and the title is quieter. */

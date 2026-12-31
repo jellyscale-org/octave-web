@@ -105,3 +105,47 @@ test("a film's poster is marked from its menu, which says so and closes, and a s
   await expect(page.getByRole("menuitem")).toHaveCount(0);
   await expect(found).toBeFocused();
 });
+
+const harbour = "#/title/0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4e11";
+
+test("an episode is marked from its dots, reached by Tab, and pressing them never plays it", async ({ page }) => {
+  await open(page, harbour);
+  const episode = page.getByRole("link", { name: /Low Tide/ });
+  const dots = page.getByRole("button", { name: /^More for .?Low Tide/ });
+  await expect(primary(page)).toContainText("Low Tide");
+
+  await episode.focus();
+  await page.keyboard.press("Tab");
+  await expect(dots).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem")).toHaveText(["Mark as watched"]);
+  await page.keyboard.press("Enter");
+  await says(page, "Marked as watched.");
+  await expect(dots).toBeFocused();
+  await expect(episode).toHaveAccessibleName(/Watched/);
+  await expect(primary(page)).not.toContainText("Low Tide");
+  await expect(page).toHaveURL(/#\/title\//);
+
+  // An arrow on the dots moves among the episodes, as on the episode's own link.
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("link", { name: /The Long Night/ })).toBeFocused();
+
+  await episode.click({ button: "right" });
+  await item(page, "Mark as not watched").click();
+  await says(page, "Marked as not watched.");
+  await expect(episode).not.toHaveAccessibleName(/Watched/);
+
+  // One that isn't ready offers nothing.
+  await expect(page.getByRole("button", { name: /^More for .?Unfinished/ })).toHaveCount(0);
+  await page.getByText("Unfinished", { exact: false }).last().click({ button: "right" });
+  await expect(page.getByRole("menuitem")).toHaveCount(0);
+
+  // A card with a still has the same dots.
+  await page.goto(`${fakeServerAddress}#/title/show-tidewater`);
+  const card = page.getByRole("link", { name: /Slack Water/ });
+  await expect(page.locator(".episode-cards")).toBeVisible();
+  await page.getByRole("button", { name: /^More for .?Slack Water/ }).click();
+  await expect(page).toHaveURL(/#\/title\/show-tidewater$/);
+  await item(page, "Mark as watched").click();
+  await expect(card).toHaveAccessibleName(/Watched/);
+});
