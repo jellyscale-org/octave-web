@@ -116,6 +116,55 @@ test("the title Home leads with is marked and removed from its own button, down 
   await expect(lead(page).getByRole("link", { name: "Details", exact: true })).toBeVisible();
 });
 
+test("a second press before the server answers asks nothing more", async ({ page }) => {
+  await open(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  let asked = 0;
+  await page.route("**/api/v1/continue-watching/*", async (route) => {
+    asked += 1;
+    await held;
+    await route.continue();
+  });
+  await more(row(page), "The Quiet Coast").click();
+  await item(page, "Remove from Continue watching").dblclick();
+  release();
+  // The row is asked for again only after the answer, so a second request would have been counted by now.
+  await expect(card(page, /The Quiet Coast/)).toHaveCount(0);
+  expect(asked).toBe(1);
+});
+
+test("the lead's dots match Details beside them, and a tooltip inside the window names them", async ({ page }) => {
+  await open(page);
+  const dots = more(lead(page), "The Harbour");
+  const details = lead(page).getByRole("link", { name: "Details", exact: true });
+  const tip = lead(page).getByText("More", { exact: true });
+  const [dotsBox, detailsBox] = [await dots.boundingBox(), await details.boundingBox()];
+  expect([dotsBox?.width, dotsBox?.height, dotsBox?.y]).toEqual([detailsBox?.width, detailsBox?.height, detailsBox?.y]);
+
+  await details.focus();
+  await expect(tip).toBeHidden();
+  await page.keyboard.press("Tab");
+  await expect(dots).toBeFocused();
+  await expect(tip).toBeVisible();
+  await page.keyboard.press("Shift+Tab");
+  await expect(tip).toBeHidden();
+
+  // On the narrowest window the dots end the line.
+  await page.setViewportSize({ width: 320, height: 780 });
+  await dots.hover();
+  await expect(tip).toBeVisible();
+  const box = await tip.boundingBox();
+  if (!box) throw new Error("no tooltip to measure");
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await dots.click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await expect(tip).toBeHidden();
+});
+
 test("an answer that comes once a switch of profile has begun says nothing and moves nothing", async ({ page }) => {
   await fakeCookie(page, "fake-profiles", "Maya,Sam");
   await open(page);
@@ -158,6 +207,8 @@ test("on a phone the menu is a sheet, which holds the lead's Details, and a fail
   await expect(lead(page).getByRole("link", { name: "Details", exact: true })).toHaveCount(0);
   await more(lead(page), "The Harbour").tap();
   const sheet = page.getByRole("dialog", { name: "The Harbour", exact: true });
+  await expect(sheet).toBeVisible();
+  await expect(lead(page).getByText("More", { exact: true })).not.toBeVisible();
   await expect(sheet.getByRole("menuitem")).toHaveText(["Details", "Mark episode 2 as watched", "Remove from Continue watching", "Open in new tab", /^Resume .*Low Tide/]);
   await fakeCookie(page, "fake-refuse-watching", "failed");
   await item(page, "Remove from Continue watching").tap();
@@ -167,8 +218,14 @@ test("on a phone the menu is a sheet, which holds the lead's Details, and a fail
   await expect(sheet).toHaveCount(0);
   await expect(leadButton(page)).toHaveAccessibleName(/^Resume The Quiet Coast/);
   await expect(leadButton(page)).toBeFocused();
+  await context.close();
+});
 
-  // A card has no button for its menu here: holding a finger on it opens the sheet.
+test("on a phone a card has no button for its menu, and holding a finger on it opens the sheet", async ({ browser, browserName }) => {
+  test.skip(browserName !== "chromium", "held touches need Chromium");
+  const context = await browser.newContext({ viewport: phone, hasTouch: true, isMobile: true, colorScheme: "dark", storageState: emptyBrowser });
+  const page = await context.newPage();
+  await open(page);
   const film = card(page, /^Resume 12 Rooms/);
   await film.scrollIntoViewIfNeeded();
   await expect(row(page).getByRole("button", { name: /^More for/ })).toHaveCount(0);
