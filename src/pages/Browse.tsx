@@ -51,7 +51,7 @@ function emptyWords(browsed: BrowseKind, { genre, notWatched }: TitleFilters): {
     const heading = genre === undefined ? words["empty.watchedAll"]({ kind }) : words["empty.watchedAllGenre"]({ kind, genre: isolate(cleanName(genre)) });
     return { heading, body: words["empty.watchedAllBody"]() };
   }
-  if (genre !== undefined) return { heading: words["empty.filtered"]({ kind }) };
+  if (genre !== undefined) return { heading: words["empty.genre"]({ kind, genre: isolate(cleanName(genre)) }) };
   const address = window.location.host;
   if (browsed === "films") return { heading: words["empty.filmsTitle"](), body: words["empty.filmsBody"]({ address }) };
   return { heading: words["empty.showsTitle"](), body: words["empty.showsBody"]({ address }) };
@@ -129,17 +129,25 @@ export function Browse({ kind }: { kind: BrowseKind }) {
 
   // A letter chosen in another order waits for the list to be redrawn in title order, and one not loaded yet for the
   // pages still coming; the jump mounts its card synchronously, which React allows only once this commit is done.
+  // A letter whose titles have all gone ends at the list's first title.
   useLayoutEffect(() => {
     const pending = pendingJump.current;
     if (!pending || !byTitle) return;
     pendingJump.current = undefined;
     queueMicrotask(() => {
       const found = grid.current?.jump(pending.letter, pending.focusCard) ?? false;
-      if (found || complete || pendingJump.current !== undefined) return;
+      if (found || pendingJump.current !== undefined) return;
+      const first = shown.at(0);
+      if (first && serverLetters && !serverLetters.includes(pending.letter)) {
+        setCurrentLetter(undefined);
+        grid.current?.jump(letterOf(first), pending.focusCard);
+        return;
+      }
+      if (complete) return;
       pendingJump.current = pending;
       loader.jump(pending.letter);
     });
-  }, [byTitle, shown, complete, version, loader]);
+  }, [byTitle, shown, complete, version, loader, serverLetters]);
 
   // Back to the earlier order returns to the place in it, once the list is loaded that far in that order.
   useLayoutEffect(() => {
@@ -220,11 +228,12 @@ export function Browse({ kind }: { kind: BrowseKind }) {
   // The sort and the letters stay in place while the list loads, so the grid never moves when the titles arrive.
   const controlsShown = hasTitles || waiting;
   // A list that failed keeps its sort and filters, which ask again, and one with nothing left keeps what narrowed it.
-  const sortShown = controlsShown || problem !== undefined || narrowed;
-  // Sort can take focus while the list loads; if the list then comes back empty, the controls go and focus moves to
-  // the words saying so instead of being lost. Focus that was never on the page stays where it was. A problem
-  // gives focus to its way forward only when nothing has it.
-  const controlsWereShown = useRef(sortShown);
+  const listEmpty = !controlsShown && problem === undefined;
+  const sortShown = !listEmpty || narrowed;
+  // Sort or a letter can take focus while the list loads; if the list then comes back empty, that control can go, and
+  // focus moves to the words saying so instead of being lost. Focus that was never on the page stays where it was. A
+  // problem gives focus to its way forward only when nothing has it.
+  const wasEmpty = useRef(listEmpty);
   const lastFocused = useRef<Element | null>(null);
   useEffect(() => {
     const note = (event: globalThis.FocusEvent) => {
@@ -235,11 +244,11 @@ export function Browse({ kind }: { kind: BrowseKind }) {
   }, []);
   const focusLost = () => document.activeElement === document.body && lastFocused.current?.isConnected === false;
   useLayoutEffect(() => {
-    const vanished = controlsWereShown.current && !sortShown;
-    controlsWereShown.current = sortShown;
-    if (!vanished || !focusLost()) return;
+    const emptied = !wasEmpty.current && listEmpty;
+    wasEmpty.current = listEmpty;
+    if (!emptied || !focusLost()) return;
     document.querySelector<HTMLElement>("#browse-grid")?.focus();
-  }, [sortShown]);
+  }, [listEmpty]);
 
   useEffect(() => {
     if (!recovering.current || waiting) return;

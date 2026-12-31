@@ -281,7 +281,7 @@ export const words = {
   "empty.libraryBody": () => `Films and shows appear here as soon as they’re added to your library.`,
   "empty.seasonTitle": () => `No episodes in this season yet`,
   "empty.seasonBody": () => `Episodes appear here as soon as they’re added to your library.`,
-  "empty.filtered": ({ kind }: { kind: string | number }) => `${select(kind, { "show": () => `No shows match these filters`, "other": () => `No films match these filters` })}`,
+  "empty.genre": ({ genre, kind }: { genre: string | number; kind: string | number }) => `${select(kind, { "show": () => `No ${genre} shows`, "other": () => `No ${genre} films` })}`,
   "empty.watchedAll": ({ kind }: { kind: string | number }) => `${select(kind, { "show": () => `No shows left to watch`, "other": () => `No films left to watch` })}`,
   "empty.watchedAllGenre": ({ genre, kind }: { genre: string | number; kind: string | number }) => `${select(kind, { "show": () => `No ${genre} shows left to watch`, "other": () => `No ${genre} films left to watch` })}`,
   "empty.watchedAllBody": () => `You’ve watched every one here.`,
