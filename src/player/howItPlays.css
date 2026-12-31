@@ -115,6 +115,11 @@
   line-height: 1.35;
 }
 
+/* While the film starts again, what plays here is empty, with its space held. */
+.player-how[data-starting-again] :is(.player-how__summary, .player-how__value, .player-how__why) {
+  visibility: hidden;
+}
+
 /* Technical details: the row that opens it, under the facts, and the row back, at its top. */
 .player-how__foot {
   margin-block-start: var(--ref-space-4);
@@ -154,6 +159,10 @@
   .player-how__list {
     margin-block: var(--ref-space-4) 0;
     overflow-wrap: anywhere;
+  }
+
+  .player-how__choices + .player-how__note {
+    padding-block-start: var(--ref-space-8);
   }
 
   /* Room for the ring under the sheet's heading and Close. */

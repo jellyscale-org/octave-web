@@ -95,6 +95,8 @@ export function createSession(
   const limits = new Map<string, Limited>();
   // The limit the last Play couldn't be held to, and where that Play was to start.
   let unmet: UnmetLimit | undefined;
+  // The versions the last Play asked for under the limit, where none could be converted fast enough.
+  let tried: readonly string[] | undefined;
   let askedFrom: number | undefined;
   let versionId = target.versionId;
   let video: SessionVideo | null = null;
@@ -147,7 +149,7 @@ export function createSession(
   let subtitlesCleared = 0;
   // The languages the latest Play asked for.
   let hinted: Hints = {};
-  let shown: { source: PlayerSource; audio: SessionAudio; pickedId?: string } | undefined;
+  let shown: { source: PlayerSource; audio: SessionAudio; pickedId?: string; startingAgain?: boolean } | undefined;
   // The current playback was already ended to free its account-limit place for a replacement Play: it is no
   // longer live, so nothing may present it as playing, report on it, or end it again until a new Play takes over.
   let endedCurrent = false;
@@ -223,8 +225,8 @@ export function createSession(
     playing = state.status === "playing";
     outOfDate = state.status === "refused" && state.action === "reload";
     // The version this play asked for, or the Play answer named: machines-too-slow needs it to know what it tried.
-    const refused = state.status === "refused" && state.reason === "machines-too-slow" && versionId !== undefined
-      ? { ...state, versionId }
+    const refused = state.status === "refused" && state.reason === "machines-too-slow"
+      ? { ...state, ...(versionId === undefined ? {} : { versionId }), ...(tried === undefined ? {} : { tried }) }
       : state;
     onState(refused.status === "refused" && refused.reason === "data-cap-not-met" && unmet ? { ...refused, unmet } : refused);
   };
@@ -306,6 +308,7 @@ export function createSession(
     };
     askedFrom = fromMs;
     unmet = undefined;
+    tried = undefined;
     const saved = unlimited ? null : server.savedLimit();
     const answer = saved === null ? server.start(request) : askWithin(saved, request);
     // Tracked until it answers, across sessions on this server: an answer arriving after this session closed
@@ -315,8 +318,10 @@ export function createSession(
   }
 
   async function askWithin(saved: NonNullable<ReturnType<PlaybackServer["savedLimit"]>>, request: PlayRequest) {
-    const within = await startWithin(saved, request, target, server, endPlayback, leaving.signal);
+    const asked = generation;
+    const within = await startWithin(saved, request, target, server, endPlayback, leaving.signal, () => closed || asked !== generation);
     unmet = within.unmet;
+    tried = within.tried;
     if (within.answer.kind === "ok" && within.limited) limits.set(within.answer.value.id, within.limited);
     return within.answer;
   }
@@ -376,7 +381,7 @@ export function createSession(
   function showPlaying(soundChanged = false) {
     if (closed || (endedCurrent && !soundChanged)) return;
     if (shown && playing) {
-      set({ status: "playing", source: shown.source, audio: audioNow(shown.audio), subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids(), ...limitNow() });
+      set({ status: "playing", source: shown.source, audio: audioNow(shown.audio), subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids(), startingAgain: shown.startingAgain, ...limitNow() });
     }
   }
 
@@ -809,13 +814,24 @@ export function createSession(
   }
 
   // After any end, Play again from where the viewer was, saying nothing unless Play is refused.
-  function restart(paused: boolean) {
+  // sendPlace: the old playback's last place goes before its end, so leaving before the new one starts keeps it.
+  function restart(paused: boolean, sendPlace = false) {
     // The viewer may still ask otherwise before the server answers.
     if (waitsPaused !== undefined) waitsPaused = paused;
     const from = reports.position();
     const old = reports.current;
+    const last = reports.body(true);
+    const pending = reports.pending;
     reports.stop();
-    if (old && !endedCurrent) void endPlayback(old.id);
+    if (old && !endedCurrent) {
+      if (sendPlace) {
+        // Ended by the leave, so nothing else ends it again.
+        endedIds.add(old.id);
+        void trackPendingEnd(server, reports.leave(old, last, pending));
+      } else {
+        void endPlayback(old.id);
+      }
+    }
     if (!playing) {
       warned = false;
       set({ status: "starting" });
@@ -823,7 +839,7 @@ export function createSession(
     // The notice belonged to the playback that ended.
     endsSoon = false;
     // No track is known to play until the new answer says which.
-    if (shown) shown = { ...shown, audio: { ...shown.audio, tracks: [], asking: true } };
+    if (shown) shown = { ...shown, ...(sendPlace ? { startingAgain: true } : {}), audio: { ...shown.audio, tracks: [], asking: true } };
     showPlaying();
     void begin(from, paused);
   }
@@ -943,7 +959,7 @@ export function createSession(
     },
     limitChanged: () => {
       unlimited = false;
-      restart(viewerPaused());
+      restart(viewerPaused(), true);
     },
     playWithoutLimit: () => {
       unlimited = true;

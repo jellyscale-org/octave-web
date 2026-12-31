@@ -47,6 +47,8 @@ interface ChoiceMenuProps {
   alwaysSheet?: boolean;
   // One line under the rows about what a choice does.
   foot?: string;
+  // May grow past the usual height, to show all its choices where there is room.
+  tall?: boolean;
   // The button is a stop for the Tab key of the panel around it.
   tabStop?: boolean;
 }
@@ -90,7 +92,7 @@ export function MenuChoice({ choice, asSheet, onChoose, buttonId }: MenuChoicePr
 }
 
 // A button with a menu of choices, one of them in use.
-export function ChoiceMenu({ name, button, choices, onPick, className, buttonName, closesOnTab = false, filter, alwaysSheet = false, foot, tabStop = false }: ChoiceMenuProps) {
+export function ChoiceMenu({ name, button, choices, onPick, className, buttonName, closesOnTab = false, filter, alwaysSheet = false, foot, tall, tabStop = false }: ChoiceMenuProps) {
   const narrow = useMenuSheet();
   const asSheet = alwaysSheet || narrow;
   const ids = useId();
@@ -248,7 +250,7 @@ export function ChoiceMenu({ name, button, choices, onPick, className, buttonNam
           name={name}
           hasFilter={filter !== undefined}
           rowsApart={foot !== undefined}
-          anchor={() => pointAround(trigger.current)}
+          anchor={() => ({ ...pointAround(trigger.current), tall })}
           onKeyDown={onKeyDown}
           onClose={close}
           onFocus={(event) => { lastFocused.current = event.target.id; }}

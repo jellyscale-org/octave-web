@@ -50,6 +50,7 @@ export interface ControlsProps {
   // The Picture limit the film was asked with, and what starts it again under another.
   limit?: PictureLimit;
   onLimit?: () => void;
+  startingAgain?: boolean;
   menu: PlayerMenu;
   onMenu: (menu: PlayerMenu) => void;
   onSubtitles: (id: string | undefined) => void;
@@ -256,6 +257,7 @@ export function PlayerControls(props: ControlsProps) {
                   tracks={props.versionTracks ?? []}
                   version={props.version}
                   limit={props.limit}
+                  startingAgain={props.startingAgain}
                   onLimit={props.onLimit}
                   onClose={close}
                 />

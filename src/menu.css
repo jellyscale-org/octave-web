@@ -411,24 +411,3 @@ button > .menu__alert {
   font-size: 0.8125rem;
   line-height: 1.35;
 }
-
-/* The Picture limit's rows: the speed under the size, at its edge, and the check at the row's end. */
-:where(.picture-limit, .player-limit) .menu__item--choice {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  column-gap: var(--sys-space-m);
-  align-items: center;
-}
-
-:where(.picture-limit, .player-limit) .menu__item--choice > span {
-  grid-column: 1;
-}
-
-:where(.picture-limit, .player-limit) .menu__item--choice .menu__detail {
-  padding: 0;
-  font-weight: var(--ref-font-weight-regular);
-}
-
-:where(.picture-limit, .player-limit) .menu__item--choice::after {
-  grid-area: 1 / 2 / span 2;
-}

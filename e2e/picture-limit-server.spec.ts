@@ -73,9 +73,30 @@ test("a limit set in Settings stays, holds every Play, and can be changed while 
   await expect(row).toBeFocused();
 
   await row.press("Enter");
+  // One line a choice: no speed beneath it.
+  await expect(page.getByRole("menuitemradio")).toHaveText([words["limit.best"](), ...["1080", "720", "540", "360", "240"].map(upTo)]);
   await expectNoSeriousFinding(page);
+  // The answer is held, so the film is still starting again while the panel is looked at.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route("**/api/v1/playbacks", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const summary = panel.locator(".player-how__summary");
+  const here = panel.locator(".player-how__value").first();
+  await expect(here).toBeVisible();
+  const height = (await panel.boundingBox())?.height;
   await page.getByRole("menuitemradio", { name: upTo("360") }).click();
   await expect(row).toContainText(upTo("360"));
+  await expect(row).toBeFocused();
+  await expect(here).toBeHidden();
+  await expect(summary).toBeHidden();
+  await expect(panel.getByRole("columnheader", { name: words["info.theFilm"]() })).toBeVisible();
+  await expect(page.locator(".loader")).toBeVisible();
+  expect((await panel.boundingBox())?.height).toBe(height);
+  answer();
+  await expect(here).toBeVisible();
   await expect(row).toBeFocused();
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[1]).toMatchObject({ maxBitrate: 1_968_000, renditionId: "rendition-360" });

@@ -9,9 +9,6 @@ import type { Choice } from "./ChoiceMenu.tsx";
 
 const none = "none";
 
-// The speed, in megabits a second, at which each size's ceiling still gets through.
-const speeds: Record<PictureLimit, number> = { 1080: 16, 720: 7, 540: 4, 360: 2, 240: 1 };
-
 function upTo(limit: PictureLimit): string {
   return words["limit.upTo"]({ size: words["limit.size"]({ lines: String(limit) }) });
 }
@@ -42,13 +39,8 @@ export function usePictureLimit() {
   const minimum = useMinimumCap(true);
   const limit = effectiveLimit(viewer.preferences.pictureLimit ?? null, minimum);
   const choices: Choice[] = [
-    { id: none, label: words["limit.best"](), detail: words["limit.none"](), selected: limit === null },
-    ...offeredLimits(minimum).map((offered) => ({
-      id: String(offered),
-      label: upTo(offered),
-      detail: words["limit.speed"]({ speed: String(speeds[offered]) }),
-      selected: offered === limit,
-    })),
+    { id: none, label: words["limit.best"](), selected: limit === null },
+    ...offeredLimits(minimum).map((offered) => ({ id: String(offered), label: upTo(offered), selected: offered === limit })),
   ];
   return {
     current: limit === null ? words["limit.best"]() : upTo(limit),

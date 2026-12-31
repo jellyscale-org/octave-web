@@ -50,7 +50,10 @@ export interface LimitFacts {
 // The limit a Play couldn't be held to, and whether the viewer had picked the version by hand.
 export interface UnmetLimit {
   readonly limit: PictureLimit;
+  // The viewer picked the version by hand, and its picture is larger than the limit.
   readonly picked: boolean;
+  // The width that would play with no limit, where that is known.
+  readonly plays?: number;
 }
 
 // The Subtitles column's own state: the pick the playing Play carries, the one on its
@@ -81,9 +84,9 @@ export type SessionState =
   | { status: "starting" }
   // endsSoon: the last report was told the conversion may stop soon. forecasts: how many times that has come anew, after a
   // report without it. hinted: the languages the playing Play asked for.
-  | { status: "playing"; source: PlayerSource; audio: SessionAudio; subtitles: SessionSubtitles; endsSoon: boolean; forecasts: number; hinted: Hints; kept: KeptIds; limit?: PictureLimit }
+  | { status: "playing"; source: PlayerSource; audio: SessionAudio; subtitles: SessionSubtitles; endsSoon: boolean; forecasts: number; hinted: Hints; kept: KeptIds; limit?: PictureLimit; startingAgain?: boolean }
   // placeSeconds: where the film stopped, for a refusal that offers to play again from there.
-  | { status: "refused"; reason: string; action: Action; versionId?: string; placeSeconds?: number; unmet?: UnmetLimit }
+  | { status: "refused"; reason: string; action: Action; versionId?: string; tried?: readonly string[]; placeSeconds?: number; unmet?: UnmetLimit }
   // A Play that failed, or a film that couldn't go on; stop says which bound the player gave up at, where it did.
   | { status: "failed"; stop?: Stop }
   // An answer whose delivery this release does not know: the general message, never a claim about the device.

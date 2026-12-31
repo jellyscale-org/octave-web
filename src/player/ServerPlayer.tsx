@@ -109,13 +109,13 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const kind = details.kind;
   const next = useNextUp(details.kind === "episode" ? details.showId : undefined, details.id);
   const showArt = useShowArt(details.kind === "episode" ? details.showId : undefined);
-  const chooseVersion = useChooseVersion(details, versionId, state.status === "refused" ? state.versionId : undefined, picks.tried ?? [], back.to);
+  const chooseVersion = useChooseVersion(details, versionId, state.status === "refused" ? state.versionId : undefined, [...(picks.tried ?? []), ...(state.status === "refused" ? (state.tried ?? []) : [])], back.to);
 
   if (state.status === "starting") return <Starting />;
   if (state.status === "refused") {
     return (
       <div className="player">
-        <CantPlay kind={kind} {...cantPlayNames(details)} back={back} refusal={state} onRetry={playback.retry} onPlayWithoutLimit={playback.playWithoutLimit} onChooseVersion={chooseVersion} filmPicture={ready[0]?.picture} />
+        <CantPlay kind={kind} {...cantPlayNames(details)} back={back} refusal={state} onRetry={playback.retry} onPlayWithoutLimit={playback.playWithoutLimit} onChooseVersion={chooseVersion} />
       </div>
     );
   }
@@ -172,6 +172,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
         versionTracks={tracks}
         version={version}
         limit={state.limit}
+        startingAgain={state.startingAgain}
         onLimit={playback.limitChanged}
         subtitles={subtitleColumn}
         kept={{ title, sound: soundId !== undefined && state.kept.audio === soundId, subtitleId: state.kept.subtitles }}

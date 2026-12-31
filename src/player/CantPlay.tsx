@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { refusalWords } from "../components/ListStates.tsx";
-import type { Picture } from "../contract/models.ts";
 import { sizeName } from "../data/titleDetails.ts";
 import { useBackToTitle } from "../components/goBack.ts";
 import { WholeScreenError } from "../components/States.tsx";
@@ -73,8 +72,8 @@ function stoppedProblem(kind: string, title: string | undefined, placeSeconds: n
 }
 
 // The viewer's own limit can't be met: the way forward is this one play without it.
-function unmetProblem({ limit, picked }: UnmetLimit, kind: string, title: string | undefined, picture: Picture | null | undefined): Problem {
-  const filmSize = picture ? sizeName(picture.width) : "";
+function unmetProblem({ limit, picked, plays }: UnmetLimit, kind: string, title: string | undefined): Problem {
+  const filmSize = plays === undefined ? "" : sizeName(plays);
   return {
     heading: words["reason.server.data-cap-not-met.title"](named(kind, title)),
     body: words["reason.server.data-cap-not-met.body"]({ picked: picked ? "yes" : "other", size: limitSize(limit), known: filmSize ? "yes" : "other", filmSize }),
@@ -84,8 +83,8 @@ function unmetProblem({ limit, picked }: UnmetLimit, kind: string, title: string
 
 // A refusal's words: only one saying this device can't play it names the device, and as it lasts the way back is
 // the primary, with Try again beside it whatever its action; any other has its reason's words and its action.
-function refusalProblem(refusal: Refusal, kind: string, title: string | undefined, another: boolean, picture: Picture | null | undefined): Problem {
-  if (refusal.reason === "data-cap-not-met" && refusal.unmet) return unmetProblem(refusal.unmet, kind, title, picture);
+function refusalProblem(refusal: Refusal, kind: string, title: string | undefined, another: boolean): Problem {
+  if (refusal.reason === "data-cap-not-met" && refusal.unmet) return unmetProblem(refusal.unmet, kind, title);
   if (refusal.reason === "device-cannot-play") {
     return {
       heading: words["reason.server.device-cannot-play.title"](named(kind, title)),
@@ -132,12 +131,12 @@ function stopProblem(stop: Stop, kind: string, title: string | undefined, contex
   return { heading: heading(named(kind, title)), body: causeLine(stop), offer: "try-again" };
 }
 
-function problemOf({ kind, title, context, onRetry, refusal, unknownAnswer, stop, onChooseVersion, filmPicture }: CantPlayProps): Problem {
+function problemOf({ kind, title, context, onRetry, refusal, unknownAnswer, stop, onChooseVersion }: CantPlayProps): Problem {
   // Trying again gets the same answer, and the cause is this version, never the device.
   if (unknownAnswer) {
     return { heading: words["reason.octave.unknown-answer.title"](named(kind, title)), body: words["reason.octave.unknown-answer.body"]() };
   }
-  if (refusal) return refusalProblem(refusal, kind, title, onChooseVersion !== undefined, filmPicture);
+  if (refusal) return refusalProblem(refusal, kind, title, onChooseVersion !== undefined);
   if (stop) return stopProblem(stop, kind, title, context);
   if (!onRetry) {
     return { heading: words["reason.server.nothing-to-play.title"]({ kind }), body: words["reason.server.nothing-to-play.body"]({ kind }) };
@@ -162,8 +161,6 @@ interface CantPlayProps {
   // Opens the title's page to choose a version this play hasn't tried; given only where there is one.
   onChooseVersion?: () => void;
   onPlayWithoutLimit?: () => void;
-  // The film's own picture, for saying what plays without the limit.
-  filmPicture?: Picture | null;
 }
 
 function buttonClass(primary: boolean): string {

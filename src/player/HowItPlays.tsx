@@ -7,7 +7,7 @@ import type { Track } from "../contract/models.ts";
 import type { PictureLimit } from "../data/pictureLimit.ts";
 import { words } from "../words.ts";
 import type { PlayerSource } from "./engine.ts";
-import { howItPlays, type HowRow } from "./howItPlays.ts";
+import { howItPlays, type HowItPlaysView, type HowRow } from "./howItPlays.ts";
 import { Popover, useSheet } from "./Popover.tsx";
 import { TechnicalDetails } from "./TechnicalDetails.tsx";
 
@@ -88,7 +88,7 @@ function LimitSelect({ current, choices, onPick }: {
     <div onKeyDown={(event) => {
       const inChoices = event.target instanceof Element && event.target.closest(".menu") !== null;
       if (inChoices && (event.key === "Escape" || event.key === "Tab")) event.stopPropagation();
-    }} className="player-limit">
+    }}>
       <ChoiceMenu
         name={name}
         className="player-choice"
@@ -99,6 +99,7 @@ function LimitSelect({ current, choices, onPick }: {
           if (choice) onPick(choice);
         }}
         foot={words["limit.kept"]()}
+        tall
         tabStop
       />
     </div>
@@ -118,7 +119,7 @@ function LimitChoices({ choices, onBack, onPick }: {
         <Icon name="caret-left" />
         {name}
       </button>
-      <div role="menu" aria-label={name} onKeyDown={moveBetweenChoices}>
+      <div className="player-how__choices" role="menu" aria-label={name} onKeyDown={moveBetweenChoices}>
         {choices.map((choice) => (
           <button
             key={choice.id}
@@ -130,10 +131,7 @@ function LimitChoices({ choices, onBack, onPick }: {
             data-tab-stop={choice.selected ? "" : undefined}
             onClick={() => onPick(choice)}
           >
-            <span className="player-choice__words">
-              <span>{choice.label}</span>
-              <small className="player-choice__note">{choice.detail}</small>
-            </span>
+            {choice.label}
           </button>
         ))}
       </div>
@@ -147,7 +145,7 @@ type View = "facts" | "technical" | "limit";
 // The film beside this device. Its facts are read only and take no focus; the panel itself holds the keyboard. Its rows
 // open the Picture limit's choices and, where the server's answer gives the facts, Technical details, each in the facts'
 // place; that view's own row, or Escape, comes back.
-export function HowItPlays({ how, kind, sound, subtitles, showing, tracks, version, limit, onLimit, onClose }: {
+export function HowItPlays({ how, kind, sound, subtitles, showing, tracks, version, limit, startingAgain, onLimit, onClose }: {
   how: How | undefined;
   kind: PlayerSource["kind"];
   sound: Track | undefined;
@@ -159,6 +157,8 @@ export function HowItPlays({ how, kind, sound, subtitles, showing, tracks, versi
   version: string | undefined;
   // The Picture limit the playing film was asked with.
   limit?: PictureLimit;
+  // The film is starting again under it: what plays here isn't known until the answer comes.
+  startingAgain?: boolean;
   // Starts the film again under the choice just kept; given only where a server plays it.
   onLimit?: () => void;
   onClose: () => void;
@@ -169,6 +169,8 @@ export function HowItPlays({ how, kind, sound, subtitles, showing, tracks, versi
   const content = useRef<HTMLDivElement>(null);
   const shown: View = view === "technical" && !how ? "facts" : view;
   const drawn = useRef(shown);
+  // The facts last drawn keep their space, hidden where they spoke of this device, while the film starts again.
+  const lastFacts = useRef<HowItPlaysView>(undefined);
 
   // The row pressed goes with its view, so the keyboard moves to the other view's row. A view starts at its top,
   // however far the one before was scrolled.
@@ -214,10 +216,11 @@ export function HowItPlays({ how, kind, sound, subtitles, showing, tracks, versi
       </Popover>
     );
   }
-  const facts = howItPlays({ how, sound, subtitles, version, limit });
+  if (!startingAgain || !lastFacts.current) lastFacts.current = howItPlays({ how, sound, subtitles, version, limit });
+  const facts = lastFacts.current;
   return (
     <Popover name="info" label={label} onClose={onClose}>
-      <div className="player-how" ref={content}>
+      <div className="player-how" ref={content} data-starting-again={startingAgain || undefined}>
         {facts.summary && <p className="player-how__summary">{facts.summary}</p>}
         {facts.notes.map((note) => <p key={note} className="player-how__note">{note}</p>)}
         {sheet ? <Stacked rows={facts.rows} /> : <Table rows={facts.rows} />}

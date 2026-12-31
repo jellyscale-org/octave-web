@@ -4,6 +4,7 @@ import type { Playback } from "../contract/answers.ts";
 import type { PlayRequest } from "../contract/models.ts";
 import type { CatalogResult } from "../data/catalog.ts";
 import { askOrder, ceilingOf, effectiveLimit, isAbove, refusalAfterAll, type PictureAsk, type PictureLimit, type PlayFacts } from "../data/pictureLimit.ts";
+import { sizeName } from "../data/titleDetails.ts";
 import type { LimitFacts, PlaybackServer, PlaybackTarget, UnmetLimit } from "./playbackSessionTypes.ts";
 
 // The limit a playback was asked with.
@@ -15,6 +16,8 @@ export interface WithinLimit {
   readonly answer: CatalogResult<Playback>;
   readonly limited?: Limited;
   readonly unmet?: UnmetLimit;
+  // The versions asked for under the limit, where none could be converted fast enough.
+  readonly tried?: readonly string[];
 }
 
 const cannotMeet: CatalogResult<Playback> = { kind: "refused", reason: "data-cap-not-met", action: "choose-another" };
@@ -27,11 +30,11 @@ function holding(target: PlaybackTarget, trackId: string | undefined): string | 
 
 function factsFor(saved: PictureLimit, request: PlayRequest, target: PlaybackTarget, facts: LimitFacts, larger?: Playback): PlayFacts {
   const byHand = target.versionPicked ? target.versionId : undefined;
-  const picked = holding(target, request.audioTrackId ?? request.subtitleTrackId) ?? larger?.versionId ?? byHand;
+  const picked = holding(target, request.audioTrackId ?? request.subtitleTrackId) ?? byHand;
   // A version that came back too large is that large, whatever the title said of it.
   const versions = (target.versions ?? []).map((version) =>
     version.id === larger?.versionId ? { ...version, picture: larger.how.picture } : version);
-  return { ...facts, limit: saved, versions, picked, asked: request.versionId };
+  return { ...facts, limit: saved, versions, picked, asked: larger?.versionId ?? request.versionId };
 }
 
 function planned(request: PlayRequest, limit: PictureLimit, { versionId, renditionId }: PictureAsk): PlayRequest {
@@ -56,10 +59,10 @@ async function firstMade(
   asks: readonly PictureAsk[],
   send: (ask: PictureAsk) => Promise<CatalogResult<Playback>>,
   reasons: string[],
-  signal: AbortSignal,
+  superseded: () => boolean,
 ): Promise<Answer | undefined> {
   for (const ask of asks) {
-    if (signal.aborted) return { ask, answer: { kind: "failed" } };
+    if (superseded()) return { ask, answer: { kind: "failed" } };
     const answer = await send(ask);
     if (answer.kind !== "refused" || !cannotMake.has(answer.reason)) return { ask, answer };
     reasons.push(answer.reason);
@@ -67,6 +70,24 @@ async function firstMade(
   return undefined;
 }
 
+// The width the film would play at with no limit, where only one could: of the version the Play names, else of any
+// playable one, each sent as it is.
+export function widthWithoutLimit({ versions, playability, asked }: Pick<PlayFacts, "versions" | "playability" | "asked">): number | undefined {
+  const candidates = versions.filter((version) => (asked === undefined ? playability.get(version.id)?.playable !== false : version.id === asked));
+  const widths = candidates.map(({ id }) => playability.get(id)?.renditions?.find((rendition) => rendition.picture.sent === "as-it-is")?.picture.width);
+  const sizes = new Set(widths.map((width) => (width === undefined ? undefined : sizeName(width))));
+  return sizes.size === 1 ? widths[0] : undefined;
+}
+
+// The version chosen by hand is what the screen speaks of only where its picture really is larger than the limit.
+function unmetLimit(limit: PictureLimit, target: PlaybackTarget, facts: PlayFacts, larger?: Playback): UnmetLimit {
+  const byHand = target.versionPicked ? facts.versions.find((version) => version.id === target.versionId) : undefined;
+  const picture = larger && larger.versionId === byHand?.id ? larger.how.picture : (byHand?.picture ?? null);
+  const plays = widthWithoutLimit({ ...facts, asked: facts.picked ?? facts.asked });
+  return { limit, picked: isAbove(picture, limit), ...(plays === undefined ? {} : { plays }) };
+}
+
+// superseded: a newer Play has taken this one's place, so nothing more is asked for it.
 export async function startWithin(
   saved: PictureLimit,
   request: PlayRequest,
@@ -74,31 +95,46 @@ export async function startWithin(
   server: PlaybackServer,
   end: (playbackId: string) => Promise<void>,
   signal: AbortSignal,
+  superseded: () => boolean,
 ): Promise<WithinLimit> {
   const facts = await server.limitFacts(target.titleId, request.device, signal);
-  if (!facts || signal.aborted) return { answer: { kind: "failed" } };
+  if (!facts || superseded()) return { answer: { kind: "failed" } };
   const limit = effectiveLimit(saved, facts.minimum);
   if (limit === null) return { answer: await server.start(request) };
-  const unmet = { limit, picked: target.versionPicked === true };
-  const overLimit = { answer: cannotMeet, unmet };
   const planFacts = factsFor(limit, request, target, facts);
-  const send = (ask: PictureAsk) => server.start(planned(request, limit, ask));
+  let larger: Playback | undefined;
+  const overLimit = () => ({ answer: cannotMeet, unmet: unmetLimit(limit, target, planFacts, larger) });
+  const sent: PlayRequest[] = [];
+  const send = (ask: PictureAsk) => {
+    const asked = planned(request, limit, ask);
+    sent.push(asked);
+    return server.start(asked);
+  };
   const reasons: string[] = [];
-  let made = await firstMade(askOrder(planFacts), send, reasons, signal);
+  let made = await firstMade(askOrder(planFacts), send, reasons, superseded);
+  // A superseded answer goes back as it is, for the session to end.
+  if (superseded()) return { answer: made?.answer ?? { kind: "failed" } };
   if (made?.answer.kind === "ok" && isAbove(made.answer.value.how.picture, limit)) {
-    await end(made.answer.value.id);
+    larger = made.answer.value;
+    await end(larger.id);
     // A rendition was already named: asking again could only repeat it.
-    if (made.ask.renditionId !== undefined) return overLimit;
-    const again = askOrder(factsFor(limit, request, target, facts, made.answer.value)).filter((ask) => ask.renditionId !== undefined);
-    if (again.length === 0) return overLimit;
-    made = await firstMade(again, send, reasons, signal);
+    if (made.ask.renditionId !== undefined) return overLimit();
+    const { versionId: largerVersion } = larger;
+    const again = askOrder(factsFor(limit, request, target, facts, larger))
+      .filter((ask) => ask.renditionId !== undefined || (ask.versionId !== undefined && ask.versionId !== largerVersion))
+      .filter((ask) => !sent.some((asked) => asked.versionId === ask.versionId && asked.renditionId === ask.renditionId));
+    if (again.length === 0) return overLimit();
+    made = await firstMade(again, send, reasons, superseded);
+    if (superseded()) return { answer: made?.answer ?? { kind: "failed" } };
     if (made?.answer.kind === "ok" && isAbove(made.answer.value.how.picture, limit)) {
       await end(made.answer.value.id);
-      return overLimit;
+      return overLimit();
     }
   }
   if (made) return { answer: made.answer, limited: { limit } };
   const reason = refusalAfterAll(planFacts, reasons);
-  if (reason === "data-cap-not-met") return overLimit;
-  return { answer: { kind: "refused", reason, action: reason === "machines-busy" ? "retry" : "choose-another" } };
+  if (reason === "data-cap-not-met") return overLimit();
+  const tried = [...new Set(sent.flatMap((asked) => asked.versionId ?? []))];
+  const action = reason === "machines-busy" ? "retry" : "choose-another";
+  return { answer: { kind: "refused", reason, action }, tried };
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PlayableHere, Rendition, Version } from "../contract/models.ts";
+import { widthWithoutLimit } from "../player/limitedPlay.ts";
 import { askOrder, ceilingOf, effectiveLimit, offeredLimits, planPlay, refusalAfterAll, type PlayFacts } from "./pictureLimit.ts";
 
 function version(id: string, width: number, height: number, hdr = "sdr"): Version {
@@ -121,6 +122,21 @@ test("another version is stepped down to only where none was picked by hand", ()
   assert.deepEqual(order({ versions, picked: "hdr" }), ["hdr"]);
 });
 
+test("at each size every version that has it is asked, before any smaller size", () => {
+  const playability = new Map([
+    ["film", playable(reencoded(1280, 720), reencoded(960, 540))],
+    ["other", playable({ ...reencoded(1280, 720), id: "other-720" })],
+  ]);
+  const versions = [film, version("other", 1920, 1080)];
+  assert.deepEqual(order({ versions, playability }), ["1280x720-sdr", "other-720", "960x540-sdr"]);
+});
+
+test("every version within the limit is asked, whatever its size, and one needing no converting first", () => {
+  const versions = [version("converted", 1280, 720), version("small", 640, 360, "hdr10"), version("plays", 1280, 720)];
+  const playability = new Map([["converted", playable(reencoded(960, 540))], ["plays", playable(asItIs)]]);
+  assert.deepEqual(order({ versions, playability, showsHdr: false }), ["plays", "converted", "960x540-sdr", "small"]);
+});
+
 test("when no picture can be made: the limit's own where the film plays unconverted, else busy if ever busy, else too slow", () => {
   const facts = { limit: 720 as const, versions: [film], showsHdr: true };
   const unconverted = new Map([["film", playable(asItIs, reencoded(1280, 720))]]);
@@ -129,4 +145,16 @@ test("when no picture can be made: the limit's own where the film plays unconver
   assert.equal(refusalAfterAll({ ...facts, playability: converted }, ["machines-busy", "machines-too-slow"]), "machines-busy");
   assert.equal(refusalAfterAll({ ...facts, playability: converted }, ["rendition-unavailable"]), "machines-too-slow");
   assert.equal(refusalAfterAll({ ...facts, playability: new Map() }, []), "machines-too-slow");
+});
+
+test("what plays without the limit is named only where just one size could", () => {
+  const sent = (width: number): Rendition => ({ ...asItIs, picture: { ...asItIs.picture, width } });
+  const versions = [film, version("hd", 1920, 1080)];
+  const playability = new Map([["film", playable(sent(3840))], ["hd", playable(sent(1920))]]);
+  assert.equal(widthWithoutLimit({ versions, playability }), undefined);
+  assert.equal(widthWithoutLimit({ versions, playability, asked: "hd" }), 1920);
+  // A version this device can't play isn't what would play.
+  assert.equal(widthWithoutLimit({ versions, playability: new Map([["film", { playable: false }], ["hd", playable(sent(1920))]]) }), 1920);
+  // Converted without the limit too: its size isn't known.
+  assert.equal(widthWithoutLimit({ versions: [film], playability: new Map([["film", playable(reencoded(1280, 720))]]) }), undefined);
 });
