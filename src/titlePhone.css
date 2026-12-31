@@ -86,31 +86,36 @@
     line-height: 1.45;
   }
 
-  /* Play, the check and More stay on one row: in a narrow window Play's second line wraps rather than a button
-     dropping under it. */
   .title-page .title-card__actions {
-    flex-wrap: nowrap;
     margin-block-start: var(--ref-space-20);
   }
 
+  /* Play, the check and More share a row: Play's second line wraps before a button drops under it. Only a name
+     that would be cut sends them down. */
   .title-page .title-card__actions > .play-button {
+    flex: 1 1 auto;
     min-inline-size: 0;
+    inline-size: min-content;
+    max-inline-size: max-content;
   }
 
-  /* Too narrow for all three without cutting Play's name: the two round buttons go under it. */
+  /* So that Play's smallest width holds its name, which is still cut in a row narrower than the name itself. */
+  .title-page .play-button__words {
+    grid-template-columns: minmax(auto, 100%);
+  }
+
+  .title-page .play-button__action {
+    overflow: clip;
+  }
+
+  /* The narrowest windows: less room between them and inside Play, so a film's three still share the row. */
   @media (max-width: 369.98px) {
     .title-page .title-card__actions {
-      position: relative;
-      flex-wrap: wrap;
+      gap: var(--sys-space-s);
     }
 
-    /* The check can now start its row, so its failure line is placed by the whole row and stays in the window. */
-    .title-page .watched-button {
-      position: static;
-    }
-
-    .title-page .watched-button__failure {
-      inset-inline: 0 auto;
+    .title-page .title-card__actions > .play-button {
+      padding-inline-end: var(--sys-space-s);
     }
   }
 
