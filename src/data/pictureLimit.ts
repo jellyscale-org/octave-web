@@ -110,3 +110,53 @@ export function planPlay({ limit: saved, minimum, versions, playability, showsHd
   }
   return { kind: "cannot-meet" };
 }
+
+export interface PictureAsk {
+  readonly versionId?: string;
+  readonly renditionId?: string;
+}
+
+function playableVersions({ versions, playability, picked }: PlayFacts): Version[] {
+  if (picked !== undefined) return versions.filter((version) => version.id === picked);
+  return versions.filter((version) => playability.get(version.id)?.playable !== false);
+}
+
+// The first of these sizes in SDR: a version that is that size as it is, else a re-encode of one.
+function sdrPicture(candidates: readonly Version[], size: PictureLimit, facts: PlayFacts, first: PictureAsk | undefined): PictureAsk | undefined {
+  for (const version of candidates) {
+    const { picture } = version;
+    if (picture?.hdr === "sdr" && sizeHolding(picture) === size && version.id !== first?.versionId) return { versionId: version.id };
+    const renditionId = renditionFor(facts.playability.get(version.id)?.renditions ?? [], size, false);
+    if (renditionId !== undefined) return { versionId: version.id, renditionId };
+  }
+  return undefined;
+}
+
+// What to ask for under the limit, in order, where the server can't make the picture before it: the plan's own, the
+// same size in SDR where that was HDR, then each smaller SDR size.
+export function askOrder(facts: PlayFacts): PictureAsk[] {
+  const limit = effectiveLimit(facts.limit, facts.minimum);
+  const plan = planPlay(facts);
+  const first = plan.kind === "send" ? { versionId: plan.versionId, renditionId: plan.renditionId } : undefined;
+  if (limit === null) return first ? [first] : [];
+  const candidates = playableVersions(facts);
+  const version = candidates.find(({ id }) => id === first?.versionId) ?? candidates[0];
+  let from: number = pictureLimits.indexOf(limit);
+  if (first) {
+    const rendition = facts.playability.get(version?.id ?? "")?.renditions?.find(({ id }) => id === first.renditionId);
+    const hdr = rendition ? rendition.picture.shown !== "sdr" : facts.showsHdr && version?.picture?.hdr !== "sdr";
+    const size = rendition || !version?.picture ? limit : (sizeHolding(version.picture) ?? limit);
+    from = pictureLimits.indexOf(size) + (hdr ? 0 : 1);
+  }
+  const smaller = pictureLimits.slice(from).flatMap((size) => sdrPicture(candidates, size, facts, first) ?? []);
+  return first ? [first, ...smaller] : smaller;
+}
+
+// What to say once no picture within the limit can be made. A film that plays unconverted without the limit is held
+// back by the limit alone.
+export function refusalAfterAll(facts: PlayFacts, reasons: readonly string[]): "data-cap-not-met" | "machines-busy" | "machines-too-slow" {
+  const unconverted = playableVersions(facts).some((version) =>
+    facts.playability.get(version.id)?.renditions?.some((rendition) => rendition.picture.sent === "as-it-is"));
+  if (unconverted) return "data-cap-not-met";
+  return reasons.includes("machines-busy") ? "machines-busy" : "machines-too-slow";
+}

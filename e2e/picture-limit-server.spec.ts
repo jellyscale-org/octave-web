@@ -7,7 +7,7 @@ import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 
 // A release build signed in to the local fake of jellyscale. "12 Rooms" has a 4K and a 1080p version, both larger than
-// a 720p limit; the `fake-renditions` cookie makes the fake list smaller re-encodes of them.
+// a 720p limit; the `fake-renditions` cookie makes the fake list renditions of them.
 test.use({ storageState: emptyBrowser });
 
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -106,6 +106,7 @@ test("in a narrow window the choices are a list in the facts' place", async ({ p
 
 test("a limit that can't be met is said, and the film can play without it this once", async ({ page }) => {
   const sent = playsSent(page);
+  await page.context().addCookies([{ name: "fake-renditions", value: "own", url: fakeServerAddress }]);
   await seedSignIn(page, page.request);
   await setLimit(page, "720");
   await (await openFilm(page)).click();
@@ -119,4 +120,20 @@ test("a limit that can't be met is said, and the film can play without it this o
   await filmOpened(page);
   expect(sent.at(-1)?.maxBitrate).toBeUndefined();
   await (await openFilm(page)).getByText(upTo("720")).waitFor();
+});
+
+test("an HDR picture the server can't make plays in SDR at the same size, with nothing said", async ({ page }) => {
+  const sent = playsSent(page);
+  // A display that shows HDR, which the browser under test does not report.
+  await page.addInitScript(() => {
+    const original = window.matchMedia.bind(window);
+    window.matchMedia = (query: string) =>
+      query === "(dynamic-range: high)" ? Object.defineProperty(original(query), "matches", { value: true }) : original(query);
+  });
+  await page.context().addCookies([{ name: "fake-renditions", value: "hdr", url: fakeServerAddress }]);
+  await seedSignIn(page, page.request);
+  await setLimit(page, "720");
+  await (await openFilm(page)).click();
+  await filmOpened(page);
+  expect(sent.map((body) => [body.maxBitrate, body.renditionId])).toEqual([[7_152_000, "rendition-720-hdr"], [7_152_000, "rendition-720"]]);
 });

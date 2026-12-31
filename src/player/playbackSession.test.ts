@@ -4818,12 +4818,14 @@ test("a refused sound stops waiting at once where the account limit ended the fi
 
 const largeFilm = { id: "version", state: "ready", picture: { codec: "hevc", width: 3840, height: 2160, hdr: "hdr10" }, chapters: null, lengthMs: null, tracks: null };
 
-function factsWithRenditions(...heights: (720 | 540)[]): LimitFacts {
+function factsWithRenditions(...heights: (720 | 540)[]) {
   const renditions = heights.map((height) => ({
     id: `r${height}`, delivery: "hls",
     picture: { codec: "h264", sent: "re-encoded", width: height === 720 ? 1280 : 960, height, hdr: "hdr10", shown: "sdr", rangePreservation: "range-conversion" },
   }));
-  return { playability: new Map([["version", { playable: true, renditions }]]), showsHdr: false };
+  // The film's own picture too, as a server lists it where the film plays unconverted.
+  const own = { id: "own", delivery: "file", picture: { codec: "hevc", sent: "as-it-is", width: 3840, height: 2160, hdr: "hdr10", shown: "hdr10", rangePreservation: "full-preservation" } };
+  return { playability: new Map([["version", { playable: true, renditions: [own, ...renditions] }]]), showsHdr: false } satisfies LimitFacts;
 }
 
 function sentAt(width: number, height: number) {
@@ -4899,4 +4901,27 @@ test("a rendition the limit added and the server no longer has is a limit that c
   const track = await openLimited({ limit: () => 720, limitFacts: factsWithRenditions(720), refuseRequest: () => ({ kind: "refused", reason: "track-unavailable", action: "retry" }) });
   assert.equal((track.states.at(-1) as { reason?: string }).reason, "track-unavailable");
   track.session.close();
+}));
+
+test("a picture the server can't make gives way to the next, unsaid, in the same place with the same picks", withTimers(async () => {
+  const tooSlow: CatalogResult<Playback> = { kind: "refused", reason: "machines-too-slow", action: "choose-another" };
+  const target = { titleId: "film", versions: [largeFilm], audioTrackId: "sound" };
+  const { session, started, states, video } = await openLimited({ limit: () => 720, limitFacts: factsWithRenditions(720, 540), answer: sentAt(960, 540), startRefusal: (count) => (count === 1 ? tooSlow : undefined) }, target);
+  video.currentTime = 30;
+  session.limitChanged();
+  await settle();
+  assert.deepEqual(started.slice(1).map(({ renditionId, startMs, audioTrackId }) => [renditionId, startMs, audioTrackId]), [["r720", 30_000, "sound"], ["r540", 30_000, "sound"]]);
+  assert.equal(states.some((state) => state.status === "refused"), false);
+  assert.equal(states.at(-1)?.status, "playing");
+  session.close();
+}));
+
+test("where no picture can be made and the film would need converting anyway, a busy server says to try again", withTimers(async () => {
+  const busy: CatalogResult<Playback> = { kind: "refused", reason: "machines-busy", action: "retry" };
+  const listed = factsWithRenditions(720, 540).playability.get("version")?.renditions.slice(1);
+  const facts = { playability: new Map([["version", { playable: true, renditions: listed }]]), showsHdr: false };
+  const { session, started, states } = await openLimited({ limit: () => 720, limitFacts: facts, refuseRequest: () => busy });
+  assert.equal(started.length, 2);
+  assert.deepEqual(states.at(-1), { status: "refused", reason: "machines-busy", action: "retry" });
+  session.close();
 }));

@@ -1,9 +1,9 @@
-// One Play under the viewer's Picture limit: the cap, the rendition of its size where the film is larger, and the one
-// repeat where the answer's picture came back larger all the same.
+// One Play under the viewer's Picture limit: the cap, the rendition of its size where the film is larger, the smaller
+// pictures where the server can't make that one, and the one repeat where the answer's picture came back larger.
 import type { Playback } from "../contract/answers.ts";
 import type { PlayRequest } from "../contract/models.ts";
 import type { CatalogResult } from "../data/catalog.ts";
-import { effectiveLimit, isAbove, planPlay, type PictureLimit, type PlayPlan } from "../data/pictureLimit.ts";
+import { askOrder, ceilingOf, effectiveLimit, isAbove, refusalAfterAll, type PictureAsk, type PictureLimit, type PlayFacts } from "../data/pictureLimit.ts";
 import type { LimitFacts, PlaybackServer, PlaybackTarget, UnmetLimit } from "./playbackSessionTypes.ts";
 
 // The limit a playback was asked with.
@@ -25,23 +25,46 @@ function holding(target: PlaybackTarget, trackId: string | undefined): string | 
   return target.versions?.find((version) => version.tracks?.some((track) => track.id === trackId))?.id;
 }
 
-function planFor(saved: PictureLimit, request: PlayRequest, target: PlaybackTarget, facts: LimitFacts, larger?: Playback): PlayPlan {
+function factsFor(saved: PictureLimit, request: PlayRequest, target: PlaybackTarget, facts: LimitFacts, larger?: Playback): PlayFacts {
   const byHand = target.versionPicked ? target.versionId : undefined;
   const picked = holding(target, request.audioTrackId ?? request.subtitleTrackId) ?? larger?.versionId ?? byHand;
   // A version that came back too large is that large, whatever the title said of it.
   const versions = (target.versions ?? []).map((version) =>
     version.id === larger?.versionId ? { ...version, picture: larger.how.picture } : version);
-  return planPlay({ ...facts, limit: saved, versions, picked, asked: request.versionId });
+  return { ...facts, limit: saved, versions, picked, asked: request.versionId };
 }
 
-function planned(request: PlayRequest, plan: PlayPlan & { kind: "send" }): PlayRequest {
-  const { versionId, maxBitrate, renditionId } = plan;
+function planned(request: PlayRequest, limit: PictureLimit, { versionId, renditionId }: PictureAsk): PlayRequest {
   return {
     ...request,
+    maxBitrate: ceilingOf(limit),
     ...(versionId === undefined ? {} : { versionId }),
-    ...(maxBitrate === undefined ? {} : { maxBitrate }),
     ...(renditionId === undefined ? {} : { renditionId }),
   };
+}
+
+// The refusals that say this picture can't be made, where a smaller one may.
+const cannotMake: ReadonlySet<string> = new Set(["machines-too-slow", "machines-busy", "data-cap-not-met", "rendition-unavailable"]);
+
+interface Answer {
+  readonly ask: PictureAsk;
+  readonly answer: CatalogResult<Playback>;
+}
+
+// Asks for each picture in turn, once, until one is answered otherwise. None answers so: the reasons say why.
+async function firstMade(
+  asks: readonly PictureAsk[],
+  send: (ask: PictureAsk) => Promise<CatalogResult<Playback>>,
+  reasons: string[],
+  signal: AbortSignal,
+): Promise<Answer | undefined> {
+  for (const ask of asks) {
+    if (signal.aborted) return { ask, answer: { kind: "failed" } };
+    const answer = await send(ask);
+    if (answer.kind !== "refused" || !cannotMake.has(answer.reason)) return { ask, answer };
+    reasons.push(answer.reason);
+  }
+  return undefined;
 }
 
 export async function startWithin(
@@ -57,22 +80,25 @@ export async function startWithin(
   const limit = effectiveLimit(saved, facts.minimum);
   if (limit === null) return { answer: await server.start(request) };
   const unmet = { limit, picked: target.versionPicked === true };
-  const refused = { answer: cannotMeet, unmet };
-  let plan = planFor(limit, request, target, facts);
-  if (plan.kind === "cannot-meet") return refused;
-  let answer = await server.start(planned(request, plan));
-  if (answer.kind === "ok" && isAbove(answer.value.how.picture, limit)) {
-    await end(answer.value.id);
+  const overLimit = { answer: cannotMeet, unmet };
+  const planFacts = factsFor(limit, request, target, facts);
+  const send = (ask: PictureAsk) => server.start(planned(request, limit, ask));
+  const reasons: string[] = [];
+  let made = await firstMade(askOrder(planFacts), send, reasons, signal);
+  if (made?.answer.kind === "ok" && isAbove(made.answer.value.how.picture, limit)) {
+    await end(made.answer.value.id);
     // A rendition was already named: asking again could only repeat it.
-    if (plan.renditionId !== undefined) return refused;
-    plan = planFor(limit, request, target, facts, answer.value);
-    if (plan.kind === "cannot-meet" || plan.renditionId === undefined) return refused;
-    answer = await server.start(planned(request, plan));
-    if (answer.kind === "ok" && isAbove(answer.value.how.picture, limit)) {
-      await end(answer.value.id);
-      return refused;
+    if (made.ask.renditionId !== undefined) return overLimit;
+    const again = askOrder(factsFor(limit, request, target, facts, made.answer.value)).filter((ask) => ask.renditionId !== undefined);
+    if (again.length === 0) return overLimit;
+    made = await firstMade(again, send, reasons, signal);
+    if (made?.answer.kind === "ok" && isAbove(made.answer.value.how.picture, limit)) {
+      await end(made.answer.value.id);
+      return overLimit;
     }
   }
-  if (answer.kind === "refused" && answer.reason === "rendition-unavailable" && plan.renditionId !== undefined) return refused;
-  return { answer, limited: { limit }, ...(answer.kind === "refused" && answer.reason === "data-cap-not-met" ? { unmet } : {}) };
+  if (made) return { answer: made.answer, limited: { limit } };
+  const reason = refusalAfterAll(planFacts, reasons);
+  if (reason === "data-cap-not-met") return overLimit;
+  return { answer: { kind: "refused", reason, action: reason === "machines-busy" ? "retry" : "choose-another" } };
 }

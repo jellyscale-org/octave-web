@@ -279,14 +279,22 @@ async function trackPickRoutes(request: IncomingMessage, response: ServerRespons
   return true;
 }
 
-// The `fake-renditions` cookie lists the server's smaller re-encodes of each version, one of each size.
+// The `fake-renditions` cookie lists each version's renditions: the film's own picture, sent as it is, and the server's
+// smaller re-encodes, one SDR of each size. `own` lists the film's picture alone; `hdr` adds a 720p HDR re-encode, which
+// Play then refuses as one the server can't make fast enough.
 function renditionsOf(request: IncomingMessage) {
-  if (!cookies(request).has("fake-renditions")) return undefined;
-  return [[1920, 1080], [1280, 720], [960, 540], [640, 360], [426, 240]].map(([width, height]) => ({
-    id: `rendition-${height}`,
-    delivery: "hls",
-    picture: { sent: "re-encoded", codec: "h264", width, height, hdr: "sdr", shown: "sdr" },
-  }));
+  const listed = cookies(request).get("fake-renditions");
+  if (listed === undefined) return undefined;
+  const own = { id: "rendition-own", delivery: "file", picture: { sent: "as-it-is", codec: "hevc", width: 3840, height: 2160, hdr: "hdr10", shown: "hdr10" } };
+  if (listed === "own") return [own];
+  const encoded = (id: string, width: number, height: number, range: string) =>
+    ({ id, delivery: "hls", picture: { sent: "re-encoded", codec: "h264", width, height, hdr: range, shown: range } });
+  const sizes = [[1920, 1080], [1280, 720], [960, 540], [640, 360], [426, 240]];
+  return [
+    own,
+    ...(listed === "hdr" ? [encoded("rendition-720-hdr", 1280, 720, "hdr10")] : []),
+    ...sizes.map(([width, height]) => encoded(`rendition-${height}`, width, height, "sdr")),
+  ];
 }
 
 // Which of a title's ready versions play on the device stated: all, but those the `fake-cannot-play` cookie names,
@@ -1317,7 +1325,7 @@ function cookieNumber(request: IncomingMessage, name: string, fallback: number):
 async function startPlayback(request: IncomingMessage, response: ServerResponse) {
   const session = signedIn(request);
   if (!session) return refuse(response, "not-signed-in");
-  const body = await readBody(request) as { titleId?: unknown; versionId?: unknown; startMs?: unknown; audioTrackId?: unknown; subtitleTrackId?: unknown; preferredAudioLanguage?: unknown; preferredSubtitleLanguage?: unknown; device?: Statement } | null;
+  const body = await readBody(request) as { titleId?: unknown; versionId?: unknown; startMs?: unknown; audioTrackId?: unknown; subtitleTrackId?: unknown; preferredAudioLanguage?: unknown; preferredSubtitleLanguage?: unknown; renditionId?: unknown; device?: Statement } | null;
   if (!body || typeof body.titleId !== "string" || typeof body.device !== "object" || body.device === null) return refuse(response, "invalid-request");
   if (body.startMs !== undefined && (!Number.isInteger(body.startMs) || Number(body.startMs) < 0)) return refuse(response, "invalid-request");
   const outcome = cookies(request).get("fake-play");
@@ -1326,6 +1334,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   if (outcome === "unknown-both") return json(response, 422, { service: "jellyscale", reason: "made-up-reason", action: "made-up-action" });
   if (outcome === "extra-field") return json(response, 500, { service: "jellyscale", reason: "failed", action: "retry", newField: { anything: 1 }, anotherNewField: null });
   if (outcome) return refuse(response, outcome);
+  if (body.renditionId === "rendition-720-hdr") return refuse(response, "machines-too-slow");
   const details = titleDetails.get(body.titleId.toLowerCase()) ?? titleDetails.get(body.titleId);
   if (!details) return refuse(response, "title-not-found");
   if (details.kind !== "film" && details.kind !== "episode") return refuse(response, "invalid-request");

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PlayableHere, Rendition, Version } from "../contract/models.ts";
-import { ceilingOf, effectiveLimit, offeredLimits, planPlay, type PlayFacts } from "./pictureLimit.ts";
+import { askOrder, ceilingOf, effectiveLimit, offeredLimits, planPlay, refusalAfterAll, type PlayFacts } from "./pictureLimit.ts";
 
 function version(id: string, width: number, height: number, hdr = "sdr"): Version {
   return { id, state: "ready", picture: { codec: "hevc", width, height, hdr }, chapters: null, lengthMs: null, tracks: null };
@@ -86,4 +86,47 @@ test("when no version is within the limit, the one asked for is converted first"
 test("the request never goes under the server's minimum", () => {
   const sent = plan({ limit: 240, minimum: 1_100_000, versions: [version("film", 320, 240)] });
   assert.deepEqual(sent, { kind: "send", maxBitrate: 1_968_000, versionId: undefined });
+});
+
+const asItIs: Rendition = { id: "own", delivery: "file", picture: { ...reencoded(3840, 2160, "hdr10").picture, sent: "as-it-is" } };
+
+function order(facts: Partial<PlayFacts>) {
+  return askOrder({ limit: 720, versions: [film], playability: new Map(), showsHdr: true, ...facts }).map((ask) => ask.renditionId ?? ask.versionId);
+}
+
+test("a refused picture is followed by the same size in SDR, then each smaller SDR size, largest first", () => {
+  const listed = playable(
+    reencoded(640, 360), reencoded(1920, 1080), reencoded(1280, 720), reencoded(1280, 720, "hdr10"),
+    reencoded(960, 540, "hdr10"), reencoded(960, 540), reencoded(426, 240),
+  );
+  assert.deepEqual(order({ playability: new Map([["film", listed]]) }), ["1280x720-hdr10", "1280x720-sdr", "960x540-sdr", "640x360-sdr", "426x240-sdr"]);
+  assert.deepEqual(order({ playability: new Map([["film", listed]]), showsHdr: false }), ["1280x720-sdr", "960x540-sdr", "640x360-sdr", "426x240-sdr"]);
+});
+
+test("with no rendition of the limit's size, the smaller sizes are still asked for", () => {
+  const playability = new Map([["film", playable(reencoded(960, 540), reencoded(1920, 1080))]]);
+  assert.deepEqual(order({ playability }), ["960x540-sdr"]);
+});
+
+test("a film within the limit is followed by smaller sizes, and by its own size in SDR where it was HDR", () => {
+  const listed = playable(reencoded(1280, 720), reencoded(960, 540));
+  assert.deepEqual(order({ versions: [version("film", 1280, 720)], playability: new Map([["film", listed]]) }), [undefined, "960x540-sdr"]);
+  const hdr = order({ versions: [version("film", 1280, 720, "hdr10")], playability: new Map([["film", listed]]) });
+  assert.deepEqual(hdr, [undefined, "1280x720-sdr", "960x540-sdr"]);
+});
+
+test("another version is stepped down to only where none was picked by hand", () => {
+  const versions = [version("hdr", 1280, 720, "hdr10"), version("sdr", 1280, 720)];
+  assert.deepEqual(order({ versions }), ["hdr", "sdr"]);
+  assert.deepEqual(order({ versions, picked: "hdr" }), ["hdr"]);
+});
+
+test("when no picture can be made: the limit's own where the film plays unconverted, else busy if ever busy, else too slow", () => {
+  const facts = { limit: 720 as const, versions: [film], showsHdr: true };
+  const unconverted = new Map([["film", playable(asItIs, reencoded(1280, 720))]]);
+  const converted = new Map([["film", playable(reencoded(1280, 720))]]);
+  assert.equal(refusalAfterAll({ ...facts, playability: unconverted }, ["machines-busy"]), "data-cap-not-met");
+  assert.equal(refusalAfterAll({ ...facts, playability: converted }, ["machines-busy", "machines-too-slow"]), "machines-busy");
+  assert.equal(refusalAfterAll({ ...facts, playability: converted }, ["rendition-unavailable"]), "machines-too-slow");
+  assert.equal(refusalAfterAll({ ...facts, playability: new Map() }, []), "machines-too-slow");
 });
