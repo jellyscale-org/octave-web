@@ -10,6 +10,9 @@ test.use({ storageState: emptyBrowser, viewport: { width: 1440, height: 900 } })
 
 const phone = { width: 390, height: 844 };
 const western = ["film-32", "film-33", "film-34"];
+// Every film from Willow 1, and from Zephyr 1: each name comes again 24 films on.
+const willows = Array.from({ length: 9 }, (_, index) => `film-${21 + index * 24}`);
+const zephyrs = Array.from({ length: 9 }, (_, index) => `film-${23 + index * 24}`);
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function cookie(page: Page, name: string, value: string) {
@@ -18,8 +21,9 @@ async function cookie(page: Page, name: string, value: string) {
 
 async function open(page: Page, path: string, genres = "yes") {
   await cookie(page, "fake-genres", genres);
-  await seedSignIn(page, page.request);
+  const { key } = await seedSignIn(page, page.request);
   await page.goto(`${fakeServerAddress}#/${path}`);
+  return key;
 }
 
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
@@ -53,6 +57,16 @@ async function markFromMenu(page: Page, id: string) {
   await answered;
   await expect(page.getByRole("menuitem")).toHaveCount(0);
 }
+
+// Watched on another device: this page hears nothing of it.
+async function watchElsewhere(page: Page, key: string, ids: readonly string[]) {
+  for (const id of ids) {
+    const answer = await page.request.put(`${fakeServerAddress}api/v1/titles/${id}/watched`, { headers: { "jellyscale-page-key": key }, data: { watched: true } });
+    expect(answer.status()).toBe(204);
+  }
+}
+
+const fitsSideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 // How much of the last row in view shows above the sheet's buttons.
 function shownOfLastRow(sheet: Locator) {
@@ -153,6 +167,29 @@ test("a film finished while Not watched yet is on stays through its page and bac
   await expect(page.getByRole("grid").locator("[data-index='0']")).toBeFocused();
 });
 
+test("a letter whose last films were watched elsewhere leads to the films after it, to the top, or to the empty words", async ({ page }) => {
+  const key = await open(page, "films");
+  await notWatched(page).click();
+  const jump = (letter: string) => page.getByRole("button", { name: `Jump to ${letter}`, exact: true });
+  await expect(notWatched(page)).toHaveAttribute("aria-pressed", "true");
+  await expect(jump("W")).toBeVisible();
+
+  await watchElsewhere(page, key, willows);
+  await jump("W").click();
+  await expect(page.getByRole("link", { name: "Yarrow 1, 1972, no picture", exact: true })).toBeFocused();
+  await expect(jump("W")).toHaveCount(0);
+
+  await watchElsewhere(page, key, zephyrs);
+  await jump("Z").click();
+  await expect(page.getByRole("link", { name: "12 Rooms, 2004, no picture", exact: true })).toBeFocused();
+  await expect(jump("Z")).toHaveCount(0);
+
+  await page.route((address) => address.pathname === "/api/v1/films", (route) => route.fulfill({ json: { films: [], next: null } }));
+  await jump("V").click();
+  await expect(page.getByRole("heading", { name: "No films left to watch", exact: true })).toBeVisible();
+  await expect(page.locator("#browse-grid")).toBeFocused();
+});
+
 test("Films and Shows keep their own choices, which end with a reload and with a change of profile, while the sort stays", async ({ page }) => {
   await cookie(page, "fake-profiles", "Maya,Sam");
   await open(page, "films");
@@ -238,7 +275,7 @@ test("a chosen genre can still be seen and turned off once the genres can't be l
   await goTo(page, "Home");
   await goTo(page, "Films");
   await withoutWestern;
-  await expect(page.getByRole("heading", { name: "No films match these filters", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^No \W?Western\W? films$/ })).toBeVisible();
   await genreIs(page, "Western").click();
   await expect(page.getByRole("menuitemradio")).toHaveText(["Any genre", "Western", "Drama"]);
   await page.keyboard.press("Escape");
@@ -265,6 +302,26 @@ test("a genre whose name holds a comma, an accent and capitals is one genre", as
   await expect(genreIs(page, "Comédie, Film NOIR")).toBeVisible();
   await expect(cards(page)).toHaveCount(4);
   await expect(card(page, "film-35")).toBeVisible();
+});
+
+test("a genre with a very long name leaves the page as wide as the window, and is still read whole", async ({ page }) => {
+  const long = "Documentary".repeat(18);
+  await page.route((address) => address.pathname === "/api/v1/shows/filters", (route) => (
+    route.fulfill({ json: { audioLanguages: [], genres: [long], subtitleLanguages: [] } })
+  ));
+  await page.setViewportSize({ width: 600, height: 844 });
+  await open(page, "shows");
+  await pickGenre(page, long);
+  await expect(genreIs(page, long)).toBeVisible();
+  await expect(page.getByRole("heading", { name: new RegExp(`^No \\W?${long}\\W? shows$`) })).toBeVisible();
+  expect(await fitsSideways(page)).toBe(true);
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await button(page, /^Filter and sort/).click();
+  const sheet = page.getByRole("dialog", { name: "Filter and sort", exact: true });
+  await expect(sheet.getByRole("button", { name: `Genre ${long}`, exact: true })).toBeVisible();
+  expect(await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect(await fitsSideways(page)).toBe(true);
 });
 
 test("on a phone one sheet holds the filters and the sort: each applies at once, the pill counts them, and Clear all keeps the sort", async ({ page }) => {
@@ -299,6 +356,23 @@ test("on a phone one sheet holds the filters and the sort: each applies at once,
   await expect(genreRow).toHaveAccessibleName("Genre Western");
   // The page is out of reach under the sheet, so the sheet says the count itself.
   await expect(sheet.getByRole("status")).toHaveText("3 films");
+  // Among the genres too, where the count of a choice made before they opened can come in.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const everyWestern = (address: URL) => address.pathname === "/api/v1/films" && !address.searchParams.has("watched");
+  await page.route(everyWestern, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await sheet.getByRole("radio", { name: "All", exact: true }).click();
+  await genreRow.click();
+  await expect(genres.getByRole("status")).toHaveText("");
+  release();
+  await expect(genres.getByRole("status")).toHaveText("3 films");
+  await page.keyboard.press("Escape");
+  await sheet.getByRole("radio", { name: "Not watched yet" }).click();
   await sheet.getByRole("button", { name: "Show 3 films", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(pill).toBeFocused();

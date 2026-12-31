@@ -48,8 +48,14 @@ function closeWord({ kind, count }: FilterSheetProps): string {
   return words[kind === "films" ? "action.showFilmCount" : "action.showShowCount"]({ count });
 }
 
+// The page's own count is out of reach under the sheet, so the sheet says it once it is known, whichever level is open.
+function CountHeard({ kind, count }: FilterSheetProps) {
+  const heard = count === undefined ? "" : words[kind === "films" ? "format.filmCount" : "format.showCount"]({ count });
+  return <p className="visually-hidden" role="status">{heard}</p>;
+}
+
 function FilterRows(props: FilterRowsProps) {
-  const { kind, filters, genres, onFilter, sort, onSort, count, onClose, genreRow, onGenre } = props;
+  const { filters, genres, onFilter, sort, onSort, onClose, genreRow, onGenre } = props;
   const group = useId();
   const box = useRef<HTMLDivElement>(null);
 
@@ -67,8 +73,6 @@ function FilterRows(props: FilterRowsProps) {
     { notWatched: false, label: words["filter.all"]() },
     { notWatched: true, label: words["filter.notWatched"]() },
   ];
-  // The page's own count is out of reach under the sheet, so the sheet says it.
-  const countWords = count === undefined ? "" : words[kind === "films" ? "format.filmCount" : "format.showCount"]({ count });
   return (
     <Sheet title={words["heading.filterAndSort"]()} place="bottom" onClose={onClose}>
       {(close) => (
@@ -112,7 +116,7 @@ function FilterRows(props: FilterRowsProps) {
           <div className="filter-sheet__foot">
             <ClearAll anyOn={filtersOn(filters) > 0} onClear={() => onFilter(noFilters)} />
             <button className="button button--primary filter-sheet__close" type="button" onClick={close}>{closeWord(props)}</button>
-            <p className="visually-hidden" role="status">{countWords}</p>
+            <CountHeard {...props} />
           </div>
         </>
       )}
@@ -137,8 +141,9 @@ function ClearAll({ anyOn, onClear }: { anyOn: boolean; onClear: () => void }) {
 }
 
 // The genres, in the sheet's place. Choosing one steps back too, as Escape does.
-function GenreList({ onBack, onClose, ...filtering }: FilterSheetProps & { onBack: () => void }) {
+function GenreList({ onBack, ...props }: FilterSheetProps & { onBack: () => void }) {
   const menu = useRef<HTMLDivElement>(null);
+  const name = words["filter.genre"]();
 
   useLayoutEffect(() => {
     if (!menu.current) return;
@@ -164,15 +169,18 @@ function GenreList({ onBack, onClose, ...filtering }: FilterSheetProps & { onBac
   }
 
   function pick(id: string) {
-    pickGenre(filtering, id);
+    pickGenre(props, id);
     onBack();
   }
 
   return (
-    <MenuPanel menu={menu} asSheet name={words["filter.genre"]()} anchor={() => pointAround(null)} onKeyDown={onKeyDown} onBack={onBack} onClose={onClose}>
-      <ul className="menu__list" role="none">
-        {genreChoices(filtering).map((choice) => <MenuChoice key={choice.id} choice={choice} asSheet onChoose={pick} />)}
-      </ul>
+    <MenuPanel menu={menu} asSheet rowsApart name={name} anchor={() => pointAround(null)} onKeyDown={onKeyDown} onBack={onBack} onClose={props.onClose}>
+      <CountHeard {...props} />
+      <div className="menu__body" role="menu" aria-label={name}>
+        <ul className="menu__list" role="none">
+          {genreChoices(props).map((choice) => <MenuChoice key={choice.id} choice={choice} asSheet onChoose={pick} />)}
+        </ul>
+      </div>
     </MenuPanel>
   );
 }

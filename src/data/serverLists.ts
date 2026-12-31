@@ -271,22 +271,33 @@ export class ListLoader {
     const named = serverOrder[this.sort].sort === "name";
     const start = this.starts?.find((entry) => indexLetter(entry.letter) === letter);
     if (named && start) return this.restart(start);
+    // The server says which letters have titles: one it leaves out is not looked for.
+    if (named && this.starts) return;
     this.seeking = letter;
     this.check();
   }
 
-  private restart(start: LetterListLetter) {
+  // At the letter, or from the start of the whole list.
+  private restart(start?: LetterListLetter) {
     this.generation += 1;
     this.titles = [];
     this.next = null;
     this.asked = new Set();
     this.loading = false;
     this.problem = undefined;
-    this.startLetter = start.letter;
-    this.startFrom = start.from;
+    this.startLetter = start?.letter;
+    this.startFrom = start?.from;
     this.snapshot = { status: "loading" };
     this.listeners.forEach((listener) => listener());
-    void this.load(start.from);
+    void this.load(start?.from);
+  }
+
+  // A letter's titles can go after the server gave its place, as when the last of them not watched yet is watched on
+  // another device. The list then opens on the titles after them, or on none, and the letter is no longer offered.
+  private forgetEmptyLetter() {
+    const from = this.startLetter;
+    if (from === undefined || this.titles.some((title) => letterOf(title) === indexLetter(from))) return;
+    this.starts = this.starts?.filter((entry) => entry.letter !== from);
   }
 
   private check() {
@@ -311,12 +322,16 @@ export class ListLoader {
       return this.publish();
     }
     this.firstPageIn = true;
+    const opening = this.titles.length === 0;
     this.titles.push(...answer.value.titles);
     const next = answer.value.next;
     // A cursor already asked for would go round the same pages for ever.
     this.next = next !== null && this.asked.has(next) ? null : next;
     if (this.seeking !== undefined && this.titles.some((title) => letterOf(title) === this.seeking)) this.seeking = undefined;
     if (this.next === null) this.seeking = undefined;
+    const ended = this.titles.length === 0 && this.next === null;
+    if (opening && (this.titles.length > 0 || ended)) this.forgetEmptyLetter();
+    if (ended && this.startLetter !== undefined) return this.restart();
     this.publish();
     const wanted = this.wanted;
     this.wanted = undefined;

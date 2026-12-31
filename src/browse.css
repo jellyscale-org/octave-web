@@ -40,6 +40,17 @@
   min-inline-size: 0;
 }
 
+/* A genre too long for the line is cut; the pill's own name still says all of it. */
+.browse__genre .chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.browse__genre .chip > .icon {
+  flex: none;
+}
+
 .browse__sort {
   margin-inline-start: auto;
 }
