@@ -469,6 +469,8 @@
     "watch.askShowNot": "Mark the whole show as not watched?",
     "watch.askSeason": "Mark all of season {season} as watched?",
     "watch.askSeasonNot": "Mark all of season {season} as not watched?",
+    "watch.askSeasonNamed": "Mark all of {name} as watched?",
+    "watch.askSeasonNamedNot": "Mark all of {name} as not watched?",
     "watch.forgetsPlace": "Octave will forget your place in {name}.",
     "watch.forgetsPlaceAndHaveWatched": "Octave will forget your place in {name} and which episodes you have watched.",
     "watch.forgetsPlaceAndWatched": "Octave will forget your place in {name} and which episodes you had already watched.",

@@ -68,6 +68,16 @@ test("a season asks before it is marked either way, in its own words", () => {
   });
 });
 
+test("a season with its own name is asked about by it, cleaned as its tab shows it", () => {
+  const ask = (name: string, watched: boolean) => {
+    const shown = { ...season(2, [watched]), name };
+    return watchQuestion(seasonRow(shown), [shown], null).title;
+  };
+  assert.equal(ask("The Last Winter", false), "Mark all of \u2068The Last Winter\u2069 as watched?");
+  assert.equal(ask("The Last\u202E Winter", true), "Mark all of \u2068The Last Winter\u2069 as not watched?");
+  assert.equal(ask("\u202E", false), "Mark all of season 2 as watched?", "a name that cleans to nothing is no name");
+});
+
 const started = season(1, [true, false]);
 const seenAll = season(1, [true, true]);
 const placeInSecond = { episode: episode("season-1-2", 2), positionMs: 60_000 };

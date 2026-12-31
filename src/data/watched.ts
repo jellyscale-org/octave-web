@@ -2,6 +2,7 @@ import type { Episode, Season } from "../contract/models.ts";
 import { words } from "../words.ts";
 import { episodeTitle } from "./episodeWords.ts";
 import { episodeCaptions, seasonLabel } from "./titleDetails.ts";
+import { untrusted } from "./untrusted.ts";
 
 // What counts as watched on a show, and what its check button offers. Specials never count, and nothing with no
 // regular episodes is watched.
@@ -59,17 +60,20 @@ function forgotten(unmarking: boolean, place: Episode | undefined, anyWatched: b
   return anyWatched ? words["watch.forgetsPlaceAndWatched"]({ name }) : words["watch.forgetsPlace"]({ name });
 }
 
+// A season with a name of its own is asked about by it, as its tab shows it; else by its number.
+function askTitle(unmarking: boolean, season: number | undefined, name: string | undefined): string {
+  if (season === undefined) return unmarking ? words["watch.askShowNot"]() : words["watch.askShow"]();
+  if (name) return unmarking ? words["watch.askSeasonNamedNot"]({ name }) : words["watch.askSeasonNamed"]({ name });
+  return unmarking ? words["watch.askSeasonNot"]({ season }) : words["watch.askSeason"]({ season });
+}
+
 // What a season or a whole show asks before it is marked either way, since what that replaces can't be brought back.
 // Its place is named where the server's carry-on episode is one it covers and was stopped part-way.
 export function watchQuestion(row: WatchRow, seasons: readonly Season[], continued: { episode: Episode; positionMs: number } | null | undefined): Question {
-  const season = row.season;
-  const covered = season === undefined ? regularEpisodes(seasons) : seasons.find((item) => item.id === row.id)?.episodes ?? [];
+  const own = row.season === undefined ? undefined : seasons.find((item) => item.id === row.id);
+  const covered = row.season === undefined ? regularEpisodes(seasons) : own?.episodes ?? [];
   const stopped = continued && continued.positionMs > 0 && covered.some((episode) => episode.id === continued.episode.id);
   const body = forgotten(row.watched, stopped ? continued.episode : undefined, covered.some((episode) => episode.watched === true));
-  if (row.watched) {
-    const title = season === undefined ? words["watch.askShowNot"]() : words["watch.askSeasonNot"]({ season });
-    return { title, body, action: words["action.markNotWatched"]() };
-  }
-  const title = season === undefined ? words["watch.askShow"]() : words["watch.askSeason"]({ season });
-  return { title, body, action: words["action.markWatched"]() };
+  const title = askTitle(row.watched, row.season, untrusted(own?.name));
+  return { title, body, action: row.watched ? words["action.markNotWatched"]() : words["action.markWatched"]() };
 }
