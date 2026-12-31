@@ -10,6 +10,7 @@ import { useContinueWatching, type ContinueShelf } from "../data/continueWatchin
 import { cardKey, type DisplayTitle } from "../data/display.ts";
 import { useNewest, type NewestShelf } from "../data/serverHome.ts";
 import type { ListProblem as Problem } from "../data/serverLists.ts";
+import { useGenreRows } from "../data/serverGenreRows.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 
@@ -118,7 +119,14 @@ function EmptyLibrary() {
   );
 }
 
+// Rows of unwatched titles by genre, each added at the page's foot when it is ready.
+function GenreRows({ profile, continued }: { profile: string; continued: readonly DisplayTitle[] | undefined }) {
+  return useGenreRows(profile, continued).map((row) => <TitleRow key={row.id} row={row} />);
+}
+
 interface RowsProps {
+  // Whose genre rows these are, when someone is signed in.
+  profile: string | null;
   rows: readonly Row[];
   continueRow: ContinueProps;
   onRetryAll: () => void;
@@ -142,7 +150,7 @@ function titlesOf(rows: readonly Row[], kind: BrowseKind): readonly DisplayTitle
   return shelf?.status === "ready" ? shelf.titles : [];
 }
 
-function Rows({ rows, continueRow, onRetryAll }: RowsProps) {
+function Rows({ profile, rows, continueRow, onRetryAll }: RowsProps) {
   const shelves = rows.map((row) => row.shelf);
   const problems = [continueRow.shelf, ...shelves].filter(isProblem);
   // Continue watching asked again by its own Try again waits in its row, under the lead already shown.
@@ -179,6 +187,10 @@ function Rows({ rows, continueRow, onRetryAll }: RowsProps) {
         <ContinueRow {...continueRow} onAccepted={onAccepted} />
         {rest.length > 0 && (
           <TitleRow row={{ id: "recently-added", heading: "heading.recentlyAdded", layout: "poster", titles: rest }} />
+        )}
+        {/* Never beside a message: not over an empty library, nor with a list that failed. */}
+        {profile !== null && merged.length > 0 && !failed && (
+          <GenreRows profile={profile} continued={continueRow.shelf.status === "loading" ? undefined : toContinue} />
         )}
       </div>
       {merged.length === 0 && !shelves.every(isProblem) && <EmptyLibrary />}
@@ -229,7 +241,7 @@ export function ServerHome() {
   return (
     <div className="home">
       <h1 className="visually-hidden" tabIndex={-1} ref={heading}>{words["heading.home"]()}</h1>
-      <Rows rows={rows} continueRow={continueRow} onRetryAll={retryAll} />
+      <Rows profile={viewer.historyOf} rows={rows} continueRow={continueRow} onRetryAll={retryAll} />
     </div>
   );
 }

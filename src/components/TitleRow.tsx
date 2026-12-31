@@ -27,12 +27,18 @@ interface TitleRowProps {
 }
 
 // A shelf: one line of cards that scrolls sideways, with no scrollbar.
+// A genre row's arrows are named by the genre alone: its whole heading doesn't read between "Scroll" and "back".
+function rowWords(heading: HomeRow["heading"]): { heading: string; arrowName: string } {
+  if (typeof heading === "string") return { heading: words[heading](), arrowName: words[heading]() };
+  return { heading: words["heading.unwatchedGenre"](heading), arrowName: heading.genre };
+}
+
 export function TitleRow({ row, note, seeAll, countKnown = true, onAccepted }: TitleRowProps) {
   const track = useRef<HTMLUListElement>(null);
   const cards = useRef<(HTMLAnchorElement | null)[]>([]);
   const [active, setActive] = useState(0);
   const [atEnds, setAtEnds] = useState({ back: true, forward: false });
-  const heading = words[row.heading]();
+  const { heading, arrowName } = rowWords(row.heading);
   const headingId = `row-${row.id}`;
   const titles = row.titles;
 
@@ -146,8 +152,8 @@ export function TitleRow({ row, note, seeAll, countKnown = true, onAccepted }: T
   }
 
   const arrows = [
-    { direction: -1 as const, name: words["action.scrollBack"]({ row: heading }), icon: "caret-left" as const, disabled: atEnds.back },
-    { direction: 1 as const, name: words["action.scrollForward"]({ row: heading }), icon: "caret-right" as const, disabled: atEnds.forward },
+    { direction: -1 as const, name: words["action.scrollBack"]({ row: arrowName }), icon: "caret-left" as const, disabled: atEnds.back },
+    { direction: 1 as const, name: words["action.scrollForward"]({ row: arrowName }), icon: "caret-right" as const, disabled: atEnds.forward },
   ];
 
   return (

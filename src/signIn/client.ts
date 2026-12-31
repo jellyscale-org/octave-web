@@ -19,6 +19,8 @@ const operations = {
   signOut: { method: "POST", path: "/api/v1/sign-out" },
   listFilms: { method: "GET", path: "/api/v1/films" },
   listShows: { method: "GET", path: "/api/v1/shows" },
+  listFilmFilters: { method: "GET", path: "/api/v1/films/filters" },
+  listShowFilters: { method: "GET", path: "/api/v1/shows/filters" },
   listFilmLetters: { method: "GET", path: "/api/v1/films/letters" },
   listShowLetters: { method: "GET", path: "/api/v1/shows/letters" },
   listContinueWatching: { method: "GET", path: "/api/v1/continue-watching" },

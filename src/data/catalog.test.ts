@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Action } from "../contract/models.ts";
-import { allFilms, allShows, filmLetters, filmPage, getTitle, showLetters, type CatalogResult } from "./catalog.ts";
+import { allFilms, allShows, filmGenres, filmLetters, filmPage, getTitle, showGenres, showLetters, type CatalogResult } from "./catalog.ts";
 
 const origin = "https://octave.example";
 
@@ -83,6 +83,23 @@ test("a list request asks for its sort, order, cursor and limit", async () => {
   assert.equal(url.searchParams.get("order"), "desc");
   assert.equal(url.searchParams.get("from"), "cursor-1");
   assert.equal(url.searchParams.get("limit"), "25");
+});
+
+test("a list request names the genre as written and asks for unwatched titles", async () => {
+  asked.length = 0;
+  answer({ films: [], next: null });
+  await filmPage({ genre: "Science Fiction & Fantasy", watched: false });
+  assert.equal(askedAt(0).searchParams.get("genre"), "Science Fiction & Fantasy");
+  assert.equal(askedAt(0).searchParams.get("watched"), "false");
+});
+
+test("each library's genres are asked of its own path", async () => {
+  const filters = (genres: string[]) => ({ audioLanguages: [], genres, subtitleLanguages: [] });
+  asked.length = 0;
+  replies = [{ status: 200, body: filters(["Drama"]) }, { status: 200, body: filters(["Kids"]) }];
+  assert.deepEqual(await filmGenres(), { kind: "ok", value: ["Drama"] });
+  assert.deepEqual(await showGenres(), { kind: "ok", value: ["Kids"] });
+  assert.deepEqual([askedAt(0).pathname, askedAt(1).pathname], ["/api/v1/films/filters", "/api/v1/shows/filters"]);
 });
 
 test("the pages follow the server's cursor until the list ends", async () => {

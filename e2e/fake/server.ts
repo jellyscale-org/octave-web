@@ -7,6 +7,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { extname, join, normalize, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { contentSecurityPolicy } from "../../security-policy.ts";
+import { genresOf, inGenre } from "./genres.ts";
 import { asMatched, endMatches, matchPosters, matchRoutes } from "./match.ts";
 import { isSeparatePart, separateDeliveries, separatePlaylist } from "./separateAudio.ts";
 import { watching } from "./watching.ts";
@@ -629,13 +630,24 @@ function listTitles(request: IncomingMessage, response: ServerResponse, kind: "f
   }
   const limit = Number(limitText);
   if (limit > 200) return refuse(response, "invalid-request");
-  const titles = ordered(session, kind, sort, order);
+  const genre = query.get("genre");
+  const watched = query.get("watched");
+  const profile = profileOf(request, session);
+  const titles = ordered(session, kind, sort, order)
+    .filter((title) => genre === null || (cookies(request).get("fake-genres") === "yes" && inGenre(genre, title.id)))
+    .filter((title) => watched === null || watchingChanges.isWatched(profile, title.id) === (watched === "true"));
   const start = cursorStart(titles, sort, order, query.get("from"));
   if (start < 0) return refuse(response, "invalid-request");
   const page = titles.slice(start, start + limit);
   const after = titles[start + limit];
   const entries = page.map((title) => (kind === "films" ? { ...title, label: null, widePicture: null } : { ...title, widePicture: null }));
   json(response, 200, { [kind]: entries, next: after ? cursor(sort, order, after.id) : null });
+}
+
+function listFilters(request: IncomingMessage, response: ServerResponse, kind: "films" | "shows") {
+  if (!signedIn(request)) return refuse(response, "not-signed-in");
+  const genres = cookies(request).get("fake-genres") === "yes" ? genresOf(catalog[kind]) : [];
+  json(response, 200, { audioLanguages: [], genres, subtitleLanguages: [] });
 }
 
 function listLetters(request: IncomingMessage, response: ServerResponse, kind: "films" | "shows", query: URLSearchParams) {
@@ -1901,6 +1913,10 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     }
     case "GET /api/v1/films":
       return listTitles(request, response, "films", query);
+    case "GET /api/v1/films/filters":
+      return listFilters(request, response, "films");
+    case "GET /api/v1/shows/filters":
+      return listFilters(request, response, "shows");
     case "GET /api/v1/shows":
       return listTitles(request, response, "shows", query);
     case "GET /api/v1/films/letters":

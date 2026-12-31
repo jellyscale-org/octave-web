@@ -6,6 +6,7 @@ import {
   decodeFilmDetails,
   decodeFilmList,
   decodeLetterList,
+  decodeLibraryFilters,
   decodeSearchResults,
   decodeSeasonDetails,
   decodeShowDetails,
@@ -36,6 +37,10 @@ export interface CatalogRequest {
   from?: string;
   // How many entries a page holds at most.
   limit?: number;
+  // Only titles of this genre, matched whatever its capitals.
+  genre?: string;
+  // Only titles the profile has watched, or has not.
+  watched?: boolean;
 }
 
 export type CatalogResult<T> =
@@ -81,6 +86,8 @@ function listQuery(request: CatalogRequest): Record<string, string> {
   if (request.sort !== undefined) query.sort = request.sort;
   if (request.order !== undefined) query.order = request.order;
   if (request.from !== undefined) query.from = request.from;
+  if (request.genre !== undefined) query.genre = request.genre;
+  if (request.watched !== undefined) query.watched = String(request.watched);
   // A page holds 1 to 200 entries; any other number is an invalid request, so the server's own default stands.
   if (request.limit !== undefined && Number.isInteger(request.limit) && request.limit >= 1 && request.limit <= 200) {
     query.limit = String(request.limit);
@@ -150,6 +157,16 @@ export async function allShows(request: CatalogRequest = {}): Promise<CatalogRes
     from = next;
   }
 }
+
+async function genres(operation: "listFilmFilters" | "listShowFilters"): Promise<CatalogResult<readonly string[]>> {
+  const filters = decoded(await callServer(operation), decodeLibraryFilters);
+  if (filters.kind !== "ok") return filters;
+  return { kind: "ok", value: filters.value.genres };
+}
+
+// The genres the viewer's films, or shows, carry.
+export const filmGenres = () => genres("listFilmFilters");
+export const showGenres = () => genres("listShowFilters");
 
 // Where each first letter begins, for a jump into the list in name order.
 export async function filmLetters(order: CatalogOrder = "asc"): Promise<CatalogResult<readonly LetterListLetter[]>> {
