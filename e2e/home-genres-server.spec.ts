@@ -28,6 +28,12 @@ function genreRequests(sent: readonly Sent[]) {
   return sent.map((request) => new URL(request.url)).filter((address) => address.searchParams.has("genre"));
 }
 
+// The address changes before the title's page replaces Home, so wait for Home to go.
+async function leftForTitle(page: Page) {
+  await expect(page).toHaveURL(/#\/title\//);
+  await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toHaveCount(0);
+}
+
 // Every genre row's heading and cards, as they stand.
 function shown(page: Page) {
   return genreRows(page).evaluateAll((rows) => rows.map((each) => ({
@@ -79,7 +85,7 @@ test("Back from a title returns to the same rows, where the viewer left them", a
   const asked = genreRequests(sent).length;
 
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/#\/title\//);
+  await leftForTitle(page);
   await page.goBack();
   await expect(card).toBeFocused();
   await expect(card).toBeInViewport();
@@ -107,6 +113,12 @@ test("a title watched while Home is open stays in its row", async ({ page }) => 
   await expect(page.getByRole("status").filter({ hasText: "Marked as watched." })).toBeVisible();
   await expect(continuing.getByRole("link", { name: /The Quiet Coast/ })).toHaveCount(0);
 
+  expect(await shown(page)).toEqual(before);
+  // And on coming back from another screen.
+  await genreRows(page).first().getByRole("link").first().click();
+  await leftForTitle(page);
+  await page.goBack();
+  await expect(genreRows(page)).toHaveCount(3);
   expect(await shown(page)).toEqual(before);
   expect(genreRequests(sent)).toHaveLength(asked);
 });
@@ -144,4 +156,18 @@ test("there are no genre rows where a list failed", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   expect(sent.filter((request) => new URL(request.url).pathname.endsWith("/filters"))).toEqual([]);
   await expect(genreRows(page)).toHaveCount(0);
+});
+
+test("a genre written as one long word wraps on a narrow screen", async ({ page }) => {
+  const genre = "Dokumentarfilmgesellschaftsgeschichten";
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const kind of ["films", "shows"]) {
+    await page.route(`**/api/v1/${kind}/filters`, (route) => route.fulfill({ json: { audioLanguages: [], genres: [genre], subtitleLanguages: [] } }));
+  }
+  // The fake has no such genre, so it answers with Drama's titles.
+  await page.route((address) => address.searchParams.has("genre"), (route) => route.continue({ url: route.request().url().replace(genre, "Drama") }));
+  await openHome(page);
+  const heading = genreRows(page).getByRole("heading");
+  await expect(heading).toContainText(genre);
+  expect(await heading.evaluate((element) => element.scrollWidth <= element.clientWidth && element.getBoundingClientRect().right <= 320)).toBe(true);
 });
