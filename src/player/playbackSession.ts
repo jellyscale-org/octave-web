@@ -11,7 +11,9 @@ import { forcedAhead, withSigns, type Answered } from "./forcedSubtitles.ts";
 import { sameSound, sameSubtitle, soleSound } from "./movedVersion.ts";
 import { createReporting } from "./playbackReports.ts";
 import { heardSounds, selectedRenditions } from "./separateSound.ts";
-import type { PlaybackServer, PlaybackTarget, Session, SessionState, SessionSubtitles, SessionVideo, SubtitleOutcome } from "./playbackSessionTypes.ts";
+import type { PlaybackServer, PlaybackTarget, Session, SessionState, SessionSubtitles, SessionVideo, SubtitleOutcome, UnmetLimit } from "./playbackSessionTypes.ts";
+import { startWithin, type Limited } from "./limitedPlay.ts";
+import type { PlayRequest } from "../contract/models.ts";
 import type { Stop } from "./watchdog.ts";
 
 export type { KeptIds, PlaybackServer, PlaybackTarget, Session, SessionState, SessionSubtitles, SessionVideo, SubtitleOutcome } from "./playbackSessionTypes.ts";
@@ -87,6 +89,13 @@ export function createSession(
   const applyingPlays = new Set<string>();
   let currentLink = "";
   let currentKind: PlayerSource["kind"] = "file";
+  // The viewer asked to play without the Picture limit, for this play only.
+  let unlimited = false;
+  // What the Picture limit did to each playback it was sent with, by its id.
+  const limits = new Map<string, Limited>();
+  // The limit the last Play couldn't be held to, and where that Play was to start.
+  let unmet: UnmetLimit | undefined;
+  let askedFrom: number | undefined;
   let versionId = target.versionId;
   let video: SessionVideo | null = null;
   // Played with no picture in yet, as a browser that loads nothing until play() is: it says paused until the
@@ -217,7 +226,7 @@ export function createSession(
     const refused = state.status === "refused" && state.reason === "machines-too-slow" && versionId !== undefined
       ? { ...state, versionId }
       : state;
-    onState(refused);
+    onState(refused.status === "refused" && refused.reason === "data-cap-not-met" && unmet ? { ...refused, unmet } : refused);
   };
 
   const viewerPaused = () => waitsPaused ?? video?.paused ?? false;
@@ -285,7 +294,7 @@ export function createSession(
   }
 
   function ask(device: DeviceStatement, fromMs: number | undefined, audioTrackId: string | undefined, subtitleTrackId: string | undefined, hints: Hints, version = versionId) {
-    const answer = server.start({
+    const request: PlayRequest = {
       titleId: target.titleId,
       device,
       ...(version === undefined ? {} : { versionId: version }),
@@ -294,11 +303,22 @@ export function createSession(
       ...(subtitleTrackId === undefined ? {} : { subtitleTrackId }),
       ...(hints.audio === undefined ? {} : { preferredAudioLanguage: hints.audio }),
       ...(hints.subtitles === undefined ? {} : { preferredSubtitleLanguage: hints.subtitles }),
-    });
+    };
+    askedFrom = fromMs;
+    unmet = undefined;
+    const saved = unlimited ? null : server.savedLimit();
+    const answer = saved === null ? server.start(request) : askWithin(saved, request);
     // Tracked until it answers, across sessions on this server: an answer arriving after this session closed
     // ends its playback, and a replacement the limit refuses meanwhile waits for that end below.
     trackPending(pendingPlaysByServer, server, answer);
     return answer;
+  }
+
+  async function askWithin(saved: NonNullable<ReturnType<PlaybackServer["savedLimit"]>>, request: PlayRequest) {
+    const within = await startWithin(saved, request, target, server, endPlayback, leaving.signal);
+    unmet = within.unmet;
+    if (within.answer.kind === "ok" && within.limited) limits.set(within.answer.value.id, within.limited);
+    return within.answer;
   }
 
   // Signs show only where nothing else decided the subtitles: not a pick, a kept choice or Off.
@@ -347,11 +367,16 @@ export function createSession(
     return { ...audio, refusedId: refusedPick, refusals: soundRefusals, pendingId: inFlight()?.audio };
   }
 
+  function limitNow() {
+    const limited = limits.get(reports.current?.id ?? "");
+    return limited ? { limit: limited.limit } : {};
+  }
+
   // soundChanged: the Audio rows say so even where the account limit ended the playback the film is still playing from.
   function showPlaying(soundChanged = false) {
     if (closed || (endedCurrent && !soundChanged)) return;
     if (shown && playing) {
-      set({ status: "playing", source: shown.source, audio: audioNow(shown.audio), subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids() });
+      set({ status: "playing", source: shown.source, audio: audioNow(shown.audio), subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids(), ...limitNow() });
     }
   }
 
@@ -380,7 +405,7 @@ export function createSession(
     const plays = device.audio ?? [];
     const audio = { versionId: playback.versionId, tracks: playback.audio, how: playback.how, plays };
     shown = { source: withSound(playback, source), audio, pickedId: playback.selectedSubtitleTrackId };
-    set({ status: "playing", source: shown.source, audio: audioNow(audio), subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids() });
+    set({ status: "playing", source: shown.source, audio: audioNow(audio), subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids(), ...limitNow() });
   }
 
   // What plays has changed under the film, as when the server moves it to another version: the menus, the facts and
@@ -915,6 +940,15 @@ export function createSession(
         subtitlePick = undefined;
       }
       restart(paused);
+    },
+    limitChanged: () => {
+      unlimited = false;
+      restart(viewerPaused());
+    },
+    playWithoutLimit: () => {
+      unlimited = true;
+      set({ status: "starting" });
+      void begin(askedFrom, false);
     },
     filmHeld: (paused) => {
       waitsPaused = paused;

@@ -10,6 +10,8 @@ import { answerWait } from "../signIn/client.ts";
 import { forgetFilmStart, noteFilmStart, noteStreamStart, seekFilm } from "./filmClock.ts";
 import { mediaLink } from "./playbackAnswer.ts";
 import { createSession, type PlaybackServer, type Session, type SessionState } from "./playbackSession.ts";
+import type { LimitFacts } from "./playbackSessionTypes.ts";
+import type { PictureLimit } from "../data/pictureLimit.ts";
 
 const origin = "https://films.example";
 
@@ -74,6 +76,9 @@ interface FakeOptions {
   holdEnd?: () => Promise<void> | undefined;
   // Whether an end, by its count from 0, never lands at all.
   rejectEnd?: (count: number) => boolean;
+  // The viewer's Picture limit, and what the server and display say under it.
+  limit?: () => PictureLimit | null;
+  limitFacts?: LimitFacts;
 }
 
 function fakeServer(options: FakeOptions = {}) {
@@ -149,6 +154,8 @@ function fakeServer(options: FakeOptions = {}) {
       return options.linkAnswers ?? true;
     },
     subtitleText: (_mediaLink, link, signal) => options.subtitleText?.(link, signal) ?? Promise.resolve("WEBVTT"),
+    savedLimit: () => options.limit?.() ?? null,
+    limitFacts: async () => options.limitFacts,
   };
   // The server stops counting a playback live for its silence, as it does after the silence window.
   const silence = (id: string) => live.delete(id);
@@ -4807,4 +4814,89 @@ test("a refused sound stops waiting at once where the account limit ended the fi
     assert.equal(playingAudio(states)?.refusedId, "french", order);
     session.close();
   }
+}));
+
+const largeFilm = { id: "version", state: "ready", picture: { codec: "hevc", width: 3840, height: 2160, hdr: "hdr10" }, chapters: null, lengthMs: null, tracks: null };
+
+function factsWithRenditions(...heights: (720 | 540)[]): LimitFacts {
+  const renditions = heights.map((height) => ({
+    id: `r${height}`, delivery: "hls",
+    picture: { codec: "h264", sent: "re-encoded", width: height === 720 ? 1280 : 960, height, hdr: "hdr10", shown: "sdr", rangePreservation: "range-conversion" },
+  }));
+  return { playability: new Map([["version", { playable: true, renditions }]]), showsHdr: false };
+}
+
+function sentAt(width: number, height: number) {
+  return (answer: Playback): Playback => ({ ...answer, how: { ...answer.how, picture: { ...answer.how.picture, width, height } } });
+}
+
+async function openLimited(options: FakeOptions, target: Parameters<typeof createSession>[0] = { titleId: "film", versions: [largeFilm] }) {
+  const fake = fakeServer(options);
+  const states: SessionState[] = [];
+  const video = new FakeVideo();
+  const session = createSession(target, fake.server, (state) => states.push(state), [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+  return { ...fake, states, video, session };
+}
+
+function capOf(request: PlayRequest | undefined) {
+  return { maxBitrate: request?.maxBitrate, renditionId: request?.renditionId, versionId: request?.versionId };
+}
+
+test("every Play carries the limit and the rendition of its size, and a new limit starts again in place", withTimers(async () => {
+  let limit: PictureLimit = 720;
+  const { session, started, video, states } = await openLimited({ limit: () => limit, limitFacts: factsWithRenditions(720, 540), answer: sentAt(960, 540) });
+  assert.deepEqual(capOf(started[0]), { maxBitrate: 7_152_000, renditionId: "r720", versionId: "version" });
+  assert.equal((states.at(-1) as { limit?: number }).limit, 720);
+
+  video.currentTime = 30;
+  session.chooseAudio("sound");
+  await settle();
+  assert.deepEqual(capOf(started[1]), { maxBitrate: 7_152_000, renditionId: "r720", versionId: "version" });
+
+  limit = 540;
+  session.limitChanged();
+  await settle();
+  assert.deepEqual(capOf(started[2]), { maxBitrate: 4_128_000, renditionId: "r540", versionId: "version" });
+  assert.equal(started[2]?.startMs, 30_000);
+  assert.equal(started[2]?.audioTrackId, "sound");
+  assert.equal((states.at(-1) as { limit?: number }).limit, 540);
+  session.close();
+}));
+
+test("a limit that can't be met is refused, and can be left off for this play only", withTimers(async () => {
+  const { session, started, states } = await openLimited({ limit: () => 720, limitFacts: factsWithRenditions() });
+  assert.equal(started.length, 0);
+  assert.deepEqual(states.at(-1), { status: "refused", reason: "data-cap-not-met", action: "choose-another", unmet: { limit: 720, picked: false } });
+
+  session.playWithoutLimit();
+  await settle();
+  assert.deepEqual(capOf(started[0]), { maxBitrate: undefined, renditionId: undefined, versionId: undefined });
+  assert.equal(states.at(-1)?.status, "playing");
+  assert.equal((states.at(-1) as { limit?: number }).limit, undefined);
+  session.close();
+}));
+
+test("a picture that comes back larger than the limit is ended and asked once more, never a third time", withTimers(async () => {
+  const unnamed = { titleId: "film", versions: [{ ...largeFilm, picture: null }] };
+  const { session, started, calls, states } = await openLimited({ limit: () => 720, limitFacts: factsWithRenditions(720), answer: sentAt(3840, 2160) }, unnamed);
+  assert.deepEqual(started.map(capOf), [
+    { maxBitrate: 7_152_000, renditionId: undefined, versionId: undefined },
+    { maxBitrate: 7_152_000, renditionId: "r720", versionId: "version" },
+  ]);
+  assert.deepEqual(calls, ["end", "end"]);
+  assert.equal(states.at(-1)?.status, "refused");
+  session.close();
+}));
+
+test("a rendition the limit added and the server no longer has is a limit that can't be met, a refused track is not", withTimers(async () => {
+  const gone = await openLimited({ limit: () => 720, limitFacts: factsWithRenditions(720), refuseRequest: () => ({ kind: "refused", reason: "rendition-unavailable", action: "choose-another" }) });
+  assert.equal((gone.states.at(-1) as { reason?: string }).reason, "data-cap-not-met");
+  gone.session.close();
+
+  const track = await openLimited({ limit: () => 720, limitFacts: factsWithRenditions(720), refuseRequest: () => ({ kind: "refused", reason: "track-unavailable", action: "retry" }) });
+  assert.equal((track.states.at(-1) as { reason?: string }).reason, "track-unavailable");
+  track.session.close();
 }));

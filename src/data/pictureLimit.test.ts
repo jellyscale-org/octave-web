@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { PlayableHere, Rendition, Version } from "../contract/models.ts";
+import { ceilingOf, effectiveLimit, offeredLimits, planPlay, type PlayFacts } from "./pictureLimit.ts";
+
+function version(id: string, width: number, height: number, hdr = "sdr"): Version {
+  return { id, state: "ready", picture: { codec: "hevc", width, height, hdr }, chapters: null, lengthMs: null, tracks: null };
+}
+
+function reencoded(width: number, height: number, shown = "sdr"): Rendition {
+  const picture = { codec: "h264", sent: "re-encoded", width, height, hdr: "hdr10", shown, rangePreservation: "range-conversion" };
+  return { id: `${width}x${height}-${shown}`, delivery: "hls", picture };
+}
+
+function playable(...renditions: Rendition[]): PlayableHere {
+  return { playable: true, renditions };
+}
+
+const film = version("film", 3840, 2160);
+
+function plan(facts: Partial<PlayFacts>) {
+  return planPlay({ limit: 720, versions: [film], playability: new Map(), showsHdr: false, ...facts });
+}
+
+test("each size asks for the contract's ceiling, so its own re-encode fits", () => {
+  assert.deepEqual([1080, 720, 540, 360, 240].map((limit) => ceilingOf(limit as 1080)), [15_792_000, 7_152_000, 4_128_000, 1_968_000, 1_006_800]);
+});
+
+test("a choice under the server's minimum is never offered, and a saved one becomes the smallest offered", () => {
+  assert.deepEqual(offeredLimits(undefined), [1080, 720, 540, 360, 240]);
+  assert.deepEqual(offeredLimits(1_006_800), [1080, 720, 540, 360, 240]);
+  assert.deepEqual(offeredLimits(2_000_000), [1080, 720, 540]);
+  assert.equal(effectiveLimit(240, 2_000_000), 540);
+  assert.equal(effectiveLimit(720, 2_000_000), 720);
+  assert.equal(effectiveLimit(null, 2_000_000), null);
+});
+
+test("a film within the limit is sent under the cap with no rendition", () => {
+  assert.deepEqual(plan({ versions: [version("film", 1280, 536)] }), { kind: "send", maxBitrate: 7_152_000, versionId: undefined });
+});
+
+test("a larger film names the rendition of the limit's size, whatever its shape", () => {
+  for (const [width, height] of [[1280, 720], [960, 720], [1280, 534]] as const) {
+    const playability = new Map([["film", playable(reencoded(1920, 1080), reencoded(width, height), reencoded(960, 402))]]);
+    assert.deepEqual(plan({ playability }), { kind: "send", maxBitrate: 7_152_000, versionId: "film", renditionId: `${width}x${height}-sdr` });
+  }
+});
+
+test("the HDR rendition only where the display shows HDR", () => {
+  const playability = new Map([["film", playable(reencoded(1280, 720, "hdr10"), reencoded(1280, 720))]]);
+  assert.equal((plan({ playability, showsHdr: true }) as { renditionId: string }).renditionId, "1280x720-hdr10");
+  assert.equal((plan({ playability }) as { renditionId: string }).renditionId, "1280x720-sdr");
+});
+
+test("a larger film with no rendition of the size can't meet the limit", () => {
+  const sent: Rendition = { ...reencoded(1280, 720), picture: { ...reencoded(1280, 720).picture, sent: "as-it-is" } };
+  const strange: Rendition = { ...reencoded(1280, 720), delivery: "carrier-pigeon" };
+  const playability = new Map([["film", playable(sent, strange, reencoded(960, 540))]]);
+  assert.deepEqual(plan({ playability }), { kind: "cannot-meet" });
+  assert.deepEqual(plan({}), { kind: "cannot-meet" });
+});
+
+test("with several versions and none picked by hand, one within the limit is named", () => {
+  const versions = [film, version("small", 854, 480), version("middle", 1280, 720), version("middle-hdr", 1280, 720, "hdr10")];
+  assert.equal((plan({ versions }) as { versionId: string }).versionId, "middle");
+  assert.equal((plan({ versions, showsHdr: true }) as { versionId: string }).versionId, "middle-hdr");
+  // One that can't play here is not named.
+  const playability = new Map([["middle", { playable: false }]]);
+  assert.equal((plan({ versions, playability }) as { versionId: string }).versionId, "middle-hdr");
+});
+
+test("a version picked by hand is never replaced", () => {
+  const versions = [film, version("small", 854, 480)];
+  const playability = new Map([["film", playable(reencoded(1280, 720))]]);
+  assert.deepEqual(plan({ versions, playability, picked: "film" }), { kind: "send", maxBitrate: 7_152_000, versionId: "film", renditionId: "1280x720-sdr" });
+  assert.deepEqual(plan({ versions, picked: "film" }), { kind: "cannot-meet" });
+});
+
+test("when no version is within the limit, the one asked for is converted first", () => {
+  const versions = [film, version("other", 1920, 1080)];
+  const playability = new Map([["film", playable(reencoded(1280, 720))], ["other", playable(reencoded(1280, 720))]]);
+  assert.equal((plan({ versions, playability }) as { versionId: string }).versionId, "film");
+  assert.equal((plan({ versions, playability, asked: "other" }) as { versionId: string }).versionId, "other");
+});
+
+test("the request never goes under the server's minimum", () => {
+  const sent = plan({ limit: 240, minimum: 1_100_000, versions: [version("film", 320, 240)] });
+  assert.deepEqual(sent, { kind: "send", maxBitrate: 1_968_000, versionId: undefined });
+});

@@ -1,5 +1,5 @@
-import { decodePlayabilityAnswer } from "../contract/answers.ts";
-import type { DeviceStatement, Version } from "../contract/models.ts";
+import { decodeIdentity, decodePlayabilityAnswer } from "../contract/answers.ts";
+import type { DeviceStatement, PlayableHere, Version } from "../contract/models.ts";
 import { callServer } from "../signIn/client.ts";
 
 // The versions the server says can't play on this device, each with its reason.
@@ -21,6 +21,33 @@ export function cannotPlayHere(body: unknown): CannotPlayHere {
 export async function askPlayability(titleId: string, device: DeviceStatement, signal: AbortSignal): Promise<CannotPlayHere> {
   const answer = await callServer("getTitlePlayability", { titleId, body: { device }, signal });
   return answer.kind === "ok" ? cannotPlayHere(answer.body) : noneRuledOut;
+}
+
+// What the server says of each version here, with its renditions; none when it can't be read.
+export async function playabilityHere(titleId: string, device: DeviceStatement, signal: AbortSignal): Promise<ReadonlyMap<string, PlayableHere> | undefined> {
+  const answer = await callServer("getTitlePlayability", { titleId, body: { device }, signal });
+  if (answer.kind !== "ok") return undefined;
+  try {
+    return new Map(decodePlayabilityAnswer(answer.body).versions.map((version) => [version.id, version.playableHere]));
+  } catch {
+    return undefined;
+  }
+}
+
+// The smallest data cap the server holds a playback under, where its identity says one.
+export function minimumCapOf(body: unknown): number | undefined {
+  try {
+    const { versions } = decodeIdentity(body);
+    const served = versions.find((version) => version.version === "v1") ?? versions.at(0);
+    return served?.minimums?.["startPlayback"]?.["maxBitrate"];
+  } catch {
+    return undefined;
+  }
+}
+
+export async function minimumCap(signal?: AbortSignal): Promise<number | undefined> {
+  const answer = await callServer("identity", { signal });
+  return answer.kind === "ok" ? minimumCapOf(answer.body) : undefined;
 }
 
 // The version Play names: the viewer's choice while it is listed and can play. Else none while the first listed can

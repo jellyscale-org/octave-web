@@ -148,7 +148,7 @@ function rememberedDecodes(decodes: Decodes): Decodes {
 const statements = new Map<boolean, Promise<DeviceStatement>>();
 let display: MediaQueryList | undefined;
 
-function displayShowsHdr(): boolean {
+export function displayShowsHdr(): boolean {
   if (display === undefined) {
     display = window.matchMedia("(dynamic-range: high)");
     display.addEventListener("change", () => statements.clear());
