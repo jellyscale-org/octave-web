@@ -117,6 +117,13 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
     back?.focus({ preventScroll: true });
   }
 
+  // The viewer may have moved on while the row read "Watched": focus goes back only if it is still in the menu, or nowhere.
+  function closeConfirmed() {
+    const focused = document.activeElement;
+    const panel = menu.current?.closest("dialog") ?? menu.current;
+    close(!focused || focused === document.body || Boolean(panel?.contains(focused)));
+  }
+
   // Opened from a control, it follows that control as the page scrolls or the window resizes; opened at the pointer,
   // it stays at that point, kept inside the window.
   const atPointer = point.y === point.flipY;
@@ -270,7 +277,7 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
     if (stillOpen && outcome === "done" && confirms) {
       setFailure(null);
       setConfirmed(true);
-      closing.current = window.setTimeout(close, confirmMilliseconds);
+      closing.current = window.setTimeout(closeConfirmed, confirmMilliseconds);
       return;
     }
     if (stillOpen) close();
