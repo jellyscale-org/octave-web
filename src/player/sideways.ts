@@ -5,6 +5,9 @@
 // A phone or tablet: the same test decides the lock and which controls the player leaves to the device.
 export const touchScreen = "(pointer: coarse)";
 
+// A phone: touch, with the window's shorter side under 600 px.
+export const phoneScreen = "(pointer: coarse) and (max-width: 599.98px), (pointer: coarse) and (max-height: 599.98px)";
+
 // The parts of a click that say whether it opens the player in this tab.
 interface Press {
   button: number;
