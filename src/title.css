@@ -267,11 +267,32 @@
 }
 
 /* More: a round button beside Play, kept at the play button's own height and clear of its words. */
+/* A refused mark shows under the check button, where its name would, and takes no room from the page. */
+.watched-button {
+  position: relative;
+  display: flex;
+}
+
+.watched-button__failure {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: calc(100% + var(--sys-space-s));
+  inset-inline-end: 0;
+  inline-size: max-content;
+  max-inline-size: 13rem;
+  padding: var(--sys-space-xs) var(--sys-space-s);
+  border: var(--ref-border-hairline) solid var(--sys-color-line-strong);
+  border-radius: var(--ref-radius-small);
+  background: var(--comp-sheet-fill);
+  color: var(--sys-color-text-primary);
+}
+
 .title-more {
   display: contents;
 }
 
-.title-page .title-more > .icon-button {
+.title-page .title-more > .icon-button,
+.title-page .watched-button > .icon-button {
   inline-size: var(--sys-size-control);
   block-size: var(--sys-size-control);
 }

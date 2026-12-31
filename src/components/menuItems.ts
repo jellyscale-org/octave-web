@@ -14,6 +14,8 @@ export interface MenuTarget {
   showDetails?: boolean;
   // The server took the mark or the removal, and the lists are being asked for again.
   onAccepted?: () => void;
+  // The menu's rows where the title's own facts don't give them, as for an episode.
+  rows?: readonly MenuItem[];
 }
 
 interface MenuLink {
@@ -23,9 +25,13 @@ interface MenuLink {
   external?: boolean;
 }
 
-interface MenuChange {
+export interface MenuChange {
   action: WatchAction;
   label: string;
+  // What the change is asked about; a sample's card has none, so its row does nothing.
+  titleId?: string;
+  // A poster shows no mark, so its row says "Watched" for a moment once marked.
+  confirms?: boolean;
 }
 
 export type MenuItem = MenuLink | MenuChange;
@@ -56,22 +62,33 @@ function continueItems(title: DisplayTitle, resume: NonNullable<DisplayTitle["re
   const page = `/title/${title.id}`;
   return [
     { action: "details", label: words["action.details"](), to: page },
-    { action: "mark", label: resume.episode?.mark ?? words["action.markWatched"]() },
-    { action: "remove", label: words["action.removeFromContinue"]() },
+    { action: "mark", titleId: resume.playId, label: resume.episode?.mark ?? words["action.markWatched"]() },
+    { action: "remove", titleId: resume.playId, label: words["action.removeFromContinue"]() },
     { action: "openNewTab", label: words["action.openInNewTab"](), to: page, external: true },
     { action: "resume", label: resume.episode?.action ?? words[resume.started ? "action.resume" : "action.play"](), to: resumePath(title) },
   ];
 }
 
+// The row that marks a title, or marks it back.
+export function watchedRow(titleId: string, watched: boolean): MenuChange {
+  if (watched) return { action: "unmark", titleId, label: words["action.markNotWatched"]() };
+  return { action: "mark", titleId, label: words["action.markWatched"]() };
+}
+
 // One order, everywhere: what does not apply is left out, and nothing shows disabled.
-export function menuItems(target: MenuTarget, viewer: ViewerValue): MenuItem[] {
+export function menuItems(target: MenuTarget, viewer: ViewerValue): readonly MenuItem[] {
+  if (target.rows) return target.rows;
   if (target.title.resume) return continueItems(target.title, target.title.resume);
   const items: MenuItem[] = [];
   const hasPlace = viewer.hasPlace(target.hasPlace);
-  if (target.showDetails) {
-    items.push({ action: "details", label: words["action.details"](), to: detailsPath(target) });
-    items.push({ action: "openNewTab", label: words["action.openInNewTab"](), to: detailsPath(target), external: true });
+  if (target.showDetails) items.push({ action: "details", label: words["action.details"](), to: detailsPath(target) });
+  // A server's film poster; a whole show is marked on its page.
+  if (target.title.listOnly && target.title.kind === "film") {
+    const row = watchedRow(target.title.id, viewer.isWatched(target.title.watched));
+    // "Watched" answers a mark alone: after unmarking, the menu closes at once.
+    items.push({ ...row, confirms: row.action === "mark" });
   }
+  if (target.showDetails) items.push({ action: "openNewTab", label: words["action.openInNewTab"](), to: detailsPath(target), external: true });
 
   const current = target.episode && target.season
     ? { season: target.season, episode: target.episode }

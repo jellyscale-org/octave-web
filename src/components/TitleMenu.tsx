@@ -10,18 +10,20 @@ import {
 import { Link } from "react-router";
 import { noteCard } from "../data/serverLists.ts";
 import { useViewer } from "../data/viewer.tsx";
-import { changeWatching, type WatchAction } from "../data/watchActions.ts";
+import { changeWatching } from "../data/watchActions.ts";
 import { goSideways } from "../player/sideways.ts";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
 import { swallow, swallowRestOfPress } from "./menuDismiss.ts";
-import { menuItems, type MenuTarget } from "./menuItems.ts";
+import { menuItems, type MenuChange, type MenuTarget } from "./menuItems.ts";
 import { closeSheet, MenuPanel } from "./MenuPanel.tsx";
 import { pointAround, type MenuPoint } from "./menuPlacement.ts";
 import { useMenuSheet } from "./useMedia.ts";
 
 const holdMilliseconds = 500;
 const moveTolerance = 10;
+// How long a marked poster's row reads "Watched" before its menu closes.
+const confirmMilliseconds = 1200;
 
 interface Point {
   x: number;
@@ -30,10 +32,12 @@ interface Point {
 
 const accepted = {
   mark: words["toast.markedWatched"],
+  unmark: words["toast.markedNotWatched"],
   remove: words["toast.removedFromContinue"],
 };
 const refused = {
   mark: words["error.markWatched"],
+  unmark: words["error.markWatched"],
   remove: words["error.removeFromContinue"],
 };
 
@@ -71,8 +75,9 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
   const openingEvent = useRef<Event | null>(null);
   const openingGesture = useRef(false);
   const [open, setOpen] = useState(false);
-  // One change at a time: another press waits for the answer to the first.
-  const asking = useRef(false);
+  // The row just marked reads "Watched" until the menu closes itself.
+  const [confirmed, setConfirmed] = useState(false);
+  const closing = useRef<number>(undefined);
   // Each failure is a new line, so the same words are heard again.
   const [failure, setFailure] = useState<{ message: string; attempt: number } | null>(null);
   const [point, setPoint] = useState<MenuPoint>({ x: 0, y: 0, flipY: 0 });
@@ -89,21 +94,32 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
   }
 
   useEffect(() => stopHold, []);
+  useEffect(() => () => window.clearTimeout(closing.current), []);
+
+  function forgetConfirmation() {
+    window.clearTimeout(closing.current);
+    setConfirmed(false);
+  }
 
   function openAt(location?: Point, keepRelease = false, pressed?: HTMLElement) {
     ignoreRelease.current = keepRelease;
     opener.current = openerIn(anchor.current, pressed);
     // At the pointer that opened it; else by the control that did.
     setPoint(location ? { x: location.x, y: location.y, flipY: location.y } : pointBy(opener.current));
+    forgetConfirmation();
     setFailure(null);
     setOpen(true);
   }
 
   function close(returnFocus = true) {
+    forgetConfirmation();
     closeSheet(menu.current);
     setOpen(false);
     openingGesture.current = false;
-    if (returnFocus) opener.current?.focus({ preventScroll: true });
+    if (!returnFocus) return;
+    // The page may have drawn the opener anew while the menu was open.
+    const back = opener.current?.isConnected ? opener.current : openerIn(anchor.current);
+    back?.focus({ preventScroll: true });
   }
 
   // Opened from a control, it follows that control as the page scrolls or the window resizes; opened at the pointer,
@@ -246,12 +262,9 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
 
   // Nothing changes until the server says yes. A failure keeps the menu open and says so above its rows; one that comes
   // once the viewer has closed the menu is said as a message instead.
-  async function change(action: WatchAction) {
-    const playId = target.title.resume?.playId;
-    if (playId === undefined || asking.current) return;
-    asking.current = true;
-    const outcome = await changeWatching(action, playId);
-    asking.current = false;
+  async function change({ action, titleId, confirms }: MenuChange) {
+    if (titleId === undefined || confirmed) return;
+    const outcome = await changeWatching(action, titleId);
     if (outcome === "stale") return;
     const stillOpen = menu.current !== null;
     if (outcome === "failed" && stillOpen) {
@@ -259,6 +272,12 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
       return;
     }
     viewer.notify(outcome === "done" ? accepted[action]() : refused[action]());
+    if (stillOpen && outcome === "done" && confirms) {
+      setFailure(null);
+      setConfirmed(true);
+      closing.current = window.setTimeout(close, confirmMilliseconds);
+      return;
+    }
     if (stillOpen) close();
     if (outcome === "done") target.onAccepted?.();
   }
@@ -292,7 +311,8 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
           <div className="menu__body" role="menu" aria-label={name}>
             <ul className="menu__list" role="none">
               {items.map((item) => (
-                <li key={item.action} role="none">
+                // Marking and marking back are one row, which keeps its button and so its focus.
+                <li key={item.action === "unmark" ? "mark" : item.action} role="none">
                   {"to" in item ? (
                     <Link
                       className={rowClass}
@@ -309,8 +329,8 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
                       {item.label}
                     </Link>
                   ) : (
-                    <button className={rowClass} role="menuitem" type="button" onClick={() => void change(item.action)}>
-                      {item.label}
+                    <button className={rowClass} role="menuitem" type="button" onClick={() => void change(item)}>
+                      {confirmed && item.action !== "remove" ? <><Icon name="check-fill" />{words["title.watched"]()}</> : item.label}
                     </button>
                   )}
                 </li>

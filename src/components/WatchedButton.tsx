@@ -1,0 +1,48 @@
+import { useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useViewer } from "../data/viewer.tsx";
+import { changeWatching } from "../data/watchActions.ts";
+import { words } from "../words.ts";
+import { Icon } from "./Icons.tsx";
+
+// A film's check button: a toggle that acts at once. Its name says which way it stands, so no pressed state is announced.
+export function WatchedButton({ titleId, watched }: { titleId: string; watched: boolean }) {
+  const viewer = useViewer();
+  const [failed, setFailed] = useState(false);
+  const name = words[watched ? "title.watched" : "action.markWatched"]();
+
+  async function toggle(event: MouseEvent) {
+    // A double click is one press, however fast the server answers.
+    if (event.detail > 1) return;
+    setFailed(false);
+    const outcome = await changeWatching(watched ? "unmark" : "mark", titleId);
+    if (outcome === "failed") setFailed(true);
+    if (outcome === "done") viewer.notify(words[watched ? "toast.markedNotWatched" : "toast.markedWatched"]());
+  }
+
+  // Enter held down is one press too.
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key === "Enter" && event.repeat) event.preventDefault();
+  }
+
+  return (
+    <span className="watched-button">
+      <button
+        className="icon-button"
+        type="button"
+        aria-label={name}
+        title={failed ? undefined : name}
+        onClick={(event) => void toggle(event)}
+        onKeyDown={onKeyDown}
+        onBlur={() => setFailed(false)}
+      >
+        <Icon name={watched ? "check-fill" : "check"} />
+      </button>
+      {failed && (
+        <span className="menu__alert watched-button__failure" role="alert">
+          <Icon name="alert" />
+          {words["error.markWatched"]()}
+        </span>
+      )}
+    </span>
+  );
+}

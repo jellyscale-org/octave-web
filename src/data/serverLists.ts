@@ -38,7 +38,7 @@ const serverOrder: Record<SortId, Required<Pick<CatalogRequest, "sort" | "order"
 
 const pageSize = 100;
 
-type Listed = Pick<Film | Show, "id" | "name" | "year" | "poster" | "widePicture"> & Partial<Pick<Film, "label">>;
+type Listed = Pick<Film | Show, "id" | "name" | "year" | "poster" | "widePicture"> & Partial<Pick<Film, "label" | "watched">>;
 
 function listedArt(entry: Listed): DisplayTitle["art"] {
   const poster = posterArt(entry.poster)?.poster;
@@ -63,10 +63,10 @@ export function knownCard(id: string): DisplayTitle | undefined {
   return listsFromServer ? keptCards.kept(id) : undefined;
 }
 
-// The list tells a name, a year, a film's label and its pictures; everything else waits for the title's own page.
+// The list tells a name, a year, a film's label and watched mark, and its pictures; everything else waits for the title's own page.
 export function displayed(entry: Listed, kind: DisplayTitle["kind"]): DisplayTitle {
   const label = cleanName(entry.label ?? "") || undefined;
-  return { id: entry.id, name: entry.name, kind, year: entry.year ?? 0, minutes: 0, seed: 0, label, listOnly: true, art: listedArt(entry) };
+  return { id: entry.id, name: entry.name, kind, year: entry.year ?? 0, minutes: 0, seed: 0, label, watched: entry.watched, listOnly: true, art: listedArt(entry) };
 }
 
 // The index has no place for other scripts; they file under # there, as the app files them.

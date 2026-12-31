@@ -566,6 +566,10 @@ a {
   --icon-source: url("../public/icons/check.svg");
 }
 
+.icon--check-fill {
+  --icon-source: url("../public/icons/check-fill.svg");
+}
+
 .icon--down {
   --icon-source: url("../public/icons/down.svg");
 }

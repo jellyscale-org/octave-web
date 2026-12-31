@@ -640,7 +640,9 @@ function listTitles(request: IncomingMessage, response: ServerResponse, kind: "f
   if (start < 0) return refuse(response, "invalid-request");
   const page = titles.slice(start, start + limit);
   const after = titles[start + limit];
-  const entries = page.map((title) => (kind === "films" ? { ...title, label: null, widePicture: null } : { ...title, widePicture: null }));
+  const entries = page.map((title) => (kind === "films"
+    ? { ...title, label: null, widePicture: null, watched: watchingChanges.isWatched(profile, title.id) }
+    : { ...title, widePicture: null }));
   json(response, 200, { [kind]: entries, next: after ? cursor(sort, order, after.id) : null });
 }
 
@@ -1102,7 +1104,7 @@ function getTitle(request: IncomingMessage, response: ServerResponse, id: string
   if (!details) return refuse(response, "title-not-found");
   const poster = detailPosters.get(String(details.id));
   const known = { ...details, ...(poster === undefined ? {} : { poster }) } as Shaped & { id: string; name: string; year: number | null };
-  json(response, 200, asMatched(session, known));
+  json(response, 200, asMatched(session, watchingChanges.seen(profileOf(request, session), known, continuingNow(request, session)) as typeof known));
 }
 
 // Play, as the contract describes it: the fake has one film, VP9 and Opus in MP4, which any title that plays sends

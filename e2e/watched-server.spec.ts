@@ -1,0 +1,107 @@
+import { expect, test, type Page } from "@playwright/test";
+import { emptyBrowser, fakeServerAddress } from "./servers.ts";
+import { seedSignIn } from "./signIn.ts";
+
+// Marking films, shows and episodes as watched from their pages and posters, against the local fake of jellyscale.
+// 12 Rooms is a film stopped part-way, and The Harbour a show stopped in its second episode.
+test.use({ storageState: emptyBrowser, viewport: { width: 1440, height: 900 } });
+
+async function fakeCookie(page: Page, name: string, value: string) {
+  await page.context().addCookies([{ name, value, url: fakeServerAddress }]);
+}
+
+async function open(page: Page, path: string) {
+  await fakeCookie(page, "fake-continue", "yes");
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}${path}`);
+}
+
+// The marks asked of the server so far.
+function marks(page: Page): string[] {
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/watched") && request.method() === "PUT") sent.push(request.url());
+  });
+  return sent;
+}
+
+const says = (page: Page, message: string) => expect(page.getByRole("status").filter({ hasText: message })).toBeVisible();
+const primary = (page: Page) => page.locator("[data-focus-key='title/primary']");
+
+test("a film is marked and unmarked in place: focus and picks stay, and Resume turns into Play", async ({ page }) => {
+  const sent = marks(page);
+  await open(page, "#/title/film-rooms");
+  await expect(primary(page)).toContainText("Resume");
+  await page.getByRole("button", { name: /^Audio/ }).click();
+  await page.getByRole("menuitemradio", { name: /^French/ }).click();
+
+  const check = page.getByRole("button", { name: "Mark as watched", exact: true });
+  await check.focus();
+  await page.keyboard.press("Enter");
+  await says(page, "Marked as watched.");
+  const watched = page.getByRole("button", { name: "Watched", exact: true });
+  await expect(watched).toBeFocused();
+  await expect(watched).not.toHaveAttribute("aria-pressed");
+  await expect(primary(page)).not.toContainText("Resume");
+  await expect(page.getByRole("button", { name: /^Audio French/ })).toBeVisible();
+
+  // A double press unmarks once, and marks nothing back.
+  await watched.dblclick();
+  await says(page, "Marked as not watched.");
+  await expect(check).toBeVisible();
+  expect(sent).toHaveLength(2);
+
+  await fakeCookie(page, "fake-refuse-watching", "failed");
+  await check.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t mark it as watched. Try again.");
+  await expect(check).toBeFocused();
+});
+
+const item = (page: Page, name: string) => page.getByRole("menuitem", { name, exact: true });
+const rows = ["Details", "Mark as watched", "Open in new tab", "Play"];
+const unmarkRows = ["Details", "Mark as not watched", "Open in new tab", "Play"];
+
+test("a film's poster is marked from its menu, which says so and closes, and a show's has no mark row", async ({ page }) => {
+  await open(page, "");
+  const added = page.getByRole("region", { name: "Recently added" });
+  await added.getByRole("link", { name: /^The Harbour/ }).click({ button: "right" });
+  await expect(page.getByRole("menuitem")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  const poster = added.getByRole("link", { name: /^North 10/ });
+  await poster.press("Shift+F10");
+  await expect(page.getByRole("menuitem")).toHaveText(rows);
+  await item(page, "Mark as watched").press("Enter");
+  await expect(item(page, "Watched")).toBeFocused();
+  await expect(page.getByRole("menuitem")).toHaveCount(0);
+  await expect(poster).toBeFocused();
+  await says(page, "Marked as watched.");
+
+  // The row is asked for again, and the poster's menu follows what the server now says. Unmarking closes it.
+  await poster.press("Shift+F10");
+  await expect(page.getByRole("menuitem")).toHaveText(unmarkRows);
+  await item(page, "Mark as not watched").press("Enter");
+  await says(page, "Marked as not watched.");
+  await expect(poster).toBeFocused();
+
+  await page.goto(`${fakeServerAddress}#/films`);
+  const listed = page.getByRole("link", { name: /^12 Rooms/ });
+  await listed.click({ button: "right" });
+  await item(page, "Mark as watched").click();
+  await expect(item(page, "Watched")).toBeVisible();
+  await expect(page.getByRole("menuitem")).toHaveCount(0);
+  await expect(listed).toBeFocused();
+  await listed.click({ button: "right" });
+  await expect(page.getByRole("menuitem")).toHaveText(unmarkRows);
+  await page.keyboard.press("Escape");
+
+  // A search result carries no watched fact, so its row always marks, even for a film just marked.
+  await page.goto(`${fakeServerAddress}#/search?q=rooms`);
+  const found = page.getByRole("link", { name: /^12 Rooms/ });
+  await found.click({ button: "right" });
+  await expect(page.getByRole("menuitem")).toHaveText(rows);
+  await item(page, "Mark as watched").click();
+  await expect(item(page, "Watched")).toBeVisible();
+  await expect(page.getByRole("menuitem")).toHaveCount(0);
+  await expect(found).toBeFocused();
+});
