@@ -257,3 +257,33 @@
     background: color-mix(in srgb, var(--player-ground) 94%, transparent);
   }
 }
+
+/* A phone skips by a double-tap on the picture, so its skip buttons take no room in the row and no taps. A screen
+   reader and the keyboard still have them; with keyboard focus one shows at the middle of the picture's edge on that side. */
+@media (pointer: coarse) and (max-width: 599.98px), (pointer: coarse) and (max-height: 599.98px) {
+  .player__controls .player-row .player-icon--skip {
+    position: fixed;
+    inset-block-start: calc(50% - var(--target) / 2);
+    background: rgb(0 0 0 / 50%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .player__controls .player-row .player-icon--skip-back {
+    inset-inline-start: max(8px, env(safe-area-inset-left), var(--picture-side, 0px) + 8px);
+  }
+
+  .player__controls .player-row .player-icon--skip-forward {
+    inset-inline-end: max(8px, env(safe-area-inset-right), var(--picture-side, 0px) + 8px);
+  }
+
+  .player__controls .player-row .player-icon--skip:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* A double-tap never zooms the page; a pinch still does. */
+  .player {
+    touch-action: manipulation;
+  }
+}

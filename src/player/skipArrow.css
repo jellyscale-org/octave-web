@@ -1,0 +1,125 @@
+/* What a double-tap on a phone's picture shows. It takes no taps, so the next one reaches the picture. */
+.skip {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 150ms linear;
+}
+
+.skip[data-fading] {
+  opacity: 0;
+}
+
+.skip-arrow {
+  --skip-color: var(--sys-color-player-text-primary);
+  position: absolute;
+  display: grid;
+  place-items: center;
+  /* 200 of the drawing's units at the phone's scale, 40 to the TV's 72. */
+  inline-size: 111.1px;
+  block-size: 111.1px;
+  translate: -50% -50%;
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 50%));
+}
+
+.skip-arrow[data-loading] {
+  --skip-color: var(--ref-color-rose-300);
+}
+
+.skip-arrow > * {
+  grid-area: 1 / 1;
+}
+
+/* Mirrored for back, the number left as it reads. */
+.skip-arrow[data-side="back"] svg {
+  scale: -1 1;
+}
+
+.skip-arrow__turn {
+  transform-origin: 0 0;
+  /* One turn easing out, at most 540° a second. */
+  animation: skip-turn 1.05s cubic-bezier(0.39, 0.575, 0.565, 1);
+}
+
+.skip-arrow[data-loading] .skip-arrow__turn {
+  animation: skip-turn 0.8s linear infinite;
+}
+
+/* A dark edge like the subtitles', about 3.5 px each side, under the arrow. */
+.skip-arrow__edge {
+  fill: none;
+  stroke: rgb(0 0 0 / 80%);
+  stroke-width: 22.6;
+  stroke-linejoin: round;
+}
+
+.skip-arrow__ring {
+  fill: none;
+  stroke: var(--skip-color);
+  stroke-width: 10;
+}
+
+.skip-arrow__head {
+  fill: var(--skip-color);
+  stroke: var(--skip-color);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+
+.skip-arrow__number {
+  color: var(--sys-color-player-text-primary);
+  font-size: 27px;
+  font-weight: var(--ref-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-shadow: 0 0 3px rgb(0 0 0 / 80%), 0 0 4px rgb(0 0 0 / 80%);
+}
+
+.skip-arrow__number--minutes {
+  font-size: 21px;
+}
+
+.skip-arrow__number--long {
+  font-size: 17px;
+}
+
+.skip-line {
+  position: absolute;
+  block-size: 4px;
+  background: var(--ref-color-rose-300);
+}
+
+@keyframes skip-turn {
+  from {
+    rotate: -1turn;
+  }
+}
+
+/* The arrow keeps still; while it loads, rose, it pulses gently. */
+@media (prefers-reduced-motion: reduce) {
+  .skip-arrow__turn {
+    animation: none;
+  }
+
+  .skip-arrow[data-loading] .skip-arrow__turn {
+    animation: skip-pulse 1.5s ease-in-out infinite;
+  }
+}
+
+@keyframes skip-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (forced-colors: active) {
+  .skip-arrow,
+  .skip-arrow[data-loading] {
+    --skip-color: Highlight;
+  }
+
+  .skip-line {
+    background: Highlight;
+  }
+}

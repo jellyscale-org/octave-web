@@ -80,9 +80,6 @@ function useEndsAt(duration: number, time: number): string | undefined {
 // timeline on plain black, however short the window: the thin bands are for a window held sideways.
 const shortQuery = `(max-height: ${breakpoints["ref.breakpoint.height.player-short-max"]})`;
 const uprightQuery = `(orientation: portrait) and ${touchScreen}`;
-// The upright row's seven 48 px targets side by side, inside 12 px sides.
-const sevenFitQuery = `(min-width: ${7 * 48 + 2 * 12}px)`;
-
 type Layout = "bar" | "short" | "upright";
 
 function currentLayout(): Layout {
@@ -92,7 +89,7 @@ function currentLayout(): Layout {
 }
 
 function subscribeToLayout(change: () => void): () => void {
-  const queries = [shortQuery, uprightQuery, touchScreen, sevenFitQuery].map((query) => window.matchMedia(query));
+  const queries = [shortQuery, uprightQuery, touchScreen].map((query) => window.matchMedia(query));
   for (const query of queries) query.addEventListener("change", change);
   return () => {
     for (const query of queries) query.removeEventListener("change", change);
@@ -106,10 +103,6 @@ function useLayout(): Layout {
 // A phone or tablet leaves the volume to its own buttons and picture in picture to the system, in every layout.
 function useTouchScreen(): boolean {
   return useSyncExternalStore(subscribeToLayout, () => window.matchMedia(touchScreen).matches);
-}
-
-function useSevenFit(): boolean {
-  return useSyncExternalStore(subscribeToLayout, () => window.matchMedia(sevenFitQuery).matches);
 }
 
 // The web player's controls: Back alone at the top left, and one bar at the foot on a scrim of the
@@ -131,9 +124,6 @@ export function PlayerControls(props: ControlsProps) {
   // Upright takes the short screen's top band and timeline.
   const short = layout !== "bar";
   const touch = useTouchScreen();
-  // An upright row too narrow for seven leaves out Next episode; the countdown's Play now and Shift+N still reach it.
-  const sevenFit = useSevenFit();
-  const offersNext = layout !== "upright" || sevenFit;
   const topClass = { bar: "player-top", short: "player-top player-top--short", upright: "player-top player-top--short player-top--upright" }[layout];
   const panelClass = { bar: "player-panel", short: "player-panel player-panel--short", upright: "player-panel player-panel--short player-panel--upright" }[layout];
   const scrimClass = { bar: "player-foot-scrim", short: "player-foot-scrim player-foot-scrim--short", upright: "player-foot-scrim player-foot-scrim--short player-foot-scrim--upright" }[layout];
@@ -195,6 +185,7 @@ export function PlayerControls(props: ControlsProps) {
           <div className="player-row">
             <div className="player-row__group">
               <IconButton
+                className="player-icon--skip player-icon--skip-back"
                 icon="arrow-counter-clockwise"
                 label={words["action.skipBack"]({ count: controls.skipSeconds })}
                 onPress={() => controls.skip(-1)}
@@ -206,6 +197,7 @@ export function PlayerControls(props: ControlsProps) {
                 ref={props.pause}
               />
               <IconButton
+                className="player-icon--skip player-icon--skip-forward"
                 icon="arrow-clockwise"
                 label={words["action.skipForward"]({ count: controls.skipSeconds })}
                 onPress={() => controls.skip(1)}
@@ -238,7 +230,7 @@ export function PlayerControls(props: ControlsProps) {
             <div className="player-row__group">
               {offersTracks && menuButton("tracks", "subtitles-and-audio", words["action.subtitlesAndAudio"](), tracksKey)}
               {offersTracks && menu === "tracks" && <TracksMenu tracks={props.tracks} audio={props.audio} refusedSubtitle={props.refusedSubtitle} unmet={props.unmet} keptLine={props.keptLine} onSubtitles={props.onSubtitles} onAudio={props.onAudio} onClose={close} />}
-              {props.onNext && offersNext && (
+              {props.onNext && (
                 <IconButton
                   icon="skip-forward"
                   label={words["action.nextEpisode"]()}

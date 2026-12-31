@@ -212,9 +212,11 @@ test.describe("on a phone", () => {
       await expect(button(page, words["action.pictureInPicture"]())).toHaveCount(0);
 
       const { things, picture } = await drawn(page);
-      // Clear of the picture by a focus ring's reach, 5 px, too.
+      // Clear of the picture by a focus ring's reach, 5 px, too. The two skip buttons are the exception: unseen
+      // until the keyboard reaches them, they sit over the picture's sides.
       const ring = 5;
-      const over = things.filter((thing) => thing.bottom + ring > picture.top && thing.top - ring < picture.bottom);
+      const skips = [words["action.skipBack"]({ count: 10 }), words["action.skipForward"]({ count: 10 })];
+      const over = things.filter((thing) => !skips.includes(thing.name) && thing.bottom + ring > picture.top && thing.top - ring < picture.bottom);
       expect(over).toEqual([]);
       const above = things.filter((thing) => thing.bottom <= picture.top).map((thing) => thing.name);
       expect(above).toEqual([words["action.backToTitle"]({ title: "Saltmarsh Radio" }), "Saltmarsh Radio", expect.stringMatching(/^Season 1, episode 1/)]);
@@ -296,40 +298,42 @@ test.describe("on a phone", () => {
     await expect(button(page, words["action.pictureInPicture"]())).toHaveCount(0);
   });
 
-  // The row's buttons, in order, and how many lines they take.
-  const rowShape = (page: Page) => page.locator(".player-row button").evaluateAll((elements) => ({
-    names: elements.map((element) => element.getAttribute("aria-label")),
-    lines: new Set(elements.map((element) => Math.round(element.getBoundingClientRect().top))).size,
-  }));
+  // The row's buttons, in order, and how many lines they take. The skip buttons take no room in it.
+  const rowShape = (page: Page) => page.locator(".player-row button").evaluateAll((elements, skips) => {
+    const placed = elements.filter((element) => !skips.includes(element.getAttribute("aria-label") ?? ""));
+    return {
+      names: placed.map((element) => element.getAttribute("aria-label")),
+      lines: new Set(placed.map((element) => Math.round(element.getBoundingClientRect().top))).size,
+    };
+  }, [words["action.skipBack"]({ count: 10 }), words["action.skipForward"]({ count: 10 })]);
 
-  test("upright at 360 px wide an episode's seven buttons keep to one row", async ({ page }) => {
+  test("upright at 360 px wide an episode's five buttons keep to one row", async ({ page }) => {
     await answerLock(page, "refuse");
     await page.setViewportSize({ width: 360, height: 500 });
     await playFirstEpisode(page);
     await pauseWithControlsShown(page);
     const shape = await rowShape(page);
-    expect(shape.names).toHaveLength(7);
+    expect(shape.names).toHaveLength(5);
     expect(shape.names).toContain(words["action.nextEpisode"]());
     expect(shape.lines).toBe(1);
   });
 
-  test("upright at 320 px wide an episode's row leaves out Next episode and keeps its six to one row", async ({ page }) => {
+  test("upright at 320 px wide an episode's row keeps Next episode, its five on one line", async ({ page }) => {
     await answerLock(page, "refuse");
     await page.setViewportSize({ width: 320, height: 700 });
     await playFirstEpisode(page);
     await pauseWithControlsShown(page);
     const shape = await rowShape(page);
     expect(shape.names).toEqual([
-      words["action.skipBack"]({ count: 10 }),
       words["action.play"](),
-      words["action.skipForward"]({ count: 10 }),
       words["action.subtitlesAndAudio"](),
+      words["action.nextEpisode"](),
       words["action.howItPlays"](),
       words["action.exitFullScreen"](),
     ]);
     expect(shape.lines).toBe(1);
 
-    // Shift+N still plays the next episode.
+    // Shift+N plays it too.
     await page.keyboard.press("Shift+N");
     await expect(page).toHaveURL(/saltmarsh-radio@1\.2/);
   });
@@ -365,6 +369,7 @@ test.describe("on a phone", () => {
       words["action.play"](),
       words["action.skipForward"]({ count: 10 }),
       words["action.subtitlesAndAudio"](),
+      words["action.nextEpisode"](),
       words["action.howItPlays"](),
       words["action.exitFullScreen"](),
     ];

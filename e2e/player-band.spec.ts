@@ -221,3 +221,60 @@ test.describe("with a touch screen and a mouse", () => {
     await expect(player(page)).toHaveAttribute("data-band", "hidden");
   });
 });
+
+test.describe("on a phone", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test.skip(({ browserName }) => browserName === "firefox", "Firefox switches no pointer media query for a touch screen, so it is never a phone");
+
+  test("a double-tap on a side of the picture skips and leaves the bar, and a single tap still shows and hides it", async ({ page }) => {
+    await open(page);
+    // Stopped here, only runFor moves the app's timers, so the host's load never turns a double-tap into two taps.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+    const tap = (x: number) => page.touchscreen.tap(x, 422);
+    const [left, middle, right] = [40, 195, 350];
+    const arrow = page.locator(".skip-arrow");
+    const shown = (state: "shown" | "hidden") => expect(player(page)).toHaveAttribute("data-band", state);
+    const at = async (seconds: number) => {
+      await expect.poll(() => currentTime(page)).toBeGreaterThanOrEqual(seconds);
+      expect(await currentTime(page)).toBeLessThan(seconds + 4);
+    };
+
+    await tap(middle);
+    await shown("hidden");
+    await video(page).evaluate((element: HTMLVideoElement) => {
+      element.currentTime = 5;
+    });
+
+    await tap(right);
+    await tap(right);
+    await expect(arrow).toHaveText("10");
+    await at(15);
+    await tap(right);
+    await expect(arrow).toHaveText("20");
+    await at(25);
+    await tap(left);
+    await tap(left);
+    await expect(arrow).toHaveText("10");
+    await expect(arrow).toHaveAttribute("data-side", "back");
+    await at(15);
+    await shown("hidden");
+
+    await expect.poll(async () => {
+      await page.clock.runFor(500);
+      return arrow.count();
+    }).toBe(0);
+
+    // On a side, one tap waits for a second before it brings the bar.
+    await tap(right);
+    await page.clock.runFor(200);
+    await shown("hidden");
+    await page.clock.runFor(100);
+    await shown("shown");
+
+    // The skip buttons are still there for the keyboard, which shows the one it is on.
+    const skipBack = button(page, words["action.skipBack"]({ count: 10 }));
+    await expect(skipBack).toHaveCSS("opacity", "0");
+    await keyboardOnto(page, skipBack);
+    await expect(skipBack).toHaveCSS("opacity", "1");
+  });
+});

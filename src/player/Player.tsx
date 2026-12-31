@@ -22,6 +22,9 @@ import { ShortcutsDialog } from "../components/ShortcutsDialog.tsx";
 import { StillWatching } from "./StillWatching.tsx";
 import { useBand } from "./useBand.ts";
 import { useControls, type Controls } from "./useControls.ts";
+import { pictureBox } from "./doubleTap.ts";
+import { useDoubleTap, usePhone } from "./useDoubleTap.ts";
+import { SkipArrow } from "./SkipArrow.tsx";
 import { countdownLeft, opensBeforeEndSeconds } from "./useCountdown.ts";
 import { useEngine, type ErrorTaker } from "./useEngine.ts";
 import { useHoldForMenu } from "./useHoldForMenu.ts";
@@ -154,6 +157,8 @@ function usePanelSize(panel: HTMLElement | null, container: HTMLElement | null, 
       container.style.setProperty("--subtitle-foot", `${subtitleFoot({ width: container.clientWidth, height: container.clientHeight }, { width: video.videoWidth, height: video.videoHeight })}px`);
       container.toggleAttribute("data-top-over-picture", margin < top.offsetHeight);
       container.toggleAttribute("data-foot-over-picture", margin < panel.offsetHeight);
+      const picture = pictureBox({ width: container.clientWidth, height: container.clientHeight }, { width: video.videoWidth, height: video.videoHeight });
+      container.style.setProperty("--picture-side", `${picture.left}px`);
       placeLoader(container, top, panel);
     };
     const observer = new ResizeObserver(measure);
@@ -310,6 +315,9 @@ export function Player({ title, episode, artwork, kind, back, source, how, audio
   // itself waits paused.
   const band = useBand((state.paused && (!starting || pausedStart)) || menu !== undefined || pointerHeld || keyboardOn !== null || counting || asking);
   const resumedAt = useResumedAt(resumed, starting, band.shown);
+  const phone = usePhone();
+  const toggleBar = () => (band.shown ? band.hide() : band.show());
+  const skips = useDoubleTap(video, controls.skip, toggleBar);
   const smallWindow = controls.pictureInPicture && engine.tracks.subtitleId === pictureRowId;
   const notice = useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, lost, keptTold: toldLost, slow: slowToTell(tracks, chosenSubtitle.current), smallWindow, opened: !starting, menuOpen: menu !== undefined, bandShown: band.shown });
   usePanelSize(panelBox, container, video);
@@ -472,10 +480,10 @@ export function Player({ title, episode, artwork, kind, back, source, how, audio
         onPointerDown={(event) => {
           pointer.current = event.pointerType;
         }}
-        onClick={() => {
+        onClick={(event) => {
           if (pointer.current !== "touch") return controls.playPause();
-          if (band.shown) band.hide();
-          else band.show();
+          if (phone) return skips.tap(event.clientX, event.clientY);
+          toggleBar();
         }}
         onDoubleClick={() => {
           if (pointer.current !== "touch") controls.toggleFullScreen();
@@ -484,10 +492,14 @@ export function Player({ title, episode, artwork, kind, back, source, how, audio
       />
       {/* Always there, so the wait is announced as it starts. */}
       <span className="visually-hidden" role="status">
-        {canSay && !engine.failed && (opening === "waiting" || ((buffering || startingAgain) && !starting)) ? words["player.loading"]() : ""}
+        {canSay && !engine.failed && (opening === "waiting" || ((buffering || startingAgain) && !starting) || skips.slow) ? words["player.loading"]() : ""}
       </span>
       {step && <Loader step={step} />}
-      {!starting && (buffering || startingAgain) && !engine.failed && <Loader step="mid" />}
+      {/* While a skip's arrow shows it is the loader; the O takes over if the bar comes up. */}
+      {!starting && (startingAgain || (buffering && (!skips.shown || band.shown))) && !engine.failed && <Loader step="mid" />}
+      {skips.shown && !engine.failed && !(skips.slow && band.shown) && (
+        <SkipArrow {...skips} shown={skips.shown} place={band.shown || state.duration <= 0 ? undefined : state.time / state.duration} />
+      )}
       {engine.failed && <CantPlay kind={kind} {...failureNames} back={back} stop={engine.stop} onRetry={onRetry ?? engine.retry} />}
       {!engine.failed && (
         <Notice notice={notice} kind={kind} onFocusLost={() => pause.current?.focus()} />
