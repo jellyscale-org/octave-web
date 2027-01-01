@@ -91,7 +91,7 @@ export function MenuChoice({ choice, asSheet, onChoose, buttonId }: MenuChoicePr
       >
         {choice.stacked ? <span className="menu__words">{lines}</span> : lines}
         {choice.alert && <span className="menu__alert" id={alert}><Icon name="alert" />{choice.alert}</span>}
-        {asSheet && choice.selected && <Icon name="chosen" />}
+        {choice.selected && <Icon name="chosen" />}
       </button>
       {about && <span id={about} hidden>{choice.description}</span>}
     </li>
@@ -139,6 +139,8 @@ export function ChoiceMenu({ name, button, choices, onPick, className, buttonNam
     const start = document.getElementById(lastFocused.current) ?? (asSheet ? null : field.current) ?? first;
     start?.focus({ preventScroll: true });
     if (menu.current) {
+      // Cut first, so that a row the cut would hide counts as out of view.
+      endInsideRow(menu.current);
       showRow(menu.current, (start === field.current ? first : start) ?? null, true);
       endInsideRow(menu.current);
     }

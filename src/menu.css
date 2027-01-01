@@ -135,6 +135,20 @@
   }
 }
 
+/* The choice in use: its words in SemiBold, and a check in their tone at the row's right end. */
+.menu__item--choice[aria-checked="true"] {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  align-items: center;
+  column-gap: var(--sys-space-m);
+  font-weight: var(--sys-type-label-font-weight);
+}
+
+.menu__item--choice[aria-checked="true"] > .icon {
+  grid-area: 1 / 2 / span 2;
+}
+
 /* A choice that can't be chosen: its name in the secondary tone, as its note is. */
 .menu__item--choice[aria-disabled="true"],
 .menu__item--choice[aria-disabled="true"]:hover {

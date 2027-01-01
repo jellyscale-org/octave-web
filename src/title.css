@@ -455,13 +455,7 @@
   line-height: var(--sys-type-meta-line-height);
 }
 
-/* A commentary's row: its name, at most two lines, over its sound, with the check or the chosen mark at the end. */
-.menu__item--choice:has(.menu__words) {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
+/* A commentary's row: its name, at most two lines, over its sound. */
 .menu__words {
   display: grid;
   min-inline-size: 0;

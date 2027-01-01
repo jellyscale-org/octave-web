@@ -126,6 +126,8 @@ function MoreMenu({ title, versions, focusId, menu, asSheet, anchor, onPick, onC
     const asked = menu.current.querySelectorAll<HTMLElement>("[role='menuitemradio']")[focusAt];
     const chosen = listing ? (asked ?? menu.current.querySelector<HTMLElement>("[aria-checked='true']") ?? menu.current.querySelector<HTMLElement>("[role='menuitemradio']")) : menu.current.querySelector<HTMLElement>("[role='menuitem']");
     chosen?.focus({ preventScroll: true });
+    // Cut first, so that a row the cut would hide counts as out of view.
+    endInsideRow(menu.current);
     showRow(menu.current, chosen, true);
     endInsideRow(menu.current);
   }, [listing, focusAt, asSheet]);

@@ -97,11 +97,11 @@ export interface Span {
   bottom: number;
 }
 
-// How far a list scrolls to show a row whole, kept this far from its edges where it has the room; or, on opening, to
-// stand it in the middle, which the browser holds at the top for a row near the top.
+// How far a list scrolls to show a row whole, kept this far from its edges where it has the room. On opening, a list
+// stays at its top where the row shows whole from there; else the row stands in the middle.
 export function rowScroll(room: Span, place: Span, edge: number, centered: boolean): number {
   const slack = (room.bottom - room.top) - (place.bottom - place.top);
-  if (centered) return place.top - room.top - slack / 2;
+  if (centered) return place.bottom + edge <= room.bottom ? 0 : place.top - room.top - slack / 2;
   const clear = Math.min(edge, Math.max(0, slack / 2));
   if (place.top - clear < room.top) return Math.floor(place.top - clear - room.top);
   if (place.bottom + clear > room.bottom) return Math.ceil(place.bottom + clear - room.bottom);
@@ -122,10 +122,12 @@ export function endInsideRow(menu: HTMLElement, list = menuList(menu), rows: Arr
 }
 
 // Scrolls the menu's list, and nothing around it, so the row shows whole, ring and all, clear of the fades at its
-// edges; or, on opening, so it stands in the middle.
+// edges; or, on opening, from the list's top where the row fits in view from there, else with the row in the middle.
 export function showRow(menu: HTMLElement, row: Element | null, centered = false): void {
   const list = menuList(menu);
   if (!list || !row || !list.contains(row)) return;
+  // The same panel may have been scrolled before, as More's is when its versions open.
+  if (centered) list.scrollTop = 0;
   const fade = parseFloat(getComputedStyle(menu).getPropertyValue("--menu-fade")) || 0;
   const style = getComputedStyle(row);
   const ring = (parseFloat(style.outlineWidth) || 0) + (parseFloat(style.outlineOffset) || 0);
