@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Link } from "react-router";
+import { Link, useLocation, useNavigationType } from "react-router";
 import { ChoiceMenu } from "../components/ChoiceMenu.tsx";
 import { Icon } from "../components/Icons.tsx";
 import { ProfileSettings } from "../components/ProfileSettings.tsx";
@@ -251,8 +251,22 @@ function SettingsBack() {
   );
 }
 
+// A link that asks for the devices section opens there. Back and reload keep the viewer's own place instead.
+function useOpenAtDevices(): boolean {
+  const navigationType = useNavigationType();
+  const { state } = useLocation();
+  const asked = navigationType !== "POP" && (state as { section?: string } | null)?.section === "devices";
+  useLayoutEffect(() => {
+    if (!asked) return;
+    const section = document.getElementById("settings-devices-heading");
+    section?.scrollIntoView({ block: "start" });
+    section?.focus({ preventScroll: true });
+  }, [asked]);
+  return asked;
+}
+
 export function Settings() {
-  const heading = useFocusOnNavigate();
+  const heading = useFocusOnNavigate(false, useOpenAtDevices());
   const narrow = useTabBar();
   return (
     <div className="settings">

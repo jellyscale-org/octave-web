@@ -5,6 +5,11 @@
   margin-inline: 0;
 }
 
+/* The link inside a sentence: its target is a control's height without moving the lines. */
+.approve__link {
+  padding-block: max(0px, calc((var(--sys-size-control) - 1lh) / 2));
+}
+
 .approve__facts {
   display: grid;
   gap: var(--sys-space-m);

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type FormEvent, type ReactNode } from "react";
+import { Link } from "react-router";
 import { dayFormat } from "../data/accountLine.ts";
 import { shortName } from "../data/untrusted.ts";
 import { actionLabels, kindOf, notYet, outcomeWords, type Action, type Message, type Outcome } from "../pages/approveWords.ts";
@@ -263,18 +264,33 @@ export function Question({ device, account, again, approving, offline, onApprove
   );
 }
 
+// Where the device can be signed out again, with the section's name as the link there.
+function SignOutLater({ onFollow }: { onFollow: () => void }) {
+  const section = words["heading.signedInDevices"]();
+  const [before, after] = words["approve.doneBody"]({ section }).split(section);
+  return (
+    <p className="sign-in__address">
+      {before}
+      <Link className="approve__link" to="/settings" state={{ section: "devices" }} onClick={onFollow}>{section}</Link>
+      {after}
+    </p>
+  );
+}
+
 interface OutcomeProps {
   outcome: Outcome;
   device: TvDevice;
   leaving: boolean;
   onAction: (action: Action) => void;
+  onOpenDevices: () => void;
 }
 
-export function OutcomePage({ outcome, device, leaving, onAction }: OutcomeProps) {
+export function OutcomePage({ outcome, device, leaving, onAction, onOpenDevices }: OutcomeProps) {
   const said = outcomeWords(outcome, device);
   return (
     <Page heading={said.heading} viewKey={`outcome-${outcome.kind}`}>
       {said.body !== undefined && <p className="sign-in__address">{said.body}</p>}
+      {outcome.kind === "done" && <SignOutLater onFollow={onOpenDevices} />}
       {said.refusal && (
         <div className="sign-in__message">
           <h2 className="sign-in__message-title">{said.refusal.title}</h2>

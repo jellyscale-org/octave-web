@@ -19,7 +19,7 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name, exact: true });
 // What the device says it is keeps its own direction inside the sentence.
 const isolated = (name: string) => `⁨${name}⁩`;
-const warning = "Only approve a device you’re holding or can see.";
+const warning = "Only approve a device you’re holding or can see. If someone sent you this link or code, choose Decline.";
 const signInNext = "You’ll sign in on the sign-in page, then come back here to see the device and approve it.";
 const signInNextSignedIn = "You’re signed in here, and approving a device asks you to sign in once more. You’ll sign in on the sign-in page, then come back here to see the device and approve it.";
 const notDoneThisAccount = "Nothing was signed in. To approve it, sign in on the sign-in page as the account signed in here. If this keeps happening, tell whoever runs the server.";
@@ -180,7 +180,7 @@ test("signed out, a device's link goes straight to the sign-in page, once, and A
   await page.keyboard.press("Enter");
 
   await expect(heading(page, `${isolated("Shield TV")} is signed in`)).toBeFocused();
-  await expect(page.getByText("You can sign it out on the device, in its Settings.")).toBeVisible();
+  await expect(page.getByText("You can sign it out here at any time, in Settings under Signed-in devices.")).toBeVisible();
   expect(await approvedBy(request, code)).not.toBeNull();
   expect(approvals(sent)).toHaveLength(1);
   expect(trips(sent)).toHaveLength(1);
@@ -223,6 +223,22 @@ test("signed in, the link proves who the person is in one trip; a reload shows t
   await button(page, "Done").click();
   await screenReady(page, "Home");
   expect(await storedText(page)).not.toContain(code);
+});
+
+// A short phone window, so the section starts out below the fold.
+test("the approved step's link opens Settings at Signed-in devices, with focus on its heading", async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await atQuestion(page, request);
+  await approveButton(page).click();
+  await expect(heading(page, `${isolated("Shield TV")} is signed in`)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Signed-in devices", exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  const section = page.getByRole("heading", { level: 2, name: "Signed-in devices", exact: true });
+  await expect(section).toBeFocused();
+  await expect(page.getByRole("button", { name: /^Sign out/ }).first()).toBeVisible();
+  await expect(section).toBeInViewport({ ratio: 1 });
 });
 
 test("a sign-in that brings back no proof: the fallback, then once more from there, never by itself", async ({ page, request, context }) => {
