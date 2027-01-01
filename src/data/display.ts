@@ -99,13 +99,14 @@ export interface DisplayTitle {
 }
 
 // The episode a show's entry plays: "S2 E4" for its card's name, "Season 2, episode 4" where it sits (none for a
-// special or an episode with no number), Play's or Resume's words, the words that mark it as watched, and whether it is
-// a special.
+// special or an episode with no number), Play's or Resume's words, the words that mark it as watched and that start it
+// over, and whether it is a special.
 export interface ResumeEpisode {
   short: string;
   where?: string;
   action: string;
   mark: string;
+  startOver: string;
   special: boolean;
 }
 

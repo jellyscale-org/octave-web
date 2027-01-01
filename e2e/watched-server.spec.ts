@@ -43,6 +43,8 @@ test("a film is marked and unmarked from More, which takes focus back and stays 
   const more = moreButton(page);
   const stood = await more.boundingBox();
   await more.press("Enter");
+  await expect(moreRow(page, "Start over")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
   await expect(moreRow(page, "Mark as watched")).toBeFocused();
   await page.keyboard.press("Enter");
   await says(page, "Marked as watched.");
@@ -258,7 +260,7 @@ test("a show's More marks an episode at once, and a season or the whole show aft
 
   await more.focus();
   await page.keyboard.press("Enter");
-  await expect(rows).toHaveText(["Mark episode 2 as watched", "Mark season 1 as watched", "Mark whole show as watched", /^Audio/, /^Subtitles/]);
+  await expect(rows).toHaveText(["Start episode 2 over", "Mark episode 2 as watched", "Mark season 1 as watched", "Mark whole show as watched", /^Audio/, /^Subtitles/]);
   await moreRow(page, "Mark season 1 as watched").press("Enter");
   await expect(question.getByRole("heading")).toHaveText("Mark all of season 1 as watched?");
   await expect(question).toContainText(/Octave will forget your place in .?Low Tide.?\./);
@@ -286,7 +288,7 @@ test("a show's More marks an episode at once, and a season or the whole show aft
   await more.focus();
 
   await page.keyboard.press("Enter");
-  await rows.first().press("Enter");
+  await moreRow(page, "Mark episode 2 as watched").press("Enter");
   await says(page, "Marked as watched.");
   await expect(more).toBeFocused();
   // The menu's first row is for the episode Play now names, whose file holds the next one too.

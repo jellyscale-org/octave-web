@@ -298,6 +298,29 @@ test("a page shown again after the server ended its playback for the silence pla
   session.close();
 }));
 
+test("Start over asks for the film's start until it has played, then from where the viewer is", async () => {
+  mock.timers.enable({ apis: ["setInterval", "Date"] });
+  try {
+    const { server, started } = fakeServer({ startRefusal: (count) => (count === 0 ? { kind: "failed" } : undefined) });
+    const video = new FakeVideo();
+    const session = createSession({ titleId: "film", fromStart: true }, server, () => undefined, [], origin);
+    session.attach(video);
+    session.open();
+    await settle();
+
+    session.retry(false);
+    await settle();
+    video.currentTime = 12;
+    session.limitChanged();
+    await settle();
+
+    assert.deepEqual(started.map((request) => request.startMs), [0, 0, 12_000]);
+    session.close();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
 test("a seek just after a report keeps the next gap inside the cadence and one tick", async () => {
   mock.timers.enable({ apis: ["setInterval", "Date"] });
   try {

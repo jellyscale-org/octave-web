@@ -100,6 +100,8 @@ export interface PlaybackTarget {
   versionId?: string;
   // Seconds into the film where it paused as the page was left: the page drawn again waits there, paused.
   resumeAt?: number;
+  // Start over: the film plays from its start, not from the profile's place.
+  fromStart?: boolean;
   // The tracks the title page's pills chose, or the subtitle chosen in the player since, kept only with the player entry.
   audioTrackId?: string;
   subtitleTrackId?: string;

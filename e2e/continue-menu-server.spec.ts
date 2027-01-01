@@ -40,7 +40,7 @@ test("a film's and a show's card are marked and removed from the menu, and focus
   await expect(dots).toBeFocused();
   await expect(dots).toHaveCSS("opacity", "1");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitem")).toHaveText(["Details", "Mark as watched", "Remove from Continue watching", "Open in new tab", "Resume"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Details", "Mark as watched", "Remove from Continue watching", "Open in new tab", "Resume", "Start over"]);
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await says(page, "Marked as watched.");
@@ -205,7 +205,7 @@ test("on a phone the menu is a sheet, which holds the lead's Details, and a fail
   const sheet = page.getByRole("dialog", { name: "The Harbour", exact: true });
   await expect(sheet).toBeVisible();
   await expect(lead(page).getByText("More", { exact: true })).not.toBeVisible();
-  await expect(sheet.getByRole("menuitem")).toHaveText(["Details", "Mark episode 2 as watched", "Remove from Continue watching", "Open in new tab", /^Resume .*Low Tide/]);
+  await expect(sheet.getByRole("menuitem")).toHaveText(["Details", "Mark episode 2 as watched", "Remove from Continue watching", "Open in new tab", /^Resume .*Low Tide/, "Start episode 2 over"]);
   await fakeCookie(page, "fake-refuse-watching", "failed");
   await item(page, "Remove from Continue watching").tap();
   await expect(sheet.getByRole("alert")).toHaveText("Couldn’t remove it. Try again.");

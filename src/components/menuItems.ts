@@ -60,13 +60,17 @@ export function watchPath(target: MenuTarget, fromStart = false): To {
 // A title in Continue watching, from the server: it is marked or removed by what its entry plays.
 function continueItems(title: DisplayTitle, resume: NonNullable<DisplayTitle["resume"]>): MenuItem[] {
   const page = `/title/${title.id}`;
-  return [
+  const items: MenuItem[] = [
     { action: "details", label: words["action.details"](), to: page },
     { action: "mark", titleId: resume.playId, label: resume.episode?.mark ?? words["action.markWatched"]() },
     { action: "remove", titleId: resume.playId, label: words["action.removeFromContinue"]() },
     { action: "openNewTab", label: words["action.openInNewTab"](), to: page, external: true },
     { action: "resume", label: resume.episode?.action ?? words[resume.started ? "action.resume" : "action.play"](), to: resumePath(title) },
   ];
+  if (resume.started) {
+    items.push({ action: "startOver", label: resume.episode?.startOver ?? words["action.startOver"](), to: `${resumePath(title)}?start=beginning` });
+  }
+  return items;
 }
 
 // The row that marks a title, or marks it back.

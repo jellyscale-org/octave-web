@@ -213,6 +213,7 @@
 .player-icon__glyph--exit-full-screen { --icon-source: url("../../public/icons/exit-full-screen.svg"); }
 .player-icon__glyph--picture-in-picture { --icon-source: url("../../public/icons/picture-in-picture.svg"); }
 .player-icon__glyph--subtitles-and-audio { --icon-source: url("../../public/icons/subtitles-and-audio.svg"); }
+.player-icon__glyph--start-over { --icon-source: url("../../public/icons/start-over.svg"); }
 .player-icon__glyph--skip-forward { --icon-source: url("../../public/icons/skip-forward.svg"); }
 .player-icon__glyph--info { --icon-source: url("../../public/icons/info.svg"); }
 .player-icon__glyph--close { --icon-source: url("../../public/icons/close.svg"); }
@@ -452,12 +453,18 @@
   margin-block-start: var(--sys-space-s);
 }
 
-/* Each group wraps whole; a narrow window stacks the secondary group under the transport instead of splitting it. */
-.player-row__group {
+/* A narrow window stacks the secondary group under the transport instead of splitting it. A group wider than the
+   window wraps within itself, Mute and the volume together. */
+.player-row__group,
+.player-row__sound {
   display: flex;
-  flex: none;
   align-items: center;
   gap: var(--sys-space-s);
+}
+
+.player-row__group {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
 }
 
 /* The transport is set apart from Mute and the volume by the reference gap. */
@@ -480,6 +487,32 @@
 
   .player-volume {
     display: none;
+  }
+}
+
+/* ---------- Under 648 px wide with a pointer the row is drawn tighter. From 600 px an episode's row then fits one
+   line, which a short window's menus need the room of; below that the transport, Mute and volume fit theirs. ---------- */
+
+@media (width < 648px) and (hover: hover) {
+  .player .player-panel .player-row,
+  .player .player-panel .player-row__group,
+  .player .player-panel .player-row__sound {
+    gap: var(--ref-space-2);
+  }
+
+  .player .player-panel .player-row__mute,
+  .player .player-panel .player-row__spacer {
+    margin-inline-start: 0;
+    min-inline-size: var(--ref-space-2);
+  }
+
+  /* Stacked under the transport, the second group keeps to the trailing end. */
+  .player-row__group:last-child {
+    margin-inline-start: auto;
+  }
+
+  .player-volume {
+    inline-size: 64px;
   }
 }
 

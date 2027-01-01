@@ -63,7 +63,8 @@ export default function PlayerPage() {
   // Read on every /watch navigation, never kept from the first: Next replaces this entry with no picks, and the same
   // page draws the episode that follows.
   const picks = picksOf(state);
-  if (listsFromServer) return <ServerPlayer titleId={titleId} versionId={search.get("version") ?? undefined} resumeAt={startAt} picks={picks} />;
+  const fromStart = search.get("start") === "beginning";
+  if (listsFromServer) return <ServerPlayer titleId={titleId} versionId={search.get("version") ?? undefined} resumeAt={startAt} fromStart={fromStart} picks={picks} />;
   return <SamplePlayer titleId={titleId} search={search} startAt={startAt} />;
 }
 

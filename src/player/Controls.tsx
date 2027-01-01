@@ -11,6 +11,7 @@ import type { PlayerSource, Tracks } from "./engine.ts";
 import { HowItPlays } from "./HowItPlays.tsx";
 import { IconButton, IconLink } from "./IconButton.tsx";
 import { touchScreen } from "./sideways.ts";
+import { usePhone } from "./useDoubleTap.ts";
 import type { UnmetNotes } from "./languageHints.ts";
 import { clock } from "./time.ts";
 import { Timeline } from "./Timeline.tsx";
@@ -124,6 +125,7 @@ export function PlayerControls(props: ControlsProps) {
   // Upright takes the short screen's top band and timeline.
   const short = layout !== "bar";
   const touch = useTouchScreen();
+  const phone = usePhone();
   const topClass = { bar: "player-top", short: "player-top player-top--short", upright: "player-top player-top--short player-top--upright" }[layout];
   const panelClass = { bar: "player-panel", short: "player-panel player-panel--short", upright: "player-panel player-panel--short player-panel--upright" }[layout];
   const scrimClass = { bar: "player-foot-scrim", short: "player-foot-scrim player-foot-scrim--short", upright: "player-foot-scrim player-foot-scrim--short player-foot-scrim--upright" }[layout];
@@ -184,6 +186,8 @@ export function PlayerControls(props: ControlsProps) {
           />
           <div className="player-row">
             <div className="player-row__group">
+              {/* A phone has none: beside Pause its icon reads as rewind, where a double tap skips. */}
+              {!phone && <IconButton icon="start-over" label={words["action.startOver"]()} onPress={() => controls.seek(0)} />}
               <IconButton
                 className="player-icon--skip player-icon--skip-back"
                 icon="arrow-counter-clockwise"
@@ -203,7 +207,7 @@ export function PlayerControls(props: ControlsProps) {
                 onPress={() => controls.skip(1)}
               />
               {!touch && (
-                <>
+                <div className="player-row__sound">
                   <IconButton
                     className="player-row__mute"
                     icon={state.muted ? "muted" : "volume"}
@@ -223,7 +227,7 @@ export function PlayerControls(props: ControlsProps) {
                     data-own-arrows=""
                     onChange={(event) => controls.setVolume(Number(event.target.value))}
                   />
-                </>
+                </div>
               )}
             </div>
             <span className="player-row__spacer" aria-hidden="true" />

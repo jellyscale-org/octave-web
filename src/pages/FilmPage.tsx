@@ -27,6 +27,8 @@ import { useMinuteClock } from "../components/useClock.ts";
 import { useKeptTitle } from "../components/useKeptTitle.ts";
 import { useDroppedPicks, usePlayability } from "../components/usePlayability.ts";
 import type { Picks } from "../player/picks.ts";
+import { markPlayPressed } from "../player/playMarks.ts";
+import { goSideways } from "../player/sideways.ts";
 import { untriedVersion } from "../player/tooSlow.ts";
 
 interface FilmPageProps {
@@ -129,9 +131,18 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
     });
   }
 
+  // The same Play, with the same picks, from the film's start.
+  function startOver() {
+    markPlayPressed();
+    goSideways();
+    const fromStart = `${watch}${watch.includes("?") ? "&" : "?"}start=beginning`;
+    navigate(fromStart, { state: sample ? null : picks });
+  }
+
   const more = (
     <TitleMore
       title={{ id: details.id, kind: "film", name: details.name }}
+      startOver={resumed && !unplayable && ready.length > 0 ? { label: words["action.startOver"](), onPress: startOver } : undefined}
       // A sample build has no server to tell.
       marks={sample ? [] : [filmWatchRow(details.id, details.watched === true)]}
       lists={[...tracks(), ...versionLists(versionRows(ready, names, version, cannot), chooseVersion)]}
