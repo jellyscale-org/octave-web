@@ -1,5 +1,5 @@
 import type { AudioCapability, CannotPlay, DeviceStatement } from "../contract/models.ts";
-import { hasMediaSource } from "./engine.ts";
+import { hasMediaSource } from "./mediaSource.ts";
 import { allVideoCapabilities } from "./videoCapabilities.ts";
 
 // What this browser's own <video> plays, as jellyscale's device statement says it: only what the browser
@@ -41,7 +41,7 @@ const channelCounts = [8, 6, 2];
 
 // Subtitles from beside the film: text as WebVTT, and pictures as cues the player draws over it. Naming the pictures
 // alone would have text subtitles taken as not wanted.
-const subtitles = { externalText: ["webvtt"], externalBitmap: ["bitmap-cues-png"] };
+const subtitles = { externalText: ["webvtt"], unselectedText: true, externalBitmap: ["bitmap-cues-png"] };
 
 export type Decodes = (configuration: MediaDecodingConfiguration) => Promise<boolean>;
 

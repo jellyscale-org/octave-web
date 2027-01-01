@@ -69,13 +69,24 @@ export class SubtitleCues {
     });
   }
 
-  clear() {
-    this.tracks.forEach((track) => {
-      [...(track.cues ?? [])].forEach((cue) => track.removeCue(cue));
-      track.mode = "disabled";
+  // The track itself stays on the video, which can't take one away, and is used again for the same choice.
+  empty(id: string) {
+    const track = this.tracks.get(id);
+    if (!track) return;
+    const { mode } = track;
+    // A disabled track doesn't give its cues.
+    track.mode = "hidden";
+    [...(track.cues ?? [])].forEach((cue) => track.removeCue(cue));
+    track.mode = mode;
+    this.seen.forEach((key) => {
+      if (key.startsWith(`${id}|`)) this.seen.delete(key);
     });
+  }
+
+  clear() {
+    this.show(undefined);
+    [...this.tracks.keys()].forEach((id) => this.empty(id));
     this.tracks.clear();
-    this.seen.clear();
   }
 
   private trackFor(id: string, name: string, language: string): TextTrack {

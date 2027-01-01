@@ -16,8 +16,8 @@ function rowOf(pictures: PictureSubtitle) {
 }
 
 // The film's engine with the picked subtitle of pictures beside its own: one more row among the subtitles, drawn while
-// it is chosen. One that fails goes off, the film plays on, and choosing its row tries again. A stream may come to have
-// pictures, or lose them, as it moves.
+// it is chosen. One that fails goes off, the film plays on, and choosing its row tries again. A film may come to have
+// pictures, or lose them, as it plays.
 export async function withPictures(
   video: HTMLVideoElement,
   scope: MediaScope,
@@ -88,7 +88,9 @@ export async function withPictures(
       notLoaded = undefined;
       pictures = moved.pictures;
       row = pictures && rowOf(pictures);
-      engine.carryOn?.(moved);
+      // The stream's own subtitle would otherwise show under them.
+      if (pictures) engine.chooseSubtitles(undefined);
+      engine.carryOn(moved);
       show();
       report();
     },

@@ -8,11 +8,12 @@ import type { SessionSubtitles, SubtitleOutcome } from "./playbackSession.ts";
 import { keepSubtitles } from "./picks.ts";
 
 // The Subtitles column of a playback from the server: every subtitle the title offers, named
-// as the title page names them. Turning one on or changing it plays from where the film is in a new Play, as an audio
-// pick does; turning subtitles off keeps the playback and sends no pick.
+// as the title page names them. One with a link of its own takes the place of the one before while the film plays on;
+// any other plays from where the film is in a new Play, as an audio pick does. Turning subtitles off keeps the playback
+// and sends no pick.
 export interface SubtitleChoice {
   readonly rows: readonly PlayerTrack[];
-  // The subtitle the playing Play carries, sent outside the file or stream at its own link.
+  // The subtitle picked, sent outside the file or stream at its own link.
   readonly pickedId?: string;
   // The subtitle a new Play is on its way with.
   readonly pendingId?: string;
@@ -22,8 +23,8 @@ export interface SubtitleChoice {
   readonly undeliverable?: { readonly id: string };
   // Signs a Play was to bring and didn't; their row can still be chosen.
   readonly missed?: { readonly id: string };
-  // Plays the choice in a new Play where it needs one: true when it does, so the player's own tracks are left alone.
-  // turnOff is called when that Play doesn't play: the film plays on with subtitles off.
+  // Plays the choice where it is the title's: true when it is, so the player's own tracks are left alone.
+  // turnOff is called when it doesn't play: the film plays on with subtitles off.
   // A choice for this play only neither keeps a subtitle for the film or show nor forgets the kept one.
   choose(id: string | undefined, turnOff: () => void, thisPlayOnly?: boolean): boolean;
 }
@@ -34,8 +35,8 @@ function asRow(id: string | undefined, own: readonly PlayerTrack[], pickedId: st
   return pickedId;
 }
 
-// The title's subtitles in place of the one the player shows from a link, which is always the Play's pick. Any the
-// stream carries itself stay, as they switch without a new Play. A pick whose link didn't load says so under its own
+// The title's subtitles in place of the one the player shows from a link, which is always the one picked. Any the
+// stream carries itself stay, as the player switches them itself. A pick whose link didn't load says so under its own
 // row, with Off marked, rather than in the menu's foot; one the server can't deliver can't be chosen again.
 export function withTitleSubtitles(tracks: Tracks, choice: SubtitleChoice | undefined, unavailable: ReadonlySet<string> = new Set()): Tracks {
   if (!choice) return tracks;
@@ -66,7 +67,7 @@ function rowOf(track: Track, label: string): PlayerTrack {
   return note === undefined ? row : { ...row, note, disabled: true };
 }
 
-// The version's subtitles. A choice of one goes in a new Play and, once that plays, stays with the player entry. Off, or
+// The version's subtitles. A choice of one, once it plays, stays with the player entry. Off, or
 // one the stream carries, switches at once and leaves no pick for a later Play; that stays with the entry too.
 export function subtitleChoice(
   version: Version | undefined,

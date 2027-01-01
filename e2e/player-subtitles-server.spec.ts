@@ -230,7 +230,7 @@ test("on a file play a subtitle chosen from the keyboard comes as WebVTT beside 
   await expect.poll(() => shownCue(page)).toBe("Chosen subtitle one");
 });
 
-test("C turns the chosen subtitle off at once with no Play, and back on by a new Play", async ({ page }) => {
+test("C turns the chosen subtitle off at once and back on, with no Play for either", async ({ page }) => {
   await cookie(page, "fake-film", "converted");
   const bodies = playBodies(page);
   await seedSignIn(page, page.request);
@@ -247,11 +247,10 @@ test("C turns the chosen subtitle off at once with no Play, and back on by a new
   expect(bodies).toHaveLength(playsBeforeOff);
   await page.keyboard.press("Escape");
 
-  const onPlay = page.waitForRequest(isPlay);
   await page.keyboard.press("c");
-  expect(((await onPlay).postDataJSON() as PlayBody).subtitleTrackId).toBe("rooms-sdh");
   await openTracks(page);
   await expect(row(page, deaf)).toHaveAttribute("aria-checked", "true");
+  expect(bodies).toHaveLength(playsBeforeOff);
 });
 
 test("a subtitle pick the server doesn't play for now, whatever the reason, keeps the film playing with subtitles off; choosing it again asks again", async ({ page }) => {
@@ -264,10 +263,10 @@ test("a subtitle pick the server doesn't play for now, whatever the reason, keep
   await startPlaying(page);
   await pausePlayer(page);
 
+  expect((await choose(page, english)).subtitleTrackId).toBe("rooms-en-sub");
   for (const reason of ["failed", "too-busy", "unavailable", "a-reason-from-a-newer-server"]) {
-    // English shows at 7 s, where the film waits.
-    await cookie(page, "fake-pick", "");
-    expect((await choose(page, english)).subtitleTrackId).toBe("rooms-en-sub");
+    // English, whose link the film playing has, shows at 7 s, where the film waits.
+    await row(page, english).click();
     await expect(row(page, english)).toHaveAttribute("aria-checked", "true");
     await clickTimeline(page, 7);
     await expect.poll(() => shownCue(page)).toBe("Chosen subtitle two");

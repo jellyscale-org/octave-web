@@ -191,6 +191,7 @@ function Playback({ details, versionId, resumeAt, fromStart, picks }: { details:
         forecasts={state.forecasts}
         refusedSound={refusedSound}
         onSoundTold={setSoundTold}
+        onSubtitleNotLoaded={playback.subtitleNotLoaded}
         toldLost={toldLost}
         next={next && { ...next, to: `/watch/${next.id}` }}
         onVideo={setVideo}

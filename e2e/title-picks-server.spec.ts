@@ -651,5 +651,5 @@ test("a subtitle file beside the film that the server chose can be turned off an
   // The menu stays open after Off.
   await subtitleRow(page, "German").click();
   await expect.poll(() => shownCue(page), { timeout: 15_000 }).toMatch(/^Chosen subtitle /);
-  expect(bodies.map((body) => body.subtitleTrackId)).toEqual([undefined, "margins-german"]);
+  expect(bodies.map((body) => body.subtitleTrackId)).toEqual([undefined]);
 });

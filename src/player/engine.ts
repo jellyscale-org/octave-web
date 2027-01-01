@@ -3,6 +3,8 @@ import type { Chosen } from "../contract/models.ts";
 import { startFile } from "./fileEngine.ts";
 import { expectFilmAt } from "./filmClock.ts";
 import { mediaScope } from "./linkGuard.ts";
+import { hasMediaSource } from "./mediaSource.ts";
+import { withPictures } from "./pictureEngine.ts";
 
 export interface SubtitleLink {
   readonly link: string;
@@ -66,7 +68,8 @@ export interface PlayerSource {
   readonly lengthMs?: number;
 }
 
-// The subtitle the server sends in place of the source's own once a stream has moved, or none.
+// The subtitle in place of the source's own, or none: one the viewer switched to, or the one the server sends once a
+// stream has moved.
 export type MovedSubtitle = Pick<PlayerSource, "subtitles" | "pictures">;
 
 export interface PlayerTrack {
@@ -74,7 +77,7 @@ export interface PlayerTrack {
   readonly label: string;
   // The track's ISO language code, for ordering choices by the interface language.
   readonly language?: string;
-  // A subtitle the server sent outside the file or stream, at its own link: the one a Play picked.
+  // A subtitle the server sent outside the file or stream, at its own link: the one picked.
   readonly outside?: boolean;
   // Said under its name, as an audio row's note is.
   readonly note?: string;
@@ -118,8 +121,8 @@ export interface EngineListener {
 export interface Engine {
   chooseAudio(id: string): void;
   chooseSubtitles(id: string | undefined): void;
-  // The stream moved, and this is the subtitle the server sends from here on. Only a stream moves.
-  carryOn?(moved: MovedSubtitle): void;
+  // The film plays on with this subtitle in place of the one before.
+  carryOn(moved: MovedSubtitle): void;
   // Whether the engine is still asking for what the film waits for, retries included; it says when it gives up.
   fetching?(): boolean;
   // Whether the server's last answer for what the film waits for said it is still being made.
@@ -135,6 +138,7 @@ export const noTracks: Tracks = { audio: [], subtitles: [] };
 const idle: Engine = {
   chooseAudio: () => undefined,
   chooseSubtitles: () => undefined,
+  carryOn: () => undefined,
   destroy: () => undefined,
 };
 
@@ -142,10 +146,6 @@ const idle: Engine = {
 // empty. currentSrc is not asked, as it keeps the address of a source since removed.
 export function hasSource(video: HTMLVideoElement): boolean {
   return video.src !== "" || video.querySelector("source") !== null;
-}
-
-export function hasMediaSource(): boolean {
-  return "MediaSource" in window || "ManagedMediaSource" in window;
 }
 
 // Whether Media Source Extensions take a type, the way hls.js asks before it adds a source buffer; Safari on iPhone
@@ -176,14 +176,9 @@ export async function startEngine(
   }
   expectFilmAt(video, startAt);
   if (source.kind === "file") {
-    const startsFile = (heard: EngineListener) => startFile(video, source, scope, heard, signal);
-    if (!source.pictures) return startsFile(listener);
-    const { withPictures } = await import("./pictureEngine.ts");
-    if (signal.aborted) return idle;
-    return withPictures(video, scope, source.pictures, listener, startsFile);
+    return withPictures(video, scope, source.pictures, listener, (heard) => startFile(video, source, scope, heard, signal));
   }
-  // A stream without pictures may come to have them as it moves.
-  const [{ startStream }, { withPictures }] = await Promise.all([import("./streamEngine.ts"), import("./pictureEngine.ts")]);
+  const { startStream } = await import("./streamEngine.ts");
   if (signal.aborted) return idle;
   return withPictures(video, scope, source.pictures, listener, async (heard) =>
     startStream(video, scope, startAt, heard, source.streamStart ?? 0, source.subtitles, source.sound));

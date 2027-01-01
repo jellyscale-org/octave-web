@@ -147,7 +147,7 @@ export function startStream(
     choice.shown = false;
     // A subtitle the viewer has since left says nothing about itself.
     if (!wasShown) return;
-    // One from before a move may still show in its place.
+    // The one before may still show in its place.
     cues.show(undefined);
     notLoaded = { kind: "subtitles", choice: choice.label, unavailable };
     report();
@@ -162,16 +162,17 @@ export function startStream(
       return [new VTTCue(Math.max(0, cue.startTime + offset), endTime, cue.body)];
     });
     choice.ready = true;
+    cues.empty(choice.id);
     cues.add(choice.id, choice.label, subtitle.language, vttCues);
     if (choice.shown) cues.show(choice.id);
     report();
   };
-  // Each has an id of its own, a later one at the same link too, so the cues of two never mix.
-  let opened = 0;
+  // One that reads the same as an earlier one takes its id, and so its track on the video, emptied first.
   const openExternal = (subtitle: SubtitleLink) => {
+    const label = subtitle.label ?? languageName(subtitle.language || undefined);
     const choice: ExternalChoice = {
-      id: `external-${opened++}`,
-      label: subtitle.label ?? languageName(subtitle.language || undefined),
+      id: `external-${subtitle.language}-${label}`,
+      label,
       language: subtitle.language || undefined,
       text: openTextSubtitle(scope, subtitle, {
         text: (text) => addExternal(choice, subtitle, text),
@@ -256,8 +257,8 @@ export function startStream(
     report();
   };
 
-  // The stream moved, and the server sends another subtitle with it, or none. The one before shows until the new one's
-  // cues are in.
+  // Another subtitle from outside the stream, or none, in place of the one before, which shows until the new one's cues
+  // are in.
   const carryOn = (moved: MovedSubtitle) => {
     const before = shownExternal();
     // Play's own subtitle kept the stream's default off, and it stays off without one.

@@ -26,12 +26,17 @@ export type ErrorTaker = (link: string, code: number | undefined, stop?: Stop) =
 
 const fromTheStart: PlayerStart = { at: 0, paused: false };
 
+// What failed or is late belongs to the subtitle it was said of, never to one that has taken its place since.
+function tracksWith(tracks: Tracks, upToDate: boolean): Tracks {
+  return upToDate ? tracks : { ...tracks, notLoaded: undefined, late: undefined };
+}
+
 // Starts the engine for the source where the source says, holds the navigation guard while it runs, and starts
 // again on retry from where it was. A new source clears an earlier failure. It never plays: the opening does, once
-// the first frame has shown (useOpening). A subtitle that came as the source's stream moved takes the place of the
-// source's own, on a retry too.
+// the first frame has shown (useOpening). A subtitle the film moved to takes the place of the source's own, on a retry
+// too.
 export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, takeError?: ErrorTaker, moved?: MovedSubtitle): EngineHandle {
-  const [reported, setReported] = useState<{ source: PlayerSource; attempt: number; tracks: Tracks }>();
+  const [reported, setReported] = useState<{ source: PlayerSource; attempt: number; moved?: MovedSubtitle; tracks: Tracks }>();
   const [attempt, setAttempt] = useState(0);
   const [failure, setFailure] = useState<{ source: PlayerSource; attempt: number; stop?: Stop }>();
   const [ready, setReady] = useState<{ source: PlayerSource; attempt: number; start: PlayerStart }>();
@@ -40,12 +45,15 @@ export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, 
   const engine = useRef<Engine | undefined>(undefined);
   const startup = useRef<AbortController | undefined>(undefined);
   const retried = useRef<{ source: PlayerSource; start: PlayerStart }>(undefined);
+  // The subtitle the engine has been told to carry on with.
+  const carried = useRef<MovedSubtitle>(undefined);
   const errorTaker = useRef(takeError);
   errorTaker.current = takeError;
   const failed = failure?.source === source && failure.attempt === attempt;
   // Only the tracks a source reported itself: another source's are never shown with it, as a new one starts before it
   // has said anything.
-  const tracks = reported?.source === source && reported.attempt === attempt ? reported.tracks : noTracks;
+  const current = reported?.source === source && reported.attempt === attempt ? reported : undefined;
+  const tracks = current ? tracksWith(current.tracks, current.moved === moved) : noTracks;
   const halted = stopped?.source === source && stopped.attempt === attempt;
   const started = ready?.source === source && ready.attempt === attempt && !halted ? ready.start : undefined;
 
@@ -54,12 +62,13 @@ export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, 
     let canceled = false;
     const controller = new AbortController();
     startup.current = controller;
+    carried.current = undefined;
     const scope = mediaScope(source.link);
     const unguard = scope ? guardNavigation(scope) : () => undefined;
     const start = retried.current?.source === source ? retried.current.start : source.start ?? fromTheStart;
     const listener = {
       tracks: (next: Tracks) => {
-        if (!canceled) setReported({ source, attempt, tracks: next });
+        if (!canceled) setReported({ source, attempt, moved: carried.current, tracks: next });
       },
       failed: (code?: number) => {
         if (canceled) return;
@@ -93,7 +102,9 @@ export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, 
   }, [video, source, attempt]);
 
   useEffect(() => {
-    if (started && moved) engine.current?.carryOn?.(moved);
+    if (!started || !moved) return;
+    carried.current = moved;
+    engine.current?.carryOn(moved);
   }, [started, moved]);
 
   // Playback that stopped moving fails as a media error does, so a caller that reports on it ends that too. What the

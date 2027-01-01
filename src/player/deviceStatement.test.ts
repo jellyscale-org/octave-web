@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { decodePlayback } from "../contract/answers.ts";
 import type { DeviceStatement } from "../contract/models.ts";
 import { browserDecodes, deviceStatement, readStatement } from "./deviceStatement.ts";
-import { hasMediaSource } from "./engine.ts";
+import { hasMediaSource } from "./mediaSource.ts";
 
 // A browser that answers canPlayType from the given table, and "" for any type not in it.
 function containersFor(answers: Record<string, string>) {
@@ -117,9 +117,9 @@ test("a browser that takes converted streams says it plays picture and sound apa
   }
 });
 
-test("every statement takes picture subtitles as cues, and still takes text subtitles as WebVTT", async () => {
+test("every statement takes picture subtitles as cues and text ones as WebVTT, with a link for each not picked", async () => {
   const statement = await safari(safariFiles.filter((type) => !type.includes("flac")));
-  const taken = { externalText: ["webvtt"], externalBitmap: ["bitmap-cues-png"] };
+  const taken = { externalText: ["webvtt"], unselectedText: true, externalBitmap: ["bitmap-cues-png"] };
 
   assert.deepEqual(statement.subtitles, taken);
 });

@@ -3907,14 +3907,14 @@ test("a pick is kept for the show once it plays, and Off keeps no subtitle", wit
 }));
 
 test("a choice for this play only, and a pick that doesn't play, leave what is kept as it was", withTimers(async () => {
-  let refusing = false;
+  let refusing = true;
   const { session, keeps } = await episodeOpen({ kept: {}, refusePick: () => refusing });
-  assert.equal(await session.chooseSubtitles("e2-sub", true), "playing");
-  session.clearSubtitlePick(true);
-  refusing = true;
   session.chooseAudio("e2-en");
   await settle();
   assert.equal(await session.chooseSubtitles("e2-sub"), "off");
+  refusing = false;
+  assert.equal(await session.chooseSubtitles("e2-sub", true), "playing");
+  session.clearSubtitlePick(true);
   assert.deepEqual(keeps, []);
   session.close();
 }));
@@ -4895,5 +4895,161 @@ test("signs already said to be refused are not said to be missing too as the fil
   const { session, subtitles } = await movedTo(null, { options: { answer: never }, wishes: notSent });
   assert.equal(subtitles()?.undeliverable?.id, "signs");
   assert.equal(subtitles()?.missed, undefined);
+  session.close();
+}));
+
+// A film whose Play gives its subtitles a link each, as the server does for a player that can switch by itself.
+const offered = subtitleList([
+  ["full", "eng"], ["sdh", "eng", { hearingImpaired: true }],
+  ["drawn", "eng", { text: false, image: true }], ["drawn-fr", "fra", { text: false, image: true }], ["unlinked", "jpn"],
+]);
+const offering = {
+  audioOf: movable.audioOf,
+  subtitlesOf: [offered, { versionId: "smaller", tracks: offered.tracks.map((listed) => ({ ...listed, id: small(listed.id) })) }],
+  subtitles: [{ trackId: "sdh", language: "eng", label: "English SDH" }, { trackId: "drawn-fr", language: "fra", label: "French" }],
+};
+
+function withLinks(answer: Playback): Playback {
+  const beside = `/api/stream/v1/playbacks/${answer.id.padEnd(43, "x")}/subtitles`;
+  const subtitles = offered.tracks.map(({ id, text }) => {
+    const entry = { trackId: id, fileOrder: null, reason: null };
+    if (id === "unlinked") return { ...entry, delivery: "unavailable", reason: "not-yet" };
+    if (!text) return { ...entry, delivery: "bitmap-cues", link: `${beside}/${id}/bitmap/manifest.json` };
+    return { ...entry, delivery: "webvtt", link: id === answer.selectedSubtitleTrackId ? `${beside}/selected.vtt` : `${beside}/${id}/text.vtt` };
+  });
+  return asStream({ ...answer, subtitles });
+}
+
+async function openOffering(options: FakeOptions = {}, target: Partial<Parameters<typeof createSession>[0]> = {}) {
+  options.answer ??= withLinks;
+  const film = await opened({ ...offering, ...target }, options);
+  const moved = () => {
+    const state = film.states.at(-1);
+    return state?.status === "playing" ? state.moved : undefined;
+  };
+  const textLink = () => moved()?.subtitles[0]?.link.split("/subtitles/")[1];
+  const pictureLink = () => moved()?.pictures?.link?.split("/subtitles/")[1];
+  return { ...film, source: playingSource(film.states), moved, textLink, pictureLink };
+}
+
+test("a subtitle with a link of its own is switched to while the film plays on, text and pictures alike, and kept", withTimers(async () => {
+  const { session, started, ended, states, source, subtitles, moved, textLink, pictureLink, keeps } = await openOffering({}, { subtitleTrackId: "full" });
+  assert.equal(await session.chooseSubtitles("sdh"), "playing");
+  assert.equal(textLink(), "sdh/text.vtt");
+  assert.deepEqual([moved()?.subtitles[0]?.label, moved()?.subtitles[0]?.offset], ["English SDH", -10]);
+  assert.equal(subtitles()?.pickedId, "sdh");
+
+  await session.chooseSubtitles("drawn");
+  await session.chooseSubtitles("drawn-fr");
+  assert.equal(pictureLink(), "drawn-fr/bitmap/manifest.json");
+  assert.deepEqual(moved()?.subtitles, []);
+
+  await session.chooseSubtitles("full");
+  assert.equal(textLink(), "selected.vtt");
+  assert.equal(moved()?.pictures, undefined);
+  await settle();
+  assert.deepEqual(keeps.map(([, , track]) => track), ["sdh", "drawn", "drawn-fr", "full"]);
+  assert.equal(playingSource(states), source);
+  assert.equal(started.length, 1);
+  assert.deepEqual(ended, []);
+  session.close();
+}));
+
+test("a later Play asks for the subtitle switched to, or for none once it is off", withTimers(async () => {
+  const { session, started } = await openOffering({}, { subtitleTrackId: "full" });
+  await session.chooseSubtitles("sdh");
+  session.chooseAudio("en");
+  await settle();
+  await session.chooseSubtitles("drawn");
+  session.limitChanged();
+  await settle();
+  session.clearSubtitlePick();
+  session.retry(false);
+  await settle();
+  assert.deepEqual(named(started), ["full", "sdh", "drawn", undefined]);
+  session.close();
+}));
+
+test("the last subtitle or sound picked is the one played where an earlier pick's Play is still on its way", withTimers(async () => {
+  const answered = gate();
+  const options: FakeOptions = {};
+  const { session, started, ended, states, source, subtitles, textLink } = await openOffering(options);
+  options.holdPlay = answered.closed;
+  const passed = session.chooseSubtitles("unlinked");
+  await settle();
+  const last = session.chooseSubtitles("sdh");
+  answered.open();
+  assert.deepEqual([await passed, await last], ["overtaken", "playing"]);
+  await settle();
+  assert.equal(playingSource(states), source);
+  assert.equal(textLink(), "sdh/text.vtt");
+  assert.deepEqual([subtitles()?.pickedId, subtitles()?.pendingId], ["sdh", undefined]);
+  assert.deepEqual(endedIn(ended), ["p2"]);
+
+  const sound = gate();
+  options.holdPlay = sound.closed;
+  session.chooseAudio("en");
+  await settle();
+  const joined = session.chooseSubtitles("drawn");
+  sound.open();
+  assert.equal(await joined, "playing");
+  assert.deepEqual(asks(started).at(-1), ["en", "drawn"]);
+  assert.equal(subtitles()?.pickedId, "drawn");
+  session.close();
+}));
+
+test("the last subtitle picked while the film starts again shows once it has, unless Off was chosen since", withTimers(async () => {
+  for (const turnedOff of [false, true]) {
+    const answered = gate();
+    const options: FakeOptions = {};
+    const { session, started, subtitles } = await openOffering(options, { subtitleTrackId: "full" });
+    options.holdPlay = answered.closed;
+    session.limitChanged();
+    await settle();
+    const picks = [session.chooseSubtitles("drawn"), session.chooseSubtitles("sdh")];
+    if (turnedOff) session.clearSubtitlePick();
+    answered.open();
+    await Promise.all(picks);
+    await settle();
+    assert.equal(subtitles()?.pickedId, turnedOff ? undefined : "sdh");
+    assert.deepEqual(named(started), ["full", "full"]);
+    session.close();
+  }
+}));
+
+test("the subtitle switched to stays through reports and a move, whatever the server had selected", withTimers(async () => {
+  const moves = { sameVersion: ["version", "signs"], otherSelected: ["smaller", "small-full"], noneSelected: ["smaller", null] } as const;
+  for (const [versionId, selectedSubtitleTrackId] of Object.values(moves)) {
+    const delivery = { revision: 1, versionId, selectedAudioTrackId: "en", selectedSubtitleTrackId, how: playback("moved", 0).how };
+    const film = await openOffering({ delivery: async () => delivery, reportAnswer: () => ({ kind: "live", endsSoon: false, revision: 1 }) }, { subtitleTrackId: selectedSubtitleTrackId === null ? undefined : "full" });
+    await film.session.chooseSubtitles("sdh");
+    await passSeconds(10);
+    const kept = versionId === "version" ? "sdh" : "small-sdh";
+    assert.equal(film.subtitles()?.pickedId, kept);
+    assert.equal(film.subtitles()?.missed, undefined);
+    assert.equal(film.textLink(), `${kept}/text.vtt`);
+    assert.equal(playingSource(film.states), film.source);
+    film.session.chooseAudio("en");
+    await settle();
+    assert.equal(film.started.at(-1)?.subtitleTrackId, kept);
+    film.session.close();
+  }
+}));
+
+test("the link of the subtitle Play selected, which serves another once the film moves, is not used for it again", withTimers(async () => {
+  const delivery = { revision: 1, versionId: "version", selectedAudioTrackId: "en", selectedSubtitleTrackId: "sdh", how: playback("moved", 0).how };
+  const { session, started } = await openOffering({ delivery: async () => delivery, reportAnswer: () => ({ kind: "live", endsSoon: false, revision: 1 }) }, { subtitleTrackId: "full" });
+  await passSeconds(10);
+  assert.equal(await session.chooseSubtitles("full"), "playing");
+  assert.deepEqual(named(started), ["full", "full"]);
+  session.close();
+}));
+
+test("a subtitle whose link gave nothing to show is asked for in a new Play when chosen again", withTimers(async () => {
+  const { session, started } = await openOffering({}, { subtitleTrackId: "full" });
+  await session.chooseSubtitles("sdh");
+  session.subtitleNotLoaded("sdh");
+  assert.equal(await session.chooseSubtitles("sdh"), "playing");
+  assert.deepEqual(named(started), ["full", "sdh"]);
   session.close();
 }));
