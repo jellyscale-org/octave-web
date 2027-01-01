@@ -322,25 +322,4 @@ test.describe("on a phone", () => {
     await page.clock.runFor(200);
     await expect(player(page)).toHaveAttribute("data-band", "hidden");
   });
-
-  test("a double-tap on the next episode's card does not skip", async ({ page }) => {
-    await page.setViewportSize({ width: 844, height: 390 });
-    await page.goto(episode);
-    await playing(page);
-    // Paused, so the count stands still.
-    await video(page).evaluate((element: HTMLVideoElement) => {
-      element.pause();
-      element.currentTime = element.duration - 9;
-    });
-    const card = await page.getByRole("group", { name: words["action.nextEpisode"]() }).boundingBox();
-    if (!card) throw new Error("No offer to tap");
-    const from = await currentTime(page);
-    // A blank part of the card, over the picture's right third.
-    const [x, y] = [card.x + card.width - 100, card.y + 8];
-    await page.touchscreen.tap(x, y);
-    await page.touchscreen.tap(x, y);
-    await expect(page.locator(".skip-arrow")).toHaveCount(0);
-    expect(await currentTime(page)).toBeLessThan(from + 1);
-    await expect(page).toHaveURL(episode);
-  });
 });

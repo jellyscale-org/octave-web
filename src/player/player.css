@@ -105,7 +105,8 @@
 }
 
 .player {
-  --foot-lift: var(--subtitle-foot, 0px);
+  /* Player.tsx sets --offer-lift while a phone's offer of the next episode stands at the foot. */
+  --foot-lift: max(var(--subtitle-foot, 0px), var(--offer-lift, 0px));
   --top-drop: 0px;
   /* Where the top band ends (Player.tsx measures it, its margin included) and 8 px more, less what the picture's own
      margin already clears. */

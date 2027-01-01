@@ -189,6 +189,7 @@ test.describe("on a phone", () => {
     await playFirstEpisode(page);
     await expect.poll(() => fullScreenElement(page)).toBe("HTML");
 
+    await showTheBand(page);
     await page.getByRole("link", { name: words["action.backToTitle"]({ title: "Saltmarsh Radio" }) }).click();
     await page.getByRole("button", { name: /^Saltmarsh Radio, Play episode 1/ }).tap();
     await expect(page).toHaveURL(/#\/watch\//);

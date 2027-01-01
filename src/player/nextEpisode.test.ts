@@ -24,6 +24,7 @@ test("the next episode is the one after this in its season, named as the countdo
   assert.deepEqual(nextAfter([season(1, firstSeason)], "one"), {
     id: "two",
     label: `S1 E2, ${untrusted("Still Water")}`,
+    line: `Season 1, episode 2: ${untrusted("Still Water")}`,
     action: "Play S1 E2",
   });
 });

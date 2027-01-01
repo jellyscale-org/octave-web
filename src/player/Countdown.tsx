@@ -3,7 +3,7 @@ import { words } from "../words.ts";
 import type { NextUp } from "./nextEpisode.ts";
 
 // The number is the only numeral in its sentence, so the words around it are found by splitting it out.
-function NumberInRose({ count }: { count: number }) {
+export function NumberInRose({ count }: { count: number }) {
   const sentence = words["player.nextIn"]({ seconds: count });
   const number = String(count);
   const at = sentence.indexOf(number);

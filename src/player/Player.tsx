@@ -35,6 +35,7 @@ import { useVideoState } from "./useVideoState.ts";
 import { useWatchdog } from "./useWatchdog.ts";
 import { Loader } from "./Loader.tsx";
 import { Notice } from "./Notice.tsx";
+import { PhoneOffer } from "./PhoneOffer.tsx";
 import { placeLoader } from "./placeLoader.ts";
 import { useOpening, type OpeningPhase } from "./useOpening.ts";
 import { useResumedAt } from "./useResumedAt.ts";
@@ -212,6 +213,7 @@ export function Player({ title, episode, artwork, kind, back, source, how, audio
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
+  const [offerBox, setOfferBox] = useState<HTMLDivElement | null>(null);
   const [menu, setMenu] = useState<PlayerMenu>(undefined);
   const [shortcuts, setShortcuts] = useState(false);
   const shortcutOpener = useRef<HTMLElement | null>(null);
@@ -314,18 +316,20 @@ export function Player({ title, episode, artwork, kind, back, source, how, audio
   // An open menu sits above the offer and the offer waits: the picture holds, so the count and the end hold with it.
   const holding = counting && menu !== undefined;
   useHoldForMenu(video, holding);
-  // The bar stays hidden as the film starts: paused only while it waits to open doesn't hold it, unless the start
-  // itself waits paused.
-  const band = useBand((state.paused && (!starting || pausedStart)) || menu !== undefined || pointerHeld || keyboardOn !== null || counting || asking);
-  const resumedAt = useResumedAt(resumed, starting, band.shown);
   const phone = usePhone();
+  // The bar stays hidden as the film starts: paused only while it waits to open doesn't hold it, unless the start
+  // itself waits paused. The offer opens above the bar and holds it, except on a phone, where it stands in the bar's
+  // place and waits while the bar shows.
+  const band = useBand((state.paused && (!starting || pausedStart)) || menu !== undefined || pointerHeld || keyboardOn !== null || (counting && !phone) || asking);
+  const offerInBarsPlace = phone && counting && !band.shown;
+  const resumedAt = useResumedAt(resumed, starting, band.shown);
   const toggleBar = () => (band.shown ? band.hide() : band.show());
   const skips = useDoubleTap(video, { skip: controls.skip, toggleBar, barShown: band.shown, opening: starting });
   // A skip's arrow is the loader while it shows; with the bar up, the O takes a slow skip over, paused too.
   const midLoading = startingAgain || (skips.taken ? skips.slow || buffering : buffering && (!skips.arrow || band.shown));
   const smallWindow = controls.pictureInPicture && engine.tracks.subtitleId === pictureRowId;
   const notice = useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, lost, keptTold: toldLost, slow: slowToTell(tracks, chosenSubtitle.current), smallWindow, opened: !starting, menuOpen: menu !== undefined, bandShown: band.shown });
-  usePanelSize(panelBox, container, video);
+  usePanelSize(offerBox ?? panelBox, container, video);
   useTopCues(container, video);
   useFootCues(container, video);
 
@@ -413,6 +417,13 @@ export function Player({ title, episode, artwork, kind, back, source, how, audio
         if (event.key === "Escape") setMenu(undefined);
         return;
       }
+      if (offerInBarsPlace) {
+        // Tab moves between the offer's buttons and a press is theirs; any other key brings the bar, with the keyboard on it.
+        const pressesButton = ["Enter", " "].includes(event.key) && event.target instanceof HTMLButtonElement;
+        if (pressesButton || event.key === "Tab" || event.key === "Shift") return;
+        flushSync(band.show);
+        pause.current?.focus();
+      }
       // Tab onto the hidden bar shows it and enters it at a notice's Close or its first control, or at its last going back, as the
       // browser would skip controls it can't see.
       if (event.key === "Tab" && !band.shown && container) {
@@ -433,7 +444,7 @@ export function Player({ title, episode, artwork, kind, back, source, how, audio
       pressed();
       band.show();
       if (action === "hideBand") {
-        if (counting) return stopCountdown();
+        if (counting && (!phone || offerInBarsPlace)) return stopCountdown();
         return band.hide();
       }
       if (action === "shortcuts") {
@@ -451,7 +462,7 @@ export function Player({ title, episode, artwork, kind, back, source, how, audio
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [shortcuts, asking, counting, holding, singleKeys, engine, band, controls, menu, container, playNext, chooseSubtitles, tracks]);
+  }, [shortcuts, asking, counting, phone, offerInBarsPlace, holding, singleKeys, engine, band, controls, menu, container, playNext, chooseSubtitles, tracks]);
 
   return (
     <div
@@ -459,7 +470,10 @@ export function Player({ title, episode, artwork, kind, back, source, how, audio
       className="player"
       data-band={band.shown ? "shown" : "hidden"}
       data-opening={starting ? step : undefined}
-      style={typeof opening === "string" ? undefined : ({ "--opening-ms": `${opening.totalMs}ms` } as CSSProperties)}
+      style={{
+        "--opening-ms": typeof opening === "string" ? undefined : `${opening.totalMs}ms`,
+        "--offer-lift": offerInBarsPlace ? "var(--panel-block-size)" : undefined,
+      } as CSSProperties}
       onPointerMove={(event) => {
         if (event.pointerType !== "touch") band.show();
       }}
@@ -539,7 +553,7 @@ export function Player({ title, episode, artwork, kind, back, source, how, audio
             pause={pause}
             panel={setPanelBox}
           />
-          {next && counting && left !== undefined && (
+          {next && !phone && left !== undefined && (
             <Countdown
               next={next}
               left={left}
@@ -548,6 +562,16 @@ export function Player({ title, episode, artwork, kind, back, source, how, audio
             />
           )}
         </div>
+      )}
+      {next && phone && left !== undefined && !engine.failed && (
+        <PhoneOffer
+          next={next}
+          left={left}
+          shown={offerInBarsPlace}
+          box={setOfferBox}
+          onPlayNow={() => playNext()}
+          onWatchCredits={stopCountdown}
+        />
       )}
       {next && asking && (
         <StillWatching
