@@ -57,8 +57,9 @@
    viewer has set on their device is applied by the browser over these rules, property by property: a property the
    viewer left on its default keeps the value here. The edge is a ring of shadows, as browsers allow no outline
    stroke on a cue. Their size follows the picture as shown, not the window around it (Player.tsx sets
-   --subtitle-size); without one it is the browser's own, a twentieth of the window's shorter side. Each shadow is half black: where three overlap along an edge they
-   settle near 85% black, and a stronger one would stack to solid. */
+   --subtitle-size); without one it is the browser's own, a twentieth of the window's shorter side. Each shadow is
+   half black: where three overlap along an edge they settle near 85% black, and a stronger one would stack to
+   solid. */
 .player__picture::cue {
   background-color: transparent;
   color: var(--sys-color-player-text-primary);
