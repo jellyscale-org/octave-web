@@ -4,6 +4,7 @@ import { words } from "../src/words.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
+import { moreButton, moreRow, openList } from "./titleMore.ts";
 
 // A release build signed in to the local fake of jellyscale. 12 Rooms has five sounds: English 5.1 in AAC, the file's
 // main track, French 5.1 in Opus, an English commentary in Dolby Digital Plus, German 7.1 that ffprobe profiles as
@@ -277,7 +278,7 @@ async function threeCommentaries(page: Page) {
   });
 }
 
-// The long name is cut at two lines in a row, and at one in the pill, and is still said whole.
+// The long name is cut at two lines in a row, and at one where More says what is in use, and is still said whole.
 const lines = (locator: Locator) => locator.evaluate((element) => Math.round(element.clientHeight / parseFloat(getComputedStyle(element).lineHeight)));
 
 test("commentaries alike in language and format are told apart by who speaks, on the title page and in the player", async ({ page }) => {
@@ -289,14 +290,15 @@ test("commentaries alike in language and format are told apart by who speaks, on
   const beneath = "English stereo, Dolby Digital Plus";
   await page.goto(`${fakeServerAddress}#/title/${rooms}`);
 
-  const pill = (value: string) => page.getByRole("button", { name: `${words["heading.audio"]()} ${value}`, exact: true });
-  await pill("English 5.1, AAC").click();
+  const inUse = (value: string) => `${words["heading.audio"]()} ${value}`;
+  await openList(page, inUse("English 5.1, AAC"));
   for (const name of named) await expect(page.getByRole("menuitemradio", { name, exact: true })).toHaveAccessibleDescription(beneath);
   expect(await lines(page.getByRole("menuitemradio", { name: long }).getByText(longSpeaker))).toBe(2);
   const kept = page.waitForResponse((response) => response.request().method() === "PUT" && response.url().endsWith("/track-picks"));
   await page.getByRole("menuitemradio", { name: long }).click();
   await kept;
-  expect(await lines(pill(long).getByText(longSpeaker))).toBe(1);
+  await moreButton(page).click();
+  expect(await lines(moreRow(page, inUse(long)).getByText(longSpeaker))).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await page.goto(watchRooms);

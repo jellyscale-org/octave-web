@@ -86,7 +86,7 @@ test.beforeEach(({ browserName }) => {
   test.skip(browserName !== "chromium", "Only Chromium emulates forced colors");
 });
 
-test("the title page keeps its Play disc, its pills' edges, the current tab's mark, its icons and the wordmark", async ({ page }) => {
+test("the title page keeps its Play disc, its More's edge, the current tab's mark, its icons and the wordmark", async ({ page }) => {
   await page.goto(`${appAddress}#/title/glasshouse`);
   await screenReady(page);
   const canvas = await canvasColor(page);
@@ -101,11 +101,11 @@ test("the title page keeps its Play disc, its pills' edges, the current tab's ma
   const discIcon = await styleOf(page, ".play-button__disc .icon");
   expect(discIcon["background-color"]).not.toBe(disc["background-color"]);
 
-  // Audio and Subtitles are pills: with their fill gone they keep a 1 px ButtonText edge.
-  const pill = await styleOf(page, ".title-page .card-choice");
-  expect(pill["border-top-width"]).toBe("1px");
-  expect(pill["border-top-style"]).toBe("solid");
-  expect(isOpaque(pill["border-top-color"])).toBe(true);
+  // More is a disc of its own: with its fill gone it keeps a 1 px edge.
+  const more = await styleOf(page, ".title-more .icon-button");
+  expect(more["border-top-width"]).toBe("1px");
+  expect(more["border-top-style"]).toBe("solid");
+  expect(isOpaque(more["border-top-color"])).toBe(true);
 
   // The current tab is marked by its underline alone.
   const mark = await styleOf(page, ".nav__link--current", "::after");

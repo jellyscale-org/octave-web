@@ -4,6 +4,7 @@ import { words } from "../src/words.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
+import { openList } from "./titleMore.ts";
 
 // A release build signed in to the local fake of jellyscale. Tongues lists subtitles in Albanian, Arabic, English,
 // English for deaf and hard of hearing, English that is forced and for deaf and hard of hearing, and French; an English
@@ -27,12 +28,12 @@ async function expectNoSeriousViolations(page: Page) {
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 }
 
-test("an English interface puts English first in the title page's Subtitles pill, with Off first", async ({ page }) => {
+test("an English interface puts English first in the title page's Subtitles, with Off first", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(`${fakeServerAddress}#/title/${languages}`);
   await expect(page.getByRole("heading", { level: 1, name: "Tongues" })).toBeVisible();
-  // The film's own sound is English, so Play would show its English signs, and the pill names them.
-  await page.getByRole("button", { name: "Subtitles English · Signs & foreign, deaf & hard of hearing", exact: true }).click();
+  // The film's own sound is English, so Play would show its English signs, and More names them.
+  await openList(page, "Subtitles English · Signs & foreign, deaf & hard of hearing");
   await expect(page.getByRole("menuitemradio")).toHaveText(ordered);
   await expectNoSeriousViolations(page);
 });

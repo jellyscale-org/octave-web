@@ -207,140 +207,16 @@
   margin: 0;
 }
 
-/* Audio, Subtitles and Version on their own line under Play: what each chooses, then the value in use. */
-.title-page .card-choices {
-  margin-block-start: var(--sys-space-m);
-  margin-inline-start: 0;
-  gap: var(--sys-space-s);
-}
-
-/* A long value wraps inside the pill rather than widening the page. */
-.title-page .card-choice {
-  max-inline-size: 100%;
-  padding-block: var(--sys-space-xs);
-  padding-inline: var(--sys-space-m) calc(var(--sys-space-s) + var(--sys-space-xs));
-  border: 0;
-  background: var(--sys-color-surface-control);
-  font-size: 0.9375rem;
-  text-align: start;
-  white-space: normal;
-}
-
-.title-page .card-choice > span {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-
-/* The menu's button shrinks with the row, so a value kept to one line is cut rather than widening the page. */
-.title-page .card-choices .choice-menu {
-  min-inline-size: 0;
-  max-inline-size: 100%;
-}
-
-.title-page .card-choice > .card-choice__line {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* A pill whose value can be cut gives way before the next pill moves to a line of its own, and never grows past
-   its words. */
-.title-page .card-choices > :has(.card-choice__line) {
-  flex: 1 1 8rem;
-  min-inline-size: 0;
-  max-inline-size: max-content;
-}
-
-/* Beside a value cut short, the label and the arrow keep their width. */
-.title-page .card-choice:has(.card-choice__line) > :not(.card-choice__line) {
-  flex: none;
-}
-
-/* Holding Audio and Subtitles' room while the episode's tracks are on their way, unseen. */
-.card-choices--waiting {
-  visibility: hidden;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .title-page .card-choice:hover:where(:not(:active)) {
-    background: color-mix(in srgb, var(--sys-color-surface-control) 85%, var(--sys-color-text-primary));
-  }
-}
-
-/* Forced colors: the pills' fill is gone, so they keep a 1 px ButtonText edge; the pill open on its menu is
-   the chosen one, with a 2 px Highlight edge. Episode stills keep their own colors. */
+/* Forced colors: episode stills keep their own colors. */
 @media (forced-colors: active) {
-  .title-page .card-choice {
-    border: 1px solid ButtonText;
-  }
-
-  .title-page .card-choice[aria-expanded="true"] {
-    border: 2px solid Highlight;
-  }
-
   .episode-card__still img {
     forced-color-adjust: none;
   }
 }
 
-.title-page .card-choice > span:not(.card-choice__label) {
-  font-weight: var(--sys-type-label-font-weight);
-}
-
-.title-page .card-choice .icon {
-  inline-size: 18px;
-  block-size: 18px;
-}
-
-/* More: a round button beside Play, kept at the play button's own height and clear of its words. */
-/* The check and More move together, so More is never left alone under the check. */
-.title-card__marks {
-  display: flex;
-  align-items: center;
-  gap: inherit;
-}
-
-.title-card__marks:empty {
-  display: none;
-}
-
-/* A refused mark shows under Play's row, over what follows, and takes no room from the page. */
-.watched-button {
-  display: flex;
-}
-
-.watched-button__failure {
-  position: absolute;
-  z-index: 3;
-  inset-block-start: calc(100% + var(--sys-space-s));
-  inset-inline-start: 0;
-  inline-size: max-content;
-  max-inline-size: 13rem;
-  padding: var(--sys-space-xs) var(--sys-space-s);
-  border: var(--ref-border-hairline) solid var(--sys-color-line-strong);
-  border-radius: var(--ref-radius-small);
-  background: var(--comp-sheet-fill);
-  color: var(--sys-color-text-primary);
-}
-
-/* Beside Play the line ends where the check ends: an absolute child of a flex box, with no inline inset, stands where
-   justify-content would put it. Under Play it starts where the row does, so it stays in the window. */
-.watched-button[data-beside] {
-  justify-content: flex-end;
-}
-
-.watched-button[data-beside] > .watched-button__failure {
-  inset-inline-start: auto;
-}
-
+/* More stands in Play's row itself, a round button at the size every round button has. */
 .title-more {
   display: contents;
-}
-
-.title-page .title-more > .icon-button,
-.title-page .watched-button > .icon-button {
-  inline-size: var(--sys-size-control);
-  block-size: var(--sys-size-control);
 }
 
 /*
@@ -479,27 +355,6 @@
   .menu__item:hover:where(:not(:active)) .menu__detail {
     color: inherit;
   }
-}
-
-/* ---------- A show's check menu ---------- */
-
-.watch-menu__heading {
-  margin: 0;
-  padding: var(--sys-space-s) var(--sys-space-m) var(--sys-space-xs);
-  color: var(--sys-color-text-secondary);
-  font-family: var(--sys-type-meta-font-family);
-  font-size: var(--sys-type-meta-font-size);
-  font-weight: var(--sys-type-label-font-weight);
-  line-height: var(--sys-type-meta-line-height);
-}
-
-/* A row already watched has a filled check at its end. */
-.menu__item.watched-row,
-.sheet-row.watched-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sys-space-m);
 }
 
 /* ---------- A season's episodes ---------- */
@@ -800,12 +655,6 @@
   visibility: hidden;
 }
 
-.placeholder--choice {
-  inline-size: 9.5rem;
-  block-size: var(--sys-size-control);
-  border-radius: var(--ref-radius-full);
-}
-
 /* A tab's words, in the middle of the tab's own height. */
 .seasons__tab--waiting {
   display: flex;
@@ -823,11 +672,6 @@
   block-size: 40px;
   margin-block: var(--sys-space-xs);
   border-radius: var(--ref-radius-row);
-}
-
-/* Audio and Subtitles that didn't load: their line and the way forward in their place. */
-.title-page .title-card__body > .browse__state {
-  margin-block: var(--sys-space-m) 0;
 }
 
 .title-page .title-card__actions > .browse__state {

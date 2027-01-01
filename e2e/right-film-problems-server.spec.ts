@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { screenReady } from "./ready.ts";
-import { changesSent, chooseHarbourLights, chooseRow, field, film, heard, holdAnswers, loseAnswers, matchAndQuery, matchWindow, moreButton, openAsOperator, openWindow, phone, row, show, steer, suggestionsAddress, useButton, windowButton } from "./rightFilm.ts";
+import { changesSent, chooseHarbourLights, chooseRow, field, film, heard, holdAnswers, loseAnswers, matchAndQuery, matchWindow, openAsOperator, openWindow, phone, row, show, steer, suggestionsAddress, useButton, windowButton } from "./rightFilm.ts";
 import { fakeServerAddress } from "./servers.ts";
 import { endAtServer, recordRequests, signInButton } from "./signIn.ts";
+import { moreButton, moreRow } from "./titleMore.ts";
 
 const alert = "alert";
 
@@ -202,8 +203,10 @@ test("someone no longer an operator is told so, and the row leaves More", async 
   const close = matchWindow(page).getByRole("button", { name: "Close", exact: true }).last();
   await expect(close).toBeFocused();
   await close.click();
-  await expect(moreButton(page)).toHaveCount(0);
-  await expect(page.locator('[data-focus-key="title/primary"]')).toBeFocused();
+  await expect(moreButton(page)).toBeFocused();
+  await moreButton(page).click();
+  await expect(moreRow(page, "Mark as watched")).toBeVisible();
+  await expect(chooseRow(page)).toHaveCount(0);
 });
 
 test("a match that doesn't load takes the window's place, and Try again brings it", async ({ page }) => {

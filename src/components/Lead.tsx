@@ -1,10 +1,9 @@
 import { useEffect } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { askAhead, askAheadPause, stopAskingAhead } from "../data/askAhead.ts";
 import type { DisplayTitle, Place } from "../data/display.ts";
 import { factLine, nextEpisode, watchPath } from "../data/display.ts";
 import { durationWord } from "../data/display.ts";
-import { noteCard } from "../data/serverLists.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
@@ -13,7 +12,6 @@ import { factDetail, resumeDetail, startDetail, type PlayDetail } from "./playDe
 import { StackedStage, Stage } from "./Stage.tsx";
 import { TitleMenu } from "./TitleMenu.tsx";
 import { useMinuteClock } from "./useClock.ts";
-import { useMenuSheet } from "./useMedia.ts";
 import { TitleColor } from "./useTitleColor.ts";
 import { useTitleInPicture } from "./useTitleInPicture.ts";
 import { useWideTitle } from "./useWideTitle.ts";
@@ -64,10 +62,6 @@ export function Lead({ title, onAccepted }: { title: DisplayTitle; onAccepted?: 
   const button = title.resume
     ? entryButton(now, title, place)
     : { action: words["action.play"](), detail: startDetail(now, leadMinutes(title, place)) };
-  // Only a title to continue has a dots button. On a phone it takes the place of Details, the first row of its sheet.
-  const asSheet = useMenuSheet();
-  const hasMore = title.resume !== undefined;
-  const hasDetails = !hasMore || !asSheet;
   const actions = (
     <>
       <PlayButton
@@ -79,29 +73,15 @@ export function Lead({ title, onAccepted }: { title: DisplayTitle; onAccepted?: 
         focusKey="lead/resume"
         onClick={() => navigate(watchPath(title))}
       />
-      {hasDetails && (
-        <Link
-          className="icon-button lead__details"
-          to={`/title/${title.id}`}
-          onClick={() => noteCard(title)}
-          data-focus-key="lead/details"
-          aria-label={words["action.details"]()}
-        >
-          <Icon name="article" />
-          <span className="lead__tip" aria-hidden="true">{words["action.details"]()}</span>
-        </Link>
-      )}
-      {hasMore && (
-        <button className="icon-button lead__more" type="button" data-menu-open="" data-focus-key="lead/more" aria-label={words["action.moreFor"]({ title: title.name })}>
-          <Icon name="more" />
-          <span className="lead__tip" aria-hidden="true">{words["action.more"]()}</span>
-        </button>
-      )}
+      <button className="icon-button lead__more" type="button" data-menu-open="" data-focus-key="lead/more" aria-label={words["action.moreFor"]({ title: title.name })}>
+        <Icon name="more" />
+        <span className="lead__tip" aria-hidden="true">{words["action.more"]()}</span>
+      </button>
     </>
   );
 
   // The lead is always on the stage a title's page has: wide or compact in a window at least as wide as tall, the
-  // stacked form otherwise. Its words are the title, its kind and year, then the button and Details, at every width; a
+  // stacked form otherwise. Its words are the title, its kind and year, then the button and the dots, at every width; a
   // title to continue has no kind and year, as its button already says where it is.
   const stacked = !wide && !compact;
   const body = (
@@ -124,8 +104,5 @@ export function Lead({ title, onAccepted }: { title: DisplayTitle; onAccepted?: 
     </section>
   );
 
-  // shortcut: a server's title has its menu in Continue watching alone; give a recently added lead one once it can be
-  // marked.
-  if (title.listOnly && !title.resume) return lead;
   return <TitleMenu target={{ title, hasPlace: Boolean(title.place), showDetails: true, onAccepted }}>{lead}</TitleMenu>;
 }

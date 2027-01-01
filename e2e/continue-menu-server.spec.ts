@@ -112,8 +112,9 @@ test("the title Home leads with is marked and removed from its own button, down 
   await item(page, "Mark as watched").click();
   await expect(leadButton(page)).toHaveAccessibleName(/^Play /);
   await expect(leadButton(page)).toBeFocused();
-  await expect(lead(page).getByRole("button", { name: /^More for/ })).toHaveCount(0);
-  await expect(lead(page).getByRole("link", { name: "Details", exact: true })).toBeVisible();
+  // A recently added film has the dots too, and nothing to take it out of.
+  await lead(page).getByRole("button", { name: /^More for/ }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Details", "Mark as watched", "Open in new tab", "Play"]);
 });
 
 test("a second press before the server answers asks nothing more", async ({ page }) => {
@@ -134,15 +135,11 @@ test("a second press before the server answers asks nothing more", async ({ page
   expect(asked).toBe(1);
 });
 
-test("the lead's dots match Details beside them, and a tooltip inside the window names them", async ({ page }) => {
+test("a tooltip inside the window names the lead's dots", async ({ page }) => {
   await open(page);
   const dots = more(lead(page), "The Harbour");
-  const details = lead(page).getByRole("link", { name: "Details", exact: true });
   const tip = lead(page).getByText("More", { exact: true });
-  const [dotsBox, detailsBox] = [await dots.boundingBox(), await details.boundingBox()];
-  expect([dotsBox?.width, dotsBox?.height, dotsBox?.y]).toEqual([detailsBox?.width, detailsBox?.height, detailsBox?.y]);
-
-  await details.focus();
+  await leadButton(page).focus();
   await expect(tip).toBeHidden();
   await page.keyboard.press("Tab");
   await expect(dots).toBeFocused();
@@ -204,7 +201,6 @@ test("on a phone the menu is a sheet, which holds the lead's Details, and a fail
   const context = await browser.newContext({ viewport: phone, hasTouch: true, isMobile: true, colorScheme: "dark", storageState: emptyBrowser });
   const page = await context.newPage();
   await open(page);
-  await expect(lead(page).getByRole("link", { name: "Details", exact: true })).toHaveCount(0);
   await more(lead(page), "The Harbour").tap();
   const sheet = page.getByRole("dialog", { name: "The Harbour", exact: true });
   await expect(sheet).toBeVisible();

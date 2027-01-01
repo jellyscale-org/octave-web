@@ -3,6 +3,7 @@ import { words } from "../src/words.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
+import { expectInUse, openList } from "./titleMore.ts";
 
 // A release build signed in to the local fake of jellyscale. A signs and foreign words track in the sound's language
 // shows without being picked.
@@ -189,7 +190,7 @@ for (const film of ["file", "converted"]) {
       const bodies = playBodies(page);
       await seedSignIn(page, page.request);
       await page.goto(`${fakeServerAddress}#/title/${id}`);
-      await page.getByRole("button", { name: new RegExp(`^${words["heading.subtitles"]()}`) }).click();
+      await openList(page, new RegExp(`^${words["heading.subtitles"]()} `));
       await page.getByRole("menuitemradio", { name: "English", exact: true }).click();
       await page.getByRole("button", { name: `${name}, ${words["action.play"]()}` }).click();
       await startPlaying(page);
@@ -410,18 +411,16 @@ test("signs the server can't send leave the film playing, saying the subtitles a
   await expect(offRow(page)).toHaveAttribute("aria-checked", "true");
 });
 
-test("the title page's pill names the signs Play would start, follows the Audio pill, and Off there hides them", async ({ page }) => {
+test("the title page's Subtitles names the signs Play would start, follows its Audio, and Off there hides them", async ({ page }) => {
   const bodies = playBodies(page);
   await seedSignIn(page, page.request);
   await page.goto(`${fakeServerAddress}#/title/film-signs`);
-  const pill = page.getByRole("button", { name: new RegExp(`^${words["heading.subtitles"]()}`) });
-  await expect(pill).toContainText(signs);
+  await expectInUse(page, `${words["heading.subtitles"]()} ${signs}`);
 
-  await page.getByRole("button", { name: new RegExp(`^${words["heading.audio"]()}`) }).click();
+  await openList(page, new RegExp(`^${words["heading.audio"]()} `));
   await page.getByRole("menuitemradio", { name: "French 5.1, Opus", exact: true }).click();
-  await expect(pill).toContainText(frenchSigns);
 
-  await pill.click();
+  await openList(page, `${words["heading.subtitles"]()} ${frenchSigns}`);
   await page.getByRole("menuitemradio", { name: words["tracks.off"](), exact: true }).click();
   await page.getByRole("button", { name: `Signposts, ${words["action.play"]()}` }).click();
   await startPlaying(page);

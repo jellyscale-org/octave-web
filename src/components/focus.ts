@@ -60,7 +60,8 @@ function stillGood<View extends { narrowed?: true }>(view: View | undefined): Vi
 function captureView(): SavedView {
   const focused = document.activeElement;
   return {
-    focusKey: focused instanceof HTMLElement ? focused.dataset.focusKey : undefined,
+    // A menu goes with the page: its rows stand for the control it opened from.
+    focusKey: focused instanceof HTMLElement ? focused.dataset.focusKey ?? focused.dataset.openerKey : undefined,
     card: indexOf(focused),
     scrollY: window.scrollY,
     rowOffsets: Object.fromEntries(scrollingRows().map((row) => [row.dataset.scrollKey ?? "", row.scrollLeft])),

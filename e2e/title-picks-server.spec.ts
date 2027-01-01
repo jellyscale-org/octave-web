@@ -3,9 +3,10 @@ import { words } from "../src/words.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
+import { expectInUse, moreButton, moreRow, openList } from "./titleMore.ts";
 
 // A release build signed in to the local fake of jellyscale. 12 Rooms' 4K version has three sounds and three
-// subtitles, so the title page's Audio and Subtitles pills have something to choose, and any sound but the file's
+// subtitles, so the title page's Audio and Subtitles have something to choose, and any sound but the file's
 // main one plays as a converted stream with that track as its sound.
 test.use({ storageState: emptyBrowser });
 
@@ -72,9 +73,9 @@ function playBodies(page: Page): PlayBody[] {
   return bodies;
 }
 
-// A pill on the title page: its name is its heading and the value in use.
-async function pick(page: Page, pill: string, value: string) {
-  await page.getByRole("button", { name: pill, exact: true }).click();
+// A row of the title page's More: its name is its heading and the value in use.
+async function pick(page: Page, row: string, value: string) {
+  await openList(page, row);
   await page.getByRole("menuitemradio", { name: value, exact: true }).click();
 }
 
@@ -109,11 +110,11 @@ async function cookies(page: Page, pairs: readonly { name: string; value: string
   await page.context().addCookies(pairs.map((pair) => ({ ...pair, url: fakeServerAddress })));
 }
 
-test("a sound chosen in the title page's Audio pill goes with the Play it starts, and the player marks it", async ({ page }) => {
+test("a sound chosen in the title page goes with the Play it starts, and the player marks it", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
   await pick(page, "Audio English 5.1, AAC", "French 5.1, Opus");
-  await expect(page.getByRole("button", { name: "Audio French 5.1, Opus", exact: true })).toBeVisible();
+  await expectInUse(page, "Audio French 5.1, Opus");
 
   const body = await playFromTitle(page);
   expect(body.audioTrackId).toBe("rooms-fr");
@@ -125,7 +126,21 @@ test("a sound chosen in the title page's Audio pill goes with the Play it starts
   await expect(audioRow(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "false");
 });
 
-test("a subtitle chosen in the title page's Subtitles pill goes with the Play it starts", async ({ page }) => {
+test("the second click of a double one on Audio chooses nothing in the list the first one opened", async ({ page }) => {
+  // In a window this tall the list opens with a sound under the pointer.
+  await page.setViewportSize({ width: 1440, height: 560 });
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}#/title/film-rooms`);
+  await moreButton(page).click();
+  const row = moreRow(page, /^Audio /);
+  await row.dblclick();
+  await expect(page.getByRole("menuitemradio", { name: /^English 5\.1/ })).toBeChecked();
+  // The row says that it opens a list.
+  await page.keyboard.press("Escape");
+  await expect(row).toHaveAttribute("aria-haspopup", "menu");
+});
+
+test("a subtitle chosen in the title page goes with the Play it starts", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
   await pick(page, "Subtitles Off", "English · Deaf & hard of hearing");
@@ -163,13 +178,13 @@ test("a reload of the player keeps the pick, and the next Play from the title pa
   await page.reload();
   expect(((await again).postDataJSON() as PlayBody).audioTrackId).toBe("rooms-fr");
 
-  // Opened afresh from the title page, the pill shows the kept sound and Play asks for it.
+  // Opened afresh from the title page, More shows the kept sound and Play asks for it.
   await page.goto(titleRooms);
-  await expect(page.getByRole("button", { name: "Audio French 5.1, Opus", exact: true })).toBeVisible();
+  await expectInUse(page, "Audio French 5.1, Opus");
   expect((await playFromTitle(page)).audioTrackId).toBe("rooms-fr");
 });
 
-test("an Off chosen in the title page's Subtitles pill starts the film with subtitles off, though the stream offers one", async ({ page }) => {
+test("an Off chosen in the title page starts the film with subtitles off, though the stream offers one", async ({ page }) => {
   // The converted stream carries a subtitle its manifest marks as the default, so the player would show it.
   await page.context().addCookies([
     { name: "fake-film", value: "converted", url: fakeServerAddress },
@@ -201,9 +216,8 @@ test("a version chosen after a pick starts the Play with no pick, since the new 
   await page.goto(titleRooms);
   await pick(page, "Audio English 5.1, AAC", "French 5.1, Opus");
   await chooseVersion(page, "1080p");
-  // The 1080p version has one sound and no subtitle to choose, so the pills are words rather than menus.
-  await expect(page.getByText("Audio English 5.1, Dolby Digital Plus", { exact: true })).toBeVisible();
-  await expect(page.locator(".card-choices")).toContainText(words["details.noSubtitlesInFile"]());
+  // The 1080p version has one sound and no subtitle to choose, and says so.
+  await expectInUse(page, "Audio English 5.1, Dolby Digital Plus", `Subtitles ${words["details.noSubtitlesInFile"]()}`);
 
   const body = await playFromTitle(page);
   expect(body.versionId).toBe("rooms-1080");
@@ -239,7 +253,7 @@ test("a refused sound and a refused subtitle are each told over the film, one af
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
   await pick(page, "Audio English 5.1, AAC", "French 5.1, Opus");
-  // The French sound brings the film's French signs, and the pill names them.
+  // The French sound brings the film's French signs, and More names them.
   await pick(page, "Subtitles French · Signs & foreign", "English · Deaf & hard of hearing");
   await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
   await filmOpened(page);

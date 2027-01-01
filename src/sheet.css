@@ -323,8 +323,8 @@
   font-weight: var(--ref-font-weight-regular);
 }
 
-/* A row that can't be chosen: the secondary tone, with its note under its name. */
-.sheet-row[aria-disabled="true"] {
+/* A row that can't be chosen: the secondary tone, with its note under its name. One that opens a list is only read. */
+.sheet-row[aria-disabled="true"]:not(.menu__opens) {
   flex-direction: column;
   align-items: start;
   justify-content: center;

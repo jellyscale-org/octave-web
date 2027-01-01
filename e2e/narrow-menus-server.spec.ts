@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
+import { moreButton, moreRow } from "./titleMore.ts";
 
 // Under 600 px wide every menu opened from a button is the same bottom sheet: a dialog headed by the menu's name, with
 // Close, over a shade that closes it too. A release build signed in to the local fake of jellyscale.
@@ -16,15 +17,17 @@ interface NarrowMenu {
   name: string;
   address: string;
   opener: string | RegExp;
+  // More's row that opens it in place of the rows.
+  row?: RegExp;
   inUse: string | RegExp;
   other: string | RegExp;
 }
 
-const subtitles: NarrowMenu = { name: "Subtitles", address: "title/film-voices", opener: /^Subtitles /, inUse: off, other: "Polish" };
+const subtitles: NarrowMenu = { name: "Subtitles", address: "title/film-voices", opener: /^More$/, row: /^Subtitles /, inUse: off, other: "Polish" };
 const audioLanguage: NarrowMenu = { name: "Audio language", address: "settings", opener: /^Audio language: /, inUse: words["settings.filmsDefault"](), other: "French" };
 const menus: readonly NarrowMenu[] = [
   subtitles,
-  { name: "Audio", address: "title/film-rooms", opener: /^Audio /, inUse: "English 5.1, AAC", other: /^French/ },
+  { name: "Audio", address: "title/film-rooms", opener: /^More$/, row: /^Audio /, inUse: "English 5.1, AAC", other: /^French/ },
   { name: "Seasons", address: "title/show-atlas/season/6", opener: /, 6 seasons$/, inUse: /^Season 6/, other: /^Season 2/ },
   audioLanguage,
   { name: "Subtitles", address: "settings", opener: /^Subtitles: /, inUse: off, other: "Always" },
@@ -42,9 +45,23 @@ async function openPage(page: Page, menu: NarrowMenu) {
   await expect(openerOf(page, menu)).toBeVisible();
 }
 
+async function openMenu(page: Page, menu: NarrowMenu) {
+  await openerOf(page, menu).click();
+  if (menu.row) await moreRow(page, menu.row).click();
+}
+
+// Escape goes back to the row that opened a list before it closes the menu.
+async function escape(page: Page, menu: NarrowMenu) {
+  if (menu.row) {
+    await page.keyboard.press("Escape");
+    await expect(moreRow(page, menu.row)).toBeFocused();
+  }
+  await page.keyboard.press("Escape");
+}
+
 async function openSheet(page: Page, menu: NarrowMenu) {
   await openPage(page, menu);
-  await openerOf(page, menu).click();
+  await openMenu(page, menu);
   const sheet = sheetOf(page, menu);
   await expect(sheet.getByRole("heading", { name: menu.name, exact: true })).toBeVisible();
   return sheet;
@@ -75,7 +92,7 @@ for (const menu of menus) {
     await rowOf(sheet, menu.other).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(openerOf(page, menu)).toBeFocused();
-    await openerOf(page, menu).click();
+    await openMenu(page, menu);
     await expect(rowOf(sheet, menu.other)).toBeFocused();
     await expect(rowOf(sheet, menu.other)).toHaveAttribute("aria-checked", "true");
   });
@@ -84,13 +101,13 @@ for (const menu of menus) {
     const sheet = await openSheet(page, menu);
     const opener = openerOf(page, menu);
     const ways = [
-      () => page.keyboard.press("Escape"),
+      () => escape(page, menu),
       () => closeOf(sheet).click(),
       () => page.mouse.click(phone.width / 2, 20),
     ];
     const address = page.url();
     for (const [index, dismiss] of ways.entries()) {
-      if (index > 0) await opener.click();
+      if (index > 0) await openMenu(page, menu);
       await expect(rowOf(sheet, menu.inUse)).toBeFocused();
       await dismiss();
       await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -103,7 +120,7 @@ for (const menu of menus) {
 test("Tab goes round Close and the rows, which are one stop, and never leaves the sheet", async ({ page }) => {
   const sheet = await openSheet(page, subtitles);
   await rowOf(sheet, "Polish").click();
-  await openerOf(page, subtitles).click();
+  await openMenu(page, subtitles);
   await expect(rowOf(sheet, "Polish")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(closeOf(sheet)).toBeFocused();
@@ -223,7 +240,7 @@ for (const menu of [subtitles, audioLanguage]) {
       await sheet.getByRole("menu").locator("ul").last().evaluate((list) => list.scrollTo({ top: list.scrollHeight, behavior: "instant" }));
       expect((await boxOf(last)).bottom).toBeLessThan(height);
       expect(await pressable(last)).toBe(true);
-      await page.keyboard.press("Escape");
+      await escape(page, menu);
       await expect(sheet).toHaveCount(0);
     }
   });
@@ -266,12 +283,16 @@ for (const size of [{ width: 320, height: 256 }, { width: 599, height: 300 }]) {
 test("More steps from Version to its versions in one sheet, and Escape steps back before it closes", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(`${fakeServerAddress}#/title/film-rooms`);
-  const more = page.getByRole("button", { name: words["action.more"](), exact: true });
+  const more = moreButton(page);
   await more.click();
-  const sheet = page.getByRole("dialog", { name: "12 Rooms" });
-  const version = sheet.getByRole("menuitem", { name: "Version 4K" });
-  await expect(version).toBeFocused();
+  // Named after the title, then after the list one of its rows opened.
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toHaveAccessibleName("12 Rooms");
+  const first = moreRow(page, "Mark as watched");
+  const version = moreRow(page, "Version 4K");
+  await expect(first).toBeFocused();
   await version.press("Enter");
+  await expect(sheet).toHaveAccessibleName("Version");
   await expect(rowOf(sheet, "4K")).toBeFocused();
   await expect(rowOf(sheet, "4K")).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
@@ -281,7 +302,7 @@ test("More steps from Version to its versions in one sheet, and Escape steps bac
   await expect(more).toBeFocused();
   for (const dismiss of [() => closeOf(sheet).click(), () => page.mouse.click(phone.width / 2, 20)]) {
     await more.click();
-    await expect(version).toBeFocused();
+    await expect(first).toBeFocused();
     await dismiss();
     await expect(sheet).toHaveCount(0);
     await expect(more).toBeFocused();
@@ -292,7 +313,7 @@ test("More steps from Version to its versions in one sheet, and Escape steps bac
   await expect(sheet).toHaveCount(0);
   await expect(more).toBeFocused();
   await more.click();
-  await expect(sheet.getByRole("menuitem", { name: "Version 1080p" })).toBeFocused();
+  await expect(moreRow(page, "Version 1080p")).toBeVisible();
 });
 
 test("a window widened and narrowed again keeps the menu open, with its filter and the focus where they were", async ({ page }) => {
@@ -318,10 +339,10 @@ test("a window widened and narrowed again keeps the menu open, with its filter a
 test("at 600 px wide a menu is still the small one by its button, with no sheet", async ({ page }) => {
   await page.setViewportSize({ width: 600, height: 844 });
   await openPage(page, subtitles);
-  await openerOf(page, subtitles).click();
+  await openMenu(page, subtitles);
   await expect(page.getByRole("menu", { name: subtitles.name }).getByRole("menuitemradio", { name: off })).toBeFocused();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  await escape(page, subtitles);
   await expect(openerOf(page, subtitles)).toBeFocused();
 });
 

@@ -1,31 +1,35 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import type { Question, WatchRow } from "../data/watched.ts";
 import { words } from "../words.ts";
-import { MenuChoice, type Choice } from "./ChoiceMenu.tsx";
 import { Icon } from "./Icons.tsx";
-import { useDismissOnOutsidePress } from "./menuDismiss.ts";
-import { closeSheet, MenuPanel } from "./MenuPanel.tsx";
-import { endInsideRow, pointAround, showRow, type MenuPoint } from "./menuPlacement.ts";
+import { MarkQuestion } from "./MarkQuestion.tsx";
+import { closeSheet } from "./MenuPanel.tsx";
+import { pointAround } from "./menuPlacement.ts";
+import type { TitleList } from "./titleLists.ts";
+import { TitleMoreMenu } from "./TitleMoreMenu.tsx";
 import { useMenuSheet } from "./useMedia.ts";
 import { useMatchWindow, type MatchTitle } from "./useMatchWindow.tsx";
 import { useSession } from "../signIn/session.ts";
 
-function versionInUse(versions: readonly Choice[]): Choice | undefined {
-  return versions.find((choice) => choice.selected) ?? versions[0];
-}
-
 interface TitleMoreProps {
   // The title this is for; its name is the menu's.
   title: MatchTitle;
-  versions: readonly Choice[];
-  onPick: (id: string) => void;
+  // What it can be marked by: the film, or a show's episode, season and whole.
+  marks: readonly WatchRow[];
+  // What a season or a whole show asks before it is marked.
+  questionFor?: (row: WatchRow) => Question;
+  // Audio, Subtitles and Version, those that apply.
+  lists: readonly TitleList[];
+  // The tracks didn't come: what is said, and the way forward.
+  problem?: ReactNode;
   // Opened to choose another version: More starts open at its versions, with focus on this one.
   openAt?: string;
 }
 
-// A title's More: Version, where there is another to choose, which applies at once; and for an operator the window that
-// corrects what the title is matched to. With neither it draws nothing. The page always holds it, and an open window
-// keeps its place, so the window outlives a change of what More offers.
-export function TitleMore({ title, versions, onPick, openAt }: TitleMoreProps) {
+// A title's More: everything about it but Play. Its rows mark it as watched, choose its audio, subtitles and version, and
+// for an operator open the window that corrects what the title is matched to. With no row it draws nothing. The page
+// always holds it, and an open window keeps its place, so the window outlives a change of what More offers.
+export function TitleMore({ title, marks, questionFor, lists, problem, openAt }: TitleMoreProps) {
   const { isOperator } = useSession();
   const asSheet = useMenuSheet();
   const button = useRef<HTMLButtonElement>(null);
@@ -33,23 +37,33 @@ export function TitleMore({ title, versions, onPick, openAt }: TitleMoreProps) {
   const [open, setOpen] = useState(false);
   // The version focus starts on, for the first opening alone.
   const [focusId, setFocusId] = useState(openAt);
+  // The row whose question is being asked.
+  const [asking, setAsking] = useState<{ row: WatchRow; question: Question }>();
+  // A mark that was refused, said in the menu open when the answer comes, which may not be the one that asked. Each is
+  // a new line, so the same words are heard again.
+  const [failure, setFailure] = useState<{ message: string; attempt: number }>();
   const matchWindow = useMatchWindow(title, button);
-  const offered = isOperator || versions.length > 1;
+  const offered = isOperator || marks.length > 0 || lists.length > 0 || Boolean(problem);
 
   useLayoutEffect(() => {
     if (openAt !== undefined) setOpen(true);
   }, [openAt]);
 
+  function focusButton() {
+    button.current?.focus({ preventScroll: true });
+  }
+
   function close() {
     closeSheet(menu.current);
     setOpen(false);
     setFocusId(undefined);
-    button.current?.focus({ preventScroll: true });
+    setFailure(undefined);
+    focusButton();
   }
 
-  function pick(id: string) {
-    onPick(id);
+  function ask(row: WatchRow, question: Question) {
     close();
+    setAsking({ row, question });
   }
 
   function correct() {
@@ -80,117 +94,36 @@ export function TitleMore({ title, versions, onPick, openAt }: TitleMoreProps) {
         </button>
       )}
       {offered && open && (
-        <MoreMenu
+        <TitleMoreMenu
           title={title}
-          versions={versions}
+          marks={marks}
+          questionFor={questionFor}
+          lists={lists}
+          problem={problem}
+          failure={failure}
           focusId={focusId}
           menu={menu}
           asSheet={asSheet}
           anchor={() => pointAround(button.current)}
-          onPick={pick}
+          onAsk={ask}
+          onFailure={(message) => setFailure((last) => ({ message, attempt: (last?.attempt ?? 0) + 1 }))}
           onCorrect={isOperator ? correct : undefined}
           onClose={close}
+          onList={() => setFailure(undefined)}
           onBack={() => setFocusId(undefined)}
+        />
+      )}
+      {asking && (
+        <MarkQuestion
+          {...asking}
+          onClose={() => {
+            setAsking(undefined);
+            focusButton();
+          }}
         />
       )}
       {isOperator && <span className="visually-hidden" role="status">{matchWindow.said}</span>}
       {matchWindow.drawn}
     </div>
-  );
-}
-
-interface MoreMenuProps {
-  title: MatchTitle;
-  versions: readonly Choice[];
-  // Opens at the versions, with focus on this one.
-  focusId?: string;
-  menu: RefObject<HTMLDivElement | null>;
-  asSheet: boolean;
-  anchor: () => MenuPoint;
-  onPick: (id: string) => void;
-  // Opens the window that corrects the title's match; only an operator has it.
-  onCorrect?: () => void;
-  onClose: () => void;
-  onBack: () => void;
-}
-
-// The rows, then the versions that Version opens, in the same panel. Escape goes back to the rows before it closes.
-function MoreMenu({ title, versions, focusId, menu, asSheet, anchor, onPick, onCorrect, onClose, onBack }: MoreMenuProps) {
-  const [listing, setListing] = useState(focusId !== undefined);
-  const inUse = versionInUse(versions);
-  const rowClass = asSheet ? "sheet-row" : "menu__item menu__item--more";
-  const focusAt = versions.findIndex((choice) => choice.id === focusId);
-
-  useLayoutEffect(() => {
-    if (!menu.current) return;
-    const asked = menu.current.querySelectorAll<HTMLElement>("[role='menuitemradio']")[focusAt];
-    const chosen = listing ? (asked ?? menu.current.querySelector<HTMLElement>("[aria-checked='true']") ?? menu.current.querySelector<HTMLElement>("[role='menuitemradio']")) : menu.current.querySelector<HTMLElement>("[role='menuitem']");
-    chosen?.focus({ preventScroll: true });
-    // Cut first, so that a row the cut would hide counts as out of view.
-    endInsideRow(menu.current);
-    showRow(menu.current, chosen, true);
-    endInsideRow(menu.current);
-  }, [listing, focusAt, asSheet]);
-
-  // More takes focus back.
-  useDismissOnOutsidePress(menu, asSheet, onClose);
-
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    // In a sheet Tab goes round the sheet's own stops.
-    if (asSheet && event.key === "Tab") return;
-    const items = Array.from(menu.current?.querySelectorAll<HTMLElement>("[role^='menuitem']") ?? []);
-    const index = items.indexOf(document.activeElement as HTMLElement);
-    const focusAt = (position: number) => {
-      event.preventDefault();
-      const item = items[(position + items.length) % items.length];
-      item?.focus({ preventScroll: true });
-      if (menu.current) showRow(menu.current, item ?? null);
-    };
-    if (event.key === "ArrowDown") focusAt(index + 1);
-    else if (event.key === "ArrowUp") focusAt(index - 1);
-    else if (event.key === "Home") focusAt(0);
-    else if (event.key === "End") focusAt(items.length - 1);
-    else if (event.key === "Escape") {
-      event.preventDefault();
-      if (!listing) {
-        onClose();
-        return;
-      }
-      // Back at the row, Version opens afresh: the version offered was for the first opening alone.
-      setListing(false);
-      onBack();
-    } else if (event.key === "Tab") {
-      event.preventDefault();
-      onClose();
-    }
-  }
-
-  return (
-    <MenuPanel menu={menu} asSheet={asSheet} name={title.name} anchor={anchor} onKeyDown={onKeyDown} onClose={onClose}>
-      <ul className="menu__list" role="none">
-        {listing ? (
-          versions.map((choice) => <MenuChoice key={choice.id} choice={choice} asSheet={asSheet} onChoose={onPick} />)
-        ) : (
-          <>
-            {versions.length > 1 && (
-              <li role="none">
-                <button className={rowClass} type="button" role="menuitem" onClick={() => setListing(true)}>
-                  <span>{words["heading.version"]()}</span>{" "}
-                  <span className="menu__help">{inUse?.label ?? ""}</span>
-                  <Icon name="caret-right" />
-                </button>
-              </li>
-            )}
-            {onCorrect && (
-              <li role="none">
-                <button className={asSheet ? "sheet-row" : "menu__item"} type="button" role="menuitem" onClick={onCorrect}>
-                  {words["match.choose"]({ kind: title.kind })}
-                </button>
-              </li>
-            )}
-          </>
-        )}
-      </ul>
-    </MenuPanel>
   );
 }

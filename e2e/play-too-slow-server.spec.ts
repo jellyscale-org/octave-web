@@ -112,7 +112,7 @@ test("after Escape returns from the versions to More, Version opens at the versi
   await expect(inUse).toBeFocused();
   await expect(offered).not.toBeFocused();
 
-  // Closing More and opening it again starts at the Version row, and Version opens at the version in use too.
+  // Closing More and opening it again starts at its rows, and Version opens at the version in use too.
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
@@ -171,7 +171,7 @@ test("on a narrow screen Choose another version opens Version as a sheet, at the
   await expectNoSeriousFinding(page);
 
   await chooseAnother(page).click();
-  const sheet = page.getByRole("dialog", { name: "12 Rooms" });
+  const sheet = page.getByRole("dialog", { name: "Version" });
   await expect(sheet.getByRole("menuitemradio", { name: "1080p", exact: true, checked: false })).toBeFocused();
 });
 

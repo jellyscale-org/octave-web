@@ -542,10 +542,6 @@ a {
   --icon-source: url("../public/icons/add.svg");
 }
 
-.icon--article {
-  --icon-source: url("../public/icons/article.svg");
-}
-
 .icon--more {
   --icon-source: url("../public/icons/more.svg");
 }

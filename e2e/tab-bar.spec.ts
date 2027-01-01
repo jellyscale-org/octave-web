@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { initialScreenReady, screenReady } from "./ready.ts";
 import { appAddress } from "./servers.ts";
+import { moreButton, openList } from "./titleMore.ts";
 
 const phone = { width: 390, height: 844 };
 
@@ -179,16 +180,15 @@ test("on a phone an open menu's sheet keeps presses from the tab bar, and closin
   await page.setViewportSize(phone);
   await page.goto(`${appAddress}#/title/the-long-quiet`);
   await screenReady(page, "The Long Quiet");
-  const subtitles = page.getByRole("button", { name: "Subtitles English" });
-  await subtitles.click();
+  await openList(page, "Subtitles English");
   const french = page.getByRole("menuitemradio", { name: "French" });
   await expect(french).toBeVisible();
   const films = page.locator(".header__nav a").nth(1);
   expect(await inViewUncovered(films)).toBe(false);
   expect(await inViewUncovered(french)).toBe(true);
 
-  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByRole("menu")).toHaveCount(0);
   expect(await inViewUncovered(films)).toBe(true);
-  await expect(subtitles).toBeFocused();
+  await expect(moreButton(page)).toBeFocused();
 });

@@ -60,19 +60,18 @@ for (const size of sizes) {
   test.describe(`on a ${size.width} by ${size.height} phone`, () => {
     test.use({ viewport: size });
 
-    test("the hero is the title, one meta line, a two-line description, then Play and the choices, with no chips", async ({ page }) => {
+    test("the hero is the title, one meta line, a two-line description, then Play, with no chips", async ({ page }) => {
       await openCoast(page);
       const title = page.getByRole("heading", { level: 1, name: "The Quiet Coast" });
       const meta = page.getByText(/^⁨Drama⁩, ⁨Mystery⁩ · 1961$/);
       const description = page.locator(".title-card__description");
       const play = page.getByRole("button", { name: /^The Quiet Coast, Play/ });
-      const audio = page.getByRole("button", { name: /^Audio / });
       await expect(meta).toBeVisible();
       // The meta line leaves the running time out, so Play carries it with when the film would end.
       await expect(play).toHaveAccessibleName(/^The Quiet Coast, Play, 1 hour, 35 minutes, ends at \d/);
       await expect(page.getByText(/^1 h 35 min, ends at \d/)).toBeVisible();
 
-      const tops = await Promise.all([title, meta, description, play, audio].map(async (part) => (await part.boundingBox())?.y ?? Number.NaN));
+      const tops = await Promise.all([title, meta, description, play].map(async (part) => (await part.boundingBox())?.y ?? Number.NaN));
       expect(tops).toEqual([...tops].sort((first, second) => first - second));
       expect(new Set(tops).size).toBe(tops.length);
 
@@ -87,14 +86,13 @@ for (const size of sizes) {
       expect(lines).toEqual({ shown: 2, cut: true });
     });
 
-    test("at the top, Play and both choices are whole and clear of the tab bar", async ({ page }) => {
+    test("at the top, Play and More are whole and clear of the tab bar", async ({ page }) => {
       await openCoast(page);
       await expectUncovered(page, /^The Quiet Coast, Play/);
-      await expectUncovered(page, /^Audio /);
-      await expectUncovered(page, /^Subtitles /);
+      await expectUncovered(page, /^More$/);
       const bar = await page.locator(".header__nav").boundingBox();
-      const last = await page.getByRole("button", { name: /^Subtitles / }).boundingBox();
-      if (!bar || !last) throw new Error("the tab bar or the choice is not drawn");
+      const last = await page.locator(".title-card__actions").boundingBox();
+      if (!bar || !last) throw new Error("the tab bar or Play's row is not drawn");
       // The stack's last row stands 20 px above the bar, which is where the first screen's foot leaves it.
       expect(Math.abs(bar.y - (last.y + last.height) - 20)).toBeLessThanOrEqual(2);
     });
@@ -135,8 +133,8 @@ for (const size of sizes) {
       expect(lines).toBeGreaterThan(2);
       expect(await whole.evaluate((element) => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
 
-      // It starts a plain gap under the choices, with no empty band between.
-      const gap = await whole.evaluate((element) => element.getBoundingClientRect().top - (document.querySelector(".card-choices")?.getBoundingClientRect().bottom ?? Number.NaN));
+      // It starts a plain gap under Play's row, with no empty band between.
+      const gap = await whole.evaluate((element) => element.getBoundingClientRect().top - (document.querySelector(".title-card__actions")?.getBoundingClientRect().bottom ?? Number.NaN));
       expect(Math.abs(gap - 32)).toBeLessThanOrEqual(4);
 
       const heading = page.getByRole("heading", { name: "Cast & Crew" });
@@ -208,7 +206,7 @@ test.describe("on a window that crosses 600 px", () => {
 test.describe("on a phone opening a film from the list", () => {
   test.use({ viewport: sizes[0] });
 
-  test("the page that waited for the film's details keeps Play and the choices clear of the tab bar once they arrive", async ({ page }) => {
+  test("the page that waited for the film's details keeps Play and More clear of the tab bar once they arrive", async ({ page }) => {
     let release = () => {};
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -228,8 +226,8 @@ test.describe("on a phone opening a film from the list", () => {
 
     await expectUncovered(page, /^Amber 1, Play/);
     const bar = await page.locator(".header__nav").boundingBox();
-    const last = await page.locator(".card-choices").boundingBox();
-    if (!bar || !last) throw new Error("the tab bar or the choice is not drawn");
+    const last = await page.locator(".title-card__actions").boundingBox();
+    if (!bar || !last) throw new Error("the tab bar or Play's row is not drawn");
     expect(Math.abs(bar.y - (last.y + last.height) - 20)).toBeLessThanOrEqual(2);
   });
 });
@@ -237,11 +235,10 @@ test.describe("on a phone opening a film from the list", () => {
 test.describe("on a short phone window", () => {
   test.use({ viewport: { width: 390, height: 540 } });
 
-  test("the description gives way, so Play and both choices stay clear of the tab bar", async ({ page }) => {
+  test("the description gives way, so Play and More stay clear of the tab bar", async ({ page }) => {
     await openCoast(page);
     await expect(page.locator(".title-card__description")).toBeHidden();
     await expectUncovered(page, /^The Quiet Coast, Play/);
-    await expectUncovered(page, /^Audio /);
-    await expectUncovered(page, /^Subtitles /);
+    await expectUncovered(page, /^More$/);
   });
 });

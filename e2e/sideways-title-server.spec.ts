@@ -6,6 +6,7 @@ import {
   changeTitle, doubleText, expectNoSidewaysScroll, expectOnFirstScreen, expectPosterWhole, lineCount, openTitle, sidewaysPhones, twoLineName, widePicture, wordsBelowBar,
 } from "./sideways.ts";
 import { seedSignIn } from "./signIn.ts";
+import { expectInUse, moreButton, openList } from "./titleMore.ts";
 
 // A title's page on a phone held sideways, against the local fake of jellyscale: at least 600 px wide and under 500 px
 // tall, Play comes straight after the title, on the first screen, and the rest of the words follow it.
@@ -19,7 +20,7 @@ const quietCoast = "5eb97db7-0e14-4f7e-a883-38f7173f875f";
 const harbour = "0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4e11";
 const rooms = "film-rooms";
 const description = "A keeper returns to a coast lashed by storms, where the lamp has been dark for a year and the village will not say why.";
-// 12 Rooms has two versions, so More stands beside Play, and several sounds and subtitles.
+// 12 Rooms has several sounds and subtitles, which More beside Play offers.
 const everything = { rating: 7.8, genres: ["Drama", "Mystery"], description, widePicture };
 
 function heading(page: Page) {
@@ -28,14 +29,6 @@ function heading(page: Page) {
 
 function play(page: Page) {
   return page.locator(".title-card").getByRole("button", { name: /, (Play|Resume)/ });
-}
-
-function more(page: Page) {
-  return page.getByRole("button", { name: "More", exact: true });
-}
-
-function audio(page: Page) {
-  return page.getByRole("button", { name: /^Audio / });
 }
 
 async function openRooms(page: Page, changes: Record<string, unknown> = {}) {
@@ -49,7 +42,7 @@ async function withSavedPlaces(page: Page) {
 
 // The stage's parts by name, in the order the page holds them, which is the order a screen reader takes them in.
 async function partsInOrder(page: Page): Promise<string[]> {
-  const parts = { facts: ".title-card__meta", title: "h1", label: ".title-card__label", play: ".play-button", genres: ".genre-chips", description: ".title-card__description", choices: ".card-choices" };
+  const parts = { facts: ".title-card__meta", title: "h1", label: ".title-card__label", play: ".play-button", genres: ".genre-chips", description: ".title-card__description" };
   return page.locator(".title-card__body").evaluate((body, selectors) => {
     const found = Object.entries(selectors).flatMap(([name, selector]) => {
       const element = body.querySelector(selector);
@@ -76,7 +69,7 @@ for (const size of sidewaysPhones) {
         await openRooms(page, { name });
         expect(await lineCount(heading(page))).toBe(lines);
         await expectOnFirstScreen(page, heading(page), play(page));
-        await expect(more(page)).toBeInViewport({ ratio: 1 });
+        await expect(moreButton(page)).toBeInViewport({ ratio: 1 });
       });
     }
 
@@ -132,13 +125,13 @@ for (const size of sidewaysPhones) {
 
     test("Play comes straight after the title on the screen, for a screen reader and for Tab", async ({ page }) => {
       await openRooms(page);
-      expect(await partsInOrder(page)).toEqual(["facts", "title", "play", "label", "genres", "description", "choices"]);
+      expect(await partsInOrder(page)).toEqual(["facts", "title", "play", "label", "genres", "description"]);
       const genres = page.getByRole("list", { name: "Genres" });
       const words = page.locator(".title-card__description");
-      await expectDrawnInOrder([page.locator(".title-card__meta"), heading(page), play(page), page.locator(".title-card__label"), genres, words, audio(page)]);
+      await expectDrawnInOrder([page.locator(".title-card__meta"), heading(page), play(page), page.locator(".title-card__label"), genres, words]);
 
       await heading(page).focus();
-      for (const next of [play(page), page.getByRole("button", { name: "Mark as watched" }), more(page), audio(page), page.getByRole("button", { name: /^Subtitles / })]) {
+      for (const next of [play(page), moreButton(page)]) {
         await page.keyboard.press("Tab");
         await expect(next).toBeFocused();
         // Nothing the keyboard reaches is under the bar, or cut by the window's edge.
@@ -185,15 +178,15 @@ for (const size of sidewaysPhones) {
 
 test("only a window at least 600 px wide and under 500 px tall puts Play before the genres and description", async ({ page }) => {
   await openRooms(page);
-  const usual = ["facts", "title", "label", "genres", "description", "play", "choices"];
-  const sideways = ["facts", "title", "play", "label", "genres", "description", "choices"];
+  const usual = ["facts", "title", "label", "genres", "description", "play"];
+  const sideways = ["facts", "title", "play", "label", "genres", "description"];
   for (const [width, height, order] of [
     [600, 499, sideways],
     [1280, 499, sideways],
     [600, 500, usual],
     [1280, 500, usual],
     // Under 600 px wide it is the phone's own page, whatever its height: no facts over the title, and no chips.
-    [599, 499, ["title", "label", "description", "play", "choices"]],
+    [599, 499, ["title", "label", "description", "play"]],
   ] as const) {
     await page.setViewportSize({ width, height });
     await expect.poll(() => partsInOrder(page), `${width}x${height}`).toEqual(order);
@@ -242,10 +235,10 @@ async function turn(page: Page, size: typeof upright) {
   await expect.poll(async () => (await partsInOrder(page)).join()).toMatch(first);
 }
 
-test("turning the phone keeps the focus on the title, on Play, on More and on a choice", async ({ page }) => {
+test("turning the phone keeps the focus on the title, on Play and on More", async ({ page }) => {
   await page.setViewportSize(upright);
   await openRooms(page);
-  for (const part of [heading(page), play(page), more(page), audio(page)]) {
+  for (const part of [heading(page), play(page), moreButton(page)]) {
     await part.focus();
     await turn(page, onSide);
     await expect(part).toBeFocused();
@@ -254,10 +247,10 @@ test("turning the phone keeps the focus on the title, on Play, on More and on a 
   }
 });
 
-test("turning the phone keeps an open picker open, with its focus, and what is picked there holds", async ({ page }) => {
+test("turning the phone keeps an open list of More's open, with its focus, and what is picked there holds", async ({ page }) => {
   await page.setViewportSize(upright);
   await openRooms(page);
-  await audio(page).click();
+  await openList(page, /^Audio /);
   const french = page.getByRole("menuitemradio", { name: /^French/ });
   await french.focus();
   await turn(page, onSide);
@@ -266,8 +259,8 @@ test("turning the phone keeps an open picker open, with its focus, and what is p
   await turn(page, upright);
   await expect(french).toBeFocused();
   await french.press("Enter");
-  await expect(audio(page)).toHaveAccessibleName(/French/);
+  await expect(moreButton(page)).toBeFocused();
   await turn(page, onSide);
-  await expect(audio(page)).toHaveAccessibleName(/French/);
-  await expect(audio(page)).toBeFocused();
+  await expect(moreButton(page)).toBeFocused();
+  await expectInUse(page, /^Audio French/);
 });

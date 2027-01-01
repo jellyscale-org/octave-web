@@ -8,6 +8,7 @@ import { displayed } from "../data/serverLists.ts";
 import { showsFacts, titleFacts } from "../data/titleFacts.ts";
 import { lengthMinutes, readyVersions, versionNames } from "../data/titleDetails.ts";
 import { untrusted } from "../data/untrusted.ts";
+import { filmWatchRow } from "../data/watched.ts";
 import { words } from "../words.ts";
 import { CantPlayPill } from "../components/CantPlayPill.tsx";
 import { leadingName, versionRows } from "../components/cantPlayVersions.ts";
@@ -16,11 +17,11 @@ import { playDetail, resumeDetail, startDetail, versionFirst } from "../componen
 import { useLimitLead } from "../components/usePictureLimit.ts";
 import { useTabBar } from "../components/TabBar.tsx";
 import { chosenSubtitle, subtitlesOff } from "../components/subtitleChoices.ts";
-import { chosenTrack, TrackChoicesWaiting, TrackRows, useDisplayShowsHdr } from "../components/TrackChoices.tsx";
+import { trackLists, versionLists, waitingTrackLists } from "../components/titleLists.ts";
+import { chosenTrack, useDisplayShowsHdr } from "../components/trackChoices.ts";
 import { TitleMore } from "../components/TitleMore.tsx";
-import { CardChoice, TitleCard } from "../components/TitleCard.tsx";
+import { TitleCard } from "../components/TitleCard.tsx";
 import { TitleCredits } from "../components/TitleFacts.tsx";
-import { WatchedButton } from "../components/WatchedButton.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import { useMinuteClock } from "../components/useClock.ts";
 import { useKeptTitle } from "../components/useKeptTitle.ts";
@@ -79,7 +80,7 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
 
   // A sample plays its own film. A server's plays the version named here, or the one the server chooses for this device.
   const watch = sample ? `/watch/${sample.id}` : `/watch/${details.id}${named ? `?${new URLSearchParams({ version: named })}` : ""}`;
-  // Only what the viewer chose here is a pick, for this Play alone: the default the pills show is no choice of theirs.
+  // Only what the viewer chose here is a pick, for this Play alone: the default More shows is no choice of theirs.
   const picks: Picks = {
     ...(chosenAudio === undefined ? {} : { audioTrackId: chosenAudio }),
     ...(chosenSubtitles === undefined || chosenSubtitles === subtitlesOff ? {} : { subtitleTrackId: chosenSubtitles }),
@@ -105,34 +106,33 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
   );
   const cantPlay = <CantPlayPill title={details.name} reason={cannot.get(version?.id ?? "")} />;
   const notReady = <p className="title-page__not-ready" role="status">{words["title.notReady"]()}</p>;
-  const rows = (
-    <div className="card-choices">
-      <TrackRows
-        audio={audio}
-        subtitles={subtitles}
-        chosenAudio={chosenTrack(audio, chosenAudio ?? kept.plays(version))?.track.id}
-        chosenSubtitles={chosenSubtitle(subtitles, chosenSubtitles ?? kept.subtitles)}
-        onAudio={(id) => {
-          setChosenAudio(id);
-          kept.keep("audio", audio, id);
-        }}
-        onSubtitles={(id) => {
-          setChosenSubtitles(id);
-          kept.keep("subtitle", subtitles, id);
-        }}
-        Row={CardChoice}
-      />
-    </div>
-  );
   const readyAction = unplayable ? cantPlay : play;
-  const choices = ready.length > 0 && !unplayable && (kept.pending ? <TrackChoicesWaiting /> : rows);
-  // A sample build has no server to tell.
-  const check = !sample && <WatchedButton titleId={details.id} watched={details.watched === true} />;
+
+  function tracks() {
+    if (ready.length === 0 || unplayable) return [];
+    if (kept.pending) return waitingTrackLists();
+    return trackLists({
+      audio,
+      subtitles,
+      chosenAudio: chosenTrack(audio, chosenAudio ?? kept.plays(version))?.track.id,
+      chosenSubtitles: chosenSubtitle(subtitles, chosenSubtitles ?? kept.subtitles),
+      onAudio: (id) => {
+        setChosenAudio(id);
+        kept.keep("audio", audio, id);
+      },
+      onSubtitles: (id) => {
+        setChosenSubtitles(id);
+        kept.keep("subtitle", subtitles, id);
+      },
+    });
+  }
+
   const more = (
     <TitleMore
       title={{ id: details.id, kind: "film", name: details.name }}
-      versions={versionRows(ready, names, version, cannot)}
-      onPick={chooseVersion}
+      // A sample build has no server to tell.
+      marks={sample ? [] : [filmWatchRow(details.id, details.watched === true)]}
+      lists={[...tracks(), ...versionLists(versionRows(ready, names, version, cannot), chooseVersion)]}
       openAt={openAt}
     />
   );
@@ -147,8 +147,7 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
         facts={facts}
         phoneFacts={phoneFacts}
         enriched={enriched}
-        actions={<>{ready.length === 0 ? notReady : readyAction}<div className="title-card__marks">{check}{more}</div></>}
-        choices={choices || undefined}
+        actions={<>{ready.length === 0 ? notReady : readyAction}{more}</>}
         hold={waited ? "keep" : undefined}
       />
       <TitleCredits facts={enriched} sourced={showsFacts(enriched)} />

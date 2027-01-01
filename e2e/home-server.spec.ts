@@ -35,7 +35,7 @@ test("Home is the lead, then Recently added: the newest titles across films and 
   const names = await regions.evaluateAll((elements) => elements.map((element) => document.getElementById(element.getAttribute("aria-labelledby") ?? "")?.textContent));
   expect(names).toEqual(["North 10", "Recently added"]);
   await expect(row(page, "North 10").getByRole("button", { name: /^Play North 10/ })).toBeVisible();
-  await expect(row(page, "North 10").getByRole("link", { name: "Details" })).toBeVisible();
+  await expect(row(page, "North 10").getByRole("button", { name: "More for North 10" })).toBeVisible();
 
   // The newest film, then the newest show, then the next film: the two lists, each newest first, interleaved.
   const cards = row(page, "Recently added").getByRole("link");

@@ -1,6 +1,7 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { screenReady } from "./ready.ts";
 import { appAddress, emptyBrowser } from "./servers.ts";
+import { moreButton, moreRow } from "./titleMore.ts";
 
 const film = `${appAddress}#/title/the-long-quiet`;
 const show = `${appAddress}#/title/saltmarsh-radio`;
@@ -62,20 +63,29 @@ for (const width of [320, 360, 390]) {
   }
 }
 
-test("on a phone, Play and every choice are 44 px touch targets, reached in order from the title", async ({ browser, browserName }) => {
+test("on a phone, Play, More and every row of its menu are 44 px touch targets, reached in order from the title", async ({ browser, browserName }) => {
   const context = await phone(browser, browserName, 390);
   const page = await context.newPage();
   await page.goto(film);
   await screenReady(page);
   await page.getByRole("heading", { level: 1, name: "The Long Quiet" }).focus();
-  for (const name of [/^The Long Quiet, Play/, "Audio Spanish 5.1, Dolby Digital Plus", "Subtitles English"]) {
-    await page.keyboard.press("Tab");
-    const control = page.getByRole("button", { name, exact: typeof name === "string" });
+  const expectReached = async (control: Locator) => {
     await expect(control).toBeFocused();
     await expect(control).toBeInViewport({ ratio: 1 });
     const box = await control.boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);
     expect(box?.width).toBeGreaterThanOrEqual(44);
+  };
+  await page.keyboard.press("Tab");
+  await expectReached(page.getByRole("button", { name: /^The Long Quiet, Play/ }));
+  await page.keyboard.press("Tab");
+  await expectReached(moreButton(page));
+  await page.keyboard.press("Enter");
+  await expect(moreRow(page, "Audio Spanish 5.1, Dolby Digital Plus")).toBeVisible();
+  await expect(moreRow(page, "Subtitles English")).toBeVisible();
+  for (const row of await page.getByRole("menuitem").all()) {
+    await expectReached(row);
+    await page.keyboard.press("ArrowDown");
   }
   await context.close();
 });
@@ -179,6 +189,6 @@ test("on a phone, Shift+Tab up from the foot of a title page keeps every control
       return [middle, top].every((hit) => hit !== null && (element.contains(hit) || hit.contains(element)));
     }), { message: name }).toBe(true);
   }
-  expect(reached).toEqual(expect.arrayContaining(["Subtitles Off", "Audio English 5.1, Dolby Digital Plus", "Back to Films"]));
+  expect(reached).toEqual(expect.arrayContaining(["More", "Back to Films"]));
   await context.close();
 });

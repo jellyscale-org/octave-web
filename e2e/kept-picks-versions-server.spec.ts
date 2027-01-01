@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
+import { expectInUse, openList } from "./titleMore.ts";
 
 // Title pages of a film with two versions, in a release build signed in to the local fake of jellyscale: what the
 // pickers name and mark is what Play asks for, whichever version holds it.
@@ -67,8 +68,7 @@ const refuseSaves = (page: Page) => page.context().route(/\/track-picks$/, (rout
   (route.request().method() === "PUT" ? route.fulfill({ status: 503 }) : route.continue()));
 
 async function chooseSmallerVersion(page: Page) {
-  await page.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Version 4K" }).click();
+  await openList(page, "Version 4K");
   await page.getByRole("menuitemradio", { name: "720p" }).click();
 }
 
@@ -79,8 +79,8 @@ async function playAsked(page: Page): Promise<PlayBody> {
   return (await asked).postDataJSON() as PlayBody;
 }
 
-const audioPill = (page: Page) => page.getByRole("button", { name: /^Audio / });
-const subtitlePill = (page: Page) => page.getByRole("button", { name: /^Subtitles / });
+const audioRow = /^Audio /;
+const subtitlesRow = /^Subtitles /;
 const rows = (page: Page) => page.getByRole("menuitemradio");
 const checkedRows = (page: Page) => page.getByRole("menuitemradio", { checked: true });
 
@@ -89,32 +89,33 @@ async function pickCommentaryThenVersion(page: Page, beforeCommentary: () => Pro
   await signedIn(page);
   await roomsVersions(page, (first) => [first, smallerCopy(first)]);
   await page.goto(`${fakeServerAddress}#/title/film-rooms`);
-  await page.getByRole("button", { name: "Audio English 5.1, AAC", exact: true }).click();
+  await openList(page, "Audio English 5.1, AAC");
   await chooseAndKeep(page, /^French/);
   await beforeCommentary();
-  await audioPill(page).click();
+  await openList(page, audioRow);
   await chooseAndKeep(page, /Commentary/);
   await chooseSmallerVersion(page);
 }
 
 test("after a pick and another version, a title page shows the pick just kept, which Play asks for", async ({ page }) => {
   await pickCommentaryThenVersion(page);
-  await expect(audioPill(page)).toHaveText(/Commentary/);
+  await expectInUse(page, /^Audio .*Commentary/);
   expect((await playAsked(page)).audioTrackId).toBe("rooms-commentary");
 });
 
 test("after a pick that wasn't kept and another version, a title page shows what is still kept, which Play asks for", async ({ page }) => {
   await pickCommentaryThenVersion(page, () => refuseSaves(page));
-  await expect(audioPill(page)).toHaveText(/French/);
+  await expectInUse(page, /^Audio .*French/);
   expect((await playAsked(page)).audioTrackId).toBe("rooms-fr");
 });
 
 test("a title page names and marks the kept sound only another version has, and no kept subtitle that version lacks", async ({ page }) => {
   const key = await keptFrenchAndEnglishText(page);
-  await expect(audioPill(page)).toHaveText(/French/);
-  await expect(page.getByRole("button", { name: "Subtitles Off", exact: true })).toBeVisible();
-  await audioPill(page).click();
+  await expectInUse(page, /^Audio French/, "Subtitles Off");
+  await openList(page, audioRow);
   await expect(rows(page)).toHaveText([/^French/, /^English 5\.1/, /Commentary/, /^German/, /^Spanish/]);
+  // A commentary's sound is said beneath its name.
+  await expect(page.getByRole("menuitemradio", { name: "Commentary", exact: true })).toHaveAccessibleDescription("English stereo, Dolby Digital Plus");
   await expect(checkedRows(page)).toHaveText(/^French/);
   // Choosing the added row keeps that sound, as choosing any other does.
   await chooseAndKeep(page, /^French/);
@@ -125,11 +126,11 @@ test("a title page names and marks the kept sound only another version has, and 
 
 test("a title page names and marks the kept subtitle only another version has, beside its sound", async ({ page }) => {
   await keptFrenchAndEnglishText(page, ["rooms-en-sub"]);
-  await expect(audioPill(page)).toHaveText(/French/);
-  await expect(subtitlePill(page)).toHaveText(/English/);
-  await subtitlePill(page).click();
+  await expectInUse(page, /^Audio French/, /^Subtitles English/);
+  await openList(page, subtitlesRow);
   await expect(checkedRows(page)).toHaveText(/^English/);
   await expect(rows(page).filter({ hasText: /^English$/ })).toHaveCount(1);
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   const body = await playAsked(page);
   expect([body.audioTrackId, body.subtitleTrackId]).toEqual(["rooms-fr", "rooms-en-sub"]);
@@ -137,14 +138,13 @@ test("a title page names and marks the kept subtitle only another version has, b
 
 test("a track kept from another version's file is marked on its own row here, not listed twice", async ({ page }) => {
   await openWithKept(page, eachNamingItsOwn, "small-rooms-fr", "small-rooms-en-sub");
-  await expect(audioPill(page)).toHaveText(/French/);
-  await expect(subtitlePill(page)).toHaveText(/English/);
-  await audioPill(page).click();
+  await expectInUse(page, /^Audio French/, /^Subtitles English/);
+  await openList(page, audioRow);
   await expect(rows(page).filter({ hasText: /^French/ })).toHaveCount(1);
   await expect(checkedRows(page)).toHaveText(/^French/);
   // Picking the checked row again stays with the file it stands for.
   await chooseAndKeep(page, /^French/);
-  await subtitlePill(page).click();
+  await openList(page, subtitlesRow);
   await expect(rows(page).filter({ hasText: /^English$/ })).toHaveCount(1);
   await expect(checkedRows(page)).toHaveText(/^English/);
   await chooseAndKeep(page, /^English(?! ·)/);
@@ -154,22 +154,23 @@ test("a track kept from another version's file is marked on its own row here, no
 
 test("a sound picked from the list takes the place of the kept one only another version has", async ({ page }) => {
   await keptFrenchAndEnglishText(page);
-  await audioPill(page).click();
+  await openList(page, audioRow);
   await chooseAndKeep(page, /^German/);
-  await expect(audioPill(page)).toHaveText(/German/);
-  await audioPill(page).click();
+  await expectInUse(page, /^Audio .*German/);
+  await openList(page, audioRow);
   await expect(rows(page).filter({ hasText: /^French/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   expect((await playAsked(page)).audioTrackId).toBe("rooms-dts");
 });
 
 test("a picked sound the server doesn't keep still decides which subtitle is named", async ({ page }) => {
   await keptFrenchAndEnglishText(page, ["rooms-en-sub"]);
-  await expect(subtitlePill(page)).toHaveText(/English/);
+  await expectInUse(page, /^Subtitles English/);
   await refuseSaves(page);
-  await audioPill(page).click();
+  await openList(page, audioRow);
   await chooseAndKeep(page, /^German/);
-  await expect(page.getByRole("button", { name: "Subtitles Off", exact: true })).toBeVisible();
+  await expectInUse(page, "Subtitles Off");
   const body = await playAsked(page);
   expect([body.audioTrackId, body.subtitleTrackId]).toEqual(["rooms-dts", undefined]);
 });

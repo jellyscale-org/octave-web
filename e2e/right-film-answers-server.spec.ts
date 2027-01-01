@@ -1,8 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { screenReady } from "./ready.ts";
-import { changesSent, chooseHarbourLights, field, film, holdAnswers, loseAnswers, matchAndQuery, matchWindow, moreButton, openAsOperator, openWindow, row, show, steer, suggestionsAddress, useButton, windowButton } from "./rightFilm.ts";
+import { changesSent, chooseHarbourLights, chooseRow, field, film, holdAnswers, loseAnswers, matchAndQuery, matchWindow, openAsOperator, openWindow, row, show, steer, suggestionsAddress, useButton, windowButton } from "./rightFilm.ts";
 import { fakeServerAddress } from "./servers.ts";
 import { recordRequests, seedSignIn } from "./signIn.ts";
+import { moreButton, moreRow } from "./titleMore.ts";
 
 // Answers that come late, out of turn or not at all while an operator corrects a title's match.
 
@@ -33,7 +34,9 @@ test("a change whose answer is lost, by someone no longer an operator, is never 
   await close.click();
   // It was made, and the page asked again by itself.
   await screenReady(page, "Harbour Lights");
-  await expect(moreButton(page)).toHaveCount(0);
+  await moreButton(page).click();
+  await expect(moreRow(page, "Mark as watched")).toBeVisible();
+  await expect(chooseRow(page)).toHaveCount(0);
 });
 
 test("a show's window says the same of a show", async ({ page }) => {

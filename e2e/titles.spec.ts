@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { screenReady } from "./ready.ts";
 import { appAddress } from "./servers.ts";
+import { expectInUse, moreButton, moreRow, openList } from "./titleMore.ts";
 import { watchPolicy } from "./violations.ts";
 
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -36,7 +37,7 @@ test("a film opens with its heading, then Play, with its description, and offers
   await expect(page.getByRole("button", { name: /^Paper Lanterns, Play, (\d+ hours?, )?\d+ minutes?, ends at / })).toBeFocused();
   // Under 600 px the stage keeps a teaser of it, and the whole comes below.
   await expect(page.getByText(/A lantern maker’s three grown children come home/).first()).toBeVisible();
-  for (const name of [/Resume/, "Start over", "Mark as watched", "More"]) {
+  for (const name of [/Resume/, "Start over", "Mark as watched"]) {
     await expect(page.getByRole("button", { name, exact: typeof name === "string" })).toHaveCount(0);
   }
   await expect(page.getByRole("progressbar")).toHaveCount(0);
@@ -47,39 +48,41 @@ test("a film opens with its heading, then Play, with its description, and offers
 test("a film's choices say what will play, and its tracks can be changed there", async ({ page }) => {
   await page.setViewportSize(panelWindow);
   await page.goto(titleAddress("the-long-quiet"));
-  const subtitles = page.getByRole("button", { name: "Subtitles English" });
-  await subtitles.click();
+  await openList(page, "Subtitles English");
   await expect(page.getByRole("menuitemradio", { name: "English" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("menu")).toHaveCount(0);
-  await expect(subtitles).toBeFocused();
+  await expect(moreButton(page)).toBeFocused();
   await page.setViewportSize(sheetWindow);
-  await subtitles.click();
+  await openList(page, "Subtitles English");
   await page.getByRole("menuitemradio", { name: "French" }).click();
-  await expect(page.getByRole("button", { name: "Subtitles French" })).toBeFocused();
+  await expect(moreButton(page)).toBeFocused();
+  await expectInUse(page, "Subtitles French");
 
-  // A film with a single track names it without a menu, and with one version has no Version.
+  // A film with one version has no Version.
   await page.goto(titleAddress("browse-ash-and-amber"));
   await expect(page.getByRole("button", { name: /^Ash and Amber, Play, (\d+ hours?, )?\d+ minutes?, ends at \d/ })).toBeVisible();
-  await expect(page.getByText("Audio", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Audio/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Version|^More$/ })).toHaveCount(0);
+  await moreButton(page).click();
+  await expect(moreRow(page, /^Audio /)).toBeVisible();
+  await expect(moreRow(page, /^Version/)).toHaveCount(0);
 });
 
 test("a film's page works from the keyboard alone, in screen order", async ({ page }) => {
   await page.goto(appAddress);
   await page.getByRole("region", { name: "Recently added" }).getByRole("link", { name: /^Paper Lanterns/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Paper Lanterns" })).toBeFocused();
-  for (const name of [/^Paper Lanterns, Play/, "Audio English 5.1, Dolby Digital Plus", "Subtitles English"]) {
+  for (const control of [page.getByRole("button", { name: /^Paper Lanterns, Play/ }), moreButton(page)]) {
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name, exact: typeof name === "string" })).toBeFocused();
+    await expect(control).toBeFocused();
   }
-  await page.getByRole("button", { name: "Audio English 5.1, Dolby Digital Plus" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(moreRow(page, "Audio English 5.1, Dolby Digital Plus")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menuitemradio", { name: "English 5.1, Dolby Digital Plus" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Audio French 5.1, Dolby Digital Plus" })).toBeFocused();
+  await expect(moreButton(page)).toBeFocused();
+  await expectInUse(page, "Audio French 5.1, Dolby Digital Plus");
 });
 
 test("a film's Play opens the player at the film's own address", async ({ page }) => {
@@ -146,7 +149,7 @@ test("releasing a touch hold chooses nothing, but a key still opens the title", 
   await expect(page.getByRole("heading", { level: 1, name: "Paper Lanterns" })).toBeFocused();
 });
 
-test("a show offers Play episode 1 from season 1, with no place, watched marks or menus", async ({ page }) => {
+test("a show offers Play episode 1 from season 1, with no place and no watched marks", async ({ page }) => {
   const violations = await watchPolicy(page);
   await page.goto(`${appAddress}#/shows`);
   await page.getByRole("link", { name: /^Saltmarsh Radio/ }).first().click();
@@ -156,7 +159,9 @@ test("a show offers Play episode 1 from season 1, with no place, watched marks o
   const play = page.getByRole("button", { name: /^Saltmarsh Radio, Play episode 1, Season 1, episode 1 · 51 min$/ });
   await expect(play).toBeFocused();
   await expect(page.getByRole("tab", { name: "Season 1" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("button", { name: /More/ })).toHaveCount(0);
+  await moreButton(page).click();
+  await expect(page.getByRole("menuitem")).toHaveText([/^Audio/, /^Subtitles/]);
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("progressbar")).toHaveCount(0);
   await expect(page.getByText(/Watched|you stopped here|left, ends at/)).toHaveCount(0);
   await play.click();
@@ -350,15 +355,13 @@ test.describe("in a short narrow window", () => {
   });
 });
 
-test("a show's page works from the keyboard alone: Play, choices, seasons, then the episodes", async ({ page }) => {
+test("a show's page works from the keyboard alone: Play, More, seasons, then the episodes", async ({ page }) => {
   await page.goto(titleAddress("saltmarsh-radio"));
   await page.getByRole("heading", { level: 1 }).focus();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: /^Saltmarsh Radio, Play episode 1/ })).toBeFocused();
-  for (const name of ["Audio English 5.1, Dolby Digital Plus", "Subtitles Off"]) {
-    await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name })).toBeFocused();
-  }
+  await page.keyboard.press("Tab");
+  await expect(moreButton(page)).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("tab", { name: "Season 1" })).toBeFocused();
   // The seasons are one Tab stop: Tab goes on to the open season's episodes, Shift+Tab comes back to its tab.

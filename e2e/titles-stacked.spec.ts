@@ -47,7 +47,7 @@ test("Home's lead takes the stacked form, its Play on the first screen and reach
   await page.keyboard.press("Tab");
   await expect(lead.getByRole("button", { name: "Play Glasshouse" })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(lead.getByRole("link", { name: "Details" })).toBeFocused();
+  await expect(lead.getByRole("button", { name: "More for Glasshouse" })).toBeFocused();
 });
 
 test("in a taller-than-wide window Home's lead is stacked, with no scrim over a picture", async ({ page }) => {

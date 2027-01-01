@@ -28,16 +28,20 @@ test("a keyboard-only journey reaches the lead's Play, then a title's page", asy
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Play Glasshouse" })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "Details" })).toBeFocused();
+  const dots = page.getByRole("button", { name: "More for Glasshouse" });
+  await expect(dots).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem")).toHaveText(["Details", "Open in new tab", "Play"]);
+  await expect(page.getByRole("menuitem", { name: "Details" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: "Glasshouse" })).toBeFocused();
 
   await page.goBack();
-  await expect(page.getByRole("link", { name: "Details" })).toBeFocused();
+  await expect(dots).toBeFocused();
   expect(await violations()).toEqual([]);
 });
 
-test("the lead shows its wide picture, and its Play and Details are reached by keyboard", async ({ page }) => {
+test("the lead shows its wide picture, and its Play and dots are reached by keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(appAddress);
   await initialScreenReady(page, "Home");
@@ -48,10 +52,10 @@ test("the lead shows its wide picture, and its Play and Details are reached by k
   await page.keyboard.press("Tab");
   await expect(lead.getByRole("button", { name: "Play Glasshouse" })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(lead.getByRole("link", { name: "Details" })).toBeFocused();
+  await expect(lead.getByRole("button", { name: "More for Glasshouse" })).toBeFocused();
 });
 
-test("in a sideways window the lead takes the compact stage, and its Play and Details are reached by keyboard", async ({ page }) => {
+test("in a sideways window the lead takes the compact stage, and its Play and dots are reached by keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 700 });
   await page.goto(appAddress);
   await initialScreenReady(page, "Home");
@@ -62,7 +66,7 @@ test("in a sideways window the lead takes the compact stage, and its Play and De
   await page.keyboard.press("Tab");
   await expect(lead.getByRole("button", { name: "Play Glasshouse" })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(lead.getByRole("link", { name: "Details" })).toBeFocused();
+  await expect(lead.getByRole("button", { name: "More for Glasshouse" })).toBeFocused();
 });
 
 test("a classic scrollbar's width never draws the lead's compact stage before the wide one", async ({ page }) => {
@@ -143,7 +147,7 @@ test.describe("at a known time", () => {
     await expect(lead.getByRole("button", { name: /^Play Glasshouse, 1 hour, 43 minutes, ends at \d{1,2}:14$/ })).toBeVisible();
   });
 
-  test("the lead shows its title, its kind and year, its play button and Details alone", async ({ page }) => {
+  test("the lead shows its title, its kind and year, its play button and its dots alone", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(appAddress);
     const lead = page.getByRole("region", { name: "Glasshouse" });
@@ -151,7 +155,8 @@ test.describe("at a known time", () => {
     // The first release's lead names its kind and year, and nothing else: no episode line, no note, no genre.
     await expect(lead.locator(".title-card__facts")).toHaveText("Film · 2022");
     await expect(lead.getByRole("button", { name: /^Play Glasshouse/ })).toBeVisible();
-    await expect(lead.getByRole("link", { name: "Details", exact: true })).toBeVisible();
+    await expect(lead.getByRole("button", { name: "More for Glasshouse" })).toBeVisible();
+    await expect(lead.getByRole("link")).toHaveCount(0);
     await expect(lead.locator(".title-card__label")).toHaveCount(0);
     await expect(lead.getByText(/Season \d+, episode \d+:/)).toHaveCount(0);
     await expect(lead.getByText(/^Show ·/)).toHaveCount(0);
@@ -487,7 +492,7 @@ for (const size of [{ width: 390, height: 844 }]) {
     }
     expect(reached).toEqual(expect.arrayContaining([
       "Home", "Films", "Shows", expect.stringMatching(/Robin$/),
-      expect.stringMatching(/^Play Glasshouse,\s?1 h 43 min, ends at /), "Details",
+      expect.stringMatching(/^Play Glasshouse,\s?1 h 43 min, ends at /), "More for Glasshouse",
       "Scroll Recently added back", last,
     ]));
     const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -530,34 +535,34 @@ test("the account button takes no ring until the keyboard reaches it", async ({ 
   expect(await account.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("solid");
 });
 
-// Details stays beside Play and never drops to a line of its own; it is named for the screen reader, in a tooltip for
-// the pointer and the keyboard.
+// The dots stay beside Play while it has room for its name; they are named for the screen reader, and in a tooltip for the
+// pointer and the keyboard.
 for (const width of [320, 390, 412]) {
-  test(`at ${width} px Details is a named round button on the play button's line`, async ({ page }) => {
+  test(`at ${width} px the dots are a named round button on the play button's line`, async ({ page }) => {
     await page.setViewportSize({ width, height: 780 });
     await page.goto(appAddress);
     await screenReady(page, "Home");
     const play = page.getByRole("button", { name: /^Play Glasshouse/ });
-    const details = page.getByRole("link", { name: "Details", exact: true });
-    await expect(details).toBeVisible();
+    const dots = page.getByRole("button", { name: "More for Glasshouse" });
+    await expect(dots).toBeVisible();
     const playBox = await play.boundingBox();
-    const detailsBox = await details.boundingBox();
-    if (!playBox || !detailsBox) throw new Error("no play button or Details to measure");
-    expect(Math.round(detailsBox.width)).toBe(44);
-    expect(Math.round(detailsBox.height)).toBe(44);
-    expect(detailsBox.x).toBeGreaterThanOrEqual(playBox.x + playBox.width);
+    const dotsBox = await dots.boundingBox();
+    if (!playBox || !dotsBox) throw new Error("no play button or dots to measure");
+    expect(Math.round(dotsBox.width)).toBe(44);
+    expect(Math.round(dotsBox.height)).toBe(44);
+    expect(dotsBox.x).toBeGreaterThanOrEqual(playBox.x + playBox.width);
     const playMiddle = playBox.y + playBox.height / 2;
-    const detailsMiddle = detailsBox.y + detailsBox.height / 2;
-    expect(Math.abs(playMiddle - detailsMiddle)).toBeLessThanOrEqual(2);
+    const dotsMiddle = dotsBox.y + dotsBox.height / 2;
+    expect(Math.abs(playMiddle - dotsMiddle)).toBeLessThanOrEqual(2);
 
-    await details.hover();
-    await expect(page.getByText("Details", { exact: true })).toBeVisible();
+    await dots.hover();
+    await expect(page.getByText("More", { exact: true })).toBeVisible();
     await page.getByRole("main").focus();
     await page.keyboard.press("Tab");
     await expect(play).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(details).toBeFocused();
-    await expect(page.getByText("Details", { exact: true })).toBeVisible();
+    await expect(dots).toBeFocused();
+    await expect(page.getByText("More", { exact: true })).toBeVisible();
   });
 }
 

@@ -1,8 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { createHash } from "node:crypto";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import { fadesEnded } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { signInButton, recordRequests, seedSignIn } from "./signIn.ts";
+import { expectInUse, moreButton, moreRow, openList } from "./titleMore.ts";
 
 // A release build signed in to the local fake of jellyscale, which answers getTitle with the contract's examples
 // and invented titles for what the examples don't show: several versions, versions not ready, episodes spanning
@@ -42,7 +44,7 @@ test("a film's card in Films opens its page from the server, with only what the 
   await expect(page.getByRole("button", { name: /^12 Rooms, Play, 1 hour, 52 minutes, ends at / })).toBeVisible();
   await expect(page.locator(".title-card .type-card")).toBeVisible();
   await expect(page.locator(".title-card__description, .genre-chips, .title-facts")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Watched", exact: true })).toHaveCount(0);
+  await expectInUse(page, "Mark as watched");
   await expect(page.getByRole("button", { name: /^12 Rooms, Play, 1 hour, 52 minutes, ends at \d/ })).toBeVisible();
 });
 
@@ -102,48 +104,46 @@ test("facts that are absent, blank or out of range are left out, and the rest sh
 
 test("a film's versions are named by their picture, and choosing one changes its running time and tracks", async ({ page }) => {
   await openSignedIn(page, titleAddress("film-rooms"));
-  const more = page.getByRole("button", { name: "More", exact: true });
-  await expect(page.getByRole("button", { name: "Audio English 5.1" })).toBeVisible();
-  await page.getByRole("button", { name: "Subtitles Off" }).click();
+  const more = moreButton(page);
+  await openList(page, "Subtitles Off");
   await expect(page.getByRole("menuitemradio")).toHaveText([
     "Off", "English", "English · Deaf & hard of hearing", "French · Signs & foreign", "Japanese",
   ]);
-  await page.keyboard.press("Escape");
-
-  // Under 600 px wide, More is a bottom sheet with Close, headed by the title.
-  await more.click();
+  // Under 600 px wide, More is a bottom sheet with Close, headed by the title, or by the list a row opened.
   const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("heading", { name: "Subtitles" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(sheet.getByRole("heading", { name: "12 Rooms" })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeVisible();
-  const versionRow = sheet.getByRole("menuitem", { name: "Version 4K" });
-  await expect(versionRow).toBeFocused();
-  await versionRow.click();
+  await expect(moreRow(page, /^Audio English 5\.1/)).toBeVisible();
+  await moreRow(page, "Version 4K").click();
   await expect(sheet.getByRole("menuitemradio", { name: "4K", exact: true, checked: true })).toBeFocused();
   await sheet.getByRole("menuitemradio", { name: "1080p", exact: true, checked: false }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(more).toBeFocused();
   await expect(page.getByRole("button", { name: /^12 Rooms, Play, 1 hour, 50 minutes, ends at \d/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Audio/ })).toHaveCount(0);
-  // The value in use stands at the Version row's end.
+  // The value in use stands at each row's end; this version has no subtitles, so their row opens nothing.
   await more.click();
-  await expect(sheet.getByRole("menuitem", { name: "Version 1080p" })).toBeFocused();
+  await expect(moreRow(page, "Version 1080p")).toBeEnabled();
+  await expect(moreRow(page, /^Subtitles /)).toBeDisabled();
 });
 
-test("the contract's film has one ready version, so no Version choice and no More", async ({ page }) => {
+test("the contract's film has one ready version, so More has no Version", async ({ page }) => {
   await openSignedIn(page, titleAddress(quietCoast));
   await expect(page.getByRole("heading", { level: 1, name: "The Quiet Coast" })).toBeVisible();
   await expect(page.locator(".title-card__facts")).toHaveText("\u2068Drama\u2069, \u2068Mystery\u2069 · 1961");
-  await expect(page.getByRole("button", { name: /^Version|^More$/ })).toHaveCount(0);
-  await expect(page.getByText("Audio", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Subtitles Off" })).toBeVisible();
+  await moreButton(page).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Mark as watched", /^Audio /, "Subtitles Off"]);
 });
 
 test("a film with no ready version says it isn't ready to play, with no year it doesn't have", async ({ page }) => {
   await openSignedIn(page, titleAddress("film-emile"));
   await expect(page.getByRole("heading", { level: 1, name: "Émile" })).toBeVisible();
   await expect(page.getByText("Not ready to play yet.")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Audio|^Subtitles/ })).toHaveCount(0);
   await expect(page.locator(".title-card__facts")).toHaveCount(0);
+  // With nothing to play there is no track to choose.
+  await moreButton(page).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Mark as watched"]);
 });
 
 test("a show lists its episodes as the server does, asking once for each running time", async ({ page }) => {
@@ -159,9 +159,8 @@ test("a show lists its episodes as the server does, asking once for each running
     "Episode 1, 41 min", "Episode 2, \u2068Low Tide\u2069, 42 min", "Episodes 4 and 5, \u2068The Long Night\u2069, 44 min", "Episodes 6 and 7, 46 min",
     "Episode 8, \u2068Unfinished\u2069, Not ready yet", "\u2068Pilot\u2069, 49 min", "Unnumbered episode, 49 min",
   ]);
-  await expect(page.getByText("Audio", { exact: true })).toBeVisible();
   // Eight for the details; one for what the profile keeps, asked of the show and of no episode; and one for what can
-  // play here, asked of the episode Play plays and no other. The waiting placeholder already reads "Audio".
+  // play here, asked of the episode Play plays and no other.
   await expect.poll(() => titleRequests(sent)).toHaveLength(10);
   const asked = titleRequests(sent);
   expect(asked.filter((path, index) => asked.indexOf(path) !== index)).toEqual([]);
@@ -250,7 +249,8 @@ test("names from the server are shown cleaned of direction controls, each in its
 
   await page.goto(titleAddress("film-mirror"));
   await expect(page.locator(".title-card__label")).toHaveText("\u2068тuc s’rotcerid\u2069");
-  await expect(page.locator(".card-choices")).toContainText("\u2068ראשי\u2069");
+  await moreButton(page).click();
+  await expect(page.getByRole("menuitem").filter({ hasText: "\u2068ראשי\u2069" })).toBeVisible();
   await expect(page.locator("main")).not.toContainText(/[\u202A-\u202E\u2066\u2067]/);
 });
 
@@ -386,31 +386,29 @@ test("after signing out, a title opened before never shows from memory", async (
   await expect(rooms).toBeVisible();
 });
 
-test("a film's page works from the keyboard alone, and its choices close on Tab unchanged", async ({ page }) => {
+test("a film's page works from the keyboard alone, and More closes on Tab", async ({ page }) => {
   await openSignedIn(page, titleAddress("film-rooms"));
-  // The choices arrive after the rest of the page; a Tab pressed before then passes them by.
-  await expect(page.getByRole("button", { name: "Audio English 5.1" })).toBeVisible();
+  // More arrives with the film's details; a Tab pressed before then passes it by.
+  await expect(moreButton(page)).toBeVisible();
   await page.getByRole("heading", { level: 1, name: "12 Rooms" }).focus();
-  for (const name of [/^12 Rooms, Play, 1 hour, 52 minutes, ends at /, "Mark as watched", "More", "Audio English 5.1", "Subtitles Off"]) {
+  for (const name of [/^12 Rooms, Play, 1 hour, 52 minutes, ends at /, "More"]) {
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name })).toBeFocused();
+    await expect(page.getByRole("button", { name, exact: typeof name === "string" })).toBeFocused();
   }
   await page.setViewportSize({ width: 600, height: 800 });
   await page.keyboard.press("Enter");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("menu")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Subtitles Off" })).toBeFocused();
+  await expect(moreButton(page)).toBeFocused();
 
   // Under 600 px wide it is a sheet, so Tab stays inside it and Escape closes it back to More.
   await page.setViewportSize({ width: 599, height: 800 });
-  const more = page.getByRole("button", { name: "More", exact: true });
-  await more.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog").getByRole("menuitem", { name: "Version 4K" })).toBeFocused();
+  await expect(moreRow(page, "Mark as watched")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(more).toBeFocused();
+  await expect(moreButton(page)).toBeFocused();
 });
 
 // Words that reach outside the window, or a page that scrolls sideways. A picture's own parts are decoration, cut by
@@ -435,30 +433,35 @@ for (const id of ["film-rooms", quietCoast, harbour]) {
     await page.setViewportSize({ width: 320, height: 720 });
     await page.goto(titleAddress(id));
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.locator(".card-choice").first()).toBeVisible();
+    await expect(moreButton(page)).toBeVisible();
     expect(await overflow(page)).toEqual([]);
   });
 
-  test(`${id} has no serious accessibility finding`, async ({ page }) => {
+  test(`${id} and its open menu have no serious accessibility finding`, async ({ page }) => {
     await openSignedIn(page, titleAddress(id));
-    await expect(page.locator(".card-choice").first()).toBeVisible();
-    const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
-    expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+    await expect(moreButton(page)).toBeVisible();
+    const serious = async () => (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations.filter(({ impact }) => impact === "serious" || impact === "critical");
+    expect(await serious()).toEqual([]);
+    // The open sheet hides the page from the check.
+    await moreButton(page).click();
+    await expect(moreRow(page, /^Subtitles/)).toBeVisible();
+    await fadesEnded(page);
+    expect(await serious()).toEqual([]);
   });
 }
 
 test.describe("in a wide window", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("More opens its Version menu under the button, and the choice applies at once", async ({ page }) => {
+  test("More opens under the button, and a version chosen there applies at once", async ({ page }) => {
     await openSignedIn(page, titleAddress("film-rooms"));
-    const more = page.getByRole("button", { name: "More", exact: true });
+    const more = moreButton(page);
     // Down opens a menu, as it does everywhere; the menu hangs 8 under its button.
     await more.focus();
     await page.keyboard.press("ArrowDown");
-    await expect(page.getByRole("menuitem", { name: "Version 4K" })).toBeFocused();
+    await expect(moreRow(page, "Mark as watched")).toBeFocused();
     await expect(more).toHaveAttribute("aria-expanded", "true");
-    const menu = await page.getByRole("menu").boundingBox();
+    const menu = await page.locator(".menu:popover-open").boundingBox();
     const button = await more.boundingBox();
     expect((menu?.y ?? 0) - ((button?.y ?? 0) + (button?.height ?? 0))).toBeCloseTo(8, 0);
 
@@ -467,25 +470,29 @@ test.describe("in a wide window", () => {
     await expect(page.getByRole("menu")).toHaveCount(0);
     await expect(more).toBeFocused();
     await more.click();
-    await expect(page.getByRole("menuitem", { name: "Version 4K" })).toBeFocused();
+    await expect(moreRow(page, "Mark as watched")).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(moreRow(page, "Version 4K")).toBeFocused();
 
-    // The versions are choices, the one in use checked; Up wraps to the last.
+    // The versions are choices, the one in use checked; Up goes to Back, then wraps to the last.
     await page.keyboard.press("Enter");
     await expect(page.getByRole("menuitemradio", { name: "4K" })).toBeFocused();
     await expect(page.getByRole("menuitemradio", { name: "4K" })).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("ArrowUp");
+    await expect(moreRow(page, "Back")).toBeFocused();
     await page.keyboard.press("ArrowUp");
     await expect(page.getByRole("menuitemradio", { name: "1080p" })).toBeFocused();
     // Escape goes back to the Version row before it closes the menu.
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menuitem", { name: "Version 4K" })).toBeFocused();
     await page.keyboard.press("Enter");
-    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     await expect(more).toBeFocused();
     await expect(page.getByRole("menu")).toHaveCount(0);
     await expect(page.getByText("Film · 2004 · 1 h 50 min", { exact: true })).toBeVisible();
     await more.click();
-    await expect(page.getByRole("menuitem", { name: "Version 1080p" })).toBeFocused();
+    await expect(moreRow(page, "Version 1080p")).toBeVisible();
   });
 
   test("a film's wide picture from the server fills its stage", async ({ page }) => {
@@ -548,19 +555,19 @@ test.describe("in a wide window", () => {
     await expect(page.getByRole("region", { name: "About this film" })).toHaveCount(0);
     // The server remembers no place yet: Play, saying when the film would end, and no note, ring or mark.
     await expect(page.getByRole("button", { name: /^12 Rooms, Play, Ends at \d/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Watched", exact: true })).toHaveCount(0);
 
     await page.getByRole("button", { name: "More", exact: true }).click();
+    await expect(page.getByRole("menuitem").first()).toHaveText("Mark as watched");
     await page.getByRole("menuitem", { name: "Version 4K" }).click();
     await page.getByRole("menuitemradio", { name: "1080p" }).click();
     await expect(page.getByRole("button", { name: "More", exact: true })).toBeFocused();
     await expect(page.getByText("Film · 2004 · 1 h 50 min", { exact: true })).toBeVisible();
   });
 
-  test("a film with no ready version says so in place of Play and the choices", async ({ page }) => {
+  test("a film with no ready version says so in place of Play", async ({ page }) => {
     await openSignedIn(page, titleAddress("film-emile"));
     await expect(page.getByText("Not ready to play yet.")).toBeVisible();
-    await expect(page.getByRole("button", { name: /Play$|^Audio|^Subtitles/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Play$/ })).toHaveCount(0);
     await expect(page.getByText("Film", { exact: true })).toBeVisible();
   });
 
@@ -673,7 +680,7 @@ test.describe("in a wide window", () => {
   }
 });
 
-test("while a show's episodes answer late, Audio, Subtitles and each running time keep their room, so the episodes never move", async ({ page }) => {
+test("while a show's episodes answer late, each running time keeps its room, so the episodes never move", async ({ page }) => {
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -691,7 +698,6 @@ test("while a show's episodes answer late, Audio, Subtitles and each running tim
 
   release();
   await expect(page.locator(".episode-row .visually-hidden").first()).toHaveText("Episode 1, 41 min");
-  await expect(page.getByText("English 5.1")).toBeVisible();
   await expect(page.locator(".episode-row .visually-hidden").last()).toHaveText("Unnumbered episode, 49 min");
   expect(await places()).toEqual(before);
 });
@@ -737,12 +743,14 @@ test("while a server's episode tracks answer, Play is seen and can be used, and 
   await expect(play).toBeFocused();
   await expect(play).toBeVisible();
   expect(await play.evaluate((button) => getComputedStyle(button.closest(".title-card__body") ?? button).opacity)).toBe("1");
-  await expect(page.locator(".card-choices")).not.toContainText("English 5.1");
+  // Their rows are there, with no value yet and nothing to open.
+  await moreButton(page).click();
+  await expect(moreRow(page, "Audio")).toBeDisabled();
+  await expect(moreRow(page, "Subtitles")).toBeDisabled();
 
   release();
-  // This episode has one audio track and no subtitles, so both are words, not menus.
-  await expect(page.locator(".card-choices")).toContainText("English 5.1");
-  await expect(page.locator(".card-choices")).toContainText("Subtitles");
+  await expect(moreRow(page, /^Audio English 5\.1/)).toBeVisible();
+  await expect(moreRow(page, /^Subtitles ./)).toBeVisible();
 });
 
 test.describe("in a narrow window", () => {
@@ -751,17 +759,49 @@ test.describe("in a narrow window", () => {
   test("at 320 px a long subtitle name fits, with its focus ring, and the page never scrolls sideways", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 });
     await openSignedIn(page, titleAddress("film-rooms"));
-    await page.getByRole("button", { name: "Subtitles Off" }).click();
+    await openList(page, "Subtitles Off");
     await page.getByRole("menuitemradio", { name: "English · Deaf & hard of hearing" }).click();
-    const chosen = page.getByRole("button", { name: "Subtitles English · Deaf & hard of hearing" });
-    await expect(chosen).toBeFocused();
+    await moreButton(page).click();
+    const chosen = moreRow(page, "Subtitles English · Deaf & hard of hearing");
+    await chosen.focus();
     expect(await overflow(page)).toEqual([]);
     // The ring, 3 px wide and 2 px out, stays inside the window too.
     const box = await chosen.boundingBox();
     expect((box?.x ?? 0) + (box?.width ?? 0) + 5).toBeLessThanOrEqual(320);
   });
 
-  test("a poster-only film keeps Play and its choices reachable, with no serious accessibility finding", async ({ page }) => {
+  test("at 320 px a film's only sound is cut to one line on its row, which opens a list with its whole name, checked", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.route("**/api/v1/titles/film-rooms", async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      const [version] = body.versions;
+      const sound = { ...version.tracks[0], audioDescription: true, hearingImpaired: true };
+      await route.fulfill({ status: 200, json: { ...body, versions: [{ ...version, tracks: [sound] }] } });
+    });
+    await openSignedIn(page, titleAddress("film-rooms"));
+    const name = "English 5.1, AAC, audio description, for hard of hearing";
+    const shown = (words: Locator) => words.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const lines = new Set(Array.from(range.getClientRects(), (line) => Math.round(line.top))).size;
+      return { lines, cut: element.scrollWidth > element.clientWidth };
+    });
+    await moreButton(page).click();
+    const row = moreRow(page, `Audio ${name}`);
+    expect(await shown(row.getByText(name))).toEqual({ lines: 1, cut: true });
+    await row.click();
+    const sound = page.getByRole("menuitemradio");
+    await expect(sound).toHaveAccessibleName(name);
+    await expect(sound).toBeChecked();
+    await expect(sound).toBeFocused();
+    expect(await shown(sound.getByText(name))).toEqual({ lines: 2, cut: false });
+    expect(await overflow(page)).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(row).toBeFocused();
+  });
+
+  test("a poster-only film keeps Play and More reachable, with no serious accessibility finding", async ({ page }) => {
     await openSignedIn(page, titleAddress(quietCoast));
     const heading = page.getByRole("heading", { level: 1, name: "The Quiet Coast" });
     await expect(heading).toBeVisible();
@@ -770,12 +810,7 @@ test.describe("in a narrow window", () => {
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: /^The Quiet Coast, Play/ })).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: "Mark as watched" })).toBeFocused();
-    // The server's example film has several audio tracks, so Audio comes before Subtitles as a menu of its own.
-    await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: /^Audio / })).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: "Subtitles Off" })).toBeFocused();
+    await expect(moreButton(page)).toBeFocused();
     expect(await overflow(page)).toEqual([]);
     const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
     expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
@@ -829,8 +864,8 @@ test.describe("in a narrow window", () => {
         };
       });
     }
-    for (const pill of [/^Subtitles /, /^Audio /]) {
-      await page.getByRole("button", { name: pill }).click();
+    for (const row of [/^Subtitles /, /^Audio /]) {
+      await openList(page, row);
       await expect(page.getByRole("dialog").getByRole("menuitemradio").first()).toBeVisible();
       const standing = await sheetStanding();
       expect(standing).not.toBeNull();
@@ -839,7 +874,7 @@ test.describe("in a narrow window", () => {
       expect(standing?.firstRowTop).toBeGreaterThanOrEqual(standing?.backBottom ?? 0);
       expect(standing?.firstRowHitBySheet).toBe(true);
       expect(standing?.backCovered).toBe(true);
-      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Close", exact: true }).click();
       await expect(page.getByRole("dialog")).toHaveCount(0);
     }
   });
