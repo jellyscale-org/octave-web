@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation, useSearchParams } from "react-router";
 import { useBackToTitle } from "../components/goBack.ts";
 import { usePatience } from "../components/usePatience.ts";
 import { TitleColor } from "../components/useTitleColor.ts";
@@ -77,6 +78,18 @@ function useChooseVersion(details: Playable, versionId: string | undefined, name
   };
 }
 
+// Once the film plays, its address stops asking for the start, so a reload resumes where the viewer is.
+function useForgetStartOver(playing: boolean) {
+  const [search, setSearch] = useSearchParams();
+  const { state } = useLocation();
+  useEffect(() => {
+    if (!playing || !search.has("start")) return;
+    const kept = new URLSearchParams(search);
+    kept.delete("start");
+    setSearch(kept, { replace: true, state });
+  }, [playing, search, setSearch, state]);
+}
+
 // While Play is asked, and again after Try again, the start shows only the O on black, never a blank page; screen
 // readers hear "Loading" and nothing more.
 function Starting() {
@@ -88,7 +101,7 @@ function Starting() {
   );
 }
 
-function Playback({ details, versionId, resumeAt, picks }: { details: Playable; versionId?: string; resumeAt?: number; picks: Picks }) {
+function Playback({ details, versionId, resumeAt, fromStart, picks }: { details: Playable; versionId?: string; resumeAt?: number; fromStart: boolean; picks: Picks }) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const subtitles = details.versions.flatMap((version) =>
     everySubtitle(version).map((named) => ({ trackId: named.track.id, language: named.track.language ?? "", label: named.name })),
@@ -96,8 +109,9 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const ready = readyVersions(details.versions);
   // A show keeps one choice for all its episodes.
   const picksTitleId = details.kind === "episode" ? details.showId : details.id;
-  const playback = usePlayback({ titleId: details.id, versionId, resumeAt, audioTrackId: picks.audioTrackId, subtitleTrackId: choosablePick(details.versions, picks.subtitleTrackId), subtitlesOff: picks.subtitlesOff, subtitles, audioOf: tracksByVersion(ready, "audio"), subtitlesOf: tracksByVersion(ready, "subtitle"), picksTitleId, versions: ready, versionPicked: picks.versionPicked, shownVersionId: picks.shownVersionId }, video);
+  const playback = usePlayback({ titleId: details.id, versionId, resumeAt, fromStart, audioTrackId: picks.audioTrackId, subtitleTrackId: choosablePick(details.versions, picks.subtitleTrackId), subtitlesOff: picks.subtitlesOff, subtitles, audioOf: tracksByVersion(ready, "audio"), subtitlesOf: tracksByVersion(ready, "subtitle"), picksTitleId, versions: ready, versionPicked: picks.versionPicked, shownVersionId: picks.shownVersionId }, video);
   const { state } = playback;
+  useForgetStartOver(state.status === "playing");
   // Timed here, not in the menu, so closing and opening the menu doesn't start the wait again.
   const pickedSound = state.status === "playing" ? state.audio.pendingId : undefined;
   const waitingId = usePatience(pickedSound ?? false) ? pickedSound : undefined;
@@ -196,14 +210,14 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
 }
 
 // A film or an episode from the signed-in server. Anything else has nothing to play by itself.
-export function ServerPlayer({ titleId, versionId, resumeAt, picks }: { titleId: string; versionId?: string; resumeAt?: number; picks: Picks }) {
+export function ServerPlayer({ titleId, versionId, resumeAt, fromStart, picks }: { titleId: string; versionId?: string; resumeAt?: number; fromStart: boolean; picks: Picks }) {
   const viewer = useViewer();
   const [attempt, setAttempt] = useState(0);
   const title = useTitle(titleId, viewer.historyOf, attempt);
 
   if (title.status === "loading") return <Starting />;
   if (title.status === "ok" && (title.details.kind === "film" || title.details.kind === "episode")) {
-    return <Playback key={`${title.details.id} ${versionId ?? ""}`} details={title.details} versionId={versionId} resumeAt={resumeAt} picks={picks} />;
+    return <Playback key={`${title.details.id} ${versionId ?? ""}`} details={title.details} versionId={versionId} resumeAt={resumeAt} fromStart={fromStart} picks={picks} />;
   }
   const back = { to: `/title/${titleId}`, word: words["action.backToDetails"]() };
   if (title.status === "ok") {

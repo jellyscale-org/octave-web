@@ -78,6 +78,8 @@
     "action.resumeUnnumbered": "Resume the unnumbered episode",
     "action.playUnnumbered": "Play the unnumbered episode",
     "action.startOver": "Start over",
+    "action.startEpisodeOver": "Start episode {episode} over",
+    "action.startEpisodesOver": "Start episodes {numbers} over",
     "action.markWatched": "Mark as watched",
     "action.markEpisodeWatched": "Mark episode {episode} as watched",
     "action.markEpisodesWatched": "Mark episodes {numbers} as watched",

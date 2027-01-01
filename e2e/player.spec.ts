@@ -839,9 +839,12 @@ async function controlNames(page: Page): Promise<string[]> {
   const volume = await page.getByRole("slider", { name: words["player.volume"]() }).count();
   // A phone or tablet leaves the volume to its own buttons.
   const mute = await page.getByRole("button", { name: words["action.mute"](), exact: true }).count();
+  // A phone has no Start over.
+  const startOver = await page.getByRole("button", { name: words["action.startOver"](), exact: true }).count();
   return [
     backName,
     words["player.timeline"](),
+    ...(startOver > 0 ? [words["action.startOver"]()] : []),
     words["action.skipBack"]({ count: 10 }),
     words["action.pause"](),
     words["action.skipForward"]({ count: 10 }),
@@ -876,7 +879,7 @@ async function tabThroughControls(page: Page): Promise<string[]> {
   return reached;
 }
 
-for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }, { width: 844, height: 390 }]) {
+for (const size of [{ width: 320, height: 700 }, { width: 390, height: 844 }, { width: 1440, height: 900 }, { width: 844, height: 390 }]) {
   test(`at ${size.width}×${size.height} the keyboard reaches every control, whole and ringed`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.goto(film);

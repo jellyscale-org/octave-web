@@ -326,6 +326,7 @@ for (const size of [{ width: 844, height: 390 }, { width: 390, height: 844 }]) {
     const names = [
       words["action.backToTitle"]({ title: "Saltmarsh Radio" }),
       words["player.timeline"](),
+      words["action.startOver"](),
       words["action.skipBack"]({ count: 10 }),
       words["action.pause"](),
       words["action.skipForward"]({ count: 10 }),

@@ -49,8 +49,14 @@ function ignoreSecondPress(event: MouseEvent) {
   event.stopPropagation();
 }
 
+export interface StartOver {
+  label: string;
+  onPress: () => void;
+}
+
 interface TitleMoreMenuProps {
   title: MatchTitle;
+  startOver?: StartOver;
   marks: readonly WatchRow[];
   questionFor?: (row: WatchRow) => Question;
   lists: readonly TitleList[];
@@ -72,7 +78,7 @@ interface TitleMoreMenuProps {
 }
 
 // More's rows, or the list one of them opened, in the same panel. Back and Escape go to the rows before Escape closes.
-export function TitleMoreMenu({ title, marks, questionFor, lists, problem, failure, focusId, menu, asSheet, anchor, onAsk, onFailure, onCorrect, onClose, onList, onBack }: TitleMoreMenuProps) {
+export function TitleMoreMenu({ title, startOver, marks, questionFor, lists, problem, failure, focusId, menu, asSheet, anchor, onAsk, onFailure, onCorrect, onClose, onList, onBack }: TitleMoreMenuProps) {
   const viewer = useViewer();
   const [listing, setListing] = useState<TitleList["key"] | undefined>(focusId === undefined ? undefined : "version");
   // The list last opened, whose row takes focus back.
@@ -213,6 +219,11 @@ export function TitleMoreMenu({ title, marks, questionFor, lists, problem, failu
             list.choices.filter((choice) => !choice.pinned).map(choiceRow)
           ) : (
             <>
+              {startOver && (
+                <li role="none">
+                  <button className={rowClass} type="button" role={rowRole} onClick={startOver.onPress}>{startOver.label}</button>
+                </li>
+              )}
               {marks.map((row) => (
                 <li key={row.scope} role="none">
                   <button className={rowClass} type="button" role={rowRole} onClick={() => void mark(row)}>{row.label}</button>

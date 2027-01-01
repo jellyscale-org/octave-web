@@ -70,6 +70,15 @@ export function resumeAction(
   return episodeAction(episode, started, other);
 }
 
+// Start over in a show's menu names the episode, so it doesn't read as the whole show; as with marking, one with no
+// number and a special are left unnamed.
+export function startOverAction(episode: Pick<Episode, "number" | "lastNumber">, special: boolean): string {
+  const numbers = episodeNumbers(episode);
+  if (numbers === undefined || special) return words["action.startOver"]();
+  if (spansNumbers(episode)) return words["action.startEpisodesOver"]({ numbers });
+  return words["action.startEpisodeOver"]({ episode: numbers });
+}
+
 // Marking names the episode by its number alone, as a show's card stands for one episode. One with no number, and a
 // special, whose number would read as a regular episode's, is marked by no name.
 export function markAction(episode: Pick<Episode, "number" | "lastNumber" | "seasonSpecials">, watched = false): string {

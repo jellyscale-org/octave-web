@@ -6,7 +6,7 @@ import { MarkQuestion } from "./MarkQuestion.tsx";
 import { closeSheet } from "./MenuPanel.tsx";
 import { pointAround } from "./menuPlacement.ts";
 import type { TitleList } from "./titleLists.ts";
-import { TitleMoreMenu } from "./TitleMoreMenu.tsx";
+import { TitleMoreMenu, type StartOver } from "./TitleMoreMenu.tsx";
 import { useMenuSheet } from "./useMedia.ts";
 import { useMatchWindow, type MatchTitle } from "./useMatchWindow.tsx";
 import { useSession } from "../signIn/session.ts";
@@ -14,6 +14,8 @@ import { useSession } from "../signIn/session.ts";
 interface TitleMoreProps {
   // The title this is for; its name is the menu's.
   title: MatchTitle;
+  // Only where the page's main button is Resume.
+  startOver?: StartOver;
   // What it can be marked by: the film, or a show's episode, season and whole.
   marks: readonly WatchRow[];
   // What a season or a whole show asks before it is marked.
@@ -29,7 +31,7 @@ interface TitleMoreProps {
 // A title's More: everything about it but Play. Its rows mark it as watched, choose its audio, subtitles and version, and
 // for an operator open the window that corrects what the title is matched to. With no row it draws nothing. The page
 // always holds it, and an open window keeps its place, so the window outlives a change of what More offers.
-export function TitleMore({ title, marks, questionFor, lists, problem, openAt }: TitleMoreProps) {
+export function TitleMore({ title, startOver, marks, questionFor, lists, problem, openAt }: TitleMoreProps) {
   const { isOperator } = useSession();
   const asSheet = useMenuSheet();
   const button = useRef<HTMLButtonElement>(null);
@@ -43,7 +45,7 @@ export function TitleMore({ title, marks, questionFor, lists, problem, openAt }:
   // a new line, so the same words are heard again.
   const [failure, setFailure] = useState<{ message: string; attempt: number }>();
   const matchWindow = useMatchWindow(title, button);
-  const offered = isOperator || marks.length > 0 || lists.length > 0 || Boolean(problem);
+  const offered = isOperator || Boolean(startOver) || marks.length > 0 || lists.length > 0 || Boolean(problem);
 
   useLayoutEffect(() => {
     if (openAt !== undefined) setOpen(true);
@@ -96,6 +98,7 @@ export function TitleMore({ title, marks, questionFor, lists, problem, openAt }:
       {offered && open && (
         <TitleMoreMenu
           title={title}
+          startOver={startOver}
           marks={marks}
           questionFor={questionFor}
           lists={lists}

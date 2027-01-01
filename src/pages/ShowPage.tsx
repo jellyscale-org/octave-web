@@ -8,7 +8,7 @@ import { nonePlays, versionAsked, versionShown } from "../data/playability.ts";
 import { displayed } from "../data/serverLists.ts";
 import { sampleEpisodes, sampleFacts } from "../data/sampleDetails.ts";
 import { cleanedFact, showsFacts, titleFacts } from "../data/titleFacts.ts";
-import { episodeAction, episodeNumbers, episodeTitle, resumeAction } from "../data/episodeWords.ts";
+import { episodeAction, episodeNumbers, episodeTitle, resumeAction, startOverAction } from "../data/episodeWords.ts";
 import {
   episodeNotReady,
   lengthMinutes,
@@ -46,6 +46,8 @@ import { TitleCard } from "../components/TitleCard.tsx";
 import { TitleCredits } from "../components/TitleFacts.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import { useLimitLead } from "../components/usePictureLimit.ts";
+import { markPlayPressed } from "../player/playMarks.ts";
+import { goSideways } from "../player/sideways.ts";
 import type { Picks } from "../player/picks.ts";
 import { cardAfter, columnsOf, gridKeys } from "./episodeGrid.ts";
 
@@ -220,11 +222,12 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
 
   // A sample plays its own episode; a server plays the episode itself, by its id, with the version and tracks the
   // viewer chose in More.
-  function playFirst() {
+  function playFirst(fromStart = false) {
     if (!toPlay) return;
     if (!sample) {
       const asked = versionAsked(named, chosenVersion, chosenAudio ?? (chosenSubtitles === subtitlesOff ? undefined : chosenSubtitles));
-      const search = asked ? `?${new URLSearchParams({ version: asked })}` : "";
+      const query = new URLSearchParams({ ...(asked ? { version: asked } : {}), ...(fromStart ? { start: "beginning" } : {}) });
+      const search = query.size ? `?${query}` : "";
       const picks: Picks = {
         ...(chosenAudio === undefined ? {} : { audioTrackId: chosenAudio }),
         ...(chosenSubtitles === undefined || chosenSubtitles === subtitlesOff ? {} : { subtitleTrackId: chosenSubtitles }),
@@ -260,7 +263,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
           detail={versionFirst(lead, resumeDetail(now, where, resumed.place))}
           place={resumed.place}
           focusKey="title/primary"
-          onClick={playFirst}
+          onClick={() => playFirst()}
         />
       );
     }
@@ -273,9 +276,15 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
         titleFirst
         detail={versionFirst(lead, line)}
         focusKey="title/primary"
-        onClick={playFirst}
+        onClick={() => playFirst()}
       />
     );
+  }
+
+  function startOver() {
+    markPlayPressed();
+    goSideways();
+    playFirst(true);
   }
 
   const primary = action();
@@ -308,8 +317,10 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
     });
   }
 
+  const offersStartOver = resumed && playReady && !unplayable && toPlay !== undefined;
   const more = (
     <TitleMore
+      startOver={offersStartOver ? { label: startOverAction(toPlay.episode, toPlay.season.specials), onPress: startOver } : undefined}
       title={{ id: details.id, kind: "show", name: details.name, seasons: seasons.length, episodes: seasons.reduce((sum, { episodes: listed }) => sum + listed.length, 0) }}
       // A sample build has no server to tell.
       marks={sample ? [] : showWatchRows(details.id, details.seasons, season, toPlay?.episode)}

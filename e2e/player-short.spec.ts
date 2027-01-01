@@ -160,6 +160,7 @@ test("at 844×390 the keyboard goes from Back through the timeline and the row, 
   const expected = [
     words["action.backToTitle"]({ title: "Saltmarsh Radio" }),
     words["player.timeline"](),
+    words["action.startOver"](),
     words["action.skipBack"]({ count: 10 }),
     words["action.play"](),
     words["action.skipForward"]({ count: 10 }),

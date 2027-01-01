@@ -99,6 +99,8 @@ export function createSession(
   // The versions the last Play asked for under the limit, where none could be converted fast enough.
   let tried: readonly string[] | undefined;
   let askedFrom: number | undefined;
+  // Start over asks for the film's start until it has played; from then the place is the viewer's.
+  let fromStart = target.fromStart ?? false;
   let versionId = target.versionId;
   let video: SessionVideo | null = null;
   // Played with no picture in yet, as a browser that loads nothing until play() is: it says paused until the
@@ -417,6 +419,7 @@ export function createSession(
     noteSavedSound(playback, hints.audio);
     endedCurrent = false;
     endsSoon = false;
+    fromStart = false;
     reports.start(playback);
     playback.audio = heardSounds(playback);
     currentLink = source.link;
@@ -452,7 +455,7 @@ export function createSession(
     generation += 1;
     const asked = generation;
     beginAsked = asked;
-    return enqueuePlay(() => beginBody(asked, fromMs, paused));
+    return enqueuePlay(() => beginBody(asked, fromMs ?? (fromStart ? 0 : undefined), paused));
   }
 
   // keptRefused: set where the kept subtitle is left out, as the one the refused Play named and the count of Offs then.
