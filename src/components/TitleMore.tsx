@@ -39,6 +39,9 @@ export function TitleMore({ title, marks, questionFor, lists, problem, openAt }:
   const [focusId, setFocusId] = useState(openAt);
   // The row whose question is being asked.
   const [asking, setAsking] = useState<{ row: WatchRow; question: Question }>();
+  // A mark that was refused, said in the menu open when the answer comes, which may not be the one that asked. Each is
+  // a new line, so the same words are heard again.
+  const [failure, setFailure] = useState<{ message: string; attempt: number }>();
   const matchWindow = useMatchWindow(title, button);
   const offered = isOperator || marks.length > 0 || lists.length > 0 || Boolean(problem);
 
@@ -54,6 +57,7 @@ export function TitleMore({ title, marks, questionFor, lists, problem, openAt }:
     closeSheet(menu.current);
     setOpen(false);
     setFocusId(undefined);
+    setFailure(undefined);
     focusButton();
   }
 
@@ -96,13 +100,16 @@ export function TitleMore({ title, marks, questionFor, lists, problem, openAt }:
           questionFor={questionFor}
           lists={lists}
           problem={problem}
+          failure={failure}
           focusId={focusId}
           menu={menu}
           asSheet={asSheet}
           anchor={() => pointAround(button.current)}
           onAsk={ask}
+          onFailure={(message) => setFailure((last) => ({ message, attempt: (last?.attempt ?? 0) + 1 }))}
           onCorrect={isOperator ? correct : undefined}
           onClose={close}
+          onList={() => setFailure(undefined)}
           onBack={() => setFocusId(undefined)}
         />
       )}

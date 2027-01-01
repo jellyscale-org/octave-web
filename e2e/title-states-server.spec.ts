@@ -178,6 +178,31 @@ test("a show whose first episode's tracks don't come says so in More, and Try ag
   expect(asked).not.toContain(`/api/v1/titles/${harbour}`);
 });
 
+test("tracks that fail while focus is on their row leave it on Try again, among rows a short window shows whole", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  let fail = () => {};
+  const held = new Promise<void>((resolve) => {
+    fail = resolve;
+  });
+  await page.route(isEpisode, async (route) => {
+    await held;
+    await route.abort();
+  });
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}#/title/${harbour}`);
+  await moreButton(page).click();
+  await moreRow(page, "Subtitles").focus();
+  fail();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeFocused();
+  const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+  expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+
+  await page.keyboard.press("Home");
+  const first = page.getByRole("button", { name: "Mark episode 1 as watched" });
+  await expect(first).toBeFocused();
+  await expect(first).toBeInViewport({ ratio: 1 });
+});
+
 const headingTop = (page: Page, name: string) =>
   page.getByRole("heading", { level: 1, name }).evaluate((heading) => Math.round(heading.getBoundingClientRect().top + window.scrollY));
 

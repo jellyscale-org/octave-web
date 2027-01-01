@@ -313,13 +313,13 @@ button > .menu__alert {
   margin-inline-end: 0;
 }
 
-/* What didn't load, with its way forward, after the rows. */
-.menu > .browse__state {
+/* What didn't load, with its way forward, among the rows and level with their words. */
+.menu__list .browse__state {
   margin: var(--sys-space-s) var(--sys-space-m);
 }
 
-.menu-sheet > .browse__state {
-  margin-block: 0 var(--menu-foot);
+.menu-sheet .menu__list .browse__state {
+  margin-inline: 0;
 }
 
 .sheet-scrim {

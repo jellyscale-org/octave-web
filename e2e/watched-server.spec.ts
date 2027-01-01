@@ -90,6 +90,44 @@ test("a film's refused mark leaves Play free to take another size", async ({ pag
   await expect.poll(size).toEqual(unpressed);
 });
 
+test("a mark answered after More was closed says so in the menu open by then, and closes neither that nor a list", async ({ page }) => {
+  await open(page, "#/title/film-rooms");
+  const more = moreButton(page);
+  // Each mark waits until it is let go.
+  const waiting: (() => void)[] = [];
+  await page.route("**/watched", async (route) => {
+    await new Promise<void>((resolve) => waiting.push(resolve));
+    await route.continue();
+  });
+  const markAndWait = async (count: number) => {
+    await moreRow(page, "Mark as watched").click();
+    await expect.poll(() => waiting.length).toBe(count);
+  };
+
+  await fakeCookie(page, "fake-refuse-watching", "failed");
+  await more.click();
+  await markAndWait(1);
+  await page.keyboard.press("Escape");
+  await more.click();
+  waiting[0]?.();
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t mark it as watched. Try again.");
+
+  await page.context().clearCookies({ name: "fake-refuse-watching" });
+  await markAndWait(2);
+  await page.keyboard.press("Escape");
+  await more.click();
+  waiting[1]?.();
+  await says(page, "Marked as watched.");
+  await expect(moreRow(page, "Mark as not watched")).toBeFocused();
+
+  await moreRow(page, "Mark as not watched").click();
+  await expect.poll(() => waiting.length).toBe(3);
+  await moreRow(page, /^Audio /).click();
+  waiting[2]?.();
+  await says(page, "Marked as not watched.");
+  await expect(page.getByRole("menuitemradio", { name: /^French/ })).toBeVisible();
+});
+
 const item = (page: Page, name: string) => page.getByRole("menuitem", { name, exact: true });
 const rows = ["Details", "Mark as watched", "Open in new tab", "Play"];
 const unmarkRows = ["Details", "Mark as not watched", "Open in new tab", "Play"];

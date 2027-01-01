@@ -95,7 +95,11 @@ for (const size of windows) {
       expect(title.y).toBeGreaterThanOrEqual(back.y + back.height);
 
       await expectUncovered(page.getByRole("button", { name: /, Play/ }));
-      await expectUncovered(moreButton(page));
+      const more = moreButton(page);
+      await expectUncovered(more);
+      // More is a round button of 48 on a touch screen.
+      const moreBox = await more.boundingBox();
+      expect([moreBox?.width, moreBox?.height]).toEqual([48, 48]);
     });
 
     test("over a white picture, the title and its words keep their contrast", async ({ page }) => {

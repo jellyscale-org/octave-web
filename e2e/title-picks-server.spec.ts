@@ -3,7 +3,7 @@ import { words } from "../src/words.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
-import { expectInUse, openList } from "./titleMore.ts";
+import { expectInUse, moreButton, moreRow, openList } from "./titleMore.ts";
 
 // A release build signed in to the local fake of jellyscale. 12 Rooms' 4K version has three sounds and three
 // subtitles, so the title page's Audio and Subtitles have something to choose, and any sound but the file's
@@ -124,6 +124,20 @@ test("a sound chosen in the title page goes with the Play it starts, and the pla
   await page.getByRole("button", { name: words["action.subtitlesAndAudio"](), exact: true }).click();
   await expect(audioRow(page, "French 5.1, Opus")).toHaveAttribute("aria-checked", "true");
   await expect(audioRow(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "false");
+});
+
+test("the second click of a double one on Audio chooses nothing in the list the first one opened", async ({ page }) => {
+  // In a window this tall the list opens with a sound under the pointer.
+  await page.setViewportSize({ width: 1440, height: 560 });
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}#/title/film-rooms`);
+  await moreButton(page).click();
+  const row = moreRow(page, /^Audio /);
+  await row.dblclick();
+  await expect(page.getByRole("menuitemradio", { name: /^English 5\.1/ })).toBeChecked();
+  // The row says that it opens a list.
+  await page.keyboard.press("Escape");
+  await expect(row).toHaveAttribute("aria-haspopup", "menu");
 });
 
 test("a subtitle chosen in the title page goes with the Play it starts", async ({ page }) => {

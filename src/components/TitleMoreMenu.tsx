@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { useViewer } from "../data/viewer.tsx";
 import { changeWatching, refusedWords } from "../data/watchActions.ts";
 import type { Question, WatchRow } from "../data/watched.ts";
@@ -39,7 +39,14 @@ function startingChoice(menu: HTMLElement, choices: readonly Choice[], focusId: 
 
 // Where focus starts among the rows: the one whose list was just left, else the first.
 function startingRow(menu: HTMLElement, left: string | undefined): HTMLElement | null {
-  return menu.querySelector<HTMLElement>(`[data-list="${left}"]`) ?? menu.querySelector<HTMLElement>("[role='menuitem']");
+  return menu.querySelector<HTMLElement>(`[data-list="${left}"]`) ?? stopsIn(menu)[0] ?? null;
+}
+
+// The second press of a double one lands on whatever the first one brought there: it does nothing.
+function ignoreSecondPress(event: MouseEvent) {
+  if (event.detail < 2) return;
+  event.preventDefault();
+  event.stopPropagation();
 }
 
 interface TitleMoreMenuProps {
@@ -47,33 +54,40 @@ interface TitleMoreMenuProps {
   marks: readonly WatchRow[];
   questionFor?: (row: WatchRow) => Question;
   lists: readonly TitleList[];
+  // Stands in the place of Audio and Subtitles.
   problem?: ReactNode;
+  failure?: { message: string; attempt: number };
   // Opens at the versions, with focus on this one.
   focusId?: string;
   menu: RefObject<HTMLDivElement | null>;
   asSheet: boolean;
   anchor: () => MenuPoint;
   onAsk: (row: WatchRow, question: Question) => void;
+  onFailure: (message: string) => void;
   // Opens the window that corrects the title's match; only an operator has it.
   onCorrect?: () => void;
   onClose: () => void;
+  onList: () => void;
   onBack: () => void;
 }
 
 // More's rows, or the list one of them opened, in the same panel. Back and Escape go to the rows before Escape closes.
-export function TitleMoreMenu({ title, marks, questionFor, lists, problem, focusId, menu, asSheet, anchor, onAsk, onCorrect, onClose, onBack }: TitleMoreMenuProps) {
+export function TitleMoreMenu({ title, marks, questionFor, lists, problem, failure, focusId, menu, asSheet, anchor, onAsk, onFailure, onCorrect, onClose, onList, onBack }: TitleMoreMenuProps) {
   const viewer = useViewer();
   const [listing, setListing] = useState<TitleList["key"] | undefined>(focusId === undefined ? undefined : "version");
   // The list last opened, whose row takes focus back.
   const left = useRef(listing);
   // The place of the stop last in focus: it takes focus again when the window's width gives the menu its other shape.
   const lastFocused = useRef(-1);
-  // Each failure is a new line, so the same words are heard again.
-  const [failure, setFailure] = useState<{ message: string; attempt: number }>();
+  // Whether this opening still shows its rows, for an answer that comes late.
+  const showsRows = useRef(false);
   const list = lists.find((item) => item.key === listing && item.choices.length > 0);
   const listed = list?.key;
   const name = list?.label ?? title.name;
   const rowClass = asSheet ? "sheet-row" : "menu__item";
+  // A menu may hold only its rows: with the problem among them, they are a group of buttons.
+  const grouped = !list && Boolean(problem);
+  const rowRole = grouped ? undefined : "menuitem";
 
   useLayoutEffect(() => {
     if (!menu.current) return;
@@ -83,12 +97,23 @@ export function TitleMoreMenu({ title, marks, questionFor, lists, problem, focus
     endInsideRow(menu.current);
   }, [listed, focusId, asSheet]);
 
-  // Try again that brings the tracks takes its own button away: the first of them takes focus.
-  const hasProblem = Boolean(problem);
   useLayoutEffect(() => {
-    if (hasProblem || document.activeElement !== document.body) return;
-    menu.current?.querySelector<HTMLElement>("[data-list]")?.focus({ preventScroll: true });
-  }, [hasProblem]);
+    showsRows.current = listed === undefined;
+    return () => {
+      showsRows.current = false;
+    };
+  }, [listed]);
+
+  // An answer can take away the row or the button in focus. Focus stays in the menu: on the problem's way forward, else
+  // on what stands in that place now.
+  useLayoutEffect(() => {
+    if (!menu.current || document.activeElement !== document.body) return;
+    const stops = stopsIn(menu.current);
+    const forward = menu.current.querySelector<HTMLElement>(".browse__state :is(button, a)");
+    const next = forward ?? stops[Math.min(lastFocused.current, stops.length - 1)];
+    next?.focus({ preventScroll: true });
+    showRow(menu.current, next ?? null);
+  });
 
   // More takes focus back.
   useDismissOnOutsidePress(menu, asSheet, onClose);
@@ -96,7 +121,7 @@ export function TitleMoreMenu({ title, marks, questionFor, lists, problem, focus
   function openList(key: TitleList["key"]) {
     left.current = key;
     lastFocused.current = -1;
-    setFailure(undefined);
+    onList();
     setListing(key);
   }
 
@@ -112,19 +137,18 @@ export function TitleMoreMenu({ title, marks, questionFor, lists, problem, focus
     onClose();
   }
 
-  // A season and a whole show ask first. A film or an episode is marked at once: done closes the menu, and a failure
-  // keeps it open and says so above its rows.
+  // A season and a whole show ask first. A film or an episode is marked at once: done closes the rows it was asked from,
+  // and a failure is said above whatever the menu shows, or as a message once it is closed.
   async function mark(row: WatchRow) {
     if (questionFor && row.scope !== "episode") return onAsk(row, questionFor(row));
     const letPlayGo = holdPlaySize(menu.current);
     const outcome = await changeWatching(actionFor(row), row.id);
     if (outcome !== "done") letPlayGo();
     if (outcome === "stale") return;
-    const stillOpen = menu.current !== null;
     const refused = refusedWords(actionFor(row));
-    if (outcome === "failed" && stillOpen) return setFailure((last) => ({ message: refused, attempt: (last?.attempt ?? 0) + 1 }));
+    if (outcome === "failed" && menu.current !== null) return onFailure(refused);
     viewer.notify(outcome === "done" ? doneMessage(row) : refused);
-    if (stillOpen) onClose();
+    if (showsRows.current) onClose();
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -170,7 +194,7 @@ export function TitleMoreMenu({ title, marks, questionFor, lists, problem, focus
       onClose={onClose}
     >
       {failure && <p className="menu__failure menu__alert" role="alert" key={failure.attempt}><Icon name="alert" />{failure.message}</p>}
-      <div className="menu__body" role="menu" aria-label={name}>
+      <div className="menu__body" role={grouped ? "group" : "menu"} aria-label={name} onClickCapture={ignoreSecondPress}>
         {list && (
           <ul className="menu__list menu__list--pinned" role="none">
             <li role="none">
@@ -189,26 +213,26 @@ export function TitleMoreMenu({ title, marks, questionFor, lists, problem, focus
             <>
               {marks.map((row) => (
                 <li key={row.scope} role="none">
-                  <button className={rowClass} type="button" role="menuitem" onClick={() => void mark(row)}>{row.label}</button>
+                  <button className={rowClass} type="button" role={rowRole} onClick={() => void mark(row)}>{row.label}</button>
                 </li>
               ))}
-              {lists.map((item) => <ListRow key={item.key} list={item} rowClass={rowClass} onOpen={openList} />)}
+              {problem && <li role="none">{problem}</li>}
+              {lists.map((item) => <ListRow key={item.key} list={item} rowClass={rowClass} role={rowRole} onOpen={openList} />)}
               {onCorrect && (
                 <li role="none">
-                  <button className={rowClass} type="button" role="menuitem" onClick={onCorrect}>{words["match.choose"]({ kind: title.kind })}</button>
+                  <button className={rowClass} type="button" role={rowRole} onClick={onCorrect}>{words["match.choose"]({ kind: title.kind })}</button>
                 </li>
               )}
             </>
           )}
         </ul>
       </div>
-      {!list && problem}
     </MenuPanel>
   );
 }
 
 // The row that opens a list, with what is in use at its end. With nothing to choose it can still be reached and read.
-function ListRow({ list, rowClass, onOpen }: { list: TitleList; rowClass: string; onOpen: (key: TitleList["key"]) => void }) {
+function ListRow({ list, rowClass, role, onOpen }: { list: TitleList; rowClass: string; role?: "menuitem"; onOpen: (key: TitleList["key"]) => void }) {
   const opens = list.choices.length > 0;
   const waiting = list.value === undefined;
   return (
@@ -216,7 +240,8 @@ function ListRow({ list, rowClass, onOpen }: { list: TitleList; rowClass: string
       <button
         className={`${rowClass} menu__opens`}
         type="button"
-        role="menuitem"
+        role={role}
+        aria-haspopup={opens ? "menu" : undefined}
         data-list={list.key}
         aria-disabled={!opens || undefined}
         onClick={() => {
