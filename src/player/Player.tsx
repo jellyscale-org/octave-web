@@ -161,8 +161,7 @@ function usePanelSize(panel: HTMLElement | null, container: HTMLElement | null, 
       container.style.setProperty("--subtitle-size", size ? `${size}px` : "");
       container.toggleAttribute("data-top-over-picture", margin < top.offsetHeight);
       container.toggleAttribute("data-foot-over-picture", margin < panel.offsetHeight);
-      const picture = pictureBox({ width: container.clientWidth, height: container.clientHeight }, { width: video.videoWidth, height: video.videoHeight });
-      container.style.setProperty("--picture-side", `${picture.left}px`);
+      container.style.setProperty("--picture-side", `${pictureBox(room, picture).left}px`);
       placeLoader(container, top, panel);
     };
     const observer = new ResizeObserver(measure);
