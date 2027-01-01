@@ -921,6 +921,29 @@ test("Back to Films shows every title loaded at once, at the card and place left
   expect(listRequests(sent, "/api/v1/films/letters")).toHaveLength(1);
 });
 
+test("Back from Details in a poster's menu returns to that poster when the list has to load again", async ({ page }) => {
+  // Narrow, so the title's page draws its own Back.
+  await page.setViewportSize({ width: 500, height: 500 });
+  await openSignedIn(page, films);
+  await loadToEnd(page, /^354 films$/);
+  await page.keyboard.press("End");
+  const card = page.locator("[data-focus-key]:focus");
+  const poster = page.locator(`[data-focus-key="${await card.getAttribute("data-focus-key")}"]`);
+  const ownBack = () => page.getByRole("link", { name: "Back to Films", exact: true }).press("Enter");
+  for (const goBack of [ownBack, () => page.goBack()]) {
+    await page.keyboard.press("Shift+F10");
+    await expect(page.getByRole("menuitem", { name: "Details" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    // A reload keeps the history entry and none of the titles.
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await goBack();
+    await expect(poster).toBeFocused();
+    await expect(poster).toBeInViewport();
+  }
+});
+
 // Opens a film from Films, so the list is kept, and leaves the list to `answer` on the way back.
 async function backToFilms(page: Page, answer: (route: Route) => Promise<void>) {
   await openSignedIn(page, films);
