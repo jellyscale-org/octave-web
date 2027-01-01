@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Track } from "../contract/models.ts";
 import type { Languages } from "../data/languagePreferences.ts";
-import { foreseenSubtitle, hintsFor, originalSound, savedSound, unmetNotes, type HintFacts } from "./languageHints.ts";
+import { foreseenSubtitle, hintsFor, originalSound, unmetNotes, type HintFacts } from "./languageHints.ts";
 
 function track(id: string, kind: string, language: string, marks: Partial<Track> = {}): Track {
   const text = kind === "subtitle";
@@ -81,38 +81,6 @@ test("a profile with no subtitle language hints none", () => {
   assert.deepEqual(hintsFor(facts({ audio: null, subtitles: "always", subtitleLanguage: null })), {});
 });
 
-test("a saved language picks the track the film doesn't already play by default: an exact language before a shared base, never a commentary", () => {
-  const dubbed = [track("en", "audio", "eng", { default: true }), track("fr-commentary", "audio", "fra", { commentary: true }), track("fr-ca", "audio", "fra-CA"), track("fr-fr", "audio", "fra-FR")];
-  assert.equal(savedSound("fra-FR", [dubbed]), "fr-fr");
-  assert.equal(savedSound("fra", [dubbed]), "fr-ca");
-  assert.equal(savedSound("eng", [dubbed]), undefined);
-  assert.equal(savedSound("jpn", [dubbed]), undefined);
-  assert.equal(savedSound(null, [dubbed]), undefined);
-  assert.equal(savedSound("fra", []), undefined);
-  // A film whose default is the first track when none says so.
-  assert.equal(savedSound("fra", [[track("a", "audio", "eng"), track("b", "audio", "fra")]]), "b");
-  assert.equal(savedSound("eng", [[track("a", "audio", "eng"), track("b", "audio", "fra")]]), undefined);
-});
-
-test("a film that plays a commentary by default is not playing the saved language, whatever its first plain track is", () => {
-  const commentaryFirst = [track("commentary", "audio", "eng", { default: true, commentary: true }), track("en", "audio", "eng"), track("fr", "audio", "fra")];
-  assert.equal(savedSound("eng", [commentaryFirst]), "en");
-  assert.equal(savedSound("fra", [commentaryFirst]), "fr");
-  const describedFirst = [track("described", "audio", "eng", { default: true, audioDescription: true }), track("en", "audio", "eng")];
-  assert.equal(savedSound("eng", [describedFirst]), "en");
-});
-
-test("with several versions the one the server is expected to play, the first, decides whether a pick is sent", () => {
-  const dubbed = [track("en", "audio", "eng", { default: true }), track("fr", "audio", "fra")];
-  const inFrench = [track("fr-only", "audio", "fra", { default: true })];
-  const noFrench = [track("en-only", "audio", "eng", { default: true })];
-  assert.equal(savedSound("fra", [inFrench, dubbed]), undefined);
-  assert.equal(savedSound("fra", [dubbed, inFrench]), "fr");
-  // Without the language in the first version, the version that plays it by default is asked for by its track.
-  assert.equal(savedSound("fra", [noFrench, dubbed, inFrench]), "fr-only");
-  assert.equal(savedSound("fra", [noFrench, dubbed]), "fr");
-});
-
 test("with no sound asked for, the one marked original plays, unless the film has the saved language", () => {
   const dubbed = [
     track("dub-en", "audio", "eng", { default: true }),
@@ -185,4 +153,7 @@ test("for when needed, a page names a subtitle only where the sound it expects t
   assert.equal(named([english, french]), undefined);
   assert.equal(named([english, french], "sound-fr"), "full");
   assert.equal(named([english, french], "sound-en"), undefined);
+  // The server plays the saved language where the film has it, so that is the sound to expect.
+  const savedFrench = facts({ ...needed, audio: "fra" }, { audioTracks: [[english, french]] });
+  assert.equal(foreseenSubtitle(savedFrench, [english, french, subtitle]), "full");
 });

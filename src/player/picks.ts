@@ -11,18 +11,21 @@ export interface Picks {
   readonly tried?: readonly string[];
   // The viewer chose the version by hand, so the Picture limit converts it and never swaps it.
   readonly versionPicked?: boolean;
+  // The version the page showed without asking for it: what the profile keeps is looked up in its tracks.
+  readonly shownVersionId?: string;
 }
 
 // The picks this player entry holds; a reload keeps them, a link opened elsewhere has none, and anything malformed is
 // no pick at all.
 export function picksOf(state: unknown): Picks {
   if (typeof state !== "object" || state === null) return {};
-  const { audioTrackId, subtitleTrackId, subtitlesOff, tried, versionPicked } = state as Record<string, unknown>;
+  const { audioTrackId, subtitleTrackId, subtitlesOff, tried, versionPicked, shownVersionId } = state as Record<string, unknown>;
   return {
     ...(typeof audioTrackId === "string" ? { audioTrackId } : {}),
     ...(typeof subtitleTrackId === "string" ? { subtitleTrackId } : {}),
     ...(subtitlesOff === true ? { subtitlesOff } : {}),
     ...(versionPicked === true ? { versionPicked } : {}),
+    ...(typeof shownVersionId === "string" ? { shownVersionId } : {}),
     ...(Array.isArray(tried) && tried.every((id) => typeof id === "string") ? { tried: tried as string[] } : {}),
   };
 }

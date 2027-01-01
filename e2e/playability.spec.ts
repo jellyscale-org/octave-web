@@ -164,7 +164,8 @@ for (const title of [film, episode]) {
 
     await primary(page).click();
     await expect.poll(() => plays.length).toBe(1);
-    expect(plays[0]?.body.versionId).toBe(title.second);
+    // The viewer chose no version, so the server does.
+    expect(plays[0]?.body.versionId).toBeUndefined();
   });
 
   test(`${title.kind}: where no version plays, a pill stands in Play's place and opens the reason`, async ({ page }) => {
@@ -367,7 +368,7 @@ test("a late answer that moves Play to another version drops the track picked in
   await expect(primary(page)).toHaveAccessibleName(/1080p/);
   await primary(page).click();
   await expect.poll(() => plays.length).toBe(1);
-  expect(plays[0]?.body.versionId).toBe(film.second);
+  expect(plays[0]?.body.versionId).toBeUndefined();
   expect(plays[0]?.body.audioTrackId).toBeUndefined();
 });
 
@@ -392,8 +393,19 @@ test("a late answer that moves Play to another version keeps Subtitles Off", asy
   await expectInUse(page, `${words["heading.subtitles"]()} ${words["tracks.off"]()}`);
   await primary(page).click();
   await expect.poll(() => plays.length).toBe(1);
-  expect(plays[0]?.body.versionId).toBe(film.second);
+  expect(plays[0]?.body.versionId).toBeUndefined();
   expect(plays[0]?.body.subtitleTrackId).toBeUndefined();
+});
+
+test("a sound picked in the version the page moved to goes with that version", async ({ page }) => {
+  const plays = recordPlays(page);
+  await open(page, film.address, [film.first]);
+  await openList(page, new RegExp(`^${words["heading.audio"]()} `));
+  await page.getByRole("menuitemradio", { name: /English/ }).first().click();
+  await primary(page).click();
+  await expect.poll(() => plays.length).toBe(1);
+  expect(plays[0]?.body.versionId).toBe(film.second);
+  expect(plays[0]?.body.audioTrackId).toBeDefined();
 });
 
 test("after this browser fails to play a film, its page and Play still state the same device", async ({ page }) => {

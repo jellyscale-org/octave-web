@@ -4,7 +4,7 @@ import type { ShowDetails } from "../contract/answers.ts";
 import type { Episode, Season } from "../contract/models.ts";
 import type { DisplayTitle, EpisodeAt } from "../data/display.ts";
 import { durationWord, factLine, phoneFactLine } from "../data/display.ts";
-import { nonePlays, versionNamed } from "../data/playability.ts";
+import { nonePlays, versionAsked, versionShown } from "../data/playability.ts";
 import { displayed } from "../data/serverLists.ts";
 import { sampleEpisodes, sampleFacts } from "../data/sampleDetails.ts";
 import { cleanedFact, showsFacts, titleFacts } from "../data/titleFacts.ts";
@@ -153,8 +153,8 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   const playVersions = toPlay ? versionsOf(toPlay.episode.id) : [];
   // The server is asked about that episode alone, once its versions are known.
   const cannot = usePlayability(!sample && playVersions.length > 0 ? toPlay?.episode.id : undefined);
-  // The version Play names, none while the server is left to choose; the page shows that one, else the first listed.
-  const named = versionNamed(playVersions, chosenVersion, cannot);
+  // The page shows this version, else the first listed.
+  const named = versionShown(playVersions, chosenVersion, cannot);
   const playVersion = playVersions.find((item) => item.id === named) ?? playVersions[0];
   useDroppedPicks(playVersion?.id, setChosenAudio, setChosenSubtitles);
   const unplayable = nonePlays(playVersions, cannot);
@@ -216,17 +216,19 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
     setChosenSubtitles(undefined);
   }
 
-  // A sample plays its own episode; a server plays the episode itself, by its id, with the version named here and the
-  // tracks the viewer chose in More.
+  // A sample plays its own episode; a server plays the episode itself, by its id, with the version and tracks the
+  // viewer chose in More.
   function playFirst() {
     if (!toPlay) return;
     if (!sample) {
-      const search = named ? `?${new URLSearchParams({ version: named })}` : "";
+      const asked = versionAsked(named, chosenVersion, chosenAudio ?? (chosenSubtitles === subtitlesOff ? undefined : chosenSubtitles));
+      const search = asked ? `?${new URLSearchParams({ version: asked })}` : "";
       const picks: Picks = {
         ...(chosenAudio === undefined ? {} : { audioTrackId: chosenAudio }),
         ...(chosenSubtitles === undefined || chosenSubtitles === subtitlesOff ? {} : { subtitleTrackId: chosenSubtitles }),
         ...(chosenSubtitles === subtitlesOff ? { subtitlesOff: true } : {}),
         ...(chosenVersion !== undefined && named === chosenVersion ? { versionPicked: true } : {}),
+        ...(asked === undefined && named !== undefined ? { shownVersionId: named } : {}),
       };
       return navigate(`/watch/${toPlay.episode.id}${search}`, { state: picks });
     }

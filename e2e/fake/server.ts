@@ -7,6 +7,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { extname, join, normalize, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { contentSecurityPolicy } from "../../security-policy.ts";
+import { primaryLanguage } from "../../src/player/labels.ts";
 import { genresOf, inGenre } from "./genres.ts";
 import { asMatched, endMatches, matchPosters, matchRoutes } from "./match.ts";
 import { isSeparatePart, separateDeliveries, separatePlaylist } from "./separateAudio.ts";
@@ -1306,8 +1307,7 @@ function language(tag: unknown): string {
 
 // The subtitle a language hint lands on, as jellyscale has it: a text track, and on a converted stream to a device that
 // draws cues a picture track inside the file too, never a derived one, its own language before its base language, a full
-// track before a forced or hearing-impaired one, the first declared on a tie. The audio hint is not here: the contract
-// ignores it for a device that can't choose its own audio, as every web statement says.
+// track before a forced or hearing-impaired one, the first declared on a tie.
 function hintedSubtitle(version: Shaped, hint: unknown, pictures: boolean): Shaped | undefined {
   if (typeof hint !== "string") return undefined;
   const wanted = language(hint);
@@ -1319,13 +1319,14 @@ function hintedSubtitle(version: Shaped, hint: unknown, pictures: boolean): Shap
   return matches.find((track) => !track.forced && !track.hearingImpaired) ?? matches[0];
 }
 
-// As jellyscale has it: with no pick and no sound in the hinted language, a track marked original plays in place of the
-// default, unless the default is marked original itself.
-function originalSound(version: Shaped, hint: unknown): Shaped | undefined {
+// As jellyscale has it, with no pick: a sound in the hinted language, the default where that is one, else a track
+// marked original in place of the default, unless the default is marked original itself.
+function serverSound(version: Shaped, hint: unknown): Shaped | undefined {
   const sounds = (list(version.tracks) as Shaped[]).filter((track) => track.kind === "audio" && !track.beside && !track.commentary && !track.audioDescription);
-  const hinted = typeof hint === "string" && sounds.some((track) => language(track.language).split("-")[0] === language(hint).split("-")[0]);
+  const inHint = typeof hint === "string" ? sounds.filter((track) => primaryLanguage(language(track.language)) === primaryLanguage(hint)) : [];
+  if (inHint.length > 0) return inHint.some((track) => track.default) ? undefined : inHint[0];
   const originals = sounds.filter((track) => track.original === true);
-  return hinted || originals.some((track) => track.default) ? undefined : originals[0];
+  return originals.some((track) => track.default) ? undefined : originals[0];
 }
 
 // A picked subtitle the player cannot be shown from inside the file rides outside it at its WebVTT link, as with
@@ -1368,7 +1369,9 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   const named = filmFile(request) === "converted-broken" ? [] : list(body.device.cannotPlay);
   const failed = new Set(named.map((entry) => (entry as { versionId?: unknown }).versionId));
   const candidates = [...(asked?.state === "ready" ? [asked] : []), ...ready].filter((version) => !failed.has(version.id));
-  const version = candidates[0];
+  // With no version named the server chooses the best that plays here.
+  const ruledOut = cookies(request).get("fake-cannot-play")?.split("|") ?? [];
+  const version = (asked ? undefined : candidates.find((candidate) => !ruledOut.includes(String(candidate.id)))) ?? candidates[0];
   if (!version) return refuse(response, ready.length === 0 ? "not-ready" : "device-cannot-play");
   // An exact audio pick: the version's default track plays as the film does, any other only converted, with it as the
   // stream's sound. An exact subtitle pick rides the same way; neither is a guess the app made.
@@ -1381,8 +1384,9 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   if (picked && (pickRefusal === "refused" || pickRefusal === "audio-refused")) return refuse(response, "track-unavailable");
   if (picked && pickRefusal === "audio-too-slow") return refuse(response, "machines-too-slow");
   if (picked && pickRefusal === "audio-fails") return refuse(response, "failed");
-  // With no pick the server converts the original sound, else the file's own main one; a pick converts that track.
-  const heard = picked ?? originalSound(version, body.preferredAudioLanguage);
+  // With no pick the server converts the sound it prefers to the default; a pick converts that track. A preferred sound
+  // it can't send now is left for the default, never refused.
+  const heard = picked ?? (pickRefusal === "audio-too-slow" ? undefined : serverSound(version, body.preferredAudioLanguage));
   const source = heard ?? (list(version.tracks) as Shaped[]).find((track) => track.kind === "audio" && !track.beside && track.default);
   const explicitSubtitle = body.subtitleTrackId === undefined
     ? undefined
@@ -1462,7 +1466,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   if (isConverted(file)) {
     const how = convertedHow(cookies(request).get("fake-how"), picture, source);
     const movedTo = ready.find((candidate) => candidate.id === cookies(request).get("fake-move-version")) ?? version;
-    const movedSound = movedTo === version ? heard : originalSound(movedTo, body.preferredAudioLanguage);
+    const movedSound = movedTo === version ? heard : serverSound(movedTo, body.preferredAudioLanguage);
     const sent = (of: Shaped, picked?: Shaped) => streamDeliveries(of, "audio", picked).find((track) => track.delivery === "in-stream")?.trackId ?? null;
     playback.delivery = { versionId: version.id, selectedAudioTrackId: separate ? playback.soundId : sent(version, heard), how };
     playback.afterMove = { versionId: movedTo.id, selectedAudioTrackId: sent(movedTo, movedSound), how: convertedHow("picture-and-sound", picture, source) };
