@@ -50,13 +50,19 @@ export async function minimumCap(signal?: AbortSignal): Promise<number | undefin
   return answer.kind === "ok" ? minimumCapOf(answer.body) : undefined;
 }
 
-// The version Play names: the viewer's choice while it is listed and can play. Else none while the first listed can
-// play, since the server then chooses the best that plays.
-export function versionNamed(ready: readonly Version[], chosen: string | undefined, cannot: CannotPlayHere): string | undefined {
+// The version a page shows where not the first listed: the viewer's choice while it is listed and can play, else the
+// first that plays where the first listed can't.
+export function versionShown(ready: readonly Version[], chosen: string | undefined, cannot: CannotPlayHere): string | undefined {
   const playable = ready.filter((version) => !cannot.has(version.id));
   if (playable.some((version) => version.id === chosen)) return chosen;
   const first = playable[0];
   return first === ready[0] ? undefined : first?.id;
+}
+
+// The version Play names: the one the viewer chose, or picked a track in. The app names none of its own, as that would
+// switch off the server's choice of the version holding the saved language.
+export function versionAsked(shown: string | undefined, chosen: string | undefined, pickedTrack: string | undefined): string | undefined {
+  return shown === chosen || pickedTrack !== undefined ? shown : undefined;
 }
 
 export function nonePlays(ready: readonly Version[], cannot: CannotPlayHere): boolean {

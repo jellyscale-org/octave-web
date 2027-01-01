@@ -265,7 +265,9 @@ test("with nothing kept, a title page's Audio shows the profile's language, and 
   await page.goto(`${fakeServerAddress}#/title/show-saltmarsh`);
   await expectInUse(page, /^Audio French/);
   await play(page, episode(1));
-  expect(sent(bodies)).toEqual(["salt1-fr", undefined]);
+  // The page names the track; Play sends the language and leaves the choosing to the server.
+  expect(sent(bodies)).toEqual([undefined, undefined]);
+  expect(bodies.at(-1)).toMatchObject({ preferredAudioLanguage: "fra" });
 
   await page.goto(`${fakeServerAddress}#/title/show-saltmarsh`);
   await openList(page, /^Audio French/);

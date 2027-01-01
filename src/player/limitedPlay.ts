@@ -30,7 +30,7 @@ function holding(target: PlaybackTarget, trackId: string | undefined): string | 
   return target.versions?.find((version) => version.tracks?.some((track) => track.id === trackId))?.id;
 }
 
-// The tracks the viewer picked by hand in this visit. Any other the Play names came from what the profile saved or kept,
+// The tracks the viewer picked by hand in this visit. Any other the Play names came from what the profile kept,
 // and another version may play its own.
 type ByHand = ReadonlySet<string | undefined>;
 
@@ -45,7 +45,7 @@ function factsFor(saved: PictureLimit, request: PlayRequest, target: PlaybackTar
 
 const trackKinds = [["audioTrackId", "audio"], ["subtitleTrackId", "subtitle"]] as const;
 
-// The Play for one picture. A saved or kept track goes as that version's own, or not at all where it has none.
+// The Play for one picture. A kept track goes as that version's own, or not at all where it has none.
 function planned(request: PlayRequest, limit: PictureLimit, { versionId, renditionId }: PictureAsk, target: PlaybackTarget, byHand: ByHand) {
   const asked: PlayRequest = {
     ...request,
@@ -131,7 +131,7 @@ export async function startWithin(
     sent.push(asked);
     return server.start(asked);
   };
-  // Versions with the saved or kept sound are asked before those without: hearing the film in that language matters more
+  // Versions with the kept sound are asked before those without: hearing the film in that language matters more
   // than its picture's size.
   const inOrder = (asks: readonly PictureAsk[]) =>
     [...asks].sort((first, second) => Number(planned(request, limit, first, target, byHand).lacks) - Number(planned(request, limit, second, target, byHand).lacks));

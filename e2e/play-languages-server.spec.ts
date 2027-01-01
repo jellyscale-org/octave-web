@@ -81,15 +81,15 @@ async function checkedRows(list: ReturnType<typeof subtitleGroup>) {
   return list.getByRole("menuitemradio", { checked: true }).allInnerTexts();
 }
 
-test("Play carries the saved subtitle language as a hint and the saved audio language as the exact sound, and what the server names is what plays", async ({ page }) => {
+test("Play carries the saved subtitle language as a hint and the saved audio language as another, and what the server names is what plays", async ({ page }) => {
   const bodies = playBodies(page);
   await signedInWith(page, { audioMode: "preferred", preferredAudioLanguage: "fra", subtitleMode: "always", preferredSubtitleLanguage: "eng" });
   await page.goto(watchRooms);
   await startPlaying(page);
 
   expect(bodies).toHaveLength(1);
-  expect(bodies[0]?.audioTrackId).toBe("rooms-fr");
-  expect(bodies[0]?.preferredAudioLanguage).toBeUndefined();
+  expect(bodies[0]?.audioTrackId).toBeUndefined();
+  expect(bodies[0]?.preferredAudioLanguage).toBe("fra");
   expect(bodies[0]?.preferredSubtitleLanguage).toBe("eng");
   expect(bodies[0]?.subtitleTrackId).toBeUndefined();
   await openTracks(page);
@@ -171,7 +171,7 @@ test("a saved audio language the server can't send now leaves the film playing i
   await page.goto(watchRooms);
   await startPlaying(page);
 
-  expect(bodies.map((body) => body.audioTrackId)).toEqual(["rooms-fr", undefined]);
+  expect(bodies.map(({ audioTrackId, preferredAudioLanguage }) => [audioTrackId, preferredAudioLanguage])).toEqual([[undefined, "fra"]]);
   await openTracks(page);
   const french = audioGroup(page).getByRole("menuitemradio", { name: "French 5.1, Opus", exact: true });
   await expect(french).toHaveAccessibleDescription(words["tracks.soundNotPlayed"]());

@@ -70,22 +70,6 @@ export function defaultSound(tracks: readonly Track[]): Track | undefined {
   return inside.find((track) => track.default) ?? inside[0];
 }
 
-// The track a saved audio language asks for on a browser, which can't choose a sound inside a file, so the server must
-// send it as an exact pick: the first declared on a tie. The version the server is expected to play, the first, decides:
-// none where it already plays that language by default (the film goes out as it is), else its track for it. A first
-// version without the language leaves it to the first version that plays it by default, else the first that has it.
-// shortcut: Play doesn't say which version it would choose before it chooses, so the first listed stands for it; with
-// the server choosing another, the pick can hold the film to a version that converts, or miss the language.
-export function savedSound(language: string | null | undefined, versions: readonly (readonly Track[])[]): string | undefined {
-  if (!language) return undefined;
-  const holding = versions.map((tracks) => ({ tracks, matches: soundsIn(tracks, language) })).filter(({ matches }) => matches.length > 0);
-  const expected = holding.find(({ tracks }) => tracks === versions[0]);
-  if (expected) return playsByDefault(expected) ? undefined : expected.matches[0]?.id;
-  const direct = holding.find(playsByDefault);
-  if (direct) return defaultSound(direct.tracks)?.id;
-  return holding[0]?.matches[0]?.id;
-}
-
 // The sound the server plays when asked for none: the one marked original, the default before the others, unless the
 // film has the saved language.
 // shortcut: the server keeps the default where it can't send the original, which only Play's answer can say.
@@ -93,10 +77,6 @@ export function originalSound(saved: string | null | undefined, tracks: readonly
   const sounds = ownSounds(tracks);
   if (saved && sounds.some((track) => sameLanguage(track.language, saved))) return undefined;
   return defaultSound(sounds.filter((track) => track.original === true))?.id;
-}
-
-function playsByDefault({ tracks, matches }: { tracks: readonly Track[]; matches: readonly Track[] }): boolean {
-  return matches.some((track) => track === defaultSound(tracks));
 }
 
 function audioHint(facts: HintFacts): string | undefined {
@@ -153,6 +133,18 @@ export function heardSound(playback: Playback, versions: readonly VersionTracks[
   return named === undefined ? defaultSound(tracks) : tracks.find((track) => track.id === named);
 }
 
+// What became of the saved language a Play sent, where the version playing has it: the track playing it, else the one
+// that should have. Judged by the named track's language, as an answer names a sound whether or not it is the wished one.
+export function savedSoundHeard(playback: Playback, versions: readonly VersionTracks[] | undefined, language: string | undefined) {
+  if (language === undefined) return undefined;
+  const tracks = versions?.find((version) => version.versionId === playback.versionId)?.tracks ?? [];
+  const wanted = soundsIn(tracks, language)[0];
+  if (!wanted) return undefined;
+  const heard = heardSound(playback, versions);
+  if (!heard || !sameLanguage(heard.language, language)) return { id: wanted.id, met: false, byDefault: false };
+  return { id: heard.id, met: true, byDefault: heard === defaultSound(tracks) };
+}
+
 // For when needed, subtitles aren't wanted where the sound is already in their language. A sound whose language isn't
 // known counts as another.
 function understood(sound: Track | undefined, languages: Languages | undefined, hinted: string): boolean {
@@ -180,7 +172,7 @@ export function foreseenSubtitle(facts: HintFacts, version: readonly Track[]): s
   const hinted = hintsFor(facts).subtitles;
   if (hinted === undefined) return undefined;
   const sounds = version.filter((track) => track.kind === "audio");
-  const asked = facts.audioPick ?? originalSound(facts.languages?.audio, sounds);
+  const asked = facts.audioPick ?? expectedSound(facts.languages?.audio ?? undefined, sounds)?.id;
   const sound = sounds.find((track) => track.id === asked) ?? defaultSound(sounds);
   if (understood(sound, facts.languages, hinted)) return undefined;
   return hintedSubtitle(hinted, version)?.id;

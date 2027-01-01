@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Version } from "../contract/models.ts";
-import { cannotPlayHere, minimumCapOf, nonePlays, versionNamed } from "./playability.ts";
+import { cannotPlayHere, minimumCapOf, nonePlays, versionShown } from "./playability.ts";
 
 interface ContractDocument {
   paths: Record<string, { post?: { responses: Record<string, { content: { "application/json": { example: unknown } } }> } }>;
@@ -37,23 +37,23 @@ function version(id: string): Version {
 const ready = [version("first"), version("second"), version("third")];
 const cannot = (...ids: string[]) => new Map(ids.map((id) => [id, "device-cannot-play"]));
 
-test("Play names no version while the first can play and the viewer chose none", () => {
-  assert.equal(versionNamed(ready, undefined, cannot()), undefined);
-  assert.equal(versionNamed(ready, undefined, cannot("second")), undefined);
+test("no version stands in while the first can play and the viewer chose none", () => {
+  assert.equal(versionShown(ready, undefined, cannot()), undefined);
+  assert.equal(versionShown(ready, undefined, cannot("second")), undefined);
 });
 
-test("Play names the viewer's version while it plays, and lets it go when it can't", () => {
-  assert.equal(versionNamed(ready, "third", cannot("first")), "third");
-  assert.equal(versionNamed(ready, "third", cannot("third")), undefined);
-  assert.equal(versionNamed(ready, "gone", cannot()), undefined);
-  assert.equal(versionNamed(ready, "gone", cannot("first")), "second");
-  assert.equal(versionNamed([], "third", cannot()), undefined);
+test("the viewer's version is shown while it plays, and let go when it can't", () => {
+  assert.equal(versionShown(ready, "third", cannot("first")), "third");
+  assert.equal(versionShown(ready, "third", cannot("third")), undefined);
+  assert.equal(versionShown(ready, "gone", cannot()), undefined);
+  assert.equal(versionShown(ready, "gone", cannot("first")), "second");
+  assert.equal(versionShown([], "third", cannot()), undefined);
 });
 
-test("where the first listed can't play, Play names the first that does", () => {
-  assert.equal(versionNamed(ready, undefined, cannot("first", "second")), "third");
-  assert.equal(versionNamed(ready, "second", cannot("first", "second")), "third");
-  assert.equal(versionNamed(ready, undefined, cannot("first", "second", "third")), undefined);
+test("where the first listed can't play, the first that does is shown", () => {
+  assert.equal(versionShown(ready, undefined, cannot("first", "second")), "third");
+  assert.equal(versionShown(ready, "second", cannot("first", "second")), "third");
+  assert.equal(versionShown(ready, undefined, cannot("first", "second", "third")), undefined);
 });
 
 test("none plays only when every ready version is ruled out", () => {

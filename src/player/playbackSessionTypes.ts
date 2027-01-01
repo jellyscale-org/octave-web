@@ -114,6 +114,8 @@ export interface PlaybackTarget {
   versions?: readonly Version[];
   // The viewer picked versionId by hand, so a Picture limit never replaces it.
   versionPicked?: boolean;
+  // Never sent: where no version is asked for, kept tracks are looked up in this one.
+  shownVersionId?: string;
 }
 
 export type SessionVideo = Pick<HTMLVideoElement, "currentTime" | "paused" | "readyState" | "addEventListener" | "removeEventListener">;

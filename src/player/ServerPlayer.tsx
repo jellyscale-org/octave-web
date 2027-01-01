@@ -96,7 +96,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const ready = readyVersions(details.versions);
   // A show keeps one choice for all its episodes.
   const picksTitleId = details.kind === "episode" ? details.showId : details.id;
-  const playback = usePlayback({ titleId: details.id, versionId, resumeAt, audioTrackId: picks.audioTrackId, subtitleTrackId: choosablePick(details.versions, picks.subtitleTrackId), subtitlesOff: picks.subtitlesOff, subtitles, audioOf: tracksByVersion(ready, "audio"), subtitlesOf: tracksByVersion(ready, "subtitle"), picksTitleId, versions: ready, versionPicked: picks.versionPicked }, video);
+  const playback = usePlayback({ titleId: details.id, versionId, resumeAt, audioTrackId: picks.audioTrackId, subtitleTrackId: choosablePick(details.versions, picks.subtitleTrackId), subtitlesOff: picks.subtitlesOff, subtitles, audioOf: tracksByVersion(ready, "audio"), subtitlesOf: tracksByVersion(ready, "subtitle"), picksTitleId, versions: ready, versionPicked: picks.versionPicked, shownVersionId: picks.shownVersionId }, video);
   const { state } = playback;
   // Timed here, not in the menu, so closing and opening the menu doesn't start the wait again.
   const pickedSound = state.status === "playing" ? state.audio.pendingId : undefined;

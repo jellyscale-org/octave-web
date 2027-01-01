@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import type { FilmDetails } from "../contract/answers.ts";
 import type { DisplayTitle } from "../data/display.ts";
 import { durationWord, factLine, phoneFactLine } from "../data/display.ts";
-import { nonePlays, versionNamed } from "../data/playability.ts";
+import { nonePlays, versionAsked, versionShown } from "../data/playability.ts";
 import { displayed } from "../data/serverLists.ts";
 import { showsFacts, titleFacts } from "../data/titleFacts.ts";
 import { lengthMinutes, readyVersions, versionNames } from "../data/titleDetails.ts";
@@ -57,8 +57,8 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
 
   const names = versionNames(ready, showsHdr);
   const cannot = usePlayability(!sample && ready.length > 0 ? details.id : undefined);
-  // The version Play names, none while the server is left to choose; the page shows that one, else the first listed.
-  const named = versionNamed(ready, chosenVersion, cannot);
+  // The page shows this version, else the first listed.
+  const named = versionShown(ready, chosenVersion, cannot);
   const version = ready.find((item) => item.id === named) ?? ready[0];
   useDroppedPicks(version?.id, setChosenAudio, setChosenSubtitles);
   const unplayable = nonePlays(ready, cannot);
@@ -78,14 +78,16 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
     setChosenSubtitles(undefined);
   }
 
-  // A sample plays its own film. A server's plays the version named here, or the one the server chooses for this device.
-  const watch = sample ? `/watch/${sample.id}` : `/watch/${details.id}${named ? `?${new URLSearchParams({ version: named })}` : ""}`;
+  // A sample plays its own film. A server's plays the version the viewer asked for, or the one the server chooses.
+  const asked = versionAsked(named, chosenVersion, chosenAudio ?? (chosenSubtitles === subtitlesOff ? undefined : chosenSubtitles));
+  const watch = sample ? `/watch/${sample.id}` : `/watch/${details.id}${asked ? `?${new URLSearchParams({ version: asked })}` : ""}`;
   // Only what the viewer chose here is a pick, for this Play alone: the default More shows is no choice of theirs.
   const picks: Picks = {
     ...(chosenAudio === undefined ? {} : { audioTrackId: chosenAudio }),
     ...(chosenSubtitles === undefined || chosenSubtitles === subtitlesOff ? {} : { subtitleTrackId: chosenSubtitles }),
     ...(chosenSubtitles === subtitlesOff ? { subtitlesOff: true } : {}),
     ...(chosenVersion !== undefined && named === chosenVersion ? { versionPicked: true } : {}),
+    ...(asked === undefined && named !== undefined ? { shownVersionId: named } : {}),
     ...(tried === undefined ? {} : { tried }),
   };
   // A film stopped part-way resumes there, with the time left where its length is known; Play with no start carries on
