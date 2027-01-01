@@ -52,6 +52,7 @@ const quickRestartLimit = 2;
 const haveCurrentData = 2;
 const decodeError = 3;
 const sourceNotSupported = 4;
+const stopsTheFilm: ReadonlySet<string> = new Set(["conversion-stopped", "film-changed", "film-gone"]);
 
 type Kind = "audio" | "subtitles";
 
@@ -226,8 +227,8 @@ export function createSession(
   const set = (state: SessionState) => {
     playing = state.status === "playing";
     outOfDate = state.status === "refused" && state.action === "reload";
-    // The version this play asked for, or the Play answer named: machines-too-slow needs it to know what it tried.
-    const refused = state.status === "refused" && state.reason === "machines-too-slow"
+    // The version this play asked for, or the Play answer named: offering another version needs it to know what was tried.
+    const refused = state.status === "refused" && (state.reason === "machines-too-slow" || state.reason === "rendition-unavailable")
       ? { ...state, ...(versionId === undefined ? {} : { versionId }), ...(tried === undefined ? {} : { tried }) }
       : state;
     onState(refused.status === "refused" && refused.reason === "data-cap-not-met" && unmet ? { ...refused, unmet } : refused);
@@ -244,8 +245,9 @@ export function createSession(
   }
 
   function refused(refusal: Refused) {
-    // A stopped conversion says so, with Play from the place: playing again silently would meet the same stop.
-    const stopped = refusal.reason === "conversion-stopped";
+    // A film that stopped for one of these says so, and where: playing it again unasked would meet the same stop, or a
+    // file that isn't the one being watched.
+    const stopped = stopsTheFilm.has(refusal.reason);
     if (refusal.action === "play-again" && !stopped && quickRestarts < quickRestartLimit) {
       quickRestarts += 1;
       return restart(viewerPaused());
@@ -503,7 +505,7 @@ export function createSession(
     }
     // A refusal that may be the kept subtitle's, which the viewer didn't just choose, carried from an earlier Play or
     // not: ask without it, and say so only once that plays.
-    if (subtitleTrackId !== undefined && subtitleTrackId === listedSubtitle && unavailable(answer)) {
+    if (subtitleTrackId !== undefined && subtitleTrackId === listedSubtitle && trackRefused(answer)) {
       generation += 1;
       beginAsked = generation;
       return beginBody(generation, fromMs, paused, { id: subtitleTrackId, clearedAt: clearedBefore });
@@ -869,7 +871,7 @@ export function createSession(
     if (playback !== reports.current || endedCurrent) return;
     // A film the player gave up on stays stopped where it is, even where the server asks to play it again, unless
     // the server says why: a stopped conversion has its own screen, which offers Play from this place.
-    const gaveUp = stop !== undefined && result.kind === "refused" && result.action === "play-again" && result.reason !== "conversion-stopped";
+    const gaveUp = stop !== undefined && result.kind === "refused" && result.action === "play-again" && !stopsTheFilm.has(result.reason);
     if (interrupts(result) && !gaveUp) return refused(result);
     const decoder = code === decodeError || code === sourceNotSupported;
     const entry = failedEntry(playback, server.typePlays);

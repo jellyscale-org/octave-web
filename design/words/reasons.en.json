@@ -514,6 +514,18 @@
       "body": "Try again.",
       "actions": [{"key": "action.tryAgain", "role": "primary", "does": "Repeats what the viewer asked."}],
       "behavior": []
-    }
+    },
+    "play-machines-busy": {"use": "server.account-stream-limit", "when": "Play is refused or stops: every converting machine is busy.", "body": "{addressKnown, select, yes {{address}} other {This address}} is too busy to convert it for this device. Try again later."},
+    "play-cannot-convert-now": {"use": "server.account-stream-limit", "when": "Play is refused or stops: the server can’t convert films now.", "body": "{addressKnown, select, yes {{address}} other {This address}} can’t convert it for this device right now. If trying again doesn’t help, whoever runs it can find the reason in its log."},
+    "play-not-ready": {"use": "server.account-stream-limit", "when": "Play is refused or stops: the film is still being got ready.", "body": "{addressKnown, select, yes {{address}} other {This address}} is still getting it ready. Try again in a few minutes."},
+    "play-unavailable": {"use": "server.account-stream-limit", "when": "Play is refused or stops: the server is not ready.", "body": "{addressKnown, select, yes {{address}} other {This address}} isn’t ready yet. It may be starting up. Try again in a few minutes."},
+    "play-film-gone": {"use": "server.machines-too-slow", "when": "Play is refused or stops: the film’s file can’t be found.", "body": "Its file can’t be found at {addressKnown, select, yes {{address}} other {this address}}. It may have been moved or removed."},
+    "play-film-unreadable": {"use": "server.machines-too-slow", "when": "Play is refused or stops: the film’s file can’t be read.", "body": "{addressKnown, select, yes {{address}} other {This address}} can’t read its file, which may be damaged. Whoever runs it can repair or replace the file."},
+    "play-cannot-play-yet": {"use": "server.machines-too-slow", "when": "Play is refused or stops: a copy of a whole disc.", "body": "It’s a copy of a whole disc, and Octave can’t play those yet."},
+    "play-version-not-found": {"use": "server.machines-too-slow", "when": "Play is refused or stops: the version asked for is gone.", "body": "The version asked for is no longer there. It may have been replaced."},
+    "play-rendition-unavailable": {"use": "server.machines-too-slow", "when": "Play is refused or stops: the picture asked for can’t be made.", "body": "The picture asked for can’t be made for this device.{another, select, yes { Another version may play.} other {}}"},
+    "play-track-refused": {"use": "server.machines-too-slow", "when": "Play is refused or stops: the audio or subtitles picked for this play can’t be sent.", "body": "The audio or subtitles chosen for it can’t be sent to this device. Choose others, then play it again."},
+    "play-film-changed": {"use": "server.conversion-stopped", "when": "Play is refused or stops: the film’s file changed while it played.", "body": "Its file was changed while it was playing. Try again in a few minutes."},
+    "play-failed": {"use": "server.account-stream-limit", "when": "Play is refused or stops: something went wrong, or a reason no release knows.", "body": "Something went wrong at {addressKnown, select, yes {{address}} other {this address}}. Try again in a moment. If it keeps happening, whoever runs it can find the reason in its log."}
   }
 }

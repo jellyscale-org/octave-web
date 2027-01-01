@@ -648,7 +648,7 @@ test("Try again after a refusal saying the app is out of date lets the server ch
   session.open();
   await settle();
   await passSeconds(10);
-  assert.deepEqual(states.at(-1), { status: "refused", reason: "film-gone", action: "reload" });
+  assert.deepEqual(states.at(-1), { status: "refused", reason: "film-gone", action: "reload", placeSeconds: 0 });
 
   session.retry(false);
   await settle();
@@ -5081,5 +5081,40 @@ test("a kept subtitle goes by the id of the version the limit played", withTimer
   session.limitChanged();
   await settle();
   assert.equal(started.at(-1)?.subtitleTrackId, "other-sub");
+  session.close();
+}));
+
+test("a kept or saved track the title no longer has is left out, and the film plays", withTimers(async () => {
+  const gone = { kind: "refused", reason: "track-not-found", action: "reload" } as const;
+  const sound = fakeServer({ languages: frenchSaved, startRefusal: (count) => (count === 0 ? gone : undefined) });
+  const states: SessionState[] = [];
+  const session = createSession({ titleId: "film", audioOf: [englishThenFrench] }, sound.server, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  assert.deepEqual(sound.started.map((request) => request.audioTrackId), ["fr", undefined]);
+  assert.equal(states.at(-1)?.status, "playing");
+  session.close();
+
+  const subtitle = await episodeOpen({ startRefusal: (count) => (count === 0 ? gone : undefined) });
+  assert.deepEqual(asks(subtitle.started), [["e2-fr", "e2-sub"], ["e2-fr", undefined]]);
+  assert.equal(subtitle.states.at(-1)?.status, "playing");
+  subtitle.session.close();
+}));
+
+test("a film whose file changed while it played stops and says where, rather than playing the new file unasked", withTimers(async () => {
+  const { server, started } = fakeServer({ reportAnswer: () => ({ kind: "refused", reason: "film-changed", action: "play-again" }) });
+  const states: SessionState[] = [];
+  const video = new FakeVideo();
+  const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+  session.attach(video);
+  session.open();
+  await settle();
+  video.currentTime = 42;
+  await passSeconds(10);
+  const last = states.at(-1);
+  assert.equal(last?.status, "refused");
+  assert.equal(last?.status === "refused" ? last.placeSeconds : undefined, 42);
+  assert.equal(started.length, 1);
   session.close();
 }));

@@ -41,13 +41,6 @@ function named(kind: string, title: string | undefined) {
   return { kind, titleNamed: title ? "yes" : "other", title: title ?? "" };
 }
 
-// The way forward a refusal's action gives: Sign in, or Try again where the same request may work again.
-function offerOf(action: string): Problem["offer"] {
-  if (action === "sign-in") return "sign-in";
-  if (action === "retry" || action === "reload" || action === "play-again") return "try-again";
-  return undefined;
-}
-
 // The server can't convert it fast enough: the server is the cause, never the device, and the limit doesn't pass with
 // time, so there is no Try again. Another version not tried in this play is the likely fix; with none, the way back.
 function tooSlowProblem(kind: string, title: string | undefined, another: boolean): Problem {
@@ -81,6 +74,48 @@ function unmetProblem({ limit, picked, plays }: UnmetLimit, kind: string, title:
   };
 }
 
+type PlayWords =
+  | "machines-busy" | "cannot-convert-now" | "not-ready" | "unavailable" | "film-gone" | "film-unreadable"
+  | "cannot-play-yet" | "version-not-found" | "rendition-unavailable" | "track-refused" | "film-changed" | "failed";
+
+type PlayRefusal = { name: PlayWords; mayPass: boolean };
+
+// The words Play has for a reason, and whether trying again may work. Any reason not here reads as failed.
+const playRefusals = new Map<string, PlayRefusal>([
+  ["machines-busy", { name: "machines-busy", mayPass: true }],
+  ["cannot-convert-now", { name: "cannot-convert-now", mayPass: true }],
+  ["not-ready", { name: "not-ready", mayPass: true }],
+  ["unavailable", { name: "unavailable", mayPass: true }],
+  ["film-gone", { name: "film-gone", mayPass: false }],
+  ["film-unreadable", { name: "film-unreadable", mayPass: false }],
+  ["cannot-play-yet", { name: "cannot-play-yet", mayPass: false }],
+  ["version-not-found", { name: "version-not-found", mayPass: false }],
+  ["rendition-unavailable", { name: "rendition-unavailable", mayPass: false }],
+  ["track-unavailable", { name: "track-refused", mayPass: false }],
+  ["track-not-found", { name: "track-refused", mayPass: false }],
+  ["film-changed", { name: "film-changed", mayPass: false }],
+]);
+const playFailed: PlayRefusal = { name: "failed", mayPass: true };
+
+// Reasons that keep the words they have everywhere in the app.
+const ownWords: ReadonlySet<string> = new Set(["not-signed-in", "sign-in-ended", "invalid-request"]);
+
+// The film stopped where it was playing, where that is known; a film whose file changed can be played again from there.
+function playProblem(refusal: Refusal, kind: string, title: string | undefined, another: boolean): Problem {
+  const { reason, placeSeconds } = refusal;
+  const { name, mayPass } = playRefusals.get(reason) ?? playFailed;
+  const stopped = name === "film-gone" && placeSeconds !== undefined;
+  const problem: Problem = {
+    heading: stopped ? words["reason.server.conversion-stopped.title"](named(kind, title)) : words[`reason.octave.play-${name}.title`](named(kind, title)),
+    body: words[`reason.octave.play-${name}.body`]({ ...serverAddress(window.location.host), another: another ? "yes" : "other" }),
+  };
+  if (refusal.action === "sign-in") return { ...problem, offer: "sign-in" };
+  if (mayPass) return { ...problem, offer: "try-again" };
+  if (name === "film-changed" && placeSeconds !== undefined) return { ...problem, offer: "play-from", place: clock(placeSeconds) };
+  if (name === "rendition-unavailable" && another) return { ...problem, offer: "choose-version" };
+  return problem;
+}
+
 // A refusal's words: only one saying this device can't play it names the device, and as it lasts the way back is
 // the primary, with Try again beside it whatever its action; any other has its reason's words and its action.
 function refusalProblem(refusal: Refusal, kind: string, title: string | undefined, another: boolean): Problem {
@@ -106,8 +141,11 @@ function refusalProblem(refusal: Refusal, kind: string, title: string | undefine
   if (refusal.reason === "title-not-found") {
     return { heading: words["reason.server.title-not-found.title"]({ kind }), body: words["reason.server.title-not-found.body"]() };
   }
-  const { title: heading, body } = refusalWords(refusal.reason, refusal.action);
-  return { heading, body, offer: offerOf(refusal.action) };
+  if (ownWords.has(refusal.reason)) {
+    const { title: heading, body } = refusalWords(refusal.reason, refusal.action);
+    return { heading, body, offer: refusal.action === "sign-in" ? "sign-in" : undefined };
+  }
+  return playProblem(refusal, kind, title, another);
 }
 
 // The cause line says only what the player knew as it gave up.
