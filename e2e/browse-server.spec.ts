@@ -938,6 +938,31 @@ test("a list the server refuses on asking again goes, and its words show", async
   await expect(page.getByRole("grid")).toHaveCount(0);
 });
 
+for (const { left, shown } of [
+  { left: "others are left", shown: (page: Page) => page.getByRole("link", { name: "12 Rooms, 2004, no picture", exact: true }) },
+  { left: "none are left", shown: (page: Page) => page.locator("#browse-grid") },
+]) {
+  test(`Back to a list left at a letter whose titles are all gone starts again from the top, where ${left}`, async ({ page }) => {
+    await openSignedIn(page, films);
+    await page.getByRole("navigation", { name: "Letters" }).getByRole("button", { name: "Jump to Z" }).click();
+    await page.getByRole("link", { name: "Zephyr 1, 1973, no picture", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Zephyr 1" })).toBeVisible();
+
+    const nothing = { films: [], next: null };
+    await page.route((address) => address.pathname === "/api/v1/films", (route) => {
+      const atZ = new URL(route.request().url()).searchParams.has("from");
+      return atZ || left === "none are left" ? route.fulfill({ json: nothing }) : route.continue();
+    });
+    await page.route((address) => address.pathname === "/api/v1/films/letters", (route) => route.fulfill({ json: { letters: [] } }));
+    await page.goBack();
+
+    // The card the viewer opened is gone, so focus goes to the first title, or to the words saying there is none.
+    await expect(shown(page)).toBeFocused();
+    if (left === "none are left") await expect(page.getByRole("heading", { name: "No films yet", level: 2 })).toBeVisible();
+    await expect(page.getByText("Loading…")).toHaveCount(0);
+  });
+}
+
 test("a list that can't be reached on asking again stays as shown, and says nothing", async ({ page }) => {
   await backToFilms(page, (route) => route.abort());
   await page.waitForTimeout(300);

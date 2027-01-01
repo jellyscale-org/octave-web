@@ -253,6 +253,13 @@ export function Browse({ kind }: { kind: BrowseKind }) {
     document.querySelector<HTMLElement>("#browse-grid")?.focus();
   }, [listEmpty]);
 
+  // A list that starts again on its own takes the focused card with it, and focus waits the same way.
+  useEffect(() => {
+    if (!waiting || !focusLost()) return;
+    recovering.current = true;
+    heading.current?.focus({ preventScroll: true });
+  }, [waiting]);
+
   useEffect(() => {
     if (!recovering.current || waiting) return;
     recovering.current = false;

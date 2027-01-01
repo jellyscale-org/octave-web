@@ -204,6 +204,8 @@ export class ListLoader {
     this.asked = asked;
     this.problem = undefined;
     this.starts = starts ?? this.starts;
+    // Every title from the letter on has gone: the list starts again from the top.
+    if (fresh.length === 0 && next === null && this.startLetter !== undefined) return this.restart();
     this.publish();
     this.endRefresh();
   }
