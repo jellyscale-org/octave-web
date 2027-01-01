@@ -1,8 +1,9 @@
 import { useEffect, useState, useSyncExternalStore, type RefObject } from "react";
 import { notePicture, pictureAnswerTime, pictureFailed, watchPictures } from "../data/failedPictures.ts";
+import { useSizedPicture } from "./useSizedPicture.ts";
 import { currentPoster, posterOutcome, retryWait, type PosterOutcome, type Replacement } from "../data/posters.ts";
 
-// What a picture's slot shows: the picture, the plain tone while it waits to be asked for again, or no picture.
+// What a picture's slot shows: the picture at a link, sized to the slot by useSizedPicture, the plain tone while it waits to be asked for again, or no picture.
 export type PictureSource =
   | { status: "showing"; address: string; attempt: number }
   | { status: "waiting" }
@@ -67,6 +68,9 @@ export function usePictureSource(
     return () => window.clearTimeout(timer);
   }, [phase, attempt]);
 
+  const drawn = phase === "loading" && address !== undefined ? `${address} ${attempt}` : undefined;
+  const { fallBack } = useSizedPicture(drawn === undefined ? undefined : address, drawn, image);
+
   // A picture far down the page isn't asked for yet, so its time starts when it comes into view.
   useEffect(() => {
     const picture = image.current;
@@ -94,7 +98,7 @@ export function usePictureSource(
     notePicture(given, false);
   };
   const onError = () => {
-    if (address === undefined) return;
+    if (address === undefined || fallBack()) return;
     setLoading((before) => ({ ...before, phase: "asking", standIn: "shown" }));
     notePicture(given, true);
     void posterOutcome(titleId, address, replacement).then((outcome) => setLoading((before) => afterOutcome(before, address, outcome)));

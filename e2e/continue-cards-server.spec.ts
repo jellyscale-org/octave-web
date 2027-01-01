@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { wordsInFont } from "./ready.ts";
+import { sizedLink } from "./pictures.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { changeTitle, doubleText, expectNoSidewaysScroll, widePicture } from "./sideways.ts";
 import { seedSignIn } from "./signIn.ts";
@@ -107,7 +108,7 @@ for (const viewport of [phone, desktop]) {
       await open(page);
       const card = cardOf(page, /^Resume The Quiet Coast/);
       await expect(card).toHaveAccessibleName("Resume The Quiet Coast 1961, 1 h 2 min left");
-      await expect(card.locator("img")).toHaveAttribute("src", new URL(widePicture.link, fakeServerAddress).href);
+      await expect(card.locator("img")).toHaveAttribute("src", sizedLink(widePicture.link));
       await expect(card.locator(".type-card")).toHaveCount(0);
     });
 
@@ -130,7 +131,7 @@ for (const viewport of [phone, desktop]) {
       await open(page);
       const card = cardOf(page, /^Resume 12 Rooms/);
       await card.scrollIntoViewIfNeeded();
-      await expect(card.locator("img")).toHaveAttribute("src", new URL(widePicture.link, fakeServerAddress).href);
+      await expect(card.locator("img")).toHaveAttribute("src", sizedLink(widePicture.link));
     });
 
     for (const [length, name, shown] of [

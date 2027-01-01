@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { createHash } from "node:crypto";
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { fadesEnded } from "./ready.ts";
+import { sizedLink } from "./pictures.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { signInButton, recordRequests, seedSignIn } from "./signIn.ts";
 import { expectInUse, moreButton, moreRow, openList } from "./titleMore.ts";
@@ -515,7 +516,7 @@ test.describe("in a wide window", () => {
     });
     await openSignedIn(page, titleAddress("film-rooms"));
     const picture = page.locator(".title-card--wide .title-card__picture");
-    await expect(picture).toHaveAttribute("src", new URL(servedWide, fakeServerAddress).href);
+    await expect(picture).toHaveAttribute("src", sizedLink(servedWide));
     await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
     // The page notes the color from this image; it must not decode a second copy for the color.
     expect(await page.evaluate("window.__imageObjects")).toBe(0);
@@ -529,7 +530,7 @@ test.describe("in a wide window", () => {
     });
     await openSignedIn(page, titleAddress("film-rooms"));
     await expect(page.getByRole("heading", { level: 1, name: "12 Rooms" })).toBeVisible();
-    await expect(page.locator(".title-card--poster .picture__image")).toHaveAttribute("src", new URL(servedPoster, fakeServerAddress).href);
+    await expect(page.locator(".title-card--poster .picture__image")).toHaveAttribute("src", sizedLink(servedPoster));
     await expect(page.locator(".title-card--wide")).toHaveCount(0);
     await expect(page.locator(".title-card__picture")).toHaveCount(0);
   });
@@ -544,7 +545,7 @@ test.describe("in a wide window", () => {
       answered += 1;
     });
     await openSignedIn(page, titleAddress("film-rooms"));
-    await expect(page.locator(".title-card__poster .picture__image")).toHaveAttribute("src", new URL(servedPoster, fakeServerAddress).href);
+    await expect(page.locator(".title-card__poster .picture__image")).toHaveAttribute("src", sizedLink(servedPoster));
     // The page reads the title again to replace the stale picture; ending before that answer breaks it off.
     await expect.poll(() => answered).toBeGreaterThan(1);
   });

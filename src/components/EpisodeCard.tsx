@@ -1,4 +1,4 @@
-import { useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Link, type To } from "react-router";
 import type { Episode as ServerEpisode } from "../contract/models.ts";
 import type { DisplayTitle, EpisodeAt } from "../data/display.ts";
@@ -11,6 +11,7 @@ import { Icon } from "./Icons.tsx";
 import { watchedRow } from "./menuItems.ts";
 import { PictureMark } from "./PictureMark.tsx";
 import { TitleMenu } from "./TitleMenu.tsx";
+import { useSizedPicture } from "./useSizedPicture.ts";
 
 // Not ready, else its running time once known.
 function lengthWords(ready: boolean, minutes: number | undefined): string {
@@ -80,10 +81,23 @@ function EpisodeMenu({ children, ...props }: EpisodeProps & { children: ReactNod
 // The still, or, with none or one that doesn't load, a quiet tinted tile naming the episode's number.
 function EpisodeStill({ episode, still }: { episode: ServerEpisode; still: string | undefined }) {
   const [failed, setFailed] = useState<string>();
-  if (still !== undefined && still !== failed) {
+  const image = useRef<HTMLImageElement>(null);
+  const shown = still === failed ? undefined : still;
+  const { fallBack } = useSizedPicture(shown, shown, image);
+  if (shown !== undefined) {
     return (
       <span className="episode-card__still" aria-hidden="true">
-        <img src={still} alt="" width={1280} height={720} loading="lazy" decoding="async" onError={() => setFailed(still)} />
+        <img
+          ref={image}
+          alt=""
+          width={1280}
+          height={720}
+          loading="lazy"
+          decoding="async"
+          onError={() => {
+            if (!fallBack()) setFailed(shown);
+          }}
+        />
       </span>
     );
   }

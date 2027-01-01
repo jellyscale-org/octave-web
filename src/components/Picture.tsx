@@ -84,7 +84,6 @@ export function Picture({ title, shape, priority = false, wordless = false, ref 
           key={`${source.address} ${source.attempt}`}
           ref={image}
           className="picture__image"
-          src={source.address}
           alt=""
           {...storedSize[shape]}
           decoding="async"

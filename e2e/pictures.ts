@@ -35,3 +35,7 @@ export const black = png(1280, 720, () => [0, 0, 0]);
 export async function showWide(page: Page, sample: string, picture: Buffer): Promise<void> {
   await page.route(`**/${sample}-*.webp`, (route) => route.fulfill({ body: picture, contentType: "image/png" }));
 }
+
+// A picture's address as a slot asks for it: its link, at one of the server's widths. Links have no characters a
+// pattern reads as its own.
+export const sizedLink = (link: string) => new RegExp(`${link}\\?w=(300|600|1920)$`);

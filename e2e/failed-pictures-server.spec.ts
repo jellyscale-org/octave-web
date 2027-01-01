@@ -233,7 +233,7 @@ for (const size of [desktop, { width: 390, height: 844 }, { width: 768, height: 
     await wordsInFont(page);
     const parts = [lead.getByRole("heading", { level: 2 }), lead.locator(".play-button"), lead];
     const before = await places(parts);
-    const drawn = (link: string) => lead.locator(`img[src$="${link}"]`);
+    const drawn = (link: string) => lead.locator(`img[src*="${link}"]`);
 
     answerWide("busy");
     await expectDrawn(drawn(poster.link));

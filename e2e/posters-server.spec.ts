@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { wordsInFont } from "./ready.ts";
+import { sizedLink } from "./pictures.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { recordRequests, seedSignIn } from "./signIn.ts";
 
@@ -20,7 +21,7 @@ async function open(page: Page, address: string) {
 
 // The picture drawn, not only asked for.
 async function expectDrawn(picture: Locator, path: string) {
-  await expect(picture).toHaveAttribute("src", `${fakeServerAddress.slice(0, -1)}${path}`);
+  await expect(picture).toHaveAttribute("src", sizedLink(path));
   await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
 }
 
