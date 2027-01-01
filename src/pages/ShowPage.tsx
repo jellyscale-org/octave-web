@@ -6,7 +6,7 @@ import type { DisplayTitle, EpisodeAt } from "../data/display.ts";
 import { durationWord, factLine, phoneFactLine } from "../data/display.ts";
 import { nonePlays, versionAsked, versionShown } from "../data/playability.ts";
 import { displayed } from "../data/serverLists.ts";
-import { sampleEpisodes, sampleFacts } from "../data/sampleDetails.ts";
+import { sampleEpisodes } from "../data/sampleDetails.ts";
 import { cleanedFact, showsFacts, titleFacts } from "../data/titleFacts.ts";
 import { episodeAction, episodeNumbers, episodeTitle, resumeAction, startOverAction } from "../data/episodeWords.ts";
 import {
@@ -45,6 +45,7 @@ import { Seasons, seasonsAsTabs, seasonTabId } from "../components/Seasons.tsx";
 import { TitleCard } from "../components/TitleCard.tsx";
 import { TitleCredits } from "../components/TitleFacts.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
+import { useDescriptionTeaser } from "../components/useDescriptionTeaser.ts";
 import { useLimitLead } from "../components/usePictureLimit.ts";
 import { markPlayPressed } from "../player/playMarks.ts";
 import { goSideways } from "../player/sideways.ts";
@@ -53,7 +54,7 @@ import { cardAfter, columnsOf, gridKeys } from "./episodeGrid.ts";
 
 interface ShowPageProps {
   details: ShowDetails;
-  // A sample build's own extras: its pictures, description, cast and stills. A server gives a show no facts of its own.
+  // A sample build's own extras: its pictures and its episodes' stills. Its facts come in its details, as a server's do.
   sample?: DisplayTitle;
   // The show's entry in Continue watching: the episode it carries on with, and the profile's place in it.
   entry?: DisplayTitle;
@@ -111,7 +112,8 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
 
   const seasons = orderedSeasons(details.seasons);
   const facts = factLine({ kind: "show", year: details.year, extent: words["format.seasonCount"]({ count: seasons.length }) });
-  const enriched = titleFacts(sample ? sampleFacts(sample) : {});
+  const enriched = titleFacts(details);
+  const teaser = useDescriptionTeaser(enriched.description);
   const phoneFacts = phoneFactLine({
     genres: enriched.genres,
     year: details.year,
@@ -339,6 +341,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
         facts={facts}
         phoneFacts={phoneFacts}
         enriched={enriched}
+        teaser={teaser}
         actions={<>{primary}{more}</>}
         hold={waited ? "keep" : undefined}
       />
@@ -380,7 +383,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
         </div>
       </section>
       {/* Stills and episode descriptions show only on cards, so cards mean something came from the enrichment. */}
-      <TitleCredits facts={enriched} sourced={showsFacts(enriched) || cards} />
+      <TitleCredits facts={enriched} sourced={showsFacts(enriched) || cards} saidOnStage={!teaser.cut} />
     </article>
   );
 }

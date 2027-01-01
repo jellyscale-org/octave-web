@@ -85,7 +85,7 @@ function sampleShow(title: DisplayTitle): ShowDetails & { kind: "show" } {
     id: `${title.id}@${season.number ?? "specials"}`, number: seasonNumber(season), name: null,
     specials: season.number === undefined, episodes: season.episodes.map((episode) => sampleEpisode(title, { season, episode })),
   }));
-  return { kind: "show", id: title.id, name: title.name, poster: null, widePicture: null, year: title.year, seasons };
+  return { kind: "show", id: title.id, name: title.name, poster: null, widePicture: null, year: title.year, seasons, ...sampleFacts(title) };
 }
 
 // Each of a show's episodes by the id the server shape gives it.

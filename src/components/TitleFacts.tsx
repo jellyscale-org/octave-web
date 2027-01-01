@@ -16,43 +16,46 @@ export function GenreChips({ genres }: { genres: readonly string[] }) {
   );
 }
 
-// One person as a quiet pill: their initials on a disc, their name, and Director for the director.
-function PersonPill({ name, director = false }: { name: string; director?: boolean }) {
+// One person as a quiet pill: their initials on a disc, their name, and the role of a director or creator.
+function PersonPill({ name, role }: { name: string; role?: string }) {
   const letters = initials(name);
   return (
     <li className="person-pill">
       {letters && <span className="person-pill__disc" aria-hidden="true">{letters}</span>}
       <span className="person-pill__name">{isolate(name)}</span>
       {/* Heard apart from the name; a flex item's space takes no room. */}
-      {director && <> <span className="person-pill__role">{words["details.director"]()}</span></>}
+      {role && <> <span className="person-pill__role">{role}</span></>}
     </li>
   );
 }
 
-// The server names no portraits, so the cast and director are initials and names, never empty pictures: pills, and
-// under 600 px one row of discs swiped sideways, which the keyboard scrolls once it has focus.
-function CastAndCrew({ director, cast }: Pick<TitleFacts, "director" | "cast">) {
+// The server names no portraits, so the cast and the director, or a show's creator, are initials and names, never empty
+// pictures: pills, and under 600 px one row of discs swiped sideways, which the keyboard scrolls once it has focus.
+function CastAndCrew({ director, creator, cast }: Pick<TitleFacts, "director" | "creator" | "cast">) {
   const headingId = useId();
   const narrow = useTabBar();
-  if (!director && cast.length === 0) return null;
+  const crewed = Boolean(director || creator);
+  if (!crewed && cast.length === 0) return null;
   return (
     <section className="title-people" aria-labelledby={headingId}>
-      <h2 className="title-facts__heading" id={headingId}>{director ? words["heading.castAndCrew"]() : words["heading.cast"]()}</h2>
+      <h2 className="title-facts__heading" id={headingId}>{crewed ? words["heading.castAndCrew"]() : words["heading.cast"]()}</h2>
       <ul className="title-people__list" tabIndex={narrow ? 0 : undefined} aria-labelledby={narrow ? headingId : undefined}>
-        {director && <PersonPill name={director} director />}
+        {director && <PersonPill name={director} role={words["details.director"]()} />}
+        {creator && <PersonPill name={creator} role={words["details.creator"]()} />}
         {cast.map((name, index) => <PersonPill name={name} key={index} />)}
       </ul>
     </section>
   );
 }
 
-// The facts the rest of the page doesn't say, side by side: who directed it and its studio. Under 600 px they are rows
-// under their own heading.
-function DetailsStrip({ director, studio }: Pick<TitleFacts, "director" | "studio">) {
+// The facts the rest of the page doesn't say, side by side: who directed or created it and its studio. Under 600 px they
+// are rows under their own heading.
+function DetailsStrip({ director, creator, studio }: Pick<TitleFacts, "director" | "creator" | "studio">) {
   const headingId = useId();
   const narrow = useTabBar();
   const columns = [
     { label: words["details.directedBy"](), value: director && isolate(director) },
+    { label: words["details.createdBy"](), value: creator && isolate(creator) },
     { label: words["details.studio"](), value: studio && isolate(studio) },
   ].filter((column) => column.value);
   if (columns.length === 0) return null;
@@ -79,6 +82,8 @@ interface TitleCreditsProps {
   facts: TitleFacts;
   // Something on the page came from the server's enrichment, so the page says where its facts and pictures come from.
   sourced: boolean;
+  // The stage already shows the whole description, so a phone doesn't say it again here.
+  saidOnStage?: boolean;
 }
 
 // Under 600 px the stage keeps two lines of the description, so the whole of it is the first thing below the stage; the
@@ -89,17 +94,17 @@ function WholeDescription({ description }: { description: string }) {
 
 // Below the title's stage: under 600 px the whole description first, then Cast & Crew, the details strip, and once,
 // where the facts and pictures come from.
-export function TitleCredits({ facts, sourced }: TitleCreditsProps) {
+export function TitleCredits({ facts, sourced, saidOnStage = false }: TitleCreditsProps) {
   const narrow = useTabBar();
-  const { director, cast, studio } = facts;
-  const description = narrow ? facts.description : undefined;
-  const credited = Boolean(director || studio || description) || cast.length > 0;
+  const { director, creator, cast, studio } = facts;
+  const description = narrow && !saidOnStage ? facts.description : undefined;
+  const credited = Boolean(director || creator || studio || description) || cast.length > 0;
   if (!credited && !sourced) return null;
   return (
     <div className="title-facts">
       {description && <WholeDescription description={description} />}
-      <CastAndCrew director={director} cast={cast} />
-      <DetailsStrip director={director} studio={studio} />
+      <CastAndCrew director={director} creator={creator} cast={cast} />
+      <DetailsStrip director={director} creator={creator} studio={studio} />
       {sourced && <p className="title-facts__source">{words["details.sourcesNote"]({ address: window.location.host })}</p>}
     </div>
   );
