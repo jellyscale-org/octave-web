@@ -2,17 +2,14 @@ import type { Track } from "../contract/models.ts";
 import type { Languages } from "../data/languagePreferences.ts";
 import { canChoose } from "../data/subtitleRule.ts";
 import { defaultSound, expectedSound, hintsFor, sameLanguage } from "./languageHints.ts";
+import { signsTitle } from "./signsTitle.ts";
 
 // The title page's guess at the subtitle a Play will show by itself. Only Play's answer says it, and the page speaks
 // before any Play.
 // shortcut: this repeats the server's order; drop it once the server tells a title page what Play would choose.
 
-function titleSays(track: Track, ...wanted: readonly string[]): boolean {
-  return (track.title ?? "").toLowerCase().split(/[^\p{L}\p{N}]+/u).some((word) => wanted.includes(word));
-}
-
-const isCommentary = (track: Track) => track.commentary || titleSays(track, "commentary");
-const isSigns = (track: Track) => track.forced || titleSays(track, "forced", "signs");
+const isCommentary = (track: Track) => track.commentary || /\bcommentary\b/i.test(track.title ?? "");
+const isSigns = (track: Track) => track.forced || signsTitle(track.title ?? "");
 
 function lowest(tracks: readonly Track[], rank: (track: Track) => number): Track | undefined {
   return [...tracks].sort((first, second) => rank(first) - rank(second))[0];

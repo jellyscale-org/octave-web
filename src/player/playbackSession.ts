@@ -140,6 +140,9 @@ export function createSession(
   // for it, and knows it only to drop the language should this browser fail on it.
   let savedPlaying: string | undefined;
   let refusedSubtitlePick: string | undefined;
+  // A refused pick left subtitles off, and they stay off as the film moves, until the viewer chooses again or the film
+  // is asked for afresh.
+  let offAfterRefusal = false;
   // The subtitle a Play was last refused as one the server can't deliver, a new record for each refusal.
   let undeliverable: { readonly id: string } | undefined;
   // The kept subtitle wasn't sent: no later Play of this visit asks for it again, unless by Try again.
@@ -454,7 +457,7 @@ export function createSession(
     const picked = subtitlePick;
     if (picked !== undefined) subtitlePick = sent ?? sameSubtitle(target.subtitlesOf, picked, now);
     if (byHand.has(picked)) byHand.add(subtitlePick);
-    const turnedOff = subtitlesChosen && picked === undefined;
+    const turnedOff = (subtitlesChosen || offAfterRefusal) && picked === undefined;
     hinted = hintsToTell(hinted, subtitleWishes, turnedOff);
     if (sent !== before) {
       playback.selectedSubtitleTrackId = sent;
@@ -608,6 +611,7 @@ export function createSession(
     pending = undefined;
     subtitlePick = undefined;
     refusedSubtitlePick = trackId;
+    offAfterRefusal = true;
     showPlaying();
     return "off";
   }
@@ -658,6 +662,7 @@ export function createSession(
     pending = { ...wanted, joined: wanted.audio === undefined ? undefined : wanted.subtitles, asked };
     if (kind === "subtitles") {
       refusedSubtitlePick = undefined;
+      offAfterRefusal = false;
       undeliverable = undefined;
       missedSigns = undefined;
     }
@@ -981,6 +986,7 @@ export function createSession(
     retry: (paused) => {
       quickRestarts = 0;
       askKeptAgain();
+      offAfterRefusal = false;
       refusedSigns.clear();
       undeliverable = undefined;
       // Tracks belong to a version, so a pick goes with it.
@@ -1003,6 +1009,7 @@ export function createSession(
     playWithoutLimit: () => {
       unlimited = true;
       askKeptAgain();
+      offAfterRefusal = false;
       set({ status: "starting" });
       void begin(askedFrom, false);
     },

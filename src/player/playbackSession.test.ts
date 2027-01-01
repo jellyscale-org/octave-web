@@ -4775,7 +4775,7 @@ const asStream = (answer: Playback): Playback => ({ ...converted(answer), fileSt
 async function movedTo(selected: string | null, { target = {}, options = {}, before, wishes }: {
   target?: Partial<Parameters<typeof createSession>[0]>;
   options?: FakeOptions;
-  before?: (session: Session) => void;
+  before?: (session: Session) => unknown;
   wishes?: SubtitleWishes;
 } = {}) {
   const delivery = { revision: 1, versionId: "smaller", selectedAudioTrackId: "small-en", selectedSubtitleTrackId: selected, how: playback("moved", 0).how, ...(wishes && { subtitleWishes: wishes }) };
@@ -4785,7 +4785,8 @@ async function movedTo(selected: string | null, { target = {}, options = {}, bef
     reportAnswer: () => ({ kind: "live", endsSoon: false, revision: 1 }),
     ...options,
   });
-  before?.(film.session);
+  await before?.(film.session);
+  await settle();
   const source = playingSource(film.states);
   await passSeconds(10);
   const last = film.states.at(-1);
@@ -4831,6 +4832,20 @@ test("after the viewer's Off, signs a move can't bring are not said to be missin
   const { session, subtitles } = await movedTo(null, { before: (film) => film.clearSubtitlePick(), wishes });
   assert.equal(subtitles()?.missed, undefined);
   session.close();
+}));
+
+test("after a subtitle pick the server refuses, a move leaves subtitles off until Try again", withTimers(async () => {
+  const refusing = { refusePick: () => true };
+  const refused = await movedTo("small-full", { options: refusing, before: (film) => film.chooseSubtitles("full") });
+  assert.equal(refusedSubtitles(refused.states), "full");
+  assert.deepEqual(refused.moved, { subtitles: [] });
+  assert.equal(refused.subtitles()?.pickedId, undefined);
+  refused.session.close();
+
+  const triedAgain = await movedTo("small-full", { options: refusing, before: (film) => film.chooseSubtitles("full").then(() => film.retry(false)) });
+  assert.equal(triedAgain.subtitles()?.pickedId, "small-full");
+  assert.equal(triedAgain.moved?.subtitles.length, 1);
+  triedAgain.session.close();
 }));
 
 test("a subtitle the viewer picked goes by its id in the version moved to, with a later Play and a new limit too", withTimers(async () => {
