@@ -318,6 +318,7 @@ export class ListLoader {
     if (generation !== this.generation) return;
     this.loading = false;
     if (answer.kind !== "ok") {
+      this.seeking = undefined;
       this.problem = problemOf(answer);
       return this.publish();
     }
