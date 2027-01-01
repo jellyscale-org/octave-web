@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { ambientBin, nameBin } from "../src/data/ambientHue.ts";
 import { faintWords } from "./paintedWords.ts";
 import { png } from "./pictures.ts";
 import { fadesEnded, screenReady, wordsInFont } from "./ready.ts";
@@ -161,6 +162,61 @@ test("with every picture failing, a title's page is its own color alone, with no
   answerPoster("sent");
   await expectDrawn(posterImage(page));
   await expect.poll(color).not.toBe(named);
+});
+
+// Every color the page has had since it opened, neutral left out.
+async function watchColors(page: Page) {
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, { colorsSeen: seen });
+    new MutationObserver(() => {
+      const color = document.documentElement.dataset.titleColor;
+      if (color !== undefined && color !== seen.at(-1)) seen.push(color);
+    }).observe(document, { subtree: true, attributeFilter: ["data-title-color"] });
+  });
+  return () => page.evaluate(() => (window as unknown as { colorsSeen: string[] }).colorsSeen);
+}
+
+const posterColor = String(ambientBin(Array.from({ length: 24 * 36 }, () => [150, 60, 40, 255]).flat()));
+const nameColor = String(nameBin("12 Rooms"));
+
+for (const { answer, source, color } of [
+  { answer: "sent", source: "its poster", color: posterColor },
+  { answer: "busy", source: "its name where the poster fails", color: nameColor },
+] as const) {
+  test(`opened by its address, a title's page showing its wide picture takes its color once, from ${source}`, async ({ page }) => {
+    await page.setViewportSize(desktop);
+    const colors = await watchColors(page);
+    const answerPoster = await answerPicture(page, poster, "held");
+    await answerPicture(page, wide, "sent");
+    await openRooms(page);
+    await expectDrawn(wideImage(page));
+    expect(await colors()).toEqual([]);
+
+    answerPoster(answer);
+    await expect.poll(colors).toEqual([color]);
+    await fadesEnded(page);
+    expect(await colors()).toEqual([color]);
+    await expect(posterImage(page)).toHaveCount(0);
+  });
+}
+
+test("a title's page whose poster, behind its wide picture, gives no answer takes its name's color after 10 seconds, never before", async ({ page }) => {
+  const start = new Date("2026-06-01T20:00:00");
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(new Date(start.getTime() + 1000));
+  const colors = await watchColors(page);
+  await answerPicture(page, poster, "held");
+  await answerPicture(page, wide, "sent");
+  const asked = page.waitForRequest((request) => new URL(request.url()).pathname === poster.link);
+  await changeTitle(page, rooms, { poster: poster.link, widePicture });
+  await seedSignIn(page, page.request);
+  await page.goto(`${fakeServerAddress}#/title/${rooms}`, { waitUntil: "domcontentloaded" });
+  await asked;
+  await page.clock.runFor(9_999);
+  expect(await colors()).toEqual([]);
+  await page.clock.runFor(1);
+  await expect.poll(colors).toEqual([nameColor]);
 });
 
 // Each window draws Home's lead its own way: the wide stage, and the picture above the words.

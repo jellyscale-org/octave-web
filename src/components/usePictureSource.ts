@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type RefObject } from "react";
-import { notePicture, pictureFailed, watchPictures } from "../data/failedPictures.ts";
+import { notePicture, pictureAnswerTime, pictureFailed, watchPictures } from "../data/failedPictures.ts";
 import { currentPoster, posterOutcome, retryWait, type PosterOutcome, type Replacement } from "../data/posters.ts";
 
 // What a picture's slot shows: the picture, the plain tone while it waits to be asked for again, or no picture.
@@ -23,9 +23,6 @@ export interface Loading {
 }
 
 export const tries = 8;
-
-// How long a picture in view may take to answer before something stands in for it.
-const answerTime = 10_000;
 
 function start(given: string | undefined, replacement: Replacement): Loading {
   return { given, address: currentPoster(given, replacement), attempt: 0, phase: "loading", standIn: pictureFailed(given) ? "shown" : undefined };
@@ -83,7 +80,7 @@ export function usePictureSource(
     const view = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       view.disconnect();
-      timer = window.setTimeout(giveUp, answerTime);
+      timer = window.setTimeout(giveUp, pictureAnswerTime);
     });
     view.observe(picture);
     return () => {

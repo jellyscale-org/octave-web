@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import { nameBin, type HueBin } from "../data/ambientHue.ts";
 import type { DisplayTitle } from "../data/display.ts";
+import { notePicture } from "../data/failedPictures.ts";
 import { keptColor } from "../data/keptColors.ts";
 import { currentPoster } from "../data/posters.ts";
-import { awaitColor } from "./pictureColor.ts";
+import { awaitColor, loadColor } from "./pictureColor.ts";
 import { usePictureFailed } from "./usePictureSource.ts";
 
 const roles = ["ground", "raised", "control", "wash", "secondary"] as const;
@@ -26,9 +27,9 @@ function knownColor(title: ColorTitle): HueBin | undefined {
 }
 
 // The screen around a title takes its color as it opens when the color is known, else when its picture has loaded or
-// failed. Screens with no title stay neutral. A screen that holds only the title's name and picture (the player) takes
-// its color the same way, and loads the picture itself when no drawn copy has noted its color yet, so a cold opening
-// is never left neutral.
+// failed. Screens with no title stay neutral. A screen that doesn't draw that picture (the player, a title's page whose
+// wide picture stands in the poster's place) has it loaded here when no drawn copy has noted its color yet, so a cold
+// opening is never left neutral.
 export function useTitleColor(title: ColorTitle, loadPicture = false): void {
   const [opened] = useState(() => knownColor(title));
   const [arrived, setArrived] = useState<HueBin>();
@@ -39,15 +40,16 @@ export function useTitleColor(title: ColorTitle, loadPicture = false): void {
   useEffect(() => {
     if (opened !== undefined || link === undefined) return undefined;
     let done = false;
-    // Where the page draws the picture itself, it notes the color then and a second load would decode the same
-    // file twice; where it draws none (the player), the loader loads it on a cache miss.
+    // Where the page draws the picture itself, it notes the color then, and a second load would decode the same file
+    // twice.
     const stop = awaitColor(link, (bin) => {
       if (done) return;
       done = true;
       setArrived(bin);
-    }, loadPicture);
+    });
+    if (loadPicture && !done) void loadColor(link).then((came) => notePicture(given, !came));
     return stop;
-  }, [opened, link, loadPicture]);
+  }, [opened, given, link, loadPicture]);
 
   const bin = opened ?? arrived;
   useLayoutEffect(() => {

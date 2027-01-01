@@ -1,4 +1,5 @@
 import { ambientBin, decodeHeight, decodeWidth, type HueBin } from "../data/ambientHue.ts";
+import { pictureAnswerTime } from "../data/failedPictures.ts";
 import { keepColor, keptColor } from "../data/keptColors.ts";
 import { fetchPosterBlob } from "../signIn/client.ts";
 
@@ -32,9 +33,8 @@ export function notePosterColor(link: string, image: CanvasImageSource): void {
   waiting.get(link)?.forEach((arrive) => arrive(bin));
 }
 
-// Calls back once with the picture's color, when it is worked out. A screen that doesn't draw the picture itself
-// asks for it to be loaded here; the browser's cache usually has it already.
-export function awaitColor(link: string, arrive: (bin: HueBin) => void, load: boolean): () => void {
+// Calls back once with the picture's color, when it is worked out.
+export function awaitColor(link: string, arrive: (bin: HueBin) => void): () => void {
   const kept = keptColor(window.location.origin, link);
   if (kept !== undefined) {
     arrive(kept);
@@ -43,20 +43,29 @@ export function awaitColor(link: string, arrive: (bin: HueBin) => void, load: bo
   const listeners = waiting.get(link) ?? new Set();
   listeners.add(arrive);
   waiting.set(link, listeners);
-  if (load) {
-    // The bytes are decoded from the fetched blob itself, never through an image element the policy would
-    // refuse or the account would ride along on.
-    void fetchPosterBlob(link)
-      .then(async (blob) => {
-        if (!blob) return;
-        const image = await createImageBitmap(blob);
-        notePosterColor(link, image);
-        image.close();
-      })
-      .catch(() => undefined);
-  }
   return () => {
     listeners.delete(arrive);
     if (listeners.size === 0) waiting.delete(link);
   };
+}
+
+// Loads a picture the screen doesn't draw itself, for its color, and says whether it came; the browser's cache usually
+// has it already. It is asked for once, so a color the title took from its name instead doesn't change again.
+export async function loadColor(link: string): Promise<boolean> {
+  const wait = new AbortController();
+  const timer = window.setTimeout(() => wait.abort(), pictureAnswerTime);
+  try {
+    // The bytes are decoded from the fetched blob itself, never through an image element the policy would
+    // refuse or the account would ride along on.
+    const blob = await fetchPosterBlob(link, wait.signal);
+    if (!blob) return false;
+    const image = await createImageBitmap(blob);
+    notePosterColor(link, image);
+    image.close();
+    return true;
+  } catch {
+    return false;
+  } finally {
+    window.clearTimeout(timer);
+  }
 }

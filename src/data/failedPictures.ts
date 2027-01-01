@@ -3,6 +3,9 @@
 const failed = new Set<string>();
 const watchers = new Set<() => void>();
 
+// How long a picture may take to answer before it counts as failed.
+export const pictureAnswerTime = 10_000;
+
 export function pictureFailed(given: string | undefined): boolean {
   return given !== undefined && failed.has(given);
 }
