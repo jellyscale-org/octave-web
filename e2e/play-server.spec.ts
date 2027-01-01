@@ -783,6 +783,7 @@ test.describe("choosing an episode in a narrow window", () => {
     await page.getByRole("tab", { name: "⁨The Last Winter⁩" }).click();
     await page.getByRole("link", { name: /First Frost/ }).click();
     await startPlaying(page);
+    await showTheBand(page);
     await page.getByRole("link", { name: showBack }).click();
     await expect(page).toHaveURL(new RegExp(`#/title/${harbour}/season/2$`));
     await expect(page.getByRole("tab", { name: "⁨The Last Winter⁩" })).toHaveAttribute("aria-selected", "true");
