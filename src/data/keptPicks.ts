@@ -44,36 +44,38 @@ export async function loadKeptPicks(titleId: string, signal: AbortSignal): Promi
 
 // A write goes out only while no sign-out or profile switch has begun since the pick, so it is never made for someone
 // else, and one already on its way is given up.
-async function write(profile: string | null, cleared: AbortSignal, titleId: string, kind: TrackKind, track: Track | null): Promise<boolean> {
+async function write(profile: string | null, cleared: AbortSignal, titleId: string, kind: TrackKind, kept: Required<KeptChoice> | null): Promise<boolean> {
   const stale = () => cleared.aborted || switchingProfile();
   if (stale()) return false;
   const pair = await loadTrackPicks(titleId, cleared);
   if (!pair || stale()) return false;
-  const trackId = track?.id ?? null;
+  const trackId = kept?.trackId ?? null;
   const change = kind === "audio" ? { audioTrackId: trackId } : { subtitleTrackId: trackId };
   if (!(await writeTrackPicks(titleId, { ...pair, ...change }, cleared))) return false;
-  if (!cleared.aborted) saveKeptTraits(profile, titleId, kind, track && { trackId: track.id, like: traitsOf(track) });
+  if (!cleared.aborted) saveKeptTraits(profile, titleId, kind, kept);
   return true;
 }
 
 // The picks as they stand once this one is saved, by the same rule as the save.
-export function keptWith(kept: KeptPicks, kind: TrackKind, track: Track | null): KeptPicks {
+export function keptWith(kept: KeptPicks, kind: TrackKind, track: Track | null, among?: readonly Track[]): KeptPicks {
   const picks: { -readonly [Slot in keyof KeptPicks]: KeptPicks[Slot] } = { ...kept };
   const slot = kind === "audio" ? "audio" : "subtitles";
   delete picks[slot];
-  if (track && track.derivedFrom === undefined) picks[slot] = { trackId: track.id, like: traitsOf(track) };
+  if (track && track.derivedFrom === undefined) picks[slot] = { trackId: track.id, like: traitsOf(track, among) };
   return picks;
 }
 
 // Keeps the track as the profile's choice of its kind for the title, or with null keeps none. A text copy made of a
 // picture subtitle is never kept: picking one keeps none, so the choice just left can't come back. False where
 // nothing was kept: what was kept before then stands.
-export function keepPick(titleId: string, kind: TrackKind, track: Track | null): Promise<boolean> {
+// `among` is the tracks of the file holding it.
+export function keepPick(titleId: string, kind: TrackKind, track: Track | null, among?: readonly Track[]): Promise<boolean> {
   const profile = profileId();
   const chosen = track?.derivedFrom !== undefined ? null : track;
+  const kept = chosen && { trackId: chosen.id, like: traitsOf(chosen, among) };
   const cleared = keptTracksSignal();
   const before = writing.get(titleId) ?? Promise.resolve();
-  const written = before.then(() => write(profile, cleared, titleId, kind, chosen)).catch(() => false);
+  const written = before.then(() => write(profile, cleared, titleId, kind, kept)).catch(() => false);
   writing.set(titleId, written);
   return written;
 }

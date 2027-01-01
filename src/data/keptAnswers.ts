@@ -12,6 +12,8 @@ export function leavesKept(problem: { status: "failed" } | { status: "refused"; 
 }
 
 const clears = new Set<() => void>();
+// The clears of what a mark may have changed.
+const clearsAfterMark = new Set<() => void>();
 // Changes at each clear, so an answer asked for before it is never kept after it.
 let era = 0;
 
@@ -27,10 +29,12 @@ export function answersEra(): number {
   return era;
 }
 
-export function keptAnswers<Value>(atMost: number): KeptAnswers<Value> {
+// `throughMarks`: marking a title as watched leaves these answers, which its caller keeps right by itself.
+export function keptAnswers<Value>(atMost: number, { throughMarks = false } = {}): KeptAnswers<Value> {
   const held = new Map<string, Value>();
   const clear = () => held.clear();
   clears.add(clear);
+  if (!throughMarks) clearsAfterMark.add(clear);
   return {
     kept(key) {
       const value = held.get(key);
@@ -58,9 +62,16 @@ export function keptAnswers<Value>(atMost: number): KeptAnswers<Value> {
 // For what isn't an answer but must go with them, such as titles waiting to be asked for.
 export function onKeptAnswersClear(clear: () => void): void {
   clears.add(clear);
+  clearsAfterMark.add(clear);
 }
 
 export function clearKeptAnswers(): void {
   era += 1;
   clears.forEach((clear) => clear());
+}
+
+// What a title was marked as changed: every answer that may tell it goes, but those kept through marks.
+export function clearAfterMark(): void {
+  era += 1;
+  clearsAfterMark.forEach((clear) => clear());
 }

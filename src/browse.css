@@ -19,14 +19,41 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Sort ends its own line under the heading, where the watch filter will start it. */
+/* The filters start their own line under the heading, and Sort ends it. */
 .browse__tools {
   display: flex;
+  min-inline-size: 0;
   flex-basis: 100%;
   flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--sys-space-s);
+  align-items: center;
+  gap: 10px;
   margin-block-start: var(--sys-space-l);
+}
+
+.browse__filters {
+  display: flex;
+  min-inline-size: 0;
+  flex-wrap: wrap;
+  gap: inherit;
+}
+
+.browse__genre {
+  min-inline-size: 0;
+}
+
+/* A genre too long for the line is cut; the pill's own name still says all of it. */
+.browse__genre .chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.browse__genre .chip > .icon {
+  flex: none;
+}
+
+.browse__sort {
+  margin-inline-start: auto;
 }
 
 /* "Sorted by title, A to Z, to jump to M." after a letter switched the order, with Back to the earlier order;
@@ -51,30 +78,20 @@
   color: var(--sys-color-state-danger);
 }
 
-/* ---------- Quick filters ---------- */
-
-.quick-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sys-space-s);
-  margin-block-end: var(--sys-space-xl);
-}
-
-/* A pill on the control tone (the primary text tone at 14%); chosen fills rose with dark words on the web. */
+/* A pill 40 tall, its words 15 SemiBold, on the control tone (the primary text tone at 14%); chosen fills rose with dark words on the web. */
 .chip {
   display: inline-flex;
-  min-block-size: var(--sys-size-control);
+  min-block-size: 2.5rem;
   max-inline-size: 100%;
   align-items: center;
   gap: var(--sys-space-xs);
-  padding-inline: var(--sys-space-m);
+  padding-inline: var(--ref-space-16);
   border: var(--ref-border-rule) solid transparent;
   border-radius: var(--ref-radius-full);
   background: color-mix(in srgb, var(--sys-color-text-primary) 14%, transparent);
   color: var(--sys-color-text-primary);
   font-family: var(--sys-type-label-font-family);
-  font-size: var(--sys-type-label-font-size);
+  font-size: 0.9375rem;
   font-weight: var(--sys-type-label-font-weight);
   line-height: var(--sys-type-label-line-height);
   text-align: start;
@@ -82,15 +99,11 @@
   transition: border-color var(--sys-motion-duration-focus) var(--sys-motion-easing-standard), var(--pressed-fade);
 }
 
-/* A chip's or button's check and chevron grow with its words at larger text sizes. */
+/* A chip's or button's chevron grows with its words at larger text sizes. */
 .chip .icon,
 .button .icon {
   inline-size: max(var(--sys-size-icon), 1.15em);
   block-size: max(var(--sys-size-icon), 1.15em);
-}
-
-.chip:has(.icon--check) {
-  padding-inline-start: var(--sys-space-s);
 }
 
 .chip:has(.icon--down) {
@@ -115,17 +128,6 @@
   .chip--selected:hover {
     background: var(--sys-color-accent-fill);
   }
-}
-
-.quick-filters__clear {
-  margin-inline-start: var(--sys-space-xs);
-}
-
-/* Unavailable while nothing is on, yet still there, so the line keeps its shape. */
-.quick-filters__clear[aria-disabled="true"] {
-  color: var(--sys-color-text-disabled);
-  text-decoration: none;
-  cursor: default;
 }
 
 /* ---------- A narrow window's pill ---------- */
@@ -427,10 +429,4 @@
   .chip {
     transition: none;
   }
-}
-
-/* Sort: a pill 40 tall, its words 15 SemiBold, the order in use and a caret. */
-.browse__sort {
-  min-block-size: 2.5rem;
-  font-size: 0.9375rem;
 }

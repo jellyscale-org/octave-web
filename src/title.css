@@ -231,6 +231,31 @@
   overflow-wrap: anywhere;
 }
 
+/* The menu's button shrinks with the row, so a value kept to one line is cut rather than widening the page. */
+.title-page .card-choices .choice-menu {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.title-page .card-choice > .card-choice__line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A pill whose value can be cut gives way before the next pill moves to a line of its own, and never grows past
+   its words. */
+.title-page .card-choices > :has(.card-choice__line) {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+  max-inline-size: max-content;
+}
+
+/* Beside a value cut short, the label and the arrow keep their width. */
+.title-page .card-choice:has(.card-choice__line) > :not(.card-choice__line) {
+  flex: none;
+}
+
 /* Holding Audio and Subtitles' room while the episode's tracks are on their way, unseen. */
 .card-choices--waiting {
   visibility: hidden;
@@ -428,6 +453,32 @@
   color: var(--sys-color-text-secondary);
   font-size: var(--sys-type-meta-font-size);
   line-height: var(--sys-type-meta-line-height);
+}
+
+/* A commentary's row: its name, at most two lines, over its sound, with the check or the chosen mark at the end. */
+.menu__item--choice:has(.menu__words) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.menu__words {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.menu__words > :first-child {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* It sits at the name's edge, in regular weight. */
+.menu__words .menu__detail {
+  max-inline-size: none;
+  padding: 0;
+  font-weight: var(--ref-font-weight-regular);
 }
 
 @media (hover: hover) and (pointer: fine) {

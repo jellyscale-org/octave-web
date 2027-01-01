@@ -1,9 +1,10 @@
 import type { Episode, Picture, Season, Track, Version } from "../contract/models.ts";
-import { interfaceLanguage, languageName, languageNames, numberLabels, primaryLanguage, withPurposes } from "../player/labels.ts";
+import { interfaceLanguage, primaryLanguage, withPurposes } from "../player/labels.ts";
 import { words } from "../words.ts";
 import { episodeNumbers, episodeTitle, spansNumbers } from "./episodeWords.ts";
+import { soundNames } from "./soundNames.ts";
 import { inSubtitleOrder, subtitleRows } from "./subtitleNames.ts";
-import { cleanName, isolate, untrusted } from "./untrusted.ts";
+import { untrusted } from "./untrusted.ts";
 
 // How a title's details are named on its page: versions by their picture, tracks as the player names them, and
 // episodes and seasons as the server lists them.
@@ -80,49 +81,6 @@ export function lengthMinutes(version: Version | undefined): number | undefined 
   return Math.max(1, Math.round(version.lengthMs / 60_000));
 }
 
-const channelLayouts: Record<number, string> = { 6: "5.1", 7: "6.1", 8: "7.1" };
-
-export function channelLayout(channels: number): string | undefined {
-  return channelLayouts[channels];
-}
-
-export function channelWords(channels: number): string {
-  if (channels === 1) return words["tracks.mono"]();
-  if (channels === 2) return words["tracks.stereo"]();
-  return channelLayouts[channels] ?? words["tracks.channelCount"]({ count: channels });
-}
-
-// The language, the channels of an audio track, then every applicable mark.
-function composeTrackName(track: Track, language: string): string {
-  const base = track.channels !== null && track.channels > 0
-    ? words["tracks.withChannels"]({ language, channels: channelWords(track.channels) })
-    : language;
-  return withPurposes(base, {
-    audioDescription: track.audioDescription,
-    forHardOfHearing: track.hearingImpaired,
-    commentary: track.commentary,
-  });
-}
-
-export function trackName(track: Track): string {
-  return composeTrackName(track, languageName(track.language));
-}
-
-// Sounds named alike take the file's own title where it differs, before numbering in the shown order.
-function baseTrackNames(tracks: readonly Track[]): string[] {
-  const languages = languageNames(tracks.map((track) => track.language));
-  const names = tracks.map((track, index) => composeTrackName(track, languages[index] ?? languageName(track.language)));
-  const alike = (name: string) => names.filter((other) => other === name).length > 1;
-  return names.map((name, index) => {
-    const title = cleanName(tracks[index]?.title ?? "");
-    return alike(name) && title && title !== name ? isolate(title) : name;
-  });
-}
-
-export function trackNames(tracks: readonly Track[]): string[] {
-  return numberLabels(baseTrackNames(tracks));
-}
-
 // A sound of the film itself: not commentary, audio description or for the hard of hearing.
 function ordinarySound(track: Track): boolean {
   return track.kind === "audio" && !track.commentary && !track.audioDescription && !track.hearingImpaired;
@@ -146,6 +104,8 @@ export function sayingOriginal(name: string, track: Track, listed: readonly Trac
 export interface NamedTrack {
   track: Track;
   name: string;
+  // The line beneath a commentary's name.
+  detail?: string;
 }
 
 // A version's list with a track only another version has, placed as the list orders its own: subtitles by their names,
@@ -176,8 +136,7 @@ export function namedTracks(
   if (kind === "subtitle") {
     return subtitleRows(tracks, interfaceCode).map((row) => ({ track: inUseOr(row.tracks, inUse), name: row.name }));
   }
-  const names = numberLabels(baseTrackNames(tracks));
-  return tracks.map((track, index) => ({ track, name: names[index] ?? trackName(track) }));
+  return soundNames(tracks).map(({ track, label, detail }) => ({ track, name: label, ...(detail && { detail }) }));
 }
 
 // Every subtitle with the name its row reads, a hidden one too, since a Play answer may name any of them.

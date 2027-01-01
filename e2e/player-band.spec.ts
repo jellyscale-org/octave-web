@@ -221,3 +221,126 @@ test.describe("with a touch screen and a mouse", () => {
     await expect(player(page)).toHaveAttribute("data-band", "hidden");
   });
 });
+
+test.describe("on a phone", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test.skip(({ browserName }) => browserName === "firefox", "Firefox switches no pointer media query for a touch screen, so it is never a phone");
+
+  test("a double-tap on a side of the picture skips and leaves the bar, and a single tap still shows and hides it", async ({ page }) => {
+    await open(page);
+    // Stopped here, only runFor moves the app's timers, so the host's load never turns a double-tap into two taps.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+    const tap = (x: number) => page.touchscreen.tap(x, 422);
+    const [left, middle, right] = [40, 195, 350];
+    const arrow = page.locator(".skip-arrow");
+    const shown = (state: "shown" | "hidden") => expect(player(page)).toHaveAttribute("data-band", state);
+    const at = async (seconds: number) => {
+      await expect.poll(() => currentTime(page)).toBeGreaterThanOrEqual(seconds);
+      expect(await currentTime(page)).toBeLessThan(seconds + 4);
+    };
+
+    await tap(middle);
+    await shown("hidden");
+    await video(page).evaluate((element: HTMLVideoElement) => {
+      element.currentTime = 5;
+    });
+
+    await tap(right);
+    await tap(right);
+    await expect(arrow).toHaveText("10");
+    await at(15);
+    await tap(right);
+    await expect(arrow).toHaveText("20");
+    await at(25);
+    await tap(left);
+    await tap(left);
+    await expect(arrow).toHaveText("10");
+    await expect(arrow).toHaveAttribute("data-side", "back");
+    await at(15);
+    await shown("hidden");
+
+    await expect.poll(async () => {
+      await page.clock.runFor(500);
+      return arrow.count();
+    }).toBe(0);
+
+    // On a side, one tap waits for a second before it brings the bar.
+    await tap(right);
+    await page.clock.runFor(200);
+    await shown("hidden");
+    await page.clock.runFor(100);
+    await shown("shown");
+
+    // The skip buttons are still there for the keyboard, which shows the one it is on.
+    const skipBack = button(page, words["action.skipBack"]({ count: 10 }));
+    await expect(skipBack).toHaveCSS("opacity", "0");
+    await keyboardOnto(page, skipBack);
+    await expect(skipBack).toHaveCSS("opacity", "1");
+  });
+
+  test("a skip the stream is slow to follow shows the arrow loading, and paused the loader, until the film is back", async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // Every segment from 6 s on, so the skip lands in one that has not come.
+    await page.route(/\/films\/hls\/video\/seg([3-9]|\d\d)\.m4s/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    // The show's last episode: nothing is offered after it, so no offer brings the bar up mid-skip.
+    await page.goto(`${appAddress}#/watch/saltmarsh-radio?season=3&episode=1`);
+    await playing(page);
+    await page.touchscreen.tap(195, 422);
+    await expect(player(page)).toHaveAttribute("data-band", "hidden");
+
+    await page.touchscreen.tap(350, 422);
+    await page.touchscreen.tap(350, 422);
+    await expect(page.locator(".skip-arrow")).toHaveAttribute("data-loading");
+    await expect(page.getByRole("status").filter({ hasText: words["player.loading"]() })).toHaveCount(1);
+
+    // Paused, the bar is up, and the O is the loader.
+    await page.keyboard.press("k");
+    await expect(page.locator(".loader")).toBeVisible();
+    await expect(page.locator(".skip-arrow")).toHaveCount(0);
+
+    release();
+    await expect(page.locator(".loader")).toHaveCount(0);
+    await expect(page.locator(".skip-arrow")).toHaveCount(0);
+  });
+
+  test("a tap on a side just as the bar hides itself leaves it hidden", async ({ page }) => {
+    await open(page);
+    await page.touchscreen.tap(195, 422);
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+    await page.touchscreen.tap(195, 422);
+    await expect(player(page)).toHaveAttribute("data-band", "shown");
+    await page.clock.runFor(4_900);
+    await page.touchscreen.tap(350, 422);
+    await page.clock.runFor(100);
+    await expect(player(page)).toHaveAttribute("data-band", "hidden");
+    await page.clock.runFor(200);
+    await expect(player(page)).toHaveAttribute("data-band", "hidden");
+  });
+
+  test("a double-tap on the next episode's card does not skip", async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto(episode);
+    await playing(page);
+    // Paused, so the count stands still.
+    await video(page).evaluate((element: HTMLVideoElement) => {
+      element.pause();
+      element.currentTime = element.duration - 9;
+    });
+    const card = await page.getByRole("group", { name: words["action.nextEpisode"]() }).boundingBox();
+    if (!card) throw new Error("No offer to tap");
+    const from = await currentTime(page);
+    // A blank part of the card, over the picture's right third.
+    const [x, y] = [card.x + card.width - 100, card.y + 8];
+    await page.touchscreen.tap(x, y);
+    await page.touchscreen.tap(x, y);
+    await expect(page.locator(".skip-arrow")).toHaveCount(0);
+    expect(await currentTime(page)).toBeLessThan(from + 1);
+    await expect(page).toHaveURL(episode);
+  });
+});

@@ -13,10 +13,10 @@ import {
   readyVersions,
   seasonAt,
   seasonLabel,
-  trackNames,
   versionNames,
   versionProblem,
 } from "./titleDetails.ts";
+import { soundNames } from "./soundNames.ts";
 
 interface ContractDocument {
   paths: Record<string, { get: { responses: Record<string, { content?: { "application/json"?: { examples?: Record<string, { value: unknown }> } } }> } }>;
@@ -40,6 +40,10 @@ function subtitleNames(...tracks: Track[]): string[] {
   return namedTracks({ ...version(1920), tracks }, "subtitle", "und").map((named) => named.name);
 }
 
+function audioRows(tracks: Track[]): string[] {
+  return soundNames(tracks).map((row) => row.label);
+}
+
 function episode(fields: Partial<Episode>): Episode {
   return {
     id: "episode", number: 1, lastNumber: null, name: null, ready: true, seasonName: null, seasonNumber: 1,
@@ -54,7 +58,7 @@ test("the contract's film plays its one ready version, named by its picture, and
   assert.deepEqual(versionNames(ready, true), ["4K HDR10"]);
   assert.equal(lengthMinutes(ready[0]), 95);
   assert.deepEqual(notReadyVersions(film.versions).map(versionProblem), ["Couldn’t be read. It will be tried again."]);
-  assert.deepEqual(namedTracks(ready[0], "audio").map((named) => named.name), ["\u2068English Atmos\u2069", "\u2068English Master Audio\u2069", "English stereo", "English 5.1"]);
+  assert.deepEqual(namedTracks(ready[0], "audio").map((named) => named.name), ["English 7.1, Dolby TrueHD Atmos", "English 7.1, DTS-HD MA", "English stereo, AAC", "English 5.1, Dolby Digital Plus Atmos"]);
   assert.deepEqual(namedTracks(ready[0], "subtitle").map((named) => named.name), ["English · Deaf & hard of hearing"]);
 });
 
@@ -70,8 +74,8 @@ test("versions alike are numbered in the server's order, and each kind not ready
   assert.equal(lengthMinutes({ ...version(0), lengthMs: null }), undefined);
 });
 
-test("tracks named alike take the file's own title, and are numbered only when still alike", () => {
-  const names = trackNames([
+test("tracks named alike are numbered, never named by the file's title", () => {
+  const names = audioRows([
     track({ channels: 6 }),
     track({ channels: 6, title: " Director’s\ncommentary " }),
     track({ channels: 6 }),
@@ -80,8 +84,8 @@ test("tracks named alike take the file's own title, and are numbered only when s
     track({ language: "spa", commentary: true }),
   ]);
   assert.deepEqual(names, [
-    "English 5.1", "\u2068Director’s commentary\u2069", "English 5.1 (2)", "Unknown language mono",
-    "French stereo, audio description", "Spanish stereo, commentary",
+    "English 5.1, AAC", "English 5.1, AAC (2)", "English 5.1, AAC (3)", "Unknown language mono, AAC",
+    "French stereo, AAC, audio description", "Commentary",
   ]);
   assert.deepEqual(subtitleNames(track({ kind: "subtitle", channels: null, forced: true })), ["English · Signs & foreign"]);
 });
@@ -101,39 +105,35 @@ test("subtitle marks compose in order and one mark or none keeps its label", () 
 });
 
 test("audio purposes compose in order, and sound says for hard of hearing", () => {
-  assert.deepEqual(trackNames([
+  assert.deepEqual(audioRows([
     track({ audioDescription: true }),
     track({ hearingImpaired: true }),
-    track({ commentary: true }),
     track({ audioDescription: true, hearingImpaired: true }),
-    track({ audioDescription: true, hearingImpaired: true, commentary: true }),
   ]), [
-    "English stereo, audio description",
-    "English stereo, for hard of hearing",
-    "English stereo, commentary",
-    "English stereo, audio description, for hard of hearing",
-    "English stereo, audio description, for hard of hearing, commentary",
+    "English stereo, AAC, audio description",
+    "English stereo, AAC, for hard of hearing",
+    "English stereo, AAC, audio description, for hard of hearing",
   ]);
 });
 
-test("a lone region reads plainly, a differing variant tells tracks apart, and alike tracks fall back", () => {
-  assert.deepEqual(trackNames([track({ language: "por-BR", channels: null })]), ["Portuguese"]);
-  assert.deepEqual(trackNames([
+test("a lone region reads plainly, a differing variant tells tracks apart, and alike tracks are numbered", () => {
+  assert.deepEqual(audioRows([track({ language: "por-BR", channels: null })]), ["Portuguese, AAC"]);
+  assert.deepEqual(audioRows([
     track({ language: "por-BR", channels: null }),
     track({ language: "por-PT", channels: null }),
-  ]), ["Brazilian Portuguese", "European Portuguese"]);
+  ]), ["Brazilian Portuguese, AAC", "European Portuguese, AAC"]);
   assert.deepEqual(subtitleNames(
     track({ kind: "subtitle", channels: null, language: "zho-Hant" }),
     track({ kind: "subtitle", channels: null, language: "zho-Hans" }),
   ), ["Chinese (Simplified)", "Chinese (Traditional)"]);
-  assert.deepEqual(trackNames([
+  assert.deepEqual(audioRows([
     track({ language: "por-BR", channels: null }),
     track({ language: "por-BR", channels: null, title: " Director’s notes " }),
-  ]), ["Portuguese", "\u2068Director’s notes\u2069"]);
-  assert.deepEqual(trackNames([
+  ]), ["Portuguese, AAC", "Portuguese, AAC (2)"]);
+  assert.deepEqual(audioRows([
     track({ language: "por-BR", channels: null }),
     track({ language: "por-BR", channels: null }),
-  ]), ["Portuguese", "Portuguese (2)"]);
+  ]), ["Portuguese, AAC", "Portuguese, AAC (2)"]);
 });
 
 test("in one language and purpose a subtitle of text is listed before one of pictures, whose text copy stays under it", () => {
@@ -160,7 +160,7 @@ test("subtitles sort by the name shown, while audio keeps the server's order", (
     ],
   };
   assert.deepEqual(namedTracks(versionWithTracks, "subtitle").map((named) => named.name), ["English", "Spanish"]);
-  assert.deepEqual(namedTracks(versionWithTracks, "audio").map((named) => named.name), ["Spanish stereo", "English stereo"]);
+  assert.deepEqual(namedTracks(versionWithTracks, "audio").map((named) => named.name), ["Spanish stereo, AAC", "English stereo, AAC"]);
 
   const alike = {
     ...version(1920),
@@ -249,7 +249,7 @@ test("names the server sends are cleaned of controls and isolated, alone and ins
   assert.equal(episodeAction(episode({ number: null, name: hebrew }), true), `Resume “\u2068${hebrew}\u2069”`);
   assert.equal(episodeNotReady(episode({ number: null, name: "\u202E" })), "The unnumbered episode isn’t ready to play yet.");
   assert.equal(seasonLabel({ name: `${hebrew}\u2066`, number: 2, specials: false }), `\u2068${hebrew}\u2069`);
-  assert.deepEqual(trackNames([track({ channels: 6 }), track({ channels: 6, title: "\u202Bשמע\u202C" })]), ["English 5.1", "\u2068שמע\u2069"]);
+  assert.deepEqual(audioRows([track({ channels: 6 }), track({ channels: 6, commentary: true, title: "\u202Bשמע\u202C" })]), ["English 5.1, AAC", "Commentary: \u2068שמע\u2069"]);
 });
 
 test("unnumbered episodes follow the numbered ones, specials come last, and an address finds its season", () => {

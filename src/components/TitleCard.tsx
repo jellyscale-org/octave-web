@@ -15,15 +15,16 @@ import { useTitleInPicture } from "./useTitleInPicture.ts";
 
 // A quiet choice on the card: what it chooses in secondary text, the value in use, a chevron. With nothing else to
 // choose it is only words.
-export function CardChoice({ label, value, choices, onPick }: ChoiceRowProps) {
+export function CardChoice({ label, value, oneLine, choices, onPick }: ChoiceRowProps) {
   const name = <span className="card-choice__label">{label}</span>;
-  if (choices.length < 2) return <span className="card-choice card-choice--fixed">{name} {value}</span>;
+  const shown = <span className={oneLine ? "card-choice__line" : undefined}>{value}</span>;
+  if (choices.length < 2) return <span className="card-choice card-choice--fixed">{name} {shown}</span>;
   return (
     <ChoiceMenu
       name={label}
       className="card-choice"
       closesOnTab
-      button={<>{name}{" "}<span>{value}</span><Icon name="down" /></>}
+      button={<>{name}{" "}{shown}<Icon name="down" /></>}
       choices={choices}
       onPick={onPick}
     />

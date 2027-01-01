@@ -298,14 +298,11 @@ test("at 320 wide a sound with a long unbroken name wraps inside the sheet", asy
   await page.setViewportSize({ width: 320, height: 700 });
   await page.route("**/api/v1/titles/film-rooms", async (route) => {
     const response = await route.fetch();
-    const body = (await response.json()) as { versions: { tracks: { id: string; title: string | null; commentary: boolean; channels: number | null }[] | null }[] };
+    const body = (await response.json()) as { versions: { tracks: { id: string; title: string | null }[] | null }[] };
     const tracks = body.versions.flatMap((version) => version.tracks ?? []);
-    const track = tracks.find((candidate) => candidate.id === "rooms-en");
-    const alike = tracks.find((candidate) => candidate.id === "rooms-commentary");
-    if (!track || !alike) throw new Error("12 Rooms has no English sounds");
-    // A sound's own name shows only beside another sound that would read the same.
-    alike.commentary = false;
-    alike.channels = track.channels;
+    // Only a commentary's row shows the file's own words.
+    const track = tracks.find((candidate) => candidate.id === "rooms-commentary");
+    if (!track) throw new Error("12 Rooms has no commentary");
     track.title = longName;
     await route.fulfill({ response, body: JSON.stringify(body) });
   });

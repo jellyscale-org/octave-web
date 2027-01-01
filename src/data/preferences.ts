@@ -181,11 +181,13 @@ export function clearBrowseChoices(): void {
 // language and kind. Kept here only until the server says them itself.
 const keptTracksKey = "octave.web.kept-tracks.1";
 export const keptTitlesAtMost = 200;
+// The most kept of a commentary's first line, which is the file's own free text.
+export const keptLineAtMost = 200;
 
 export type TrackKind = "audio" | "subtitle";
 type Remembered = Partial<Record<TrackKind, Required<KeptChoice>>>;
 
-// An id as the server gives one, and a language tag: never free text.
+// An id as the server gives one, and a language tag: never free text. A commentary's first line alone is, so it is cut.
 const idPattern = /^[^\s\p{Cc}]{1,256}$/u;
 const languagePattern = /^[A-Za-z0-9-]{1,35}$/;
 const purposes = ["default", "commentary", "audioDescription", "forced", "hearingImpaired"] as const;
@@ -199,7 +201,9 @@ function traitsOr(value: unknown): TrackTraits | undefined {
   if (!isRecord(value) || !purposes.every((purpose) => typeof value[purpose] === "boolean")) return undefined;
   const language = value["language"];
   if (language !== null && !(typeof language === "string" && languagePattern.test(language))) return undefined;
-  return { language, ...Object.fromEntries(purposes.map((purpose) => [purpose, value[purpose]])) } as TrackTraits;
+  const line = value["line"];
+  if (line !== undefined && !(typeof line === "string" && line.length <= keptLineAtMost)) return undefined;
+  return { language, ...Object.fromEntries(purposes.map((purpose) => [purpose, value[purpose]])), ...(line !== undefined && { line }) } as TrackTraits;
 }
 
 function pickOr(value: unknown): Required<KeptChoice> | undefined {

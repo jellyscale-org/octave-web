@@ -1,10 +1,9 @@
 import type { How } from "../contract/answers.ts";
 import type { Track } from "../contract/models.ts";
 import { dotted } from "../data/display.ts";
-import { channelLayout } from "../data/titleDetails.ts";
+import { channelLayout, formatName, formatOf } from "../data/soundNames.ts";
 import { isolate, shortName } from "../data/untrusted.ts";
 import { words } from "../words.ts";
-import { formatName, formatOf } from "./audioChoices.ts";
 import type { PlayerSource } from "./engine.ts";
 import { asItIs, capitalized, filmRange, rangeName, soundReplaced } from "./howItPlays.ts";
 

@@ -927,8 +927,8 @@ async function pressedControl(page: Page, x: number, y: number): Promise<string>
 }
 
 // No control's target shares a point with another's, and each takes a press a quarter in from each of its corners.
-async function expectEveryTargetTakesItsCorners(page: Page) {
-  const targets = await controlTargets(page);
+async function expectEveryTargetTakesItsCorners(page: Page, untapped: string[] = []) {
+  const targets = (await controlTargets(page)).filter((target) => !untapped.includes(target.name));
   expect(targets.length).toBeGreaterThan(0);
 
   const shared: string[] = [];
@@ -982,13 +982,14 @@ test.describe("on a touch screen", () => {
     });
   }
 
+  // These are phones, where the unseen skip buttons take no taps: a double-tap on the picture skips.
   // 422×195 is a phone held sideways at 200% zoom, where the row wraps; 640×320 is the shortest window with whole targets.
   for (const size of [{ width: 844, height: 390 }, { width: 390, height: 844 }, { width: 640, height: 320 }, { width: 422, height: 195 }]) {
     test(`at ${size.width}×${size.height} no control covers another and each takes its corners`, async ({ page }) => {
       await page.setViewportSize(size);
       await page.goto(film);
       await startPlaying(page);
-      await expectEveryTargetTakesItsCorners(page);
+      await expectEveryTargetTakesItsCorners(page, [words["action.skipBack"]({ count: 10 }), words["action.skipForward"]({ count: 10 })]);
     });
   }
 

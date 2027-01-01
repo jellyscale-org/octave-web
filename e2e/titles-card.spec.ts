@@ -84,7 +84,7 @@ test("a film's stage works from the keyboard alone, in screen order", async ({ p
   await page.getByRole("heading", { level: 1, name: "Glasshouse" }).focus();
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const more = button("More");
-  const order = [page.getByRole("button", { name: /^Glasshouse, Play/ }), more, button("Audio English 5.1"), button("Subtitles Off")];
+  const order = [page.getByRole("button", { name: /^Glasshouse, Play/ }), more, button("Audio English 5.1, Dolby Digital Plus"), button("Subtitles Off")];
   for (const control of order) {
     await page.keyboard.press("Tab");
     await expect(control).toBeFocused();
@@ -104,7 +104,7 @@ test("a film's stage works from the keyboard alone, in screen order", async ({ p
   const audio = page.getByRole("button", { name: "Audio English 5.1" });
   await audio.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitemradio", { name: "English 5.1" })).toBeFocused();
+  await expect(page.getByRole("menuitemradio", { name: "English 5.1, Dolby Digital Plus" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Audio English stereo" })).toBeFocused();

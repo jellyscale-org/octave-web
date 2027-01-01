@@ -26,6 +26,8 @@ function Choices({ name, heading, unmet, options, chosen, onChoose }: {
       {options.map((option, index) => {
         const note = option.note ? `${ids}-${index}-note` : undefined;
         const about = option.description ? `${ids}-${index}-about` : undefined;
+        const detail = option.detail ? `${ids}-${index}-detail` : undefined;
+        const under = detail || note;
         return (
           <Fragment key={option.id}>
             <button
@@ -34,18 +36,19 @@ function Choices({ name, heading, unmet, options, chosen, onChoose }: {
               role="menuitemradio"
               aria-checked={option.id === chosen}
               aria-disabled={option.disabled || undefined}
-              // A note or a description describes its row, so the row's name stays the track's.
-              aria-labelledby={note ? `${ids}-${index}-name` : undefined}
-              aria-describedby={[note, about].filter(Boolean).join(" ") || undefined}
+              // A second line, a note or a description describes its row, so the row's name stays the track's.
+              aria-labelledby={under ? `${ids}-${index}-name` : undefined}
+              aria-describedby={[detail, note, about].filter(Boolean).join(" ") || undefined}
               tabIndex={-1}
               onClick={() => {
                 if (!option.disabled) onChoose(option.id);
               }}
             >
-              {option.note ? (
+              {under ? (
                 <span className="player-choice__words">
-                  <span id={`${ids}-${index}-name`}>{option.label}</span>
-                  <small className="player-choice__note" id={note}>{option.note}</small>
+                  <span className={detail ? "player-choice__speaker" : undefined} id={`${ids}-${index}-name`}>{option.label}</span>
+                  {detail && <small className="player-choice__note" id={detail}>{option.detail}</small>}
+                  {note && <small className="player-choice__note" id={note}>{option.note}</small>}
                 </span>
               ) : option.label}
             </button>

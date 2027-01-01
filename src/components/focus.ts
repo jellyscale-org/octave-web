@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router";
 import { keepTabPlace, tabPlace, type TabPlace } from "../data/tabPlaces.ts";
 import { currentPerson } from "../data/people.ts";
+import { filtersOn, titleFilters } from "../data/titleFilters.ts";
 import { returnedTo } from "./goBack.ts";
 import { tabOf, type Tab } from "./openedFrom.ts";
 
@@ -11,7 +12,11 @@ interface SavedView {
   card: number | undefined;
   scrollY: number;
   rowOffsets: Record<string, number>;
+  // A filter narrowed the list this view was of.
+  narrowed?: true;
 }
+
+const topOfPage: SavedView = { focusKey: undefined, card: undefined, scrollY: 0, rowOffsets: {} };
 
 // What the router keeps in history.state, plus the view. The first entry has no key.
 interface EntryState {
@@ -40,6 +45,18 @@ function indexOf(focused: Element | null): number | undefined {
   return Number.isInteger(index) && index >= 0 ? index : undefined;
 }
 
+// The list on screen is narrowed by a filter.
+function narrowedHere(): boolean {
+  const tab = tabHere();
+  return (tab === "films" || tab === "shows") && filtersOn(titleFilters(tab)) > 0;
+}
+
+// Filters end with the page and the place in a narrowed list does not, so a place is good only while the list is as
+// narrowed as when it was left.
+function stillGood<View extends { narrowed?: true }>(view: View | undefined): View | undefined {
+  return view !== undefined && Boolean(view.narrowed) === narrowedHere() ? view : undefined;
+}
+
 function captureView(): SavedView {
   const focused = document.activeElement;
   return {
@@ -47,6 +64,7 @@ function captureView(): SavedView {
     card: indexOf(focused),
     scrollY: window.scrollY,
     rowOffsets: Object.fromEntries(scrollingRows().map((row) => [row.dataset.scrollKey ?? "", row.scrollLeft])),
+    ...(narrowedHere() ? { narrowed: true } : {}),
   };
 }
 
@@ -57,7 +75,13 @@ function viewOf(place: TabPlace): SavedView {
 
 // The place as this browser keeps it.
 function placeOf(view: SavedView): TabPlace {
-  return { focusKey: view.focusKey ?? null, card: view.card ?? null, scrollY: view.scrollY, rows: view.rowOffsets };
+  return {
+    focusKey: view.focusKey ?? null,
+    card: view.card ?? null,
+    scrollY: view.scrollY,
+    rows: view.rowOffsets,
+    ...(view.narrowed ? { narrowed: true } : {}),
+  };
 }
 
 function tabHere(): Tab | undefined {
@@ -84,18 +108,20 @@ function saveView(pageKey: string) {
   if (tab && tab !== restoring) keepTabPlace(profileHere(), tab, placeOf(view));
 }
 
+// The place this profile left this tab in.
+function placeHere(): TabPlace | undefined {
+  const tab = tabHere();
+  return tab === undefined ? undefined : stillGood(tabPlace(profileHere(), tab));
+}
+
 // The card a restored view had focus on, so a list can mount it before focus goes back.
 export function savedFocusKey(): string | undefined {
-  const tab = tabHere();
-  const place = tab === undefined ? undefined : tabPlace(profileHere(), tab);
-  return entryState()?.view?.focusKey ?? place?.focusKey ?? undefined;
+  return stillGood(entryState()?.view)?.focusKey ?? placeHere()?.focusKey ?? undefined;
 }
 
 // Where that card sits in its list, so a list whose titles are not in yet can load as far as it.
 export function savedCardIndex(): number | undefined {
-  const tab = tabHere();
-  const place = tab === undefined ? undefined : tabPlace(profileHere(), tab);
-  return entryState()?.view?.card ?? place?.card ?? undefined;
+  return stillGood(entryState()?.view)?.card ?? placeHere()?.card ?? undefined;
 }
 
 export function controlFor(focusKey: string): HTMLElement | null {
@@ -180,7 +206,7 @@ export function useFocusOnNavigate(keepClaimedFocus = false, placesFocus = false
   useLayoutEffect(() => {
     const claimed = keepClaimedFocus && document.activeElement !== null && document.activeElement !== document.body;
     const tab = tabHere();
-    const place = tab === undefined ? undefined : tabPlace(profileHere(), tab);
+    const place = placeHere();
     const kept = place === undefined ? undefined : viewOf(place);
     const arriving = navigationType === "PUSH" || (navigationType === "REPLACE" && inPlace);
     if (arriving && !sameView && !claimed && !placesFocus) {
@@ -198,7 +224,7 @@ export function useFocusOnNavigate(keepClaimedFocus = false, placesFocus = false
     // After this commit: a long list reaches its full height in its own layout effect.
     if (navigationType === "POP" && saved && !placesFocus) {
       restoring = tab;
-      queueMicrotask(() => keepPlace(saved, heading.current, returnedTo()));
+      queueMicrotask(() => keepPlace(stillGood(saved) ?? topOfPage, heading.current, returnedTo()));
     }
 
     // Capture: a click is saved before its link adds an entry, and a row's scrollend does not bubble.
