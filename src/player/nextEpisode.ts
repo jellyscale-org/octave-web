@@ -1,6 +1,6 @@
 import type { Episode, Season } from "../contract/models.ts";
 import { episodeNumbers, episodeTitle } from "../data/episodeWords.ts";
-import { orderedEpisodes, orderedSeasons } from "../data/titleDetails.ts";
+import { orderedEpisodes } from "../data/titleDetails.ts";
 import { untrusted } from "../data/untrusted.ts";
 import { words } from "../words.ts";
 
@@ -39,17 +39,16 @@ function actionOf(episode: Episode): string {
   return words["action.playEpisode"]({ season: episode.seasonNumber, episode: episode.number });
 }
 
-// The next ready episode after this one: the rest of its season, then the seasons after it as the show lists them.
+// The very next episode, if it is ready: the rest of its season, then the seasons after it as the show lists them.
+// A regular episode is never followed by a special; a special is followed by the next ready special.
+// This rule belongs on the server: remove it once the server names the next episode.
 export function nextAfter(seasons: readonly Season[], currentId: string): NextUp | undefined {
-  const ordered = orderedSeasons(seasons);
-  const at = ordered.findIndex((season) => season.episodes.some((episode) => episode.id === currentId));
+  const inSpecials = seasons.some((season) => season.specials && season.episodes.some((episode) => episode.id === currentId));
+  const episodes = seasons.filter((season) => season.specials === inSpecials).flatMap((season) => orderedEpisodes(season.episodes));
+  const at = episodes.findIndex((episode) => episode.id === currentId);
   if (at < 0) return undefined;
-  for (const [index, season] of ordered.slice(at).entries()) {
-    const episodes = orderedEpisodes(season.episodes);
-    // This season carries on after the episode playing; a later one starts at its first.
-    const after = index === 0 ? episodes.findIndex((episode) => episode.id === currentId) + 1 : 0;
-    const next = episodes.slice(after).find((episode) => episode.ready);
-    if (next) return { id: next.id, label: nameOf(next), line: episodeLine(next), action: actionOf(next) };
-  }
-  return undefined;
+  const after = episodes.slice(at + 1);
+  const next = inSpecials ? after.find((episode) => episode.ready) : after[0];
+  if (!next?.ready) return undefined;
+  return { id: next.id, label: nameOf(next), line: episodeLine(next), action: actionOf(next) };
 }
