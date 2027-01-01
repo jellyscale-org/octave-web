@@ -395,10 +395,16 @@ export interface PinRequest {
   pin: string;
 }
 
+export interface PlayRequestMaxPicture {
+  height: number;
+  width: number;
+}
+
 export interface PlayRequest {
   audioTrackId?: string;
   device: DeviceStatement;
   maxBitrate?: number;
+  maxPicture?: PlayRequestMaxPicture;
   preferredAudioLanguage?: string;
   preferredSubtitleLanguage?: string;
   renditionId?: string;
@@ -530,6 +536,7 @@ export interface ProtectionStatus {
 
 export interface Refusal {
   action: string;
+  playsWithout?: readonly string[];
   reason: string;
   service: string;
 }
@@ -838,4 +845,4 @@ export interface WidePicture {
 export const service = "jellyscale";
 export const actions = ["ask-operator", "check-address", "choose-another", "enter-pin", "play-again", "reload", "reload-playlist", "retry", "sign-in", "sign-in-again", "switch-profile", "update-app"] as const;
 export type Action = (typeof actions)[number];
-export const reasons = ["access-changed", "account-off", "account-stream-limit", "cannot-approve", "cannot-convert-now", "cannot-play-yet", "code-ended", "collection-changed", "collection-full", "collection-not-found", "conversion-stopped", "data-cap-not-met", "device-cannot-play", "device-not-found", "failed", "film-changed", "film-gone", "film-unreadable", "invalid-range", "invalid-request", "last-person", "limited-profile", "list-changed", "machines-busy", "machines-too-slow", "management-required", "match-changed", "match-not-found", "metadata-provider-not-configured", "metadata-provider-unavailable", "name-not-valid", "name-taken", "no-access", "not-allowed", "not-offered", "not-ready", "not-signed-in", "operator-required", "permission-left-out", "picture-not-found", "pin-invalid", "pin-not-valid", "pin-rate-limited", "pin-required", "playback-ended", "proof-other-person", "provider-cannot-renew", "provider-did-not-ask", "provider-refused", "provider-unavailable", "rendition-unavailable", "request-timed-out", "sign-in-ended", "stream-moved", "subtitle-preparing", "title-not-found", "too-busy", "too-many-codes", "too-many-collections", "too-many-people", "track-not-found", "track-unavailable", "unavailable", "unknown-address", "version-not-found", "version-not-served", "wrong-origin"] as const;
+export const reasons = ["access-changed", "account-off", "account-stream-limit", "cannot-approve", "cannot-convert-now", "cannot-play-yet", "code-ended", "collection-changed", "collection-full", "collection-not-found", "conversion-stopped", "data-cap-not-met", "device-cannot-play", "device-not-found", "failed", "film-changed", "film-gone", "film-unreadable", "invalid-range", "invalid-request", "last-person", "limited-profile", "list-changed", "machines-busy", "machines-too-slow", "management-required", "match-changed", "match-not-found", "metadata-provider-not-configured", "metadata-provider-unavailable", "name-not-valid", "name-taken", "no-access", "not-allowed", "not-offered", "not-ready", "not-signed-in", "operator-required", "permission-left-out", "picture-limit-not-met", "picture-not-found", "pin-invalid", "pin-not-valid", "pin-rate-limited", "pin-required", "playback-ended", "proof-other-person", "provider-cannot-renew", "provider-did-not-ask", "provider-refused", "provider-unavailable", "rendition-unavailable", "request-timed-out", "sign-in-ended", "stream-moved", "subtitle-preparing", "title-not-found", "too-busy", "too-many-codes", "too-many-collections", "too-many-people", "track-not-found", "track-unavailable", "unavailable", "unknown-address", "version-not-found", "version-not-served", "wrong-origin"] as const;

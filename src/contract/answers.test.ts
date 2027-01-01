@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { decodeContinueWatching, decodeFilmDetails, decodePlayback } from "./answers.ts";
+import { decodeContinueWatching, decodeFilmDetails, decodePlayback, decodeRefusal } from "./answers.ts";
 
 interface ContractDocument {
   paths: Record<string, {
@@ -64,4 +64,11 @@ test("a sound in a stream of its own keeps the names its stream has for it", () 
 
   assert.deepEqual(sent?.hlsRenditions, separatePlayback.audio[0]?.hlsRenditions);
   assert.equal(later && "hlsRenditions" in later, false);
+});
+
+test("a refusal says what the film plays without, where the server names it", () => {
+  const body = { service: "jellyscale", reason: "picture-limit-not-met", action: "choose-another", playsWithout: ["maxPicture"] };
+  assert.deepEqual(decodeRefusal(body).playsWithout, ["maxPicture"]);
+  assert.equal("playsWithout" in decodeRefusal({ ...body, playsWithout: undefined }), false);
+  assert.equal("playsWithout" in decodeRefusal({ ...body, playsWithout: "maxPicture" }), false);
 });

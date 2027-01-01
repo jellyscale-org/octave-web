@@ -109,7 +109,7 @@ function Playback({ details, versionId, resumeAt, picks }: { details: Playable; 
   const kind = details.kind;
   const next = useNextUp(details.kind === "episode" ? details.showId : undefined, details.id);
   const showArt = useShowArt(details.kind === "episode" ? details.showId : undefined);
-  const chooseVersion = useChooseVersion(details, versionId, state.status === "refused" ? state.versionId : undefined, [...(picks.tried ?? []), ...(state.status === "refused" ? (state.tried ?? []) : [])], back.to);
+  const chooseVersion = useChooseVersion(details, versionId, state.status === "refused" ? state.versionId : undefined, picks.tried ?? [], back.to);
 
   if (state.status === "starting") return <Starting />;
   if (state.status === "refused") {

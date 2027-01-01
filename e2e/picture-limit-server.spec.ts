@@ -6,16 +6,16 @@ import { fadesEnded, filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
 
-// A release build signed in to the local fake of jellyscale. "12 Rooms" has a 4K and a 1080p version, both larger than
-// a 720p limit; the `fake-renditions` cookie makes the fake list renditions of them.
+// A release build signed in to the local fake of jellyscale. "12 Rooms" has a 4K and a 1080p version.
 test.use({ storageState: emptyBrowser });
 
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const upTo = (lines: string) => words["limit.upTo"]({ size: words["limit.size"]({ lines }) });
 
 interface PlayBody {
+  maxPicture?: { width: number; height: number };
   maxBitrate?: number;
-  renditionId?: string;
+  versionId?: string;
   startMs?: number;
 }
 
@@ -46,7 +46,6 @@ async function openFilm(page: Page) {
 
 test("a limit set in Settings stays, holds every Play, and can be changed while the film plays", async ({ page }) => {
   const sent = playsSent(page);
-  await page.context().addCookies([{ name: "fake-renditions", value: "1", url: fakeServerAddress }]);
   await seedSignIn(page, page.request);
   await setLimit(page, "720");
   await expectNoSeriousFinding(page);
@@ -57,7 +56,9 @@ test("a limit set in Settings stays, holds every Play, and can be changed while 
   await expect(play).toContainText(upTo("720"));
   await play.click();
   await filmOpened(page);
-  expect(sent.at(-1)).toMatchObject({ maxBitrate: 7_152_000, renditionId: "rendition-720" });
+  expect(sent.at(-1)?.maxPicture).toEqual({ width: 1280, height: 720 });
+  expect(sent.at(-1)?.maxBitrate).toBeUndefined();
+  expect(sent.at(-1)?.versionId).toBeUndefined();
 
   await expect.poll(() => page.locator("video").evaluate((video: HTMLVideoElement) => video.currentTime)).toBeGreaterThan(1);
   await showTheBand(page);
@@ -99,13 +100,12 @@ test("a limit set in Settings stays, holds every Play, and can be changed while 
   await expect(here).toBeVisible();
   await expect(row).toBeFocused();
   await expect.poll(() => sent.length).toBe(2);
-  expect(sent[1]).toMatchObject({ maxBitrate: 1_968_000, renditionId: "rendition-360" });
+  expect(sent[1]?.maxPicture).toEqual({ width: 640, height: 360 });
   expect(sent[1]?.startMs).toBeGreaterThan(0);
 });
 
 test("in a narrow window the choices are a list in the facts' place", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.context().addCookies([{ name: "fake-renditions", value: "1", url: fakeServerAddress }]);
   await seedSignIn(page, page.request);
   const sent = playsSent(page);
   await (await openFilm(page)).click();
@@ -122,39 +122,23 @@ test("in a narrow window the choices are a list in the facts' place", async ({ p
   await page.keyboard.press("Enter");
   await expect(row).toBeFocused();
   await expect(row).toContainText(upTo("1080"));
-  await expect.poll(() => sent.at(-1)?.maxBitrate).toBe(15_792_000);
+  await expect.poll(() => sent.at(-1)?.maxPicture).toEqual({ width: 1920, height: 1080 });
 });
 
 test("a limit that can't be met is said, and the film can play without it this once", async ({ page }) => {
   const sent = playsSent(page);
-  await page.context().addCookies([{ name: "fake-renditions", value: "own", url: fakeServerAddress }]);
+  await page.context().addCookies([{ name: "fake-limit", value: "cannot", url: fakeServerAddress }]);
   await seedSignIn(page, page.request);
   await setLimit(page, "720");
   await (await openFilm(page)).click();
-  await expect(page.getByRole("heading", { name: words["reason.server.data-cap-not-met.title"]({ kind: "film", titleNamed: "yes", title: isolate("12 Rooms") }) })).toBeVisible();
+  await expect(page.getByRole("heading", { name: words["reason.server.picture-limit-not-met.title"]({ kind: "film", titleNamed: "yes", title: isolate("12 Rooms") }) })).toBeVisible();
   await expectNoSeriousFinding(page);
   const without = page.getByRole("button", { name: words["limit.playWithout"]() });
   await expect(without).toBeFocused();
-  expect(sent).toHaveLength(0);
+  expect(sent).toHaveLength(1);
 
   await without.press("Enter");
   await filmOpened(page);
-  expect(sent.at(-1)?.maxBitrate).toBeUndefined();
+  expect(sent.at(-1)?.maxPicture).toBeUndefined();
   await (await openFilm(page)).getByText(upTo("720")).waitFor();
-});
-
-test("an HDR picture the server can't make plays in SDR at the same size, with nothing said", async ({ page }) => {
-  const sent = playsSent(page);
-  // A display that shows HDR, which the browser under test does not report.
-  await page.addInitScript(() => {
-    const original = window.matchMedia.bind(window);
-    window.matchMedia = (query: string) =>
-      query === "(dynamic-range: high)" ? Object.defineProperty(original(query), "matches", { value: true }) : original(query);
-  });
-  await page.context().addCookies([{ name: "fake-renditions", value: "hdr", url: fakeServerAddress }]);
-  await seedSignIn(page, page.request);
-  await setLimit(page, "720");
-  await (await openFilm(page)).click();
-  await filmOpened(page);
-  expect(sent.map((body) => [body.maxBitrate, body.renditionId])).toEqual([[7_152_000, "rendition-720-hdr"], [7_152_000, "rendition-720"]]);
 });

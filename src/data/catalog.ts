@@ -47,7 +47,8 @@ export type ListFilters = Pick<CatalogRequest, "genre" | "watched">;
 
 export type CatalogResult<T> =
   | { kind: "ok"; value: T }
-  | { kind: "refused"; reason: string; action: Action }
+  // playsWithout: the limits a Play could drop to play the film as it is, where Play names them.
+  | { kind: "refused"; reason: string; action: Action; playsWithout?: readonly string[] }
   // The server answered as something else, or not at all.
   | { kind: "failed" };
 
@@ -107,7 +108,8 @@ export function decoded<T>(answer: Answer, decode: (body: unknown) => T): Catalo
     }
   }
   if (answer.kind === "refused") {
-    return { kind: "refused", reason: answer.refusal.reason, action: nextAction(answer.refusal) };
+    const { reason, playsWithout } = answer.refusal;
+    return { kind: "refused", reason, action: nextAction(answer.refusal), ...(playsWithout ? { playsWithout } : {}) };
   }
   return { kind: "failed" };
 }
