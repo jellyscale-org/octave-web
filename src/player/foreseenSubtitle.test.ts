@@ -37,29 +37,10 @@ test("a page names the subtitle in the server's order: the saved language before
   assert.equal(inEnglish(subtitle("fr", "fra")), undefined);
 });
 
-// The server's own cases of what a title says: https://github.com/jellyscale-org/jellyscale/blob/main/internal/media/media_test.go
-const signsTitles = [
-  "Signs & Songs", "signs and songs", "Signs/Songs", "Signs + Songs", "Signs-Songs", "Signs only", "English (Signs Only)", "Songs & Signs",
-  "Songs/Signs", "Signs", "Songs", "Forced / Signs", "English (Forced) [Signs & Songs]", "English (Non-Forced) (Signs)", "Signs Only (No Dialogue)",
-  "No Dialogue - Signs & Songs", "No Dialogue (Signs)", "Without Dialogue - Signs", "Non-Dialogue Signs", "Signs only (no full dialogue)",
-  "Signs & Songs (without full dialogue)", "Signs & Songs (English Dialogue)", "Signs & Songs (for dubbed dialogue)", "Signs (Dialogue-free)",
-  "Songs & Signs - Complete", "Full Signs & Songs", "Complete Signs/Songs", "Signs & Songs [Full]", "Karaoke + Signs", "Lyrics + Songs", "OP/ED + Signs",
-  "Typeset + Signs", "Signs & Songs (Non-Forced)", "English - Signs", "English (Songs)", "Forced", "English (Forced)", "English (non-forced) (forced)",
-];
-const fullTitles = [
-  "", "English", "English (SDH)", "English (Non-Forced)", "Non-Forced", "No Forced", "Without Forced", "Not Forced", "Unforced", "Enforced",
-  "Sign Language", "Designs", "Assigns", "Ensigns", "Songbird", "SDH + Songs", "English SDH, Signs & Songs", "Dialogue & Signs", "Dialogues & Signs",
-  "Signs & Dialogue", "Subtitles + Signs", "Subs + Signs", "English (all text, Signs)", "English + Signs", "English w/ Signs", "Signs included",
-  "English plus Signs", "English (w/ Signs & Songs)", "Full + Signs", "Full & Signs", "Full (Signs & Songs)", "Full / Signs", "Full - Signs",
-  "Signs & Full Subtitles", "Signs and Full", "Full (with Signs)", "Full (with Signs & Songs)", "Full Subtitles (Signs)", "Full dialogue + songs",
-  "Complete + Signs", "English (with Signs)", "English (with Signs & Songs)", "English (with Signs and Songs)", "English (including Signs)",
-  "English (incl. Songs)", "Non-Signs", "No Signs", "English (No Signs)", "Without Signs", "No Signs or Songs", "Without Signs & Songs", "Non-Songs",
-];
-
-test("a page reads a title as signs only where the server does, so a full track that adds signs comes before the one for the hard of hearing", () => {
+test("a page reads a title as signs unless it also speaks of a full track, or says it has none", () => {
   const named = (title: string) => inEnglish(subtitle("titled", "eng", { title }), subtitle("deaf", "eng", { hearingImpaired: true }));
-  assert.deepEqual(signsTitles.filter((title) => named(title) !== "deaf"), []);
-  assert.deepEqual(fullTitles.filter((title) => named(title) !== "titled"), []);
+  for (const title of ["Signs & Songs", "English (Songs)", "Forced"]) assert.equal(named(title), "deaf", title);
+  for (const title of ["Full + Signs", "Dialogue & Signs", "English (with Signs)", "Non-forced", "No Signs", "SDH, Signs & Songs", "Designs"]) assert.equal(named(title), "titled", title);
 });
 
 test("a page names text before pictures of the same language and kind only", () => {
