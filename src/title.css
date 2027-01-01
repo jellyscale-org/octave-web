@@ -250,6 +250,11 @@
   .title-page .title-card--poster .title-card__scrim {
     display: block;
   }
+
+  /* The poster standing in fills the stage too, so the scrim does. */
+  .title-page .title-card[data-stand-in="shown"] .title-card__scrim {
+    clip-path: none;
+  }
 }
 
 /* ---------- A show's seasons ---------- */

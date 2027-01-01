@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { useViewer } from "../data/viewer.tsx";
 import { changeWatching, refusedWords } from "../data/watchActions.ts";
 import type { Question, WatchRow } from "../data/watched.ts";
@@ -11,6 +11,7 @@ import { MenuPanel } from "./MenuPanel.tsx";
 import { endInsideRow, showRow, type MenuPoint } from "./menuPlacement.ts";
 import type { TitleList } from "./titleLists.ts";
 import type { MatchTitle } from "./useMatchWindow.tsx";
+import { usePictureLimit } from "./usePictureLimit.ts";
 
 // Resume turning into Play would narrow and lower it, moving More from under the pointer: Play keeps its size while the
 // page stays. Answers how to let it go, where nothing came of the press.
@@ -80,6 +81,8 @@ interface TitleMoreMenuProps {
 // More's rows, or the list one of them opened, in the same panel. Back and Escape go to the rows before Escape closes.
 export function TitleMoreMenu({ title, startOver, marks, questionFor, lists, problem, failure, focusId, menu, asSheet, anchor, onAsk, onFailure, onCorrect, onClose, onList, onBack }: TitleMoreMenuProps) {
   const viewer = useViewer();
+  const limit = usePictureLimit();
+  const noteId = useId();
   const [listing, setListing] = useState<TitleList["key"] | undefined>(focusId === undefined ? undefined : "version");
   // The list last opened, whose row takes focus back.
   const left = useRef(listing);
@@ -87,8 +90,19 @@ export function TitleMoreMenu({ title, startOver, marks, questionFor, lists, pro
   const lastFocused = useRef(-1);
   // Whether this opening still shows its rows, for an answer that comes late.
   const showsRows = useRef(false);
-  const list = lists.find((item) => item.key === listing && item.choices.length > 0);
+  const limits: TitleList = {
+    key: "limit",
+    label: words["limit.name"](),
+    note: words["limit.keptForAll"](),
+    value: limit.current,
+    choices: limit.choices,
+    onPick: limit.pick,
+  };
+  const list = [...lists, limits].find((item) => item.key === listing && item.choices.length > 0);
   const listed = list?.key;
+  // The rows and the limits may pass the usual height; a long list of tracks may not. Read as the menu follows More.
+  const tall = useRef(true);
+  tall.current = !list || listed === "limit";
   const name = list?.label ?? title.name;
   const rowClass = asSheet ? "sheet-row" : "menu__item";
   // A menu may hold only its rows: with the problem among them, they are a group of buttons.
@@ -141,7 +155,9 @@ export function TitleMoreMenu({ title, startOver, marks, questionFor, lists, pro
   }
 
   function pick(id: string) {
-    list?.onPick(id);
+    if (list?.onPick(id) === false) {
+      return onFailure(`${words["reason.octave.octave-failed.title"]()} ${words["reason.octave.octave-failed.body"]()}`);
+    }
     onClose();
   }
 
@@ -195,22 +211,30 @@ export function TitleMoreMenu({ title, startOver, marks, questionFor, lists, pro
       menu={menu}
       asSheet={asSheet}
       name={name}
+      heading={list?.note ? title.name : name}
       rowsApart
-      anchor={anchor}
+      anchor={() => ({ ...anchor(), tall: tall.current })}
       onKeyDown={onKeyDown}
       onFocus={(event) => { lastFocused.current = stopsIn(menu.current).indexOf(event.target); }}
       onClose={onClose}
     >
       {failure && <p className="menu__failure menu__alert" role="alert" key={failure.attempt}><Icon name="alert" />{failure.message}</p>}
-      <div className="menu__body" role={grouped ? "group" : "menu"} aria-label={name} onClickCapture={ignoreSecondPress}>
+      <div className="menu__body" role={grouped ? "group" : "menu"} aria-label={name} aria-describedby={list?.note ? noteId : undefined} onClickCapture={ignoreSecondPress}>
         {list && (
           <ul className="menu__list menu__list--pinned" role="none">
             <li role="none">
-              <button className={`${rowClass} menu__back`} type="button" role="menuitem" onClick={back}>
+              <button
+                className={`${rowClass} menu__back`}
+                type="button"
+                role="menuitem"
+                aria-label={list.note && `${list.label}, ${words["action.back"]()}`}
+                onClick={back}
+              >
                 <Icon name="caret-left" />
-                <span>{words["action.back"]()}</span>
+                <span>{list.note ? list.label : words["action.back"]()}</span>
               </button>
             </li>
+            {list.note && <li className="menu__foot" id={noteId} aria-hidden="true">{list.note}</li>}
             {list.choices.filter((choice) => choice.pinned).map(choiceRow)}
           </ul>
         )}
@@ -236,6 +260,7 @@ export function TitleMoreMenu({ title, startOver, marks, questionFor, lists, pro
                   <button className={rowClass} type="button" role={rowRole} onClick={onCorrect}>{words["match.choose"]({ kind: title.kind })}</button>
                 </li>
               )}
+              <ListRow list={limits} rowClass={rowClass} role={rowRole} onOpen={openList} />
             </>
           )}
         </ul>
@@ -248,12 +273,15 @@ export function TitleMoreMenu({ title, startOver, marks, questionFor, lists, pro
 function ListRow({ list, rowClass, role, onOpen }: { list: TitleList; rowClass: string; role?: "menuitem"; onOpen: (key: TitleList["key"]) => void }) {
   const opens = list.choices.length > 0;
   const waiting = list.value === undefined;
+  const forAll = list.key === "limit";
   return (
-    <li role="none">
+    <li className={forAll ? "menu__for-all" : undefined} role="none">
+      {forAll && <p className="menu__foot" aria-hidden="true">{words["limit.everything"]()}</p>}
       <button
         className={`${rowClass} menu__opens`}
         type="button"
         role={role}
+        aria-label={forAll ? words["limit.rowName"]({ value: list.value ?? "" }) : undefined}
         aria-haspopup={opens ? "menu" : undefined}
         data-list={list.key}
         aria-disabled={!opens || undefined}
