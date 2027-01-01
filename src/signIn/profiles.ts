@@ -83,12 +83,12 @@ export function forgetProfiles(): void {
   set(empty);
 }
 
-// Home, drawn afresh as the profile now acted as: nothing the page holds in memory of the one before survives, nor
+// Home, or the route asked for, drawn afresh as the profile now acted as: nothing the page holds in memory of the one before survives, nor
 // the poster colors that show what it browsed and the tracks it keeps.
-function openHomeAfresh() {
+function openHomeAfresh(route = "/") {
   clearKeptColors();
   clearKeptTracks();
-  window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#/`);
+  window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${route}`);
   window.location.reload();
 }
 
@@ -105,7 +105,7 @@ export function dropSwitch(): void {
 }
 
 // Chosen here: only the server's yes changes anything, and then Home opens as that profile.
-export async function selectProfile(profile: { id: string }): Promise<"failed" | "selected" | "dropped"> {
+export async function selectProfile(profile: { id: string }, route?: string): Promise<"failed" | "selected" | "dropped"> {
   if (switching) return "dropped";
   const ask = {};
   switching = ask;
@@ -115,7 +115,7 @@ export async function selectProfile(profile: { id: string }): Promise<"failed" |
     switching = null;
     return "failed";
   }
-  openHomeAfresh();
+  openHomeAfresh(route);
   return "selected";
 }
 

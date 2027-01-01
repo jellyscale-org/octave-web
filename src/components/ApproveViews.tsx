@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { dayFormat } from "../data/accountLine.ts";
 import { shortName } from "../data/untrusted.ts";
 import { actionLabels, kindOf, notYet, outcomeWords, type Action, type Message, type Outcome } from "../pages/approveWords.ts";
+import { devicesRoute } from "../signIn/arrival.ts";
 import type { TvDevice } from "../signIn/tvApproval.ts";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
@@ -271,7 +272,7 @@ function SignOutLater({ onFollow }: { onFollow: () => void }) {
   return (
     <p className="sign-in__address">
       {before}
-      <Link className="approve__link" to="/settings" state={{ section: "devices" }} onClick={onFollow}>{section}</Link>
+      <Link className="approve__link" to={devicesRoute} onClick={onFollow}>{section}</Link>
       {after}
     </p>
   );

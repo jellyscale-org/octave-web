@@ -241,6 +241,28 @@ test("the approved step's link opens Settings at Signed-in devices, with focus o
   await expect(section).toBeInViewport({ ratio: 1 });
 });
 
+// Signing in to approve asks who's watching first; the link still ends at the devices, whoever is chosen.
+for (const { choice, profile } of [{ choice: "the profile already in use", profile: "Maya" }, { choice: "another profile", profile: "Sam" }]) {
+  test(`after a new sign-in, choosing ${choice} opens Settings at Signed-in devices`, async ({ page, request, context }) => {
+    await page.setViewportSize({ width: 390, height: 640 });
+    await steer(context, "fake-profiles", "Maya,Sam");
+    await chooseOutcome(context, "provider");
+    await page.goto(`${fakeServerAddress}tv?code=${await waitingTv(request)}`);
+    await page.getByRole("link", { name: "Continue" }).click();
+    await approveButton(page).click();
+    await page.getByRole("link", { name: "Signed-in devices", exact: true }).click();
+
+    await expect(heading(page, "Who’s watching?")).toBeFocused();
+    await button(page, profile).click();
+
+    const section = page.getByRole("heading", { level: 2, name: "Signed-in devices", exact: true });
+    await expect(section).toBeFocused();
+    await expect(page.getByRole("button", { name: /^Sign out/ }).first()).toBeVisible();
+    await expect(section).toBeInViewport({ ratio: 1 });
+    await expect(page).toHaveURL(`${fakeServerAddress}#/settings`);
+  });
+}
+
 test("a sign-in that brings back no proof: the fallback, then once more from there, never by itself", async ({ page, request, context }) => {
   const sent = recordRequests(page);
   const code = await waitingTv(request);

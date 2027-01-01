@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { AddProfileDialog } from "../components/AddProfileDialog.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
 import { backWord, useGoBack } from "../components/goBack.ts";
@@ -8,6 +8,7 @@ import { PersonDisc, useTabBar } from "../components/TabBar.tsx";
 import { currentPerson, type Profile } from "../data/people.ts";
 import { personWords } from "../data/personWords.ts";
 import { useViewer } from "../data/viewer.tsx";
+import { devicesRoute } from "../signIn/arrival.ts";
 import { selectProfile, stopAskingWho, switchingProfile, useProfiles } from "../signIn/profiles.ts";
 import { useSession } from "../signIn/session.ts";
 import { words } from "../words.ts";
@@ -28,6 +29,7 @@ function WhoBack() {
 export function WhosWatching({ afterSignIn = false }: { afterSignIn?: boolean }) {
   const heading = useFocusOnNavigate();
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
   const viewer = useViewer();
   const narrow = useTabBar();
   const { list } = useProfiles();
@@ -50,13 +52,15 @@ export function WhosWatching({ afterSignIn = false }: { afterSignIn?: boolean })
 
   // While a switch is out, nothing more is chosen. The profile in use opens Home in place of this page, as a switch does.
   async function choose(profile: Profile) {
+    // Asked on the way to the devices list, the answer goes there; anywhere else it opens Home.
+    const toDevices = `${pathname}${search}` === devicesRoute;
     if (switchingProfile()) return;
     if (profile.id === currentPerson()?.id) {
       stopAskingWho();
-      navigate("/", { replace: true });
+      if (!toDevices) navigate("/", { replace: true });
       return;
     }
-    const outcome = await selectProfile(profile);
+    const outcome = await selectProfile(profile, toDevices ? devicesRoute : "/");
     if (outcome === "failed") viewer.notify(words["profile.switchFailed"]());
   }
 
