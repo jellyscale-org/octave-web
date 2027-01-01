@@ -85,6 +85,13 @@ test("a poster the server is too busy to send shows its title's card from the fi
   await expect.poll(() => card.locator("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
   await expect(card.locator("img")).toHaveCSS("opacity", "1");
   expect(await card.boundingBox()).toEqual(before);
+
+  // Drawn again, it counts as a picture that loads, with no title card under it.
+  await page.getByRole("link", { name: "Shows", exact: true }).click();
+  await expect(card).toHaveCount(0);
+  await page.goBack();
+  await expect.poll(() => card.locator("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+  await expect(title).toHaveCount(0);
 });
 
 test("a poster on another origin is never asked for, and its card keeps its letter", async ({ page }) => {

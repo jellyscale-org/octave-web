@@ -231,8 +231,8 @@ export async function askPoster(address: string): Promise<Answer> {
 }
 
 // A poster's bytes, for working out its color where no drawn copy already has: asked for with nothing of the
-// account, never redirected, and undefined where the picture could not be had.
-export async function fetchPosterBlob(address: string): Promise<Blob | undefined> {
+// account, never redirected, and undefined where the picture could not be had or `signal` gave up on it.
+export async function fetchPosterBlob(address: string, signal = AbortSignal.timeout(answerWait)): Promise<Blob | undefined> {
   const own = posterAddress(address);
   if (own === undefined) return undefined;
   try {
@@ -241,7 +241,7 @@ export async function fetchPosterBlob(address: string): Promise<Blob | undefined
       credentials: "omit",
       redirect: "error",
       referrerPolicy: "no-referrer",
-      signal: AbortSignal.timeout(answerWait),
+      signal,
     });
     return response.ok ? await response.blob() : undefined;
   } catch {

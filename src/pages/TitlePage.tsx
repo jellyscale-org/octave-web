@@ -88,10 +88,13 @@ export function TitlePage() {
   const sample = findTitle(details.id, viewer.historyOf);
   const entry = entryFor(continued, details.id);
   if (details.kind !== "film" && details.kind !== "show") return null;
+  const shown = sample ?? displayed(details, details.kind);
+  // The page's color is its poster's, which the page doesn't draw while a wide picture stands in its place.
+  const posterUnseen = Boolean(shown.art?.poster && (shown.art.wide ?? shown.art.lettered));
   return (
     <>
       {/* Another picture or name, once its match is corrected, gives the page another color. */}
-      <TitleColor key={`${details.id} ${details.poster ?? details.name}`} title={sample ?? displayed(details, details.kind)} />
+      <TitleColor key={`${details.id} ${details.poster ?? details.name}`} title={shown} loadPicture={posterUnseen} />
       <TitleBack parent={parent} name={details.name} />
       {details.kind === "film"
         ? <FilmPage key={details.id} details={details} sample={sample} entry={entry} waited={waited} tried={choice.titleId === details.id ? choice.tried : undefined} />
