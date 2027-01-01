@@ -160,7 +160,7 @@ test("a show offers Play episode 1 from season 1, with no place and no watched m
   await expect(play).toBeFocused();
   await expect(page.getByRole("tab", { name: "Season 1" })).toHaveAttribute("aria-selected", "true");
   await moreButton(page).click();
-  await expect(page.getByRole("menuitem")).toHaveText([/^Audio/, /^Subtitles/]);
+  await expect(page.getByRole("menuitem")).toHaveText([/^Audio/, /^Subtitles/, /^Picture limit/]);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("progressbar")).toHaveCount(0);
   await expect(page.getByText(/Watched|you stopped here|left, ends at/)).toHaveCount(0);

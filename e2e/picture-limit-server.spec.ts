@@ -5,6 +5,7 @@ import { words } from "../src/words.ts";
 import { fadesEnded, filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
+import { moreButton } from "./titleMore.ts";
 
 // A release build signed in to the local fake of jellyscale. "12 Rooms" has a 4K and a 1080p version.
 test.use({ storageState: emptyBrowser });
@@ -102,6 +103,71 @@ test("a limit set in Settings stays, holds every Play, and can be changed while 
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[1]?.maxPicture).toEqual({ width: 640, height: 360 });
   expect(sent[1]?.startMs).toBeGreaterThan(0);
+});
+
+const inMore = (page: Page) => page.getByRole("menuitem", { name: new RegExp(`^${words["limit.name"]()}, .*, every film and show$`) });
+
+async function chooseInMore(page: Page, name: string) {
+  await moreButton(page).click();
+  await inMore(page).click();
+  await page.getByRole("menuitemradio", { name, exact: true }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(moreButton(page)).toBeFocused();
+}
+
+test("a size chosen in a film's More applies at once, to the next Play and in Settings", async ({ page }) => {
+  const sent = playsSent(page);
+  await seedSignIn(page, page.request);
+  const play = await openFilm(page);
+  await moreButton(page).press("Enter");
+  await expect(page.getByRole("menuitem").last()).toHaveAccessibleName(`${words["limit.name"]()}, ${words["limit.best"]()}, every film and show`);
+  await expect(page.getByText("Every film and show", { exact: true })).toBeVisible();
+  await expectNoSeriousFinding(page);
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByRole("menu", { name: words["limit.name"]() })).toHaveAccessibleDescription("Kept on this device for every film and show.");
+  const choices = page.getByRole("menuitemradio");
+  await expect(choices).toHaveText([words["limit.best"](), ...["1080", "720", "540", "360", "240"].map(upTo)]);
+  await expect(choices.first()).toBeChecked();
+  await expect(choices.first()).toBeFocused();
+  await expectNoSeriousFinding(page);
+  await page.keyboard.press("Escape");
+  await expect(inMore(page)).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(moreButton(page)).toBeFocused();
+  await expect(play).toHaveAccessibleName(new RegExp(`^12 Rooms, ${words["action.play"]()}, ${upTo("720")}`));
+  await chooseInMore(page, words["limit.best"]());
+  await expect(play).not.toContainText("Up to");
+  await chooseInMore(page, upTo("360"));
+
+  await page.goto(`${fakeServerAddress}#/settings`);
+  await expect(page.getByRole("button", { name: new RegExp(`^${words["limit.name"]()}`) })).toContainText(upTo("360"));
+  await (await openFilm(page)).click();
+  await filmOpened(page);
+  expect(sent.at(-1)?.maxPicture).toEqual({ width: 640, height: 360 });
+});
+
+test("a size the browser can't keep is refused in More in the words Settings uses, and Play is as it was", async ({ page }) => {
+  await seedSignIn(page, page.request);
+  const play = await openFilm(page);
+  await moreButton(page).click();
+  await inMore(page).click();
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => { throw new DOMException("Storage is full", "QuotaExceededError"); };
+  });
+  await page.getByRole("menuitemradio", { name: upTo("720") }).click();
+  await expect(page.getByRole("alert")).toHaveText(`${words["reason.octave.octave-failed.title"]()} ${words["reason.octave.octave-failed.body"]()}`);
+  await expect(page.getByRole("menuitemradio", { name: words["limit.best"]() })).toBeChecked();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(moreButton(page)).toBeFocused();
+  await expect(play).not.toContainText("Up to");
 });
 
 test("in a narrow window the choices are a list in the facts' place", async ({ page }) => {

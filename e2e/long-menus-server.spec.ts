@@ -4,6 +4,7 @@ import { words } from "../src/words.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
+import { expectNoSidewaysScroll, setTextSize, sidewaysPhones } from "./sideways.ts";
 import { expectInUse, moreButton, moreRow, openList } from "./titleMore.ts";
 
 // A release build signed in to the local fake of jellyscale. Thirty Voices has thirty subtitles, so its Subtitles
@@ -205,6 +206,49 @@ test.describe("an open menu widened from a sheet past 600 px lands by its button
       await expectClearOfButtonAndHeader(page, wide);
     }).toPass();
   });
+});
+
+// Goes down a list from its first stop to its last with the keyboard. Each is whole in the window, with nothing over it.
+async function expectEachReached(page: Page, stops: Locator) {
+  await expect(stops.first()).toBeVisible();
+  await page.keyboard.press("Home");
+  for (const stop of await stops.all()) {
+    await expect(stop).toBeFocused();
+    await expect(stop).toBeInViewport({ ratio: 0.99 });
+    expect(await pressable(stop)).toBe(true);
+    await page.keyboard.press("ArrowDown");
+  }
+}
+
+// In the shortest window a row of double-sized text is taller than the room, so none shows whole.
+const fitsARow = (size: { height: number }, text: number) => size.height > 300 || text === 100;
+
+for (const size of [{ width: 320, height: 700 }, ...sidewaysPhones]) {
+  for (const text of [100, 200].filter((percent) => fitsARow(size, percent))) {
+    test(`at ${size.width} by ${size.height} and ${text}% text, the keyboard reaches every row of More and every picture limit`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.context().addCookies([{ name: "fake-continue", value: "yes", url: fakeServerAddress }]);
+      await seedSignIn(page, page.request);
+      await page.goto(`${fakeServerAddress}#/title/film-rooms`);
+      await expect(page.getByRole("heading", { level: 1, name: "12 Rooms" })).toBeVisible();
+      await setTextSize(page, text);
+      await moreButton(page).press("Enter");
+      await expectEachReached(page, page.getByRole("menuitem"));
+      await page.keyboard.press("End");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("menuitemradio", { checked: true })).toBeInViewport({ ratio: 0.99 });
+      await expectEachReached(page, page.getByRole("menuitem").or(page.getByRole("menuitemradio")));
+      await expectNoSidewaysScroll(page);
+    });
+  }
+}
+
+test("with the room for it, More's picture limits all show at once, clear of its button", async ({ page }) => {
+  await openOnTitle(page, { width: 1440, height: 1000 });
+  await openList(page, new RegExp(`^${words["limit.name"]()}`));
+  for (const limit of await page.getByRole("menuitemradio").all()) expect(await pressable(limit)).toBe(true);
+  const [shown, button] = [await box(panel(page)), await box(moreButton(page))];
+  expect(button.top - shown.bottom).toBeCloseTo(8, 0);
 });
 
 test("an open menu follows its button as the page scrolls", async ({ page }) => {

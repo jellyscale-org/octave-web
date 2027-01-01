@@ -29,8 +29,8 @@ interface TitleMoreProps {
 }
 
 // A title's More: everything about it but Play. Its rows mark it as watched, choose its audio, subtitles and version, and
-// for an operator open the window that corrects what the title is matched to. With no row it draws nothing. The page
-// always holds it, and an open window keeps its place, so the window outlives a change of what More offers.
+// for an operator open the window that corrects what the title is matched to. Last comes the Picture limit, which is for
+// everything.
 export function TitleMore({ title, startOver, marks, questionFor, lists, problem, openAt }: TitleMoreProps) {
   const { isOperator } = useSession();
   const asSheet = useMenuSheet();
@@ -45,7 +45,6 @@ export function TitleMore({ title, startOver, marks, questionFor, lists, problem
   // a new line, so the same words are heard again.
   const [failure, setFailure] = useState<{ message: string; attempt: number }>();
   const matchWindow = useMatchWindow(title, button);
-  const offered = isOperator || Boolean(startOver) || marks.length > 0 || lists.length > 0 || Boolean(problem);
 
   useLayoutEffect(() => {
     if (openAt !== undefined) setOpen(true);
@@ -73,29 +72,26 @@ export function TitleMore({ title, startOver, marks, questionFor, lists, problem
     matchWindow.open();
   }
 
-  if (!offered && !matchWindow.drawn) return null;
   return (
     <div className="title-more">
-      {offered && (
-        <button
-          className="icon-button"
-          type="button"
-          ref={button}
-          aria-label={words["action.more"]()}
-          title={words["action.more"]()}
-          aria-haspopup={asSheet ? "dialog" : "menu"}
-          aria-expanded={open}
-          onClick={() => (open ? close() : setOpen(true))}
-          onKeyDown={(event) => {
-            if (event.key !== "ArrowDown") return;
-            event.preventDefault();
-            setOpen(true);
-          }}
-        >
-          <Icon name="more" />
-        </button>
-      )}
-      {offered && open && (
+      <button
+        className="icon-button"
+        type="button"
+        ref={button}
+        aria-label={words["action.more"]()}
+        title={words["action.more"]()}
+        aria-haspopup={asSheet ? "dialog" : "menu"}
+        aria-expanded={open}
+        onClick={() => (open ? close() : setOpen(true))}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown") return;
+          event.preventDefault();
+          setOpen(true);
+        }}
+      >
+        <Icon name="more" />
+      </button>
+      {open && (
         <TitleMoreMenu
           title={title}
           startOver={startOver}

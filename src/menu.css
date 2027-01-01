@@ -74,6 +74,16 @@
   border-block-end: var(--ref-border-hairline) solid var(--sys-color-line-subtle);
 }
 
+/* However short the window, two of More's rows show under its heading, and the menu scrolls as well, as a sheet does. */
+.menu:has(> .menu__body) {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.menu > .menu__body > .menu__list:not(.menu__list--pinned):has(> li + li) {
+  min-block-size: calc(var(--sys-size-target-min) * 4 + var(--menu-edge) * 2);
+}
+
 /* Where rows are hidden past an edge, that edge fades out over 24 px in the menu's own tone. */
 .menu__list:not(.menu__list--pinned)::before,
 .menu__list:not(.menu__list--pinned)::after {
@@ -284,6 +294,18 @@ button > .menu__alert {
   white-space: nowrap;
 }
 
+/* The limit's value keeps its words whole, and both wrap between words in large text. */
+.menu__opens[data-list="limit"] > span {
+  flex: 0 1 auto;
+  min-inline-size: min-content;
+  line-height: inherit;
+  overflow-wrap: normal;
+}
+
+.menu__opens > .icon {
+  flex: none;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .menu__opens:hover:where(:not(:active)) .menu__help {
     color: inherit;
@@ -476,4 +498,42 @@ button > .menu__alert {
   color: var(--sys-color-text-secondary);
   font-size: 0.8125rem;
   line-height: 1.35;
+}
+
+/* A list's note stands under its name, which then heads the choices. */
+li:has(+ .menu__foot) > .menu__back {
+  font-weight: var(--sys-type-label-font-weight);
+}
+
+.menu__list > .menu__foot {
+  max-inline-size: none;
+  padding-block-start: 0;
+}
+
+/* Wide enough for the limit's row and its note to each keep to one line, and as wide for both. */
+.menu:has(.menu__for-all, .menu__list > .menu__foot) {
+  inline-size: 340px;
+  max-inline-size: calc(100vw - 16px);
+}
+
+/* The row for every film and show, apart from the title's own. */
+.menu__for-all > .menu__foot {
+  max-inline-size: none;
+  margin-inline: var(--sys-space-m);
+  padding: 0;
+}
+
+.menu__for-all:not(:first-child) > .menu__foot {
+  margin-block-start: var(--sys-space-s);
+  padding-block-start: var(--sys-space-s);
+  border-block-start: var(--ref-border-hairline) solid var(--sys-color-line-subtle);
+}
+
+.menu-sheet .menu__list .menu__foot {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+
+.menu-sheet .menu__for-all > .menu__foot {
+  font-size: 0.9375rem;
 }

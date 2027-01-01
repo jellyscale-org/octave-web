@@ -81,18 +81,18 @@ test("someone who isn't an operator sees no change, and nothing about matches is
   await screenReady(page, show.name);
   await page.waitForLoadState("networkidle");
   await moreButton(page).click();
-  await expect(page.getByRole("menuitem")).toHaveText([/^Mark episode /, "Mark season 1 as watched", "Mark whole show as watched", /^Audio/, /^Subtitles/]);
+  await expect(page.getByRole("menuitem")).toHaveText([/^Mark episode /, "Mark season 1 as watched", "Mark whole show as watched", /^Audio/, /^Subtitles/, /^Picture limit/]);
   await page.goto(`${fakeServerAddress}#/title/film-rooms`);
   await screenReady(page, "12 Rooms");
   await moreButton(page).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Mark as watched", /^Audio/, /^Subtitles/, /^Version/]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Mark as watched", /^Audio/, /^Subtitles/, /^Version/, /^Picture limit/]);
   expect(matchRequests(sent)).toEqual([]);
 });
 
 test("an operator's More holds the match under everything else, and is there for a film that isn't ready", async ({ page }) => {
   await openAsOperator(page, { id: "film-rooms", name: "12 Rooms" });
   await moreButton(page).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Mark as watched", /^Audio/, /^Subtitles/, /^Version/, "Choose the right film"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Mark as watched", /^Audio/, /^Subtitles/, /^Version/, "Choose the right film", /^Picture limit/]);
   await page.keyboard.press("Escape");
   await page.route("**/api/v1/titles/film-rooms", async (route) => {
     const body = await (await route.fetch()).json();
@@ -101,7 +101,7 @@ test("an operator's More holds the match under everything else, and is there for
   await page.reload();
   await screenReady(page, "12 Rooms");
   await moreButton(page).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Mark as watched", "Choose the right film"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Mark as watched", "Choose the right film", /^Picture limit/]);
 });
 
 test("a search replaces the suggestions, a slow one never replaces a later one, and clearing brings them back", async ({ page }) => {
@@ -345,6 +345,7 @@ async function chooseByKeyboard(page: Page) {
   await moreButton(page).focus();
   await page.keyboard.press("Enter");
   await page.keyboard.press("End");
+  await page.keyboard.press("ArrowUp");
   await expect(chooseRow(page)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(windowButton(page, "Close")).toBeFocused();
@@ -365,6 +366,7 @@ test("the keyboard alone picks a film, and focus never leaves the window until i
   await moreButton(page).focus();
   await page.keyboard.press("Enter");
   await page.keyboard.press("End");
+  await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await expect(row(page, /^Harbour Lights 2019/)).toBeVisible();
   await page.keyboard.press("Shift+Tab");
