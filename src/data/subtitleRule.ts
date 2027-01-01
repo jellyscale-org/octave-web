@@ -21,7 +21,7 @@ export function subtitleDescription(track: Track): string | undefined {
 }
 
 // A kept pick of a track this browser can't show is no pick, so no Play carries it.
-export function choosablePick(versions: readonly Version[], trackId: string | undefined): string | undefined {
+export function choosablePick(versions: readonly Pick<Version, "tracks">[], trackId: string | undefined): string | undefined {
   const unshown = versions.some((version) => version.tracks?.some((track) => track.id === trackId && !canChoose(track)));
   return unshown ? undefined : trackId;
 }

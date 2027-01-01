@@ -70,7 +70,7 @@ async function ask(wanted: readonly Markable[]) {
   const askedAt = forgotten;
   const signal = new AbortController().signal;
   const [device, languages] = await Promise.all([deviceStatement(failedHere), playLanguages(signal)]);
-  const hints = hintsFor({ languages, audioPick: undefined, subtitlePick: undefined, subtitlesChosen: false, audioTracks: [] });
+  const hints = hintsFor({ languages, audioPick: undefined, subtitlePick: undefined, subtitlesChosen: false });
   const answer = await callServer("getUnconvertedPictures", {
     body: {
       device,

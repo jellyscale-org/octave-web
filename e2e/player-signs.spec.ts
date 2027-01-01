@@ -17,7 +17,14 @@ interface PlayBody {
   versionId?: string;
   subtitleTrackId?: string;
   preferredSubtitleLanguage?: string;
+  subtitleMode?: string;
+  showSigns?: boolean;
 }
+
+// A Play that leaves the subtitles to the server, signs included.
+const onlySigns = { track: undefined, language: undefined, mode: undefined, signs: true };
+const asked = ({ subtitleTrackId, preferredSubtitleLanguage, subtitleMode, showSigns }: PlayBody) =>
+  ({ track: subtitleTrackId, language: preferredSubtitleLanguage, mode: subtitleMode, signs: showSigns });
 
 const video = (page: Page) => page.locator("video");
 const currentTime = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.currentTime);
@@ -121,7 +128,7 @@ for (const film of ["file", "converted"]) {
     const saved = savedChoices(page);
     await watch(page, "film-signs");
 
-    expect(bodies.map((body) => body.subtitleTrackId)).toEqual(["signs-english"]);
+    expect(bodies.map(asked)).toEqual([onlySigns]);
     await expect.poll(() => shownCue(page)).not.toBe("");
     await expectChecked(page, signs);
     await expect(page.getByText(words["player.lostSubtitles.body"]())).toHaveCount(0);
@@ -140,7 +147,7 @@ for (const film of ["file", "converted"]) {
     const bodies = playBodies(page);
     await watch(page, "film-signs-pictures");
 
-    expect(bodies.map((body) => body.subtitleTrackId)).toEqual(["billboards-signs"]);
+    expect(bodies.map(asked)).toEqual([onlySigns]);
     await expect.poll(() => drawn(page)).toBe(true);
     await expectChecked(page, signs);
 
@@ -172,7 +179,7 @@ test("a start in the saved sound's language shows the signs of that language", a
   const bodies = playBodies(page);
   await watchWithSaved(page, { audioMode: "preferred", preferredAudioLanguage: "fra" }, "film-signs");
 
-  expect(bodies.map((body) => body.subtitleTrackId)).toEqual(["signs-french"]);
+  expect(bodies.map(asked)).toEqual([onlySigns]);
   await expectChecked(page, frenchSigns);
 });
 
@@ -205,7 +212,7 @@ for (const film of ["file", "converted"]) {
       const bodies = playBodies(page);
       await watchWithSaved(page, { subtitleMode: "always", preferredSubtitleLanguage: "eng" }, id);
 
-      expect(bodies.map((body) => body.subtitleTrackId)).toEqual([undefined]);
+      expect(bodies.map(asked)).toEqual([{ track: undefined, language: "eng", mode: "always", signs: true }]);
       await expectChecked(page, "English");
     });
   }
@@ -225,7 +232,7 @@ test("where the saved subtitles aren't needed for this sound, the signs show ins
   const bodies = playBodies(page);
   await watchWithSaved(page, { subtitleMode: "when-needed", preferredSubtitleLanguage: "eng" }, "film-signs");
 
-  expect(bodies.map((body) => body.subtitleTrackId)).toEqual(["signs-english"]);
+  expect(bodies.map(asked)).toEqual([{ track: undefined, language: "eng", mode: "when-needed", signs: true }]);
   await expectChecked(page, signs);
 });
 
@@ -247,15 +254,15 @@ test("another sound brings the signs of its language, and none after the viewer'
   await watch(page, "film-signs");
   const pickSound = async (name: string) => {
     await openTracks(page);
-    const asked = page.waitForRequest(isPlay);
+    const sent = page.waitForRequest(isPlay);
     await column(page, words["heading.audio"]()).getByRole("menuitemradio", { name, exact: true }).click();
-    await asked;
+    await sent;
     await page.keyboard.press("Escape");
   };
 
   await pickSound(french);
   await expectChecked(page, frenchSigns);
-  expect(bodies.at(-1)?.subtitleTrackId).toBe("signs-french");
+  expect(bodies.slice(1).map(asked)).toEqual([onlySigns]);
   // The sound is the viewer's pick and is kept; the signs that came with it are not.
   await expect.poll(() => kept).toEqual([expect.objectContaining({ subtitleTrackId: null })]);
 
@@ -266,7 +273,8 @@ test("another sound brings the signs of its language, and none after the viewer'
   expect(bodies.at(-1)?.subtitleTrackId).toBeUndefined();
 });
 
-test("with versions to choose between, one film plays with its signs after a second Play, and the first is ended unopened", async ({ page }) => {
+test("signs the server has yet to make ready show after a second Play, and the first is ended unopened", async ({ page }) => {
+  await cookie(page, "fake-signs", "not-yet");
   const bodies = playBodies(page);
   const ended: string[] = [];
   const answered: string[] = [];
@@ -293,24 +301,22 @@ test("with versions to choose between, one film plays with its signs after a sec
   await expectChecked(page, signs);
 });
 
-for (const [asked, film] of [["in a second Play", "film-signs-versions"], ["in the one Play", "film-signs"]] as const) {
-  test(`signs a busy server didn't send ${asked} leave the film playing, saying so, and can still be chosen`, async ({ page }) => {
-    await cookie(page, "fake-pick", "machines-busy");
-    await watch(page, film);
+test("signs a busy server didn't send leave the film playing, saying so, and can still be chosen", async ({ page }) => {
+  await cookie(page, "fake-pick", "machines-busy");
+  await watch(page, "film-signs");
 
-    await expect(page.getByText(words["player.lostSubtitles.title"]({ track: signs }))).toBeVisible();
-    await expect(page.getByText(words["player.lostSubtitles.body"]())).toBeVisible();
-    await openTracks(page);
-    await expect(row(page, signs)).not.toHaveAttribute("aria-disabled", "true");
-    await expect(row(page, signs)).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"]());
-    await expect(offRow(page)).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText(words["player.lostSubtitles.title"]({ track: signs }))).toBeVisible();
+  await expect(page.getByText(words["player.lostSubtitles.body"]())).toBeVisible();
+  await openTracks(page);
+  await expect(row(page, signs)).not.toHaveAttribute("aria-disabled", "true");
+  await expect(row(page, signs)).toHaveAccessibleDescription(words["tracks.subtitlesNotLoaded"]());
+  await expect(offRow(page)).toHaveAttribute("aria-checked", "true");
 
-    await page.context().clearCookies({ name: "fake-pick" });
-    await row(page, signs).click();
-    await expect(row(page, signs)).toHaveAttribute("aria-checked", "true");
-    await expect(row(page, signs)).toHaveAccessibleDescription("");
-  });
-}
+  await page.context().clearCookies({ name: "fake-pick" });
+  await row(page, signs).click();
+  await expect(row(page, signs)).toHaveAttribute("aria-checked", "true");
+  await expect(row(page, signs)).toHaveAccessibleDescription("");
+});
 
 test("signs that didn't come at the start show once the stream is started again", async ({ page }) => {
   await cookie(page, "fake-film", "converted");
@@ -322,7 +328,7 @@ test("signs that didn't come at the start show once the stream is started again"
 
   await page.context().clearCookies({ name: "fake-pick" });
   await page.request.post(`${fakeServerAddress}fake/end-playbacks?session=${seed.session}`);
-  await expect.poll(() => bodies.at(-1)?.subtitleTrackId, { timeout: 15_000 }).toBe("waymarks-signs");
+  await expect.poll(() => bodies.map((body) => body.subtitleTrackId), { timeout: 15_000 }).toEqual([undefined, "waymarks-signs", undefined]);
   await expect.poll(() => shownCue(page), { timeout: 15_000 }).not.toBe("");
   await expectChecked(page, signs);
 });

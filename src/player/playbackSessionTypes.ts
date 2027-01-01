@@ -7,7 +7,7 @@ import type { KeptPicks } from "../data/keptPicks.ts";
 import type { CatalogResult } from "../data/catalog.ts";
 import type { Languages } from "../data/languagePreferences.ts";
 import type { ReportResult } from "../data/playbacks.ts";
-import type { PlayerSource, SubtitleName } from "./engine.ts";
+import type { MovedSubtitle, PlayerSource, SubtitleName } from "./engine.ts";
 import type { Hints, VersionTracks } from "./languageHints.ts";
 import type { Stop } from "./watchdog.ts";
 
@@ -21,8 +21,9 @@ export interface PlaybackServer {
   end(playbackId: string, keepalive?: boolean): Promise<void>;
   delivery(playbackId: string): Promise<PlaybackDelivery | undefined>;
   statement(cannotPlay: readonly CannotPlay[]): Promise<DeviceStatement>;
-  // Whether the link still answers with its file or playlist, asked without any credential.
+  // Whether the server answers when asked about a playback.
   answers(playbackId: string): Promise<boolean>;
+  // Whether the link still answers with its file or playlist, asked without any credential.
   linkAnswers(link: string, kind: PlayerSource["kind"]): Promise<boolean>;
   // Whether the browser's Media Source Extensions take this type, as a stream carries it.
   typePlays(type: string): boolean;
@@ -75,8 +76,9 @@ export interface KeptIds {
 export type SessionState =
   | { status: "starting" }
   // endsSoon: the last report was told the conversion may stop soon. forecasts: how many times that has come anew, after a
-  // report without it. hinted: the languages the playing Play asked for.
-  | { status: "playing"; source: PlayerSource; audio: SessionAudio; subtitles: SessionSubtitles; endsSoon: boolean; forecasts: number; hinted: Hints; kept: KeptIds; limit?: PictureLimit; startingAgain?: boolean }
+  // report without it. hinted: the languages the playing Play asked for. moved: the subtitle in place of the source's own,
+  // once the server has moved the stream to another.
+  | { status: "playing"; source: PlayerSource; moved?: MovedSubtitle; audio: SessionAudio; subtitles: SessionSubtitles; endsSoon: boolean; forecasts: number; hinted: Hints; kept: KeptIds; limit?: PictureLimit; startingAgain?: boolean }
   // placeSeconds: where the film stopped, for a refusal that offers to play again from there.
   | { status: "refused"; reason: string; action: Action; versionId?: string; placeSeconds?: number; unmet?: UnmetLimit }
   // A Play that failed, or a film that couldn't go on; stop says which bound the player gave up at, where it did.

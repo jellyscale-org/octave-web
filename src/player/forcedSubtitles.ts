@@ -1,61 +1,12 @@
 import type { Playback } from "../contract/answers.ts";
-import type { Track } from "../contract/models.ts";
+import type { SubtitleWishes } from "../contract/models.ts";
 import type { CatalogResult } from "../data/catalog.ts";
-import { canChoose } from "../data/subtitleRule.ts";
 import { primaryLanguage } from "./labels.ts";
-import { defaultSound, expectedSound, heardSound, type Hints, type VersionTracks } from "./languageHints.ts";
 import { trackRefused } from "./playbackAnswer.ts";
 
 // How long a film waits on the second Play that names its signs. A server answers the Play just before it in a round
 // trip, so only one in trouble takes this long, and the film then starts without them.
 export const forcedLimitMs = 1500;
-
-// The signs and foreign words track a play shows by itself, in the language of the sound playing. Only the server's own
-// mark counts: a title's words also name songs and full tracks, and either showing by itself is worse than nothing. Nor
-// does a file beside the film show by itself.
-export function forcedSubtitle(sound: Track | undefined, tracks: readonly Track[]): string | undefined {
-  const spoken = sound?.language?.toLowerCase();
-  const language = primaryLanguage(spoken);
-  if (language === undefined) return undefined;
-  // Text before pictures, then the sound's own code before another of its language, then one without help for hearing;
-  // the first declared on a tie.
-  const rank = (track: Track) => 4 * Number(!track.text) + 2 * Number(track.language?.toLowerCase() !== spoken) + Number(track.hearingImpaired);
-  return tracks
-    .filter((track) => track.kind === "subtitle" && track.forced && !track.beside && canChoose(track) && track.derivedFrom === undefined && !track.commentary)
-    .filter((track) => primaryLanguage(track.language) === language)
-    .sort((first, second) => rank(first) - rank(second))[0]?.id;
-}
-
-function tracksOf(versions: readonly VersionTracks[] | undefined, versionId: string | undefined): readonly Track[] {
-  return versions?.find((version) => version.versionId === versionId)?.tracks ?? [];
-}
-
-interface TitleTracks {
-  readonly audioOf?: readonly VersionTracks[];
-  readonly subtitlesOf?: readonly VersionTracks[];
-}
-
-// The signs of the sound a Play's answer plays, in the version it plays.
-function forcedFor(playback: Playback, { audioOf, subtitlesOf }: TitleTracks): string | undefined {
-  return forcedSubtitle(heardSound(playback, audioOf), tracksOf(subtitlesOf, playback.versionId));
-}
-
-// The signs a Play can name before it is answered. Naming a track holds the server to the versions that have it, so only
-// where one version was asked for or only one is ready.
-export function forcedAhead(
-  { audioOf, subtitlesOf }: TitleTracks,
-  versionId: string | undefined,
-  audioPick: string | undefined,
-  savedAudio: string | undefined,
-): string | undefined {
-  const only = subtitlesOf?.length === 1 ? subtitlesOf[0]?.versionId : undefined;
-  const version = versionId ?? only;
-  const sounds = tracksOf(audioOf, version);
-  const sound = audioPick === undefined
-    ? expectedSound(savedAudio, sounds) ?? defaultSound(sounds)
-    : sounds.find((track) => track.id === audioPick);
-  return forcedSubtitle(sound, tracksOf(subtitlesOf, version));
-}
 
 interface SubtitleRow {
   readonly id: string;
@@ -85,37 +36,48 @@ function answeredWithin<Answer>(answer: Promise<Answer>, ms: number): Promise<An
   });
 }
 
-// A Play's answer and what it was hinted, with the signs the server refused, or didn't send, where it did.
+// The answer a film plays from, with the subtitle the server can't send, or only didn't, where it was to show by itself.
 export interface Answered {
   readonly playback: Playback;
-  readonly hints: Hints;
   readonly refused?: string;
   readonly missed?: string;
 }
 
 export interface SecondPlay {
   // Play again for the answered version, sound and place, naming the signs.
-  readonly ask: (answered: Playback, signs: string) => Promise<CatalogResult<Playback>>;
+  readonly ask: (signs: string) => Promise<CatalogResult<Playback>>;
   readonly playable: (answer: CatalogResult<Playback>) => boolean;
   readonly current: () => boolean;
   readonly end: (id: string) => void;
 }
 
-// The answer with the signs of the sound it plays. Where it has no subtitle, Play is asked once more while nothing of
-// it is opened; the film plays from the first answer whenever the second doesn't come back, promptly, with the signs.
-export async function withSigns(first: Answered, title: TitleTracks, ahead: string | undefined, plays: SecondPlay): Promise<Answered> {
-  const signs = forcedFor(first.playback, title);
-  // Signs named before the answer may belong to a sound it turned out not to play.
-  const guessedWrong = ahead !== undefined && first.playback.selectedSubtitleTrackId === ahead && ahead !== signs;
-  const answered = guessedWrong ? { ...first, playback: { ...first.playback, selectedSubtitleTrackId: undefined } } : first;
-  if (signs === undefined || answered.playback.selectedSubtitleTrackId !== undefined) return answered;
-  const asking = plays.ask(answered.playback, signs);
+// The server's reasons for not sending a track that no new Play changes.
+const neverSent: ReadonlySet<string | null | undefined> = new Set(["cannot-play", "player-cannot-show"]);
+
+// What the server was to show by itself and says it didn't send, the signs before a subtitle in the saved language.
+export function notDelivered({ language, languageTrackId, signs, signsTrackId }: SubtitleWishes = {}): { id: string; isSigns: boolean } | undefined {
+  if (signs === "not-delivered" && signsTrackId !== undefined) return { id: signsTrackId, isSigns: true };
+  if (language === "not-delivered" && languageTrackId !== undefined) return { id: languageTrackId, isSigns: false };
+  return undefined;
+}
+
+// The answer with its signs. Where the server has yet to make them ready, Play is asked once more, naming them, while
+// nothing of the first is opened; the film plays from the first answer whenever the second doesn't come back,
+// promptly, with the signs. Ones already refused are not asked for again.
+export async function withSigns(playback: Playback, alreadyRefused: ReadonlySet<string>, plays: SecondPlay): Promise<Answered> {
+  const unsent = notDelivered(playback.subtitleWishes);
+  if (unsent === undefined || playback.selectedSubtitleTrackId !== undefined) return { playback };
+  const { id, isSigns } = unsent;
+  const reason = playback.subtitles.find((track) => track.trackId === id)?.reason;
+  if (neverSent.has(reason) || alreadyRefused.has(id)) return { playback, refused: id };
+  if (!isSigns || reason !== "not-yet") return { playback, missed: id };
+  const asking = plays.ask(id);
   const answer = await answeredWithin(asking, forcedLimitMs).catch(() => undefined);
-  if (answer?.kind === "ok" && answer.value.selectedSubtitleTrackId === signs && plays.current() && plays.playable(answer)) {
-    plays.end(first.playback.id);
-    return { playback: answer.value, hints: first.hints };
+  if (answer?.kind === "ok" && answer.value.selectedSubtitleTrackId === id && plays.current() && plays.playable(answer)) {
+    plays.end(playback.id);
+    return { playback: answer.value };
   }
   void asking.then((late) => late.kind === "ok" && plays.end(late.value.id), () => undefined);
-  if (answer !== undefined && trackRefused(answer)) return { ...answered, refused: signs };
-  return { ...answered, missed: signs };
+  if (answer !== undefined && trackRefused(answer)) return { playback, refused: id };
+  return { playback, missed: id };
 }

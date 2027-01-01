@@ -306,6 +306,44 @@ test("a subtitle beside the film keeps its timing through a move", async ({ page
   await expect(subtitleRow(page, "English")).toHaveAttribute("aria-checked", "true");
 });
 
+const drawn = (page: Page) =>
+  page.locator("canvas.player__subtitle-pictures").evaluateAll((canvases) => canvases.some((canvas) => {
+    const { width, height } = canvas as HTMLCanvasElement;
+    if (width === 0 || height === 0) return false;
+    const data = (canvas as HTMLCanvasElement).getContext("2d")?.getImageData(0, 0, width, height).data;
+    return data?.some((value, index) => index % 4 === 3 && value > 0) ?? false;
+  }));
+
+// The film has its signs as text in one version, as pictures in the next and not at all in the last. It starts in the best
+// one not ruled out.
+const [asText, asPictures, without] = ["crossroads-4k", "crossroads-1080", "crossroads-720"];
+for (const { from, ruledOut, movesTo, before, after } of [
+  { from: "text to pictures", ruledOut: "", movesTo: asPictures, before: "text", after: "pictures" },
+  { from: "pictures to text", ruledOut: asText, movesTo: asText, before: "pictures", after: "text" },
+  { from: "text to none", ruledOut: "", movesTo: without, before: "text", after: "none" },
+  { from: "none to pictures", ruledOut: `${asText}|${asPictures}`, movesTo: asPictures, before: "none", after: "pictures" },
+]) {
+  test(`signs that go from ${from} as the stream moves follow it, with no second Play and the film never emptied`, async ({ page }) => {
+    const plays = sent(page, "/api/v1/playbacks");
+    await playConverted(page, { "fake-move-after": "3", "fake-move-wait": "5000", "fake-report-every": "1000", "fake-cannot-play": ruledOut, "fake-move-version": movesTo }, "film-signs-moving");
+    const shows = async () => {
+      if (await drawn(page)) return "pictures";
+      return await shownCue(page) === "" ? "none" : "text";
+    };
+    await expect.poll(shows).toBe(before);
+    const emptied = await watchEmptied(page);
+
+    await expectPlayingOnTheNewStream(page);
+    await cueAt(page, 9);
+    await expect.poll(shows).toBe(after);
+    await openTracks(page);
+    const checked = after === "none" ? words["tracks.off"]() : "English · Signs & foreign";
+    await expect(subtitleRow(page, checked)).toHaveAttribute("aria-checked", "true");
+    expect(await emptied()).toBeNull();
+    expect(plays).toHaveLength(1);
+  });
+}
+
 test("after a move How it plays tells what the new stream does, though the first read of it fails", async ({ page }) => {
   let reads = 0;
   await page.route("**/delivery", async (route) => {
@@ -348,6 +386,8 @@ test("a move to another version shows that version's tracks, keeps the subtitle 
   await expect(german).toBeVisible();
   await expect(page.getByRole("menuitemradio", { name: /^French/ })).toHaveCount(0);
   await expect(page.getByRole("menuitemradio", { name: /^English/, checked: true })).toHaveCount(2);
+  // The subtitle's link is the same one, and now carries the words of the version moved to.
+  await expect.poll(await cueAt(page, 9)).toBe("Moved subtitle three");
   expect(plays).toHaveLength(1);
 
   const next = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/v1/playbacks"));

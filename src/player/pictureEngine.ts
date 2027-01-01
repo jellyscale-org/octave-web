@@ -5,22 +5,28 @@ import type { MediaScope } from "./linkGuard.ts";
 import { drawPictures, type PictureDrawing } from "./pictureOverlay.ts";
 import { openPictureTrack, type Lateness } from "./pictureTrack.ts";
 
-// The film's engine with the picked subtitle of pictures beside its own: one more row among the subtitles, drawn while
-// it is chosen. One that fails goes off, the film plays on, and choosing its row tries again.
-export async function withPictures(
-  video: HTMLVideoElement,
-  scope: MediaScope,
-  pictures: PictureSubtitle,
-  listener: EngineListener,
-  start: (listener: EngineListener) => Promise<Engine>,
-): Promise<Engine> {
-  const row = {
+function rowOf(pictures: PictureSubtitle) {
+  return {
     id: pictureRowId,
     label: pictures.label ?? languageName(pictures.language || undefined),
     language: pictures.language || undefined,
     outside: true,
     description: words["tracks.subtitlesAsPictures"](),
   };
+}
+
+// The film's engine with the picked subtitle of pictures beside its own: one more row among the subtitles, drawn while
+// it is chosen. One that fails goes off, the film plays on, and choosing its row tries again. A stream may come to have
+// pictures, or lose them, as it moves.
+export async function withPictures(
+  video: HTMLVideoElement,
+  scope: MediaScope,
+  first: PictureSubtitle | undefined,
+  listener: EngineListener,
+  start: (listener: EngineListener) => Promise<Engine>,
+): Promise<Engine> {
+  let pictures = first;
+  let row = first && rowOf(first);
   let film: Tracks = noTracks;
   let drawing: PictureDrawing | undefined;
   let notLoaded: Tracks["notLoaded"];
@@ -29,10 +35,10 @@ export async function withPictures(
   const report = () =>
     listener.tracks({
       ...film,
-      subtitles: [...film.subtitles, row],
-      subtitleId: drawing ? row.id : film.subtitleId,
+      subtitles: row ? [...film.subtitles, row] : film.subtitles,
+      subtitleId: drawing ? pictureRowId : film.subtitleId,
       notLoaded: notLoaded ?? film.notLoaded,
-      late: late && { id: row.id, slow: late === "slow" },
+      late: late ? { id: pictureRowId, slow: late === "slow" } : film.late,
     });
 
   const hide = () => {
@@ -43,7 +49,7 @@ export async function withPictures(
 
   const lose = (why: "unavailable" | "failed") => {
     hide();
-    notLoaded = { kind: "subtitles", choice: row.label, unavailable: why === "unavailable" };
+    notLoaded = row && { kind: "subtitles", choice: row.label, unavailable: why === "unavailable" };
     report();
   };
 
@@ -53,6 +59,7 @@ export async function withPictures(
   };
 
   const show = () => {
+    if (!pictures) return;
     if (pictures.link === undefined) return lose("failed");
     drawing = drawPictures(video, openPictureTrack(scope, pictures.link, { failed: lose, late: wait }));
   };
@@ -72,8 +79,17 @@ export async function withPictures(
     chooseSubtitles: (id) => {
       hide();
       notLoaded = undefined;
-      engine.chooseSubtitles(id === row.id ? undefined : id);
-      if (id === row.id) show();
+      engine.chooseSubtitles(id === pictureRowId ? undefined : id);
+      if (id === pictureRowId) show();
+      report();
+    },
+    carryOn: (moved) => {
+      hide();
+      notLoaded = undefined;
+      pictures = moved.pictures;
+      row = pictures && rowOf(pictures);
+      engine.carryOn?.(moved);
+      show();
       report();
     },
     destroy: () => {

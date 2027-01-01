@@ -1,6 +1,6 @@
 import type { Playback } from "../contract/answers.ts";
-import type { Track, Version } from "../contract/models.ts";
-import type { Languages } from "../data/languagePreferences.ts";
+import type { SubtitleWishes, Track, Version } from "../contract/models.ts";
+import type { Languages, SubtitleMode } from "../data/languagePreferences.ts";
 import { canChoose } from "../data/subtitleRule.ts";
 import { words } from "../words.ts";
 import { knownLanguage, primaryLanguage } from "./labels.ts";
@@ -13,14 +13,17 @@ export interface Hints {
   readonly subtitles?: string;
 }
 
+// The hints, and when subtitles in their language are wanted: the server decides whether the sound needs them.
+export interface LanguageWishes extends Hints {
+  readonly mode?: SubtitleMode;
+}
+
 export interface HintFacts {
   readonly languages: Languages | undefined;
   readonly audioPick: string | undefined;
   readonly subtitlePick: string | undefined;
   // The viewer turned subtitles off or chose a subtitle the stream carries, or one they picked was refused.
   readonly subtitlesChosen: boolean;
-  // The audio tracks of each version that might play: every ready one, as the server may play another than asked.
-  readonly audioTracks: readonly (readonly Track[])[];
 }
 
 export interface VersionTracks {
@@ -40,7 +43,7 @@ export function tracksOfVersions(versions: readonly VersionTracks[] | undefined,
   return (versions ?? []).map((version) => version.tracks);
 }
 
-function sameLanguage(first: string | null | undefined, second: string): boolean {
+export function sameLanguage(first: string | null | undefined, second: string): boolean {
   const primary = primaryLanguage(first);
   return primary !== undefined && primary === primaryLanguage(second);
 }
@@ -91,39 +94,22 @@ export function expectedSound(saved: string | undefined, tracks: readonly Track[
   return inSaved ?? tracks.find((track) => track.id === original);
 }
 
-// The sounds a Play could start with: the one picked, else for each version that might play, the one it is expected to
-// start with and its default, which the server keeps where it can't send the other. A further dub is neither.
-function startingSounds(facts: HintFacts): readonly (Track | undefined)[] {
-  if (facts.audioPick !== undefined) return [facts.audioTracks.flat().find((track) => track.id === facts.audioPick)];
-  return facts.audioTracks.flatMap((tracks) => {
-    const byDefault = defaultSound(tracks);
-    return [byDefault, expectedSound(audioHint(facts), tracks) ?? byDefault];
-  });
+function subtitleHint({ languages, subtitlePick, subtitlesChosen }: HintFacts): Pick<LanguageWishes, "subtitles" | "mode"> {
+  if (subtitlePick !== undefined || subtitlesChosen) return {};
+  if (languages === undefined || languages.subtitles === "off" || languages.subtitleLanguage === null) return {};
+  return { subtitles: languages.subtitleLanguage, mode: languages.subtitles };
 }
 
-// No sound this Play could start with is another language. One that isn't known may be.
-function onlyHeardIn(facts: HintFacts, language: string): boolean {
-  const sounds = startingSounds(facts);
-  return sounds.length > 0 && sounds.every((sound) => sameLanguage(sound?.language, language));
-}
-
-// Which sound plays is known only from Play's answer, so subtitles that may be needed are hinted before it and settled
-// after it: asking then would start the film again.
-function subtitleHint(facts: HintFacts): string | undefined {
-  const { languages } = facts;
-  if (facts.subtitlePick !== undefined || facts.subtitlesChosen) return undefined;
-  if (languages === undefined || languages.subtitles === "off" || languages.subtitleLanguage === null) return undefined;
-  if (languages.subtitles === "when-needed" && onlyHeardIn(facts, languages.subtitleLanguage)) return undefined;
-  return languages.subtitleLanguage;
-}
-
-export function hintsFor(facts: HintFacts): Hints {
+export function hintsFor(facts: HintFacts): LanguageWishes {
   const audio = audioHint(facts);
-  const subtitles = subtitleHint(facts);
-  return {
-    ...(audio === undefined ? {} : { audio }),
-    ...(subtitles === undefined ? {} : { subtitles }),
-  };
+  return { ...(audio === undefined ? {} : { audio }), ...subtitleHint(facts) };
+}
+
+// The languages to speak of as the film plays: not one for subtitles the server says the sound doesn't need, or that
+// the viewer has turned off.
+export function hintsToTell({ audio, subtitles }: Hints, wishes: SubtitleWishes | undefined, turnedOff: boolean): Hints {
+  const untold = subtitles === undefined || turnedOff || wishes?.language === "not-needed";
+  return { ...(audio === undefined ? {} : { audio }), ...(untold ? {} : { subtitles }) };
 }
 
 // The sound an answer plays: the one it names, else the version's default.
@@ -143,57 +129,6 @@ export function savedSoundHeard(playback: Playback, versions: readonly VersionTr
   const heard = heardSound(playback, versions);
   if (!heard || !sameLanguage(heard.language, language)) return { id: wanted.id, met: false, byDefault: false };
   return { id: heard.id, met: true, byDefault: heard === defaultSound(tracks) };
-}
-
-// For when needed, subtitles aren't wanted where the sound is already in their language. A sound whose language isn't
-// known counts as another.
-function understood(sound: Track | undefined, languages: Languages | undefined, hinted: string): boolean {
-  return languages?.subtitles === "when-needed" && sameLanguage(sound?.language, hinted);
-}
-
-// The track a subtitle hint lands on, in the server's order: the language as saved before one sharing its base, then a
-// full track before a hearing-impaired one and a forced or signs one last, the first declared on a tie. Text and
-// pictures rank together, only among those this browser can show: never a text copy.
-// shortcut: a file beside the film is never foreseen, as the server doesn't yet choose one by language; name it here
-// once it does.
-// shortcut: on a direct file the server considers only text, so where a picture track is named here the text track after
-// it starts, or none; only Play's answer says how the file is sent, so tell them apart once that is known beforehand.
-function hintedSubtitle(hinted: string, tracks: readonly Track[]): Track | undefined {
-  const base = (code: string) => code.split("-")[0];
-  const signs = (title: string) => title.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((word) => word === "forced" || word === "signs");
-  const rank = (track: Track) => (track.language === hinted ? 0 : 3) + (track.forced || signs(track.title ?? "") ? 2 : Number(track.hearingImpaired));
-  return tracks
-    .filter((track) => track.kind === "subtitle" && !track.beside && canChoose(track) && track.derivedFrom === undefined)
-    .filter((track) => base(track.language ?? "") === base(hinted))
-    .sort((first, second) => rank(first) - rank(second))[0];
-}
-
-// The subtitle a Play is expected to start from the hint it would send; `version` holds the tracks of the version
-// expected to play.
-export function foreseenSubtitle(facts: HintFacts, version: readonly Track[]): string | undefined {
-  const hinted = hintsFor(facts).subtitles;
-  if (hinted === undefined) return undefined;
-  const sounds = version.filter((track) => track.kind === "audio");
-  const asked = facts.audioPick ?? expectedSound(facts.languages?.audio ?? undefined, sounds)?.id;
-  const sound = sounds.find((track) => track.id === asked) ?? defaultSound(sounds);
-  if (understood(sound, facts.languages, hinted)) return undefined;
-  return hintedSubtitle(hinted, version)?.id;
-}
-
-// Play's answer with its subtitle left off where it isn't wanted: the viewer has turned subtitles off or chosen one the
-// stream carries since it was asked, or wanted the hinted one only for another language and the sound is theirs. A
-// sound whose language isn't known counts as another.
-export function neededSubtitles(
-  playback: Playback,
-  hints: Hints,
-  languages: Languages | undefined,
-  versions: readonly VersionTracks[] | undefined,
-  turnedOff: boolean,
-): { readonly playback: Playback; readonly hints: Hints } {
-  const hinted = hints.subtitles;
-  const unwanted = hinted !== undefined && understood(heardSound(playback, versions), languages, hinted);
-  if (!turnedOff && !unwanted) return { playback, hints };
-  return { playback: { ...playback, selectedSubtitleTrackId: undefined }, hints: hints.audio === undefined ? {} : { audio: hints.audio } };
 }
 
 export interface UnmetNotes {

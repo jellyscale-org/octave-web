@@ -1,4 +1,4 @@
-import { actions, service, type Action, type AudioHLSRendition, type Chapter, type Chosen, type DeliveredPicture, type ContinueWatching, type ContinueWatchingEntry, type Device as PinnedDevice, type Episode, type EpisodeDetails as PinnedEpisodeDetails, type Film, type FilmDetails as PinnedFilmDetails, type FilmList, type How as PinnedHow, type HowSound, type Identity, type IdentityVersion, type LanguagePreferencesRequest, type LetterList, type LetterListLetter, type LibraryFilters, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type PictureFormat, type UnconvertedPicturesAnswer, type Playback as PinnedPlayback, type PlaybackDelivery as PinnedDelivery, type Profile as PinnedProfile, type Refusal, type Rendition, type SearchEntry, type SearchResults, type Season, type SeasonDetails, type Show, type ShowContinueEpisode, type ShowDetails as PinnedShowDetails, type ShowList, type SignedInDevice as PinnedSignedInDevice, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WidePicture } from "./models.ts";
+import { actions, service, type Action, type AudioHLSRendition, type Chapter, type Chosen, type DeliveredPicture, type ContinueWatching, type ContinueWatchingEntry, type Device as PinnedDevice, type Episode, type EpisodeDetails as PinnedEpisodeDetails, type Film, type FilmDetails as PinnedFilmDetails, type FilmList, type How as PinnedHow, type HowSound, type Identity, type IdentityVersion, type LanguagePreferencesRequest, type LetterList, type LetterListLetter, type LibraryFilters, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type PictureFormat, type UnconvertedPicturesAnswer, type Playback as PinnedPlayback, type PlaybackDelivery as PinnedDelivery, type Profile as PinnedProfile, type Refusal, type Rendition, type SearchEntry, type SearchResults, type Season, type SeasonDetails, type Show, type ShowContinueEpisode, type ShowDetails as PinnedShowDetails, type ShowList, type SignedInDevice as PinnedSignedInDevice, type SubtitleWishes, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WidePicture } from "./models.ts";
 
 // What the app can do without is optional here, so an answer that leaves it out still reads.
 export type ShownPicture = Omit<DeliveredPicture, "rangePreservation"> & { rangePreservation?: string };
@@ -729,6 +729,19 @@ function trackDelivery(value: unknown): TrackDelivery {
   };
 }
 
+// What became of the subtitle language and the signs asked for, where the answer says.
+function subtitleWishes(answer: Record<string, unknown>): { subtitleWishes?: SubtitleWishes } {
+  const value = field(answer, "subtitleWishes");
+  if (absent(value)) return {};
+  const entry = object(value, "subtitleWishes");
+  const wishes: SubtitleWishes = {};
+  for (const name of ["language", "languageTrackId", "signs", "signsTrackId"] as const) {
+    const said = field(entry, name);
+    if (!absent(said)) wishes[name] = text(said, `subtitleWishes.${name}`);
+  }
+  return { subtitleWishes: wishes };
+}
+
 export function decodePlayback(body: unknown): Playback {
   const answer = object(body, "the playback");
   const instead = field(answer, "chosen");
@@ -751,6 +764,7 @@ export function decodePlayback(body: unknown): Playback {
     ...(absent(streamStartMs) ? {} : { streamStartMs: wholeNumber(streamStartMs, "playback.streamStartMs") }),
     ...(absent(selectedAudioTrackId) ? {} : { selectedAudioTrackId: text(selectedAudioTrackId, "playback.selectedAudioTrackId") }),
     ...(absent(selectedSubtitleTrackId) ? {} : { selectedSubtitleTrackId: text(selectedSubtitleTrackId, "playback.selectedSubtitleTrackId") }),
+    ...subtitleWishes(answer),
     how: how(field(answer, "how")),
     audio: array(field(answer, "audio"), "playback.audio").map(trackDelivery),
     subtitles: array(field(answer, "subtitles"), "playback.subtitles").map(trackDelivery),
@@ -768,6 +782,7 @@ export function decodePlaybackDelivery(body: unknown): PlaybackDelivery {
     versionId: text(field(answer, "versionId"), "delivery.versionId"),
     selectedAudioTrackId: sound === null ? null : text(sound, "delivery.selectedAudioTrackId"),
     ...(subtitle === undefined ? {} : { selectedSubtitleTrackId: subtitle === null ? null : text(subtitle, "delivery.selectedSubtitleTrackId") }),
+    ...subtitleWishes(answer),
     how: how(field(answer, "how")),
   };
 }

@@ -12,7 +12,7 @@ import { useFootCues } from "./cuesAbove.ts";
 import { useTopCues } from "./topCues.ts";
 import { CantPlay } from "./CantPlay.tsx";
 import { Countdown } from "./Countdown.tsx";
-import { pictureRowId, type PlayerSource, type Tracks } from "./engine.ts";
+import { pictureRowId, type MovedSubtitle, type PlayerSource, type Tracks } from "./engine.ts";
 import { filmTime } from "./filmClock.ts";
 import { forgetPlayerStart, onPageLeft } from "./playerStart.ts";
 import { actionFor, type PlayerAction } from "./keys.ts";
@@ -55,6 +55,8 @@ export interface PlayerProps {
   kind: string;
   back: { to: string; word: string; name?: string };
   source: PlayerSource;
+  // The subtitle the server sends in place of the source's own, once its stream has moved.
+  moved?: MovedSubtitle;
   // The server's audio tracks, in place of the stream's own.
   audio?: AudioChoice;
   // What the server says it delivers now, where that changed after the source was made.
@@ -209,7 +211,7 @@ function keptLine(kept: PlayerProps["kept"], tracks: Tracks): string | undefined
   return words["tracks.keptFor"]({ title: kept.title });
 }
 
-export function Player({ title, episode, artwork, kind, back, source, how, audio, playingSound, versionTracks, version, limit, startingAgain, onLimit, subtitles, kept, subtitlesOff, pickedSubtitle, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, toldLost, next, id, onVideo, onHeld, takeError, onRetry, failureNames }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, moved, how, audio, playingSound, versionTracks, version, limit, startingAgain, onLimit, subtitles, kept, subtitlesOff, pickedSubtitle, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, toldLost, next, id, onVideo, onHeld, takeError, onRetry, failureNames }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -251,7 +253,7 @@ export function Player({ title, episode, artwork, kind, back, source, how, audio
 
   const shown = useVideoState(video);
   const state = { ...shown, duration: filmLength(shown.duration, source) };
-  const engine = useEngine(video, source, takeError);
+  const engine = useEngine(video, source, takeError, moved);
   const { tracks, lost } = useLostSubtitles(engine.tracks, subtitles);
   // Off, from the title page or the menu, holds for every source this visit plays until the viewer chooses a subtitle:
   // each new source may carry a subtitle its stream marks as the default.
@@ -274,21 +276,17 @@ export function Player({ title, episode, artwork, kind, back, source, how, audio
     if (subtitles?.choose(id, turnSubtitlesOff, thisPlayOnly)) return;
     engine.chooseSubtitles(id);
   };
-  // A subtitle a Play was refused leaves subtitles off, as the notice over the film says, the stream's default too.
-  const undeliverable = subtitles?.undeliverable;
-  useEffect(() => {
-    if (undeliverable) holdOff.current = true;
-  }, [undeliverable]);
-  // Signs a Play didn't bring leave them off the same way, only until a later Play brings them.
-  const missed = subtitles?.missed !== undefined;
+  // A subtitle the Play was to bring and didn't leaves subtitles off, as the notice over the film says, the stream's
+  // default too, until a later Play brings one.
+  const leftOff = subtitles?.pickedId === undefined && (subtitles?.undeliverable ?? subtitles?.missed) !== undefined;
   const offAppliedTo = useRef<string>(undefined);
   const subtitleTracks = engine.tracks.subtitles.length;
   useEffect(() => {
     // Only once the engine is there to be told: a file lists its subtitles as it starts.
-    if (!(holdOff.current || missed) || !engine.started || subtitleTracks === 0 || offAppliedTo.current === source.link) return;
+    if (!(holdOff.current || leftOff) || !engine.started || subtitleTracks === 0 || offAppliedTo.current === source.link) return;
     offAppliedTo.current = source.link;
     engine.chooseSubtitles(undefined);
-  }, [subtitleTracks, engine, source.link, missed]);
+  }, [subtitleTracks, engine, source.link, leftOff]);
   const { phase: opening, resumed, askPaused } = useOpening(video, engine.started, engine.failed, (openedPartway) => {
     if (openedPartway) band.show();
     // A page the countdown or Next episode took the viewer to gives the keyboard to its transport once it has opened.

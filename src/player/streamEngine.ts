@@ -1,5 +1,5 @@
 import Hls, { FetchLoader, type LoaderResponse, type MediaPlaylist } from "hls.js";
-import type { Engine, EngineListener, SeparateSound, SubtitleLink, TrackKind, Tracks } from "./engine.ts";
+import type { Engine, EngineListener, MovedSubtitle, SeparateSound, SubtitleLink, TrackKind, Tracks } from "./engine.ts";
 import { forgetFilmStart, noteStreamStart } from "./filmClock.ts";
 import { languageName, sortedChoices, trackLabels, type TrackMarks } from "./labels.ts";
 import { leftToPlay } from "./leftToPlay.ts";
@@ -147,6 +147,8 @@ export function startStream(
     choice.shown = false;
     // A subtitle the viewer has since left says nothing about itself.
     if (!wasShown) return;
+    // One from before a move may still show in its place.
+    cues.show(undefined);
     notLoaded = { kind: "subtitles", choice: choice.label, unavailable };
     report();
   };
@@ -164,9 +166,11 @@ export function startStream(
     if (choice.shown) cues.show(choice.id);
     report();
   };
-  const externals = subtitles.map((subtitle, index) => {
+  // Each has an id of its own, a later one at the same link too, so the cues of two never mix.
+  let opened = 0;
+  const openExternal = (subtitle: SubtitleLink) => {
     const choice: ExternalChoice = {
-      id: `external-${index}`,
+      id: `external-${opened++}`,
       label: subtitle.label ?? languageName(subtitle.language || undefined),
       language: subtitle.language || undefined,
       text: openTextSubtitle(scope, subtitle, {
@@ -178,7 +182,8 @@ export function startStream(
       shown: true,
     };
     return choice;
-  });
+  };
+  let externals = subtitles.map(openExternal);
   const shownExternal = () => externals.find((choice) => choice.shown);
   // Only the chosen one shows, and the wait for any other ends.
   const showOnly = (chosen?: ExternalChoice) => externals.forEach((choice) => {
@@ -248,6 +253,25 @@ export function startStream(
     hls.subtitleTrack = -1;
     cues.show(choice.ready ? choice.id : undefined);
     if (!choice.ready) choice.text.ask();
+    report();
+  };
+
+  // The stream moved, and the server sends another subtitle with it, or none. The one before shows until the new one's
+  // cues are in.
+  const carryOn = (moved: MovedSubtitle) => {
+    const before = shownExternal();
+    // Play's own subtitle kept the stream's default off, and it stays off without one.
+    if (externals.length > 0) pickedSubtitle ??= -1;
+    notLoaded = undefined;
+    showOnly();
+    externals = moved.subtitles.map(openExternal);
+    if (externals.length > 0) {
+      delete pending.subtitles;
+      hls.subtitleTrack = -1;
+      externals.forEach((choice) => choice.text.ask());
+    } else if (before) {
+      cues.show(undefined);
+    }
     report();
   };
 
@@ -448,6 +472,7 @@ export function startStream(
       if (choice) return chooseExternal(choice);
       choose("subtitles", id === undefined ? -1 : Number(id));
     },
+    carryOn,
     // A picture or sound segment still coming: hls.js's own timeouts and retries end in a fatal error if it never does.
     fetching: () => {
       if (destroyed) return false;

@@ -5,9 +5,9 @@ import type { Languages } from "../data/languagePreferences.ts";
 import { playLanguages } from "../data/playbacks.ts";
 import type { TrackKind } from "../data/preferences.ts";
 import { namedTracks, sayingOriginal, withTrack, type NamedTrack } from "../data/titleDetails.ts";
-import { forcedAhead } from "../player/forcedSubtitles.ts";
+import { foreseenSubtitle } from "../player/foreseenSubtitle.ts";
 import { keptMatch } from "../player/keptMatch.ts";
-import { expectedSound, foreseenSubtitle, tracksByVersion, tracksOfVersions } from "../player/languageHints.ts";
+import { expectedSound, tracksByVersion, tracksOfVersions } from "../player/languageHints.ts";
 import { subtitlesOff } from "./subtitleChoices.ts";
 
 interface PlayFacts {
@@ -36,19 +36,7 @@ function willAsk({ kept, languages }: PlayFacts, versions: readonly Version[], v
   if (chosen !== undefined) return { audio, subtitles: chosen };
   // Play doesn't say which version it would choose before it chooses, so the first listed stands for it.
   const expected = versions.find((version) => version.id === holding) ?? versions[0];
-  const hinted = foreseenSubtitle(
-    {
-      languages,
-      audioPick: audio,
-      subtitlePick: undefined,
-      subtitlesChosen: false,
-      audioTracks: tracksOfVersions(tracksByVersion(versions, "audio"), undefined),
-    },
-    expected?.tracks ?? [],
-  );
-  if (hinted !== undefined) return { audio, subtitles: hinted };
-  const title = { audioOf: tracksByVersion(versions, "audio"), subtitlesOf: tracksByVersion(versions, "subtitle") };
-  return { audio, subtitles: forcedAhead(title, expected?.id, audio, languages?.audio ?? undefined) };
+  return { audio, subtitles: foreseenSubtitle(languages, audio, expected?.tracks ?? []) };
 }
 
 // The rows a page offers of one kind: the shown version's, and the track Play asks for where only another version has
