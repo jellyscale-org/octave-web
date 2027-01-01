@@ -114,6 +114,8 @@ test("a title page names and marks the kept sound only another version has, and 
   await expectInUse(page, /^Audio French/, "Subtitles Off");
   await openList(page, audioRow);
   await expect(rows(page)).toHaveText([/^French/, /^English 5\.1/, /Commentary/, /^German/, /^Spanish/]);
+  // A commentary's sound is said beneath its name.
+  await expect(page.getByRole("menuitemradio", { name: "Commentary", exact: true })).toHaveAccessibleDescription("English stereo, Dolby Digital Plus");
   await expect(checkedRows(page)).toHaveText(/^French/);
   // Choosing the added row keeps that sound, as choosing any other does.
   await chooseAndKeep(page, /^French/);

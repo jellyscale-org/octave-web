@@ -780,7 +780,7 @@ test.describe("in a narrow window", () => {
       await route.fulfill({ status: 200, json: { ...body, versions: [{ ...version, tracks: [sound] }] } });
     });
     await openSignedIn(page, titleAddress("film-rooms"));
-    const name = "English 5.1, audio description, for hard of hearing";
+    const name = "English 5.1, AAC, audio description, for hard of hearing";
     const shown = (words: Locator) => words.evaluate((element) => {
       const range = document.createRange();
       range.selectNodeContents(element);

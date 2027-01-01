@@ -81,7 +81,7 @@ test("on a phone, Play, More and every row of its menu are 44 px touch targets, 
   await page.keyboard.press("Tab");
   await expectReached(moreButton(page));
   await page.keyboard.press("Enter");
-  await expect(moreRow(page, "Audio Spanish 5.1")).toBeVisible();
+  await expect(moreRow(page, "Audio Spanish 5.1, Dolby Digital Plus")).toBeVisible();
   await expect(moreRow(page, "Subtitles English")).toBeVisible();
   for (const row of await page.getByRole("menuitem").all()) {
     await expectReached(row);
