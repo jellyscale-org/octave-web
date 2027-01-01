@@ -1,17 +1,17 @@
 import { words } from "../words.ts";
 import type { SessionNotice } from "./session.ts";
 
-// What the sign-in screen says about how the last sign-in went. The server's name isn't known on the web yet,
-// so every sentence uses its general form.
+// What the sign-in screen says about how the last sign-in went.
 
 export interface NoticeWords {
   title: string;
   body: string;
 }
 
-const unnamed = { serverNamed: "other", serverName: "" };
+// A sentence that names the place names the address the app is open at.
+export const here = () => ({ address: window.location.host });
 
-function failed(body = words["signIn.failedBody"](unnamed)): NoticeWords {
+function failed(body = words["signIn.failedBody"](here())): NoticeWords {
   return { title: words["signIn.failedTitle"](), body };
 }
 
@@ -19,18 +19,18 @@ function failed(body = words["signIn.failedBody"](unnamed)): NoticeWords {
 function refusedWords(reason: string): NoticeWords {
   switch (reason) {
     case "account-off":
-      return { title: words["reason.server.account-off.title"](unnamed), body: words["reason.server.account-off.body"](unnamed) };
+      return { title: words["reason.server.account-off.title"](here()), body: words["reason.server.account-off.body"](here()) };
     case "no-access":
-      return { title: words["signIn.notLetInTitle"](unnamed), body: words["signIn.notLetInBody"](unnamed) };
+      return { title: words["signIn.notLetInTitle"](here()), body: words["signIn.notLetInBody"](here()) };
     case "provider-unavailable":
-      return { title: words["signIn.providerDownTitle"](unnamed), body: words["signIn.providerDownBody"]() };
+      return { title: words["signIn.providerDownTitle"](here()), body: words["signIn.providerDownBody"]() };
     case "provider-refused":
     case "provider-cannot-renew":
     case "provider-did-not-ask":
-      return failed(words["reason.action.ask-operator.sentence"](unnamed));
+      return failed(words["reason.action.ask-operator.sentence"](here()));
     case "wrong-origin":
     case "not-offered":
-      return { title: words["reason.octave.unknown-reason.title"](unnamed), body: words["reason.action.ask-operator.sentence"](unnamed) };
+      return { title: words["reason.octave.unknown-reason.title"](), body: words["reason.action.ask-operator.sentence"](here()) };
     case "invalid-request":
       return { title: words["reason.server.invalid-request.title"](), body: words["reason.server.invalid-request.body"]() };
     default:
@@ -48,9 +48,9 @@ export function noticeWords(notice: SessionNotice): NoticeWords {
     case "refused":
       return refusedWords(notice.reason);
     case "no-answer":
-      return { title: words["reason.octave.no-answer.title"]({ ...unnamed, address: "" }), body: words["signIn.failedBody"](unnamed) };
+      return { title: words["reason.octave.no-answer.title"](here()), body: words["signIn.failedBody"](here()) };
     case "foreign":
-      return { title: words["reason.octave.unknown-reason.title"](unnamed), body: words["reason.action.check-address.sentence"](unnamed) };
+      return { title: words["reason.octave.unknown-reason.title"](), body: words["reason.action.check-address.sentence"](here()) };
     case "storage-blocked":
       return failed(words["signIn.storageBlocked"]());
     case "failed":
@@ -64,7 +64,7 @@ export function noticeWords(notice: SessionNotice): NoticeWords {
 export function unreachableWords(notice: SessionNotice): NoticeWords {
   if (notice.kind !== "no-answer") return noticeWords(notice);
   return {
-    title: words["reason.octave.no-answer.title"]({ serverNamed: "address", serverName: "", address: window.location.host }),
+    title: words["reason.octave.no-answer.title"](here()),
     body: words["error.serverUnreachable"](),
   };
 }

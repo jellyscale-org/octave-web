@@ -20,7 +20,7 @@ function PlainPageWarning() {
   if (window.isSecureContext) return null;
   return (
     <div className="sign-in__message sign-in__message--warning">
-      <h2 className="sign-in__message-title">{words["signIn.plainHttpTitle"]()}</h2>
+      <h2 className="sign-in__message-title">{words["signIn.plainHttpTitle"]({ address: window.location.host })}</h2>
       <p>{words["signIn.plainHttpBody"]()}</p>
     </div>
   );

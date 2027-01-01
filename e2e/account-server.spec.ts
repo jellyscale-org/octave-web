@@ -54,8 +54,8 @@ test("Use another address, confirmed, opens the address step with an empty field
   const menu = await openMenu(page);
   await menu.getByRole("menuitem", { name: "Use another address" }).click();
 
-  await expect(page.getByRole("heading", { level: 1, name: "Where is your server?" })).toBeVisible();
-  const field = page.getByRole("textbox", { name: "Server address" });
+  await expect(page.getByRole("heading", { level: 1, name: "Enter your Octave address" })).toBeVisible();
+  const field = page.getByRole("textbox", { name: "Address" });
   await expect(field).toHaveValue("");
   await expect(field).toBeFocused();
   await expect(signInButton(page)).toHaveCount(0);
@@ -96,7 +96,7 @@ for (const action of ["Sign out", "Use another address"] as const) {
       await expect(page.getByRole("heading", { level: 1, name: "Sign in", exact: true })).toBeVisible();
       await expect(signInButton(page)).toBeVisible();
     } else {
-      await expect(page.getByRole("heading", { level: 1, name: "Where is your server?" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "Enter your Octave address" })).toBeVisible();
       await expect(signInButton(page)).toHaveCount(0);
     }
     await expect(page.getByRole("heading", { name: "This sign-in had already ended." })).toBeVisible();
@@ -167,7 +167,7 @@ test("a sign-out that times out keeps the dialog and says the server didn’t an
   await menu.getByRole("menuitem", { name: "Sign out" }).click();
   await signOutDialog(page).getByRole("button", { name: "Sign out", exact: true }).click();
 
-  const dialog = await failed(page, "The server didn’t answer, so this browser is still signed in.");
+  const dialog = await failed(page, `Couldn’t reach ${host}, so this browser is still signed in.`);
   await cancel(page).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1, name: "Films" })).toBeVisible();
@@ -196,8 +196,8 @@ test("Use another address still lands on the empty address step when session sto
     };
   });
   await menu.getByRole("menuitem", { name: "Use another address" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Where is your server?" })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Server address" })).toHaveValue("");
+  await expect(page.getByRole("heading", { level: 1, name: "Enter your Octave address" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Address" })).toHaveValue("");
   expect(await storedKey(page)).toBeNull();
 });
 
@@ -242,7 +242,7 @@ for (const action of ["Sign out", "Use another address"] as const) {
     if (action === "Sign out") {
       await expect(signInButton(page)).toBeVisible();
     } else {
-      await expect(page.getByRole("heading", { level: 1, name: "Where is your server?" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "Enter your Octave address" })).toBeVisible();
     }
     expect(await storedKey(page)).toBeNull();
   });

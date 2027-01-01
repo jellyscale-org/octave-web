@@ -262,7 +262,7 @@ test("the connection lost mid-film keeps the film waiting a minute at most, then
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   await startPlaying(page);
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
-  await expectGivesUpAfterAMinute(page, lostConnection, words["reason.octave.lost-connection.body"]());
+  await expectGivesUpAfterAMinute(page, lostConnection, words["reason.octave.lost-connection.body"]({ address: new URL(fakeServerAddress).host }));
   await expect(page.getByRole("alert")).toContainText(filmName);
 });
 
@@ -302,7 +302,7 @@ test("a stream's playlist that can't be fetched with the device offline says the
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   const alert = page.getByRole("alert");
   await expect(alert.getByRole("heading")).toHaveText(lostConnection);
-  await expect(alert).toContainText(words["reason.octave.lost-connection.body"]());
+  await expect(alert).toContainText(words["reason.octave.lost-connection.body"]({ address: new URL(fakeServerAddress).host }));
   await expect(alert).toContainText(filmName);
   await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
@@ -311,7 +311,7 @@ test("a stream's playlist that can't be fetched with the device offline says the
   await page.getByRole("button", { name: words["action.tryAgain"]() }).click();
   await asked;
   await expect(alert.getByRole("heading")).toHaveText(lostConnection);
-  await expect(alert).toContainText(words["reason.octave.lost-connection.body"]());
+  await expect(alert).toContainText(words["reason.octave.lost-connection.body"]({ address: new URL(fakeServerAddress).host }));
   await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
 });
 
@@ -668,7 +668,7 @@ test("a delivery from a newer server that this app never stated says Octave can'
 
   const alert = page.getByRole("alert");
   await expect(page.getByRole("heading", { level: 1, name: words["reason.octave.unknown-answer.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" }) })).toBeVisible();
-  await expect(alert).toContainText(words["reason.octave.unknown-answer.body"]());
+  await expect(alert).toContainText(words["reason.octave.unknown-answer.body"]({ address: new URL(fakeServerAddress).host }));
   // No claim about this device, and Back is the only way on: trying again would get the same answer.
   await expect(alert).not.toContainText(words["reason.server.device-cannot-play.body"]());
   await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));

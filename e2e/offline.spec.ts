@@ -11,7 +11,7 @@ test.use({ storageState: emptyBrowser });
 
 const wcagTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const host = new URL(fakeServerAddress).host;
-const headingWords = words["reason.octave.no-answer.title"]({ serverNamed: "address", serverName: "", address: host });
+const headingWords = words["reason.octave.no-answer.title"]({ address: host });
 const heading = (page: Page) => page.getByRole("heading", { level: 1, name: headingWords });
 const tryAgain = (page: Page) => page.getByRole("button", { name: words["action.tryAgain"](), exact: true });
 const signOut = (page: Page) => page.getByRole("button", { name: words["action.signOut"](), exact: true });
@@ -314,7 +314,7 @@ test("confirming Sign out while offline does not sign out locally, and Try again
 
   // No local-only sign-out: the HttpOnly cookie is still the server's to clear, so the key and sign-in stay.
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("alert")).toHaveText("The server didn’t answer, so this browser is still signed in.");
+  await expect(dialog.getByRole("alert")).toHaveText(`Couldn’t reach ${host}, so this browser is still signed in.`);
   await expect(dialog.getByRole("button", { name: words["action.tryAgain"](), exact: true })).toBeFocused();
   expect(await storedSignIn(page)).not.toBeNull();
   await expect(heading(page)).toBeVisible();
@@ -349,7 +349,7 @@ test("Sign out asks first, stays signed in while the server is silent, and the k
   await signOut(page).click();
   await dialog.getByRole("button", { name: words["action.signOut"](), exact: true }).click();
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("alert")).toHaveText("The server didn’t answer, so this browser is still signed in.");
+  await expect(dialog.getByRole("alert")).toHaveText(`Couldn’t reach ${host}, so this browser is still signed in.`);
   await expect(dialog.getByRole("button", { name: words["action.tryAgain"](), exact: true })).toBeFocused();
   expect(await storedSignIn(page)).not.toBeNull();
   await expect(heading(page)).toBeVisible();

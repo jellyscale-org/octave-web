@@ -15,7 +15,7 @@ interface SignOutConfirmProps {
 export function signOutProblemSentence(problem: SignOutProblem): string {
   switch (problem) {
     case "no-answer":
-      return words["account.signOutNoAnswer"]();
+      return words["account.signOutNoAnswer"]({ address: window.location.host });
     case "busy":
       return words["account.signOutBusy"]({ serverName: window.location.host });
     case "offline":

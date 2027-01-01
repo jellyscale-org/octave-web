@@ -18,7 +18,7 @@ const host = new URL(fakeServerAddress).host;
 const screens = [
   {
     name: "the server can't be checked",
-    heading: words["reason.octave.no-answer.title"]({ serverNamed: "address", serverName: "", address: host }),
+    heading: words["reason.octave.no-answer.title"]({ address: host }),
     open: async (page: Page) => {
       await page.route("**/api/v1/me", (route) => route.abort());
       await page.goto(fakeServerAddress);

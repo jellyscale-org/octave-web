@@ -56,7 +56,7 @@ test("a release build without a server shows only sign-in, at any address, and s
   await expect(page.getByRole("button", { name: /^Account/ })).toHaveCount(0);
 
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "The server couldn’t do that." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Couldn’t do that." })).toBeVisible();
   await expect(page).toHaveURL(`${releaseAddress}#/films`);
   await expect(signInButton(page)).toBeFocused();
 });
@@ -70,7 +70,7 @@ test("with nobody signed in, the page offers Sign in alone under this server's a
   // Focused at rest, so Enter is enough; the ring waits for the keyboard.
   expect(await signInButton(page).evaluate((button) => button.matches(":focus-visible"))).toBe(false);
   await expect(signInButton(page)).toHaveAccessibleDescription(
-    `${host} Nobody is signed in here. You’ll sign in on your server’s sign-in page, then come back to your films and shows.`,
+    `${host} Nobody is signed in here. You’ll sign in on ${host}’s sign-in page, then come back to your films and shows.`,
   );
   await expect(page.getByRole("button")).toHaveCount(1);
   // No server or account name is invented: the server gives neither.
@@ -145,7 +145,7 @@ test("after signing out, Sign in is read with what happened, and signs in again"
   await expect(signInButton(page)).toBeFocused();
   // Read with Sign in as focus lands, in the order shown: the address, what happened, then what happens next.
   await expect(signInButton(page)).toHaveAccessibleDescription(
-    `${new URL(fakeServerAddress).host} You’re signed out The sign-in page may still remember you. Nobody is signed in here. You’ll sign in on your server’s sign-in page, then come back to your films and shows.`,
+    `${new URL(fakeServerAddress).host} You’re signed out The sign-in page may still remember you. Nobody is signed in here. You’ll sign in on ${new URL(fakeServerAddress).host}’s sign-in page, then come back to your films and shows.`,
   );
   await page.keyboard.press("Enter");
   await initialScreenReady(page, "Home");
@@ -183,16 +183,16 @@ test("a foreign state, a code replayed and a reason injected are never acted on"
   await expect(fresh.locator(".sign-in__message")).toHaveCount(0);
   await expect(fresh).toHaveURL(`${fakeServerAddress}#/`);
   await fresh.goto(`${fakeServerAddress}?reason=wrong-origin&action=ask-operator`);
-  await expect(fresh.getByRole("heading", { name: "The server couldn’t do that." })).toBeVisible();
-  await expect(fresh.getByText("Ask whoever runs the server.")).toBeVisible();
+  await expect(fresh.getByRole("heading", { name: "Couldn’t do that." })).toBeVisible();
+  await expect(fresh.getByText(`Ask whoever runs ${new URL(fakeServerAddress).host}.`)).toBeVisible();
   await expect(fresh).toHaveURL(`${fakeServerAddress}#/`);
   await signedOut.close();
 });
 
 for (const [outcome, title] of [
-  ["no-access", "You don’t have access to this server"],
-  ["account-off", "This account can’t sign in right now."],
-  ["provider-unavailable", "The sign-in service isn’t answering"],
+  ["no-access", `You don’t have access to ${new URL(fakeServerAddress).host}`],
+  ["account-off", `This account can’t sign in to ${new URL(fakeServerAddress).host} right now.`],
+  ["provider-unavailable", `The sign-in service for ${new URL(fakeServerAddress).host} isn’t answering`],
   ["provider-did-not-ask", "Sign-in didn’t finish"],
 ] as const) {
   test(`a sign-in refused with ${outcome} says so above Sign in`, async ({ page, context }) => {

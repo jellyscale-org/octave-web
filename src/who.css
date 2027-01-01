@@ -155,6 +155,7 @@
 }
 
 .confirm {
+  overflow-wrap: anywhere;
   max-block-size: calc(100dvh - var(--sys-space-2xl));
   overflow-y: auto;
   color: var(--sys-color-text-primary);

@@ -1,6 +1,6 @@
 import { refusalWords } from "../components/ListStates.tsx";
 import { isolate, shortName } from "../data/untrusted.ts";
-import { noticeWords } from "../signIn/noticeWords.ts";
+import { here, noticeWords } from "../signIn/noticeWords.ts";
 import type { SessionNotice } from "../signIn/session.ts";
 import type { Approval, TvDevice } from "../signIn/tvApproval.ts";
 import { words } from "../words.ts";
@@ -17,9 +17,6 @@ export interface Message {
   body?: string;
 }
 
-// The server's name and the account's aren't known on the web yet, so sentences use their general forms.
-export const unnamed = { serverNamed: "other", serverName: "" };
-
 export const notYet: Message = { title: words["approve.notYet"]() };
 export const expiredMessage: Message = { title: words["approve.expiredTitle"](), body: words["approve.expiredBody"]() };
 
@@ -27,17 +24,17 @@ export const expiredMessage: Message = { title: words["approve.expiredTitle"](),
 function refusedProofMessage(reason: string): Message {
   switch (reason) {
     case "no-access":
-      return { lead: words["approve.nothingApproved"](), title: words["signIn.notLetInTitle"](unnamed), body: words["signIn.notLetInBody"](unnamed) };
+      return { lead: words["approve.nothingApproved"](), title: words["signIn.notLetInTitle"](here()), body: words["signIn.notLetInBody"](here()) };
     case "account-off":
       return {
         lead: words["approve.nothingApproved"](),
-        title: words["reason.server.account-off.title"](unnamed),
-        body: words["reason.server.account-off.body"](unnamed),
+        title: words["reason.server.account-off.title"](here()),
+        body: words["reason.server.account-off.body"](here()),
       };
     case "provider-unavailable":
-      return { title: words["signIn.providerDownTitle"](unnamed), body: words["approve.providerDownBody"]() };
+      return { title: words["signIn.providerDownTitle"](here()), body: words["approve.providerDownBody"]() };
     default:
-      return { title: words["approve.nothingApproved"](), body: words["approve.notDoneBodyThisAccount"](unnamed) };
+      return { title: words["approve.nothingApproved"](), body: words["approve.notDoneBodyThisAccount"](here()) };
   }
 }
 
@@ -83,23 +80,23 @@ export function outcomeWords(outcome: Outcome, device: TvDevice): OutcomeWords {
     case "declined":
       return { heading: words["approve.notDoneTitle"](named), body: words["approve.declinedBody"](), action: "done" };
     case "no-answer":
-      return { heading: words["approve.noAnswerTitle"](), body: words["approve.noAnswerBody"](named), action: "done" };
+      return { heading: words["approve.noAnswerTitle"](here()), body: words["approve.noAnswerBody"](named), action: "done" };
     case "proof-ended":
       return { heading: words["approve.expiredTitle"](), body: words["approve.expiredBody"](), action: "sign-in-again" };
     case "not-approved":
-      return { heading: words["approve.notDoneTitle"](named), body: words["approve.notDoneBodyThisAccount"](unnamed), action: "sign-in" };
+      return { heading: words["approve.notDoneTitle"](named), body: words["approve.notDoneBodyThisAccount"](here()), action: "sign-in" };
     case "provider-down":
       return { heading: words["approve.notDoneTitle"](named), body: words["approve.providerDownBody"](), action: "try-again" };
     case "not-let-in":
       return {
         heading: words["approve.nothingApproved"](),
-        refusal: { title: words["signIn.notLetInTitle"](unnamed), body: words["signIn.notLetInBody"](unnamed) },
+        refusal: { title: words["signIn.notLetInTitle"](here()), body: words["signIn.notLetInBody"](here()) },
         action: "sign-in-afresh",
       };
     case "account-off":
       return {
         heading: words["approve.nothingApproved"](),
-        refusal: { title: words["reason.server.account-off.title"](unnamed), body: words["reason.server.account-off.body"](unnamed) },
+        refusal: { title: words["reason.server.account-off.title"](here()), body: words["reason.server.account-off.body"](here()) },
         action: "sign-in-afresh",
       };
     case "retry": {

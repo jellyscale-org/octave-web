@@ -42,8 +42,8 @@ test("the versions tried reach only the title's page they were kept for, and onl
   assert.equal(takeVersionChoice("film"), undefined);
 });
 
-test("the server goes by its address, or by “The server” where its address isn't known", () => {
+test("the server goes by its address, or by “This address” where its address isn't known", () => {
   const line = (host: string) => words["reason.server.machines-too-slow.body"]({ ...serverAddress(host), another: "yes" });
   assert.equal(line("media.example.com"), "media.example.com can’t convert it fast enough to play on this device. Another version may play.");
-  assert.equal(line(""), "The server can’t convert it fast enough to play on this device. Another version may play.");
+  assert.equal(line(""), "This address can’t convert it fast enough to play on this device. Another version may play.");
 });

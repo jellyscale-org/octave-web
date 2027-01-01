@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { noticeWords } from "../signIn/noticeWords.ts";
+import { here, noticeWords } from "../signIn/noticeWords.ts";
 import { startSignIn, type SessionState } from "../signIn/session.ts";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
@@ -42,7 +42,7 @@ export function PlainHttp() {
         </div>
         <p className="signed-out__next">{words["signIn.secureConnectionBody"]()}</p>
         <p className="signed-out__https"><a href={httpsAddress} dir="ltr" ref={link}>{httpsAddress}</a></p>
-        <p className="signed-out__next">{words["signIn.secureConnectionHelp"]()}</p>
+        <p className="signed-out__next">{words["signIn.secureConnectionHelp"](here())}</p>
       </main>
       <FaintWordmark />
     </div>
@@ -150,7 +150,7 @@ export function SignedOut({ session }: { session: SessionState }) {
           </form>
         ) : (
           <>
-            <p className="signed-out__next" id="signed-out-next">{words["signIn.nobodyOnServerPage"]()}</p>
+            <p className="signed-out__next" id="signed-out-next">{words["signIn.nobodyOnServerPage"](here())}</p>
             <button
               className="button button--primary signed-out__button"
               type="button"

@@ -18,7 +18,7 @@ const secondary = /\bbutton--secondary\b/;
 const roomsTitle = untrusted("12 Rooms") ?? "";
 const roomsBack = `Back to ${roomsTitle}`;
 const anotherLine = `${host} can’t convert it fast enough to play on this device. Another version may play.`;
-const noneLine = `${host} can’t convert it fast enough to play on this device. Whoever runs your server can add a faster machine, or a second one.`;
+const noneLine = `${host} can’t convert it fast enough to play on this device. Whoever runs it can add a faster machine, or a second one.`;
 
 function heading(title: string): string {
   return `${title} can’t play`;
