@@ -6,7 +6,7 @@ import { failedEntry, forgetTracks, isNamed } from "./failedEntry.ts";
 import type { MovedSubtitle, PlayerSource, PlayerStart } from "./engine.ts";
 import { keptChoices } from "./keptChoices.ts";
 import { hintsFor, hintsToTell, savedSoundHeard, type Hints, type LanguageWishes } from "./languageHints.ts";
-import { soundNotSent, atAccountLimit, heldByLimitAlone, interrupts, overLimit, leavesFilmPlaying, movedSubtitle, playable, readAnswer, sourceOf, startOf, trackRefused, unavailable, unmetLimit, type Refused } from "./playbackAnswer.ts";
+import { soundNotSent, atAccountLimit, heldByLimitAlone, interrupts, overLimit, leavesFilmPlaying, linkedSubtitle, movedSubtitle, playable, readAnswer, sourceOf, startOf, trackRefused, unavailable, unmetLimit, type Refused } from "./playbackAnswer.ts";
 import { notDelivered, withSigns, type Answered } from "./forcedSubtitles.ts";
 import { sameSound, sameSubtitle, soleSound } from "./movedVersion.ts";
 import { maxPictureOf, type PictureLimit } from "../data/pictureLimit.ts";
@@ -169,7 +169,8 @@ export function createSession(
   let subtitlesCleared = 0;
   // The languages the latest Play asked for.
   let hinted: Hints = {};
-  let shown: { source: PlayerSource; moved?: MovedSubtitle; audio: SessionAudio; pickedId?: string; startingAgain?: boolean } | undefined;
+  // switched: the viewer has switched to another subtitle since its Play, which the server isn't told of.
+  let shown: { source: PlayerSource; moved?: MovedSubtitle; audio: SessionAudio; pickedId?: string; switched?: boolean; startingAgain?: boolean } | undefined;
   // The current playback was already ended to free its account-limit place for a replacement Play: it is no
   // longer live, so nothing may present it as playing, report on it, or end it again until a new Play takes over.
   let endedCurrent = false;
@@ -450,11 +451,15 @@ export function createSession(
     set({ status: "playing", source: shown.source, audio: audioNow(audio), subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids(), ...limitNow() });
   }
 
-  // The subtitle the server now sends, unless the viewer turned subtitles off or chose one the stream carries.
+  // The subtitle the server now sends, unless the viewer turned subtitles off or chose another: one the stream carries,
+  // or one the film has switched to.
   function followSubtitle(showing: NonNullable<typeof shown>, playback: Playback, { versionId: now, selectedSubtitleTrackId, subtitleWishes }: PlaybackDelivery) {
     const sent = selectedSubtitleTrackId ?? undefined;
     const before = playback.selectedSubtitleTrackId;
     const picked = subtitlePick;
+    // The link of the one it selected serves the new one from here on.
+    if (sent !== before) playback.subtitles = playback.subtitles.filter((track) => track.trackId !== before);
+    if (showing.switched && picked !== undefined) return keepSwitched(showing, playback, picked, sent, now);
     if (picked !== undefined) subtitlePick = sent ?? sameSubtitle(target.subtitlesOf, picked, now);
     if (byHand.has(picked)) byHand.add(subtitlePick);
     const turnedOff = (subtitlesChosen || offAfterRefusal) && picked === undefined;
@@ -469,6 +474,16 @@ export function createSession(
     // One refused already says so on its row.
     const missing = sent === undefined ? notDelivered(subtitleWishes)?.id ?? subtitlePick : undefined;
     missedSigns = missing === undefined || refusedSigns.has(missing) ? undefined : toTell(missing);
+  }
+
+  // The viewer's own choice goes by its id in the version moved to, whatever the server selected there.
+  function keepSwitched(showing: NonNullable<typeof shown>, playback: Playback, picked: string, sent: string | undefined, now: string) {
+    playback.selectedSubtitleTrackId = sent;
+    subtitlePick = sameSubtitle(target.subtitlesOf, picked, now);
+    if (subtitlePick === picked) return;
+    if (byHand.has(picked)) byHand.add(subtitlePick);
+    showing.pickedId = subtitlePick;
+    showing.moved = movedSubtitle(playback, subtitlePick, isPictures(subtitlePick), origin, target.subtitles);
   }
 
   function isPictures(trackId: string | undefined): boolean {
@@ -647,6 +662,42 @@ export function createSession(
     restart(viewerPaused());
   }
 
+  // A subtitle pick answers whatever was said of the one before it.
+  function forgetLostSubtitle() {
+    refusedSubtitlePick = undefined;
+    offAfterRefusal = false;
+    undeliverable = undefined;
+    missedSigns = undefined;
+  }
+
+  // Shows a subtitle the playing playback has a link for, with no new Play. A pick of sound on its way starts the film
+  // again whatever this does, so the subtitle joins its Play instead.
+  function switchSubtitle(trackId: string): boolean {
+    const playback = reports.current;
+    const before = inFlight();
+    if (!playback || !shown || endedCurrent || before?.audio !== undefined) return false;
+    const moved = linkedSubtitle(playback, trackId, currentKind, origin, target.subtitles);
+    if (!moved) return false;
+    // Another subtitle's Play still on its way is passed by, and its playback ended once answered.
+    if (before) {
+      pending = undefined;
+      generation += 1;
+    }
+    byHand.add(trackId);
+    subtitlePick = trackId;
+    forgetLostSubtitle();
+    toldSubtitles.delete(trackId);
+    dropSubtitleHint();
+    shown = { ...shown, moved, pickedId: trackId, switched: true };
+    showPlaying();
+    return true;
+  }
+
+  // What the Play was asked for by language is no longer what shows, so nothing is said of it.
+  function dropSubtitleHint() {
+    hinted = hinted.audio === undefined ? {} : { audio: hinted.audio };
+  }
+
   // A pick plays from where the film is, in a playback of its own: the one playing goes on until the server answers
   // and the new one's subtitle is in, and plays on if the server refuses, the picked row saying so. A pick made while
   // another is on its way asks one Play for both; otherwise each goes with the other kind's pick in force.
@@ -660,12 +711,7 @@ export function createSession(
     pickAsked = asked;
     const wanted = { audio: before?.audio, subtitles: before?.subtitles, ...only(kind, trackId) };
     pending = { ...wanted, joined: wanted.audio === undefined ? undefined : wanted.subtitles, asked };
-    if (kind === "subtitles") {
-      refusedSubtitlePick = undefined;
-      offAfterRefusal = false;
-      undeliverable = undefined;
-      missedSigns = undefined;
-    }
+    if (kind === "subtitles") forgetLostSubtitle();
     // The rows show what is asked at once: the subtitle checked, the sound waiting.
     showPlaying(kind === "audio");
     const run = enqueuePlay(() => repickBody(playback, asked, kind, trackId, wanted)).finally(() => settleEnded(playback, asked));
@@ -1019,9 +1065,17 @@ export function createSession(
     videoFailed,
     chooseAudio: (trackId) => void repick("audio", trackId),
     chooseSubtitles: async (trackId, thisPlayOnly = false) => {
-      const outcome = await repick("subtitles", trackId);
+      const clearedBefore = subtitlesCleared;
+      // A film starting again has nothing to show the pick in until its Play is answered.
+      if (!reports.current) await playQueue;
+      if (subtitlesCleared !== clearedBefore) return "overtaken";
+      const outcome = switchSubtitle(trackId) ? "playing" : await repick("subtitles", trackId);
       if (outcome === "playing" && !thisPlayOnly) void kept.keep("subtitles", trackId);
       return outcome;
+    },
+    subtitleNotLoaded: (trackId) => {
+      const playback = reports.current;
+      if (playback) playback.subtitles = playback.subtitles.filter((track) => track.trackId !== trackId);
     },
     clearSubtitlePick: (thisPlayOnly = false) => {
       if (!thisPlayOnly) void kept.keep("subtitles", null);
@@ -1039,8 +1093,7 @@ export function createSession(
       missedSigns = undefined;
       subtitlesChosen = true;
       subtitlesCleared += 1;
-      // No subtitle was hinted for a Play the viewer has since turned subtitles off in: the line about it goes too.
-      hinted = hinted.audio === undefined ? {} : { audio: hinted.audio };
+      dropSubtitleHint();
       showPlaying();
     },
     // While the page is hidden, the browser may run its timers only about once a minute (Chrome does so for a page

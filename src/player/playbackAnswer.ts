@@ -166,11 +166,27 @@ function subtitlesOf(playback: Playback, kind: PlayerSource["kind"], origin: str
   return { subtitles: webvttSubtitles(playback, kind, origin, names), ...pictureSubtitle(playback, origin, names) };
 }
 
-// The subtitle a stream carries on with after the server moved it. Nothing says its link again: beside the stream's own
-// link it is the same one for whichever text is selected, and each track of pictures has one by its id.
+// The deliveries that come beside the file or stream, at a link of their own.
+const besideTheFilm: ReadonlySet<string> = new Set(["webvtt", "bitmap-cues"]);
+
+// The subtitle this playback can switch to by itself; none where it has no link for it, which takes a new Play.
+export function linkedSubtitle(playback: Playback, trackId: string, kind: PlayerSource["kind"], origin: string, names: readonly SubtitleName[] = []): MovedSubtitle | undefined {
+  const entry = playback.subtitles.find((candidate) => candidate.trackId === trackId && besideTheFilm.has(candidate.delivery));
+  if (entry?.link === undefined || mediaLink(entry.link, origin) === undefined) return undefined;
+  return subtitlesOf({ ...playback, selectedSubtitleTrackId: trackId }, kind, origin, names);
+}
+
+// Text the server selected is at the one link whichever it is; any other text, and each track of pictures, is by its id.
+function subtitlePath(trackId: string, pictures: boolean, selected: boolean): string {
+  if (pictures) return `subtitles/${encodeURIComponent(trackId)}/bitmap/manifest.json`;
+  return selected ? "subtitles/selected.vtt" : `subtitles/${encodeURIComponent(trackId)}/text.vtt`;
+}
+
+// The subtitle a stream carries on with after the server moved it. Nothing says its link again, but it is beside the
+// stream's own.
 export function movedSubtitle(playback: Playback, trackId: string | undefined, pictures: boolean, origin: string, names: readonly SubtitleName[] = []): MovedSubtitle {
   if (trackId === undefined) return { subtitles: [] };
-  const path = pictures ? `subtitles/${encodeURIComponent(trackId)}/bitmap/manifest.json` : "subtitles/selected.vtt";
+  const path = subtitlePath(trackId, pictures, trackId === playback.selectedSubtitleTrackId);
   const link = new URL(path, new URL(playback.link, origin)).pathname;
   const sent = { trackId, delivery: pictures ? "bitmap-cues" : "webvtt", fileOrder: null, reason: null, link };
   return subtitlesOf({ ...playback, selectedSubtitleTrackId: trackId, subtitles: [sent] }, "stream", origin, names);

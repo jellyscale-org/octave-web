@@ -147,7 +147,7 @@ export function startStream(
     choice.shown = false;
     // A subtitle the viewer has since left says nothing about itself.
     if (!wasShown) return;
-    // One from before a move may still show in its place.
+    // The one before may still show in its place.
     cues.show(undefined);
     notLoaded = { kind: "subtitles", choice: choice.label, unavailable };
     report();
@@ -256,8 +256,8 @@ export function startStream(
     report();
   };
 
-  // The stream moved, and the server sends another subtitle with it, or none. The one before shows until the new one's
-  // cues are in.
+  // Another subtitle from outside the stream, or none, in place of the one before, which shows until the new one's cues
+  // are in.
   const carryOn = (moved: MovedSubtitle) => {
     const before = shownExternal();
     // Play's own subtitle kept the stream's default off, and it stays off without one.

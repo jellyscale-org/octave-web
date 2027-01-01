@@ -55,7 +55,7 @@ export interface PlayerProps {
   kind: string;
   back: { to: string; word: string; name?: string };
   source: PlayerSource;
-  // The subtitle the server sends in place of the source's own, once its stream has moved.
+  // The subtitle in place of the source's own, once the viewer has switched or the stream has moved.
   moved?: MovedSubtitle;
   // The server's audio tracks, in place of the stream's own.
   audio?: AudioChoice;
@@ -92,6 +92,8 @@ export interface PlayerProps {
   // A chosen sound that couldn't play, until the viewer has been told.
   refusedSound?: RefusedSound;
   onSoundTold?: (id: string) => void;
+  // The title's subtitle that was picked, which the player failed to fetch.
+  onSubtitleNotLoaded?: (id: string) => void;
   toldLost?: Set<object>;
   // The episode that follows this one, and where playing it goes; episodes only.
   next?: NextUp & { to: string };
@@ -211,7 +213,7 @@ function keptLine(kept: PlayerProps["kept"], tracks: Tracks): string | undefined
   return words["tracks.keptFor"]({ title: kept.title });
 }
 
-export function Player({ title, episode, artwork, kind, back, source, moved, how, audio, playingSound, versionTracks, version, limit, startingAgain, onLimit, subtitles, kept, subtitlesOff, pickedSubtitle, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, toldLost, next, id, onVideo, onHeld, takeError, onRetry, failureNames }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, moved, how, audio, playingSound, versionTracks, version, limit, startingAgain, onLimit, subtitles, onSubtitleNotLoaded, kept, subtitlesOff, pickedSubtitle, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, toldLost, next, id, onVideo, onHeld, takeError, onRetry, failureNames }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -254,7 +256,7 @@ export function Player({ title, episode, artwork, kind, back, source, moved, how
   const shown = useVideoState(video);
   const state = { ...shown, duration: filmLength(shown.duration, source) };
   const engine = useEngine(video, source, takeError, moved);
-  const { tracks, lost } = useLostSubtitles(engine.tracks, subtitles);
+  const { tracks, lost } = useLostSubtitles(engine.tracks, subtitles, onSubtitleNotLoaded);
   // Off, from the title page or the menu, holds for every source this visit plays until the viewer chooses a subtitle:
   // each new source may carry a subtitle its stream marks as the default.
   const holdOff = useRef(subtitlesOff === true);
@@ -267,7 +269,7 @@ export function Player({ title, episode, artwork, kind, back, source, moved, how
     engine.chooseSubtitles(undefined);
   };
   // The row already checked is no new choice; any other row acts, the one showing included while another is on its way.
-  // The title's own play in a new Play, the stream's and Off switch at once.
+  // The session plays the title's own; the player switches to the stream's and Off by itself.
   const chooseSubtitles = (id: string | undefined, thisPlayOnly?: boolean) => {
     if (id !== undefined && id === (tracks.joinedSubtitleId ?? tracks.subtitleId)) return;
     holdOff.current = id === undefined;

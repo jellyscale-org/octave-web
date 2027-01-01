@@ -1,4 +1,4 @@
-import type { Engine, EngineListener, PlayerSource, PlayerTrack, SubtitleLink, Tracks } from "./engine.ts";
+import type { Engine, EngineListener, MovedSubtitle, PlayerSource, PlayerTrack, SubtitleLink, Tracks } from "./engine.ts";
 import { forgetFilmStart, noteFilmStart } from "./filmClock.ts";
 import { composeLabels, interfaceLanguageFirst, languageName, numberLabels, sortByLabel } from "./labels.ts";
 import type { MediaScope } from "./linkGuard.ts";
@@ -39,6 +39,7 @@ interface BesideFile {
 
 interface FileSubtitles {
   choose(id: string | undefined): void;
+  carryOn(moved: MovedSubtitle): void;
   // Ends every wait.
   drop(): void;
   remove(): void;
@@ -50,6 +51,9 @@ interface FileSubtitles {
 function besideFile(video: HTMLVideoElement, scope: MediaScope, subtitles: readonly SubtitleLink[], listener: EngineListener): FileSubtitles {
   let chosen: string | undefined;
   let notLoaded: Tracks["notLoaded"];
+  let entries: readonly BesideFile[] = [];
+  // The one before, which shows until the one in its place is in.
+  let replaced: readonly BesideFile[] = [];
   const chosenEntry = () => entries.find((entry) => entry.row.id === chosen);
 
   const report = () => {
@@ -65,8 +69,17 @@ function besideFile(video: HTMLVideoElement, scope: MediaScope, subtitles: reado
   const show = () => entries.forEach(({ row, element }) => {
     if (element) element.track.mode = row.id === chosen ? "showing" : "disabled";
   });
+  const takeOut = (gone: readonly BesideFile[]) => gone.forEach(({ element }) => {
+    if (!element) return;
+    URL.revokeObjectURL(element.src);
+    element.remove();
+  });
+  const takeOutReplaced = () => {
+    takeOut(replaced);
+    replaced = [];
+  };
 
-  const entries = inMenuOrder(subtitles).map(({ subtitle, label }, index) => {
+  const open = (links: readonly SubtitleLink[]) => inMenuOrder(links).map(({ subtitle, label }, index) => {
     const row = { id: `external-${index}`, label, outside: true, language: subtitle.language || undefined };
     const entry: BesideFile = {
       row,
@@ -74,12 +87,16 @@ function besideFile(video: HTMLVideoElement, scope: MediaScope, subtitles: reado
       text: openTextSubtitle(scope, subtitle, {
         text: (text) => {
           entry.element = subtitleTrack(subtitle.language, label, text);
+          // Not before: Firefox stops the film for a moment where a track goes while another is being read.
+          entry.element.addEventListener("load", takeOutReplaced);
+          entry.element.addEventListener("error", takeOutReplaced);
           video.append(entry.element);
           show();
           report();
         },
         failed: (unavailable) => {
           if (chosen !== row.id) return;
+          takeOutReplaced();
           chosen = undefined;
           notLoaded = { kind: "subtitles", choice: label, unavailable };
           report();
@@ -89,27 +106,35 @@ function besideFile(video: HTMLVideoElement, scope: MediaScope, subtitles: reado
     };
     return entry;
   });
-  chosen = entries.find((entry) => entry.selected)?.row.id;
-  entries.forEach((entry) => entry.text.ask());
-  report();
+  const start = (links: readonly SubtitleLink[]) => {
+    entries = open(links);
+    chosen = entries.find((entry) => entry.selected)?.row.id;
+    entries.forEach((entry) => entry.text.ask());
+    report();
+  };
+  start(subtitles);
 
   return {
     // Any choice of the viewer's answers the failure, so the note goes, and ends the wait for the one left.
     choose: (id) => {
       chosen = id;
       notLoaded = undefined;
+      takeOutReplaced();
       entries.filter((entry) => entry.selected && entry.row.id !== id).forEach((entry) => entry.text.drop());
       const on = chosenEntry();
       if (on && !on.element) on.text.ask();
       show();
       report();
     },
+    carryOn: (moved) => {
+      entries.forEach((entry) => entry.text.drop());
+      replaced = [...replaced, ...entries];
+      if (moved.subtitles.length === 0) takeOutReplaced();
+      notLoaded = undefined;
+      start(moved.subtitles);
+    },
     drop: () => entries.forEach((entry) => entry.text.drop()),
-    remove: () => entries.forEach(({ element }) => {
-      if (!element) return;
-      URL.revokeObjectURL(element.src);
-      element.remove();
-    }),
+    remove: () => takeOut([...replaced, ...entries]),
   };
 }
 
@@ -138,6 +163,7 @@ export async function startFile(
   return {
     chooseAudio: () => undefined,
     chooseSubtitles: subtitles.choose,
+    carryOn: subtitles.carryOn,
     destroy: () => {
       subtitles.drop();
       video.removeEventListener("error", onError);

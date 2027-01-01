@@ -947,6 +947,16 @@ titleDetails.set("film-discs", film("film-discs", "Discs", 2016, [
     track("discs-french-pictures", "subtitle", "fra", { codec: "hdmv_pgs_subtitle", text: false, image: true }),
   ]),
 ]));
+// A film with two subtitles of text and two of pictures, each in a language of its own.
+titleDetails.set("film-tongues", film("film-tongues", "Tongues", 2017, [
+  ready("tongues-version", 90, 1920, "sdr", [
+    track("tongues-audio", "audio", "eng", { default: true, codec: "aac" }),
+    track("tongues-english", "subtitle", "eng"),
+    track("tongues-french", "subtitle", "fra"),
+    track("tongues-spanish", "subtitle", "spa", { codec: "hdmv_pgs_subtitle", text: false, image: true }),
+    track("tongues-japanese", "subtitle", "jpn", { codec: "hdmv_pgs_subtitle", text: false, image: true }),
+  ]),
+]));
 // A film whose French subtitle is a file of pictures beside it, which the server can't send yet, with the text copy the
 // server made of them, and no French sound.
 titleDetails.set("film-lines", film("film-lines", "Lines", 2018, [
@@ -1201,7 +1211,8 @@ interface FakePlayback {
   // A move brought another subtitle, which the same link then serves: its cues say "Moved" in place of "Chosen".
   subtitleMoved: boolean;
   vttOutcome: string | undefined;
-  // `fake-subtitle-links=unselected`: every text subtitle carries the WebVTT link, though none is selected.
+  // `fake-subtitle-links=unselected`: every subtitle carries a link of its own, though it isn't selected, text only for
+  // a device that asks for it.
   linksOnUnselected: boolean;
   // `fake-pictures`: the published picture-subtitle set a picked picture track is delivered with.
   pictureSet: string | undefined;
@@ -1251,7 +1262,7 @@ interface Statement {
   video?: { codec?: unknown; profiles?: unknown; maxWidth?: unknown; maxHeight?: unknown }[];
   audio?: { codec?: unknown; maxChannels?: unknown }[];
   cannotPlay?: { versionId?: unknown; trackId?: unknown }[];
-  subtitles?: { externalText?: unknown; externalBitmap?: unknown };
+  subtitles?: { externalText?: unknown; unselectedText?: unknown; externalBitmap?: unknown };
   hls?: { separateAudio?: unknown };
 }
 
@@ -1296,14 +1307,25 @@ function webvtt(track: Shaped, link: string | undefined, fileOrder: number | nul
   return { trackId: track.id, delivery: "webvtt", fileOrder, reason: null, ...(link === undefined ? {} : { link }) };
 }
 
+// The link of a subtitle that isn't selected, or none where the playback offers it none.
+type OfferedLink = (track: Shaped) => string | undefined;
+
+function subtitleBeside(track: Shaped, picked: Shaped | undefined, subtitleLink: string | undefined, offeredLink: OfferedLink | undefined) {
+  if (track === picked) return webvtt(track, subtitleLink, null);
+  const link = offeredLink?.(track);
+  if (link === undefined) return undefined;
+  return track.image === true ? { trackId: track.id, delivery: "bitmap-cues", fileOrder: null, reason: null, link } : webvtt(track, link, null);
+}
+
 // With hls the stream's sound is the picked audio track, else the default one, and no other track is sent yet. A
 // picked subtitle rides outside the stream, at its playback-scoped WebVTT link.
-function streamDeliveries(version: Shaped, kind: "audio" | "subtitle", picked?: Shaped, subtitleLink?: string, linkEveryText = false) {
+function streamDeliveries(version: Shaped, kind: "audio" | "subtitle", picked?: Shaped, subtitleLink?: string, offeredLink?: OfferedLink) {
   const tracks = (list(version.tracks) as Shaped[]).filter((track) => track.kind === kind);
   const sound = picked ?? tracks.find((track) => track.default) ?? tracks[0];
   return tracks.map((track) => {
     if (kind === "audio" && track === sound) return { trackId: track.id, delivery: "in-stream", fileOrder: null, reason: null };
-    if (kind === "subtitle" && (track === picked || (linkEveryText && track.text === true))) return webvtt(track, subtitleLink, null);
+    const beside = kind === "subtitle" ? subtitleBeside(track, picked, subtitleLink, offeredLink) : undefined;
+    if (beside) return beside;
     return { trackId: track.id, delivery: "unavailable", fileOrder: null, reason: "not-yet" };
   });
 }
@@ -1335,11 +1357,12 @@ function subtitleAfterMove(version: Shaped, movedTo: Shaped, named: Shaped | und
 
 // A picked subtitle the player cannot be shown from inside the file rides outside it at its WebVTT link, as with
 // a stream; every other subtitle is one the player cannot show from the file.
-function trackDeliveries(version: Shaped, kind: "audio" | "subtitle", picked?: Shaped, subtitleLink?: string, linkEveryText = false) {
+function trackDeliveries(version: Shaped, kind: "audio" | "subtitle", picked?: Shaped, subtitleLink?: string, offeredLink?: OfferedLink) {
   const tracks = (list(version.tracks) as Shaped[]).filter((track) => track.kind === kind);
   return tracks.map((track, index) => {
     if (kind === "audio" && (track.default || index === 0)) return { trackId: track.id, delivery: "in-file", fileOrder: index, reason: null };
-    if (kind === "subtitle" && (track === picked || (linkEveryText && track.text === true))) return webvtt(track, subtitleLink, null);
+    const beside = kind === "subtitle" ? subtitleBeside(track, picked, subtitleLink, offeredLink) : undefined;
+    if (beside) return beside;
     const reason = kind === "audio" ? "player-plays-default-audio-only" : "player-cannot-show";
     return { trackId: track.id, delivery: "unavailable", fileOrder: index, reason };
   });
@@ -1459,6 +1482,12 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   playbackLinks.set(secret, playback);
   // `fake-vtt=no-link`: the picked subtitle is named, as WebVTT, with no link to ask for.
   const subtitleLink = playback.vttOutcome === "no-link" ? undefined : `/api/stream/v1/playbacks/${secret}/subtitles/selected.vtt`;
+  const offeredLink = (track: Shaped) => {
+    const own = `/api/stream/v1/playbacks/${secret}/subtitles/${String(track.id)}`;
+    if (!playback.linksOnUnselected) return undefined;
+    if (track.image === true) return draws ? `${own}/bitmap/manifest.json` : undefined;
+    return track.text === true && beside?.unselectedText === true ? `${own}/text.vtt` : undefined;
+  };
   const pictureLink = pictureSet === undefined ? undefined : `/api/stream/v1/playbacks/${secret}/subtitles/${String(pickedSubtitle?.id)}/bitmap/manifest.json`;
   const picture = { sent: "as-it-is", codec: "vp9", width: 320, height: 180, hdr: "sdr", shown: "sdr" };
   const common = {
@@ -1493,7 +1522,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
       streamStartMs,
       how,
       audio: separate ? separateDeliveries(list(version.tracks) as Shaped[]) : streamDeliveries(version, "audio", heard),
-      subtitles: asPictures(streamDeliveries(version, "subtitle", pickedSubtitle, subtitleLink, playback.linksOnUnselected), pickedSubtitle, pictureLink),
+      subtitles: asPictures(streamDeliveries(version, "subtitle", pickedSubtitle, subtitleLink, offeredLink), pickedSubtitle, pictureLink),
     });
   }
   json(response, 201, {
@@ -1502,7 +1531,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     mimeType: file === "late" ? "video/webm" : "video/mp4",
     how: { as: "as-it-is", picture, sound: { sent: "as-it-is" }, why: [] },
     audio: trackDeliveries(version, "audio"),
-    subtitles: asPictures(asNotYet(trackDeliveries(version, "subtitle", pickedSubtitle, subtitleLink, playback.linksOnUnselected), subtitleWishes?.signsTrackId), pickedSubtitle, pictureLink),
+    subtitles: asPictures(asNotYet(trackDeliveries(version, "subtitle", pickedSubtitle, subtitleLink, offeredLink), subtitleWishes?.signsTrackId), pickedSubtitle, pictureLink),
   });
 }
 
@@ -1593,7 +1622,7 @@ function sendPlaylist(response: ServerResponse, playback: FakePlayback) {
   const offset = (playback.startMs - streamStartMs) / 1000;
   if (playback.stream === "v") {
     response.writeHead(200, { ...mediaHeaders, "Content-Type": "application/vnd.apple.mpegurl" });
-    return void response.end(separatePlaylist(soundsOf(playback), playback.soundId, offset));
+    return void response.end(separatePlaylist(tracksOf(playback), playback.soundId, offset));
   }
   // Dolby Vision profile 5, which neither browser decodes.
   const codecs = playback.file === "converted-broken" ? "dvh1.05.06,opus" : "vp09.00.10.08,opus";
@@ -1647,13 +1676,23 @@ const pickedCues = [
 function sendPickedSubtitle(response: ServerResponse, secret: string) {
   const playback = playbackLinks.get(secret);
   if (!playback || playback.ended) return refuse(response, "playback-ended");
-  if (playback.pickedSubtitleId === undefined && !playback.linksOnUnselected) return refuse(response, "not-offered");
+  if (playback.pickedSubtitleId === undefined) return refuse(response, "not-offered");
   if (playback.vttOutcome === "expired") return refuse(response, "playback-ended");
   if (playback.vttOutcome === "failed") return refuse(response, "failed");
   if (playback.vttOutcome === "dropped") return void response.destroy();
   if (playback.vttOutcome === "stalled") return;
   response.writeHead(200, { ...mediaHeaders, "Content-Type": "text/vtt; charset=utf-8" });
   response.end(playback.subtitleMoved ? pickedCues.replaceAll("Chosen", "Moved") : pickedCues);
+}
+
+// Text that isn't selected, whose cues say which track they are of.
+function sendOfferedSubtitle(response: ServerResponse, secret: string, trackId: string) {
+  const playback = playbackLinks.get(secret);
+  if (!playback || playback.ended) return refuse(response, "playback-ended");
+  if (!playback.linksOnUnselected) return refuse(response, "not-offered");
+  if (!tracksOf(playback).some((track) => track.id === trackId && track.text === true)) return refuse(response, "track-not-found");
+  response.writeHead(200, { ...mediaHeaders, "Content-Type": "text/vtt; charset=utf-8" });
+  response.end(pickedCues.replaceAll("Chosen", trackId));
 }
 
 function sendPictures(response: ServerResponse, secret: string, name: string) {
@@ -1678,7 +1717,7 @@ function sendSubtitle(response: ServerResponse, secret: string, name: string) {
   response.end(lines.join("\n"));
 }
 
-function soundsOf(playback: FakePlayback): Shaped[] {
+function tracksOf(playback: FakePlayback): Shaped[] {
   const versions = versionsOf(titleDetails.get(playback.titleId) ?? {});
   return list(versions.find((version) => version.id === playback.versionId)?.tracks) as Shaped[];
 }
@@ -1777,6 +1816,11 @@ async function playbackRoutes(request: IncomingMessage, response: ServerResponse
   const picked = /^\/api\/stream\/v1\/playbacks\/([A-Za-z0-9_-]{43})\/subtitles\/selected\.vtt$/.exec(address.pathname);
   if (request.method === "GET" && picked?.[1]) {
     sendPickedSubtitle(response, picked[1]);
+    return true;
+  }
+  const offered = /^\/api\/stream\/v1\/playbacks\/([A-Za-z0-9_-]{43})\/subtitles\/([^/]+)\/text\.vtt$/.exec(address.pathname);
+  if (request.method === "GET" && offered?.[1] && offered[2]) {
+    sendOfferedSubtitle(response, offered[1], offered[2]);
     return true;
   }
   const pictures = /^\/api\/stream\/v1\/playbacks\/([A-Za-z0-9_-]{43})\/subtitles\/[^/]+\/bitmap\/(manifest\.json|windows\/\d+\.pack)$/.exec(address.pathname);

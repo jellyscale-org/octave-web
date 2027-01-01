@@ -55,6 +55,7 @@ export interface PlaybackHandle {
   playWithoutLimit: () => void;
   chooseAudio: (trackId: string) => void;
   chooseSubtitles: (trackId: string, thisPlayOnly?: boolean) => Promise<SubtitleOutcome>;
+  subtitleNotLoaded: (trackId: string) => void;
   clearSubtitlePick: (thisPlayOnly?: boolean) => void;
   filmHeld: (waitsPaused: boolean | undefined) => void;
   // Takes every media error, so the session decides what the viewer sees.
@@ -94,6 +95,7 @@ export function usePlayback(target: PlaybackTarget, video: HTMLVideoElement | nu
     playWithoutLimit: session.playWithoutLimit,
     chooseAudio: session.chooseAudio,
     chooseSubtitles: session.chooseSubtitles,
+    subtitleNotLoaded: session.subtitleNotLoaded,
     clearSubtitlePick: session.clearSubtitlePick,
     filmHeld: session.filmHeld,
     takeError: (link, code, stop) => {

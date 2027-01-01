@@ -49,7 +49,7 @@ export interface UnmetLimit {
   readonly plays?: number;
 }
 
-// The Subtitles column's own state: the pick the playing Play carries, the one on its
+// The Subtitles column's own state: the pick that plays, the one on its
 // way in a new Play, and the one last picked, when the server didn't play it.
 export interface SessionSubtitles {
   readonly pickedId?: string;
@@ -63,7 +63,7 @@ export interface SessionSubtitles {
   readonly missed?: { readonly id: string };
 }
 
-// How a subtitle pick ended: playing in a new Play; not played, so the film plays on as it was with subtitles off; or
+// How a subtitle pick ended: playing; not played, so the film plays on as it was with subtitles off; or
 // overtaken by another choice.
 export type SubtitleOutcome = "playing" | "off" | "overtaken";
 
@@ -77,7 +77,7 @@ export type SessionState =
   | { status: "starting" }
   // endsSoon: the last report was told the conversion may stop soon. forecasts: how many times that has come anew, after a
   // report without it. hinted: the languages the playing Play asked for. moved: the subtitle in place of the source's own,
-  // once the server has moved the stream to another.
+  // once the viewer has switched to another or the server has moved the stream.
   | { status: "playing"; source: PlayerSource; moved?: MovedSubtitle; audio: SessionAudio; subtitles: SessionSubtitles; endsSoon: boolean; forecasts: number; hinted: Hints; kept: KeptIds; limit?: PictureLimit; startingAgain?: boolean }
   // placeSeconds: where the film stopped, for a refusal that offers to play again from there.
   | { status: "refused"; reason: string; action: Action; versionId?: string; placeSeconds?: number; unmet?: UnmetLimit }
@@ -132,8 +132,11 @@ export interface Session {
   videoFailed(code: number | undefined, stop?: Stop, link?: string): Promise<void>;
   // The viewer picked this audio track: once it plays, it is the profile's choice for the film or show.
   chooseAudio(trackId: string): void;
-  // The viewer picked one of the title's subtitles, which plays in a new Play. thisPlayOnly keeps nothing.
+  // The viewer picked one of the title's subtitles: one with a link of its own takes the place of the one before,
+  // and any other plays in a new Play. thisPlayOnly keeps nothing.
   chooseSubtitles(trackId: string, thisPlayOnly?: boolean): Promise<SubtitleOutcome>;
+  // The picked subtitle's link gave nothing to show: chosen again, it goes in a new Play, whose link may.
+  subtitleNotLoaded(trackId: string): void;
   // The viewer turned subtitles off, or chose one the stream carries: the player switches at once, with no Play, and
   // no later Play carries a subtitle pick. Unless for this play only, the profile then keeps no subtitle choice.
   clearSubtitlePick(thisPlayOnly?: boolean): void;
