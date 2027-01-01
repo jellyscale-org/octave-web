@@ -8,6 +8,8 @@
 /* The link inside a sentence: its target is a control's height without moving the lines. */
 .approve__link {
   padding-block: max(0px, calc((var(--sys-size-control) - 1lh) / 2));
+  /* The section's name never breaks at its hyphen. */
+  white-space: nowrap;
 }
 
 .approve__facts {
