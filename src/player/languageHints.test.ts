@@ -27,6 +27,7 @@ test("a hint is unmet only where the film has no sound or no subtitle in that la
   assert.equal(unmetNotes({ subtitles: "fra" }, [track("subs-copy", "subtitle", "fra", { derivedFrom: "gone" })], "film").subtitles, "French subtitles here are a text copy.");
   assert.equal(unmetNotes({ subtitles: "jpn" }, [track("subs-pictures", "subtitle", "jpn", { text: false, image: true })], "film").subtitles, undefined);
   assert.equal(unmetNotes({ subtitles: "jpn" }, [track("subs-beside", "subtitle", "jpn", { text: false, image: true, beside: true })], "film").subtitles, "No Japanese subtitles this device can show.");
+  assert.equal(unmetNotes({ subtitles: "jpn" }, [track("subs-text-beside", "subtitle", "jpn", { text: true, beside: true })], "film").subtitles, undefined);
 
   const met = unmetNotes({ audio: "eng", subtitles: "en" }, tracks, "film");
   assert.deepEqual(met, {});

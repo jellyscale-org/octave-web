@@ -11,7 +11,8 @@ import { trackRefused } from "./playbackAnswer.ts";
 export const forcedLimitMs = 1500;
 
 // The signs and foreign words track a play shows by itself, in the language of the sound playing. Only the server's own
-// mark counts: a title's words also name songs and full tracks, and either showing by itself is worse than nothing.
+// mark counts: a title's words also name songs and full tracks, and either showing by itself is worse than nothing. Nor
+// does a file beside the film show by itself.
 export function forcedSubtitle(sound: Track | undefined, tracks: readonly Track[]): string | undefined {
   const spoken = sound?.language?.toLowerCase();
   const language = primaryLanguage(spoken);
@@ -20,7 +21,7 @@ export function forcedSubtitle(sound: Track | undefined, tracks: readonly Track[
   // the first declared on a tie.
   const rank = (track: Track) => 4 * Number(!track.text) + 2 * Number(track.language?.toLowerCase() !== spoken) + Number(track.hearingImpaired);
   return tracks
-    .filter((track) => track.kind === "subtitle" && track.forced && canChoose(track) && track.derivedFrom === undefined && !track.commentary)
+    .filter((track) => track.kind === "subtitle" && track.forced && !track.beside && canChoose(track) && track.derivedFrom === undefined && !track.commentary)
     .filter((track) => primaryLanguage(track.language) === language)
     .sort((first, second) => rank(first) - rank(second))[0]?.id;
 }

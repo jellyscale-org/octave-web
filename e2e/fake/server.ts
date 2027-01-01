@@ -921,7 +921,7 @@ titleDetails.set("film-signs-versions", film("film-signs-versions", "Waymarks", 
 titleDetails.set("film-signs-only", film("film-signs-only", "Waypoints", 2012, [
   ready("waypoints-version", 90, 1920, "sdr", [...signsSounds, track("waypoints-signs", "subtitle", "eng", { forced: true })]),
 ]));
-// Signs kept beside the film, which the server can't send yet.
+// Signs kept beside the film, which never show by themselves.
 titleDetails.set("film-signs-beside", film("film-signs-beside", "Annexes", 2014, [
   ready("annexes-version", 90, 1920, "sdr", [
     ...signsSounds,
@@ -949,6 +949,15 @@ titleDetails.set("film-lines", film("film-lines", "Lines", 2018, [
     track("lines-english", "subtitle", "eng"),
     track("lines-pictures", "subtitle", "fra", { codec: "hdmv_pgs_subtitle", text: false, image: true, beside: true }),
     track("lines-copy", "subtitle", "fra", { derivedFrom: "lines-pictures" }),
+  ]),
+]));
+// A film with subtitle files beside it: German as text, which the server sends, and French as a VobSub pair, which it
+// can't.
+titleDetails.set("film-margins", film("film-margins", "Margins", 2015, [
+  ready("margins-version", 90, 1920, "sdr", [
+    track("margins-audio", "audio", "eng", { default: true, codec: "aac" }),
+    track("margins-german", "subtitle", "deu", { codec: "ass", beside: true }),
+    track("margins-french", "subtitle", "fra", { codec: "dvd_subtitle", text: false, image: true, beside: true }),
   ]),
 ]));
 // A film whose subtitle tracks are told apart only by their files' titles, with two English tracks alike in every way,
