@@ -1162,13 +1162,15 @@ interface FakePlayback {
   // A converted playback's active stream. `fake-move-after=N` retires p once it has served N segments, for p1;
   // `fake-move-wait` holds each refusal that long, so a move can land mid-film, and `fake-move-forever` retires every
   // stream as soon as it is asked for a segment.
-  // A converted playback sent separately plays v, with a sound beside it, and moves to the combined p1.
+  // A converted playback sent separately plays v, with a sound beside it, and moves to the combined p1. Its picture
+  // segments count toward a move, or with `fake-move-on=sound` its sound's.
   stream: "p" | "p1" | "v";
   // The sound a separate playback starts with.
   soundId: string;
   segmentsBeforeMove: number;
   moveWaitMs: number;
   movesForever: boolean;
+  movesOnSound: boolean;
   // What getPlaybackDelivery answers, as Play said until a move; a move leaves it as `afterMove` says, re-encoded and,
   // with `fake-move-version=ID`, in that version. `revision` counts the changes, for each report's answer.
   revision: number;
@@ -1416,6 +1418,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     segmentsBeforeMove: Number((follows && cookies(request).get("fake-move-after")) || Infinity),
     moveWaitMs: cookieNumber(request, "fake-move-wait", 0),
     movesForever: follows && cookies(request).has("fake-move-forever"),
+    movesOnSound: cookies(request).get("fake-move-on") === "sound",
     revision: 0,
     delivery: {},
     afterMove: {},
@@ -1656,7 +1659,8 @@ function retired(playback: FakePlayback, stream: string, name: string): boolean 
   if (separate ? !isSeparatePart(stream) : stream !== playback.stream) return true;
   if (!/^\d+\.mp4$/.test(name)) return false;
   if (playback.movesForever) return true;
-  if (stream !== "p" && stream !== "v") return false;
+  const counted = playback.movesOnSound ? /^a\d$/.test(stream) : stream === "p" || stream === "v";
+  if (!counted) return false;
   if (playback.segmentsBeforeMove > 0) {
     playback.segmentsBeforeMove -= 1;
     return false;

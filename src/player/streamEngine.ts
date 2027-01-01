@@ -407,6 +407,15 @@ export function startStream(
     hls.startLoad(video.currentTime);
   };
 
+  // A move from sound apart to one stream makes hls.js empty the element, which pauses it with no pause event, so
+  // what the events last said still holds.
+  let wasPlaying = !video.paused;
+  const onPlay = () => { wasPlaying = true; };
+  const onPause = () => { wasPlaying = false; };
+  const onEmptied = () => {
+    if (wasPlaying && moves > 0 && !destroyed) video.play().catch(() => undefined);
+  };
+
   // hls.js only notes the element's own error, so it is taken here. A playback's first decode error is tried once more
   // from where the film is, as hls.js's own recovery sample does; any later one fails with its code, so the version
   // is named for this browser.
@@ -424,6 +433,9 @@ export function startStream(
   const onData = () => noteStreamStart(video, streamStart);
   video.addEventListener("error", onError);
   video.addEventListener("seeking", onSeeking);
+  video.addEventListener("play", onPlay);
+  video.addEventListener("pause", onPause);
+  video.addEventListener("emptied", onEmptied);
   video.addEventListener("loadeddata", onData, { once: true });
   hls.attachMedia(video);
   hls.loadSource(scope.link);
@@ -446,6 +458,9 @@ export function startStream(
     destroy: () => {
       video.removeEventListener("error", onError);
       video.removeEventListener("seeking", onSeeking);
+      video.removeEventListener("play", onPlay);
+      video.removeEventListener("pause", onPause);
+      video.removeEventListener("emptied", onEmptied);
       video.removeEventListener("loadeddata", onData);
       stop();
       forgetFilmStart(video);

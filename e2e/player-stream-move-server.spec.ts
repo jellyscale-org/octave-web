@@ -106,6 +106,53 @@ test("a film that moves before any of it has come starts on the new stream", asy
   expect(playlists).toHaveLength(2);
 });
 
+// A film sent as picture and sound apart moves to one stream of both. The server refuses the part that meets the move
+// first, and the other only after it.
+for (const [part, steer, refusedFirst] of [
+  ["sound", { "fake-move-on": "sound" }, /\/a0\/\d+\.mp4$/],
+  ["picture", {}, /\/v\/\d+\.mp4$/],
+] as const) {
+  test(`a film with sound apart, moved on a ${part} segment, plays on from the same place with both`, async ({ page }) => {
+    const plays = sent(page, "/api/v1/playbacks");
+    const playlists = sent(page, "/main.m3u8");
+    const refused: string[] = [];
+    page.on("response", (response) => {
+      if (response.status() === 409) refused.push(new URL(response.url()).pathname);
+    });
+    await playConverted(page, { "fake-film": "separate", "fake-move-after": "3", "fake-move-wait": "3000", ...steer }, rooms);
+    await expect.poll(() => currentTime(page)).toBeGreaterThan(0.5);
+    // Every place the element is at from here: one behind the last would be a film taken back.
+    await video(page).evaluate((element: HTMLVideoElement) => {
+      let last = element.currentTime;
+      element.addEventListener("timeupdate", () => {
+        if (element.currentTime < last - 0.5 || element.currentTime > last + 1.5) element.setAttribute("data-jumped", "true");
+        last = element.currentTime;
+      });
+    });
+
+    // Past what the old streams had, on one range: the element buffers only where it has both sound and picture.
+    await expectPlayingOnTheNewStream(page);
+    expect(refused[0]).toMatch(refusedFirst);
+    expect(await video(page).getAttribute("data-jumped")).toBeNull();
+    expect(await video(page).evaluate((element: HTMLVideoElement) => element.buffered.length)).toBe(1);
+    expect(plays).toHaveLength(1);
+    expect(playlists).toHaveLength(2);
+  });
+}
+
+test("a paused film with sound apart stays paused at its place through a move", async ({ page }) => {
+  await playConverted(page, { "fake-film": "separate", "fake-move-after": "3", "fake-move-wait": "3000" }, rooms);
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(0.5);
+  await video(page).evaluate((element: HTMLVideoElement) => element.pause());
+  const place = await currentTime(page);
+
+  await expect.poll(() => videoWidth(page), { timeout: 20_000 }).toBe(movedWidth);
+  // Long enough for a film that was going to start again to have done so.
+  await page.waitForTimeout(1_000);
+  expect(await video(page).evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
+  expect(await currentTime(page)).toBeCloseTo(place, 1);
+});
+
 // A segment whose boxes hls.js reads but whose pictures and sound no decoder takes.
 function undecodable(segment: Buffer): Buffer {
   const copy = Buffer.from(segment);
