@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page, type Route } from "@playwright/t
 import { screenReady } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
+import { expectInUse, openList } from "./titleMore.ts";
 
 // A release build signed in to the local fake of jellyscale, whose titles carry genres here: Western is Iris 2,
 // Juniper 2 and Kestrel 2, Mystery ten films from Meadow 1 to Willow 1, and Drama the only one with a show, Atlas.
@@ -135,8 +136,9 @@ test("a film finished while Not watched yet is on stays through its page and bac
   await expect(cards(page)).toHaveCount(3);
 
   await card(page, "film-33").press("Enter");
-  await page.getByRole("button", { name: "Mark as watched", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Watched", exact: true })).toBeVisible();
+  await openList(page, "Mark as watched");
+  await expect(page.getByRole("menuitem")).toHaveCount(0);
+  await expectInUse(page, "Mark as not watched");
   await page.goBack();
   await screenReady(page, "Films");
   await expect(card(page, "film-33")).toBeFocused();
@@ -202,8 +204,7 @@ test("Films and Shows keep their own choices, which end with a reload and with a
   await expect(genreIs(page, "any")).toBeVisible();
   await notWatched(page).click();
   await card(page, "show-atlas").press("Enter");
-  await button(page, "Mark as watched").click();
-  await page.getByRole("menuitemcheckbox", { name: "Whole show" }).click();
+  await openList(page, "Mark whole show as watched");
   await page.getByRole("dialog").getByRole("button", { name: "Mark as watched", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.goBack();
