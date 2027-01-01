@@ -114,7 +114,7 @@ test("the board's case: HDR10 converted to standard range and TrueHD Atmos conve
 test("every published reason says its sentence once, in the server's order, under the row it explains", () => {
   const reEncoded = { ...fourK, sent: "re-encoded", width: 1920, height: 1080, filmWidth: 3840, filmHeight: 2160 };
   const say = (why: string[], picture = reEncoded) => howItPlays({ how: how({ picture, why }), sound: atmos, subtitles: "English", limit: 720 });
-  assert.equal(rowOf(say(["data-cap", "fewer-lines"]).rows, "Picture")?.why, "Converted to fit your limit of 720p.");
+  assert.equal(rowOf(say(["picture-limit", "fewer-lines"]).rows, "Picture")?.why, "Converted to fit your limit of 720p.");
   assert.equal(rowOf(say(["picture-not-played", "size-not-played", "fewer-lines"]).rows, "Picture")?.why, "This device plays up to 1080p, so the picture is converted.");
   assert.equal(rowOf(say(["picture-not-played", "interlaced-not-played"]).rows, "Picture")?.why, "This device doesn’t support interlaced pictures, so the picture is converted.");
   assert.equal(rowOf(say(["picture-not-played", "frame-rate-not-played"]).rows, "Picture")?.why, "This device doesn’t support this frame rate, so the picture is converted.");
@@ -137,26 +137,27 @@ test("every published reason says its sentence once, in the server's order, unde
     "This device can’t open this kind of file, so it’s repackaged as it plays.",
   ]);
   // The same reason twice is said once.
-  assert.equal(rowOf(say(["data-cap", "data-cap"]).rows, "Picture")?.why, "Converted to fit your limit of 720p.");
+  assert.equal(rowOf(say(["picture-limit", "picture-limit"]).rows, "Picture")?.why, "Converted to fit your limit of 720p.");
 });
 
 test("every reason the contract publishes has words of its own, or shows in the values", () => {
   const general = "Converted to play on this device.";
   const published = [
-    "data-cap", "rendition-chosen", "picture-not-played", "size-not-played", "interlaced-not-played", "range-not-played", "frame-rate-not-played",
+    "picture-limit", "rendition-chosen", "picture-not-played", "size-not-played", "interlaced-not-played", "range-not-played", "frame-rate-not-played",
     "failed-on-device", "picture-not-kept", "range-not-converted", "container-not-played", "player-misreads-file", "standard-range",
     "machines-too-slow", "sound-did-not-start", "sound-not-played",
   ];
   const said = (code: string) => {
     // The limit says its cause under each part it changed, so it is asked about the picture alone.
-    const answer = code === "data-cap" ? how({ picture: bothConverted.picture, why: [code] }) : how({ ...bothConverted, why: [code] });
-    const shown = howItPlays({ how: answer, sound: undefined, subtitles: "English", limit: code === "data-cap" ? 720 : undefined });
+    const answer = code === "picture-limit" ? how({ picture: bothConverted.picture, why: [code] }) : how({ ...bothConverted, why: [code] });
+    const shown = howItPlays({ how: answer, sound: undefined, subtitles: "English", limit: code === "picture-limit" ? 720 : undefined });
     return [...shown.notes, ...shown.rows.flatMap((row) => row.why ?? [])];
   };
   for (const code of published) {
     assert.equal(said(code).length, 1, code);
     assert.notEqual(said(code)[0], general, code);
   }
+  assert.deepEqual(said("data-cap"), []);
   assert.deepEqual(said("fewer-lines"), []);
   assert.deepEqual(said("fewer-channels"), []);
   assert.deepEqual(said("made-up-reason"), [general]);
@@ -317,24 +318,29 @@ test("a limit is named only where it changed what was sent, each part with its o
   const stereo = { sent: "converted", codec: "aac", channels: 2, filmCodec: "truehd", filmChannels: 8 };
   const limited = (changes: Partial<How>, limit: 720 | 360 = 720) => howItPlays({ how: how(changes), sound: atmos, subtitles: "English", limit });
 
-  const picture = limited({ picture: to720, why: ["rendition-chosen", "standard-range"] });
+  const picture = limited({ picture: to720, why: ["picture-limit", "standard-range"] });
   assert.equal(picture.summary, "Picture converted to fit your limit of 720p. Sound plays as it is.");
   assert.deepEqual(rowOf(picture.rows, "Picture"), { part: "Picture", film: "4K", here: "720p", differs: true, why: "Converted to fit your limit of 720p." });
   assert.equal(rowOf(picture.rows, "Range")?.why, "Converted to fit your limit.");
 
-  const small = limited({ picture: { ...to720, width: 640, height: 268 }, why: ["data-cap"] }, 360);
+  const small = limited({ picture: { ...to720, width: 640, height: 268 }, why: ["picture-limit"] }, 360);
   assert.equal(rowOf(small.rows, "Picture")?.here, "360p");
 
-  const sound = limited({ sound: stereo, why: ["data-cap"] });
+  const sound = limited({ sound: stereo, why: ["picture-limit", "fewer-channels"] });
   assert.equal(sound.summary, "Sound converted to fit your limit. Picture plays as it is.");
   assert.equal(rowOf(sound.rows, "Sound")?.why, "Converted to fit your limit.");
 
-  assert.equal(limited({ picture: to720, sound: stereo, why: ["data-cap"] }).summary, "Picture and sound converted to fit your limit of 720p.");
-  const either = limited({ picture: to720, sound: stereo, why: ["data-cap", "sound-not-played"] });
+  assert.equal(limited({ picture: to720, sound: stereo, why: ["picture-limit"] }).summary, "Picture and sound converted to fit your limit of 720p.");
+  const either = limited({ picture: to720, sound: stereo, why: ["picture-limit", "sound-not-played"] });
   assert.equal(either.summary, "Picture converted to fit your limit of 720p. Sound converted for this device.");
   assert.equal(rowOf(either.rows, "Sound")?.why, "This device doesn’t support Dolby TrueHD, so the sound is converted.");
 
   // Under the limit and sent as it is, or only repackaged: nothing about the limit.
   assert.equal(limited({ why: [] }).summary, "Repackaged for this device. Picture and sound play as they are.");
   assert.equal(rowOf(limited({ why: ["data-cap"] }).rows, "Picture")?.why, undefined);
+  // A smaller version sent as it is, where a larger one was passed over: nothing was converted.
+  const passedOver = howItPlays({ how: how({ ...asItIs, why: ["picture-limit"] }), sound: atmos, subtitles: "English", limit: 720 });
+  assert.equal(passedOver.summary, view(asItIs).summary);
+  assert.deepEqual(passedOver.notes, []);
+  assert.equal(passedOver.rows.some((row) => row.why?.includes("limit")), false);
 });

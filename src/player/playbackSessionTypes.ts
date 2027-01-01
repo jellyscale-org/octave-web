@@ -1,7 +1,7 @@
 import type { Playback, PlaybackDelivery } from "../contract/answers.ts";
 import type { Action, CannotPlay, DeviceStatement, PlayRequest, PlaybackReport } from "../contract/models.ts";
 import type { SessionAudio } from "./audioChoices.ts";
-import type { PlayableHere, Track, Version } from "../contract/models.ts";
+import type { Track, Version } from "../contract/models.ts";
 import type { PictureLimit } from "../data/pictureLimit.ts";
 import type { KeptPicks } from "../data/keptPicks.ts";
 import type { CatalogResult } from "../data/catalog.ts";
@@ -37,15 +37,6 @@ export interface PlaybackServer {
   subtitleText(mediaLink: string, link: string, signal: AbortSignal): Promise<string | undefined>;
   // The viewer's Picture limit as this browser keeps it now.
   savedLimit(): PictureLimit | null;
-  // What planning a Play under a limit needs; none when the title's playability can't be read.
-  limitFacts(titleId: string, device: DeviceStatement, signal: AbortSignal): Promise<LimitFacts | undefined>;
-}
-
-export interface LimitFacts {
-  // The lowest cap the server takes, where it says one.
-  readonly minimum?: number;
-  readonly playability: ReadonlyMap<string, PlayableHere>;
-  readonly showsHdr: boolean;
 }
 
 // The limit a Play couldn't be held to, and whether the viewer had picked the version by hand.
@@ -53,7 +44,7 @@ export interface UnmetLimit {
   readonly limit: PictureLimit;
   // The viewer picked the version by hand, and its picture is larger than the limit.
   readonly picked: boolean;
-  // The width that would play with no limit, where that is known.
+  // The width of the film without the limit, where that is known.
   readonly plays?: number;
 }
 
@@ -87,7 +78,7 @@ export type SessionState =
   // report without it. hinted: the languages the playing Play asked for.
   | { status: "playing"; source: PlayerSource; audio: SessionAudio; subtitles: SessionSubtitles; endsSoon: boolean; forecasts: number; hinted: Hints; kept: KeptIds; limit?: PictureLimit; startingAgain?: boolean }
   // placeSeconds: where the film stopped, for a refusal that offers to play again from there.
-  | { status: "refused"; reason: string; action: Action; versionId?: string; tried?: readonly string[]; placeSeconds?: number; unmet?: UnmetLimit }
+  | { status: "refused"; reason: string; action: Action; versionId?: string; placeSeconds?: number; unmet?: UnmetLimit }
   // A Play that failed, or a film that couldn't go on; stop says which bound the player gave up at, where it did.
   | { status: "failed"; stop?: Stop }
   // An answer whose delivery this release does not know: the general message, never a claim about the device.
@@ -113,9 +104,9 @@ export interface PlaybackTarget {
   audioOf?: readonly VersionTracks[];
   // The subtitle tracks of each version, to keep a choice of one and find it again.
   subtitlesOf?: readonly VersionTracks[];
-  // The title's ready versions, best first, for the Picture limit.
+  // The title's ready versions, best first, to speak of a Picture limit and name the version of a picked track.
   versions?: readonly Version[];
-  // The viewer picked versionId by hand, so a Picture limit never replaces it.
+  // The viewer picked versionId by hand, not a track in it.
   versionPicked?: boolean;
   // Never sent: where no version is asked for, kept tracks are looked up in this one.
   shownVersionId?: string;

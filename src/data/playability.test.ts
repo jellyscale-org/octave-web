@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Version } from "../contract/models.ts";
-import { cannotPlayHere, minimumCapOf, nonePlays, versionShown } from "./playability.ts";
+import { cannotPlayHere, nonePlays, versionShown } from "./playability.ts";
 
 interface ContractDocument {
   paths: Record<string, { post?: { responses: Record<string, { content: { "application/json": { example: unknown } } }> } }>;
@@ -60,11 +60,4 @@ test("none plays only when every ready version is ruled out", () => {
   assert.equal(nonePlays(ready, cannot("first", "second")), false);
   assert.equal(nonePlays(ready, cannot("first", "second", "third")), true);
   assert.equal(nonePlays([], cannot()), false);
-});
-
-test("the server's smallest data cap is read from its identity, and unknown where it says none", () => {
-  const identity = { service: "jellyscale", release: "1", versions: [{ version: "v1", operations: [], minimums: { startPlayback: { maxBitrate: 1_006_800 } } }] };
-  assert.equal(minimumCapOf(identity), 1_006_800);
-  assert.equal(minimumCapOf({ ...identity, versions: [{ version: "v1", operations: [] }] }), undefined);
-  assert.equal(minimumCapOf("not an answer"), undefined);
 });

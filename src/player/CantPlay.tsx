@@ -68,8 +68,8 @@ function stoppedProblem(kind: string, title: string | undefined, placeSeconds: n
 function unmetProblem({ limit, picked, plays }: UnmetLimit, kind: string, title: string | undefined): Problem {
   const filmSize = plays === undefined ? "" : sizeName(plays);
   return {
-    heading: words["reason.server.data-cap-not-met.title"](named(kind, title)),
-    body: words["reason.server.data-cap-not-met.body"]({ picked: picked ? "yes" : "other", size: limitSize(limit), known: filmSize ? "yes" : "other", filmSize }),
+    heading: words["reason.server.picture-limit-not-met.title"](named(kind, title)),
+    body: words["reason.server.picture-limit-not-met.body"]({ picked: picked ? "yes" : "other", size: limitSize(limit), known: filmSize ? "yes" : "other", filmSize }),
     offer: "without-limit",
   };
 }
@@ -119,7 +119,7 @@ function playProblem(refusal: Refusal, kind: string, title: string | undefined, 
 // A refusal's words: only one saying this device can't play it names the device, and as it lasts the way back is
 // the primary, with Try again beside it whatever its action; any other has its reason's words and its action.
 function refusalProblem(refusal: Refusal, kind: string, title: string | undefined, another: boolean): Problem {
-  if (refusal.reason === "data-cap-not-met" && refusal.unmet) return unmetProblem(refusal.unmet, kind, title);
+  if (refusal.reason === "picture-limit-not-met" && refusal.unmet) return unmetProblem(refusal.unmet, kind, title);
   if (refusal.reason === "device-cannot-play") {
     return {
       heading: words["reason.server.device-cannot-play.title"](named(kind, title)),

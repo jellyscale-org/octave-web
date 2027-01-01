@@ -96,7 +96,8 @@ function soundReason(how: How, track: Track | undefined): Reason | undefined {
 
 function reasonFor(code: string, how: How, track: Track | undefined): Reason | undefined {
   switch (code) {
-    // The viewer's own limit: said by limitCauses, under each part it changed.
+    // The viewer's own limit: said by limitCauses, under each part it changed. The app sends no data cap.
+    case "picture-limit":
     case "data-cap":
       return undefined;
     case "rendition-chosen":
@@ -168,9 +169,13 @@ export function filmRange(how: How): string | undefined {
   return losesRangeUnnamed(how.picture) ? undefined : rangeName(how.picture.hdr);
 }
 
+// The reasons but the size limit's own, which also says a smaller version was sent as it is.
+const besideLimit = ({ why }: How) => why.filter((code) => code !== "picture-limit");
+
 // Whether a reason means something was converted. HDR layers left out and another track in the sound's place leave every
 // part as it is; picture-not-played beside range-not-played only names the same thing less exactly.
-function reasonsConvert({ why }: How): boolean {
+function reasonsConvert(how: How): boolean {
+  const why = besideLimit(how);
   const leftOut = why.includes("range-not-played");
   return why.some((code) => code !== "range-not-played" && code !== "sound-did-not-start" && !(leftOut && code === "picture-not-played"));
 }
@@ -187,13 +192,11 @@ interface LimitCauses {
 export const limitSize = (limit: PictureLimit) => words["limit.size"]({ lines: String(limit) });
 
 function limitCauses(how: How, limit: PictureLimit | undefined): LimitCauses | undefined {
-  // Only the limit asks for a rendition, so rendition-chosen under one is the limit's too.
-  const capped = how.why.includes("data-cap");
-  if (limit === undefined || !(capped || how.why.includes("rendition-chosen"))) return undefined;
+  if (limit === undefined || !how.why.includes("picture-limit")) return undefined;
   const picture = !asItIs(how.picture.sent);
   const range = picture && how.picture.shown === "sdr" && hdrName(how.picture.hdr) !== undefined && !how.why.includes("range-not-played");
   const forDevice = how.why.includes("sound-not-played") || how.why.includes("sound-did-not-start");
-  const sound = capped && !asItIs(how.sound.sent) && !forDevice;
+  const sound = !asItIs(how.sound.sent) && !forDevice && !how.why.includes("stream-cannot-carry-sound");
   return picture || sound ? { size: limitSize(limit), picture, range, sound } : undefined;
 }
 
@@ -227,7 +230,9 @@ function summary(how: How): string {
 }
 
 // Every part sent as it is: "nothing lost" only where the server says so or the film has no HDR to lose.
-function sentAsItIs({ picture, why }: How): string {
+function sentAsItIs(how: How): string {
+  const { picture } = how;
+  const why = besideLimit(how);
   if (why.includes("range-not-played") || losesRangeUnnamed(picture)) return words["info.withoutPartOfHdr"]();
   if (picture.shown !== picture.hdr) return words["info.deviceChangesRange"]();
   if (picture.rangePreservation === "range-conversion") return words["info.convertedToPlay"]();

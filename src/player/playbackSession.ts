@@ -6,13 +6,13 @@ import { failedEntry, forgetTracks, isNamed } from "./failedEntry.ts";
 import type { PlayerSource, PlayerStart } from "./engine.ts";
 import { keptChoices } from "./keptChoices.ts";
 import { tracksOfVersions, hintsFor, neededSubtitles, savedSoundHeard, type Hints } from "./languageHints.ts";
-import { soundNotSent, atAccountLimit, interrupts, leavesFilmPlaying, playable, readAnswer, sourceOf, startOf, trackRefused, unavailable, type Refused } from "./playbackAnswer.ts";
+import { soundNotSent, atAccountLimit, heldByLimitAlone, interrupts, overLimit, leavesFilmPlaying, playable, readAnswer, sourceOf, startOf, trackRefused, unavailable, unmetLimit, type Refused } from "./playbackAnswer.ts";
 import { forcedAhead, withSigns, type Answered } from "./forcedSubtitles.ts";
 import { sameSound, sameSubtitle, soleSound } from "./movedVersion.ts";
+import { maxPictureOf, type PictureLimit } from "../data/pictureLimit.ts";
 import { createReporting } from "./playbackReports.ts";
 import { heardSounds, selectedRenditions } from "./separateSound.ts";
 import type { PlaybackServer, PlaybackTarget, Session, SessionState, SessionSubtitles, SessionVideo, SubtitleOutcome, UnmetLimit } from "./playbackSessionTypes.ts";
-import { startWithin, type Limited } from "./limitedPlay.ts";
 import type { PlayRequest } from "../contract/models.ts";
 import type { Stop } from "./watchdog.ts";
 
@@ -92,12 +92,10 @@ export function createSession(
   let currentKind: PlayerSource["kind"] = "file";
   // The viewer asked to play without the Picture limit, for this play only.
   let unlimited = false;
-  // What the Picture limit did to each playback it was sent with, by its id.
-  const limits = new Map<string, Limited>();
+  // The Picture limit each playback was asked with, by its id.
+  const limits = new Map<string, PictureLimit>();
   // The limit the last Play couldn't be held to, and where that Play was to start.
   let unmet: UnmetLimit | undefined;
-  // The versions the last Play asked for under the limit, where none could be converted fast enough.
-  let tried: readonly string[] | undefined;
   let askedFrom: number | undefined;
   // Start over asks for the film's start until it has played; from then the place is the viewer's.
   let fromStart = target.fromStart ?? false;
@@ -114,7 +112,7 @@ export function createSession(
   let outOfDate = false;
   // The viewer's audio pick: sent with every Play of this visit, restarts included, and never stored. The title page's
   // picks start it.
-  // The tracks the viewer picked by hand in this visit: only these tie a Picture limit to one version.
+  // The tracks the viewer picked by hand in this visit: they go with a new Picture limit, and name their version.
   const byHand = new Set([target.audioTrackId, target.subtitleTrackId]);
   let pick: string | undefined = target.audioTrackId;
   let subtitlePick: string | undefined = target.subtitleTrackId;
@@ -234,9 +232,9 @@ export function createSession(
     outOfDate = state.status === "refused" && state.action === "reload";
     // The version this play asked for, or the Play answer named: offering another version needs it to know what was tried.
     const refused = state.status === "refused" && (state.reason === "machines-too-slow" || state.reason === "rendition-unavailable")
-      ? { ...state, ...(versionId === undefined ? {} : { versionId }), ...(tried === undefined ? {} : { tried }) }
+      ? { ...state, ...(versionId === undefined ? {} : { versionId }) }
       : state;
-    onState(refused.status === "refused" && refused.reason === "data-cap-not-met" && unmet ? { ...refused, unmet } : refused);
+    onState(refused.status === "refused" && refused.reason === "picture-limit-not-met" && unmet ? { ...refused, unmet } : refused);
   };
 
   const viewerPaused = () => waitsPaused ?? video?.paused ?? false;
@@ -316,22 +314,19 @@ export function createSession(
     };
     askedFrom = fromMs;
     unmet = undefined;
-    tried = undefined;
-    const saved = unlimited ? null : server.savedLimit();
-    const answer = saved === null ? server.start(request) : askWithin(saved, request);
+    const limit = unlimited ? null : server.savedLimit();
+    const answer = limit === null ? server.start(request) : askWithin(limit, request);
     // Tracked until it answers, across sessions on this server: an answer arriving after this session closed
     // ends its playback, and a replacement the limit refuses meanwhile waits for that end below.
     trackPending(pendingPlaysByServer, server, answer);
     return answer;
   }
 
-  async function askWithin(saved: NonNullable<ReturnType<PlaybackServer["savedLimit"]>>, request: PlayRequest) {
-    const asked = generation;
-    const within = await startWithin(saved, request, target, server, endPlayback, leaving.signal, () => closed || asked !== generation, byHand);
-    unmet = within.unmet;
-    tried = within.tried;
-    if (within.answer.kind === "ok" && within.limited) limits.set(within.answer.value.id, within.limited);
-    return within.answer;
+  async function askWithin(limit: PictureLimit, request: PlayRequest) {
+    const answer = await server.start({ ...request, maxPicture: maxPictureOf(limit) });
+    if (answer.kind === "ok") limits.set(answer.value.id, limit);
+    if (heldByLimitAlone(answer)) unmet = unmetLimit(limit, request.versionId, target);
+    return answer;
   }
 
   // Signs show only where nothing else decided the subtitles: not a pick, a kept choice or Off.
@@ -381,8 +376,8 @@ export function createSession(
   }
 
   function limitNow() {
-    const limited = limits.get(reports.current?.id ?? "");
-    return limited ? { limit: limited.limit } : {};
+    const limit = limits.get(reports.current?.id ?? "");
+    return limit === undefined ? {} : { limit };
   }
 
   // soundChanged: the Audio rows say so even where the account limit ended the playback the film is still playing from.
@@ -521,7 +516,7 @@ export function createSession(
     }
     // A refusal that may be the kept subtitle's, which the viewer didn't just choose, carried from an earlier Play or
     // not: ask without it, and say so only once that plays.
-    if (subtitleTrackId !== undefined && subtitleTrackId === listedSubtitle && trackRefused(answer)) {
+    if (subtitleTrackId !== undefined && subtitleTrackId === listedSubtitle && (trackRefused(answer) || overLimit(answer))) {
       generation += 1;
       beginAsked = generation;
       return beginBody(generation, fromMs, paused, { id: subtitleTrackId, clearedAt: clearedBefore });
@@ -578,7 +573,6 @@ export function createSession(
     if (keptRefused?.clearedAt === subtitlesCleared) undeliverable = toldOf(keptRefused.id);
     if (withoutKeptSubtitle) subtitlePick = undefined;
     // The kept subtitle goes with this visit's later Plays, as a pick does, unless Off was chosen meanwhile.
-    // A Picture limit may have played another version than the kept subtitle's: it goes by that one's id.
     if (!subtitlesChosen) subtitlePick ??= sameSubtitle(target.subtitlesOf, keptSubtitle, playback.versionId);
     const resuming = fromMs === undefined && target.resumeAt !== undefined;
     const start = resuming ? { at: target.resumeAt ?? 0, paused: true } : startOf(playback, waitsPaused ?? paused);
@@ -922,6 +916,13 @@ export function createSession(
     void reports.reportNow();
   }
 
+  // The viewer asks afresh, so the profile's sound and subtitle are tried again.
+  function askKeptAgain() {
+    if (refusedPick === refusedProfileSound) refusedPick = undefined;
+    refusedProfileSound = undefined;
+    refusedKeptSubtitle = false;
+  }
+
   return {
     open: () => void begin(undefined, false),
     // Where the viewer was is read now, while the player is still there.
@@ -974,10 +975,7 @@ export function createSession(
     // The viewer asked: start afresh, from the server's own choice of version if what the app held was out of date.
     retry: (paused) => {
       quickRestarts = 0;
-      // The viewer asks afresh, so the profile's sound is tried again.
-      if (refusedPick === refusedProfileSound) refusedPick = undefined;
-      refusedProfileSound = undefined;
-      refusedKeptSubtitle = false;
+      askKeptAgain();
       forcedRefused = false;
       undeliverable = undefined;
       // Tracks belong to a version, so a pick goes with it.
@@ -990,10 +988,16 @@ export function createSession(
     },
     limitChanged: () => {
       unlimited = false;
+      askKeptAgain();
+      // The server chooses anew under the new limit: only the viewer's own version and picks go with the Play.
+      const picks = [pick, subtitlePick].filter((trackId) => byHand.has(trackId));
+      versionId = target.versions?.find((version) => version.tracks?.some((track) => picks.includes(track.id)))?.id ?? target.versionId;
+      if (!byHand.has(subtitlePick)) subtitlePick = undefined;
       restart(viewerPaused(), true);
     },
     playWithoutLimit: () => {
       unlimited = true;
+      askKeptAgain();
       set({ status: "starting" });
       void begin(askedFrom, false);
     },

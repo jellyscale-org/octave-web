@@ -228,7 +228,12 @@
       "designReview": true
     },
     "data-cap-not-met": {
-      "when": "The viewer’s Picture limit can’t be met for this film on this device.",
+      "when": "A data cap can’t be held. The app sends none.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
+    "picture-limit-not-met": {
+      "when": "Nothing fits the viewer’s Picture limit, and the film would play without it.",
       "shown": "start",
       "title": "{titleNamed, select, yes {{title} can’t play within your limit} other {{kind, select, episode {This episode can’t play within your limit} other {This film can’t play within your limit}}}}",
       "body": "{picked, select, yes {That picture is larger than your limit.} other {Couldn’t convert it to {size} for this device.{known, select, yes { Without the limit, it plays in {filmSize}.} other {}}}}",
