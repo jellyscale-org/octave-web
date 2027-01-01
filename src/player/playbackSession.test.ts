@@ -42,6 +42,8 @@ interface FakeOptions {
   reportAnswer?: (count: number) => ReportResult;
   // What the read of what a playback delivers answers, and when.
   delivery?: () => Promise<PlaybackDelivery>;
+  // Whether the server answers when asked about a playback; it does unless a test says otherwise.
+  answers?: () => Promise<boolean>;
   linkAnswers?: boolean;
   // Holds Play's answer until the test lets it go.
   holdPlay?: Promise<void>;
@@ -127,6 +129,7 @@ function fakeServer(options: FakeOptions = {}) {
       return options.reportAnswer?.(count) ?? { kind: "live", endsSoon: false };
     },
     delivery: async () => options.delivery?.(),
+    answers: async () => options.answers?.() ?? true,
     end: async (id, keepalive = false) => {
       const count = ended.length;
       ended.push({ id, keepalive });
@@ -687,10 +690,33 @@ test("a film the player gave up on whose last report the server answers play-aga
   await settle();
   await session.videoFailed(undefined, { bound: "stall", cause: "unknown" });
   await settle();
-  assert.deepEqual(states.at(-1), { status: "failed", stop: { bound: "stall", cause: "unknown" } });
+  assert.deepEqual(states.at(-1), { status: "failed", stop: { bound: "stall", cause: "not-arriving" } });
   assert.equal(started.length, 1);
   session.close();
 }));
+
+// The server is asked before a stop with no known cause is put down to anything.
+const unanswered: [string, ReportResult, () => Promise<boolean>, string][] = [
+  ["whose last report fails but the server still answers says it isn't arriving", { kind: "failed" }, async () => true, "not-arriving"],
+  ["the server answers nothing about says the connection was lost", { kind: "failed" }, async () => false, "offline"],
+  // A read that never answers would hang the test: the answered report is already enough.
+  ["whose last report is answered waits for no other answer", { kind: "live", endsSoon: false }, () => new Promise<boolean>(() => undefined), "not-arriving"],
+];
+for (const [what, reported, answers, cause] of unanswered) {
+  test(`a film the player gave up on ${what}`, withTimers(async () => {
+    const { server, ended } = fakeServer({ reportAnswer: () => reported, answers });
+    const states: SessionState[] = [];
+    const session = createSession({ titleId: "film" }, server, (state) => states.push(state), [], origin);
+    session.attach(new FakeVideo());
+    session.open();
+    await settle();
+    void session.videoFailed(undefined, { bound: "start", cause: "unknown" });
+    await settle();
+    assert.deepEqual(states.at(-1), { status: "failed", stop: { bound: "start", cause } });
+    assert.deepEqual(ended.map((end) => end.id), ["p1"]);
+    session.close();
+  }));
+}
 
 // A report sent before the player gave up answers while the give-up waits for it: only the give-up decides what follows.
 test("a report in flight as the player gives up, answered play-again, plays nothing again and says it keeps stopping", withTimers(async () => {
@@ -709,7 +735,7 @@ test("a report in flight as the player gives up, answered play-again, plays noth
   answer();
   await failing;
   await settle();
-  assert.deepEqual(states.at(-1), { status: "failed", stop: { bound: "stall", cause: "unknown" } });
+  assert.deepEqual(states.at(-1), { status: "failed", stop: { bound: "stall", cause: "not-arriving" } });
   assert.equal(started.length, 1);
   session.close();
 }));

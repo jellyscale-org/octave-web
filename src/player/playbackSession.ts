@@ -865,6 +865,9 @@ export function createSession(
     if (!playback || endedCurrent) return;
     reports.markFailing(playback);
     reports.stopTimer();
+    // A stop with no known cause asks the server now, beside the last report, so a server that is down costs one wait.
+    const unexplained = stop?.bound !== undefined && stop.cause === "unknown";
+    const asked = unexplained ? server.answers(playback.id) : undefined;
     await reports.pending;
     if (playback !== reports.current || endedCurrent) return;
     const result = await reports.send(playback, true);
@@ -887,10 +890,12 @@ export function createSession(
       if (profileSound !== undefined) refuseProfileSound(profileSound);
       return restart(waitsPaused ?? false);
     }
+    // An answered report is answer enough, so the screen never waits on the other read.
+    const cause = asked && (result.kind !== "failed" || await asked ? "not-arriving" : "offline");
     if (playback !== reports.current || endedCurrent) return;
     reports.stop();
     void endPlayback(playback.id);
-    set({ status: "failed", stop });
+    set({ status: "failed", stop: stop && cause ? { ...stop, cause } : stop });
   }
 
   // A pause, play or seek reports at once: the contract asks for reports at least this often, so an extra one is allowed.

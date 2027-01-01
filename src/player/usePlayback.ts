@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { keepPick, loadKeptPicks } from "../data/keptPicks.ts";
 import { minimumCap, playabilityHere } from "../data/playability.ts";
 import { loadPreferences } from "../data/preferences.ts";
-import { endPlayback, playbackDelivery, playLanguages, reportPlayback, startPlayback } from "../data/playbacks.ts";
+import { endPlayback, playbackDelivery, playLanguages, reportPlayback, serverAnswers, startPlayback } from "../data/playbacks.ts";
 import { deviceStatement, displayShowsHdr } from "./deviceStatement.ts";
 import { mediaSourcePlays } from "./engine.ts";
 import { failedHere } from "./failedHere.ts";
@@ -20,6 +20,7 @@ const server: PlaybackServer = {
   report: reportPlayback,
   end: endPlayback,
   delivery: playbackDelivery,
+  answers: serverAnswers,
   statement: deviceStatement,
   typePlays: mediaSourcePlays,
   languages: playLanguages,

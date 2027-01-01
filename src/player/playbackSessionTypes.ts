@@ -22,6 +22,7 @@ export interface PlaybackServer {
   delivery(playbackId: string): Promise<PlaybackDelivery | undefined>;
   statement(cannotPlay: readonly CannotPlay[]): Promise<DeviceStatement>;
   // Whether the link still answers with its file or playlist, asked without any credential.
+  answers(playbackId: string): Promise<boolean>;
   linkAnswers(link: string, kind: PlayerSource["kind"]): Promise<boolean>;
   // Whether the browser's Media Source Extensions take this type, as a stream carries it.
   typePlays(type: string): boolean;

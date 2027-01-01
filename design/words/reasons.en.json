@@ -499,8 +499,16 @@
       "actions": [{"key": "action.tryAgain", "role": "primary", "does": "Starts the playback again from the place it stopped."}, {"key": "action.backToTitle", "role": "secondary", "does": "Returns to the title’s page."}],
       "behavior": ["Playback stops at that place.", "The line under the heading is the cause line (player.cause), saying only what Octave knows.", "Waits before the bound show only the O, with no message.", "Without a readable name the heading names the film or episode; design has not drawn that form."]
     },
+    "not-arriving": {
+      "use": "server.conversion-stopped",
+      "when": "The player gives up waiting, knows no cause, and the server still answers.",
+      "shown": "screen",
+      "body": "It isn’t arriving from {addressKnown, select, yes {{address}} other {this address}} fast enough to play. Try again in a few minutes.",
+      "actions": [{"key": "action.tryAgain", "role": "primary", "does": "Starts the playback again from the same place."}, {"key": "action.backToTitle", "role": "secondary", "does": "Returns to the title’s page."}],
+      "behavior": ["Before the first frame the heading is not-starting’s.", "Names no cause, and never says the connection is down.", "Nothing tries again by itself."]
+    },
     "lost-connection": {
-      "when": "The player gives up waiting while the device has no network.",
+      "when": "The player gives up waiting while the device has no network, or with no cause known and no answer from the server.",
       "shown": "screen",
       "title": "Lost the connection to {address}",
       "body": "The network may be down, or the server may be off. Try again once it’s back.",

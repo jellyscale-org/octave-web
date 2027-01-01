@@ -165,6 +165,10 @@ function stopProblem(stop: Stop, kind: string, title: string | undefined, contex
       offer: "try-again",
     };
   }
+  if (stop.cause === "not-arriving") {
+    const stopped = stop.bound === "start" ? words["reason.octave.not-starting.title"] : words["reason.octave.not-arriving.title"];
+    return { heading: stopped(named(kind, title)), body: words["reason.octave.not-arriving.body"](serverAddress(window.location.host)), offer: "try-again" };
+  }
   const heading = stop.bound === "start" ? words["reason.octave.not-starting.title"] : words["reason.octave.keeps-stopping.title"];
   return { heading: heading(named(kind, title)), body: causeLine(stop), offer: "try-again" };
 }

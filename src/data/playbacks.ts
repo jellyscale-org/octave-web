@@ -42,6 +42,12 @@ export async function playbackDelivery(playbackId: string): Promise<PlaybackDeli
   return answer.kind === "ok" ? answer.value : undefined;
 }
 
+// Whether the server answers about the playback at all, whatever it says: a refusal is still an answer.
+export async function serverAnswers(playbackId: string): Promise<boolean> {
+  const { kind } = await callServer("getPlaybackDelivery", { playbackId });
+  return kind === "ok" || kind === "refused";
+}
+
 // The answer changes nothing the app does next, so it is not read.
 export async function endPlayback(playbackId: string, keepalive = false): Promise<void> {
   const ending = playing.get(playbackId);
