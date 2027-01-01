@@ -276,6 +276,32 @@
   white-space: nowrap;
 }
 
+.picture-mark__words {
+  white-space: nowrap;
+}
+
+.picture-mark--late {
+  animation: picture-mark-in var(--sys-motion-duration-press) var(--sys-motion-easing-enter);
+}
+
+@keyframes picture-mark-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .picture-mark--late {
+    animation: none;
+  }
+}
+
+/* On a labeled line the label alone is cut, so the mark after it stays whole. */
+.card-meta--labeled > .picture-mark {
+  flex: none;
+  white-space: pre;
+}
+
 .card-meta__label,
 .card-label-line {
   min-inline-size: 0;

@@ -1,4 +1,4 @@
-import { actions, service, type Action, type AudioHLSRendition, type Chapter, type Chosen, type DeliveredPicture, type ContinueWatching, type ContinueWatchingEntry, type Device as PinnedDevice, type Episode, type EpisodeDetails as PinnedEpisodeDetails, type Film, type FilmDetails as PinnedFilmDetails, type FilmList, type How as PinnedHow, type HowSound, type Identity, type IdentityVersion, type LanguagePreferencesRequest, type LetterList, type LetterListLetter, type LibraryFilters, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type Playback as PinnedPlayback, type PlaybackDelivery as PinnedDelivery, type Profile as PinnedProfile, type Refusal, type Rendition, type SearchEntry, type SearchResults, type Season, type SeasonDetails, type Show, type ShowContinueEpisode, type ShowDetails as PinnedShowDetails, type ShowList, type SignedInDevice as PinnedSignedInDevice, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WidePicture } from "./models.ts";
+import { actions, service, type Action, type AudioHLSRendition, type Chapter, type Chosen, type DeliveredPicture, type ContinueWatching, type ContinueWatchingEntry, type Device as PinnedDevice, type Episode, type EpisodeDetails as PinnedEpisodeDetails, type Film, type FilmDetails as PinnedFilmDetails, type FilmList, type How as PinnedHow, type HowSound, type Identity, type IdentityVersion, type LanguagePreferencesRequest, type LetterList, type LetterListLetter, type LibraryFilters, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type PictureFormat, type UnconvertedPicturesAnswer, type Playback as PinnedPlayback, type PlaybackDelivery as PinnedDelivery, type Profile as PinnedProfile, type Refusal, type Rendition, type SearchEntry, type SearchResults, type Season, type SeasonDetails, type Show, type ShowContinueEpisode, type ShowDetails as PinnedShowDetails, type ShowList, type SignedInDevice as PinnedSignedInDevice, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WidePicture } from "./models.ts";
 
 // What the app can do without is optional here, so an answer that leaves it out still reads.
 export type ShownPicture = Omit<DeliveredPicture, "rangePreservation"> & { rangePreservation?: string };
@@ -255,6 +255,35 @@ function widePicture(value: unknown): WidePicture | null {
   };
 }
 
+function pictureFormat(value: unknown): PictureFormat {
+  const entry = object(value, "a picture format");
+  const without = field(entry, "withoutDolbyVision");
+  return {
+    size: text(field(entry, "size"), "pictureFormat.size"),
+    hdr: text(field(entry, "hdr"), "pictureFormat.hdr"),
+    ...(without === undefined ? {} : { withoutDolbyVision: text(without, "pictureFormat.withoutDolbyVision") }),
+  };
+}
+
+// A title's own picture facts, on a list.
+function ownFormats(entry: Record<string, unknown>): { pictureFormats?: PictureFormat[] } {
+  const formats = field(entry, "pictureFormats");
+  return absent(formats) ? {} : { pictureFormats: array(formats, "pictureFormats").map(pictureFormat) };
+}
+
+export function decodeUnconvertedPictures(body: unknown): UnconvertedPicturesAnswer {
+  const answer = object(body, "the unconverted pictures");
+  return {
+    titles: array(field(answer, "titles"), "titles").map((value) => {
+      const entry = object(value, "a title's pictures");
+      return {
+        id: text(field(entry, "id"), "title.id"),
+        pictureFormats: array(field(entry, "pictureFormats"), "pictureFormats").map(pictureFormat),
+      };
+    }),
+  };
+}
+
 function film(value: unknown): Film {
   const entry = object(value, "a film");
   const watched = field(entry, "watched");
@@ -269,6 +298,7 @@ function film(value: unknown): Film {
     poster: poster === null ? null : text(poster, "film.poster"),
     widePicture: widePicture(field(entry, "widePicture")),
     ...(absent(watched) ? {} : { watched: bool(watched, "film.watched") }),
+    ...ownFormats(entry),
   };
 }
 
@@ -415,6 +445,18 @@ function version(value: unknown): Version {
   return { ...decoded, reason: text(reason, "version.reason") };
 }
 
+// What a show's page now lists of an episode besides: read as published, though the page asks each episode for its own.
+function listedFacts(entry: Record<string, unknown>): Pick<Episode, "description" | "lengthMs" | "still"> {
+  const description = field(entry, "description");
+  const lengthMs = field(entry, "lengthMs");
+  const still = field(entry, "still");
+  return {
+    ...(absent(description) ? {} : { description: text(description, "episode.description") }),
+    ...(absent(lengthMs) ? {} : { lengthMs: wholeNumber(lengthMs, "episode.lengthMs") }),
+    ...(absent(still) ? {} : { still: text(still, "episode.still") }),
+  };
+}
+
 function episode(value: unknown): Episode {
   const entry = object(value, "an episode");
   const lastNumber = field(entry, "lastNumber");
@@ -433,6 +475,8 @@ function episode(value: unknown): Episode {
     showName: text(field(entry, "showName"), "episode.showName"),
     ready: bool(field(entry, "ready"), "episode.ready"),
     ...(absent(watched) ? {} : { watched: bool(watched, "episode.watched") }),
+    ...ownFormats(entry),
+    ...listedFacts(entry),
   };
 }
 

@@ -1,14 +1,15 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { askAhead, askAheadPause, stopAskingAhead } from "../data/askAhead.ts";
 import type { DisplayTitle, Place } from "../data/display.ts";
 import { factLine, nextEpisode, watchPath } from "../data/display.ts";
 import { durationWord } from "../data/display.ts";
+import { usePictureMarks, type Markable } from "../data/pictureMarks.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
 import { PlayButton } from "./PlayButton.tsx";
-import { factDetail, resumeDetail, startDetail, type PlayDetail } from "./playDetail.ts";
+import { factDetail, markLast, resumeDetail, startDetail, type PlayDetail } from "./playDetail.ts";
 import { StackedStage, Stage } from "./Stage.tsx";
 import { TitleMenu } from "./TitleMenu.tsx";
 import { useMinuteClock } from "./useClock.ts";
@@ -27,6 +28,22 @@ function leadMinutes(title: DisplayTitle, place: Place | undefined): number | un
   if (title.listOnly) return undefined;
   if (title.kind === "show") return nextEpisode(title)?.episode.minutes ?? title.minutes;
   return title.minutes;
+}
+
+// What the lead would play: a film, or a Continue watching entry's episode. A whole show gets no mark.
+function markable(title: DisplayTitle): Markable[] {
+  if (title.kind === "show" && !title.resume) return [];
+  return [{ playId: title.resume?.playId ?? title.id, picksId: title.id }];
+}
+
+// The mark as known when the button was first drawn: one that comes later would move it.
+function useDrawnMark(title: DisplayTitle): string | undefined {
+  const wanted = markable(title);
+  const markOf = usePictureMarks(wanted);
+  const playId = wanted[0]?.playId ?? "";
+  const [drawn, setDrawn] = useState(() => ({ playId, mark: markOf(playId) }));
+  if (drawn.playId !== playId) setDrawn({ playId, mark: markOf(playId) });
+  return drawn.mark;
 }
 
 // A Continue watching entry's button: Resume with its place, or Play for a show's next episode not yet started, with
@@ -51,6 +68,7 @@ export function Lead({ title, onAccepted }: { title: DisplayTitle; onAccepted?: 
   const place = hasPlace ? title.place : undefined;
   const { wide, compact, probe, compactProbe } = useWideTitle();
   const { inPicture, art } = useTitleInPicture(title);
+  const mark = useDrawnMark(title);
   // The lead is the title most likely opened next; Home's own lists are asked for first.
   useEffect(() => {
     const timer = window.setTimeout(() => askAhead(title.id), askAheadPause);
@@ -68,7 +86,7 @@ export function Lead({ title, onAccepted }: { title: DisplayTitle; onAccepted?: 
         action={button.action}
         title={title.name}
         titleFirst={false}
-        detail={button.detail}
+        detail={markLast(button.detail, mark)}
         place={title.resume?.started ? place : undefined}
         focusKey="lead/resume"
         onClick={() => navigate(watchPath(title))}

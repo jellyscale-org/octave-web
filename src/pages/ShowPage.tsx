@@ -27,6 +27,7 @@ import { showWatchRows, watchQuestion } from "../data/watched.ts";
 import { posterAddress } from "../signIn/client.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { useKeptTitle } from "../components/useKeptTitle.ts";
+import { usePictureMarks } from "../data/pictureMarks.ts";
 import { useDroppedPicks, usePlayability } from "../components/usePlayability.ts";
 import { words } from "../words.ts";
 import { EpisodeCard, EpisodeRow } from "../components/EpisodeCard.tsx";
@@ -126,6 +127,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   if (followed.changes === changes && followed.slug !== playSeason) setFollowed({ changes, slug: playSeason });
   const season = seasonAt(seasons, seasonId ?? followed.slug);
   const episodes = orderedEpisodes(season?.episodes ?? []);
+  const markOf = usePictureMarks(episodes.filter((episode) => episode.ready).map((episode) => ({ playId: episode.id, picksId: details.id })));
   // A sample's own episode always plays from its card; a server's only once ready.
   const reachable = episodes.flatMap((episode, index) => (episode.ready || (sample && own.has(episode.id)) ? [index] : []));
   const selected = reachable.includes(activeEpisode) ? activeEpisode : reachable[0];
@@ -354,6 +356,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
                     sample={sample && at ? { title: sample, at } : undefined}
                     still={stillOf(episode.id)}
                     about={aboutOf(episode.id)}
+                    mark={markOf(episode.id)}
                     focusKey={`${details.id}/episode/${index}`}
                     active={selected === index}
                     onKeyDown={(event) => onEpisodeKeyDown(event, index)}

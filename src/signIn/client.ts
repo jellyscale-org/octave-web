@@ -41,6 +41,7 @@ const operations = {
   createProfile: { method: "POST", path: "/api/v1/profiles" },
   selectProfile: { method: "PUT", path: "/api/v1/profiles/selected" },
   renameProfile: { method: "PUT", path: "/api/v1/profiles/{profileId}/name" },
+  getUnconvertedPictures: { method: "POST", path: "/api/v1/unconverted-pictures" },
   getTrackPicks: { method: "GET", path: "/api/v1/titles/{titleId}/track-picks" },
   getTitleMatch: { method: "GET", path: "/api/v1/titles/{titleId}/match" },
   applyTitleMatch: { method: "PUT", path: "/api/v1/titles/{titleId}/match" },

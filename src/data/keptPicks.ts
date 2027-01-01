@@ -18,6 +18,12 @@ export const keptWaitMs = 1000;
 // them.
 const writing = new Map<string, Promise<unknown>>();
 
+// Told once a pick has been written, or has failed to be.
+const keptListeners = new Set<() => void>();
+export function onPickWritten(listener: () => void): void {
+  keptListeners.add(listener);
+}
+
 const givenUp = (signal: AbortSignal) => new Promise<void>((resolve) => {
   if (signal.aborted) resolve();
   signal.addEventListener("abort", () => resolve(), { once: true });
@@ -77,5 +83,6 @@ export function keepPick(titleId: string, kind: TrackKind, track: Track | null, 
   const before = writing.get(titleId) ?? Promise.resolve();
   const written = before.then(() => write(profile, cleared, titleId, kind, kept)).catch(() => false);
   writing.set(titleId, written);
+  void written.then(() => keptListeners.forEach((kept) => kept()));
   return written;
 }

@@ -114,7 +114,7 @@ function covers(found: readonly object[], wanted: readonly object[]): boolean {
 }
 
 // The statement without cannotPlay, which changes as files fail. A browser that takes streams says in hls that the
-// server may move one under it and may send its picture and sounds apart, and, where its Media Source Extensions
+// server may send its picture and sounds apart, and, where its Media Source Extensions
 // decode less than its files, as Safari's may, states its stream lists there too.
 export async function readStatement(report: BrowserReport): Promise<DeviceStatement> {
   // canPlayType's "" means the browser can't play the type; "maybe" and "probably" both mean it may.
@@ -125,7 +125,7 @@ export async function readStatement(report: BrowserReport): Promise<DeviceStatem
   const stream = await streamLists(report);
   if (stream === undefined) return { delivery: ["file"], ...whole };
   const lists = streamsAll(stream, file) ? {} : stream;
-  return { delivery: ["file", "hls"], ...whole, hls: { ...lists, streamMove: true, separateAudio: true } };
+  return { delivery: ["file", "hls"], ...whole, hls: { ...lists, separateAudio: true } };
 }
 
 // What the browser decodes doesn't change while the app runs, so each configuration is asked about once.

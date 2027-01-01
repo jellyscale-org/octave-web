@@ -11,6 +11,7 @@ import {
   type Languages,
   type SubtitleMode,
 } from "../data/languagePreferences.ts";
+import { forgetPictureMarks } from "../data/pictureMarks.ts";
 import { loadLanguages, saveLanguages } from "../signIn/languages.ts";
 import { words } from "../words.ts";
 import { ChoiceMenu, type Choice, type ChoiceFilter } from "./ChoiceMenu.tsx";
@@ -209,6 +210,7 @@ export function LanguageSettings({ name }: { name: string }) {
         setFailedRow(pick.row);
         return;
       }
+      forgetPictureMarks();
       saved.current = languagesOf(kept, startLanguage());
       pick = waiting.current;
       waiting.current = null;

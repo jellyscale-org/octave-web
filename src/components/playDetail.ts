@@ -61,3 +61,10 @@ export function resumeDetail(now: number, where: string | undefined, place: Plac
   if (!where) return timed;
   return { shown: dotted([where, timed.shown]), heard: dotted([where, timed.heard]), parts: [where, timed.shown] };
 }
+
+// The second line with the picture's mark as its last part.
+export function markLast(detail: PlayDetail | undefined, mark: string | undefined): PlayDetail | undefined {
+  if (!mark) return detail;
+  if (!detail) return { shown: mark, heard: mark };
+  return { shown: dotted([detail.shown, mark]), heard: dotted([detail.heard, mark]), parts: [...(detail.parts ?? [detail.shown]), mark] };
+}

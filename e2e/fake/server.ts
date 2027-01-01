@@ -280,6 +280,19 @@ async function trackPickRoutes(request: IncomingMessage, response: ServerRespons
   return true;
 }
 
+// The cookie fake-pictures names the best pair of each title that plays unconverted here, as "id:size:hdr" joined by
+// "+"; every other title asked about plays only converted. Without the cookie, the answer leaves every title out.
+async function unconvertedPictures(request: IncomingMessage, response: ServerResponse) {
+  if (!signedIn(request)) return refuse(response, "not-signed-in");
+  const body = await readBody(request) as { device?: unknown; titleIds?: unknown } | null;
+  const ids = Array.isArray(body?.titleIds) ? body.titleIds as string[] : [];
+  if (!body?.device || ids.length < 1 || ids.length > 50) return refuse(response, "invalid-request");
+  const named = cookies(request).get("fake-pictures");
+  if (named === undefined) return json(response, 200, { titles: [] });
+  const pairs = new Map(named.split("+").map((entry) => entry.split(":")).map(([id = "", size = "", hdr = ""]) => [id, { size, hdr }]));
+  return json(response, 200, { titles: ids.map((id) => ({ id, pictureFormats: [pairs.get(id)].filter(Boolean) })) });
+}
+
 // The `fake-renditions` cookie lists each version's renditions: the film's own picture, sent as it is, and the server's
 // smaller re-encodes, one SDR of each size. `own` lists the film's picture alone; `hdr` adds a 720p HDR re-encode, which
 // Play then refuses as one the server can't make fast enough.
@@ -1245,7 +1258,7 @@ interface Statement {
   audio?: { codec?: unknown; maxChannels?: unknown }[];
   cannotPlay?: { versionId?: unknown; trackId?: unknown }[];
   subtitles?: { externalText?: unknown; externalBitmap?: unknown };
-  hls?: { streamMove?: unknown; separateAudio?: unknown };
+  hls?: { separateAudio?: unknown };
 }
 
 function list(value: unknown): unknown[] {
@@ -1408,8 +1421,6 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   if (explicitSubtitle?.image === true && !draws) return refuse(response, "track-unavailable");
   if (explicitSubtitle?.text === true && beside !== undefined && !list(beside.externalText).includes("webvtt")) return refuse(response, "track-unavailable");
   if (!plays(file, body.device)) return refuse(response, picked ? "track-unavailable" : "device-cannot-play");
-  // As the contract has it, no stream is moved for an app that didn't say it can follow.
-  const follows = body.device.hls?.streamMove === true;
   const fileStartMs = file === "late" ? lateStartMs : 0;
   // Before the file's own start is taken as its start, past its end as its end, as the contract says.
   const from = typeof body.startMs === "number"
@@ -1428,9 +1439,9 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     stalledSegment: cookies(request).get("fake-stalled-segment"),
     stream: separate ? "v" : "p",
     soundId: String(selected?.id ?? ""),
-    segmentsBeforeMove: Number((follows && cookies(request).get("fake-move-after")) || Infinity),
+    segmentsBeforeMove: Number(cookies(request).get("fake-move-after") || Infinity),
     moveWaitMs: cookieNumber(request, "fake-move-wait", 0),
-    movesForever: follows && cookies(request).has("fake-move-forever"),
+    movesForever: cookies(request).has("fake-move-forever"),
     movesOnSound: cookies(request).get("fake-move-on") === "sound",
     revision: 0,
     delivery: {},
@@ -1975,6 +1986,8 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
       return searchTitles(request, response, query);
     case "GET /api/v1/continue-watching":
       return listContinueWatching(request, response, query);
+    case "POST /api/v1/unconverted-pictures":
+      return unconvertedPictures(request, response);
     case "POST /api/v1/sign-out": {
       const session = signedIn(request);
       if (!session) return refuse(response, "not-signed-in");
