@@ -37,7 +37,7 @@ export function leavesFilmPlaying(answer: CatalogResult<Playback>): boolean {
 // would only add load or meet the same answer.
 export function soundNotSent(answer: CatalogResult<Playback>): boolean {
   if (answer.kind !== "refused") return false;
-  return unavailable(answer) || answer.reason === "machines-too-slow" || answer.reason === "cannot-convert-now";
+  return trackRefused(answer) || answer.reason === "machines-too-slow" || answer.reason === "cannot-convert-now";
 }
 
 // Whether Play refused because the account already holds its limit of live playbacks, this one included.

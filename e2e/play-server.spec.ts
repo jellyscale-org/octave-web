@@ -227,7 +227,7 @@ test("a version chosen in a show's More is the one its episode plays", async ({ 
   await page.getByRole("button", { name: /^The Harbour, Play episode 1/ }).click();
   expect(((await asked).postDataJSON() as PlayBody).versionId).toBe(`${episode}-version-small`);
   // The server knows no such version, so the player says so: the page settles before it goes.
-  await expect(page.getByRole("heading", { level: 1, name: /couldn’t do that/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /can’t play/ })).toBeVisible();
 });
 
 test("after the server ends a playback, the film plays again from where the viewer was without a word", async ({ page }) => {
@@ -486,7 +486,7 @@ test("a film the browser fails on is named in cannotPlay, and the refusal that f
 });
 
 test("only a refusal saying this device can't play the title names the device; any other keeps its reason's words", async ({ page }) => {
-  const general = words["reason.octave.unknown-reason.title"]({ serverNamed: "other", serverName: "" });
+  const film = { kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" };
   const tryAgain = page.getByRole("button", { name: words["action.tryAgain"]() });
   const back = page.getByRole("link", { name: filmBack });
 
@@ -503,21 +503,21 @@ test("only a refusal saying this device can't play the title names the device; a
   await openSignedIn(page, `${fakeServerAddress}#/watch/film-nameless`);
   await expect(alert).toContainText(words["reason.server.device-cannot-play.title"]({ kind: "film", titleNamed: "other", title: "" }));
 
-  // A kind of film the server can't play yet is no fault of this device: the general words, then Back alone.
+  // A kind of film the server can't play yet is no fault of this device: its own words, then Back alone.
   await cookie(page, "fake-play", "cannot-play-yet");
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
-  await expect(alert).toContainText(general);
-  await expect(alert).toContainText(words["reason.server.nothing-to-play.body"]({ kind: "other" }));
+  await expect(alert).toContainText(words["reason.octave.play-cannot-play-yet.title"](film));
+  await expect(alert).toContainText(words["reason.octave.play-cannot-play-yet.body"]());
   await expect(alert).not.toContainText(words["reason.server.device-cannot-play.body"]());
   await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
   await expect(tryAgain).toHaveCount(0);
   await expect(back).toBeFocused();
   await expect(back).toHaveClass(primary);
 
-  // A film not ready yet says so in the general words; trying again is the likely fix, so it is the primary.
+  // A film not ready yet says so; trying again is the likely fix, so it is the primary.
   await cookie(page, "fake-play", "not-ready");
   await page.reload();
-  await expect(alert).toContainText(general);
+  await expect(alert).toContainText(words["reason.octave.play-not-ready.title"](film));
   await expect(alert).not.toContainText(words["reason.server.device-cannot-play.body"]());
   await expect(tryAgain).toBeFocused();
   await expect(tryAgain).toHaveClass(primary);
@@ -526,7 +526,7 @@ test("only a refusal saying this device can't play the title names the device; a
   // Something that failed on the server passes too: Try again is the primary, Back the secondary.
   await cookie(page, "fake-play", "failed");
   await page.reload();
-  await expect(alert).toContainText(words["reason.server.failed.title"]({ serverNamed: "other", serverName: "" }));
+  await expect(alert).toContainText(words["reason.octave.play-failed.title"](film));
   await expect(tryAgain).toBeFocused();
   await expect(tryAgain).toHaveClass(primary);
   await expect(back).toHaveClass(secondary);
@@ -674,7 +674,7 @@ test("a refused Play says its reason with its action, and an unknown action beco
   await cookie(page, "fake-play", "unknown-action");
   await page.getByRole("button", { name: words["action.tryAgain"]() }).click();
   // A known reason with an action the app doesn't know becomes retry, with the reason's own words.
-  await expect(alert).toContainText(words["reason.server.failed.title"]({ serverNamed: "other", serverName: "" }));
+  await expect(alert).toContainText(words["reason.octave.play-failed.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" }));
   await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
 });
 
@@ -690,25 +690,21 @@ test("the return link after a failed Play names the show, or a destination when 
   await expect(page.getByRole("link", { name: words["action.backToShow"]() })).toBeVisible();
 });
 
-test("a refused Play with a reason the app doesn't know and a known action gets the general words", async ({ page }) => {
+test("a refused Play with a reason the app doesn't know says the film failed to play, with Try again", async ({ page }) => {
   await cookie(page, "fake-play", "unknown-reason");
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText(words["reason.octave.unknown-reason.title"]({ serverNamed: "other", serverName: "" }));
-  // The only button is Back, so the body says to choose something else rather than to try again.
-  await expect(alert).toContainText(words["reason.server.nothing-to-play.body"]({ kind: "other" }));
-  await expect(alert).not.toContainText(words["reason.server.failed.body"]({ serverNamed: "other", serverName: "", repeated: "no" }));
+  await expect(alert).toContainText(words["reason.octave.play-failed.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" }));
   await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
-  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: filmBack })).toBeFocused();
+  await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
   await expect(video(page)).toHaveCount(0);
 });
 
-test("a refused Play with a reason and an action the app doesn't know gets the general words as retry", async ({ page }) => {
+test("a refused Play with a reason and an action the app doesn't know says the film failed to play, as retry", async ({ page }) => {
   await cookie(page, "fake-play", "unknown-both");
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText(words["reason.octave.unknown-reason.title"]({ serverNamed: "other", serverName: "" }));
+  await expect(alert).toContainText(words["reason.octave.play-failed.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" }));
   await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
   await expect(video(page)).toHaveCount(0);
 });
@@ -717,7 +713,7 @@ test("a refused Play carrying a field the app doesn't read says its reason as us
   await cookie(page, "fake-play", "extra-field");
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText(words["reason.server.failed.title"]({ serverNamed: "other", serverName: "" }));
+  await expect(alert).toContainText(words["reason.octave.play-failed.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" }));
   await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
   await expect(video(page)).toHaveCount(0);
 });
