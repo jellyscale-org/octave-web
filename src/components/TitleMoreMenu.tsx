@@ -93,6 +93,8 @@ export function TitleMoreMenu({ title, marks, questionFor, lists, problem, failu
     if (!menu.current) return;
     const start = stopsIn(menu.current)[lastFocused.current] ?? (list ? startingChoice(menu.current, list.choices, focusId) : startingRow(menu.current, left.current));
     start?.focus({ preventScroll: true });
+    // Cut first, so that a row the cut would hide counts as out of view.
+    endInsideRow(menu.current);
     showRow(menu.current, start ?? null, true);
     endInsideRow(menu.current);
   }, [listed, focusId, asSheet]);
