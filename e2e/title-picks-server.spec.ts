@@ -616,3 +616,40 @@ test("Back leaves the player and Forward opens the title page rather than playin
   await expect(page.getByRole("button", { name: /^12 Rooms, Play, Ends at / })).toBeVisible();
   expect(bodies).toHaveLength(0);
 });
+
+const margins = `${fakeServerAddress}#/title/film-margins`;
+
+test("a subtitle file beside the film is picked on the title page and its cues show", async ({ page }) => {
+  await seedSignIn(page, page.request);
+  await page.goto(margins);
+  await pick(page, "Subtitles Off", "German");
+  const asked = page.waitForRequest(isPlay);
+  await page.getByRole("button", { name: /^Margins, Play, Ends at / }).click();
+  expect(((await asked).postDataJSON() as PlayBody).subtitleTrackId).toBe("margins-german");
+
+  await filmOpened(page);
+  await expect.poll(() => shownCue(page), { timeout: 15_000 }).toMatch(/^Chosen subtitle /);
+});
+
+test("a subtitle file beside the film that the server chose can be turned off and on again", async ({ page }) => {
+  const seed = await seedSignIn(page, page.request);
+  const saved = await page.request.put(`${fakeServerAddress}api/v1/preferences/languages`, {
+    headers: { "jellyscale-page-key": seed.key },
+    data: { audioMode: "original", preferredAudioLanguage: null, subtitleMode: "always", preferredSubtitleLanguage: "deu" },
+  });
+  expect(saved.ok()).toBe(true);
+  const bodies = playBodies(page);
+  await page.goto(`${fakeServerAddress}#/watch/film-margins`);
+  await filmOpened(page);
+  await expect.poll(() => shownCue(page), { timeout: 15_000 }).toMatch(/^Chosen subtitle /);
+
+  await openTracks(page);
+  await expect(subtitleRow(page, "German")).toHaveAttribute("aria-checked", "true");
+  await subtitleRow(page, words["tracks.off"]()).click();
+  await expect.poll(() => shownCue(page)).toBe("");
+
+  // The menu stays open after Off.
+  await subtitleRow(page, "German").click();
+  await expect.poll(() => shownCue(page), { timeout: 15_000 }).toMatch(/^Chosen subtitle /);
+  expect(bodies.map((body) => body.subtitleTrackId)).toEqual([undefined, "margins-german"]);
+});

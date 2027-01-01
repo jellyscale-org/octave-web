@@ -376,7 +376,6 @@ export const words = {
   "tracks.subtitlesTextCopy": ({ language }: { language: string | number }) => `${language} subtitles here are a text copy.`,
   "tracks.convertedUnknownFormat": () => `This device doesn’t support this track’s format, so the sound is converted.`,
   "tracks.subtitlesNotSupported": () => `Not supported`,
-  "tracks.subtitlesNotAvailableYet": () => `Not available yet`,
   "tracks.subtitlesNotLoaded": () => `Couldn’t load`,
   "tracks.subtitlesAsPictures": () => `Shown as pictures. Caption settings don’t change it.`,
   "tracks.withFormat": ({ format, name }: { format: string | number; name: string | number }) => `${name}, ${format}`,

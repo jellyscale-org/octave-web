@@ -3,13 +3,12 @@ import { words } from "../words.ts";
 
 // Which subtitle tracks this browser can show: the one rule the title page's Subtitles choices and the player's share.
 // The server sends a subtitle as text turned into WebVTT, or a track of pictures as timed pictures the player draws.
-// It can't yet send one from a file kept beside the film. A track it can't send is listed, but can't be chosen.
+// It can't yet send pictures from a file kept beside the film. A track it can't send is listed, but can't be chosen.
 
 // Said under the track's name when it can't be chosen; none for a track that can.
 export function subtitleNote(track: Track): string | undefined {
-  if (!track.text && !track.image) return words["tracks.subtitlesNotSupported"]();
-  if (track.beside) return words["tracks.subtitlesNotAvailableYet"]();
-  return undefined;
+  if (track.text || (track.image && !track.beside)) return undefined;
+  return words["tracks.subtitlesNotSupported"]();
 }
 
 export function canChoose(track: Track): boolean {

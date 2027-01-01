@@ -49,18 +49,18 @@ const withPictures: Version = {
   tracks: [
     subtitle("english", "eng"),
     subtitle("pictures", "fra", { codec: "hdmv_pgs_subtitle", image: true, text: false, default: true }),
-    subtitle("beside", "deu", { beside: true }),
+    subtitle("beside", "deu", { codec: "dvd_subtitle", image: true, text: false, beside: true }),
   ],
 };
 
-test("a subtitle of pictures can be chosen; one from a file beside the film is listed with its note and can't be", () => {
+test("a subtitle of pictures can be chosen; a picture file beside the film is listed with its note and can't be", () => {
   const tracks = namedTracks(withPictures, "subtitle", "en-US");
   const rows = subtitleChoices(tracks, subtitlesOff, "Off").map(({ id, detail, disabled }) => ({ id, detail, disabled }));
   assert.deepEqual(rows, [
     { id: "off", detail: undefined, disabled: undefined },
     { id: "english", detail: undefined, disabled: undefined },
     { id: "pictures", detail: undefined, disabled: undefined },
-    { id: "beside", detail: "Not available yet", disabled: true },
+    { id: "beside", detail: "Not supported", disabled: true },
   ]);
 });
 
