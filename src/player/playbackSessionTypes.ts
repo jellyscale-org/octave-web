@@ -137,9 +137,10 @@ export interface Session {
   chooseSubtitles(trackId: string, thisPlayOnly?: boolean): Promise<SubtitleOutcome>;
   // The picked subtitle's link gave nothing to show: chosen again, it goes in a new Play, whose link may.
   subtitleNotLoaded(trackId: string): void;
-  // The viewer turned subtitles off, or chose one the stream carries: the player switches at once, with no Play, and
-  // no later Play carries a subtitle pick. Unless for this play only, the profile then keeps no subtitle choice.
-  clearSubtitlePick(thisPlayOnly?: boolean): void;
+  // The viewer turned subtitles off, or chose one the stream carries (carried): the player switches at once, with no
+  // Play, and no later Play carries a subtitle pick; after Off each says so. Unless for this play only, the profile
+  // then keeps no subtitle choice.
+  clearSubtitlePick(thisPlayOnly?: boolean, carried?: boolean): void;
   // The page hidden or shown again.
   visibilityChanged(hidden: boolean): void;
 }

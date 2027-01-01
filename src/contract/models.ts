@@ -60,6 +60,8 @@ export interface CannotPlay {
 
 export interface Chapter {
   name: string | null;
+  picture: string | null;
+  pictureState: string;
   startMs: number;
 }
 
@@ -412,6 +414,7 @@ export interface PlayRequest {
   startMs?: number;
   subtitleMode?: string;
   subtitleTrackId?: string;
+  subtitlesOff?: boolean;
   titleId: string;
   versionId?: string;
 }

@@ -74,7 +74,7 @@ export function subtitleChoice(
   // keptId is the subtitle kept for the film or show, which has a row and its note even while another reads the same.
   subtitles: SessionSubtitles & { readonly keptId?: string },
   play: (id: string, thisPlayOnly?: boolean) => Promise<SubtitleOutcome>,
-  clearPick: (thisPlayOnly?: boolean) => void,
+  clearPick: (thisPlayOnly?: boolean, carried?: boolean) => void,
   interfaceCode = interfaceLanguage(),
 ): SubtitleChoice | undefined {
   const { pickedId, pendingId, joinedId, keptId, undeliverable, missed } = subtitles;
@@ -86,7 +86,7 @@ export function subtitleChoice(
     if (id !== undefined && id === pendingId) return true;
     // One that reads like another may have no row of its own, so the version's tracks say which ids play.
     if (id === undefined || !version?.tracks?.some((track) => track.kind === "subtitle" && track.id === id)) {
-      clearPick(thisPlayOnly);
+      clearPick(thisPlayOnly, id !== undefined);
       keepSubtitles(id === undefined ? { subtitlesOff: true } : {});
       return false;
     }

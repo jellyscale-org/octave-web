@@ -413,9 +413,12 @@ function track(value: unknown): Track {
 function chapter(value: unknown): Chapter {
   const entry = object(value, "a chapter");
   const name = field(entry, "name");
+  const picture = field(entry, "picture");
   return {
     startMs: wholeNumber(field(entry, "startMs"), "chapter.startMs"),
     name: name === null ? null : text(name, "chapter.name"),
+    picture: picture === null ? null : text(picture, "chapter.picture"),
+    pictureState: text(field(entry, "pictureState"), "chapter.pictureState"),
   };
 }
 

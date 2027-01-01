@@ -23,6 +23,7 @@ interface PlayBody {
   startMs?: number;
   audioTrackId?: string;
   subtitleTrackId?: string;
+  subtitlesOff?: boolean;
 }
 
 const video = (page: Page) => page.locator("video");
@@ -224,6 +225,7 @@ test("closing the player while a picked subtitle's WebVTT is held ends its apply
 });
 
 test("a subtitle chosen in the player whose WebVTT doesn't load leaves the film playing with subtitles off, and its row says so", async ({ page }) => {
+  await cookie(page, "fake-film", "converted");
   await seedSignIn(page, page.request);
   await page.goto(watchRooms);
   await startPlaying(page);
@@ -237,6 +239,15 @@ test("a subtitle chosen in the player whose WebVTT doesn't load leaves the film 
   await expect(page.getByRole("alert")).toHaveCount(0);
   const before = await currentTime(page);
   await expect.poll(() => currentTime(page)).toBeGreaterThan(before + 0.5);
+
+  // The browser can't decode the stream after all, so the film plays again by itself, with subtitles still off.
+  const restart = page.waitForRequest(isPlay);
+  await video(page).evaluate((element: HTMLVideoElement) => {
+    Object.defineProperty(element, "error", { value: { code: 4 }, configurable: true });
+    element.dispatchEvent(new Event("error"));
+  });
+  const again = (await restart).postDataJSON() as PlayBody;
+  expect([again.subtitlesOff, again.subtitleTrackId]).toEqual([true, undefined]);
 });
 
 test("a stream's own subtitle chosen after the title's leaves no pick for a later restart", async ({ page }) => {
