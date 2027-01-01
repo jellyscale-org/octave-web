@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-import { decodeContinueWatching, decodeDevice, decodeDeviceList, decodeEpisodeDetails, decodeFilmDetails, decodeFilmList, decodeIdentity, decodeLanguagePreferences, decodeLetterList, decodeLibraryFilters, decodeMe, decodePlayback, decodePlaybackDelivery, decodePlayabilityAnswer, decodeProfileList, decodeRefusal, decodeSearchResults, decodeSeasonDetails, decodeShowDetails, decodeShowList, decodeTrackPicks, decodeTvApproval, decodeTvSignIn, decodeTvSignInWaiting, decodeWebDevice, nextAction } from "../src/contract/answers.ts";
+import { decodeContinueWatching, decodeDevice, decodeDeviceList, decodeEpisodeDetails, decodeFilmDetails, decodeFilmList, decodeIdentity, decodeLanguagePreferences, decodeLetterList, decodeLibraryFilters, decodeMe, decodePlayback, decodePlaybackDelivery, decodePlayabilityAnswer, decodeProfileList, decodeRefusal, decodeSearchResults, decodeSeasonDetails, decodeShowDetails, decodeShowList, decodeTrackPicks, decodeTvApproval, decodeTvSignIn, decodeTvSignInWaiting, decodeUnconvertedPictures, decodeWebDevice, nextAction } from "../src/contract/answers.ts";
 import { decodeTitleMatch, decodeTitleMatchSuggestions } from "../src/contract/matchAnswers.ts";
 import { readManifest } from "../src/player/bitmapManifest.ts";
 import { renderContractModels } from "./emit-contract.mjs";
@@ -42,7 +42,7 @@ function exampleAnswers() {
 
 
 // Answers to operations the app does not call.
-const notRead = new Set(["PersonalCollection", "PersonalCollectionList", "PersonalCollectionSummary", "ManagementSession", "ProtectionStatus", "SignedInDevice"]
+const notRead = new Set(["PersonalCollection", "PersonalCollectionList", "PersonalCollectionSummary", "ManagementSession", "ProtectionStatus", "SignedInDevice", "ProfileApprovalList", "RevokeProfileApprovalsResult", "SetProfileApprovalsResult", "UnreviewedTitleList"]
   .map((name) => `#/components/schemas/${name}`));
 
 test("every published example answer decodes", () => {
@@ -171,6 +171,8 @@ test("every published example answer decodes", () => {
       assert.deepEqual(readManifest(example), example);
     } else if (schema === "#/components/schemas/TrackPicks") {
       assert.deepEqual(decodeTrackPicks(example), example);
+    } else if (schema === "#/components/schemas/UnconvertedPicturesAnswer") {
+      assert.deepEqual(decodeUnconvertedPictures(example), example);
     } else if (notRead.has(schema)) {
       continue;
     } else {

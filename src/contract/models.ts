@@ -150,7 +150,6 @@ export interface DeviceStatementFile {
 export interface DeviceStatementHl {
   audio?: readonly AudioCapability[];
   separateAudio?: boolean;
-  streamMove?: boolean;
   video?: readonly VideoCapability[];
 }
 
@@ -179,15 +178,19 @@ export interface DolbyVisionTransformation {
 }
 
 export interface Episode {
+  description?: string;
   id: string;
   lastNumber: number | null;
+  lengthMs?: number;
   name: string | null;
   number: number | null;
+  pictureFormats?: readonly PictureFormat[];
   ready: boolean;
   seasonName: string | null;
   seasonNumber: number;
   seasonSpecials: boolean;
   showName: string;
+  still?: string;
   watched?: boolean;
 }
 
@@ -237,6 +240,7 @@ export interface Film {
   id: string;
   label: string | null;
   name: string;
+  pictureFormats?: readonly PictureFormat[];
   poster: string | null;
   watched?: boolean;
   widePicture: WidePicture | null;
@@ -381,6 +385,12 @@ export interface Picture {
   width: number;
 }
 
+export interface PictureFormat {
+  hdr: string;
+  size: string;
+  withoutDolbyVision?: string;
+}
+
 export interface PinRequest {
   pin: string;
 }
@@ -392,7 +402,9 @@ export interface PlayRequest {
   preferredAudioLanguage?: string;
   preferredSubtitleLanguage?: string;
   renditionId?: string;
+  showSigns?: boolean;
   startMs?: number;
+  subtitleMode?: string;
   subtitleTrackId?: string;
   titleId: string;
   versionId?: string;
@@ -435,6 +447,7 @@ export interface Playback {
   selectedSubtitleTrackId?: string;
   startMs: number;
   streamStartMs?: number;
+  subtitleWishes?: SubtitleWishes;
   subtitles: readonly TrackDelivery[];
   titleId: string;
   versionId: string;
@@ -445,6 +458,7 @@ export interface PlaybackDelivery {
   revision: number;
   selectedAudioTrackId: string | null;
   selectedSubtitleTrackId: string | null;
+  subtitleWishes?: SubtitleWishes;
   versionId: string;
 }
 
@@ -461,6 +475,27 @@ export interface Profile {
   name: string;
   pinRequired: boolean;
   protected: boolean;
+}
+
+export interface ProfileApprovalEntry {
+  decidedAt: string;
+  decision: string;
+  kind: string;
+  label: string | null;
+  name: string;
+  poster: string | null;
+  seasonNumber?: number;
+  showId?: string;
+  showName?: string;
+  specials?: boolean;
+  titleId: string;
+  widePicture: WidePicture | null;
+  year: number | null;
+}
+
+export interface ProfileApprovalList {
+  approvals: readonly ProfileApprovalEntry[];
+  next: string | null;
 }
 
 export interface ProfileLimitsRequest {
@@ -513,6 +548,14 @@ export interface ReorderCollectionRequest {
   titleIds: readonly string[];
 }
 
+export interface RevokeProfileApprovalsRequest {
+  titleIds: readonly string[];
+}
+
+export interface RevokeProfileApprovalsResult {
+  removed: number;
+}
+
 export interface SearchEntry {
   film?: Film;
   show?: Show;
@@ -540,6 +583,16 @@ export interface SeasonDetails {
   showId: string;
   showName: string;
   specials: boolean;
+}
+
+export interface SetProfileApprovalsRequest {
+  decision: string;
+  titleIds: readonly string[];
+}
+
+export interface SetProfileApprovalsResult {
+  decision: string;
+  updated: number;
 }
 
 export interface Show {
@@ -587,6 +640,13 @@ export interface SignedInDevice {
   pinRequired: boolean;
   shared: boolean;
   signedInAt: string;
+}
+
+export interface SubtitleWishes {
+  language?: string;
+  languageTrackId?: string;
+  signs?: string;
+  signsTrackId?: string;
 }
 
 export interface TitleMatch {
@@ -642,6 +702,8 @@ export interface Track {
 }
 
 export interface TrackDelivery {
+  automaticSubtitleNeedsNewPlay?: boolean;
+  automaticSubtitleTrackId?: string;
   delivery: string;
   fileOrder: number | null;
   hlsRenditions?: readonly AudioHLSRendition[];
@@ -694,6 +756,43 @@ export interface TvSignInRequest {
 export interface TvSignInWaiting {
   expiresAt: string;
   pollAfter: number;
+}
+
+export interface UnconvertedPictures {
+  id: string;
+  pictureFormats: readonly PictureFormat[];
+}
+
+export interface UnconvertedPicturesAnswer {
+  titles: readonly UnconvertedPictures[];
+}
+
+export interface UnconvertedPicturesRequest {
+  device: DeviceStatement;
+  preferredAudioLanguage?: string;
+  preferredSubtitleLanguage?: string;
+  titleIds: readonly string[];
+}
+
+export interface UnreviewedTitleEntry {
+  kind: string;
+  label: string | null;
+  name: string;
+  poster: string | null;
+  reason: string;
+  seasonNumber?: number;
+  showId?: string;
+  showName?: string;
+  specials?: boolean;
+  titleId: string;
+  unreviewedVersionCount?: number;
+  widePicture: WidePicture | null;
+  year: number | null;
+}
+
+export interface UnreviewedTitleList {
+  entries: readonly UnreviewedTitleEntry[];
+  next: string | null;
 }
 
 export interface Version {
