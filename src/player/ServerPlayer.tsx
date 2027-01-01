@@ -180,6 +180,7 @@ function Playback({ details, versionId, resumeAt, fromStart, picks }: { details:
         kind={kind}
         back={back}
         source={state.source}
+        moved={state.moved}
         how={state.audio.how}
         audio={audio}
         playingSound={playingSound}

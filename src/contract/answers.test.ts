@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { decodeContinueWatching, decodeFilmDetails, decodePlayback, decodeRefusal } from "./answers.ts";
+import { decodeContinueWatching, decodeFilmDetails, decodePlayback, decodePlaybackDelivery, decodeRefusal } from "./answers.ts";
 
 interface ContractDocument {
   paths: Record<string, {
@@ -64,6 +64,16 @@ test("a sound in a stream of its own keeps the names its stream has for it", () 
 
   assert.deepEqual(sent?.hlsRenditions, separatePlayback.audio[0]?.hlsRenditions);
   assert.equal(later && "hlsRenditions" in later, false);
+});
+
+test("what became of the subtitle wishes is read from Play and from what a playback delivers now", () => {
+  const subtitleWishes = { language: "not-delivered", languageTrackId: "sub.1", signs: "shown", signsTrackId: "sub.2" };
+  const { versionId, how } = separatePlayback;
+  const delivered = { revision: 1, versionId, how, selectedAudioTrackId: "sound.0", selectedSubtitleTrackId: "sub.2" };
+  assert.deepEqual(decodePlayback({ ...separatePlayback, subtitleWishes }).subtitleWishes, subtitleWishes);
+  assert.deepEqual(decodePlaybackDelivery({ ...delivered, subtitleWishes }).subtitleWishes, subtitleWishes);
+  assert.equal("subtitleWishes" in decodePlayback(separatePlayback), false);
+  assert.equal("subtitleWishes" in decodePlaybackDelivery(delivered), false);
 });
 
 test("a refusal says what the film plays without, where the server names it", () => {

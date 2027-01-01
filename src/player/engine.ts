@@ -66,6 +66,9 @@ export interface PlayerSource {
   readonly lengthMs?: number;
 }
 
+// The subtitle the server sends in place of the source's own once a stream has moved, or none.
+export type MovedSubtitle = Pick<PlayerSource, "subtitles" | "pictures">;
+
 export interface PlayerTrack {
   readonly id: string;
   readonly label: string;
@@ -115,6 +118,8 @@ export interface EngineListener {
 export interface Engine {
   chooseAudio(id: string): void;
   chooseSubtitles(id: string | undefined): void;
+  // The stream moved, and this is the subtitle the server sends from here on. Only a stream moves.
+  carryOn?(moved: MovedSubtitle): void;
   // Whether the engine is still asking for what the film waits for, retries included; it says when it gives up.
   fetching?(): boolean;
   // Whether the server's last answer for what the film waits for said it is still being made.
@@ -170,14 +175,16 @@ export async function startEngine(
     return idle;
   }
   expectFilmAt(video, startAt);
-  const start = async (heard: EngineListener) => {
-    if (source.kind === "file") return startFile(video, source, scope, heard, signal);
-    const { startStream } = await import("./streamEngine.ts");
+  if (source.kind === "file") {
+    const startsFile = (heard: EngineListener) => startFile(video, source, scope, heard, signal);
+    if (!source.pictures) return startsFile(listener);
+    const { withPictures } = await import("./pictureEngine.ts");
     if (signal.aborted) return idle;
-    return startStream(video, scope, startAt, heard, source.streamStart ?? 0, source.subtitles, source.sound);
-  };
-  if (!source.pictures) return start(listener);
-  const { withPictures } = await import("./pictureEngine.ts");
+    return withPictures(video, scope, source.pictures, listener, startsFile);
+  }
+  // A stream without pictures may come to have them as it moves.
+  const [{ startStream }, { withPictures }] = await Promise.all([import("./streamEngine.ts"), import("./pictureEngine.ts")]);
   if (signal.aborted) return idle;
-  return withPictures(video, scope, source.pictures, listener, start);
+  return withPictures(video, scope, source.pictures, listener, async (heard) =>
+    startStream(video, scope, startAt, heard, source.streamStart ?? 0, source.subtitles, source.sound));
 }

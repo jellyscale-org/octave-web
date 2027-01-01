@@ -129,9 +129,6 @@ for (const failure of failures) {
       await page.clock.runFor(600);
       await expect(row(page, french)).toHaveAccessibleDescription(loading);
       await answer(failure.answer);
-      // French's signs were named with it, so the sound is asked again without them, and waits for that answer too.
-      await expect(row(page, french)).toHaveAccessibleDescription(loading);
-      await answer(failure.answer);
       await expect(row(page, french)).toHaveAccessibleDescription(notPlayed);
       await expect.poll(said).toEqual(Array.from({ length: attempt }, () => [loading, notPlayed]).flat());
     }
@@ -164,8 +161,6 @@ test("a sound refused again before it reads Loading is read out again", async ({
   const said = await watchSaid(page);
   for (const attempt of [1, 2]) {
     await row(page, french).click();
-    // French's signs were named with it, so it is asked again without them.
-    await answer(refused);
     await answer(refused);
     await expect.poll(said).toEqual(Array.from({ length: attempt }, () => notPlayed));
   }

@@ -54,7 +54,7 @@ async function played(page: Page, title: string): Promise<PlayBody> {
 }
 
 const alike = [
-  { language: "eng", title: "Discs", saved: "English (2)", starts: "discs-english-pictures", pictures: true },
+  { language: "eng", title: "Discs", saved: "English", starts: "discs-english", pictures: false },
   { language: "fra", title: "Discs", saved: "French", starts: "discs-french", pictures: false },
   { language: "eng", title: "Reels", saved: "English", starts: "reels-pictures", pictures: true },
 ];

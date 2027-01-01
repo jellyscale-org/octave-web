@@ -4,7 +4,7 @@ import { isAbove, type PictureLimit } from "../data/pictureLimit.ts";
 import { sizeName } from "../data/titleDetails.ts";
 import type { ReportResult } from "../data/playbacks.ts";
 import type { PlaybackTarget, UnmetLimit } from "./playbackSessionTypes.ts";
-import type { PictureSubtitle, PlayerSource, PlayerStart, SubtitleLink, SubtitleName } from "./engine.ts";
+import type { MovedSubtitle, PictureSubtitle, PlayerSource, PlayerStart, SubtitleLink, SubtitleName } from "./engine.ts";
 
 // What the player takes from a Play answer: how often to report, the link it may play, and where it starts.
 
@@ -162,6 +162,20 @@ function pictureSubtitle(playback: Playback, origin: string, names: readonly Sub
   return { pictures: { link, language: named?.language ?? "", ...(named ? { label: named.label } : {}) } };
 }
 
+function subtitlesOf(playback: Playback, kind: PlayerSource["kind"], origin: string, names: readonly SubtitleName[]): MovedSubtitle {
+  return { subtitles: webvttSubtitles(playback, kind, origin, names), ...pictureSubtitle(playback, origin, names) };
+}
+
+// The subtitle a stream carries on with after the server moved it. Nothing says its link again: beside the stream's own
+// link it is the same one for whichever text is selected, and each track of pictures has one by its id.
+export function movedSubtitle(playback: Playback, trackId: string | undefined, pictures: boolean, origin: string, names: readonly SubtitleName[] = []): MovedSubtitle {
+  if (trackId === undefined) return { subtitles: [] };
+  const path = pictures ? `subtitles/${encodeURIComponent(trackId)}/bitmap/manifest.json` : "subtitles/selected.vtt";
+  const link = new URL(path, new URL(playback.link, origin)).pathname;
+  const sent = { trackId, delivery: pictures ? "bitmap-cues" : "webvtt", fileOrder: null, reason: null, link };
+  return subtitlesOf({ ...playback, selectedSubtitleTrackId: trackId, subtitles: [sent] }, "stream", origin, names);
+}
+
 export function sourceOf(
   playback: Playback,
   kind: PlayerSource["kind"],
@@ -171,8 +185,7 @@ export function sourceOf(
   names: readonly SubtitleName[] = [],
 ): PlayerSource {
   const chosen = playback.chosen ? { chosen: playback.chosen } : {};
-  const subtitles = { subtitles: webvttSubtitles(playback, kind, origin, names), ...pictureSubtitle(playback, origin, names) };
-  const source = { link, kind, how: playback.how, ...chosen, ...subtitles, start, lengthMs: playback.lengthMs };
+  const source = { link, kind, how: playback.how, ...chosen, ...subtitlesOf(playback, kind, origin, names), start, lengthMs: playback.lengthMs };
   if (kind === "file") return source;
   return { ...source, streamStart: streamStartOf(playback) };
 }

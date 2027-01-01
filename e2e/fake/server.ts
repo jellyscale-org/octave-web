@@ -12,6 +12,7 @@ import { genresOf, inGenre } from "./genres.ts";
 import { asMatched, endMatches, matchPosters, matchRoutes } from "./match.ts";
 import { isSeparatePart, separateDeliveries, separatePlaylist } from "./separateAudio.ts";
 import { watching } from "./watching.ts";
+import { wishedSubtitle, type Wishes } from "./wishes.ts";
 
 interface Reason {
   action: string;
@@ -913,6 +914,15 @@ titleDetails.set("film-signs-versions", film("film-signs-versions", "Waymarks", 
   ready("waymarks-4k", 90, 3840, "sdr", [...signsSounds, track("waymarks-signs", "subtitle", "eng", { forced: true })]),
   ready("waymarks-1080", 90, 1920, "sdr", signsSounds),
 ]));
+// A version with signs in text, one with them in pictures and one with none, for a move from one to another.
+titleDetails.set("film-signs-moving", film("film-signs-moving", "Crossroads", 2011, [
+  ready("crossroads-4k", 90, 3840, "sdr", [...signsSounds, track("crossroads-signs", "subtitle", "eng", { forced: true })]),
+  ready("crossroads-1080", 90, 1920, "sdr", [
+    ...signsSounds,
+    track("crossroads-signs-pictures", "subtitle", "eng", { codec: "hdmv_pgs_subtitle", text: false, image: true, forced: true }),
+  ]),
+  ready("crossroads-720", 90, 1280, "sdr", [...signsSounds, track("crossroads-full", "subtitle", "eng")]),
+]));
 // Signs with no full track beside them.
 titleDetails.set("film-signs-only", film("film-signs-only", "Waypoints", 2012, [
   ready("waypoints-version", 90, 1920, "sdr", [...signsSounds, track("waypoints-signs", "subtitle", "eng", { forced: true })]),
@@ -1147,7 +1157,7 @@ function getTitle(request: IncomingMessage, response: ServerResponse, id: string
 // plays, sent converted as an HLS stream to a device that lists hls and refused to any other (`fake-film=separate`: its
 // picture and sounds apart, to a device that says it plays them; `fake-film=converted-broken`:
 // the same, its playlist naming a picture no browser here decodes, and sent again whatever cannotPlay says), `fake-delivery` answers
-// with that delivery, `fake-pick=refused` refuses any audio or subtitle pick as track-unavailable, `fake-pick=audio-refused` refuses only an audio pick, `fake-pick=audio-too-slow` and `fake-pick=audio-fails` refuse only an audio pick as too slow to convert or as a failure, and any other value refuses a subtitle pick with that reason, `fake-length=0` says a length of 0, `fake-report-every` and `fake-silence` set the answer's times, and
+// with that delivery, `fake-pick=refused` refuses any audio or subtitle pick as track-unavailable, `fake-pick=audio-refused` refuses only an audio pick, `fake-pick=audio-too-slow` and `fake-pick=audio-fails` refuse only an audio pick as too slow to convert or as a failure, and any other value refuses a subtitle pick with that reason and sends no signs unasked, `fake-signs=not-yet` sends signs only to a new Play that names them, `fake-length=0` says a length of 0, `fake-report-every` and `fake-silence` set the answer's times, and
 // `fake-stalled-segment` names a converted segment whose first half comes and then nothing more. `fake-how` changes only
 // what a converted answer says it did, for How it plays (see convertedHow).
 type FilmFile = "film" | "broken" | "late" | "converted" | "converted-broken" | "separate";
@@ -1165,8 +1175,8 @@ interface FakePlayback {
   // Read at Play, as the stream's own requests carry no cookie.
   stalledSegment: string | undefined;
   // A converted playback's active stream. `fake-move-after=N` retires p once it has served N segments, for p1;
-  // `fake-move-wait` holds each refusal that long, so a move can land mid-film, and `fake-move-forever` retires every
-  // stream as soon as it is asked for a segment.
+  // `fake-move-wait` holds each refusal that long, so a move can land mid-film, and tells of the move only then;
+  // `fake-move-forever` retires every stream as soon as it is asked for a segment.
   // A converted playback sent separately plays v, with a sound beside it, and moves to the combined p1. Its picture
   // segments count toward a move, or with `fake-move-on=sound` its sound's.
   stream: "p" | "p1" | "v";
@@ -1188,6 +1198,8 @@ interface FakePlayback {
   // supported server sends them; `fake-vtt` steers that link's answer: `failed` and `expired` refuse it, `dropped`
   // cuts the connection, `stalled` never answers and `no-link` leaves the link out of the answer.
   pickedSubtitleId: string | undefined;
+  // A move brought another subtitle, which the same link then serves: its cues say "Moved" in place of "Chosen".
+  subtitleMoved: boolean;
   vttOutcome: string | undefined;
   // `fake-subtitle-links=unselected`: every text subtitle carries the WebVTT link, though none is selected.
   linksOnUnselected: boolean;
@@ -1300,20 +1312,6 @@ function language(tag: unknown): string {
   return typeof tag === "string" ? tag.toLowerCase() : "";
 }
 
-// The subtitle a language hint lands on, as jellyscale has it: a text track, and on a converted stream to a device that
-// draws cues a picture track inside the file too, never a derived one, its own language before its base language, a full
-// track before a forced or hearing-impaired one, the first declared on a tie.
-function hintedSubtitle(version: Shaped, hint: unknown, pictures: boolean): Shaped | undefined {
-  if (typeof hint !== "string") return undefined;
-  const wanted = language(hint);
-  const offered = (list(version.tracks) as Shaped[]).filter((track) =>
-    track.kind === "subtitle" && track.derivedFrom === undefined && (track.text === true || (pictures && track.image === true && !track.beside)));
-  const base = (tag: string) => tag.split("-")[0] ?? tag;
-  const exact = offered.filter((track) => language(track.language) === wanted);
-  const matches = exact.length > 0 ? exact : offered.filter((track) => base(language(track.language)) === base(wanted));
-  return matches.find((track) => !track.forced && !track.hearingImpaired) ?? matches[0];
-}
-
 // As jellyscale has it, with no pick: a sound in the hinted language, the default where that is one, else a track
 // marked original in place of the default, unless the default is marked original itself.
 function serverSound(version: Shaped, hint: unknown): Shaped | undefined {
@@ -1322,6 +1320,17 @@ function serverSound(version: Shaped, hint: unknown): Shaped | undefined {
   if (inHint.length > 0) return inHint.some((track) => track.default) ? undefined : inHint[0];
   const originals = sounds.filter((track) => track.original === true);
   return originals.some((track) => track.default) ? undefined : originals[0];
+}
+
+function defaultSoundOf(version: Shaped): Shaped | undefined {
+  return (list(version.tracks) as Shaped[]).find((track) => track.kind === "audio" && !track.beside && track.default);
+}
+
+// A subtitle named on Play is the matching one in the version moved to; one the server chose by itself is chosen anew.
+function subtitleAfterMove(version: Shaped, movedTo: Shaped, named: Shaped | undefined): { shown?: Shaped; subtitleWishes?: undefined } | undefined {
+  if (named === undefined) return undefined;
+  if (movedTo === version) return { shown: named };
+  return { shown: (list(movedTo.tracks) as Shaped[]).find((track) => track.kind === "subtitle" && track.language === named.language && track.forced === named.forced) };
 }
 
 // A picked subtitle the player cannot be shown from inside the file rides outside it at its WebVTT link, as with
@@ -1336,6 +1345,11 @@ function trackDeliveries(version: Shaped, kind: "audio" | "subtitle", picked?: S
   });
 }
 
+// Signs not sent unasked are ones the server has yet to make ready, for a new Play to ask for.
+function asNotYet(deliveries: { trackId: unknown }[], signsId: unknown) {
+  return deliveries.map((entry) => (signsId !== undefined && entry.trackId === signsId ? { ...entry, reason: "not-yet" } : entry));
+}
+
 function cookieNumber(request: IncomingMessage, name: string, fallback: number): number {
   const value = Number(cookies(request).get(name));
   return Number.isInteger(value) && value > 0 ? value : fallback;
@@ -1344,7 +1358,7 @@ function cookieNumber(request: IncomingMessage, name: string, fallback: number):
 async function startPlayback(request: IncomingMessage, response: ServerResponse) {
   const session = signedIn(request);
   if (!session) return refuse(response, "not-signed-in");
-  const body = await readBody(request) as { titleId?: unknown; versionId?: unknown; startMs?: unknown; audioTrackId?: unknown; subtitleTrackId?: unknown; preferredAudioLanguage?: unknown; preferredSubtitleLanguage?: unknown; maxPicture?: unknown; device?: Statement } | null;
+  const body = await readBody(request) as { titleId?: unknown; versionId?: unknown; startMs?: unknown; audioTrackId?: unknown; subtitleTrackId?: unknown; preferredAudioLanguage?: unknown; maxPicture?: unknown; device?: Statement } & Wishes | null;
   if (!body || typeof body.titleId !== "string" || typeof body.device !== "object" || body.device === null) return refuse(response, "invalid-request");
   if (body.startMs !== undefined && (!Number.isInteger(body.startMs) || Number(body.startMs) < 0)) return refuse(response, "invalid-request");
   const outcome = cookies(request).get("fake-play");
@@ -1385,7 +1399,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   // With no pick the server converts the sound it prefers to the default; a pick converts that track. A preferred sound
   // it can't send now is left for the default, never refused.
   const heard = picked ?? (pickRefusal === "audio-too-slow" ? undefined : serverSound(version, body.preferredAudioLanguage));
-  const source = heard ?? (list(version.tracks) as Shaped[]).find((track) => track.kind === "audio" && !track.beside && track.default);
+  const source = heard ?? defaultSoundOf(version);
   const explicitSubtitle = body.subtitleTrackId === undefined
     ? undefined
     : (list(version.tracks) as Shaped[]).find((track) => track.kind === "subtitle" && track.id === body.subtitleTrackId);
@@ -1398,9 +1412,11 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   // Only a device that says it plays them gets separate streams.
   const separate = file === "separate" && body.device.hls?.separateAudio === true;
   const selected = separate ? (heard ?? source) : heard;
-  const pickedSubtitle = body.subtitleTrackId === undefined
-    ? hintedSubtitle(version, body.preferredSubtitleLanguage, draws && isConverted(file))
-    : explicitSubtitle;
+  // Signs the server would refuse when named are not sent unasked either; `fake-signs=not-yet` has them ready only then.
+  const signsReady = cookies(request).get("fake-signs") !== "not-yet" && (pickRefusal === undefined || audioOnly);
+  const wish = (of: Shaped, sound: Shaped | undefined) =>
+    body.subtitleTrackId === undefined ? wishedSubtitle(list(of.tracks) as Shaped[], sound, body, { pictures: draws, signsReady }) : { shown: explicitSubtitle };
+  const { shown: pickedSubtitle, subtitleWishes } = wish(version, source);
   if (body.subtitleTrackId !== undefined && !pickedSubtitle) return refuse(response, "track-not-found");
   if (explicitSubtitle && pickRefusal && !audioOnly) return refuse(response, pickRefusal === "refused" ? "track-unavailable" : pickRefusal);
   if (explicitSubtitle?.image === true && !draws) return refuse(response, "track-unavailable");
@@ -1433,6 +1449,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     afterMove: {},
     subtitleLanguage: subtitleLanguage(cookies(request).get("fake-subs")),
     pickedSubtitleId: pickedSubtitle ? String(pickedSubtitle.id) : undefined,
+    subtitleMoved: false,
     vttOutcome: cookies(request).get("fake-vtt"),
     linksOnUnselected: cookies(request).get("fake-subtitle-links") === "unselected",
     pictureSet,
@@ -1458,14 +1475,17 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     endsAfterSilenceMs: cookieNumber(request, "fake-silence", 120_000),
     ...(selected ? { selectedAudioTrackId: selected.id } : {}),
     ...(pickedSubtitle ? { selectedSubtitleTrackId: pickedSubtitle.id } : {}),
+    ...(subtitleWishes ? { subtitleWishes } : {}),
   };
   if (isConverted(file)) {
     const how = convertedHow(cookies(request).get("fake-how"), picture, source);
     const movedTo = ready.find((candidate) => candidate.id === cookies(request).get("fake-move-version")) ?? version;
     const movedSound = movedTo === version ? heard : serverSound(movedTo, body.preferredAudioLanguage);
+    const moved = subtitleAfterMove(version, movedTo, explicitSubtitle) ?? wish(movedTo, movedSound ?? defaultSoundOf(movedTo));
+    const subtitleNow = (shown?: Shaped, wishes?: unknown) => ({ selectedSubtitleTrackId: shown?.id ?? null, ...(wishes ? { subtitleWishes: wishes } : {}) });
     const sent = (of: Shaped, picked?: Shaped) => streamDeliveries(of, "audio", picked).find((track) => track.delivery === "in-stream")?.trackId ?? null;
-    playback.delivery = { versionId: version.id, selectedAudioTrackId: separate ? playback.soundId : sent(version, heard), how };
-    playback.afterMove = { versionId: movedTo.id, selectedAudioTrackId: sent(movedTo, movedSound), how: convertedHow("picture-and-sound", picture, source) };
+    playback.delivery = { versionId: version.id, selectedAudioTrackId: separate ? playback.soundId : sent(version, heard), ...subtitleNow(pickedSubtitle, subtitleWishes), how };
+    playback.afterMove = { versionId: movedTo.id, selectedAudioTrackId: sent(movedTo, movedSound), ...subtitleNow(moved.shown, moved.subtitleWishes), how: convertedHow("picture-and-sound", picture, source) };
     return json(response, 201, {
       ...common,
       delivery: cookies(request).get("fake-delivery") ?? "hls",
@@ -1482,7 +1502,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     mimeType: file === "late" ? "video/webm" : "video/mp4",
     how: { as: "as-it-is", picture, sound: { sent: "as-it-is" }, why: [] },
     audio: trackDeliveries(version, "audio"),
-    subtitles: asPictures(trackDeliveries(version, "subtitle", pickedSubtitle, subtitleLink, playback.linksOnUnselected), pickedSubtitle, pictureLink),
+    subtitles: asPictures(asNotYet(trackDeliveries(version, "subtitle", pickedSubtitle, subtitleLink, playback.linksOnUnselected), subtitleWishes?.signsTrackId), pickedSubtitle, pictureLink),
   });
 }
 
@@ -1626,13 +1646,14 @@ const pickedCues = [
 
 function sendPickedSubtitle(response: ServerResponse, secret: string) {
   const playback = playbackLinks.get(secret);
-  if (!playback || playback.ended || (playback.pickedSubtitleId === undefined && !playback.linksOnUnselected)) return refuse(response, "playback-ended");
+  if (!playback || playback.ended) return refuse(response, "playback-ended");
+  if (playback.pickedSubtitleId === undefined && !playback.linksOnUnselected) return refuse(response, "not-offered");
   if (playback.vttOutcome === "expired") return refuse(response, "playback-ended");
   if (playback.vttOutcome === "failed") return refuse(response, "failed");
   if (playback.vttOutcome === "dropped") return void response.destroy();
   if (playback.vttOutcome === "stalled") return;
   response.writeHead(200, { ...mediaHeaders, "Content-Type": "text/vtt; charset=utf-8" });
-  response.end(pickedCues);
+  response.end(playback.subtitleMoved ? pickedCues.replaceAll("Chosen", "Moved") : pickedCues);
 }
 
 function sendPictures(response: ServerResponse, secret: string, name: string) {
@@ -1675,9 +1696,15 @@ function retired(playback: FakePlayback, stream: string, name: string): boolean 
     return false;
   }
   playback.stream = "p1";
-  playback.revision += 1;
-  playback.delivery = playback.afterMove;
+  setTimeout(() => tellOfMove(playback), playback.moveWaitMs);
   return true;
+}
+
+function tellOfMove(playback: FakePlayback) {
+  playback.revision += 1;
+  playback.subtitleMoved = playback.delivery.selectedSubtitleTrackId !== playback.afterMove.selectedSubtitleTrackId;
+  playback.pickedSubtitleId = playback.afterMove.selectedSubtitleTrackId === null ? undefined : String(playback.afterMove.selectedSubtitleTrackId);
+  playback.delivery = playback.afterMove;
 }
 
 // The converted stream's media playlist and segments, as jellyscale names them. The link is the permission.

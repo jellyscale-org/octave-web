@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { noTracks, startEngine, type Engine, type PlayerSource, type PlayerStart, type Tracks } from "./engine.ts";
+import { noTracks, startEngine, type Engine, type MovedSubtitle, type PlayerSource, type PlayerStart, type Tracks } from "./engine.ts";
 import { filmTime } from "./filmClock.ts";
 import { guardNavigation, mediaScope } from "./linkGuard.ts";
 import { offlineStop, stopCause, type Bound, type Stop } from "./watchdog.ts";
@@ -28,8 +28,9 @@ const fromTheStart: PlayerStart = { at: 0, paused: false };
 
 // Starts the engine for the source where the source says, holds the navigation guard while it runs, and starts
 // again on retry from where it was. A new source clears an earlier failure. It never plays: the opening does, once
-// the first frame has shown (useOpening).
-export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, takeError?: ErrorTaker): EngineHandle {
+// the first frame has shown (useOpening). A subtitle that came as the source's stream moved takes the place of the
+// source's own, on a retry too.
+export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, takeError?: ErrorTaker, moved?: MovedSubtitle): EngineHandle {
   const [reported, setReported] = useState<{ source: PlayerSource; attempt: number; tracks: Tracks }>();
   const [attempt, setAttempt] = useState(0);
   const [failure, setFailure] = useState<{ source: PlayerSource; attempt: number; stop?: Stop }>();
@@ -90,6 +91,10 @@ export function useEngine(video: HTMLVideoElement | null, source: PlayerSource, 
       unguard();
     };
   }, [video, source, attempt]);
+
+  useEffect(() => {
+    if (started && moved) engine.current?.carryOn?.(moved);
+  }, [started, moved]);
 
   // Playback that stopped moving fails as a media error does, so a caller that reports on it ends that too. What the
   // player knows of why is read now, as it gives up.
