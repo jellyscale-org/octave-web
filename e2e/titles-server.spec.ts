@@ -536,13 +536,17 @@ test.describe("in a wide window", () => {
 
   test("a wide picture gone stale gives way to the title's current poster", async ({ page }) => {
     const stale = "/api/stream/v1/pictures/film-1/poster/stale";
+    let answered = 0;
     await page.route("**/api/v1/titles/film-rooms", async (route) => {
       const response = await route.fetch();
       const body = await response.json();
       await route.fulfill({ status: 200, json: { ...body, poster: servedPoster, widePicture: { link: stale, width: 1280, height: 720, lettering: false } } });
+      answered += 1;
     });
     await openSignedIn(page, titleAddress("film-rooms"));
     await expect(page.locator(".title-card__poster .picture__image")).toHaveAttribute("src", new URL(servedPoster, fakeServerAddress).href);
+    // The page reads the title again to replace the stale picture; ending before that answer breaks it off.
+    await expect.poll(() => answered).toBeGreaterThan(1);
   });
 
   test("a film's stage shows only what the server reports: no picture, description or cast, and nothing below", async ({ page }) => {
