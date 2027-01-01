@@ -21,7 +21,10 @@
 
   /* ---------- Only a poster: whole on the first screen, clear of the bar, the page's margin and the words ---------- */
 
-  .title-card--poster {
+  .title-card--poster,
+  .title-card[data-stand-in] {
+    --place-top: calc(var(--header-block-size) + var(--sys-space-s));
+    --place-end: var(--stage-inset);
     --place-most: calc(var(--stage-height) - 2 * var(--sys-space-s));
     --place-height: clamp(
       calc(var(--place-most) / 2),
@@ -36,13 +39,13 @@
     --place-most: max(7rem, calc(var(--stage-height) - var(--header-block-size) - var(--sys-space-s) - var(--sys-space-m)));
   }
 
-  .title-card--poster .title-card__body {
-    inline-size: calc(100cqi - 2 * var(--stage-inset) - var(--gutter) - var(--place-height) * 2 / 3);
+  /* Standing in for a wide picture, it ends at the foot of the stage that picture had, which doesn't grow for it. */
+  .title-card[data-stand-in] {
+    --place-most: calc(var(--stage-height) - var(--header-block-size) - var(--sys-space-s) - var(--sys-space-m));
   }
 
-  .title-card__poster {
-    inset-block-start: calc(var(--header-block-size) + var(--sys-space-s));
-    inset-inline-end: var(--stage-inset);
+  .title-card--poster .title-card__body {
+    inline-size: calc(100cqi - 2 * var(--stage-inset) - var(--gutter) - var(--place-height) * 2 / 3);
   }
 
   .title-card__poster .picture {

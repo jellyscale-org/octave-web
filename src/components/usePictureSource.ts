@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore, type RefObject } from "react";
+import { notePicture, pictureFailed, watchPictures } from "../data/failedPictures.ts";
 import { currentPoster, posterOutcome, retryWait, type PosterOutcome, type Replacement } from "../data/posters.ts";
 
 // What a picture's slot shows: the picture, the plain tone while it waits to be asked for again, or no picture.
@@ -7,6 +8,10 @@ export type PictureSource =
   | { status: "waiting" }
   | { status: "none" };
 
+// What stands in the slot for its picture, a type card or behind a title its poster: "shown" while the picture has
+// failed or is taking too long, and "leaving" once it came after all and takes its place back.
+export type StandIn = "shown" | "leaving" | undefined;
+
 export interface Loading {
   given: string | undefined;
   address: string | undefined;
@@ -14,12 +19,16 @@ export interface Loading {
   attempt: number;
   // Asking the server why the picture didn't load, then resting before trying it again.
   phase: "loading" | "asking" | "resting";
+  standIn?: StandIn;
 }
 
 export const tries = 8;
 
+// How long a picture in view may take to answer before something stands in for it.
+const answerTime = 10_000;
+
 function start(given: string | undefined, replacement: Replacement): Loading {
-  return { given, address: currentPoster(given, replacement), attempt: 0, phase: "loading" };
+  return { given, address: currentPoster(given, replacement), attempt: 0, phase: "loading", standIn: pictureFailed(given) ? "shown" : undefined };
 }
 
 // What the slot does with the server's answer about the link it tried.
@@ -34,13 +43,19 @@ export function afterOutcome(before: Loading, tried: string, outcome: PosterOutc
   return { ...before, address: outcome.address, attempt, phase: attempt >= tries ? "resting" : phase };
 }
 
+// Whether the picture at a link the server gave has failed, as any slot found.
+export function usePictureFailed(given: string | undefined): boolean {
+  return useSyncExternalStore(watchPictures, () => pictureFailed(given));
+}
+
 // A picture that fails to load asks the server why: too busy is tried again later, and a link gone stale is
 // replaced by the title's current one. Only a server's pictures fail; the sample's are part of the app.
 export function usePictureSource(
   titleId: string,
   given: string | undefined,
-  replacement: Replacement = "poster",
-): { source: PictureSource; onError: () => void } {
+  replacement: Replacement,
+  image: RefObject<HTMLImageElement | null>,
+): { source: PictureSource; standIn: StandIn; onError: () => void; onLoad: () => void } {
   const [loading, setLoading] = useState(() => start(given, replacement));
   // A new link from the server starts over.
   const current = loading.given === given ? loading : start(given, replacement);
@@ -55,13 +70,41 @@ export function usePictureSource(
     return () => window.clearTimeout(timer);
   }, [phase, attempt]);
 
+  // A picture far down the page isn't asked for yet, so its time starts when it comes into view.
+  useEffect(() => {
+    const picture = image.current;
+    if (phase !== "loading" || !picture) return undefined;
+    let timer: number | undefined;
+    const giveUp = () => {
+      if (picture.naturalWidth > 0) return;
+      setLoading((before) => ({ ...before, standIn: "shown" }));
+      notePicture(given, true);
+    };
+    const view = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      view.disconnect();
+      timer = window.setTimeout(giveUp, answerTime);
+    });
+    view.observe(picture);
+    return () => {
+      view.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, [image, given, address, attempt, phase]);
+
+  const onLoad = () => {
+    setLoading((before) => (before.standIn ? { ...before, standIn: "leaving" } : before));
+    notePicture(given, false);
+  };
   const onError = () => {
     if (address === undefined) return;
-    setLoading((before) => ({ ...before, phase: "asking" }));
+    setLoading((before) => ({ ...before, phase: "asking", standIn: "shown" }));
+    notePicture(given, true);
     void posterOutcome(titleId, address, replacement).then((outcome) => setLoading((before) => afterOutcome(before, address, outcome)));
   };
 
-  if (address === undefined) return { source: { status: "none" }, onError };
-  if (phase !== "loading") return { source: { status: "waiting" }, onError };
-  return { source: { status: "showing", address, attempt }, onError };
+  const slot = { standIn: current.standIn, onError, onLoad };
+  if (address === undefined) return { ...slot, source: { status: "none" }, standIn: "shown" };
+  if (phase !== "loading") return { ...slot, source: { status: "waiting" } };
+  return { ...slot, source: { status: "showing", address, attempt } };
 }

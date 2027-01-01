@@ -541,7 +541,7 @@ test.describe("in a wide window", () => {
       await route.fulfill({ status: 200, json: { ...body, poster: servedPoster, widePicture: { link: stale, width: 1280, height: 720, lettering: false } } });
     });
     await openSignedIn(page, titleAddress("film-rooms"));
-    await expect(page.locator(".title-card__picture")).toHaveAttribute("src", new URL(servedPoster, fakeServerAddress).href, { timeout: 10_000 });
+    await expect(page.locator(".title-card__poster .picture__image")).toHaveAttribute("src", new URL(servedPoster, fakeServerAddress).href);
   });
 
   test("a film's stage shows only what the server reports: no picture, description or cast, and nothing below", async ({ page }) => {

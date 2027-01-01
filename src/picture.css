@@ -1,4 +1,4 @@
-/* Artwork in its slot: pictures shown whole, and type cards for titles with none. */
+/* Artwork in its slot: pictures shown whole, and type cards for titles with none, or whose picture failed. */
 
 /* ---------- Pictures ---------- */
 
@@ -31,7 +31,7 @@
   }
 }
 
-/* No picture at all: a field of the title's own hue with its title in Geist Serif at the bottom left. Where the title
+/* No picture to show: a field of the title's own hue with its title in Geist Serif at the bottom left. Where the title
    can't fit at the serif's minimum (28 px on the web, 24 in the phone's layout), the card shows its initial alone in
    the same place, never behind the name; Picture.tsx measures that and marks the card. Both are part of the picture:
    sized by the slot, not by the text size setting, which the caption follows. */
@@ -97,4 +97,53 @@
 
 .type-card[data-cut] .type-card__initial {
   display: block;
+}
+
+/* ---------- A picture that failed, or is taking too long ---------- */
+
+/* It is tried again unseen behind what stands in for it, then takes that place in one crossfade: in its own slot, or
+   behind a title (titleCard.css). */
+.picture[data-stand-in] {
+  position: relative;
+}
+
+.picture[data-stand-in] > .picture__image {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.picture[data-stand-in="leaving"] > .picture__image,
+.title-card[data-stand-in="leaving"] .title-card__art {
+  opacity: 1;
+  transition: opacity var(--sys-motion-duration-crossfade) var(--sys-motion-easing-standard);
+}
+
+.picture[data-stand-in="leaving"] > span,
+.title-card[data-stand-in="leaving"] .title-card__poster {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--sys-motion-duration-crossfade) var(--sys-motion-easing-standard),
+    visibility 0s linear var(--sys-motion-duration-crossfade);
+}
+
+.type-card[data-stand-in="leaving"] {
+  background: var(--comp-card-placeholder);
+  transition:
+    background-color var(--sys-motion-duration-crossfade) var(--sys-motion-easing-standard),
+    filter var(--sys-motion-duration-press) var(--sys-motion-easing-standard);
+}
+
+/* Behind a title its poster stands in for its wide picture, filling the same place. */
+.picture--wide:has(> .picture--poster) {
+  background: transparent;
+}
+
+.picture--wide > .picture--poster {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+  border-radius: 0;
+  background: transparent;
 }

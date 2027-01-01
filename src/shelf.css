@@ -401,6 +401,7 @@
    then fading to clear 48 px up. A type card holds the line on its own hue. */
 .wide-card__place {
   position: absolute;
+  isolation: isolate;
   inset-inline: 0;
   inset-block-end: 0;
   display: flex;
@@ -413,8 +414,21 @@
   pointer-events: none;
 }
 
-.picture:not(.type-card) + .wide-card__place {
+.wide-card__place::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
   background: linear-gradient(to top, rgb(0 0 0 / 80%) 24px, rgb(0 0 0 / 0%));
+}
+
+.type-card:not([data-stand-in="leaving"]) + .wide-card__place::before {
+  opacity: 0;
+}
+
+.type-card[data-stand-in="leaving"] + .wide-card__place::before {
+  transition: opacity var(--sys-motion-duration-crossfade) var(--sys-motion-easing-standard);
 }
 
 /* Its basis is set here because a progress element's own width would otherwise set the card's narrowest size. */
