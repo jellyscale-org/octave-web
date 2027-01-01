@@ -18,7 +18,6 @@ const slack = 1;
 
 const pill = (page: Page) => page.getByRole("button", { name: new RegExp(`^${words["heading.subtitles"]()} `) });
 const menu = (page: Page) => page.getByRole("menu", { name: words["heading.subtitles"]() });
-// Not exact: the chosen row's name ends in its check.
 const choice = (page: Page, name: string) => menu(page).getByRole("menuitemradio", { name });
 
 async function box(locator: Locator) {

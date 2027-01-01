@@ -149,6 +149,7 @@ function GenreList({ onBack, ...props }: FilterSheetProps & { onBack: () => void
     if (!menu.current) return;
     const chosen = menu.current.querySelector<HTMLElement>("[aria-checked='true']");
     chosen?.focus({ preventScroll: true });
+    endInsideRow(menu.current);
     showRow(menu.current, chosen, true);
     endInsideRow(menu.current);
   }, []);

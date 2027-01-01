@@ -97,8 +97,13 @@ const row = (top: number) => ({ top, bottom: top + 44 });
 test("on opening, the chosen row is scrolled to the list's middle", () => {
   // The row's middle at 922 comes to the list's middle at 250.
   assert.equal(rowScroll(list, row(900), 29, true), 672);
-  // A row near the top asks to go up; the browser holds the list at its top.
-  assert.ok(rowScroll(list, row(120), 29, true) < 0);
+});
+
+test("on opening, a chosen row that shows whole from the list's top leaves the list there", () => {
+  // Its foot at 371 is the last that stands clear of the fade 29 deep at the list's foot.
+  assert.equal(rowScroll(list, row(120), 29, true), 0);
+  assert.equal(rowScroll(list, row(327), 29, true), 0);
+  assert.equal(rowScroll(list, row(328), 29, true), 100);
 });
 
 test("moving focus scrolls only as far as shows the row whole, clear of the fade below or above", () => {
