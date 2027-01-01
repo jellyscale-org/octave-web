@@ -149,7 +149,7 @@ test("from 600 px wide a long Subtitles menu is placed and capped, not a sheet",
   expect(await pressable(choice(page, off))).toBe(true);
 });
 
-test("the Seasons menu keeps the same rules: clear of its button and the header, capped, on the open season", async ({ page }) => {
+test("the Seasons menu keeps the same rules: clear of its button and the header, capped, on the open season, one line each", async ({ page }) => {
   const size = { width: 1440, height: 700 };
   await page.setViewportSize(size);
   await seedSignIn(page, page.request);
@@ -161,6 +161,23 @@ test("the Seasons menu keeps the same rules: clear of its button and the header,
   await expect(opened.getByRole("menuitemradio", { name: /^Season 6/ })).toBeFocused();
   expect(await wholeInList(opened.getByRole("menuitemradio", { name: /^Season 6/ }))).toBe(true);
   await expectClearOfButtonAndHeader(page, size, opened, seasons);
+
+  // Each season is one line, its episode count after its name. The counts line up, beside the check and a long name too.
+  const openCount = await box(opened.getByRole("menuitemradio", { name: "Season 6", exact: true }).getByText("1 episode"));
+  for (const number of [2, 3, 4, 5, 6]) {
+    const row = opened.getByRole("menuitemradio", { name: `Season ${number}`, exact: true });
+    const [name, count] = [await box(row.getByText(`Season ${number}`)), await box(row.getByText("1 episode"))];
+    expect((await box(row)).height).toBeCloseTo(44, 0);
+    expect(count.left).toBeGreaterThanOrEqual(name.right);
+    expect(count.right).toBeCloseTo(openCount.right, 0);
+  }
+  // A name too long for the line wraps inside it, clear of its count.
+  const long = opened.getByRole("menuitemradio", { name: /Donaudampfschifffahrt/ });
+  const [longName, longCount] = [await box(long.getByText(/Donaudampfschifffahrt/)), await box(long.getByText("1 episode"))];
+  expect(longName.height).toBeGreaterThan(longCount.height * 2);
+  expect(longName.right).toBeLessThanOrEqual(longCount.left);
+  expect(longCount.right).toBeCloseTo(openCount.right, 0);
+
   await page.keyboard.press("Escape");
   await expect(seasons).toBeFocused();
 });

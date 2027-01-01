@@ -161,6 +161,19 @@
   grid-area: 1 / 2 / span 2;
 }
 
+/* A season's row is one line: its name, its episode count, and the check's space in every row, so the counts line up.
+   A choice that can't be chosen keeps its note under its name. */
+.menu__item--choice:not([aria-disabled="true"]):has(> .menu__detail) {
+  display: grid;
+  grid-template-columns: 1fr auto var(--sys-size-icon);
+  align-items: center;
+  column-gap: var(--sys-space-m);
+}
+
+.menu__item--choice:not([aria-disabled="true"]):has(> .menu__detail) > .icon {
+  grid-area: 1 / 3;
+}
+
 /* A choice that can't be chosen: its name in the secondary tone, as its note is. */
 .menu__item--choice[aria-disabled="true"],
 .menu__item--choice[aria-disabled="true"]:hover {
@@ -173,12 +186,6 @@
 a.menu__item {
   display: flex;
   align-items: center;
-}
-
-/* Its note sits under the name, at the name's edge, in the regular weight. */
-.menu__item--choice[aria-disabled="true"] .menu__detail {
-  padding: 0;
-  font-weight: var(--ref-font-weight-regular);
 }
 
 /* Why a choice can't be chosen, under its name and led by the alert; and the words of a menu that holds only words. */
