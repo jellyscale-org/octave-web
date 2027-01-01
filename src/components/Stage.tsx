@@ -70,7 +70,6 @@ export function Stage({ title, compact = false, inPicture, art, children }: Stag
               key={lettered && showing.address}
               className="title-card__picture"
               ref={picture}
-              src={showing.address}
               alt=""
               width={1280}
               height={720}

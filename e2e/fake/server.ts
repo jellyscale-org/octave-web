@@ -568,9 +568,10 @@ function notePosterAsked(request: IncomingMessage, path: string, served: boolean
 }
 
 // It reads no sign-in: a poster loads for anyone with its link.
-function getPicture(request: IncomingMessage, response: ServerResponse, pathname: string) {
+function getPicture(request: IncomingMessage, response: ServerResponse, { pathname, search }: URL) {
   const file = posterFiles.get(pathname);
-  notePosterAsked(request, pathname, file !== undefined);
+  // The size is part of the address a cache keeps a picture by.
+  notePosterAsked(request, `${pathname}${search}`, file !== undefined);
   if (!file) return refuse(response, "picture-not-found");
   sendPicture(response, file, "public, max-age=31536000, immutable");
 }
@@ -2044,7 +2045,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   if (request.method === "DELETE" && devicePath?.[1]) return signOutDeviceHandler(request, response, decodeURIComponent(devicePath[1]));
   const titlePath = /^\/api\/v1\/titles\/([^/]+)$/.exec(address.pathname);
   if (request.method === "GET" && titlePath?.[1]) return getTitle(request, response, decodeURIComponent(titlePath[1]));
-  if (request.method === "GET" && address.pathname.startsWith("/api/stream/v1/pictures/")) return getPicture(request, response, address.pathname);
+  if (request.method === "GET" && address.pathname.startsWith("/api/stream/v1/pictures/")) return getPicture(request, response, address);
   if (address.pathname.startsWith("/api")) return refuse(response, "not-offered");
   if (request.method !== "GET") return refuse(response, "unknown-address");
   serveFile(response, address.pathname);

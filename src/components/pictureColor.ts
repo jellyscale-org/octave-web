@@ -1,6 +1,7 @@
 import { ambientBin, decodeHeight, decodeWidth, type HueBin } from "../data/ambientHue.ts";
 import { pictureAnswerTime } from "../data/failedPictures.ts";
 import { keepColor, keptColor } from "../data/keptColors.ts";
+import { heldWidth, noteSizedFailed, sizedAddress, widthFor } from "../data/pictureSize.ts";
 import { fetchPosterBlob } from "../signIn/client.ts";
 
 // One small canvas for every decode; 24 by 36 pixels is about 3.4 KB.
@@ -49,6 +50,14 @@ export function awaitColor(link: string, arrive: (bin: HueBin) => void): () => v
   };
 }
 
+// The smallest copy is enough for a color, or the one already loaded, and the original where that fails.
+async function colorBlob(link: string, signal: AbortSignal): Promise<Blob | undefined> {
+  const address = sizedAddress(link, heldWidth(link) ?? widthFor(0));
+  const blob = await fetchPosterBlob(address, signal);
+  if (blob || !noteSizedFailed(link, address)) return blob;
+  return fetchPosterBlob(link, signal);
+}
+
 // Loads a picture the screen doesn't draw itself, for its color, and says whether it came; the browser's cache usually
 // has it already. It is asked for once, so a color the title took from its name instead doesn't change again.
 export async function loadColor(link: string): Promise<boolean> {
@@ -57,7 +66,7 @@ export async function loadColor(link: string): Promise<boolean> {
   try {
     // The bytes are decoded from the fetched blob itself, never through an image element the policy would
     // refuse or the account would ride along on.
-    const blob = await fetchPosterBlob(link, wait.signal);
+    const blob = await colorBlob(link, wait.signal);
     if (!blob) return false;
     const image = await createImageBitmap(blob);
     notePosterColor(link, image);

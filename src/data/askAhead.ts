@@ -1,6 +1,7 @@
 import type { TitleDetails } from "./catalog.ts";
 import { answersEra, onKeptAnswersClear } from "./keptAnswers.ts";
 import { currentPoster, posterArt, retryWait, wideArt } from "./posters.ts";
+import { noteHeld, sizedAddress, widthFor } from "./pictureSize.ts";
 import { listsFromServer } from "./serverLists.ts";
 import { loadTitle, titleKnownOrAsked } from "./titles.ts";
 
@@ -62,12 +63,23 @@ async function ask(titleId: string): Promise<void> {
   busyAnswers += 1;
 }
 
+// About the pixels the page will draw it across: a wide picture edge to edge, a poster up to the window's height, and
+// one behind a wide picture only for its color. The page sharpens it if that falls short.
+function widthAhead(wide: boolean, unseen: boolean): number {
+  if (wide) return window.innerWidth * window.devicePixelRatio;
+  if (unseen) return 0;
+  return Math.min(window.innerWidth, (window.innerHeight * 2) / 3) * window.devicePixelRatio;
+}
+
 // Loaded as the page's picture loads it, by its link, so the browser's cache serves the page.
 function loadPoster(details: TitleDetails): void {
   if (details.kind !== "film" && details.kind !== "show") return;
-  const address = currentPoster(posterArt(details.poster)?.poster ?? wideArt(details.widePicture));
+  const poster = posterArt(details.poster)?.poster;
+  const address = currentPoster(poster ?? wideArt(details.widePicture));
   if (address === undefined) return;
+  const width = widthFor(widthAhead(poster === undefined, details.widePicture !== null && details.widePicture !== undefined));
   const image = new Image();
   image.decoding = "async";
-  image.src = address;
+  image.onload = () => noteHeld(address, width);
+  image.src = sizedAddress(address, width);
 }
