@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Busy, Fallback, Leaving, OutcomePage, Question, TypeCode, type ApprovalAccount } from "../components/ApproveViews.tsx";
 import { refusalWords } from "../components/ListStates.tsx";
+import { here } from "../signIn/noticeWords.ts";
 import { sessionState, signedInAt, signInAfresh, useSession } from "../signIn/session.ts";
 import { normalizeTvCode } from "../signIn/tvCode.ts";
 import {
@@ -24,7 +25,7 @@ import {
   type TvDevice,
 } from "../signIn/tvApproval.ts";
 import { words } from "../words.ts";
-import { expiredMessage, refusalMessage, signedOutMessage, unnamed, type Action, type Message, type Outcome } from "./approveWords.ts";
+import { expiredMessage, refusalMessage, signedOutMessage, type Action, type Message, type Outcome } from "./approveWords.ts";
 
 // Approving a device from a phone or computer: the sign-in page first, then the question, then Approve approves at once.
 
@@ -83,7 +84,7 @@ function viewOf(found: Found, code: string): View {
   if (found.kind === "refused" && found.reason === "not-signed-in") return fallbackFor(code, "sign-in-ended");
   if (found.kind === "refused") return refusedCode(code, refusalWords(found.reason, found.action));
   return refusedCode(code, {
-    title: words["reason.octave.no-answer.title"]({ ...unnamed, address: "" }),
+    title: words["reason.octave.no-answer.title"](here()),
     body: words["reason.octave.no-answer.body"](),
   });
 }

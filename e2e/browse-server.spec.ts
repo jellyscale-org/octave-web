@@ -407,7 +407,7 @@ test("a request the server won't take says updating may fix it, with nothing to 
 test("a reason the app doesn't know gets the general message, never a blank screen", async ({ page }) => {
   await page.route((address) => address.pathname === "/api/v1/films", refusal("something-new", "ask-operator", 409));
   await openSignedIn(page, films);
-  await expect(page.getByRole("alert")).toHaveText("Couldn’t load your films. Ask whoever runs the server.");
+  await expect(page.getByRole("alert")).toHaveText(`Couldn’t load your films. Ask whoever runs ${new URL(fakeServerAddress).host}.`);
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
 

@@ -32,5 +32,5 @@ test("an episode is named by its own name, and by its kind where its name can't 
 test("the actions are Try again and Back to the title, and the general fallback is unchanged", () => {
   assert.equal(words["action.tryAgain"](), "Try again");
   assert.equal(words["action.backToTitle"]({ title: "The Quiet Coast" }), "Back to The Quiet Coast");
-  assert.equal(words["reason.octave.unknown-reason.title"]({ serverNamed: "other", serverName: "" }), "The server couldn’t do that.");
+  assert.equal(words["reason.octave.unknown-reason.title"](), "Couldn’t do that.");
 });

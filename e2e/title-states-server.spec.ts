@@ -275,7 +275,7 @@ test("a refusal for the episode that feeds Audio and Subtitles says so in More, 
   await seedSignIn(page, page.request);
   await page.goto(`${fakeServerAddress}#/title/${harbour}`);
   await moreButton(page).click();
-  await expect(page.getByRole("alert")).toHaveText("Couldn’t load audio and subtitles. Ask whoever runs the server.");
+  await expect(page.getByRole("alert")).toHaveText(`Couldn’t load audio and subtitles. Ask whoever runs ${new URL(fakeServerAddress).host}.`);
   // Asking again would get the same answer, so nothing offers it.
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await page.keyboard.press("Escape");

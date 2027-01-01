@@ -3,6 +3,8 @@
 
 /* The frame under the small wordmark: the whole window, inside the page's edge. */
 .sign-in {
+  /* A long address breaks inside itself rather than widening the page. */
+  overflow-wrap: anywhere;
   min-block-size: 100dvh;
   padding: var(--sys-space-l) var(--page-edge) var(--sys-space-2xl);
 }
@@ -177,6 +179,7 @@
 /* "Sign in" on the neutral ground at the page's leading edge; the faint wordmark sits below the words. The page ends
    with its words, so the wordmark knows where they stop. */
 .signed-out {
+  overflow-wrap: anywhere;
   padding: 0 var(--page-edge) var(--sys-space-2xl);
 }
 

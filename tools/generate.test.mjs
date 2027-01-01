@@ -71,7 +71,6 @@ test("web words choose plural, exact and select forms", () => {
   assert.equal(words["format.episodeList"]({ count: 2, first: "E4", middle: "", last: "E5" }), "E4 and E5");
   assert.equal(words["format.episodeList"]({ count: 3, first: "E4", middle: "E5", last: "E6" }), "E4, E5 and E6");
   assert.equal(words["tonight.finishedBy"]({ episodes: "E4 and E5", time: "23:50" }), "E4 and E5, finished by 23:50");
-  assert.equal(words["signIn.failedBody"]({ serverNamed: "yes", serverName: "Fernhill" }), "Try again. If it keeps happening, tell whoever runs Fernhill.");
-  assert.equal(words["signIn.failedBody"]({ serverNamed: "other" }), "Try again. If it keeps happening, tell whoever runs the server.");
-  assert.equal(words["reason.octave.unknown-reason.title"]({ serverNamed: "yes", serverName: "Fernhill" }), "Fernhill couldn’t do that.");
+  assert.equal(words["reason.server.failed.body"]({ address: "fernhill.example", repeated: "yes" }), "Try again in a moment. If it keeps happening, tell whoever runs fernhill.example.");
+  assert.equal(words["reason.server.failed.body"]({ address: "fernhill.example", repeated: "no" }), "Try again in a moment.");
 });

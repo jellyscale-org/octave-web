@@ -18,11 +18,12 @@ const fallbackHeading = (page: Page) => page.getByRole("heading", { level: 1, na
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name, exact: true });
 // What the device says it is keeps its own direction inside the sentence.
+const host = new URL(fakeServerAddress).host;
 const isolated = (name: string) => `⁨${name}⁩`;
 const warning = "Only approve a device you’re holding or can see. If someone sent you this link or code, choose Decline.";
 const signInNext = "You’ll sign in on the sign-in page, then come back here to see the device and approve it.";
 const signInNextSignedIn = "You’re signed in here, and approving a device asks you to sign in once more. You’ll sign in on the sign-in page, then come back here to see the device and approve it.";
-const notDoneThisAccount = "Nothing was signed in. To approve it, sign in on the sign-in page as the account signed in here. If this keeps happening, tell whoever runs the server.";
+const notDoneThisAccount = `Nothing was signed in. To approve it, sign in on the sign-in page as the account signed in here. If this keeps happening, tell whoever runs ${host}.`;
 
 async function waitingTv(request: APIRequestContext, options: { name?: string | null; ended?: boolean } = {}): Promise<string> {
   const query = new URLSearchParams();
@@ -336,10 +337,10 @@ test("a link opened in a background tab leaves for the sign-in page only once it
 });
 
 for (const { reason, title, body } of [
-  { reason: "no-access", title: "You don’t have access to this server", body: "Ask whoever runs the server for access." },
-  { reason: "proof-other-person", title: "You don’t have access to this server", body: "Ask whoever runs the server for access." },
-  { reason: "account-off", title: "This account can’t sign in right now.", body: null },
-  { reason: "provider-unavailable", title: "The sign-in service isn’t answering", body: "Try again in a moment." },
+  { reason: "no-access", title: `You don’t have access to ${host}`, body: `Ask whoever runs ${host} for access.` },
+  { reason: "proof-other-person", title: `You don’t have access to ${host}`, body: `Ask whoever runs ${host} for access.` },
+  { reason: "account-off", title: `This account can’t sign in to ${host} right now.`, body: null },
+  { reason: "provider-unavailable", title: `The sign-in service for ${host} isn’t answering`, body: "Try again in a moment." },
 ]) {
   test(`signed out, a sign-in refused with ${reason} says so on the fallback, the code kept, nothing about the device`, async ({ page, request, context }) => {
     const sent = recordRequests(page);
@@ -361,9 +362,9 @@ for (const { reason, title, body } of [
 }
 
 for (const { reason, lead, title, body, action } of [
-  { reason: "no-access", lead: "Nothing was approved.", title: "You don’t have access to this server", body: "Ask whoever runs the server for access.", action: "Sign in" },
-  { reason: "account-off", lead: "Nothing was approved.", title: "This account can’t sign in right now.", body: null, action: "Sign in" },
-  { reason: "provider-unavailable", lead: null, title: "The sign-in service isn’t answering", body: "The sign-in service isn’t answering, so nothing was approved.", action: "Sign in" },
+  { reason: "no-access", lead: "Nothing was approved.", title: `You don’t have access to ${host}`, body: `Ask whoever runs ${host} for access.`, action: "Sign in" },
+  { reason: "account-off", lead: "Nothing was approved.", title: `This account can’t sign in to ${host} right now.`, body: null, action: "Sign in" },
+  { reason: "provider-unavailable", lead: null, title: `The sign-in service for ${host} isn’t answering`, body: "The sign-in service isn’t answering, so nothing was approved.", action: "Sign in" },
   { reason: "sign-in-ended", lead: null, title: "Your sign-in for this approval expired", body: "Nothing was approved. Sign in again to approve this device.", action: "Sign in again" },
   { reason: "proof-other-person", lead: null, title: "Nothing was approved.", body: notDoneThisAccount, action: "Sign in" },
 ]) {
@@ -436,7 +437,7 @@ test("too many codes at Approve: its own words, and Try again shows the question
   const { code } = await atQuestion(page, request);
   await steer(context, "fake-approve", "too-many-codes");
   await approveButton(page).click();
-  await expect(heading(page, "The server couldn’t do that.")).toBeFocused();
+  await expect(heading(page, "Couldn’t do that.")).toBeFocused();
   await expect(button(page, "Try again")).toBeVisible();
   await context.clearCookies({ name: "fake-approve" });
   await button(page, "Try again").click();
@@ -494,11 +495,11 @@ test("no answer after Approve: Octave can't tell, says to look at the device, an
   await atQuestion(page, request);
   await steer(context, "fake-approve", "no-answer");
   await approveButton(page).click();
-  await expect(heading(page, "No answer from the server")).toBeFocused();
+  await expect(heading(page, `No answer from ${new URL(fakeServerAddress).host}`)).toBeFocused();
   await expect(page.getByText(`So Octave can’t tell whether ${isolated("Shield TV")} was approved.`, { exact: false })).toBeVisible();
   await expect(button(page, "Try again")).toHaveCount(0);
   await page.reload();
-  await expect(heading(page, "No answer from the server")).toBeVisible();
+  await expect(heading(page, `No answer from ${new URL(fakeServerAddress).host}`)).toBeVisible();
   expect(approvals(sent)).toHaveLength(1);
 });
 
@@ -769,7 +770,7 @@ test("the account off at Approve: Sign in signs this browser out, then signs in 
   await steer(context, "fake-approve", "account-off");
   await approveButton(page).click();
   await expect(heading(page, "Nothing was approved.")).toBeFocused();
-  await expect(page.getByText("This account can’t sign in right now.")).toBeVisible();
+  await expect(page.getByText(`This account can’t sign in to ${host} right now.`)).toBeVisible();
   await context.clearCookies({ name: "fake-approve" });
 
   await button(page, "Sign in").click();
@@ -798,7 +799,7 @@ test("a lookup the server refuses says why beneath the field, and resubmitting l
   await expect(heading(page, "Approve a device")).toBeVisible();
   await expect(codeField(page)).toHaveValue(code);
   await expect(codeField(page)).toBeFocused();
-  await expect(page.getByRole("alert")).toContainText("The server couldn’t do that.");
+  await expect(page.getByRole("alert")).toContainText("Couldn’t do that.");
   await context.clearCookies({ name: "fake-find" });
   // While the new lookup runs, focus rests on its busy status instead of nowhere.
   await page.route("**/api/v1/tv-approvals/**", async (route) => {

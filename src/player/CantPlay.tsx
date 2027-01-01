@@ -160,7 +160,7 @@ function stopProblem(stop: Stop, kind: string, title: string | undefined, contex
   if (stop.cause === "offline") {
     return {
       heading: words["reason.octave.lost-connection.title"]({ address: window.location.host }),
-      body: words["reason.octave.lost-connection.body"](),
+      body: words["reason.octave.lost-connection.body"]({ address: window.location.host }),
       context: context ?? title,
       offer: "try-again",
     };
@@ -176,7 +176,7 @@ function stopProblem(stop: Stop, kind: string, title: string | undefined, contex
 function problemOf({ kind, title, context, onRetry, refusal, unknownAnswer, stop, onChooseVersion }: CantPlayProps): Problem {
   // Trying again gets the same answer, and the cause is this version, never the device.
   if (unknownAnswer) {
-    return { heading: words["reason.octave.unknown-answer.title"](named(kind, title)), body: words["reason.octave.unknown-answer.body"]() };
+    return { heading: words["reason.octave.unknown-answer.title"](named(kind, title)), body: words["reason.octave.unknown-answer.body"]({ address: window.location.host }) };
   }
   if (refusal) return refusalProblem(refusal, kind, title, onChooseVersion !== undefined);
   if (stop) return stopProblem(stop, kind, title, context);

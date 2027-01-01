@@ -464,7 +464,7 @@ test("a film whose file can't be fetched with the device offline says the connec
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   const alert = page.getByRole("alert");
   await expect(alert.getByRole("heading")).toHaveText(words["reason.octave.lost-connection.title"]({ address: new URL(fakeServerAddress).host }));
-  await expect(alert).toContainText(words["reason.octave.lost-connection.body"]());
+  await expect(alert).toContainText(words["reason.octave.lost-connection.body"]({ address: new URL(fakeServerAddress).host }));
   await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
   await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
@@ -569,7 +569,7 @@ test("a Play refused at the account's stream limit says so with the server's add
   const alert = page.getByRole("alert");
   await expect(page.getByRole("heading", { level: 1, name: words["reason.server.account-stream-limit.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" }) })).toBeVisible();
   await expect(alert).toContainText(cause);
-  await expect(alert).not.toContainText(words["reason.octave.unknown-reason.title"]({ serverNamed: "other", serverName: "" }));
+  await expect(alert).not.toContainText(words["reason.octave.unknown-reason.title"]());
   await expect(alert).not.toContainText("on this device");
   const tryAgain = page.getByRole("button", { name: words["action.tryAgain"]() });
   const back = page.getByRole("link", { name: filmBack });
@@ -627,7 +627,7 @@ test("a Play refused because the sign-in ended says so, with Sign in as the way 
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   const alert = page.getByRole("alert");
   await expect(alert).toContainText(words["reason.server.sign-in-ended.title"]());
-  await expect(alert).not.toContainText(words["reason.server.failed.body"]({ serverNamed: "other", serverName: "", repeated: "no" }));
+  await expect(alert).not.toContainText(words["reason.server.failed.body"]({ address: new URL(fakeServerAddress).host, repeated: "no" }));
   const signIn = page.getByRole("button", { name: words["action.signIn"]() });
   await expect(signIn).toBeFocused();
   await expect(signIn).toHaveClass(primary);

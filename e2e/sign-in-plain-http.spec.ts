@@ -25,7 +25,7 @@ test("on plain http the page says why sign-in cannot start and offers only the h
   await expect(page.getByRole("heading", { level: 1, name: "Sign in needs a secure connection" })).toBeVisible();
   await expect(page.getByText(host, { exact: true })).toBeVisible();
   await expect(page.getByText("This page was opened with http://, so Octave can’t sign you in here. Open it with https:// instead:", { exact: true })).toBeVisible();
-  await expect(page.getByText("If that address doesn’t open, ask whoever runs your server to turn on https.", { exact: true })).toBeVisible();
+  await expect(page.getByText(`If that address doesn’t open, ask whoever runs ${host} to turn on https.`, { exact: true })).toBeVisible();
   const link = page.getByRole("link", { name: httpsAddress });
   await expect(link).toBeVisible();
   await expect(link).toHaveAttribute("href", httpsAddress);
