@@ -84,6 +84,9 @@ for (const film of ["film", "converted"]) {
     await choose(page, "English");
     await expect.poll(() => textShowing(page)).toEqual(["tongues-english"]);
     await expect(pictures(page)).toHaveCount(0);
+    // A phone's own full-screen player lists the video's tracks, so none is there twice.
+    const listed = await video(page).evaluate((element: HTMLVideoElement) => [...element.textTracks].map((track) => track.label));
+    expect(listed).toEqual([...new Set(listed)]);
 
     expect(fetched).toEqual(["tongues-english/text.vtt", "tongues-french/text.vtt", "tongues-spanish/bitmap/manifest.json", "tongues-japanese/bitmap/manifest.json", "tongues-english/text.vtt"]);
     expect(plays).toHaveLength(1);

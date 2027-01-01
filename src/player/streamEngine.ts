@@ -162,16 +162,17 @@ export function startStream(
       return [new VTTCue(Math.max(0, cue.startTime + offset), endTime, cue.body)];
     });
     choice.ready = true;
+    cues.empty(choice.id);
     cues.add(choice.id, choice.label, subtitle.language, vttCues);
     if (choice.shown) cues.show(choice.id);
     report();
   };
-  // Each has an id of its own, a later one at the same link too, so the cues of two never mix.
-  let opened = 0;
+  // One that reads the same as an earlier one takes its id, and so its track on the video, emptied first.
   const openExternal = (subtitle: SubtitleLink) => {
+    const label = subtitle.label ?? languageName(subtitle.language || undefined);
     const choice: ExternalChoice = {
-      id: `external-${opened++}`,
-      label: subtitle.label ?? languageName(subtitle.language || undefined),
+      id: `external-${subtitle.language}-${label}`,
+      label,
       language: subtitle.language || undefined,
       text: openTextSubtitle(scope, subtitle, {
         text: (text) => addExternal(choice, subtitle, text),

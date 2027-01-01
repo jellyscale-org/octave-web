@@ -5044,3 +5044,12 @@ test("the link of the subtitle Play selected, which serves another once the film
   assert.deepEqual(named(started), ["full", "full"]);
   session.close();
 }));
+
+test("a subtitle whose link gave nothing to show is asked for in a new Play when chosen again", withTimers(async () => {
+  const { session, started } = await openOffering({}, { subtitleTrackId: "full" });
+  await session.chooseSubtitles("sdh");
+  session.subtitleNotLoaded("sdh");
+  assert.equal(await session.chooseSubtitles("sdh"), "playing");
+  assert.deepEqual(named(started), ["full", "sdh"]);
+  session.close();
+}));
