@@ -695,6 +695,7 @@ export function createSession(
     }
     byHand.add(trackId);
     subtitlePick = trackId;
+    subtitlesNamed();
     forgetLostSubtitle();
     toldSubtitles.delete(trackId);
     dropSubtitleHint();

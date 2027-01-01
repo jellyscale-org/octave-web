@@ -5149,3 +5149,29 @@ test("a subtitle refused as the film starts, picked or kept, is left out by a Pl
   assert.deepEqual(saidOfSubtitles(kept.started.at(-1)), saidOff);
   kept.session.close();
 }));
+
+test("a subtitle switched to ends Off, so a version without it is asked for with no Off", withTimers(async () => {
+  const subtitlesOf = [offered, { versionId: "smaller", tracks: [] }];
+  const delivery = { revision: 1, versionId: "smaller", selectedAudioTrackId: "en", selectedSubtitleTrackId: null, how: playback("moved", 0).how };
+  const { session, started } = await openOffering({ delivery: async () => delivery, reportAnswer: () => ({ kind: "live", endsSoon: false, revision: 1 }) }, { subtitlesOff: true, subtitlesOf });
+  await session.chooseSubtitles("sdh");
+  await passSeconds(10);
+  session.retry(false);
+  await settle();
+  assert.deepEqual([started[0], started.at(-1)].map((request) => request?.subtitlesOff), [true, undefined]);
+  session.close();
+}));
+
+test("a subtitle switched to that doesn't load leaves later Plays saying Off, and can be chosen again", withTimers(async () => {
+  const { session, started } = await openOffering({}, { subtitleTrackId: "full" });
+  await session.chooseSubtitles("sdh");
+  session.subtitleNotLoaded("sdh");
+  session.clearSubtitlePick(true);
+  session.retry(false);
+  await settle();
+  assert.deepEqual(saidOfSubtitles(started.at(-1)), saidOff);
+  session.subtitleNotLoaded("sdh");
+  assert.equal(await session.chooseSubtitles("sdh"), "playing");
+  assert.deepEqual(saidOfSubtitles(started.at(-1)), { subtitleTrackId: "sdh" });
+  session.close();
+}));
