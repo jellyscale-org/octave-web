@@ -287,24 +287,6 @@
     pointer-events: auto;
   }
 
-  /* The next episode's card takes its own taps, so a near miss of its buttons never skips. */
-  .player__controls .player-next {
-    pointer-events: auto;
-  }
-
-  /* Held sideways, the focused Forward button stands beside the offer instead of over it. */
-  @media (orientation: landscape) {
-    .player:has(.player-next) .player__controls .player-row .player-icon--skip-forward {
-      inset-inline-end: max(8px, min(100% - var(--target) - 8px, var(--side-end) + min(26rem, 100% - var(--side-start) - var(--side-end)) + 8px));
-    }
-
-    /* Its name ends where the button does, so it stays off the offer too. */
-    .player:has(.player-next) .player__controls .player-row .player-icon--skip-forward > .player-tip {
-      inset-inline: auto 0;
-      translate: var(--shift, 0px) 0;
-    }
-  }
-
   /* A double-tap never zooms the page; a pinch still does. */
   .player {
     touch-action: manipulation;

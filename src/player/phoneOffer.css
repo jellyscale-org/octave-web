@@ -1,0 +1,92 @@
+/* The next episode's offer on a phone: no box, at the foot in the bar's place. Held sideways it is one line over the
+   short screen's foot scrim, and wraps where the words would have too little room; upright it stands in the black under
+   the picture, the words over the buttons. */
+.phone-offer {
+  position: absolute;
+  z-index: 2;
+  inset-block-end: 0;
+  inset-inline: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sys-space-s) var(--sys-space-m);
+  padding-block: var(--sys-space-s) var(--foot);
+  padding-inline: var(--panel-pad-start) var(--panel-pad-end);
+  animation: player-appear var(--sys-motion-duration-enter) var(--sys-motion-easing-enter);
+}
+
+.phone-offer-scrim {
+  animation: player-appear var(--sys-motion-duration-enter) var(--sys-motion-easing-enter);
+}
+
+/* At least the count's width at every text size. */
+.phone-offer__words {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+}
+
+.phone-offer__episode {
+  overflow: hidden;
+  font-family: var(--sys-type-label-font-family);
+  font-size: 1.0625rem;
+  font-weight: var(--ref-font-weight-semibold);
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.phone-offer__in {
+  color: var(--sys-color-player-text-secondary);
+  font-size: var(--sys-type-meta-font-size);
+  line-height: 1.3;
+}
+
+.phone-offer__actions {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  gap: 12px;
+}
+
+.phone-offer__actions .button {
+  min-block-size: 48px;
+  min-inline-size: auto;
+  padding-inline: 20px;
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+@media (orientation: portrait) {
+  .phone-offer {
+    display: block;
+    padding-block-end: calc(env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px)) + 16px);
+    padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+  }
+
+  .phone-offer__actions {
+    margin-block-start: var(--sys-space-m);
+  }
+
+  /* Equal halves; a label wider than its half puts Play now on a line of its own, above. */
+  .phone-offer__actions .button {
+    flex: 1 1 calc(50% - 6px);
+    padding-inline: 8px;
+  }
+
+  .player:not([data-foot-over-picture]) .phone-offer-scrim {
+    display: none;
+  }
+}
+
+@media (height < 320px) {
+  .phone-offer__actions .button {
+    min-block-size: 36px;
+  }
+}
+
+@media (forced-colors: active) {
+  .phone-offer {
+    background: Canvas;
+    border-block-start: 1px solid CanvasText;
+  }
+}

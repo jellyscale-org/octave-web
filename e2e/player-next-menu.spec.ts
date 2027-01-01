@@ -181,25 +181,25 @@ for (const { route, size, close } of closings) {
   });
 }
 
-test.describe("on a touch screen", () => {
-  test.use({ hasTouch: true, viewport: { width: 844, height: 390 } });
+test.describe("in a short window", () => {
+  test.use({ viewport: { width: 844, height: 390 } });
 
-  test("a tap opens the menu above the offer, and a tap on the offer only closes the menu", async ({ page }) => {
+  test("a click opens the menu above the offer, and a click on the offer only closes the menu", async ({ page }) => {
     await playNearTheEnd(page, 12);
 
-    await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).tap();
+    await page.getByRole("button", { name: words["action.subtitlesAndAudio"]() }).click();
     const menu = page.getByRole("dialog", { name: words["heading.subtitlesAndAudio"]() });
     await expect(menu).toBeVisible();
     expect(await uncovered(menu)).toBe(true);
     await expect.poll(() => isPaused(page)).toBe(true);
 
-    // The offer lies behind the menu's catcher: a tap on the strip of it that the menu leaves bare is a tap outside the
+    // The offer lies behind the menu's catcher: a click on the strip of it that the menu leaves bare is one outside the
     // menu and presses nothing of the offer's.
     const card = await offer(page).boundingBox();
     const box = await menu.boundingBox();
     if (!card || !box) throw new Error("the offer and the menu are both showing");
     expect(box.y - card.y).toBeGreaterThan(4);
-    await page.touchscreen.tap(card.x + card.width / 2, (card.y + box.y) / 2);
+    await page.mouse.click(card.x + card.width / 2, (card.y + box.y) / 2);
     await expect(menu).toBeHidden();
     await expect(page).toHaveURL(episode);
     await expect.poll(() => isPaused(page)).toBe(false);

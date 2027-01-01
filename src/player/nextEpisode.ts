@@ -1,5 +1,5 @@
 import type { Episode, Season } from "../contract/models.ts";
-import { episodeTitle } from "../data/episodeWords.ts";
+import { episodeNumbers, episodeTitle } from "../data/episodeWords.ts";
 import { orderedEpisodes, orderedSeasons } from "../data/titleDetails.ts";
 import { untrusted } from "../data/untrusted.ts";
 import { words } from "../words.ts";
@@ -9,8 +9,19 @@ export interface NextUp {
   id: string;
   // "S2 E5, The Long Wave"
   label: string;
+  // "Season 2, episode 5: The Long Wave", as a phone names it.
+  line: string;
   // "Play S2 E5"
   action: string;
+}
+
+// "Season 2, episode 4: Night Shift"; a special or an unnumbered episode by its own name.
+export function episodeLine(episode: Pick<Episode, "number" | "lastNumber" | "name" | "seasonNumber" | "seasonSpecials">): string {
+  const numbers = episodeNumbers(episode);
+  const name = untrusted(episode.name);
+  if (episode.seasonSpecials || numbers === undefined) return episodeTitle(episode);
+  if (!name) return words["format.seasonEpisode"]({ season: episode.seasonNumber, episode: numbers });
+  return words["format.episodeLong"]({ season: episode.seasonNumber, episode: numbers, title: name });
 }
 
 // "S2 E5, The Long Wave"; an episode with no name or no number says what it has.
@@ -38,7 +49,7 @@ export function nextAfter(seasons: readonly Season[], currentId: string): NextUp
     // This season carries on after the episode playing; a later one starts at its first.
     const after = index === 0 ? episodes.findIndex((episode) => episode.id === currentId) + 1 : 0;
     const next = episodes.slice(after).find((episode) => episode.ready);
-    if (next) return { id: next.id, label: nameOf(next), action: actionOf(next) };
+    if (next) return { id: next.id, label: nameOf(next), line: episodeLine(next), action: actionOf(next) };
   }
   return undefined;
 }

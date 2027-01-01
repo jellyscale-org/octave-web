@@ -17,6 +17,7 @@ import { versionPlaying } from "./howItPlays.ts";
 import { tracksByVersion, unmetNotes } from "./languageHints.ts";
 import { CantPlay } from "./CantPlay.tsx";
 import { Loader } from "./Loader.tsx";
+import { episodeLine } from "./nextEpisode.ts";
 import type { Picks } from "./picks.ts";
 import { Player } from "./Player.tsx";
 import { subtitleChoice } from "./subtitleChoices.ts";
@@ -25,15 +26,6 @@ import { useNextUp, useShowArt } from "./useNextUp.ts";
 import { usePlayback } from "./usePlayback.ts";
 
 type Playable = (FilmDetails & { kind: "film" }) | (EpisodeDetails & { kind: "episode" });
-
-// "Season 2, episode 4: Night Shift"; a special or an unnumbered episode by its own name.
-function episodeLine(episode: EpisodeDetails): string {
-  const numbers = episodeNumbers(episode);
-  const name = untrusted(episode.name);
-  if (episode.seasonSpecials || numbers === undefined) return episodeTitle(episode);
-  if (!name) return words["format.seasonEpisode"]({ season: episode.seasonNumber, episode: numbers });
-  return words["format.episodeLong"]({ season: episode.seasonNumber, episode: numbers, title: name });
-}
 
 // What a failure names: an episode by its own name, under its show and its place there; a film by its name.
 function cantPlayNames(details: Playable): { title?: string; context?: string } {
