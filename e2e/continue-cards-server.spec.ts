@@ -10,6 +10,9 @@ import { seedSignIn } from "./signIn.ts";
 // The server has a poster for both and no wide picture.
 test.use({ storageState: emptyBrowser });
 
+// A test can end while the page still asks for a title that changeTitle answers.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 const harbourPage = "#/title/0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4e11";
 const phone = { width: 390, height: 844 };
 const desktop = { width: 1440, height: 900 };
