@@ -18,6 +18,9 @@ import { endsAt } from "./useClock.ts";
 import { rowShapes, useRowWindow, type RowShape } from "./rowWindow.ts";
 import { dwellMilliseconds } from "./stage/strength.ts";
 import { TitleColor } from "./useTitleColor.ts";
+import { markableFilms, usePictureMarks } from "../data/pictureMarks.ts";
+
+const markBlock = 50;
 
 export interface PosterGridHandle {
   // Whether that letter's first title is in the list yet.
@@ -127,6 +130,13 @@ export function PosterGrid(props: PosterGridProps) {
   useEffect(() => {
     onRange?.(lastIndex);
   }, [onRange, lastIndex]);
+
+  // Marks are asked for a block of titles at a time, and only for blocks with a row drawn. With Finish by set the
+  // captions have no year line to end.
+  const drawn = segments.flatMap((segment) => (segment.kind === "gap" ? [] : [segment.row * columns, segment.row * columns + columns - 1]));
+  const blocks = [...new Set(drawn.map((index) => Math.floor(index / markBlock)))];
+  const near = endsFrom === undefined ? blocks.flatMap((block) => titles.slice(block * markBlock, (block + 1) * markBlock)) : [];
+  const markOf = usePictureMarks(markableFilms(near));
 
   // A new width or a new text size changes the rows' places; the card the viewer was on is drawn again where it now
   // sits and brought back into view. One resize can change the layout more than once, as the page around the grid
@@ -251,6 +261,7 @@ export function PosterGrid(props: PosterGridProps) {
                   watchControls={watchControls}
                   onFocus={onFocus}
                   onKeyDown={onKeyDown}
+                  mark={endsFrom === undefined ? markOf(title.id) : undefined}
                 />
               </div>
             ))}
@@ -320,6 +331,7 @@ interface PosterCellProps {
   watchControls: boolean;
   onFocus: (event: FocusEvent<HTMLAnchorElement>, index: number) => void;
   onKeyDown: (event: KeyboardEvent<HTMLAnchorElement>, index: number) => void;
+  mark: string | undefined;
 }
 
 interface Caption {
@@ -339,9 +351,10 @@ function caption(title: DisplayTitle, kind: PosterKind, viewer: ViewerValue, sta
   return { meta: words["format.endsAt"]({ length: durationWord(minutesToGo(title, viewer)), time: ends }) };
 }
 
-function cardName(title: DisplayTitle, started: boolean, { meta, placeEnds }: Caption): string {
+function cardName(title: DisplayTitle, started: boolean, { meta, placeEnds }: Caption, mark: string | undefined): string {
   const parts = meta ? [title.name, meta] : [title.name];
   if (title.label) parts.push(title.label);
+  if (mark) parts.push(mark);
   if (started && title.place) {
     const left = timeLeft(title.place);
     parts.push(placeEnds ? words["format.endsAt"]({ length: left, time: placeEnds }) : left);
@@ -349,7 +362,7 @@ function cardName(title: DisplayTitle, started: boolean, { meta, placeEnds }: Ca
   return pictureName(title, "poster", parts.join(", "));
 }
 
-function PosterCell({ title, kind, index, place, tabStop, endsFrom, watchControls, onFocus, onKeyDown }: PosterCellProps) {
+function PosterCell({ title, kind, index, place, tabStop, endsFrom, watchControls, onFocus, onKeyDown, mark }: PosterCellProps) {
   const viewer = useViewer();
   const started = watchControls && isStarted(title, viewer);
   const lines = caption(title, kind, viewer, started, endsFrom);
@@ -364,7 +377,7 @@ function PosterCell({ title, kind, index, place, tabStop, endsFrom, watchControl
         to={`/title/${title.id}`}
         onClick={() => noteCard(title)}
         data-ask-ahead={title.id}
-        aria-label={cardName(title, started, lines)}
+        aria-label={cardName(title, started, lines, mark)}
         tabIndex={tabStop ? 0 : -1}
         data-index={index}
         data-focus-key={`${kind}/${title.id}`}
@@ -375,7 +388,7 @@ function PosterCell({ title, kind, index, place, tabStop, endsFrom, watchControl
         <Picture title={title} shape="poster" />
         <span className="poster-card__caption">
           <span className="poster-card__title" title={title.name}>{title.name}</span>{" "}
-          <CardMeta className="poster-card__meta" facts={lines.meta} label={besideMeta} />
+          <CardMeta className="poster-card__meta" facts={lines.meta} label={besideMeta} mark={mark} />
           {underMeta && <CardLabelLine label={underMeta} />}
         </span>
       </Link>
@@ -390,7 +403,7 @@ function PosterCell({ title, kind, index, place, tabStop, endsFrom, watchControl
         to={`/title/${title.id}`}
         onClick={() => noteCard(title)}
         data-ask-ahead={title.id}
-        aria-label={cardName(title, started, lines)}
+        aria-label={cardName(title, started, lines, mark)}
         tabIndex={tabStop ? 0 : -1}
         data-index={index}
         data-focus-key={`${kind}/${title.id}`}
@@ -401,7 +414,7 @@ function PosterCell({ title, kind, index, place, tabStop, endsFrom, watchControl
         <Picture title={title} shape="poster" />
         <span className="poster-card__caption">
           <span className="poster-card__title" title={title.name}>{title.name}</span>{" "}
-          <CardMeta className="poster-card__meta" facts={lines.meta} label={besideMeta} />
+          <CardMeta className="poster-card__meta" facts={lines.meta} label={besideMeta} mark={mark} />
           {underMeta && <CardLabelLine label={underMeta} />}{" "}
           {/* The card's name already says the time left. */}
           {place && title.place && (

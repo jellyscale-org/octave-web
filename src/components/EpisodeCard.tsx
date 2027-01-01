@@ -9,6 +9,7 @@ import { goSideways } from "../player/sideways.ts";
 import { words } from "../words.ts";
 import { Icon } from "./Icons.tsx";
 import { watchedRow } from "./menuItems.ts";
+import { PictureMark } from "./PictureMark.tsx";
 import { TitleMenu } from "./TitleMenu.tsx";
 
 // Not ready, else its running time once known.
@@ -37,6 +38,8 @@ interface EpisodeProps {
   // Its 16:9 still's address and its description, from its own details or the sample's.
   still?: string;
   about?: string;
+  // 4K, HDR or Dolby Vision, once the server has said.
+  mark?: string | undefined;
   focusKey: string;
   // The list's one Tab stop.
   active: boolean;
@@ -46,7 +49,7 @@ interface EpisodeProps {
 
 // What an episode shows and says: whether it plays, its caption, its running time (and New), and the whole sentence a
 // screen reader hears.
-function episodeWords({ episode, minutes, sample }: EpisodeProps) {
+function episodeWords({ episode, minutes, sample, mark }: EpisodeProps) {
   const plays = episode.ready || Boolean(sample);
   const { shown, heard } = episodeCaptions(episode);
   const watched = episode.watched === true;
@@ -54,7 +57,7 @@ function episodeWords({ episode, minutes, sample }: EpisodeProps) {
   const fresh = sample?.at.episode.isNew ? words["state.new"]() : undefined;
   // "Watched" stands where the running time would, so the check on the picture is not the only sign.
   const length = watched && plays ? words["title.watched"]() : lengthWords(plays, minutes);
-  return { plays, watched, shown, meta: dotted([length, fresh]), heard: [heard, length, fresh].filter(Boolean).join(", ") };
+  return { plays, watched, shown, meta: dotted([length, fresh]), heard: [heard, length, fresh, mark].filter(Boolean).join(", ") };
 }
 
 // A server's ready episode is marked from its own menu, opened by its dots, a right click, Shift+F10 or a hold. The dots
@@ -93,7 +96,7 @@ function EpisodeStill({ episode, still }: { episode: ServerEpisode; still: strin
 
 // One of a season's episodes as a card: the still, its number and name, its running time and its description.
 export function EpisodeCard(props: EpisodeProps) {
-  const { episode, timePending, sample, focusKey, active, onKeyDown, onFocus, still, about } = props;
+  const { episode, timePending, sample, focusKey, active, onKeyDown, onFocus, still, about, mark } = props;
   const { plays, watched, shown, meta, heard } = episodeWords(props);
   return (
     <li className="episode-card">
@@ -115,7 +118,12 @@ export function EpisodeCard(props: EpisodeProps) {
             </>
           )}
         </h3>
-        {(meta || timePending) && <p className="episode-card__meta" aria-hidden="true">{meta || " "}</p>}
+        {(meta || timePending || mark) && (
+          <p className="episode-card__meta" aria-hidden="true">
+            {meta || (!mark && "\u00a0")}
+            <PictureMark mark={mark} dot={Boolean(meta)} />
+          </p>
+        )}
         {about && <p className="episode-card__about">{about}</p>}
       </EpisodeMenu>
     </li>
@@ -125,14 +133,17 @@ export function EpisodeCard(props: EpisodeProps) {
 // One of a season's episodes without a still: a row of words that plays it, a play disc, its title and running time.
 // One not ready keeps the disc's place empty and is no link.
 export function EpisodeRow(props: EpisodeProps) {
-  const { episode, sample, focusKey, active, onKeyDown, onFocus } = props;
+  const { episode, sample, focusKey, active, onKeyDown, onFocus, mark } = props;
   const { plays, shown, meta, heard } = episodeWords(props);
   const inside = (
     <>
       <span className="episode-row__disc" aria-hidden="true">{plays && <Icon name="play" />}</span>
       <span className="visually-hidden">{heard}</span>
       <span className="episode-row__name" aria-hidden="true">{shown}</span>
-      <span className="episode-row__time" aria-hidden="true">{meta}</span>
+      <span className="episode-row__time" aria-hidden="true">
+        {meta}
+        <PictureMark mark={mark} dot={Boolean(meta)} />
+      </span>
     </>
   );
   return (

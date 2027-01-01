@@ -199,12 +199,12 @@ export function titleMeta(title: DisplayTitle, hasPlace = true): string {
   return words["format.seasonCount"]({ count: title.seasons?.length ?? 1 });
 }
 
-// The name, the meta, a film's label and the time left, in the order the card shows them.
-export function cardName(title: DisplayTitle, hasPlace = true): string {
+// The name, the meta, a film's label, its picture mark and the time left, in the order the card shows them.
+export function cardName(title: DisplayTitle, hasPlace = true, mark?: string): string {
   const meta = titleMeta(title, hasPlace);
   const named = meta ? `${title.name} ${meta}` : title.name;
   const left = title.place && hasPlace ? timeLeft(title.place) : undefined;
-  return [named, title.label, left].filter(Boolean).join(", ");
+  return [named, title.label, mark, left].filter(Boolean).join(", ");
 }
 
 export function episodeName(episode: Episode): string {

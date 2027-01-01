@@ -279,6 +279,19 @@ async function trackPickRoutes(request: IncomingMessage, response: ServerRespons
   return true;
 }
 
+// The cookie fake-pictures names the best pair of each title that plays unconverted here, as "id:size:hdr" joined by
+// "+"; every other title asked about plays only converted. Without the cookie, the answer leaves every title out.
+async function unconvertedPictures(request: IncomingMessage, response: ServerResponse) {
+  if (!signedIn(request)) return refuse(response, "not-signed-in");
+  const body = await readBody(request) as { device?: unknown; titleIds?: unknown } | null;
+  const ids = Array.isArray(body?.titleIds) ? body.titleIds as string[] : [];
+  if (!body?.device || ids.length < 1 || ids.length > 50) return refuse(response, "invalid-request");
+  const named = cookies(request).get("fake-pictures");
+  if (named === undefined) return json(response, 200, { titles: [] });
+  const pairs = new Map(named.split("+").map((entry) => entry.split(":")).map(([id = "", size = "", hdr = ""]) => [id, { size, hdr }]));
+  return json(response, 200, { titles: ids.map((id) => ({ id, pictureFormats: [pairs.get(id)].filter(Boolean) })) });
+}
+
 // The `fake-renditions` cookie lists each version's renditions: the film's own picture, sent as it is, and the server's
 // smaller re-encodes, one SDR of each size. `own` lists the film's picture alone; `hdr` adds a 720p HDR re-encode, which
 // Play then refuses as one the server can't make fast enough.
@@ -1969,6 +1982,8 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
       return searchTitles(request, response, query);
     case "GET /api/v1/continue-watching":
       return listContinueWatching(request, response, query);
+    case "POST /api/v1/unconverted-pictures":
+      return unconvertedPictures(request, response);
     case "POST /api/v1/sign-out": {
       const session = signedIn(request);
       if (!session) return refuse(response, "not-signed-in");

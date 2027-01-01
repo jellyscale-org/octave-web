@@ -1,7 +1,16 @@
+import { PictureMark } from "./PictureMark.tsx";
+
 // A card's meta line. A film's label ends it after a middle dot, or stands alone with no facts before it; only the
 // label is cut, at its own end, and the whole label is the line's tooltip.
-export function CardMeta({ className, facts, label }: { className: string; facts: string; label?: string }) {
-  if (!label) return <span className={className}>{facts}</span>;
+export function CardMeta({ className, facts, label, mark }: { className: string; facts: string; label?: string; mark?: string | undefined }) {
+  if (!label) {
+    return (
+      <span className={className}>
+        {facts}
+        <PictureMark mark={mark} dot={Boolean(facts)} />
+      </span>
+    );
+  }
   return (
     <span className={`${className} card-meta--labeled`} title={label}>
       {facts && <span className="card-meta__facts">{facts}</span>}
@@ -9,6 +18,7 @@ export function CardMeta({ className, facts, label }: { className: string; facts
         {facts && " · "}
         <bdi>{label}</bdi>
       </span>
+      <PictureMark mark={mark} dot />
     </span>
   );
 }

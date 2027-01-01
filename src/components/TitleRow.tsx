@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type Key
 import { Link, type To } from "react-router";
 import type { DisplayTitle, HomeRow } from "../data/display.ts";
 import { cardKey, cardName, posterMeta, resumes, titleMeta, watchPath } from "../data/display.ts";
+import { markableFilms, usePictureMarks } from "../data/pictureMarks.ts";
 import { noteCard } from "../data/serverLists.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { goSideways } from "../player/sideways.ts";
@@ -41,6 +42,7 @@ export function TitleRow({ row, note, seeAll, countKnown = true, onAccepted }: T
   const { heading, arrowName } = rowWords(row.heading);
   const headingId = `row-${row.id}`;
   const titles = row.titles;
+  const markOf = usePictureMarks(markableFilms(titles));
 
   useEffect(() => {
     if (active >= titles.length) setActive(Math.max(0, titles.length - 1));
@@ -191,8 +193,8 @@ export function TitleRow({ row, note, seeAll, countKnown = true, onAccepted }: T
       <ul className="shelf__track" ref={track} onScroll={updateEnds} data-scroll-key={row.id} aria-labelledby={headingId} tabIndex={-1}>
         {titles.map((title, index) => {
           const card = row.layout === "wide"
-            ? <WideCard title={title} bind={bindCard(index)} titleBind={bindCard(index, "title")} moreBind={bindStop(index, "more")} />
-            : <PosterCard title={title} bind={bindCard(index)} />;
+            ? <WideCard title={title} bind={bindCard(index)} titleBind={bindCard(index, "title")} moreBind={bindStop(index, "more")} mark={markOf(title.id)} />
+            : <PosterCard title={title} bind={bindCard(index)} mark={markOf(title.id)} />;
           return (
             <li className="shelf__item" key={cardKey(title)}>
               {/* A server's film can be marked from its poster; a whole show is marked on its page. */}
@@ -220,28 +222,28 @@ interface CardBinding extends StopBinding {
   "data-title-focus": string;
 }
 
-function PosterCard({ title, bind }: { title: DisplayTitle; bind: CardBinding }) {
+function PosterCard({ title, bind, mark }: { title: DisplayTitle; bind: CardBinding; mark: string | undefined }) {
   const viewer = useViewer();
   const hasPlace = viewer.hasPlace(Boolean(title.place));
   return (
-    <Link className="poster-card" to={`/title/${title.id}`} onClick={() => noteCard(title)} data-ask-ahead={title.id} aria-label={pictureName(title, "poster", cardName(title, hasPlace))} {...bind}>
+    <Link className="poster-card" to={`/title/${title.id}`} onClick={() => noteCard(title)} data-ask-ahead={title.id} aria-label={pictureName(title, "poster", cardName(title, hasPlace, mark))} {...bind}>
       <Picture title={title} shape="poster" />
       <span className="poster-card__title" title={title.name}>{title.name}</span>{" "}
-      <CardMeta className="poster-card__meta" facts={titleMeta(title, hasPlace)} label={title.label} />
+      <CardMeta className="poster-card__meta" facts={titleMeta(title, hasPlace)} label={title.label} mark={mark} />
     </Link>
   );
 }
 
 // The picture resumes, the title opens the title's page, and the dots open its menu. The place line rides on the
 // picture, at its foot; the caption is the title and the year, as any card's.
-function WideCard({ title, bind, titleBind, moreBind }: { title: DisplayTitle; bind: CardBinding; titleBind: CardBinding; moreBind: StopBinding }) {
+function WideCard({ title, bind, titleBind, moreBind, mark }: { title: DisplayTitle; bind: CardBinding; titleBind: CardBinding; moreBind: StopBinding; mark: string | undefined }) {
   const viewer = useViewer();
   const hasPlace = viewer.hasPlace(Boolean(title.place));
   const play = resumes(title, hasPlace) ? words["action.resume"]() : words["action.play"]();
   const place = hasPlace ? title.place : undefined;
   return (
     <div className="wide-card">
-      <Link className="wide-card__picture" to={watchPath(title)} onClick={goSideways} aria-label={`${play} ${pictureName(title, "wide", cardName(title, hasPlace))}`} {...bind}>
+      <Link className="wide-card__picture" to={watchPath(title)} onClick={goSideways} aria-label={`${play} ${pictureName(title, "wide", cardName(title, hasPlace, mark))}`} {...bind}>
         <Picture title={title} shape="wide" />
         {place && <span className="wide-card__place"><PlaceBar title={title} place={place} /></span>}
       </Link>
@@ -253,7 +255,7 @@ function WideCard({ title, bind, titleBind, moreBind }: { title: DisplayTitle; b
           <span className="wide-card__title-words">{title.name}</span>
         </Link>
       </div>
-      <CardMeta className="wide-card__meta" facts={posterMeta(title)} label={title.label} />
+      <CardMeta className="wide-card__meta" facts={posterMeta(title)} label={title.label} mark={mark} />
     </div>
   );
 }

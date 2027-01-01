@@ -441,6 +441,7 @@ export const words = {
   "picture.size720": () => `720p`,
   "picture.sizeSd": () => `SD`,
   "picture.withHdr": ({ hdr, size }: { hdr: string | number; size: string | number }) => `${size} ${hdr}`,
+  "picture.hdr": () => `HDR`,
   "picture.hdr10": () => `HDR10`,
   "picture.hdr10Plus": () => `HDR10+`,
   "picture.hlg": () => `HLG`,
