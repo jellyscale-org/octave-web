@@ -19,6 +19,7 @@ interface PlayBody {
   preferredSubtitleLanguage?: string;
   subtitleMode?: string;
   showSigns?: boolean;
+  subtitlesOff?: boolean;
 }
 
 // A Play that leaves the subtitles to the server, signs included.
@@ -173,6 +174,27 @@ test("Off holds through a seek and through a converted stream being started agai
   await expect.poll(() => bodies.length, { timeout: 15_000 }).toBe(2);
   expect(bodies[1]?.subtitleTrackId).toBeUndefined();
   await expectOff(page);
+});
+
+test("signs that don't load by themselves are not the viewer's Off: later Plays ask for them again", async ({ page }) => {
+  await cookie(page, "fake-film", "converted");
+  await cookie(page, "fake-vtt", "failed");
+  const bodies = playBodies(page);
+  await watch(page, "film-signs");
+  // A failure that may pass is asked about again for ten seconds before the subtitle is given up.
+  await expect(page.getByText(words["player.lostSubtitles.body"]())).toBeVisible({ timeout: 20_000 });
+
+  // The browser can't decode the stream after all, so the film plays again by itself.
+  await video(page).evaluate((element: HTMLVideoElement) => {
+    Object.defineProperty(element, "error", { value: { code: 4 }, configurable: true });
+    element.dispatchEvent(new Event("error"));
+  });
+  await expect.poll(() => bodies.length).toBe(2);
+  await page.reload();
+  await startPlaying(page);
+
+  await expect.poll(() => bodies.length).toBe(3);
+  expect(bodies.map((body) => [body.subtitlesOff, body.showSigns])).toEqual([[undefined, true], [undefined, true], [undefined, true]]);
 });
 
 test("a start in the saved sound's language shows the signs of that language", async ({ page }) => {

@@ -398,7 +398,8 @@ export function createSession(
 
   function subtitlesNow(): SessionSubtitles {
     const wanted = inFlight();
-    return { pickedId: shown?.pickedId, pendingId: wanted?.subtitles, joinedId: wanted?.joined, refusedId: refusedSubtitlePick, undeliverable, missed: missedSigns };
+    const chosenId = shown?.pickedId === subtitlePick ? subtitlePick : undefined;
+    return { pickedId: shown?.pickedId, chosenId, pendingId: wanted?.subtitles, joinedId: wanted?.joined, refusedId: refusedSubtitlePick, undeliverable, missed: missedSigns };
   }
 
   function audioNow(audio: SessionAudio): SessionAudio {
@@ -544,7 +545,7 @@ export function createSession(
     if (asked !== generation) return;
     const audioTrackId = soundFor(keptSound, pickedAudio);
     const listedSubtitle = found.subtitlesFor(audioTrackId);
-    const keptSubtitle = pickedSubtitle === undefined && !subtitlesChosen && !refusedKeptSubtitle && !withoutKeptSubtitle ? listedSubtitle : undefined;
+    const keptSubtitle = pickedSubtitle === undefined && !subtitlesChosen && !offAfterRefusal && !refusedKeptSubtitle && !withoutKeptSubtitle ? listedSubtitle : undefined;
     // Off chosen since the pick was read drops it from this Play too.
     const subtitleTrackId = subtitlesCleared === clearedBefore ? pickedSubtitle ?? keptSubtitle : undefined;
     const wishes: Wishes = { ...hintsAt(languages, audioTrackId, subtitleTrackId, withoutKeptSubtitle), signs: signsMayShow(subtitleTrackId) && !withoutKeptSubtitle, off: withoutKeptSubtitle };

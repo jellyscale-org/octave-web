@@ -53,6 +53,8 @@ export interface UnmetLimit {
 // way in a new Play, and the one last picked, when the server didn't play it.
 export interface SessionSubtitles {
   readonly pickedId?: string;
+  // The picked one, where the viewer picked or kept it; not signs or a saved language's subtitle.
+  readonly chosenId?: string;
   readonly pendingId?: string;
   // The pending subtitle, once it joins a pick of sound on its way in the same Play: its check moves at once.
   readonly joinedId?: string;
