@@ -98,6 +98,9 @@ export function Browse({ kind }: { kind: BrowseKind }) {
     return letters.filter((letter) => present.has(letter));
   }, [shown, serverLetters, version]);
 
+  const problem = server.status === "refused" || server.status === "failed" ? server : undefined;
+  const pageProblem = server.status === "ready" ? server.pageProblem : undefined;
+
   // The list starts again at its top, and nothing waits for a place in the one before.
   function startOver() {
     setSwitchedFor(undefined);
@@ -134,6 +137,8 @@ export function Browse({ kind }: { kind: BrowseKind }) {
     const pending = pendingJump.current;
     if (!pending || !byTitle) return;
     pendingJump.current = undefined;
+    // A list with a problem has no jump waiting: asking again is the viewer's to do.
+    if (problem || pageProblem) return;
     queueMicrotask(() => {
       const found = grid.current?.jump(pending.letter, pending.focusCard) ?? false;
       if (found || pendingJump.current !== undefined) return;
@@ -147,7 +152,7 @@ export function Browse({ kind }: { kind: BrowseKind }) {
       pendingJump.current = pending;
       loader.jump(pending.letter);
     });
-  }, [byTitle, shown, complete, version, loader, serverLetters]);
+  }, [byTitle, shown, complete, version, loader, serverLetters, problem, pageProblem]);
 
   // Back to the earlier order returns to the place in it, once the list is loaded that far in that order.
   useLayoutEffect(() => {
@@ -220,9 +225,7 @@ export function Browse({ kind }: { kind: BrowseKind }) {
   const count = (value: number) => words[kind === "films" ? "format.filmCount" : "format.showCount"]({ count: value });
   // The server gives no count: it is known once every page is in.
   const countWords = complete ? count(allTitles.length) : "";
-  const problem = server.status === "refused" || server.status === "failed" ? server : undefined;
   const waiting = listsFromServer && !problem && allTitles.length === 0 && !complete;
-  const pageProblem = server.status === "ready" ? server.pageProblem : undefined;
   const empty = emptyWords(kind, filters);
   const hasTitles = allTitles.length > 0;
   // The sort and the letters stay in place while the list loads, so the grid never moves when the titles arrive.

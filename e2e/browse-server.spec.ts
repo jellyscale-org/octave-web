@@ -110,6 +110,48 @@ test("a letter longer than a page is listed whole, page after page, before the n
   expect(asked[1]).toBe(places.get("Y"));
 });
 
+test("a letter jump the server fails asks once, offers Try again, and reaches the list when the server answers", async ({ page }) => {
+  await openSignedIn(page, films);
+  await expect(page.getByRole("link", { name: "12 Rooms, 2004, no picture", exact: true })).toBeVisible();
+  let asked = 0;
+  await page.route((address) => address.pathname === "/api/v1/films", async (route) => {
+    asked += 1;
+    await refusal("unavailable", "retry", 503)(route);
+  });
+  // On the letters, End chooses the last one, Z.
+  await page.getByRole("navigation", { name: "Letters" }).focus();
+  await page.keyboard.press("End");
+  const tryAgain = page.getByRole("button", { name: "Try again" });
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t load your films.");
+  await expect(tryAgain).toBeFocused();
+
+  // A second failure is the second request: nothing was asked in between.
+  await page.keyboard.press("Enter");
+  await expect(tryAgain).toBeFocused();
+  expect(asked).toBe(2);
+
+  await page.unrouteAll();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("link", { name: "12 Rooms, 2004, no picture", exact: true })).toBeFocused();
+});
+
+test("a later page that fails during a letter jump ends the jump, so Try again reads only that page", async ({ page }) => {
+  const sent = recordRequests(page);
+  // Without the letters' places, the jump looks for its letter page by page.
+  await page.route((address) => address.pathname === "/api/v1/films/letters", refusal("unavailable", "retry", 503));
+  await page.route((address) => address.pathname === "/api/v1/films" && address.searchParams.has("from"), refusal("unavailable", "retry", 503));
+  await openSignedIn(page, `${films}?sort=newest`);
+  await page.getByRole("navigation", { name: "Letters" }).getByRole("button", { name: "Jump to Z" }).click();
+  const tryAgain = page.getByRole("button", { name: "Try again" });
+  await expect(page.getByRole("alert")).toHaveText("Couldn’t load more films.");
+
+  await page.unrouteAll();
+  const before = listRequests(sent, "/api/v1/films").length;
+  await tryAgain.click();
+  await expect(page.getByRole("grid", { name: "Films" }).locator("[data-index='100']")).toBeFocused();
+  expect(listRequests(sent, "/api/v1/films")).toHaveLength(before + 1);
+});
+
 test("Back to the earlier order returns to the place in it, loading that far again", async ({ page }) => {
   await openSignedIn(page, `${films}?sort=newest`);
   const grid = page.getByRole("grid", { name: "Films" });
