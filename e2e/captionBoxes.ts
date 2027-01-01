@@ -3,6 +3,8 @@ import type { Page } from "@playwright/test";
 export interface CaptionBox {
   top: number;
   bottom: number;
+  // The caption's font size.
+  size: number;
 }
 
 interface TreeNode {
@@ -21,7 +23,7 @@ function findVideo(node: TreeNode): TreeNode | undefined {
 const measure = `function () {
   return [...this.querySelectorAll('[pseudo="cue"]')].map((cue) => {
     const { top, bottom } = cue.getBoundingClientRect();
-    return { top, bottom };
+    return { top, bottom, size: parseFloat(getComputedStyle(cue).fontSize) };
   });
 }`;
 

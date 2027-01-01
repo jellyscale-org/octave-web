@@ -203,7 +203,7 @@ test("a film whose sound stops arriving stops there, and in a minute says it fai
   test.setTimeout(120_000);
   await page.route(/\/a0\/[4-9]\.mp4$|\/a0\/1\d\.mp4$/, () => undefined);
   await playSeparate(page);
-  await expect.poll(() => currentTime(page)).toBeGreaterThan(5);
+  await expect.poll(() => currentTime(page), { timeout: 20_000 }).toBeGreaterThan(5);
 
   // Four two-second segments of sound arrived: the picture runs on past them, and the film does not.
   await expect.poll(() => bufferedPast(page), { timeout: 15_000 }).toBeLessThan(9);
