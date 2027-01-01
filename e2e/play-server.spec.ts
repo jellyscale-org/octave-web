@@ -157,7 +157,7 @@ test("the first playing report goes as the picture moves, once the O has opened 
   expect(playing[0]?.positionMs ?? Infinity).toBeLessThan(1_000);
 });
 
-// The player knows nothing of why, so it says so. Try again is the primary, with focus, and asks again from the place
+// The player knows nothing of why and the server answers, so it says the film isn't arriving. Try again is the primary, with focus, and asks again from the place
 // the first Play started at, with only the O showing while it does.
 test("a start whose first frame never comes says it isn't starting, ends its playback, reports no more, and Try again asks from the same place", async ({ page }) => {
   test.setTimeout(60_000);
@@ -179,7 +179,7 @@ test("a start whose first frame never comes says it isn't starting, ends its pla
     words["reason.octave.not-starting.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" }),
     { timeout: appPatienceMs + 10_000 },
   );
-  await expect(alert).toContainText(words["player.cause.unknown"]());
+  await expect(alert).toContainText(words["reason.octave.not-arriving.body"]({ address: new URL(fakeServerAddress).host, addressKnown: "yes" }));
   const tryAgain = page.getByRole("button", { name: words["action.tryAgain"]() });
   await expect(tryAgain).toBeFocused();
   await expect(tryAgain).toHaveClass(primary);

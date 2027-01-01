@@ -10,8 +10,9 @@ const settleMs = 2_500;
 export type Bound = "start" | "stall";
 
 // What the player knows when it gives up: whether the device is offline, or the server said the segment the film waits
-// for is still being made. Anything else is unknown.
-export type StopCause = "offline" | "not-ready" | "unknown";
+// for is still being made. Anything else is unknown until the session asks the server: one that answers makes it a film
+// not arriving fast enough, and one that doesn't, a lost connection.
+export type StopCause = "offline" | "not-ready" | "not-arriving" | "unknown";
 
 // Why the film stopped: the bound that passed, if one did, and what the player knew. Any failure with the device offline
 // is a lost connection, so it carries no bound.

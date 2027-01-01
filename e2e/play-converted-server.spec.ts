@@ -232,7 +232,7 @@ async function expectGivesUpAfterAMinute(page: Page, heading: string, line: stri
 
 // Segment 1 is 2 s to 4 s into the stream, so the film stopped between 4 s and 6 s into the film: Try again asks
 // from there.
-test("a segment that stops coming after its first bytes keeps the film waiting a minute at most, then says it keeps stopping, and Try again resumes there", async ({ page }) => {
+test("a segment that stops coming after its first bytes keeps the film waiting a minute at most, then says it stopped because it isn't arriving, and Try again resumes there", async ({ page }) => {
   test.setTimeout(150_000);
   await cookie(page, "fake-film", "converted");
   await cookie(page, "fake-stalled-segment", "1.mp4");
@@ -241,8 +241,8 @@ test("a segment that stops coming after its first bytes keeps the film waiting a
   await startPlaying(page);
   await expectGivesUpAfterAMinute(
     page,
-    words["reason.octave.keeps-stopping.title"]({ kind: "film", titleNamed: "yes", title: filmName }),
-    words["player.cause.unknown"](),
+    words["reason.octave.not-arriving.title"]({ kind: "film", titleNamed: "yes", title: filmName }),
+    words["reason.octave.not-arriving.body"]({ address: new URL(fakeServerAddress).host, addressKnown: "yes" }),
   );
 
   await page.getByRole("button", { name: words["action.tryAgain"]() }).click();

@@ -747,6 +747,8 @@ export const words = {
   "reason.octave.player-failed.body": () => `Try again, or choose something else.`,
   "reason.octave.not-starting.title": ({ kind, title, titleNamed }: { kind: string | number; title: string | number; titleNamed: string | number }) => `${select(titleNamed, { "yes": () => `${title} isn’t starting`, "other": () => `${select(kind, { "episode": () => `This episode isn’t starting`, "other": () => `This film isn’t starting` })}` })}`,
   "reason.octave.keeps-stopping.title": ({ kind, title, titleNamed }: { kind: string | number; title: string | number; titleNamed: string | number }) => `${select(titleNamed, { "yes": () => `${title} keeps stopping`, "other": () => `${select(kind, { "episode": () => `This episode keeps stopping`, "other": () => `This film keeps stopping` })}` })}`,
+  "reason.octave.not-arriving.title": ({ kind, title, titleNamed }: { kind: string | number; title: string | number; titleNamed: string | number }) => `${select(titleNamed, { "yes": () => `${title} stopped`, "other": () => `${select(kind, { "episode": () => `This episode stopped`, "other": () => `This film stopped` })}` })}`,
+  "reason.octave.not-arriving.body": ({ address, addressKnown }: { address: string | number; addressKnown: string | number }) => `It isn’t arriving from ${select(addressKnown, { "yes": () => `${address}`, "other": () => `this address` })} fast enough to play. Try again in a few minutes.`,
   "reason.octave.lost-connection.title": ({ address }: { address: string | number }) => `Lost the connection to ${address}`,
   "reason.octave.lost-connection.body": () => `The network may be down, or the server may be off. Try again once it’s back.`,
   "reason.octave.octave-failed.title": () => `Something went wrong in Octave.`,
