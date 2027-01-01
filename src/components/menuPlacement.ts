@@ -125,7 +125,13 @@ export function endInsideRow(menu: HTMLElement, list = menuList(menu), rows: Arr
 // edges; or, on opening, from the list's top where the row fits in view from there, else with the row in the middle.
 export function showRow(menu: HTMLElement, row: Element | null, centered = false): void {
   const list = menuList(menu);
-  if (!list || !row || !list.contains(row)) return;
+  if (!list || !row || !menu.contains(row)) return;
+  if (list.contains(row)) scrollList(menu, list, row, centered);
+  // In a window too short for the least its list shows, the sheet or the menu scrolls as well.
+  row.scrollIntoView({ block: "nearest" });
+}
+
+function scrollList(menu: HTMLElement, list: HTMLElement, row: Element, centered: boolean): void {
   // The same panel may have been scrolled before, as More's is when its versions open.
   if (centered) list.scrollTop = 0;
   const fade = parseFloat(getComputedStyle(menu).getPropertyValue("--menu-fade")) || 0;
@@ -133,8 +139,6 @@ export function showRow(menu: HTMLElement, row: Element | null, centered = false
   const ring = (parseFloat(style.outlineWidth) || 0) + (parseFloat(style.outlineOffset) || 0);
   const by = rowScroll(list.getBoundingClientRect(), row.getBoundingClientRect(), fade + ring, centered);
   if (by !== 0) list.scrollBy({ top: by });
-  // In a window too short for the least a sheet's list shows, the sheet scrolls as well.
-  if (menu.closest("dialog")) row.scrollIntoView({ block: "nearest" });
 }
 
 // Lifts the menu into the top layer, above the header and every stage, then places it from its point.
@@ -146,7 +150,8 @@ export function placeMenu(menu: HTMLElement, point: MenuPoint): void {
   // Measured from the corner, at its full height: near an edge the browser would squeeze the menu and report that.
   menu.style.setProperty("--menu-x", "0px");
   menu.style.setProperty("--menu-y", "0px");
-  menu.style.removeProperty("--menu-max");
+  if (point.tall) menu.style.setProperty("--menu-max", "none");
+  else menu.style.removeProperty("--menu-max");
   const view = { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight, headerBottom: headerBottom() };
   const box = menuBox(point, { width: menu.offsetWidth, height: menu.offsetHeight }, view);
   menu.style.setProperty("--menu-x", `${box.x}px`);

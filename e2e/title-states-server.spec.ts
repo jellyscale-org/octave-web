@@ -166,6 +166,7 @@ test("a show whose first episode's tracks don't come says so in More, and Try ag
   failing = false;
   const sent = recordRequests(page);
   await page.keyboard.press("End");
+  await page.keyboard.press("ArrowUp");
   await expect(page.getByRole("button", { name: "Try again" })).toBeFocused();
   await page.keyboard.press("Enter");
   // Try again went with the line, so the keyboard is on the first of the rows it brought.

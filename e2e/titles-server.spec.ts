@@ -133,7 +133,7 @@ test("the contract's film has one ready version, so More has no Version", async 
   await expect(page.getByRole("heading", { level: 1, name: "The Quiet Coast" })).toBeVisible();
   await expect(page.locator(".title-card__facts")).toHaveText("\u2068Drama\u2069, \u2068Mystery\u2069 · 1961");
   await moreButton(page).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Mark as watched", /^Audio /, "Subtitles Off"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Mark as watched", /^Audio /, "Subtitles Off", /^Picture limit/]);
 });
 
 test("a film with no ready version says it isn't ready to play, with no year it doesn't have", async ({ page }) => {
@@ -143,7 +143,7 @@ test("a film with no ready version says it isn't ready to play, with no year it 
   await expect(page.locator(".title-card__facts")).toHaveCount(0);
   // With nothing to play there is no track to choose.
   await moreButton(page).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Mark as watched"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Mark as watched", /^Picture limit/]);
 });
 
 test("a show lists its episodes as the server does, asking once for each running time", async ({ page }) => {
@@ -453,17 +453,17 @@ for (const id of ["film-rooms", quietCoast, harbour]) {
 test.describe("in a wide window", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("More opens under the button, and a version chosen there applies at once", async ({ page }) => {
+  test("More opens by its button, and a version chosen there applies at once", async ({ page }) => {
     await openSignedIn(page, titleAddress("film-rooms"));
     const more = moreButton(page);
-    // Down opens a menu, as it does everywhere; the menu hangs 8 under its button.
+    // Down opens a menu, as it does everywhere; the menu, with too little room under its button, stands 8 over it.
     await more.focus();
     await page.keyboard.press("ArrowDown");
     await expect(moreRow(page, "Mark as watched")).toBeFocused();
     await expect(more).toHaveAttribute("aria-expanded", "true");
     const menu = await page.locator(".menu:popover-open").boundingBox();
     const button = await more.boundingBox();
-    expect((menu?.y ?? 0) - ((button?.y ?? 0) + (button?.height ?? 0))).toBeCloseTo(8, 0);
+    expect((button?.y ?? 0) - ((menu?.y ?? 0) + (menu?.height ?? 0))).toBeCloseTo(8, 0);
 
     // A press outside only closes the menu, back on More.
     await page.mouse.click(1100, 300);
@@ -472,6 +472,7 @@ test.describe("in a wide window", () => {
     await more.click();
     await expect(moreRow(page, "Mark as watched")).toBeFocused();
     await page.keyboard.press("End");
+    await page.keyboard.press("ArrowUp");
     await expect(moreRow(page, "Version 4K")).toBeFocused();
 
     // The versions are choices, the one in use checked; Up goes to Back, then wraps to the last.

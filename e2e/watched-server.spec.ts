@@ -260,7 +260,7 @@ test("a show's More marks an episode at once, and a season or the whole show aft
 
   await more.focus();
   await page.keyboard.press("Enter");
-  await expect(rows).toHaveText(["Start episode 2 over", "Mark episode 2 as watched", "Mark season 1 as watched", "Mark whole show as watched", /^Audio/, /^Subtitles/]);
+  await expect(rows).toHaveText(["Start episode 2 over", "Mark episode 2 as watched", "Mark season 1 as watched", "Mark whole show as watched", /^Audio/, /^Subtitles/, /^Picture limit/]);
   await moreRow(page, "Mark season 1 as watched").press("Enter");
   await expect(question.getByRole("heading")).toHaveText("Mark all of season 1 as watched?");
   await expect(question).toContainText(/Octave will forget your place in .?Low Tide.?\./);

@@ -6,13 +6,16 @@ import { chosenTrack } from "./trackChoices.ts";
 
 // A list a title's More opens in place of its rows, and the row that opens it.
 export interface TitleList {
-  key: "audio" | "subtitles" | "version";
+  key: "audio" | "subtitles" | "version" | "limit";
   label: string;
+  // Said under the list's name, which then heads the choices and is their way back.
+  note?: string;
   // What is in use, said on the row. None until the title's tracks arrive.
   value?: string;
   // With none the row only says what is in use. A lone sound is still listed, as its row cuts a long name.
   choices: readonly Choice[];
-  onPick: (id: string) => void;
+  // False where the browser couldn't keep the choice.
+  onPick: (id: string) => boolean | void;
 }
 
 interface Tracks {

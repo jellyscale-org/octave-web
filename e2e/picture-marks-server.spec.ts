@@ -3,6 +3,7 @@ import { words } from "../src/words.ts";
 import { screenReady } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
 import { seedSignIn } from "./signIn.ts";
+import { openList } from "./titleMore.ts";
 
 // A release build signed in to the local fake of jellyscale, which answers which pictures play unconverted as the
 // cookie fake-pictures names them. Its Continue watching leads with an episode of The Harbour and holds The Quiet Coast.
@@ -97,4 +98,19 @@ test("no mark where the server can't be asked, Play carries the profile's tracks
   await expect(page.getByRole("link", { name: /Low Water/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Low Water/ })).not.toContainText("HDR");
   expect(asked.length).toBe(before);
+});
+
+test("a show's episodes lose their marks as a picture limit is chosen in its More, and regain them with Best", async ({ page }) => {
+  await signedIn(page);
+  await go(page, "/title/show-saltmarsh", "Saltmarsh Radio");
+  const episode = page.getByRole("link", { name: /Low Water/ });
+  await expect(episode).toContainText("· HDR");
+  const choose = async (name: string) => {
+    await openList(page, new RegExp(`^${words["limit.name"]()}`));
+    await page.getByRole("menuitemradio", { name, exact: true }).click();
+  };
+  await choose(words["limit.upTo"]({ size: words["limit.size"]({ lines: "720" }) }));
+  await expect(episode).not.toContainText("HDR");
+  await choose(words["limit.best"]());
+  await expect(episode).toContainText("· HDR");
 });
