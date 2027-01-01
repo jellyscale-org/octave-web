@@ -263,7 +263,13 @@ export function ApproveTv() {
       );
     case "outcome":
       return (
-        <OutcomePage outcome={view.outcome} device={view.device} leaving={view.leaving} onAction={(action) => act(action, view)} />
+        <OutcomePage
+          outcome={view.outcome}
+          device={view.device}
+          leaving={view.leaving}
+          onAction={(action) => act(action, view)}
+          onOpenDevices={forgetApproval}
+        />
       );
   }
 }

@@ -79,7 +79,7 @@ export function outcomeWords(outcome: Outcome, device: TvDevice): OutcomeWords {
   const named = { device: isolate(deviceName(device)) };
   switch (outcome.kind) {
     case "done":
-      return { heading: words["approve.doneTitle"](named), body: words["approve.doneBody"](), action: "done" };
+      return { heading: words["approve.doneTitle"](named), action: "done" };
     case "declined":
       return { heading: words["approve.notDoneTitle"](named), body: words["approve.declinedBody"](), action: "done" };
     case "no-answer":

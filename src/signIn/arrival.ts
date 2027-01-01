@@ -32,6 +32,8 @@ const queryReasons = ["invalid-request", "wrong-origin"];
 // The address a TV shows: the app's own folder, then "tv". The app shows it at its route of the same name.
 const approvalPath = /\/tv$/;
 export const approvalRoute = "/tv";
+// Settings, opened at Signed-in devices. In the address, so it outlasts the reload that choosing a profile makes.
+export const devicesRoute = "/settings?section=devices";
 
 // One value, or nothing when it is missing or repeated.
 function single(params: URLSearchParams, name: string): string | null {
