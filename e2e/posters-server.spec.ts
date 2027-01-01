@@ -64,20 +64,27 @@ test("a card drawn again after a stale link goes straight to the current one", a
   expect(after.filter((path) => path.startsWith(`/api/stream/v1/pictures/${quietCoast}/`) && path !== quietCoastPoster)).toEqual([]);
 });
 
-test("a server too busy to send a poster is asked again, and the slot never says there is no picture", async ({ page }) => {
-  let busy = 2;
+test("a poster the server is too busy to send shows its title's card from the first try, and the picture once a later one works", async ({ page }) => {
+  let busy = true;
   await page.route((address) => address.pathname.startsWith("/api/stream/v1/pictures/film-1/"), (route) => {
-    if (busy === 0) return route.continue();
-    busy -= 1;
+    if (!busy) return route.continue();
     return route.fulfill({ status: 429, json: { service: "jellyscale", reason: "too-busy", action: "retry" } });
   });
   await open(page, "#/films");
+  // Its name never says it has no picture: the server lists one.
   const card = page.getByRole("link", { name: "Birch 1, 1951", exact: true });
   await card.scrollIntoViewIfNeeded();
-  await expect(card.locator(".type-card")).toHaveCount(0);
-  await expect.poll(() => busy).toBe(0);
-  await expect(card.locator(".type-card")).toHaveCount(0);
+  const title = card.locator(".type-card__title");
+  await expect(title).toBeVisible();
+  await expect(title).toHaveAttribute("data-words", "Birch 1");
+  const before = await card.boundingBox();
+
+  busy = false;
+  await expect(title).toBeHidden();
+  await expect(card).toBeVisible();
   await expect.poll(() => card.locator("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+  await expect(card.locator("img")).toHaveCSS("opacity", "1");
+  expect(await card.boundingBox()).toEqual(before);
 });
 
 test("a poster on another origin is never asked for, and its card keeps its letter", async ({ page }) => {

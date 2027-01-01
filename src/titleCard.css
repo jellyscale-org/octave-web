@@ -91,7 +91,7 @@
   mask-image: linear-gradient(to top, transparent, rgb(0 0 0 / var(--foot-share)) var(--foot-share-at), #000 var(--foot-whole-at));
 }
 
-/* No picture: the title's type card, its initial only, fills the picture's place. */
+/* No picture: the title's type card, with no words, fills the picture's place. */
 .title-card__art .type-card {
   block-size: 100%;
   aspect-ratio: auto;
@@ -185,7 +185,10 @@
  * in a 2:3 place against the trailing edge, as tall as the first screen. Where that would leave the words less than
  * their least column and a gutter, the place is shorter, never under half; past that the words' column narrows.
  */
-.title-card--poster {
+.title-card--poster,
+.title-card[data-stand-in] {
+  --place-top: 0px;
+  --place-end: 0px;
   --gutter: var(--sys-space-inset-x);
   --place-height: clamp(
     calc(var(--stage-height) / 2),
@@ -200,8 +203,8 @@
 
 .title-card__poster {
   position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
+  inset-block-start: var(--place-top);
+  inset-inline-end: var(--place-end);
   block-size: var(--place-height);
   aspect-ratio: 2 / 3;
 }
@@ -210,6 +213,9 @@
 .title-card__poster .picture {
   block-size: 100%;
   border-radius: 0;
+}
+
+.title-card__poster .picture:not(.type-card) {
   background: transparent;
 }
 
@@ -219,6 +225,46 @@
 
 .title-card__poster .picture__image:dir(rtl) {
   object-position: left top;
+}
+
+/*
+ * A wide picture that failed gives way to the poster, in the place and size a title with only a poster has it, until
+ * the wide one comes and takes over in one crossfade. The words keep the wide picture's layout, so none moves.
+ */
+.title-card[data-stand-in] .title-card__poster {
+  z-index: -2;
+}
+
+.title-card[data-stand-in="shown"] .title-card__art {
+  opacity: 0;
+}
+
+/* From 600 px wide: words too long to end before the poster run over it, so the scrim stays there, and only there,
+   easing out as far past them as they need; on the title's color they need none. With no picture at all that color
+   stands alone. */
+@media (min-width: calc(@breakpoint(ref.breakpoint.width.lead-stacked-max) + 1px)) {
+  .title-card[data-stand-in="shown"] .title-card__scrim {
+    /* A pixel past the poster, whose own edge may fall inside one and would show there as a bright line. */
+    --place-foot: calc(100% - var(--place-top) - var(--place-height) - 1px);
+    --place-start: calc(100% - var(--place-end) - var(--place-height) * 2 / 3 - 1px);
+    --fade-across: clamp(0px, (var(--across) - var(--place-start)) * 1.5, 20rem);
+    --fade: var(--fade-across);
+    clip-path: inset(var(--place-top) var(--place-end) var(--place-foot) var(--place-start));
+  }
+
+  .title-card[data-stand-in="shown"] .title-card__scrim:where(:dir(rtl)) {
+    clip-path: inset(var(--place-top) var(--place-start) var(--place-foot) var(--place-end));
+  }
+
+  .title-card .type-card,
+  .stacked .type-card {
+    background: transparent;
+  }
+
+  .title-card:not([data-stand-in="leaving"]):has(.type-card:not([data-stand-in="leaving"])) .title-card__scrim,
+  .stacked:not(:has(.picture--wide[data-stand-in="leaving"])):has(.type-card:not([data-stand-in="leaving"])) .stacked__fade {
+    display: none;
+  }
 }
 
 /* ---------- The stacked form: under 600 px wide, or taller than wide ---------- */
@@ -246,6 +292,9 @@
 /* Under 600 px wide only a poster takes 4:5, filled from its top and cut at the place's foot. */
 .stacked--poster .stacked__place {
   aspect-ratio: 4 / 5;
+}
+
+.stacked__place:has(.picture--poster:not(.type-card[data-stand-in="shown"])) {
   background: var(--sys-color-ground);
 }
 
@@ -271,12 +320,12 @@
 }
 
 /* Under 600 px wide a poster fills the place's width, its top at the place's top. */
-.stacked--poster .picture__image {
+.stacked .picture--poster .picture__image {
   inline-size: 100%;
   block-size: auto;
 }
 
-/* No picture: the title's type card, its initial only, fills the place. */
+/* No picture: the title's type card, with no words, fills the place. */
 .stacked__place .type-card {
   block-size: 100%;
   aspect-ratio: auto;
@@ -289,7 +338,7 @@
     aspect-ratio: 16 / 9;
   }
 
-  .stacked--poster .picture__image {
+  .stacked .picture--poster .picture__image {
     block-size: 100%;
     object-fit: contain;
     object-position: center;

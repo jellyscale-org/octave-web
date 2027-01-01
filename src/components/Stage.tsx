@@ -3,7 +3,7 @@ import type { DisplayTitle } from "../data/display.ts";
 import { notePosterColor } from "./pictureColor.ts";
 import { Picture } from "./Picture.tsx";
 import { StagePresenceContext } from "./Shell.tsx";
-import { usePictureSource } from "./usePictureSource.ts";
+import { usePictureFailed, usePictureSource } from "./usePictureSource.ts";
 import { usePosterFit } from "./usePosterFit.ts";
 import { useSideways } from "./useSideways.ts";
 import { useLettering } from "./stage/useLettering.ts";
@@ -22,7 +22,8 @@ export function useStagePresent(kind: "film" | "show" | null = null) {
   }, [presence, kind]);
 }
 
-// What fills the stage, from the pictures the server lists, never from what loads, so nothing moves as they arrive.
+// What lays out the stage, from the pictures the server lists, never from what loads, so nothing moves as they arrive
+// or fail.
 function stageForm(title: DisplayTitle): StageForm {
   if (title.art?.wide || title.art?.lettered) return "wide";
   if (title.art?.poster) return "poster";
@@ -41,24 +42,27 @@ interface StageProps {
 }
 
 // The stage a title's page and Home's lead share, edge to edge under the top bar: the title's wide picture behind the
-// words, else its poster whole against the trailing edge, else its type card; the words at the foot on the leading side.
+// words, else its poster whole against the trailing edge, else its own ground alone; the words at the foot on the leading side.
 export function Stage({ title, compact = false, inPicture, art, children }: StageProps) {
   useStagePresent(title.kind);
   const form = stageForm(title);
   const lettered = title.art?.lettered?.address;
   const wide = title.art?.wide ?? lettered;
-  const wideSource = usePictureSource(title.id, wide);
-  const showing = wideSource.source.status === "showing" ? wideSource.source : undefined;
   const picture = useRef<HTMLImageElement>(null);
+  const wideSource = usePictureSource(title.id, wide, "wide", picture);
+  const showing = wideSource.source.status === "showing" ? wideSource.source : undefined;
+  const standIn = form === "wide" ? wideSource.standIn : undefined;
   const { lettering, onLoaded } = useLettering(inPicture ? lettered : undefined, wideSource.source, picture);
-  const { stage, body, scrim } = useStage(form, picture, wide, lettering === "failed");
+  const { stage, body, scrim } = useStage(form, picture, wide, `${lettering === "failed"} ${standIn}`);
   usePosterFit(stage, useSideways() && form === "poster", title.name);
   return (
-    <div className={`title-card title-card--${form}${compact ? " title-card--compact" : ""}`} data-lettering={lettering} ref={stage}>
-      {form === "poster" ? (
-        // The place, not the poster, sets the layout, so the poster arriving moves nothing.
-        <div className="title-card__poster" aria-hidden="true"><Picture title={title} shape="poster" priority /></div>
-      ) : (
+    <div className={`title-card title-card--${form}${compact ? " title-card--compact" : ""}`} data-lettering={lettering} data-stand-in={standIn} ref={stage}>
+      {/* The place, not the poster, sets the layout, so the poster arriving moves nothing. It stands in for a wide
+          picture that failed in the same place, under the words, which keep theirs. */}
+      {(form === "poster" || standIn) && (
+        <div className="title-card__poster" aria-hidden="true"><Picture title={title} shape="poster" priority wordless /></div>
+      )}
+      {form !== "poster" && (
         <div className="title-card__art" aria-hidden="true" ref={art}>
           {showing && (
             <img
@@ -72,11 +76,10 @@ export function Stage({ title, compact = false, inPicture, art, children }: Stag
               height={720}
               decoding="async"
               fetchPriority="high"
-              // A stale wide link can resolve to a poster; show that whole instead of cropping it.
-              style={showing.address === wide ? undefined : { objectFit: "contain" }}
               onError={wideSource.onError}
               onLoad={(event) => {
                 notePosterColor(showing.address, event.currentTarget);
+                wideSource.onLoad();
                 onLoaded(showing.address);
               }}
             />
@@ -103,12 +106,13 @@ export function StackedStage({ title, children }: { title: DisplayTitle; childre
   const picture = useRef<HTMLImageElement>(null);
   // Over a picture that shows its title the ground stays full, so that title doesn't show through behind the words.
   const measured = form !== "plain" && !title.art?.lettered;
-  const { stage, body, scrim } = useStage(measured ? "wide" : "plain", picture, title.art?.wide ?? title.art?.poster, false, 0);
+  const given = title.art?.wide ?? title.art?.poster;
+  const { stage, body, scrim } = useStage(measured ? "wide" : "plain", picture, given, String(usePictureFailed(given)), 0);
   return (
     <div className={`stacked stacked--${form}`} ref={stage}>
       <div className="stacked__place" aria-hidden="true">
         {form === "poster"
-          ? <Picture title={title} shape="poster" priority ref={picture} />
+          ? <Picture title={title} shape="poster" priority wordless ref={picture} />
           : <Picture title={title} shape="wide" priority wordless ref={picture} />}
         <div className="stacked__fade" />
       </div>
