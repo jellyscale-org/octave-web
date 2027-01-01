@@ -344,6 +344,8 @@
     "details.directedBy": "Directed by",
     "details.studio": "Studio",
     "details.director": "Director",
+    "details.createdBy": "Created by",
+    "details.creator": "Creator",
     "details.noSubtitlesInFile": "None in this file",
     "tonight.finishedBy": "{episodes}, finished by {time}",
 

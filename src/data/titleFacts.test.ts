@@ -27,6 +27,13 @@ test("absent, empty and malformed facts are left out, never shown as a placehold
   assert.equal(showsFacts(titleFacts({})), false);
 });
 
+test("a show's creators show cleaned, and alone are enough to say where the facts come from", () => {
+  const facts = titleFacts({ creator: " Creator\u202e A,\nCreator\u00ad B " });
+  assert.equal(facts.creator, "Creator A, Creator B");
+  assert.equal(showsFacts(facts), true);
+  assert.equal(showsFacts(titleFacts({ creator: "\u200b" })), false);
+});
+
 test("invisible spaces and soft hyphens are taken out, so nothing breaks a word or stands for a blank", () => {
   assert.deepEqual(titleFacts({ cast: ["Per\u00adformer\u200b A", "\u2060"] }).cast, ["Performer A"]);
 });

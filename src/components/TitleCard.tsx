@@ -6,6 +6,7 @@ import { LineDescription } from "./LineDescription.tsx";
 import { Stage } from "./Stage.tsx";
 import { GenreChips } from "./TitleFacts.tsx";
 import { useTabBar } from "./TabBar.tsx";
+import type { DescriptionTeaser } from "./useDescriptionTeaser.ts";
 import { useNameFit } from "./useNameFit.ts";
 import { useSideways } from "./useSideways.ts";
 import { useTitleInPicture } from "./useTitleInPicture.ts";
@@ -48,6 +49,9 @@ interface TitleCardProps {
   phoneFacts: string;
   // What the server's enrichment says of the title: its genres and description show here, the rest below.
   enriched?: Pick<TitleFacts, "genres" | "description">;
+  // Under 600 px, whether the whole description is also said below the stage, as it is unless the page says otherwise;
+  // `line` is the stage's copy, for the page to judge that by.
+  teaser?: DescriptionTeaser;
   // Play, or the words that take its place, and More.
   actions: ReactNode;
   // A page waiting for its details notes where its words stand; the page drawn after it keeps them there.
@@ -58,21 +62,24 @@ interface DetailsProps {
   label?: string;
   phoneFacts: string;
   enriched?: TitleCardProps["enriched"];
+  teaser?: DescriptionTeaser;
   narrow: boolean;
   // The description keeps to one line, with More.
   oneLine: boolean;
 }
 
 // The words that only tell of the title: nothing here takes focus, so they can change places as the window does.
-function Details({ label, phoneFacts, enriched, narrow, oneLine }: DetailsProps) {
+function Details({ label, phoneFacts, enriched, teaser, narrow, oneLine }: DetailsProps) {
   const description = enriched?.description;
+  // Said below too, the stage's copy is for the eye only.
+  const saidBelow = narrow && (teaser?.cut ?? true);
   return (
     <>
       {label && <p className="title-card__label">{label}</p>}
       {narrow && phoneFacts && <p className="title-card__facts">{phoneFacts}</p>}
       {!narrow && <GenreChips genres={enriched?.genres ?? []} />}
       {description && oneLine && <LineDescription text={isolate(description)} />}
-      {description && !oneLine && <p className="title-card__description" aria-hidden={narrow || undefined}>{isolate(description)}</p>}
+      {description && !oneLine && <p className="title-card__description" aria-hidden={saidBelow || undefined} ref={teaser?.line}>{isolate(description)}</p>}
     </>
   );
 }
@@ -83,13 +90,13 @@ function Details({ label, phoneFacts, enriched, narrow, oneLine }: DetailsProps)
 // and description after Play. They are one tree: the title, Play and More never move in it, so they keep the
 // viewer's focus and an open menu as the window changes. Where the title is left to a picture whose own art shows it, the
 // heading is for a screen reader and the description keeps to one line.
-export function TitleCard({ name, headingRef, title, label, facts, phoneFacts, enriched, actions, hold }: TitleCardProps) {
+export function TitleCard({ name, headingRef, title, label, facts, phoneFacts, enriched, teaser, actions, hold }: TitleCardProps) {
   const narrow = useTabBar();
   const sideways = useSideways();
   const { inPicture, judged, art } = useTitleInPicture(title);
   const intro = useHeldWords(title.id, judged ? hold : undefined);
   useNameFit(intro, narrow, name);
-  const details = <Details label={label} phoneFacts={phoneFacts} enriched={enriched} narrow={narrow} oneLine={inPicture} />;
+  const details = <Details label={label} phoneFacts={phoneFacts} enriched={enriched} teaser={teaser} narrow={narrow} oneLine={inPicture} />;
   return (
     <Stage title={title} inPicture={inPicture} art={art}>
       <div className="title-card__intro" ref={intro}>

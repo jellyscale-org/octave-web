@@ -1,14 +1,15 @@
-import type { FilmDetails } from "../contract/answers.ts";
+import type { FilmDetails, ShowDetails } from "../contract/answers.ts";
 import { cleanName } from "./untrusted.ts";
 
-// The facts a server may add to a film or an episode from TMDB, each optional.
-export type EnrichedFacts = Partial<Pick<FilmDetails, "description" | "genres" | "director" | "cast" | "studio">>;
+// The facts a server may add to a title from TMDB, each optional. Only a show has a creator.
+export type EnrichedFacts = Partial<Pick<FilmDetails, "description" | "genres" | "director" | "cast" | "studio"> & Pick<ShowDetails, "creator">>;
 
 // What a title page shows of them: cleaned text only, anything absent, empty or out of range left out.
 export interface TitleFacts {
   genres: string[];
   description?: string;
   director?: string;
+  creator?: string;
   cast: string[];
   studio?: string;
 }
@@ -30,10 +31,12 @@ function cleanedList(texts: readonly string[] | null | undefined): string[] {
 }
 
 export function titleFacts(facts: { [Key in keyof EnrichedFacts]: EnrichedFacts[Key] | null }): TitleFacts {
+  const creator = cleanedFact(facts.creator);
   return {
     genres: cleanedList(facts.genres),
     description: cleanedFact(facts.description),
     director: cleanedFact(facts.director),
+    ...(creator && { creator }),
     cast: cleanedList(facts.cast).slice(0, mostCast),
     studio: cleanedFact(facts.studio),
   };
@@ -41,8 +44,8 @@ export function titleFacts(facts: { [Key in keyof EnrichedFacts]: EnrichedFacts[
 
 // Whether the page shows any of them, and so names where they come from.
 export function showsFacts(facts: TitleFacts): boolean {
-  const { genres, description, director, cast, studio } = facts;
-  return Boolean(description || director || studio) || genres.length > 0 || cast.length > 0;
+  const { genres, description, director, creator, cast, studio } = facts;
+  return Boolean(description || director || creator || studio) || genres.length > 0 || cast.length > 0;
 }
 
 function firstLetter(word: string): string {
