@@ -1173,7 +1173,7 @@ function getTitle(request: IncomingMessage, response: ServerResponse, id: string
 // that reason (or with an action no app knows), `fake-film=broken` sends bytes no player decodes,
 // `fake-film=late` sends a film whose own clock starts at 2 s, `fake-film=converted` is a film whose sound no browser
 // plays, sent converted as an HLS stream to a device that lists hls and refused to any other (`fake-film=separate`: its
-// picture and sounds apart, to a device that says it plays them; `fake-film=converted-broken`:
+// picture and sounds apart; `fake-film=converted-broken`:
 // the same, its playlist naming a picture no browser here decodes, and sent again whatever cannotPlay says), `fake-delivery` answers
 // with that delivery, `fake-pick=refused` refuses any audio or subtitle pick as track-unavailable, `fake-pick=audio-refused` refuses only an audio pick, `fake-pick=audio-too-slow` and `fake-pick=audio-fails` refuse only an audio pick as too slow to convert or as a failure, and any other value refuses a subtitle pick with that reason and sends no signs unasked, `fake-signs=not-yet` sends signs only to a new Play that names them, `fake-length=0` says a length of 0, `fake-report-every` and `fake-silence` set the answer's times, and
 // `fake-stalled-segment` names a converted segment whose first half comes and then nothing more. `fake-how` changes only
@@ -1271,7 +1271,6 @@ interface Statement {
   audio?: { codec?: unknown; maxChannels?: unknown }[];
   cannotPlay?: { versionId?: unknown; trackId?: unknown }[];
   subtitles?: { externalText?: unknown; unselectedText?: unknown; externalBitmap?: unknown };
-  hls?: { separateAudio?: unknown };
 }
 
 function list(value: unknown): unknown[] {
@@ -1440,8 +1439,7 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   const draws = list(beside?.externalBitmap).includes("bitmap-cues-png");
   const pictureSet = draws ? pictureSetOf(request) : undefined;
   const file = heard && !heard.default && filmFile(request) !== "separate" ? "converted" : filmFile(request);
-  // Only a device that says it plays them gets separate streams.
-  const separate = file === "separate" && body.device.hls?.separateAudio === true;
+  const separate = file === "separate";
   const selected = separate ? (heard ?? source) : heard;
   // Signs the server would refuse when named are not sent unasked either; `fake-signs=not-yet` has them ready only then.
   const signsReady = cookies(request).get("fake-signs") !== "not-yet" && (pickRefusal === undefined || audioOnly);

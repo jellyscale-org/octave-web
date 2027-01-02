@@ -109,14 +109,6 @@ test("Safari on iPhone, whose streams decode less than its files, states streams
   assert.deepEqual(codecs(statement.audio), ["aac", "flac", "eac3"]);
 });
 
-test("a browser that takes converted streams says it plays picture and sound apart", async () => {
-  for (const streams of [safariFiles, safariFiles.filter((type) => !type.includes("flac"))]) {
-    const statement = await safari(streams);
-
-    assert.equal(statement.hls?.separateAudio, true);
-  }
-});
-
 test("every statement takes picture subtitles as cues and text ones as WebVTT, with a link for each not picked", async () => {
   const statement = await safari(safariFiles.filter((type) => !type.includes("flac")));
   const taken = { externalText: ["webvtt"], unselectedText: true, externalBitmap: ["bitmap-cues-png"] };
@@ -129,7 +121,7 @@ test("Safari on macOS, whose streams decode all its files do, states streams wit
 
   assert.deepEqual(statement.file?.containers, ["mp4", "mov", "webm"]);
   assert.deepEqual(statement.delivery, ["file", "hls"]);
-  assert.deepEqual(statement.hls, { separateAudio: true });
+  assert.deepEqual(statement.hls, {});
 });
 
 test("a picture Safari decodes neither from a file nor in a stream is stated by neither", async () => {
