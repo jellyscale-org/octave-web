@@ -14,6 +14,7 @@ const props = [
   "border-top-width",
   "border-top-style",
   "color",
+  "fill",
   "outline-color",
   "outline-style",
   "outline-width",
@@ -112,10 +113,11 @@ test("the title page keeps its Play disc, its More's edge, the current tab's mar
   expect(mark["background-color"]).not.toBe(canvas);
   expectHighlight(mark["background-color"], await highlight(page));
 
-  // Masked icons and the wordmark are their currentColor through a mask: the color must not be forced away.
+  // The search icon is drawn in the page, painted by its fill: a full color other than the one behind it, not forced away.
   const searchIcon = await styleOf(page, ".header__search .icon");
   const search = await styleOf(page, ".header__search");
-  expect(searchIcon["background-color"]).not.toBe(search["background-color"]);
+  expect(isOpaque(searchIcon.fill)).toBe(true);
+  expect(channels(searchIcon.fill)).not.toEqual(channels(search["background-color"]));
   expect(searchIcon["forced-color-adjust"]).toBe("none");
 
   // The account button is the profile's disc: with its fill gone it keeps a 1 px edge, and its initial shows.
