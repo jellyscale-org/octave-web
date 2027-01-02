@@ -72,6 +72,18 @@ async function watchEmptied(page: Page) {
 
 const bufferedFrom = (page: Page) => video(page).evaluate((element: HTMLVideoElement) => element.buffered.start(0));
 
+// Keeps the server's move waiting until let go: with `fake-move-after=3` it moves on being asked for p's fourth
+// segment, so that one and those after it are kept from it.
+async function holdMove(page: Page) {
+  let letGo = () => undefined as void;
+  const held = new Promise<void>((resolve) => { letGo = resolve; });
+  await page.route(/\/p\/([3-9]|\d{2,})\.mp4$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  return letGo;
+}
+
 // p is gone after three segments. A Play asked mid-film can get further on them than one from the start, so the
 // picture's size says which stream shows, not the time alone.
 async function expectPlayingOnTheNewStream(page: Page) {
@@ -280,10 +292,12 @@ test("a film moved before any of it has come keeps the stream's own subtitle", a
 
 test("a subtitle turned off stays off through a move", async ({ page }) => {
   const playlists = sent(page, "/main.m3u8");
-  await playConverted(page, { "fake-move-after": "3", "fake-move-wait": "6000", "fake-subs": "default" });
+  const move = await holdMove(page);
+  await playConverted(page, { "fake-move-after": "3", "fake-subs": "default" });
   await openTracks(page);
   await subtitleRow(page, words["tracks.off"]()).click();
   expect(playlists).toHaveLength(1);
+  move();
 
   await expectPlayingOnTheNewStream(page);
   await openTracks(page);
@@ -294,10 +308,12 @@ test("a subtitle turned off stays off through a move", async ({ page }) => {
 
 test("a subtitle beside the film keeps its timing through a move", async ({ page }) => {
   const plays = sent(page, "/api/v1/playbacks");
-  await playConverted(page, { "fake-move-after": "3", "fake-move-wait": "6000" }, rooms);
+  const move = await holdMove(page);
+  await playConverted(page, { "fake-move-after": "3" }, rooms);
   await openTracks(page);
   await subtitleRow(page, "English").click();
   await expect.poll(() => plays.length).toBe(2);
+  move();
 
   await expectPlayingOnTheNewStream(page);
   await expect.poll(await cueAt(page, 9)).toBe("Chosen subtitle three");
