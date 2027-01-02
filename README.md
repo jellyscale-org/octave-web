@@ -15,7 +15,7 @@ You need mise 2026.12.7 or newer and installed Google Chrome and Playwright's Fi
 | `pnpm check` | type check, lint, the link-guard cases, release build |
 | `pnpm films` | make the player's test films (needs ffmpeg) |
 | `pnpm e2e` | the app and the policy in Chrome and Firefox |
-| `pnpm budgets` | first-load size; lab Core Web Vitals in Chrome |
+| `pnpm budgets` | first-load size of the release build; lab Core Web Vitals in Chrome |
 | `pnpm build && pnpm preview` | the release build under the policy |
 
 `pnpm e2e` and `pnpm budgets` serve on ports 4173–4177 of this machine; 4177 is `e2e/fake/server.ts`, a local fake of the contract's web sign-in that serves the release build. Set `OCTAVE_E2E_PORT_BASE` (default 4173) to shift all five ports together, so two checkouts can run at once. Most specs run as a browser that goes straight to its one sample person; the Who's watching? specs start from an empty, shared browser.
@@ -33,7 +33,7 @@ You need mise 2026.12.7 or newer and installed Google Chrome and Playwright's Fi
 - `dist/` uses relative asset addresses, so one build serves `/` or a prefix; file names are hashed. There is no service worker.
 - Relative addresses resolve only from the app's own folder. Routes use the URL hash, so one build serves `/` or a prefix without server routing, with one exception: a TV names `{the server's address}/tv` as the page to approve it, so whatever serves Octave Web must answer `/tv` (beside `index.html`) with `index.html` and the same headers. `pnpm preview` and the fake server do. The page opens at the `#/tv` route.
 - The tests' probe page is built apart, into `dist-probe/`; a release holds no debug page.
-- Sample titles and written art live in `src/data/sample.ts`. They ship only in the dev server or a build made with `VITE_SAMPLE_DATA=true`; `pnpm e2e` and `pnpm budgets` make such a build. A plain `pnpm build` removes the module, checked against `dist/` after building.
+- Sample titles and written art live in `src/data/sample.ts`. They ship only in the dev server or a build made with `VITE_SAMPLE_DATA=true`; `pnpm e2e` and `pnpm budgets` make such a build; `pnpm budgets` first measures its size limit on a plain one. A plain `pnpm build` removes the module, checked against `dist/` after building.
 - No React Aria component that announces is used: its `innerHTML` assignment is refused by Trusted Types, and no default policy is created. Search uses a native combobox and a plain throttled status element.
 - Only four modules store anything in this browser. Each checks what it reads back and keeps its own kind of thing; whatever is kept for a profile is kept by the profile's id, never a name.
   - `src/data/preferences.ts`: single-key shortcuts and the skip step, the same for every profile; each profile's own sorts, filters and Finish by, for Films and for Shows; and, for each title whose audio or subtitles a profile picked, the title's id with the track's id, language and kind.

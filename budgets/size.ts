@@ -1,5 +1,6 @@
 // First load of the signed-out page and Home: at most 200 kB of compressed scripts and styles. It leaves out the title
 // page and Settings, which Home fetches ahead once it is drawn.
+// It reads dist/ as built: build for release first, because a sample build is smaller than what ships.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

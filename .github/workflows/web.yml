@@ -52,7 +52,8 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: pnpm install --frozen-lockfile
-      - run: VITE_SAMPLE_DATA=true pnpm build
+      # The release build, which is what ships: a sample build is smaller.
+      - run: pnpm build
       - run: node budgets/size.ts
 
   web-vitals:

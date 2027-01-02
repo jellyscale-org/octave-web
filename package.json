@@ -19,7 +19,7 @@
     "check": "\"$npm_execpath\" run typecheck && \"$npm_execpath\" run lint && \"$npm_execpath\" run test && \"$npm_execpath\" run build",
     "films": "node e2e/films/make.ts",
     "e2e": "\"$npm_execpath\" run films && vite build --outDir dist-release && VITE_SAMPLE_DATA=true \"$npm_execpath\" run build && vite build --config e2e/probe/vite.config.ts && playwright test",
-    "budgets": "\"$npm_execpath\" run films && VITE_SAMPLE_DATA=true \"$npm_execpath\" run build && node budgets/size.ts && playwright test --config budgets/playwright.config.ts"
+    "budgets": "\"$npm_execpath\" run films && \"$npm_execpath\" run build && node budgets/size.ts && VITE_SAMPLE_DATA=true \"$npm_execpath\" run build && playwright test --config budgets/playwright.config.ts"
   },
   "dependencies": {
     "hls.js": "1.7.5",
