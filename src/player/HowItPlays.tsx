@@ -145,7 +145,7 @@ type View = "facts" | "technical" | "limit";
 // The film beside this device. Its facts are read only and take no focus; the panel itself holds the keyboard. Its rows
 // open the Picture limit's choices and, where the server's answer gives the facts, Technical details, each in the facts'
 // place; that view's own row, or Escape, comes back.
-export function HowItPlays({ how, kind, sound, subtitles, showing, tracks, version, limit, startingAgain, onLimit, onClose }: {
+export function HowItPlays({ how, kind, sound, subtitles, showing, tracks, version, limit, heldByScreen, startingAgain, onLimit, onClose }: {
   how: How | undefined;
   kind: PlayerSource["kind"];
   sound: Track | undefined;
@@ -157,6 +157,7 @@ export function HowItPlays({ how, kind, sound, subtitles, showing, tracks, versi
   version: string | undefined;
   // The Picture limit the playing film was asked with.
   limit?: PictureLimit;
+  heldByScreen?: boolean;
   // The film is starting again under it: what plays here isn't known until the answer comes.
   startingAgain?: boolean;
   // Starts the film again under the choice just kept; given only where a server plays it.
@@ -216,7 +217,7 @@ export function HowItPlays({ how, kind, sound, subtitles, showing, tracks, versi
       </Popover>
     );
   }
-  if (!startingAgain || !lastFacts.current) lastFacts.current = howItPlays({ how, sound, subtitles, version, limit });
+  if (!startingAgain || !lastFacts.current) lastFacts.current = howItPlays({ how, sound, subtitles, version, limit, heldByScreen });
   const facts = lastFacts.current;
   return (
     <Popover name="info" label={label} onClose={onClose}>

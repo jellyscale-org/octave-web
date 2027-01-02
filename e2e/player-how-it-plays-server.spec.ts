@@ -94,6 +94,22 @@ test("beside its button How it plays sets the film beside this device, each reas
   await expect(opener(page)).toBeFocused();
 });
 
+// The test browser's screen shows no HDR. Its decoder is made to take every picture, as on a computer whose screen has
+// HDR switched off, whatever this machine decodes.
+test("where the screen wasn't showing HDR at Play, How it plays says so, not that the device can't", async ({ page }) => {
+  await page.addInitScript(() => {
+    const capabilities = navigator.mediaCapabilities;
+    const decodingInfo = capabilities.decodingInfo.bind(capabilities);
+    capabilities.decodingInfo = (configuration) =>
+      configuration.video ? Promise.resolve({ supported: true, smooth: true } as MediaCapabilitiesDecodingInfo) : decodingInfo(configuration);
+  });
+  await page.setViewportSize(wide);
+  await openHowItPlays(page, "picture-and-sound");
+
+  await expect(row(page, words["info.range"]())).toContainText(words["info.screenNotHdrConverted"]());
+  await expect(panel(page)).not.toContainText(words["info.rangeNotPlayed"]({ range: "HDR10" }));
+});
+
 test("in a narrow window How it plays is the sheet, each row read in the order it shows: the part, here, the reason, the film", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const sheet = await openHowItPlays(page, "picture-and-sound");

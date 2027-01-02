@@ -538,6 +538,8 @@
     "info.playerMisreadsFile": "This device reads this file’s timing wrong, so it’s repackaged as it plays.",
     "info.convertedToPlay": "Converted to play on this device.",
     "info.noHdr": "This device doesn’t support HDR.",
+    "info.screenNotHdr": "This screen isn’t showing HDR, so this plays in standard range. If it can, turn on HDR in your display settings, then play this again.",
+    "info.screenNotHdrConverted": "This screen isn’t showing HDR, so the picture is converted. If it can, turn on HDR in your display settings, then play this again.",
     "info.versionNotReady": "Playing the {playing} version, because the {asked} one isn’t ready yet.",
     "info.anotherVersion": "Playing another version of this film.",
     "info.technicalDetails": "Technical details",

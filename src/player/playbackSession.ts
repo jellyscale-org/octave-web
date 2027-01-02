@@ -454,7 +454,7 @@ export function createSession(
     waitsPaused = source.start?.paused ?? false;
     versionId = playback.versionId;
     const plays = device.audio ?? [];
-    const audio = { versionId: playback.versionId, tracks: playback.audio, how: playback.how, plays };
+    const audio = { versionId: playback.versionId, tracks: playback.audio, how: playback.how, plays, pictures: device.video };
     shown = { source: withSound(playback, source), audio, pickedId: playback.selectedSubtitleTrackId };
     set({ status: "playing", source: shown.source, audio: audioNow(audio), subtitles: subtitlesNow(), endsSoon, forecasts, hinted, kept: kept.ids(), ...limitNow() });
   }

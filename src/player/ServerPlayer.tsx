@@ -24,6 +24,7 @@ import { subtitleChoice } from "./subtitleChoices.ts";
 import { keepVersionChoice, triedVersions, untriedVersion } from "./tooSlow.ts";
 import { useNextUp, useShowArt } from "./useNextUp.ts";
 import { usePlayback } from "./usePlayback.ts";
+import { useScreenHeldHdr } from "./useScreenHeldHdr.ts";
 
 type Playable = (FilmDetails & { kind: "film" }) | (EpisodeDetails & { kind: "episode" });
 
@@ -104,6 +105,7 @@ function Playback({ details, versionId, resumeAt, fromStart, picks }: { details:
   const playback = usePlayback({ titleId: details.id, versionId, resumeAt, fromStart, audioTrackId: picks.audioTrackId, subtitleTrackId: choosablePick(details.versions, picks.subtitleTrackId), subtitlesOff: picks.subtitlesOff, subtitles, audioOf: tracksByVersion(ready, "audio"), subtitlesOf: tracksByVersion(ready, "subtitle"), picksTitleId, versions: ready, versionPicked: picks.versionPicked, shownVersionId: picks.shownVersionId }, video);
   const { state } = playback;
   useForgetStartOver(state.status === "playing");
+  const heldByScreen = useScreenHeldHdr(state.status === "playing" ? state.audio : undefined);
   // Timed here, not in the menu, so closing and opening the menu doesn't start the wait again.
   const pickedSound = state.status === "playing" ? state.audio.pendingId : undefined;
   const waitingId = usePatience(pickedSound ?? false) ? pickedSound : undefined;
@@ -179,6 +181,7 @@ function Playback({ details, versionId, resumeAt, fromStart, picks }: { details:
         versionTracks={tracks}
         version={version}
         limit={state.limit}
+        heldByScreen={heldByScreen}
         startingAgain={state.startingAgain}
         onLimit={playback.limitChanged}
         subtitles={subtitleColumn}

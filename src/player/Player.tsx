@@ -68,6 +68,8 @@ export interface PlayerProps {
   // Which version plays, when the server chose another, for How it plays.
   version?: string;
   limit?: PictureLimit;
+  // The screen is the only reason the film's HDR isn't shown.
+  heldByScreen?: boolean;
   // The film is starting again under a new Picture limit: the loader shows over it until the answer comes.
   startingAgain?: boolean;
   onLimit?: () => void;
@@ -213,7 +215,7 @@ function keptLine(kept: PlayerProps["kept"], tracks: Tracks): string | undefined
   return words["tracks.keptFor"]({ title: kept.title });
 }
 
-export function Player({ title, episode, artwork, kind, back, source, moved, how, audio, playingSound, versionTracks, version, limit, startingAgain, onLimit, subtitles, onSubtitleNotLoaded, kept, subtitlesOff, pickedSubtitle, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, toldLost, next, id, onVideo, onHeld, takeError, onRetry, failureNames }: PlayerProps) {
+export function Player({ title, episode, artwork, kind, back, source, moved, how, audio, playingSound, versionTracks, version, limit, heldByScreen, startingAgain, onLimit, subtitles, onSubtitleNotLoaded, kept, subtitlesOff, pickedSubtitle, refusedSubtitle, unmet, endsSoon = false, forecasts = 0, refusedSound, onSoundTold, toldLost, next, id, onVideo, onHeld, takeError, onRetry, failureNames }: PlayerProps) {
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [panelBox, setPanelBox] = useState<HTMLDivElement | null>(null);
@@ -538,6 +540,7 @@ export function Player({ title, episode, artwork, kind, back, source, moved, how
             unmet={unmet}
             how={how ?? source.how}
             limit={limit}
+            heldByScreen={heldByScreen}
             startingAgain={startingAgain}
             onLimit={onLimit}
             sourceKind={source.kind}

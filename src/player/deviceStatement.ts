@@ -1,4 +1,4 @@
-import type { AudioCapability, CannotPlay, DeviceStatement } from "../contract/models.ts";
+import type { AudioCapability, CannotPlay, DeviceStatement, VideoCapability } from "../contract/models.ts";
 import { hasMediaSource } from "./mediaSource.ts";
 import { allVideoCapabilities } from "./videoCapabilities.ts";
 
@@ -154,6 +154,11 @@ export function displayShowsHdr(): boolean {
     display.addEventListener("change", () => statements.clear());
   }
   return display.matches;
+}
+
+// The pictures this browser would state if the screen showed HDR, whatever it shows now.
+export function picturesIfScreenShowedHdr(): Promise<VideoCapability[]> {
+  return "mediaCapabilities" in navigator ? allVideoCapabilities(rememberedDecodes(browserDecodes), true) : Promise.resolve([]);
 }
 
 export async function deviceStatement(cannotPlay: readonly CannotPlay[]): Promise<DeviceStatement> {
