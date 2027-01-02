@@ -520,6 +520,7 @@ export function createSession(
   }
 
   function begin(fromMs: number | undefined, paused: boolean) {
+    restartedFrom = undefined;
     generation += 1;
     const asked = generation;
     beginAsked = asked;
@@ -624,7 +625,10 @@ export function createSession(
     // The kept subtitle goes with this visit's later Plays, as a pick does, unless Off was chosen meanwhile.
     if (!subtitlesChosen) subtitlePick ??= sameSubtitle(target.subtitlesOf, keptSubtitle, playback.versionId);
     const resuming = fromMs === undefined && target.resumeAt !== undefined;
-    const start = resuming ? { at: target.resumeAt ?? 0, paused: true } : startOf(playback, waitsPaused ?? paused);
+    // A place picked while a restart was asked wins over the one it asked for.
+    const since = restartedFrom && reports.placeOn(restartedFrom);
+    const placed = since === undefined ? playback : { ...playback, startMs: since };
+    const start = resuming ? { at: target.resumeAt ?? 0, paused: true } : startOf(placed, waitsPaused ?? paused);
     const turnedOff = subtitlesCleared !== clearedBefore;
     const landed = heeding(playback, turnedOff);
     play(landed, sourceOf(landed, read.kind, read.link, start, origin, target.subtitles), device, hintsToTell(wishes, answer.value.subtitleWishes, turnedOff));
@@ -907,6 +911,9 @@ export function createSession(
     return "overtaken";
   }
 
+  // The playback a restart replaces, whose film the viewer may still pick places in while Play is asked.
+  let restartedFrom: Playback | undefined;
+
   // After any end, Play again from where the viewer was, saying nothing unless Play is refused.
   // sendPlace: the old playback's last place goes before its end, so leaving before the new one starts keeps it.
   function restart(paused: boolean, sendPlace = false) {
@@ -936,6 +943,7 @@ export function createSession(
     if (shown) shown = { ...shown, ...(sendPlace ? { startingAgain: true } : {}), audio: { ...shown.audio, tracks: [], asking: true } };
     showPlaying();
     void begin(from, paused);
+    restartedFrom = old;
   }
 
   // The sound the profile asked for failed in this browser: the film starts again in its own, and that row says so.
