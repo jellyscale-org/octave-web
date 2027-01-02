@@ -1939,6 +1939,26 @@ test("a kept sound this browser can't play is told of once the film plays again 
   }
 }));
 
+test("a kept sound in use when the film fails is named beside the version, so the server converts it, and a film that fails on is not asked for again", withTimers(async () => {
+  const version = { versionId: "version", trackId: null };
+  const inKeptFrench = (plain: Playback) => ({ ...streaming("flac", "as-it-is", "fr")(plain), selectedAudioTrackId: "fr", keptChoice: { audio: "used" } });
+  // The version may have failed before, in another sound.
+  for (const failedBefore of [[], [version]]) {
+    const { started, states, session } = await openSaved({ languages: undefined, answer: inKeptFrench }, [...failedBefore]);
+    await session.videoFailed(3);
+    await settle();
+    assert.equal(started[1]?.audioTrackId, undefined);
+    assert.deepEqual(started[1]?.device.cannotPlay, [version, { versionId: "version", trackId: "fr" }]);
+    assert.equal(states.at(-1)?.status, "playing");
+
+    await session.videoFailed(3);
+    await settle();
+    assert.equal(started.length, 2);
+    assert.equal(states.at(-1)?.status, "failed");
+    session.close();
+  }
+}));
+
 test("a subtitle pick never changes the sound: where the languages were read late, no language goes with it", withTimers(async () => {
   const { started, session } = await openSaved({ failLanguages: (count) => count === 0, answer: answeringIn("en") });
   assert.equal(started[0]?.preferredAudioLanguage, undefined);

@@ -3,7 +3,7 @@ import type { CannotPlay, DeviceStatement, Track } from "../contract/models.ts";
 import type { SessionAudio } from "./audioChoices.ts";
 import type { Languages } from "../data/languagePreferences.ts";
 import type { TrackKind } from "../data/keptPicks.ts";
-import { failedEntry, forgetTracks, isNamed } from "./failedEntry.ts";
+import { failedEntries, forgetTracks, isNamed } from "./failedEntry.ts";
 import type { MovedSubtitle, PlayerSource, PlayerStart } from "./engine.ts";
 import { hintsBeside, keptInUse, notSent, savedInUse, subtitlesKept } from "./keptInUse.ts";
 import { hintsFor, hintsToTell, savedSoundHeard, type Hints, type LanguageWishes, type VersionTracks } from "./languageHints.ts";
@@ -933,20 +933,20 @@ export function createSession(
     const gaveUp = stop !== undefined && result.kind === "refused" && result.action === "play-again" && !stopsTheFilm.has(result.reason);
     if (interrupts(result) && !gaveUp) return refused(result);
     const decoder = code === decodeError || code === sourceNotSupported;
-    const entry = failedEntry(playback, server.typePlays);
-    // A part already named failed again, so the server sent it anyway: asking again could only repeat it.
-    const named = isNamed(cannotPlay, entry);
+    const keptSound = pick === undefined ? kept.audio : undefined;
+    // Parts already named failed again, so the server sent them anyway: asking again could only repeat it.
+    const unnamed = failedEntries(playback, server.typePlays, keptSound).filter((entry) => !isNamed(cannotPlay, entry));
     // A playing sound of the saved language is dropped after one failure, whatever the failure names, and so on a later
     // visit that meets the same list: the film starts again in its own sound instead of ending failed.
     const fromLanguage = savedPlaying;
     // The playback lives and its file or stream still answers, so this browser can't play what it said it plays.
-    if (result.kind === "live" && decoder && (!named || fromLanguage !== undefined) && (await server.linkAnswers(currentLink, currentKind))) {
+    if (result.kind === "live" && decoder && (unnamed.length > 0 || fromLanguage !== undefined) && (await server.linkAnswers(currentLink, currentKind))) {
       if (playback !== reports.current || endedCurrent) return;
-      if (!named) cannotPlay.push(entry);
+      cannotPlay.push(...unnamed);
       // That sound's row says so.
       if (fromLanguage !== undefined) refusedSavedSound = refusedPick = fromLanguage;
       // So does a kept one's, should the server then play another.
-      if (pick === undefined && kept.audio !== undefined) failedKept = refusedPick = kept.audio;
+      if (keptSound !== undefined) failedKept = refusedPick = keptSound;
       return restart(waitsPaused ?? false);
     }
     // An answered report is answer enough, so the screen never waits on the other read.
