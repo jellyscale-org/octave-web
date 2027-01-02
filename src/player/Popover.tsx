@@ -198,7 +198,11 @@ export function Popover({ name, label, onClose, onEscape = onClose, children, in
     const target = initialFocus ? panel.current?.querySelector<HTMLElement>(initialFocus) : null;
     (target ?? panel.current)?.focus();
     return () => {
-      if (opener instanceof HTMLElement) opener.focus();
+      if (!(opener instanceof HTMLElement)) return;
+      // Focus coming back is no one asking for the button's name: its tooltip waits until focus leaves (tip.css).
+      opener.dataset.returned = "";
+      opener.addEventListener("blur", () => delete opener.dataset.returned, { once: true });
+      opener.focus();
     };
   }, [initialFocus]);
 
