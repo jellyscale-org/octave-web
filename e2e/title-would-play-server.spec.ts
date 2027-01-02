@@ -80,12 +80,15 @@ test("a late answer about the version chosen before never takes the place of the
   const { first } = await holdFirst(page, askPattern, isAsk);
   await page.goto(twoCuts);
   const early = await first;
+  const isEarly = (request: Request) => request === early.request();
+  // The page may drop the older question itself, or hear its answer.
+  const ended = Promise.race([page.waitForEvent("requestfailed", isEarly), page.waitForEvent("requestfinished", isEarly)]);
   await choose(page, /^Version/, /^1080p/);
   await expectInUse(page, "Version 1080p", /^Audio English/, "Subtitles Off");
 
   await early.continue().catch(() => undefined);
-  // Long enough for the late answer to land and be drawn.
-  await page.waitForTimeout(500);
+  await ended;
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await expectInUse(page, "Version 1080p", /^Audio English/, "Subtitles Off");
 });
 
