@@ -1022,6 +1022,11 @@ titleDetails.set("film-accents", film("film-accents", "Accents", 2017, [
     track("accents-latin", "subtitle", "spa", { title: "Latin American" }),
     track("accents-latin-talk", "subtitle", "spa", { title: "Latin American (Commentary)", commentary: true }),
   ]),
+  ready("accents-small", 90, 1280, "sdr", [
+    track("accents-small-audio", "audio", "eng", { default: true, codec: "aac" }),
+    track("accents-french", "subtitle", "fra"),
+    track("accents-french-again", "subtitle", "fra"),
+  ]),
 ]));
 // Thirty subtitles, so every Subtitles menu is longer than the window.
 const voices = ["afr", "ara", "bul", "ces", "dan", "deu", "ell", "eng", "est", "fin", "fra", "heb", "hin", "hrv", "hun", "ind", "ita", "jpn", "kor", "lav", "lit", "nld", "nor", "pol", "por", "ron", "spa", "swe", "tur", "ukr"];
