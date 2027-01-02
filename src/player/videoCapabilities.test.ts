@@ -103,3 +103,26 @@ test("HDR is stated only at the size and rate it was asked about", async () => {
     [153, 1920, 1080, 30, "hdr10"],
   ]);
 });
+
+test("AV1 and VP9 HDR are stated when the browser takes HDR only under a name that describes the color", async () => {
+  // Chrome reads a short AV1 or VP9 name as standard color, so its HDR answer needs primaries, transfer (PQ 16, HLG 18) and matrix.
+  const takes = new Set([
+    "undefined av01.0.13M.10",
+    "pq av01.0.13M.10.0.110.09.16.09.0",
+    "hlg av01.0.13M.10.0.110.09.18.09.0",
+    "undefined vp09.02.51.10",
+    "pq vp09.02.51.10.01.09.16.09.00",
+    "hlg vp09.02.51.10.01.09.18.09.00",
+  ]);
+  const statement = await readStatement({
+    canPlayType: () => "maybe",
+    decodes: ({ video }) => Promise.resolve(video !== undefined && takes.has(`${video.transferFunction} ${/codecs="([^"]+)"/.exec(video.contentType)?.[1]}`)),
+    displayShowsHdr: true,
+    mediaSource: false,
+  });
+
+  assert.deepEqual((statement.video ?? []).map((entry) => [entry.codec, entry.maxLevel, ...entry.ranges]), [
+    ["vp9", 51, "sdr", "hdr10", "hlg"],
+    ["av1", 13, "sdr", "hdr10", "hlg"],
+  ]);
+});
