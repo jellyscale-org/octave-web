@@ -514,6 +514,7 @@ export const words = {
   "info.soundReplaced": () => `The sound didn’t start on this device, so another track plays.`,
   "info.soundNotPlayed": ({ format }: { format: string | number }) => `This device doesn’t support ${format}, so the sound is converted.`,
   "info.onlyAtmosLost": () => `This device doesn’t support Atmos, so it plays without Atmos.`,
+  "info.pictureSound": ({ channels }: { channels: string | number }) => `The converted picture comes with ${channels} sound.`,
   "info.containerNotPlayed": () => `This device can’t open this kind of file, so it’s repackaged as it plays.`,
   "info.playerMisreadsFile": () => `This device reads this file’s timing wrong, so it’s repackaged as it plays.`,
   "info.convertedToPlay": () => `Converted to play on this device.`,
