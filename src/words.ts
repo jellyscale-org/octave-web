@@ -527,6 +527,8 @@ export const words = {
   "info.hlsStream": () => `HLS stream`,
   "info.containerRepackaged": () => `Container repackaged`,
   "info.video": () => `Video`,
+  "info.dolbyVisionProfile": ({ profile }: { profile: string | number }) => `Dolby Vision Profile ${profile}`,
+  "info.baseLayerOnly": () => `base layer only`,
   "info.pixels": ({ height, width }: { height: string | number; width: string | number }) => `${width} × ${height}`,
   "info.channelCount": ({ count }: { count: number }) => `${plural(count, { "one": () => `${formatNumber(count)} channel`, "other": () => `${formatNumber(count)} channels` })}`,
   "info.channelLayout": ({ channels, layout }: { channels: string | number; layout: string | number }) => `${channels} (${layout})`,

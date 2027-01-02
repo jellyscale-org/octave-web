@@ -554,6 +554,8 @@
     "info.hlsStream": "HLS stream",
     "info.containerRepackaged": "Container repackaged",
     "info.video": "Video",
+    "info.dolbyVisionProfile": "Dolby Vision Profile {profile}",
+    "info.baseLayerOnly": "base layer only",
     "info.pixels": "{width} × {height}",
     "info.channelCount": "{count, plural, one {# channel} other {# channels}}",
     "info.channelLayout": "{channels} ({layout})",

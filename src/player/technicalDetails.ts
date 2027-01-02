@@ -14,6 +14,8 @@ export interface DetailLine {
   readonly text: string;
   // Only where the original's facts are known and these are others; what was done to them doesn't count.
   readonly differs: boolean;
+  // Said after the text, in regular weight whatever the text's.
+  readonly note?: string;
 }
 
 export interface DetailRow {
@@ -83,16 +85,40 @@ function videoFacts(codec: string | undefined, width: number | undefined, height
   return joined(named(videoFormats, codec), pixels);
 }
 
+// "7.6" reads "Profile 7" and "5.0" reads "Profile 5"; none for anything but two numbers, and none for a film that
+// isn't Dolby Vision.
+function profileName(sent: string | undefined): string | undefined {
+  if (sent === undefined || !/^\d+\.\d+$/.test(sent)) return undefined;
+  const profile = sent === "7.6" ? "7" : sent.replace(/\.0$/, "");
+  return words["info.dolbyVisionProfile"]({ profile });
+}
+
+// Sent as it is, the picture arrives in its own range, whichever one the screen shows it in. A Dolby Vision film's is
+// the one that plays, by its profile where that is Dolby Vision.
+function rangeDelivered({ sent, hdr, shown, sourceProfile, deliveredProfile }: How["picture"]): string | undefined {
+  if (sourceProfile === undefined) return rangeName(asItIs(sent) ? hdr : shown);
+  return (shown === "dolby-vision" ? profileName(deliveredProfile) : undefined) ?? rangeName(shown);
+}
+
+// A Profile 7 film in HDR10 with nothing re-encoded: the file is as it is, and the picture is only its base layer.
+function onlyBaseLayer({ sent, shown, sourceProfile, deliveredProfile }: How["picture"]): boolean {
+  return asItIs(sent) && shown === "hdr10" && sourceProfile === "7.6" && deliveredProfile === "hdr10";
+}
+
+function rangeLine(picture: How["picture"], original: string | undefined): DetailLine | undefined {
+  if (onlyBaseLayer(picture)) return { text: words["picture.hdr10"](), differs: true, note: words["info.baseLayerOnly"]() };
+  return delivered(rangeDelivered(picture), original, stateOf(picture.sent));
+}
+
 function videoRow({ picture }: How, range: string | undefined): DetailRow {
   const kept = asItIs(picture.sent);
   const here = videoFacts(picture.codec, picture.width, picture.height);
   const film = kept ? here : videoFacts(picture.filmCodec, picture.filmWidth, picture.filmHeight);
-  // Sent as it is, the picture arrives in its own range, whichever one the screen shows it in.
-  const rangeHere = rangeName(kept ? picture.hdr : picture.shown);
+  const originalRange = profileName(picture.sourceProfile) ?? range;
   return {
     part: words["info.video"](),
-    original: known([film, range]),
-    delivered: known([delivered(here, film), delivered(rangeHere, range, stateOf(picture.sent))]),
+    original: known([film, originalRange]),
+    delivered: known([delivered(here, film), rangeLine(picture, originalRange)]),
   };
 }
 

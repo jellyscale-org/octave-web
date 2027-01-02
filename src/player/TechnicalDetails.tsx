@@ -5,7 +5,10 @@ import { technicalDetails, type DetailLine, type DetailRow, type TechnicalFacts 
 // A line that differs from the original's is SemiBold; one that matches is regular weight.
 function Delivered({ lines }: { lines: readonly DetailLine[] }) {
   return lines.map((line) => (
-    <span key={line.text} className={line.differs ? "player-how__value player-how__value--differs" : "player-how__value"}>{line.text}</span>
+    <span key={line.text} className="player-how__value">
+      <span className={line.differs ? "player-how__value--differs" : undefined}>{line.text}</span>
+      {line.note && ` · ${line.note}`}
+    </span>
   ));
 }
 
