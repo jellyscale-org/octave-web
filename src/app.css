@@ -530,14 +530,6 @@ a {
   --icon-source: url("../public/icons/caret-right.svg");
 }
 
-.icon--search {
-  --icon-source: url("../public/icons/search.svg");
-}
-
-.icon--account {
-  --icon-source: url("../public/icons/account.svg");
-}
-
 .icon--add {
   --icon-source: url("../public/icons/add.svg");
 }
@@ -599,34 +591,6 @@ a {
 
 .icon--chosen {
   --icon-source: url("../public/icons/chosen.svg");
-}
-
-.icon--home {
-  --icon-source: url("../public/icons/home.svg");
-}
-
-.icon--home-fill {
-  --icon-source: url("../public/icons/home-fill.svg");
-}
-
-.icon--film {
-  --icon-source: url("../public/icons/film.svg");
-}
-
-.icon--film-fill {
-  --icon-source: url("../public/icons/film-fill.svg");
-}
-
-.icon--show {
-  --icon-source: url("../public/icons/show.svg");
-}
-
-.icon--show-fill {
-  --icon-source: url("../public/icons/show-fill.svg");
-}
-
-.icon--search-fill {
-  --icon-source: url("../public/icons/search-fill.svg");
 }
 
 /* Without hover, targets are at least twice the smallest. */
