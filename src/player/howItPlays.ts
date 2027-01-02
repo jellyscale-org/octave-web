@@ -5,6 +5,7 @@ import { channelWords, formatName, formatOf, hasAtmos } from "../data/soundNames
 import { sizeName } from "../data/titleDetails.ts";
 import { words } from "../words.ts";
 import { knownLanguage } from "./labels.ts";
+import { pictureSubtitlesNote, type PictureSubtitlesNote } from "./pictureSubtitlesNote.ts";
 
 // How it plays: the film beside this device, from the Play answer's how. A fact the answer doesn't give is left out,
 // never said as unknown, and nothing is judged from a fact that is missing.
@@ -17,6 +18,8 @@ export interface HowRow {
   readonly differs: boolean;
   // The reasons for this row, in the server's order, as one paragraph.
   readonly why?: string;
+  // The subtitles of pictures this browser can't show, under Subtitles.
+  readonly pictures?: PictureSubtitlesNote;
 }
 
 export interface HowItPlaysView {
@@ -173,6 +176,17 @@ function losesRangeUnnamed(picture: How["picture"]): boolean {
   return picture.rangePreservation === "base-layer-preservation" && picture.shown === picture.hdr;
 }
 
+// A Dolby Vision Profile 7 film with nothing re-encoded and only its HDR10 picture: the Dolby Vision is left out.
+export function leftOutDolbyVision({ sent, hdr, shown, sourceProfile, deliveredProfile }: How["picture"]): boolean {
+  return asItIs(sent) && hdr === "hdr10" && shown === "hdr10" && deliveredProfile === "hdr10" && sourceProfile?.startsWith("7.") === true;
+}
+
+function leftOutSummary(how: How, limit: LimitCauses | undefined, hasSoundRow: boolean): string {
+  if (!hasSoundRow) return words["info.leftOutDolbyVisionNoSound"]();
+  if (asItIs(how.sound.sent)) return words["info.leftOutDolbyVision"]();
+  return words[limit?.sound ? "info.leftOutDolbyVisionSoundForLimit" : "info.leftOutDolbyVisionSoundForDevice"]();
+}
+
 export function filmRange(how: How): string | undefined {
   return losesRangeUnnamed(how.picture) ? undefined : rangeName(how.picture.hdr);
 }
@@ -299,14 +313,24 @@ function row(part: string, film: string | undefined, here: string | undefined, w
 }
 
 // A row with nothing known is left out.
-const known = (entry: HowRow) => entry.film !== undefined || entry.here !== undefined || entry.why !== undefined;
+const known = (entry: HowRow) => entry.film !== undefined || entry.here !== undefined || entry.why !== undefined || entry.pictures !== undefined;
 
-export function howItPlays({ how, sound, subtitles, version, limit, heldByScreen = false }: {
+// The film's Range beside this device's; a film whose Dolby Vision is left out is named by it, with that one reason.
+function rangeRow(how: How, reasons: readonly string[]): HowRow {
+  const part = words["info.range"]();
+  const here = rangeName(how.picture.shown);
+  if (!leftOutDolbyVision(how.picture)) return row(part, filmRange(how), here, reasons);
+  return row(part, words["picture.dolbyVision"](), here, [words["info.dolbyVisionNotInFull"]()]);
+}
+
+export function howItPlays({ how, sound, subtitles, tracks = [], version, limit, heldByScreen = false }: {
   how: How | undefined;
   // The film's track that plays, where the answer names it.
   sound: Track | undefined;
   // The subtitles showing, or Off; none where the one showing has no name.
   subtitles: string | undefined;
+  // The tracks of the version playing, as the title lists them.
+  tracks?: readonly Track[];
   // Which version plays, when the server chose another.
   version?: string;
   // The Picture limit this playback was asked with.
@@ -314,7 +338,8 @@ export function howItPlays({ how, sound, subtitles, version, limit, heldByScreen
   // The screen, as it was at Play, is the only reason the film's HDR isn't shown.
   heldByScreen?: boolean;
 }): HowItPlaysView {
-  const subtitleRow = row(words["heading.subtitles"](), subtitles, subtitles);
+  const pictures = pictureSubtitlesNote(tracks);
+  const subtitleRow = { ...row(words["heading.subtitles"](), subtitles, subtitles), ...(pictures ? { pictures } : {}) };
   if (!how) return { notes: version ? [version] : [], rows: [subtitleRow].filter(known) };
   const causes = limitCauses(how, limit);
   const placed = causes ? withLimit(reasons(how, sound, heldByScreen), causes) : reasons(how, sound, heldByScreen);
@@ -323,13 +348,11 @@ export function howItPlays({ how, sound, subtitles, version, limit, heldByScreen
   const holds = causes?.picture ? sizeHolding(how.picture) : undefined;
   const here = holds === undefined ? delivered : limitSize(holds);
   const film = asItIs(how.picture.sent) ? delivered : size(how.picture.filmWidth, how.picture.filmHeight);
-  const rows = [
-    row(words["info.picture"](), film, here, placed.picture),
-    row(words["info.range"](), filmRange(how), rangeName(how.picture.shown), placed.range),
-    row(words["info.sound"](), sound && !soundReplaced(how) ? filmSound(sound) : undefined, sound && soundHere(how, sound), placed.sound),
-    subtitleRow,
-  ];
-  const said = (causes && limitSummary(how, causes)) ?? summary(how);
+  const soundRow = row(words["info.sound"](), sound && !soundReplaced(how) ? filmSound(sound) : undefined, sound && soundHere(how, sound), placed.sound);
+  const rows = [row(words["info.picture"](), film, here, placed.picture), rangeRow(how, placed.range), soundRow, subtitleRow];
+  const said = leftOutDolbyVision(how.picture)
+    ? leftOutSummary(how, causes, known(soundRow))
+    : (causes && limitSummary(how, causes)) ?? summary(how);
   return {
     summary: said,
     notes: [...placed.file.filter((reason) => reason !== said), ...(version ? [version] : [])],

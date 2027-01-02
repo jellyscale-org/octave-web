@@ -385,7 +385,7 @@ test("a show's page works from the keyboard alone: Play, More, seasons, then the
 test("a season with no episodes says so, and a film that is gone says why", async ({ page }) => {
   await page.goto(titleAddress("empty-show"));
   await expect(page.getByText("No episodes in this season yet")).toBeVisible();
-  await expect(page.getByText("Episodes appear here as soon as they’re added to your library.")).toBeVisible();
+  await expect(page.getByText("Episodes appear here as soon as they’re added.")).toBeVisible();
   await page.goto(`${appAddress}#/title/not-a-title`);
   await expect(page.getByRole("heading", { level: 1, name: "This isn’t available any more." })).toBeVisible();
 });

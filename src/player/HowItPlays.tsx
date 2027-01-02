@@ -8,8 +8,27 @@ import type { PictureLimit } from "../data/pictureLimit.ts";
 import { words } from "../words.ts";
 import type { PlayerSource } from "./engine.ts";
 import { howItPlays, type HowItPlaysView, type HowRow } from "./howItPlays.ts";
+import type { PictureSubtitlesNote } from "./pictureSubtitlesNote.ts";
 import { Popover, useSheet } from "./Popover.tsx";
 import { TechnicalDetails } from "./TechnicalDetails.tsx";
+
+// Where the names would take more than two lines, the languages are only counted. The names' own box has one rectangle
+// for each line they are on.
+function PicturesNote({ note }: { note: PictureSubtitlesNote }) {
+  const names = useRef<HTMLSpanElement>(null);
+  const [tooLong, setTooLong] = useState(false);
+  useLayoutEffect(() => {
+    if ((names.current?.getClientRects().length ?? 0) > 2) setTooLong(true);
+  }, []);
+  const named = tooLong ? undefined : note.names;
+  return (
+    <span className="player-how__why">
+      {named && <span ref={names}>{named}</span>}
+      {named ? note.sentence.slice(named.length) : (tooLong && note.counted) || note.sentence}
+      {note.copies && ` ${note.copies}`}
+    </span>
+  );
+}
 
 // A value that differs from the film's is SemiBold, its reason beneath; one that matches is regular weight.
 function Here({ row }: { row: HowRow }) {
@@ -17,6 +36,7 @@ function Here({ row }: { row: HowRow }) {
     <>
       {row.here && <span className={row.differs ? "player-how__value player-how__value--differs" : "player-how__value"}>{row.here}</span>}
       {row.why && <span className="player-how__why">{row.why}</span>}
+      {row.pictures && <PicturesNote key={row.pictures.sentence} note={row.pictures} />}
     </>
   );
 }
@@ -217,7 +237,7 @@ export function HowItPlays({ how, kind, sound, subtitles, showing, tracks, versi
       </Popover>
     );
   }
-  if (!startingAgain || !lastFacts.current) lastFacts.current = howItPlays({ how, sound, subtitles, version, limit, heldByScreen });
+  if (!startingAgain || !lastFacts.current) lastFacts.current = howItPlays({ how, sound, subtitles, tracks, version, limit, heldByScreen });
   const facts = lastFacts.current;
   return (
     <Popover name="info" label={label} onClose={onClose}>

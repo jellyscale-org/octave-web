@@ -5,7 +5,7 @@ import { channelLayout, formatName, formatOf } from "../data/soundNames.ts";
 import { isolate, shortName } from "../data/untrusted.ts";
 import { words } from "../words.ts";
 import type { PlayerSource } from "./engine.ts";
-import { asItIs, capitalized, filmRange, rangeName, soundReplaced } from "./howItPlays.ts";
+import { asItIs, capitalized, filmRange, leftOutDolbyVision, rangeName, soundReplaced } from "./howItPlays.ts";
 
 // Technical details, inside How it plays: the original's exact facts beside what arrives here. A fact the server's
 // answer doesn't give is left out, as in How it plays.
@@ -100,13 +100,9 @@ function rangeDelivered({ sent, hdr, shown, sourceProfile, deliveredProfile }: H
   return (shown === "dolby-vision" ? profileName(deliveredProfile) : undefined) ?? rangeName(shown);
 }
 
-// A Profile 7 film in HDR10 with nothing re-encoded: the file is as it is, and the picture is only its base layer.
-function onlyBaseLayer({ sent, shown, sourceProfile, deliveredProfile }: How["picture"]): boolean {
-  return asItIs(sent) && shown === "hdr10" && sourceProfile === "7.6" && deliveredProfile === "hdr10";
-}
-
 function rangeLine(picture: How["picture"], original: string | undefined): DetailLine | undefined {
-  if (onlyBaseLayer(picture)) return { text: words["picture.hdr10"](), differs: true, note: words["info.baseLayerOnly"]() };
+  // With its Dolby Vision left out, the file is as it is and the picture is only its base layer.
+  if (leftOutDolbyVision(picture)) return { text: words["picture.hdr10"](), differs: true, note: words["info.baseLayerOnly"]() };
   return delivered(rangeDelivered(picture), original, stateOf(picture.sent));
 }
 
@@ -150,8 +146,8 @@ function audioRow(how: How, track: Track | undefined): DetailRow {
   return { part, original, delivered: known([delivered(here.format, film.format), delivered(soundFacts(here), facts, state)]) };
 }
 
-// This player shows every subtitle as WebVTT, from its own link or from the stream. A text copy read from pictures is
-// named by those pictures, which are what the film has.
+// Text arrives as WebVTT, from its own link or from the stream; a track of pictures is drawn beside the film as it is.
+// A text copy read from pictures is named by those pictures, which are what the film has.
 function subtitlesRow(showing: string | undefined, tracks: readonly Track[]): DetailRow {
   const part = words["heading.subtitles"]();
   if (showing === undefined) return { part, original: [], delivered: [{ text: words["tracks.off"](), differs: false }] };
@@ -159,7 +155,8 @@ function subtitlesRow(showing: string | undefined, tracks: readonly Track[]): De
   const source = tracks.find((track) => track.id === shown?.derivedFrom) ?? shown;
   const format = named(subtitleFormats, source?.codec);
   const place = source && words[source.beside ? "info.sidecar" : "info.inFile"]();
-  const line = delivered(words["info.formatWebVtt"](), format);
+  const drawn = shown?.image === true && !shown.text;
+  const line = drawn ? { text: words["info.pictures"](), differs: false } : delivered(words["info.formatWebVtt"](), format);
   return { part, original: known([format, place]), delivered: known([line]) };
 }
 

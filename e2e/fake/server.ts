@@ -1010,6 +1010,21 @@ titleDetails.set("film-margins", film("film-margins", "Margins", 2015, [
     track("margins-french", "subtitle", "fra", { codec: "dvd_subtitle", text: false, image: true, beside: true }),
   ]),
 ]));
+// Films with picture files beside them in three languages and no other subtitles: short names, and names too long to
+// be said in two lines.
+const besidePictures = (film: string, language: string) =>
+  track(`${film}-${language}`, "subtitle", language, { codec: "dvd_subtitle", text: false, image: true, beside: true });
+for (const [id, name, languages] of [
+  ["film-atlases", "Atlases", ["fra", "deu", "jpn"]],
+  ["film-highlands", "Highlands", ["ckb", "gla", "fry"]],
+] as const) {
+  titleDetails.set(id, film(id, name, 2016, [
+    ready(`${id}-version`, 90, 1920, "sdr", [
+      track(`${id}-audio`, "audio", "eng", { default: true, codec: "aac" }),
+      ...languages.map((language) => besidePictures(id, language)),
+    ]),
+  ]));
+}
 // A film whose subtitle tracks are told apart only by their files' titles, with two English tracks alike in every way,
 // and a second version whose two French tracks are alike too.
 titleDetails.set("film-accents", film("film-accents", "Accents", 2017, [
