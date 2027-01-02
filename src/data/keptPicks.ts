@@ -1,27 +1,26 @@
-import type { Track } from "../contract/models.ts";
-import { profileState, switchingProfile } from "../signIn/profiles.ts";
+import type { Track, TrackPicks } from "../contract/models.ts";
+import { switchingProfile } from "../signIn/profiles.ts";
 import { loadTrackPicks, writeTrackPicks } from "../signIn/trackPicks.ts";
-import { keptTracksSignal, loadKeptTraits, saveKeptTraits, type TrackKind } from "./preferences.ts";
-import { traitsOf, type KeptChoice } from "./trackTraits.ts";
+import { keptTracksSignal } from "./preferences.ts";
 
-// The tracks a profile keeps for a film or a show: the server keeps their ids, this browser what they are.
+// The sound and subtitles a profile keeps for a film or a show. The server keeps them, and Play applies them.
 
-export interface KeptPicks {
-  readonly audio?: KeptChoice;
-  readonly subtitles?: KeptChoice;
-}
+export type TrackKind = "audio" | "subtitle";
 
-// How long Play and a title page's pickers wait for the kept choice before going on without it.
+// How long Play and a title page wait for a choice still being saved before they ask without it.
 export const keptWaitMs = 1000;
 
-// A write replaces the whole pair, so each one for a title starts from what the one before left, and a read waits for
-// them.
+// A write replaces the whole choice, so each one for a title starts from what the one before left.
 const writing = new Map<string, Promise<unknown>>();
+
+// What each title was last answered to keep, by a save made since this page loaded, until the profile goes.
+const saved = new Map<string, { readonly picks: TrackPicks; readonly cleared: AbortSignal }>();
 
 // Told once a pick has been written, or has failed to be.
 const keptListeners = new Set<() => void>();
-export function onPickWritten(listener: () => void): void {
+export function onPickWritten(listener: () => void): () => void {
   keptListeners.add(listener);
+  return () => keptListeners.delete(listener);
 }
 
 const givenUp = (signal: AbortSignal) => new Promise<void>((resolve) => {
@@ -29,60 +28,41 @@ const givenUp = (signal: AbortSignal) => new Promise<void>((resolve) => {
   signal.addEventListener("abort", () => resolve(), { once: true });
 });
 
-const profileId = () => profileState().current?.id ?? null;
-
-function choiceOf(titleId: string, kind: TrackKind, trackId: string | null): KeptChoice | undefined {
-  if (trackId === null) return undefined;
-  const like = loadKeptTraits(profileId(), titleId, kind, trackId);
-  return { trackId, ...(like && { like }) };
+// What was last saved here for the title, once any save on its way has landed or the wait is over.
+export async function savedPicks(titleId: string, signal: AbortSignal): Promise<TrackPicks | undefined> {
+  await Promise.race([writing.get(titleId), givenUp(AbortSignal.any([signal, AbortSignal.timeout(keptWaitMs)]))]);
+  const last = saved.get(titleId);
+  return last?.cleared.aborted ? undefined : last?.picks;
 }
 
-export async function loadKeptPicks(titleId: string, signal: AbortSignal): Promise<KeptPicks> {
-  const waiting = AbortSignal.any([signal, AbortSignal.timeout(keptWaitMs)]);
-  // Only the wait is cut short: a request is left the time the server is owed to answer it.
-  const read = Promise.resolve(writing.get(titleId)).then(() => (waiting.aborted ? undefined : loadTrackPicks(titleId, signal)));
-  const pair = await Promise.race([read, givenUp(waiting)]);
-  if (!pair) return {};
-  const audio = choiceOf(titleId, "audio", pair.audioTrackId);
-  const subtitles = choiceOf(titleId, "subtitle", pair.subtitleTrackId);
-  return { ...(audio && { audio }), ...(subtitles && { subtitles }) };
+// A subtitle kept ends a kept Off. A text copy made of a picture subtitle is never kept: picking one keeps neither a
+// subtitle nor Off, so the choice just left can't come back.
+function changeOf(kind: TrackKind, chosen: Track | "off" | null): Partial<TrackPicks> {
+  const trackId = chosen === null || chosen === "off" || chosen.derivedFrom !== undefined ? null : chosen.id;
+  return kind === "audio" ? { audioTrackId: trackId } : { subtitleTrackId: trackId, subtitlesOff: chosen === "off" };
 }
 
 // A write goes out only while no sign-out or profile switch has begun since the pick, so it is never made for someone
 // else, and one already on its way is given up.
-async function write(profile: string | null, cleared: AbortSignal, titleId: string, kind: TrackKind, kept: Required<KeptChoice> | null): Promise<boolean> {
+async function write(cleared: AbortSignal, titleId: string, change: Partial<TrackPicks>): Promise<TrackPicks | undefined> {
   const stale = () => cleared.aborted || switchingProfile();
-  if (stale()) return false;
-  const pair = await loadTrackPicks(titleId, cleared);
-  if (!pair || stale()) return false;
-  const trackId = kept?.trackId ?? null;
-  const change = kind === "audio" ? { audioTrackId: trackId } : { subtitleTrackId: trackId };
-  if (!(await writeTrackPicks(titleId, { ...pair, ...change }, cleared))) return false;
-  if (!cleared.aborted) saveKeptTraits(profile, titleId, kind, kept);
-  return true;
-}
-
-// The picks as they stand once this one is saved, by the same rule as the save.
-export function keptWith(kept: KeptPicks, kind: TrackKind, track: Track | null, among?: readonly Track[]): KeptPicks {
-  const picks: { -readonly [Slot in keyof KeptPicks]: KeptPicks[Slot] } = { ...kept };
-  const slot = kind === "audio" ? "audio" : "subtitles";
-  delete picks[slot];
-  if (track && track.derivedFrom === undefined) picks[slot] = { trackId: track.id, like: traitsOf(track, among) };
+  if (stale()) return undefined;
+  const before = await loadTrackPicks(titleId, cleared);
+  if (!before || stale()) return undefined;
+  const picks = await writeTrackPicks(titleId, { ...before, ...change }, cleared);
+  if (!picks || cleared.aborted) return undefined;
+  saved.set(titleId, { picks, cleared });
   return picks;
 }
 
-// Keeps the track as the profile's choice of its kind for the title, or with null keeps none. A text copy made of a
-// picture subtitle is never kept: picking one keeps none, so the choice just left can't come back. False where
-// nothing was kept: what was kept before then stands.
-// `among` is the tracks of the file holding it.
-export function keepPick(titleId: string, kind: TrackKind, track: Track | null, among?: readonly Track[]): Promise<boolean> {
-  const profile = profileId();
-  const chosen = track?.derivedFrom !== undefined ? null : track;
-  const kept = chosen && { trackId: chosen.id, like: traitsOf(chosen, among) };
+// Keeps what the viewer chose of one kind as the profile's choice for the title, and leaves the other kind as it was.
+// Answers all the server then keeps, which may not be this choice: a film keeps no commentary. Nothing where the save
+// failed: what was kept before then stands.
+export function keepPick(titleId: string, kind: TrackKind, chosen: Track | "off" | null): Promise<TrackPicks | undefined> {
   const cleared = keptTracksSignal();
   const before = writing.get(titleId) ?? Promise.resolve();
-  const written = before.then(() => write(profile, cleared, titleId, kind, kept)).catch(() => false);
+  const written = before.then(() => write(cleared, titleId, changeOf(kind, chosen))).catch(() => undefined);
   writing.set(titleId, written);
-  void written.then(() => keptListeners.forEach((kept) => kept()));
+  void written.then(() => keptListeners.forEach((listener) => listener()));
   return written;
 }

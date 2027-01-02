@@ -36,13 +36,6 @@ export function tracksByVersion(versions: readonly Version[], kind: Track["kind"
   return versions.map((version) => ({ versionId: version.id, tracks: (version.tracks ?? []).filter((track) => track.kind === kind) }));
 }
 
-// The tracks, of one kind, of each version that might play: the one asked for, or else each the server may choose.
-export function tracksOfVersions(versions: readonly VersionTracks[] | undefined, versionId: string | undefined): readonly (readonly Track[])[] {
-  const asked = versions?.find((version) => version.versionId === versionId);
-  if (asked !== undefined) return [asked.tracks];
-  return (versions ?? []).map((version) => version.tracks);
-}
-
 export function sameLanguage(first: string | null | undefined, second: string): boolean {
   const primary = primaryLanguage(first);
   return primary !== undefined && primary === primaryLanguage(second);
@@ -51,11 +44,6 @@ export function sameLanguage(first: string | null | undefined, second: string): 
 // The sound of the film itself: no commentary and no description.
 function plainSounds(tracks: readonly Track[]): Track[] {
   return tracks.filter((track) => !track.commentary && !track.audioDescription);
-}
-
-// The film's own sounds inside the file, the only ones the server starts with unasked.
-function ownSounds(tracks: readonly Track[]): Track[] {
-  return plainSounds(tracks).filter((track) => !track.beside);
 }
 
 // The tracks of one version that are the saved language: an exact language before a shared base language, never a
@@ -68,30 +56,14 @@ function soundsIn(tracks: readonly Track[], language: string): Track[] {
 
 // The track a version plays by default: of those inside the file, the one marked, else the first, whatever kind of
 // sound it is.
-export function defaultSound(tracks: readonly Track[]): Track | undefined {
+function defaultSound(tracks: readonly Track[]): Track | undefined {
   const inside = tracks.filter((track) => !track.beside);
   return inside.find((track) => track.default) ?? inside[0];
-}
-
-// The sound the server plays when asked for none: the one marked original, the default before the others, unless the
-// film has the saved language.
-// shortcut: the server keeps the default where it can't send the original, which only Play's answer can say.
-export function originalSound(saved: string | null | undefined, tracks: readonly Track[]): string | undefined {
-  const sounds = ownSounds(tracks);
-  if (saved && sounds.some((track) => sameLanguage(track.language, saved))) return undefined;
-  return defaultSound(sounds.filter((track) => track.original === true))?.id;
 }
 
 function audioHint(facts: HintFacts): string | undefined {
   if (facts.audioPick !== undefined) return undefined;
   return facts.languages?.audio ?? undefined;
-}
-
-// The sound a version is expected to start with when none is picked: the saved language's, else the original.
-export function expectedSound(saved: string | undefined, tracks: readonly Track[]): Track | undefined {
-  const inSaved = saved ? soundsIn(ownSounds(tracks), saved)[0] : undefined;
-  const original = originalSound(saved, tracks);
-  return inSaved ?? tracks.find((track) => track.id === original);
 }
 
 function subtitleHint({ languages, subtitlePick, subtitlesChosen }: HintFacts): Pick<LanguageWishes, "subtitles" | "mode"> {

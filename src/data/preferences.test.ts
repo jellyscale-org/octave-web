@@ -3,9 +3,6 @@ import { beforeEach, test } from "node:test";
 import {
   clearBrowseChoices,
   clearKeptTracks,
-  keptTitlesAtMost,
-  loadKeptTraits,
-  saveKeptTraits,
   defaultBrowseChoices,
   defaultPreferences,
   loadBrowseChoices,
@@ -209,46 +206,10 @@ test("a change heard while storage can't be reached tells no one and throws noth
   }
 });
 
-const spanish = { language: "spa", default: false, commentary: true, audioDescription: false, forced: false, hearingImpaired: false };
-
-test("a kept track is remembered for its profile and title, and only while the server still keeps that track", () => {
-  assert.equal(saveKeptTraits("robin", "show-1", "audio", { trackId: "ep1.1", like: spanish }), true);
-  assert.equal(saveKeptTraits("robin", "show-1", "subtitle", { trackId: "ep1.4", like: spanish }), true);
-  assert.deepEqual(loadKeptTraits("robin", "show-1", "audio", "ep1.1"), spanish);
-  assert.deepEqual(loadKeptTraits("robin", "show-1", "subtitle", "ep1.4"), spanish);
-  assert.equal(loadKeptTraits("robin", "show-1", "audio", "ep1.2"), undefined);
-  assert.equal(loadKeptTraits("maya", "show-1", "audio", "ep1.1"), undefined);
-  assert.equal(loadKeptTraits("robin", "show-2", "audio", "ep1.1"), undefined);
-
-  saveKeptTraits("robin", "show-1", "audio", null);
-  assert.equal(loadKeptTraits("robin", "show-1", "audio", "ep1.1"), undefined);
-  assert.deepEqual(loadKeptTraits("robin", "show-1", "subtitle", "ep1.4"), spanish);
-});
-
-test("nothing beyond the kept track's id, language and kind is stored, and anything else is ignored", () => {
-  saveKeptTraits("robin", "show-1", "audio", { trackId: "ep1.1", like: { ...spanish, title: "Director" } as typeof spanish });
-  assert.doesNotMatch(stored.get("octave.web.kept-tracks.1") ?? "", /Director/);
-  assert.equal(saveKeptTraits("robin", "show-1", "audio", { trackId: "two words", like: spanish }), false);
-  assert.equal(saveKeptTraits("robin", "show-1", "audio", { trackId: "ep1.1", like: { ...spanish, language: "<script>" } }), false);
-
-  store([["robin", "show-1", { audio: { trackId: "ep1.1", like: { ...spanish, forced: "yes" } } }]], "octave.web.kept-tracks.1");
-  assert.equal(loadKeptTraits("robin", "show-1", "audio", "ep1.1"), undefined);
-  store("not json", "octave.web.kept-tracks.1");
-  assert.equal(loadKeptTraits("robin", "show-1", "audio", "ep1.1"), undefined);
-});
-
-test("only the most recently kept titles stay, and clearing forgets them all", () => {
-  for (let index = 0; index <= keptTitlesAtMost; index += 1) saveKeptTraits("robin", `title-${index}`, "audio", { trackId: "a", like: spanish });
-  assert.equal(loadKeptTraits("robin", "title-0", "audio", "a"), undefined);
-  assert.deepEqual(loadKeptTraits("robin", "title-1", "audio", "a"), spanish);
+test("clearing the kept tracks removes what an earlier release remembered of them", () => {
+  store([["robin", "show-1", {}]], "octave.web.kept-tracks.1");
   clearKeptTracks();
-  assert.equal(loadKeptTraits("robin", "title-1", "audio", "a"), undefined);
-});
-
-test("a title with nothing kept any more holds no place among the kept ones", () => {
-  saveKeptTraits("robin", "show-1", "audio", { trackId: "a", like: spanish });
-  saveKeptTraits("robin", "show-1", "audio", null);
-  assert.deepEqual(JSON.parse(stored.get("octave.web.kept-tracks.1") ?? ""), []);
+  assert.equal(stored.has("octave.web.kept-tracks.1"), false);
 });
 
 test("the picture limit is kept, cleared by choosing none, and only a listed size is read or written", () => {

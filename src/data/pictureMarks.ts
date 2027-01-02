@@ -54,7 +54,7 @@ export function forgetPictureMarks() {
 
 onPickWritten(forgetPictureMarks);
 
-// Play carries the profile's kept tracks, which the server's answer doesn't allow for; unreadable picks are unknown.
+// Play uses the tracks the profile keeps, which the server's answer doesn't allow for; unreadable picks are unknown.
 async function carriesPicks(picksId: string, read: Map<string, Promise<boolean | undefined>>) {
   let answer = read.get(picksId);
   if (!answer) {

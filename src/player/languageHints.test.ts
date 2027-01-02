@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Track } from "../contract/models.ts";
 import type { Languages } from "../data/languagePreferences.ts";
-import { hintsFor, hintsToTell, originalSound, unmetNotes, type HintFacts } from "./languageHints.ts";
+import { hintsFor, hintsToTell, unmetNotes, type HintFacts } from "./languageHints.ts";
 
 function track(id: string, kind: string, language: string, marks: Partial<Track> = {}): Track {
   const text = kind === "subtitle";
@@ -36,8 +36,6 @@ test("a hint is unmet only where the film has no sound or no subtitle in that la
   assert.deepEqual(unmetNotes({ audio: "qaa", subtitles: "qaa" }, tracks, "film"), {});
 });
 
-const tracksFrenchSecond = [track("sound-en", "audio", "eng", { default: true }), track("sound-fr", "audio", "fra")];
-
 function facts(languages: Languages, marks: Partial<HintFacts> = {}): HintFacts {
   return { languages, audioPick: undefined, subtitlePick: undefined, subtitlesChosen: false, ...marks };
 }
@@ -59,19 +57,4 @@ test("a subtitle language the server says isn't needed, or that the viewer turne
 
 test("a profile with no subtitle language hints none", () => {
   assert.deepEqual(hintsFor(facts({ audio: null, subtitles: "always", subtitleLanguage: null })), {});
-});
-
-test("with no sound asked for, the one marked original plays, unless the film has the saved language", () => {
-  const dubbed = [
-    track("dub-en", "audio", "eng", { default: true }),
-    track("commentary-ja", "audio", "jpn", { original: true, commentary: true }),
-    track("beside-ja", "audio", "jpn", { original: true, beside: true }),
-    track("original-ja", "audio", "jpn", { original: true }),
-  ];
-  assert.equal(originalSound(null, dubbed), "original-ja");
-  assert.equal(originalSound("fra", dubbed), "original-ja");
-  assert.equal(originalSound("eng", dubbed), undefined);
-  assert.equal(originalSound(null, tracksFrenchSecond), undefined);
-  // Of two marked original, the default one.
-  assert.equal(originalSound(null, [track("a", "audio", "eng", { original: true }), track("b", "audio", "fra", { original: true, default: true })]), "b");
 });

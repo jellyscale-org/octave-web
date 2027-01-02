@@ -42,7 +42,7 @@ export function Notice({ notice, kind, onFocusLost }: {
   kind: string;
   onFocusLost: () => void;
 }) {
-  const { showing, besideBar, sound, lostTrack, slowTrack, close } = notice;
+  const { showing, besideBar, sound, lost, slowTrack, close } = notice;
   const warning = showing === "endsSoon" && (
     <Panel
       name="ends-soon"
@@ -65,8 +65,13 @@ export function Notice({ notice, kind, onFocusLost }: {
               body={sound.previous === undefined ? undefined : words["player.refusedSound.playing"]({ previous: sound.previous })}
             />
           )}
-          {showing === "lostSubtitles" && lostTrack !== undefined && (
-            <Panel name="note" icon={info} title={words["player.lostSubtitles.title"]({ track: lostTrack })} body={words["player.lostSubtitles.body"]()} />
+          {showing === "lostSubtitles" && lost && (
+            <Panel
+              name="note"
+              icon={info}
+              title={words["player.lostSubtitles.title"]({ track: lost.track })}
+              body={lost.instead === undefined ? words["player.lostSubtitles.body"]() : words["player.lostSubtitles.showing"]({ track: lost.instead })}
+            />
           )}
           {showing === "slowSubtitles" && slowTrack !== undefined && (
             <Panel name="note" icon={info} title={words["player.slowSubtitles.title"]({ track: slowTrack })} body={words["player.slowSubtitles.body"]()} />

@@ -40,7 +40,7 @@ import { placeLoader } from "./placeLoader.ts";
 import { useOpening, type OpeningPhase } from "./useOpening.ts";
 import { useResumedAt } from "./useResumedAt.ts";
 import type { SubtitleChoice } from "./subtitleChoices.ts";
-import { subtitleForC } from "./forcedSubtitles.ts";
+import { signsHeldOff, subtitleForC } from "./forcedSubtitles.ts";
 import { useLostSubtitles } from "./useLostSubtitles.ts";
 import { subtitleFoot, subtitleSize } from "./subtitleFoot.ts";
 import type { UnmetNotes } from "./languageHints.ts";
@@ -76,8 +76,8 @@ export interface PlayerProps {
   // How it plays says why for each subtitle of pictures this browser can't show.
   // The title's subtitles to choose from.
   subtitles?: SubtitleChoice;
-  // What the profile keeps for this film or show: whether the sound playing is it, and the subtitle it keeps.
-  kept?: { title: string; sound: boolean; subtitleId?: string };
+  // What the profile keeps for this film or show: whether the sound playing is it, and the subtitle or the Off it keeps.
+  kept?: { title: string; sound: boolean; subtitleId?: string; subtitlesOff?: boolean };
   // The viewer chose Off in the title page's Subtitles pill: the film starts with subtitles off, whatever the stream
   // offers. A choice made in the menu after it stands.
   subtitlesOff?: boolean;
@@ -207,11 +207,11 @@ function stepOf(opening: OpeningPhase): "waiting" | Opening["name"] | undefined 
   return opening.name;
 }
 
-// Said while the sound playing or the subtitle showing is the one the profile keeps.
+// Said while the sound playing, or the subtitle or Off in use, is the one the profile keeps.
 function keptLine(kept: PlayerProps["kept"], tracks: Tracks): string | undefined {
   if (!kept?.title) return undefined;
-  const subtitleShows = kept.subtitleId !== undefined && kept.subtitleId === tracks.subtitleId;
-  if (!kept.sound && !subtitleShows) return undefined;
+  const subtitleInUse = tracks.subtitleId === undefined ? kept.subtitlesOff === true : tracks.subtitleId === kept.subtitleId;
+  if (!kept.sound && !subtitleInUse) return undefined;
   return words["tracks.keptFor"]({ title: kept.title });
 }
 
@@ -283,14 +283,17 @@ export function Player({ title, episode, artwork, kind, back, source, moved, how
   // A subtitle the Play was to bring and didn't leaves subtitles off, as the notice over the film says, the stream's
   // default too, until a later Play brings one.
   const leftOff = subtitles?.pickedId === undefined && (subtitles?.undeliverable ?? subtitles?.missed) !== undefined;
+  // So does a kept Off, the file's own default and signs included, until the viewer chooses a subtitle.
+  const keptOff = kept?.subtitlesOff === true && subtitles?.pickedId === undefined;
   const offAppliedTo = useRef<string>(undefined);
   const subtitleTracks = engine.tracks.subtitles.length;
   useEffect(() => {
     // Only once the engine is there to be told: a file lists its subtitles as it starts.
-    if (!(holdOff.current || leftOff) || !engine.started || subtitleTracks === 0 || offAppliedTo.current === source.link) return;
+    const off = holdOff.current || leftOff || (keptOff && chosenSubtitle.current === undefined);
+    if (!off || !engine.started || subtitleTracks === 0 || offAppliedTo.current === source.link) return;
     offAppliedTo.current = source.link;
     engine.chooseSubtitles(undefined);
-  }, [subtitleTracks, engine, source.link, leftOff]);
+  }, [subtitleTracks, engine, source.link, leftOff, keptOff]);
   const { phase: opening, resumed, askPaused } = useOpening(video, engine.started, engine.failed, (openedPartway) => {
     if (openedPartway) band.show();
     // A page the countdown or Next episode took the viewer to gives the keyboard to its transport once it has opened.
@@ -457,7 +460,9 @@ export function Player({ title, episode, artwork, kind, back, source, moved, how
       if (action === "subtitles") {
         // A kept subtitle is one the viewer chose, on an earlier visit.
         const chosen = kept?.subtitleId === undefined ? handPicked.current : new Set([...handPicked.current, kept.subtitleId]);
-        return toggleSubtitles(tracks, (id) => chooseSubtitles(id, true), lastSubtitle.current, chosen, playingSound?.language ?? undefined);
+        const sound = playingSound?.language ?? undefined;
+        const last = lastSubtitle.current ?? (kept?.subtitlesOff ? signsHeldOff(tracks.subtitles, sound) : undefined);
+        return toggleSubtitles(tracks, (id) => chooseSubtitles(id, true), last, chosen, sound);
       }
       if (action === "nextEpisode") return playNext();
       perform(action, controls);

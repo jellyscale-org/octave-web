@@ -1,5 +1,5 @@
 import { decodePlayabilityAnswer } from "../contract/answers.ts";
-import type { DeviceStatement, Version } from "../contract/models.ts";
+import type { DeviceStatement, Version, WouldPlayAnswer, WouldPlayRequest } from "../contract/models.ts";
 import { callServer } from "../signIn/client.ts";
 
 // The versions the server says can't play on this device, each with its reason.
@@ -7,28 +7,35 @@ export type CannotPlayHere = ReadonlyMap<string, string>;
 
 export const noneRuledOut: CannotPlayHere = new Map();
 
+export interface Playability {
+  readonly cannot: CannotPlayHere;
+  // What Play would choose now; none where it would refuse.
+  readonly wouldPlay?: WouldPlayAnswer;
+}
+
 // Only a plain no counts. A version left out, an empty list and an answer that can't be read leave it unknown, and
 // unknown counts as playable: Play decides.
-export function cannotPlayHere(body: unknown): CannotPlayHere {
+export function readPlayability(body: unknown): Playability {
   try {
-    const noes = decodePlayabilityAnswer(body).versions.filter((version) => !version.playableHere.playable);
-    return new Map(noes.map((version) => [version.id, version.playableHere.reason ?? ""]));
+    const { versions, wouldPlay } = decodePlayabilityAnswer(body);
+    const noes = versions.filter((version) => !version.playableHere.playable);
+    return { cannot: new Map(noes.map((version) => [version.id, version.playableHere.reason ?? ""])), wouldPlay };
   } catch {
-    return noneRuledOut;
+    return { cannot: noneRuledOut };
   }
 }
 
-export async function askPlayability(titleId: string, device: DeviceStatement, signal: AbortSignal): Promise<CannotPlayHere> {
-  const answer = await callServer("getTitlePlayability", { titleId, body: { device }, signal });
-  return answer.kind === "ok" ? cannotPlayHere(answer.body) : noneRuledOut;
+export async function askPlayability(titleId: string, device: DeviceStatement, wouldPlay: WouldPlayRequest, signal: AbortSignal): Promise<Playability | undefined> {
+  const answer = await callServer("getTitlePlayability", { titleId, body: { device, wouldPlay }, signal });
+  return answer.kind === "ok" ? readPlayability(answer.body) : undefined;
 }
 
 // The version a page shows where not the first listed: the viewer's choice while it is listed and can play, else the
-// first that plays where the first listed can't.
-export function versionShown(ready: readonly Version[], chosen: string | undefined, cannot: CannotPlayHere): string | undefined {
+// one Play would choose, else the first that plays where the first listed can't.
+export function versionShown(ready: readonly Version[], chosen: string | undefined, cannot: CannotPlayHere, wouldPlay?: string): string | undefined {
   const playable = ready.filter((version) => !cannot.has(version.id));
   if (playable.some((version) => version.id === chosen)) return chosen;
-  const first = playable[0];
+  const first = playable.find((version) => version.id === wouldPlay) ?? playable[0];
   return first === ready[0] ? undefined : first?.id;
 }
 

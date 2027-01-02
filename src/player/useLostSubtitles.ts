@@ -6,6 +6,8 @@ export interface LostSubtitles {
   // The engine's own record of the failure, a new one for each, so each is told once.
   readonly failure: object;
   readonly track: string;
+  // The subtitles that show in place of ones the server didn't send.
+  readonly instead?: string;
 }
 
 // The player's tracks with the title's subtitles in them, and each that didn't load: one the player failed to fetch,
@@ -36,7 +38,8 @@ export function useLostSubtitles(engineTracks: Tracks, choice: SubtitleChoice | 
   }
   for (const told of [refused, choice?.missed]) {
     const row = tracks.subtitles.find((track) => track.id === told?.id);
-    if (told && row) lost.push({ failure: told, track: row.label });
+    const showing = tracks.subtitles.find((track) => track.id === tracks.subtitleId && track.id !== told?.id);
+    if (told && row) lost.push({ failure: told, track: row.label, instead: showing?.label });
   }
   return { tracks, lost };
 }

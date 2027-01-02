@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { subtitleForC } from "./forcedSubtitles.ts";
+import { signsHeldOff, subtitleForC } from "./forcedSubtitles.ts";
 
 const row = (id: string, language: string, marks: { forced?: boolean; textCopy?: boolean; disabled?: boolean } = {}) => ({ id, label: id, language, ...marks });
 const menu = [row("french", "fra"), row("signs", "eng", { forced: true }), row("copy", "eng", { textCopy: true }), row("broken", "eng", { disabled: true }), row("english", "eng")];
@@ -21,4 +21,10 @@ test("with no full track C brings back the signs it turned off, never a text cop
   const signsAndCopy = [row("signs", "eng", { forced: true }), row("copy", "eng", { textCopy: true })];
   assert.equal(subtitleForC(signsAndCopy, "signs", new Set(), "eng"), "signs");
   assert.equal(subtitleForC(signsAndCopy, undefined, new Set(), "eng"), undefined);
+});
+
+test("the signs a kept Off hides are those of the sound's language", () => {
+  assert.equal(signsHeldOff(menu, "en"), "signs");
+  assert.equal(signsHeldOff(menu, "jpn"), undefined);
+  assert.equal(signsHeldOff(menu, undefined), undefined);
 });

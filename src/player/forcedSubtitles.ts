@@ -28,6 +28,12 @@ export function subtitleForC(rows: readonly SubtitleRow[], lastPlayed: string | 
   return (full.find((row) => language !== undefined && primaryLanguage(row.language) === language) ?? full[0] ?? last)?.id;
 }
 
+// The signs in the sound's language, which a kept Off hides and only C can bring back.
+export function signsHeldOff(rows: readonly SubtitleRow[], sound: string | undefined): string | undefined {
+  const language = primaryLanguage(sound);
+  return rows.find((row) => row.forced && !row.disabled && !row.textCopy && language !== undefined && primaryLanguage(row.language) === language)?.id;
+}
+
 // The answer, or nothing once the wait is over.
 function answeredWithin<Answer>(answer: Promise<Answer>, ms: number): Promise<Answer | undefined> {
   return new Promise((resolve, reject) => {
@@ -54,6 +60,11 @@ export interface SecondPlay {
 // The server's reasons for not sending a track that no new Play changes.
 const neverSent: ReadonlySet<string | null | undefined> = new Set(["cannot-play", "player-cannot-show"]);
 
+// Whether no new Play would send this subtitle either.
+export function isNeverSent({ subtitles }: Playback, id: string): boolean {
+  return neverSent.has(subtitles.find((track) => track.trackId === id)?.reason);
+}
+
 // What the server was to show by itself and says it didn't send, the signs before a subtitle in the saved language.
 export function notDelivered({ language, languageTrackId, signs, signsTrackId }: SubtitleWishes = {}): { id: string; isSigns: boolean } | undefined {
   if (signs === "not-delivered" && signsTrackId !== undefined) return { id: signsTrackId, isSigns: true };
@@ -69,7 +80,7 @@ export async function withSigns(playback: Playback, alreadyRefused: ReadonlySet<
   if (unsent === undefined || playback.selectedSubtitleTrackId !== undefined) return { playback };
   const { id, isSigns } = unsent;
   const reason = playback.subtitles.find((track) => track.trackId === id)?.reason;
-  if (neverSent.has(reason) || alreadyRefused.has(id)) return { playback, refused: id };
+  if (isNeverSent(playback, id) || alreadyRefused.has(id)) return { playback, refused: id };
   if (!isSigns || reason !== "not-yet") return { playback, missed: id };
   const asking = plays.ask(id);
   const answer = await answeredWithin(asking, forcedLimitMs).catch(() => undefined);

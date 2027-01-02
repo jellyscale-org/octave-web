@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { keepPick, loadKeptPicks } from "../data/keptPicks.ts";
+import { keepPick, savedPicks } from "../data/keptPicks.ts";
 import { loadPreferences } from "../data/preferences.ts";
 import { endPlayback, playbackDelivery, playLanguages, reportPlayback, serverAnswers, startPlayback } from "../data/playbacks.ts";
 import { deviceStatement } from "./deviceStatement.ts";
@@ -23,7 +23,7 @@ const server: PlaybackServer = {
   statement: deviceStatement,
   typePlays: mediaSourcePlays,
   languages: playLanguages,
-  keptPicks: loadKeptPicks,
+  savedPicks,
   keepPick,
   savedLimit: () => loadPreferences().pictureLimit ?? null,
   linkAnswers: async (link, kind) => {

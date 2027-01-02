@@ -332,6 +332,7 @@ export const words = {
   "player.refusedSound.playing": ({ previous }: { previous: string | number }) => `Playing ${previous}.`,
   "player.lostSubtitles.title": ({ track }: { track: string | number }) => `Couldn’t load ${track} subtitles.`,
   "player.lostSubtitles.body": () => `Subtitles are off.`,
+  "player.lostSubtitles.showing": ({ track }: { track: string | number }) => `Showing ${track} subtitles.`,
   "player.slowSubtitles.title": ({ track }: { track: string | number }) => `${track} subtitles are still loading.`,
   "player.slowSubtitles.body": () => `They’ll show when they’re ready.`,
   "player.smallWindow.title": () => `These subtitles can’t show in the small window.`,
