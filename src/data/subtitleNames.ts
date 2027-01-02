@@ -108,10 +108,17 @@ function variantsOf(track: Track): Variants {
   };
 }
 
-function marksOf({ title, forced, audioDescription, hearingImpaired, commentary }: Track): TrackMarks {
+// Signs and foreign words: the file's mark, the server's reading of the title, or a title saying forced and not denying it.
+export function isSigns({ forced, signsAndSongs, title }: Track): boolean {
+  const text = titleWords(title);
+  return forced || signsAndSongs === true || (says(text, "forced") && !says(text, "non forced", "not forced"));
+}
+
+function marksOf(track: Track): TrackMarks {
+  const { title, audioDescription, hearingImpaired, commentary } = track;
   const text = titleWords(title);
   return {
-    forced: forced || says(text, "forced", "signs", "songs"),
+    forced: isSigns(track),
     audioDescription,
     forDeaf: hearingImpaired || says(text, "sdh", "cc", "hi"),
     commentary: commentary || says(text, "commentary"),
