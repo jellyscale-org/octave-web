@@ -63,7 +63,7 @@ const pictureWays = new Set(["size-not-played", "interlaced-not-played", "range-
 // The reasons whose words say the picture was converted.
 const saysPictureConverted = new Set([
   "rendition-chosen", "picture-not-played", "size-not-played", "interlaced-not-played", "frame-rate-not-played", "failed-on-device",
-  "picture-not-kept", "standard-range", "machines-too-slow",
+  "picture-not-kept", "standard-range", "machines-too-slow", "machines-busy",
 ]);
 
 // A part sent as it is wasn't converted, whatever the reason beside it says.
@@ -92,6 +92,11 @@ function soundReason(how: How, track: Track | undefined): Reason | undefined {
   const format = formatName(filmCodec, track?.profile);
   if (!format) return { place: "sound", text: words["tracks.convertedUnknownFormat"]() };
   return { place: "sound", text: words["info.soundNotPlayed"]({ format }) };
+}
+
+// Busy machines are why HDR couldn't be converted, unless the device can't play the range or a slower limit is named.
+function busyCostHdr({ why }: How): boolean {
+  return why.includes("machines-busy") && why.includes("standard-range") && !why.includes("range-not-played") && !why.includes("machines-too-slow");
 }
 
 function reasonFor(code: string, how: How, track: Track | undefined): Reason | undefined {
@@ -123,9 +128,11 @@ function reasonFor(code: string, how: How, track: Track | undefined): Reason | u
       return { place: "picture", text: words["info.pictureNotKept"]() };
     case "range-not-converted":
       return { place: "range", text: words["info.rangeNotConverted"]() };
-    // Each of the next two pairs comes together, and the more exact reason stands for both.
+    // Each of the next pairs comes together, and the more exact reason stands for both.
     case "standard-range":
-      return how.why.includes("machines-too-slow") ? undefined : { place: "range", text: words["info.standardRangeMade"]() };
+      return how.why.includes("machines-too-slow") || busyCostHdr(how) ? undefined : { place: "range", text: words["info.standardRangeMade"]() };
+    case "machines-busy":
+      return busyCostHdr(how) ? { place: "range", text: words["info.machinesBusy"]() } : undefined;
     case "machines-too-slow":
       return { place: "range", text: words["info.machinesTooSlow"]() };
     case "sound-not-played":

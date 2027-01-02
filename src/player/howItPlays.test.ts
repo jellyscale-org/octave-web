@@ -171,6 +171,20 @@ test("a picture chosen, a conversion too slow for HDR and a sound that didn't st
   assert.equal(why(["sound-did-not-start", "sound-not-played"], "Sound"), "The sound didn’t start on this device, so it’s converted.");
 });
 
+test("busy machines say HDR can’t be converted right now, unless the device or the viewer’s limit is the reason", () => {
+  const busy = "This film’s HDR can’t be converted right now, so it plays in standard range.";
+  const made = "Converted to standard range, with colors adjusted to look right on any screen.";
+  const said = (codes: string[], limit?: 720) => howItPlays({ how: how({ ...bothConverted, picture: { ...bothConverted.picture, shown: "sdr" }, why: codes }), sound: undefined, subtitles: "English", limit, heldByScreen: true });
+  const range = (codes: string[], limit?: 720) => rowOf(said(codes, limit).rows, "Range")?.why;
+  assert.equal(range(["standard-range", "machines-busy"]), busy);
+  assert.deepEqual(said(["standard-range", "machines-busy"]).notes, []);
+  assert.deepEqual(said(["machines-busy"]).notes, []);
+  assert.equal(range(["standard-range", "machines-busy", "machines-too-slow"]), "This film’s HDR can’t be converted fast enough, so it plays in standard range.");
+  const device = range(["range-not-played", "standard-range", "machines-busy"]) ?? "";
+  assert.ok(device.endsWith(made) && !device.includes(busy), device);
+  assert.equal(range(["standard-range", "machines-busy", "picture-limit"], 720), "Converted to fit your limit.");
+});
+
 test("a film whose HDR layers are lost under the same range name never claims nothing is lost, nor names the film's own range", () => {
   const baseLayer = view({ ...asItIs, picture: { ...fourK, rangePreservation: "base-layer-preservation" } });
   assert.equal(baseLayer.summary, "Sent without part of the film’s HDR. Nothing is converted.");
