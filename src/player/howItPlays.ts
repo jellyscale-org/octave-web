@@ -148,15 +148,16 @@ function reasonFor(code: string, how: How, track: Track | undefined): Reason | u
 
 // Each reason once, in the server's order, under the row it explains. The device's own change of range, sent as it
 // is, is said under Range only where it shows an HDR film in standard range.
-function reasons(how: How, track: Track | undefined): Record<Place, string[]> {
+function reasons(how: How, track: Track | undefined, heldByScreen: boolean): Record<Place, string[]> {
   const placed: Record<Place, string[]> = { picture: [], range: [], sound: [], file: [] };
   for (const code of how.why) {
     if (saysWrongPart(code, how)) continue;
-    const reason = reasonFor(code, how, track);
+    const screen = heldByScreen && code === "range-not-played";
+    const reason: Reason | undefined = screen ? { place: "range", text: words["info.screenNotHdrConverted"]() } : reasonFor(code, how, track);
     if (reason && !placed[reason.place].includes(reason.text)) placed[reason.place].push(reason.text);
   }
   const noHdr = asItIs(how.picture.sent) && how.picture.shown === "sdr" && hdrName(how.picture.hdr) !== undefined;
-  if (noHdr && placed.range.length === 0) placed.range.push(words["info.noHdr"]());
+  if (noHdr && placed.range.length === 0) placed.range.push(words[heldByScreen ? "info.screenNotHdr" : "info.noHdr"]());
   return placed;
 }
 
@@ -290,7 +291,7 @@ function row(part: string, film: string | undefined, here: string | undefined, w
 // A row with nothing known is left out.
 const known = (entry: HowRow) => entry.film !== undefined || entry.here !== undefined || entry.why !== undefined;
 
-export function howItPlays({ how, sound, subtitles, version, limit }: {
+export function howItPlays({ how, sound, subtitles, version, limit, heldByScreen = false }: {
   how: How | undefined;
   // The film's track that plays, where the answer names it.
   sound: Track | undefined;
@@ -300,11 +301,13 @@ export function howItPlays({ how, sound, subtitles, version, limit }: {
   version?: string;
   // The Picture limit this playback was asked with.
   limit?: PictureLimit;
+  // The screen, as it was at Play, is the only reason the film's HDR isn't shown.
+  heldByScreen?: boolean;
 }): HowItPlaysView {
   const subtitleRow = row(words["heading.subtitles"](), subtitles, subtitles);
   if (!how) return { notes: version ? [version] : [], rows: [subtitleRow].filter(known) };
   const causes = limitCauses(how, limit);
-  const placed = causes ? withLimit(reasons(how, sound), causes) : reasons(how, sound);
+  const placed = causes ? withLimit(reasons(how, sound, heldByScreen), causes) : reasons(how, sound, heldByScreen);
   const delivered = size(how.picture.width, how.picture.height);
   // A picture the limit converted is named as the setting names sizes, 540p and below included.
   const holds = causes?.picture ? sizeHolding(how.picture) : undefined;

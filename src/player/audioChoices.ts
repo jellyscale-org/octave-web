@@ -1,5 +1,5 @@
 import type { How } from "../contract/answers.ts";
-import type { AudioCapability, Track, TrackDelivery } from "../contract/models.ts";
+import type { AudioCapability, Track, TrackDelivery, VideoCapability } from "../contract/models.ts";
 import { channelWords, hasAtmos, soundNames } from "../data/soundNames.ts";
 import { sayingOriginal } from "../data/titleDetails.ts";
 import { words } from "../words.ts";
@@ -14,6 +14,8 @@ export interface SessionAudio {
   readonly how: How;
   // The sound formats this browser plays from a file, and their most channels, as its statement says.
   readonly plays: readonly AudioCapability[];
+  // The pictures that statement named, which hold what the browser said of the screen at this Play.
+  readonly pictures?: readonly VideoCapability[];
   // The track last picked, when the server refused it.
   readonly refusedId?: string;
   // How many picks have been refused, so the same track refused again changes something.
