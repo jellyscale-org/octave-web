@@ -94,7 +94,7 @@ test("with no pick, Play sends no audio track; the column marks the file's own t
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 });
 
-test("a pick from the keyboard plays converted from where the film is, marked from the stream with its note, and the next Play asks for the kept sound", async ({ page }) => {
+test("a pick from the keyboard plays converted from where the film is, marked from the stream with its note, and the next visit plays the kept sound", async ({ page }) => {
   const streams: string[] = [];
   page.on("request", (request) => {
     if (path(request).endsWith(".m3u8")) streams.push(path(request));
@@ -134,9 +134,9 @@ test("a pick from the keyboard plays converted from where the film is, marked fr
 
   // Opened again, the player starts on the sound the film keeps.
   await page.goto(`${fakeServerAddress}#/title/${rooms}`);
-  const again = page.waitForRequest(isPlay);
+  const again = page.waitForResponse((response) => isPlay(response.request()));
   await page.goto(watchRooms);
-  expect(((await again).postDataJSON() as PlayBody).audioTrackId).toBe("rooms-fr");
+  expect(((await (await again).json()) as { selectedAudioTrackId?: string }).selectedAudioTrackId).toBe("rooms-fr");
 });
 
 test("a refused pick keeps the track playing, and its row says the pick isn't available", async ({ page }) => {
@@ -299,7 +299,9 @@ test("commentaries alike in language and format are told apart by who speaks, on
   expect(await lines(moreRow(page, inUse(long)).getByText(longSpeaker))).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-  await page.goto(watchRooms);
+  // A film keeps no commentary, so it is this Play that carries it.
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /^12 Rooms, Play, / }).click();
   await startPlaying(page);
   await openAudio(page);
   for (const name of named) await expect(row(page, name)).toHaveAccessibleDescription(beneath);

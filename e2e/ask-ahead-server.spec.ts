@@ -85,10 +85,9 @@ test("a title asked for ahead opens with its details drawn at once, then asks fo
   await expect(page.getByText("Film · 2004 · 1 h 52 min", { exact: true })).toBeVisible();
   await expect(page.getByText("Loading…")).toHaveCount(0);
   release();
-  // The page also reads the tracks kept for the film, alongside its details and in either order, and asks which of its
-  // versions play here.
+  // The page also asks which of the film's versions play here, and with which tracks.
   await expect.poll(() => titlesAsked(sent).sort()).toEqual([
-    "/api/v1/titles/film-rooms", "/api/v1/titles/film-rooms", "/api/v1/titles/film-rooms/playability", "/api/v1/titles/film-rooms/track-picks",
+    "/api/v1/titles/film-rooms", "/api/v1/titles/film-rooms", "/api/v1/titles/film-rooms/playability",
   ]);
 });
 

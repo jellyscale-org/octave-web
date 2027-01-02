@@ -160,7 +160,7 @@ test("the sound the profile keeps for the title comes before its saved language"
   await startPlaying(page);
 
   expect(bodies).toHaveLength(1);
-  expect(bodies[0]?.audioTrackId).toBe("rooms-en");
+  expect(bodies[0]?.audioTrackId).toBeUndefined();
   await openTracks(page);
   expect(await checkedRows(audioGroup(page))).toEqual(["English 5.1, AAC"]);
 });

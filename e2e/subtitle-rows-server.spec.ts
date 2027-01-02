@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type Page, type Response } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { filmOpened, showTheBand } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
@@ -6,7 +6,7 @@ import { seedSignIn } from "./signIn.ts";
 import { openList } from "./titleMore.ts";
 
 // A release build signed in to the local fake of jellyscale. Accents has subtitle tracks told apart only by their
-// files' titles, two English tracks alike in every way, and two alike French tracks only its second version has.
+// files' titles, and two English tracks alike in every way.
 test.use({ storageState: emptyBrowser, locale: "en-US" });
 
 const titleAccents = `${fakeServerAddress}#/title/film-accents`;
@@ -17,8 +17,8 @@ const rows = ["Off", "English", deaf, "Spanish (Spain)", "Spanish (Latin America
 const checked = (page: Page) => page.getByRole("menuitemradio", { checked: true });
 const openSubtitles = (page: Page, value: string) => openList(page, `${words["heading.subtitles"]()} ${value}`);
 
-function isPlay(request: Request): boolean {
-  return request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/playbacks";
+function isPlay(response: Response): boolean {
+  return response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/playbacks";
 }
 
 async function openWithKept(page: Page, subtitleTrackId: string) {
@@ -40,9 +40,9 @@ test("the title page and the player name the same rows, and the kept one of two 
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
-  const asked = page.waitForRequest(isPlay);
+  const answered = page.waitForResponse(isPlay);
   await page.getByRole("button", { name: /^Accents, Play, Ends at / }).click();
-  expect(((await asked).postDataJSON() as { subtitleTrackId?: string }).subtitleTrackId).toBe("accents-deaf-again");
+  expect(((await (await answered).json()) as { selectedSubtitleTrackId?: string }).selectedSubtitleTrackId).toBe("accents-deaf-again");
 
   await filmOpened(page);
   await showTheBand(page);
@@ -50,10 +50,4 @@ test("the title page and the player name the same rows, and the kept one of two 
   const column = page.getByRole("group", { name: words["heading.subtitles"]() });
   await expect(column.getByRole("menuitemradio")).toHaveText(rows);
   await expect(column.getByRole("menuitemradio", { checked: true })).toHaveText(deaf);
-});
-
-test("a kept track only another version has, alike with one before it, is still offered and checked", async ({ page }) => {
-  await openWithKept(page, "accents-french-again");
-  await openSubtitles(page, "French");
-  await expect(checked(page)).toHaveText("French");
 });

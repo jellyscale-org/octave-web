@@ -160,6 +160,23 @@ for (const film of ["file", "converted"]) {
   });
 }
 
+test("a kept Off hides the signs too, and C shows them for this play alone", async ({ page }) => {
+  const seed = await seedSignIn(page, page.request);
+  const kept = await page.request.put(`${fakeServerAddress}api/v1/titles/film-signs-only/track-picks`, {
+    headers: { "jellyscale-page-key": seed.key },
+    data: { audioTrackId: null, subtitleTrackId: null, subtitlesOff: true },
+  });
+  expect(kept.ok()).toBe(true);
+  const saved = savedChoices(page);
+  await page.goto(`${fakeServerAddress}#/watch/film-signs-only`);
+  await startPlaying(page);
+  await expectOff(page);
+  await pressC(page);
+  await expectChecked(page, signs);
+  await expect.poll(() => shownCue(page)).not.toBe("");
+  expect(saved).toEqual([]);
+});
+
 test("Off holds through a seek and through a converted stream being started again", async ({ page }) => {
   await cookie(page, "fake-film", "converted");
   await cookie(page, "fake-report-every", "1000");
