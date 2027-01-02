@@ -41,6 +41,8 @@
 
 .whos {
   display: grid;
+  /* A word wider than the page breaks in its name instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: var(--ref-space-32);
   padding-block: var(--ref-space-32);
@@ -81,6 +83,7 @@
 .whos__profiles {
   display: flex;
   flex-wrap: wrap;
+  max-inline-size: 100%;
   justify-content: center;
   gap: var(--ref-space-24);
   margin: 0;
@@ -88,11 +91,19 @@
   list-style: none;
 }
 
+.whos__profiles > li {
+  max-inline-size: 100%;
+}
+
+/* As wide as the longest word of its name, from one shared least width up to the page's. */
 .whos__profile {
-  display: grid;
-  justify-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: var(--sys-space-s);
-  inline-size: 112px;
+  inline-size: min-content;
+  min-inline-size: 112px;
+  max-inline-size: 100%;
   padding: var(--sys-space-xs);
   border: 0;
   border-radius: var(--ref-radius-small);
@@ -108,9 +119,10 @@
   }
 }
 
+/* Unlike anywhere, break-word counts a whole word in the column's width. */
 .whos__name {
   max-inline-size: 100%;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* From 600 px up Who's watching? is all the page holds: its discs, names and focus ring grow with the room. */
@@ -120,7 +132,7 @@
   }
 
   .whos__profile {
-    inline-size: 152px;
+    min-inline-size: 152px;
     font-size: 1.125rem;
   }
 

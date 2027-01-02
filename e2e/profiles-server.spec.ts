@@ -439,6 +439,23 @@ function wordsAcross(element: Element) {
   return { left: Math.min(...lines.map((line) => line.left)), right: Math.max(...lines.map((line) => line.right)) };
 }
 
+// The element's words as its lines hold them, top to bottom.
+function paintedLines(element: Element) {
+  const lines = new Map<number, string>();
+  const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  while (texts.nextNode()) {
+    const text = texts.currentNode as Text;
+    for (let at = 0; at < text.length; at += 1) {
+      range.setStart(text, at);
+      range.setEnd(text, at + 1);
+      const top = Math.round(range.getBoundingClientRect().top);
+      lines.set(top, (lines.get(top) ?? "") + text.data[at]);
+    }
+  }
+  return [...lines.values()].map((line) => line.trim());
+}
+
 test.describe("on a phone at large text", () => {
   // Touch makes Back larger, which leaves the heading less room.
   test.use({ hasTouch: true });
@@ -471,6 +488,23 @@ test.describe("on a phone at large text", () => {
       });
     }
   }
+
+  test("a name on Who's watching breaks between words and after a hyphen, and inside a word only when the page is narrower than it", async ({ page }) => {
+    const tooLong = "Wolfeschlegelsteinhausenbergerdorff";
+    await page.setViewportSize(phone);
+    await signedInWith(page, ["Maximiliana Theodora Konstantinopoulos", "Bartholomew Montgomery-Featherstone", tooLong]);
+    await page.goto(`${fakeServerAddress}#/profiles`);
+    await screenReady(page, "Who’s watching?");
+    await doubleText(page);
+
+    const linesOf = (name: string) => page.getByRole("main").getByText(name, { exact: true }).evaluate(paintedLines);
+    expect(await linesOf("Maximiliana Theodora Konstantinopoulos")).toEqual(["Maximiliana", "Theodora", "Konstantinopoulos"]);
+    expect(await linesOf("Bartholomew Montgomery-Featherstone")).toEqual(["Bartholomew", "Montgomery-", "Featherstone"]);
+    const broken = await linesOf(tooLong);
+    expect(broken).toHaveLength(2);
+    expect(broken.join("")).toBe(tooLong);
+    await expectNoSidewaysScroll(page);
+  });
 });
 
 // Reflow at 320 px: long names wrap inside each control, and nothing scrolls sideways.
