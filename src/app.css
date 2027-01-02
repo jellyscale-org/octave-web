@@ -629,6 +629,22 @@ a {
   --icon-source: url("../public/icons/search-fill.svg");
 }
 
+/* Draws nothing: it fetches the tab bar's icons with the first page and holds them, so each shows with the connection gone.
+   At every width, since a phone on its side in the player is wider than the bar. */
+.main::after {
+  content: "";
+  position: absolute;
+  mask-image:
+    url("../public/icons/home.svg"),
+    url("../public/icons/home-fill.svg"),
+    url("../public/icons/film.svg"),
+    url("../public/icons/film-fill.svg"),
+    url("../public/icons/show.svg"),
+    url("../public/icons/show-fill.svg"),
+    url("../public/icons/search.svg"),
+    url("../public/icons/account.svg");
+}
+
 /* Without hover, targets are at least twice the smallest. */
 @media (hover: none) {
   .button,

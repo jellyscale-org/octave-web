@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page, type Request, type Route } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request, type Route } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { screenReady } from "./ready.ts";
 import { emptyBrowser, fakeServerAddress } from "./servers.ts";
@@ -403,3 +403,35 @@ for (const width of [390, 320]) {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 }
+
+// A mask that never arrived leaves its box as it is without the icon.
+async function expectPainted(icon: Locator) {
+  const drawn = await icon.screenshot({ animations: "disabled" });
+  await icon.evaluate((element) => { element.style.opacity = "0"; });
+  const empty = await icon.screenshot({ animations: "disabled" });
+  await icon.evaluate((element) => { element.style.removeProperty("opacity"); });
+  expect(drawn.equals(empty)).toBe(false);
+}
+
+test("on a phone whose connection goes after the first page, every icon of the tab bar shows on each tab", async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedSignIn(page, request);
+  await page.goto(fakeServerAddress);
+  await screenReady(page, "Home");
+  await page.waitForLoadState("networkidle");
+  await page.context().setOffline(true);
+
+  const tabs = page.getByRole("navigation", { name: words["nav.main"]() });
+  // The person has no name, so their tab shows the account icon.
+  for (const name of [words["nav.home"](), words["nav.films"](), words["nav.shows"](), words["nav.account"]()]) {
+    const tab = tabs.getByRole("link", { name, exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".header .icon")).toHaveCount(5);
+    for (const icon of await page.locator(".header .icon").all()) await expectPainted(icon);
+  }
+  // On Search, the tabs give way to one button back to the tab before.
+  await page.getByRole("link", { name: words["nav.search"](), exact: true }).click();
+  await expectPainted(page.getByRole("link", { name: words["action.backToTitle"]({ title: words["nav.account"]() }), exact: true }).locator(".icon"));
+  await expectPainted(page.getByRole("search").locator(".icon"));
+});
