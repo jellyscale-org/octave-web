@@ -5053,3 +5053,125 @@ test("a subtitle whose link gave nothing to show is asked for in a new Play when
   assert.deepEqual(named(started), ["full", "sdh"]);
   session.close();
 }));
+
+// What a Play says of subtitles: Off comes with no track, no language and no signs wish.
+const saidOfSubtitles = (request: PlayRequest | undefined) =>
+  Object.fromEntries(Object.entries(request ?? {}).filter(([field]) => ["subtitlesOff", "subtitleTrackId", "preferredSubtitleLanguage", "subtitleMode", "showSigns"].includes(field)));
+const saidOff = { subtitlesOff: true };
+const always = { audio: null, subtitles: "always", subtitleLanguage: "eng" } as const;
+
+test("every Play says Off after Off from the title page, until a subtitle is picked", withTimers(async () => {
+  const { session, started } = await opened({ subtitlesOff: true }, { languages: always });
+  session.retry(false);
+  await settle();
+  session.chooseAudio("fr");
+  await settle();
+  session.limitChanged();
+  await settle();
+  assert.deepEqual(started.map(saidOfSubtitles), [saidOff, saidOff, saidOff, saidOff]);
+
+  await session.chooseSubtitles("sdh");
+  session.retry(false);
+  await settle();
+  assert.deepEqual(started.slice(4).map(saidOfSubtitles), [{ subtitleTrackId: "sdh" }, { subtitleTrackId: "sdh" }]);
+  session.close();
+}));
+
+test("Off in the player is said by the next Play, and a subtitle the stream carries is not Off", withTimers(async () => {
+  const { session, started } = await opened({});
+  assert.deepEqual(saidOfSubtitles(started[0]), { showSigns: true });
+  await session.chooseSubtitles("sdh");
+  session.clearSubtitlePick(true);
+  session.retry(false);
+  await settle();
+  assert.deepEqual(saidOfSubtitles(started.at(-1)), saidOff);
+
+  session.clearSubtitlePick(false, true);
+  session.retry(false);
+  await settle();
+  assert.deepEqual(saidOfSubtitles(started.at(-1)), {});
+  session.close();
+}));
+
+test("Off chosen while a restart is being prepared is said by that Play", withTimers(async () => {
+  const { session, started, server } = await opened({ subtitleTrackId: "sdh" });
+  // The restart has read the pick and waits for the saved languages when Off lands.
+  let answerLanguages = () => {};
+  server.languages = () => new Promise((resolve) => { answerLanguages = () => resolve(undefined); });
+  session.retry(false);
+  await settle();
+  session.clearSubtitlePick();
+  answerLanguages();
+  await settle();
+  assert.deepEqual(saidOfSubtitles(started.at(-1)), saidOff);
+  session.close();
+}));
+
+test("a picked subtitle that doesn't play leaves later Plays saying Off", withTimers(async () => {
+  let refusing = false;
+  const { session, started } = await opened({}, { languages: always, refusePick: () => refusing });
+  refusing = true;
+  assert.equal(await session.chooseSubtitles("sdh"), "off");
+  refusing = false;
+  session.limitChanged();
+  await settle();
+  assert.deepEqual(saidOfSubtitles(started.at(-1)), saidOff);
+  session.close();
+}));
+
+test("with a kept subtitle, a picked one that doesn't play leaves later Plays saying Off until Try again", withTimers(async () => {
+  let refusing = false;
+  const { session, started } = await episodeOpen({ refusePick: () => refusing });
+  refusing = true;
+  assert.equal(await session.chooseSubtitles("e2-other"), "off");
+  refusing = false;
+  session.limitChanged();
+  await settle();
+  assert.deepEqual(saidOfSubtitles(started.at(-1)), saidOff);
+
+  session.retry(false);
+  await settle();
+  assert.deepEqual(saidOfSubtitles(started.at(-1)), { subtitleTrackId: "e2-sub" });
+  session.close();
+}));
+
+test("a subtitle refused as the film starts, picked or kept, is left out by a Play that says Off", withTimers(async () => {
+  const unavailable = { kind: "refused", reason: "track-unavailable", action: "retry" } as const;
+  const startRefusal = (count: number) => (count === 0 ? unavailable : undefined);
+  const picked = await opened({ subtitleTrackId: "sdh" }, { languages: always, startRefusal });
+  assert.deepEqual(saidOfSubtitles(picked.started.at(-1)), saidOff);
+  picked.session.close();
+
+  const kept = await episodeOpen({ languages: always, startRefusal });
+  assert.deepEqual(saidOfSubtitles(kept.started.at(-1)), saidOff);
+  kept.session.chooseAudio("e2-en");
+  await settle();
+  assert.deepEqual(saidOfSubtitles(kept.started.at(-1)), saidOff);
+  kept.session.close();
+}));
+
+test("a subtitle switched to ends Off, so a version without it is asked for with no Off", withTimers(async () => {
+  const subtitlesOf = [offered, { versionId: "smaller", tracks: [] }];
+  const delivery = { revision: 1, versionId: "smaller", selectedAudioTrackId: "en", selectedSubtitleTrackId: null, how: playback("moved", 0).how };
+  const { session, started } = await openOffering({ delivery: async () => delivery, reportAnswer: () => ({ kind: "live", endsSoon: false, revision: 1 }) }, { subtitlesOff: true, subtitlesOf });
+  await session.chooseSubtitles("sdh");
+  await passSeconds(10);
+  session.retry(false);
+  await settle();
+  assert.deepEqual([started[0], started.at(-1)].map((request) => request?.subtitlesOff), [true, undefined]);
+  session.close();
+}));
+
+test("a subtitle switched to that doesn't load leaves later Plays saying Off, and can be chosen again", withTimers(async () => {
+  const { session, started } = await openOffering({}, { subtitleTrackId: "full" });
+  await session.chooseSubtitles("sdh");
+  session.subtitleNotLoaded("sdh");
+  session.clearSubtitlePick(true);
+  session.retry(false);
+  await settle();
+  assert.deepEqual(saidOfSubtitles(started.at(-1)), saidOff);
+  session.subtitleNotLoaded("sdh");
+  assert.equal(await session.chooseSubtitles("sdh"), "playing");
+  assert.deepEqual(saidOfSubtitles(started.at(-1)), { subtitleTrackId: "sdh" });
+  session.close();
+}));

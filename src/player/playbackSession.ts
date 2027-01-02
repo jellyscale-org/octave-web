@@ -75,6 +75,8 @@ interface Apart {
 // What a Play asks the server to choose: the profile's languages, and the signs.
 interface Wishes extends LanguageWishes {
   readonly signs?: boolean;
+  // This Play leaves out a subtitle that failed, so it says Off though nothing yet says so.
+  readonly off?: boolean;
 }
 
 // The answer as it was, or with no subtitle where the viewer has turned them off since it was asked.
@@ -143,6 +145,8 @@ export function createSession(
   // A refused pick left subtitles off, and they stay off as the film moves, until the viewer chooses again or the film
   // is asked for afresh.
   let offAfterRefusal = false;
+  // The viewer's own Off, said on every Play until a subtitle is named. A subtitle the stream carries is no Off.
+  let viewerOff = target.subtitlesOff === true;
   // The subtitle a Play was last refused as one the server can't deliver, a new record for each refusal.
   let undeliverable: { readonly id: string } | undefined;
   // The kept subtitle wasn't sent: no later Play of this visit asks for it again, unless by Try again.
@@ -310,11 +314,13 @@ export function createSession(
       audioPick: audioTrackId,
       subtitlePick: subtitleTrackId,
       // A kept subtitle that wasn't sent leaves subtitles off, so the viewer can be told they are.
-      subtitlesChosen: subtitlesChosen || withoutKeptSubtitle || refusedKeptSubtitle,
+      subtitlesChosen: subtitlesChosen || offAfterRefusal || withoutKeptSubtitle || refusedKeptSubtitle,
     });
   }
 
   function ask(device: DeviceStatement, fromMs: number | undefined, audioTrackId: string | undefined, subtitleTrackId: string | undefined, wishes: Wishes, version = versionId) {
+    // Off wins over what the server would keep or pick, so it goes alone: no track, language or signs beside it.
+    const off = subtitleTrackId === undefined && (viewerOff || offAfterRefusal || refusedKeptSubtitle || wishes.off === true);
     const request: PlayRequest = {
       titleId: target.titleId,
       device,
@@ -324,8 +330,9 @@ export function createSession(
       ...(subtitleTrackId === undefined ? {} : { subtitleTrackId }),
       // A sound that failed here isn't asked for again by its language either.
       ...(wishes.audio === undefined || refusedProfileSound !== undefined ? {} : { preferredAudioLanguage: wishes.audio }),
-      ...(wishes.subtitles === undefined ? {} : { preferredSubtitleLanguage: wishes.subtitles, subtitleMode: wishes.mode }),
-      ...(wishes.signs ? { showSigns: true } : {}),
+      ...(off || wishes.subtitles === undefined ? {} : { preferredSubtitleLanguage: wishes.subtitles, subtitleMode: wishes.mode }),
+      ...(off || !wishes.signs ? {} : { showSigns: true }),
+      ...(off ? { subtitlesOff: true } : {}),
     };
     askedFrom = fromMs;
     unmet = undefined;
@@ -391,7 +398,8 @@ export function createSession(
 
   function subtitlesNow(): SessionSubtitles {
     const wanted = inFlight();
-    return { pickedId: shown?.pickedId, pendingId: wanted?.subtitles, joinedId: wanted?.joined, refusedId: refusedSubtitlePick, undeliverable, missed: missedSigns };
+    const chosenId = shown?.pickedId === subtitlePick ? subtitlePick : undefined;
+    return { pickedId: shown?.pickedId, chosenId, pendingId: wanted?.subtitles, joinedId: wanted?.joined, refusedId: refusedSubtitlePick, undeliverable, missed: missedSigns };
   }
 
   function audioNow(audio: SessionAudio): SessionAudio {
@@ -537,9 +545,10 @@ export function createSession(
     if (asked !== generation) return;
     const audioTrackId = soundFor(keptSound, pickedAudio);
     const listedSubtitle = found.subtitlesFor(audioTrackId);
-    const keptSubtitle = pickedSubtitle === undefined && !subtitlesChosen && !refusedKeptSubtitle && !withoutKeptSubtitle ? listedSubtitle : undefined;
-    const subtitleTrackId = pickedSubtitle ?? keptSubtitle;
-    const wishes: Wishes = { ...hintsAt(languages, audioTrackId, subtitleTrackId, withoutKeptSubtitle), signs: signsMayShow(subtitleTrackId) && !withoutKeptSubtitle };
+    const keptSubtitle = pickedSubtitle === undefined && !subtitlesChosen && !offAfterRefusal && !refusedKeptSubtitle && !withoutKeptSubtitle ? listedSubtitle : undefined;
+    // Off chosen since the pick was read drops it from this Play too.
+    const subtitleTrackId = subtitlesCleared === clearedBefore ? pickedSubtitle ?? keptSubtitle : undefined;
+    const wishes: Wishes = { ...hintsAt(languages, audioTrackId, subtitleTrackId, withoutKeptSubtitle), signs: signsMayShow(subtitleTrackId) && !withoutKeptSubtitle, off: withoutKeptSubtitle };
     // The applying pick's playback is superseded by this Play: end it now, but ask at once without waiting for
     // ends or leaves to land. With no account limit the film starts; at the limit the refusal below waits for
     // every such settlement and asks once more, so slow leave reporting never holds a start it need not hold.
@@ -587,6 +596,7 @@ export function createSession(
         undeliverable = { id: subtitleTrackId };
         // The viewer chose that subtitle, so the retry plays with none rather than one the profile's languages hint.
         subtitlesChosen = true;
+        offAfterRefusal = true;
       }
       pick = undefined;
       subtitlePick = undefined;
@@ -685,6 +695,7 @@ export function createSession(
     }
     byHand.add(trackId);
     subtitlePick = trackId;
+    subtitlesNamed();
     forgetLostSubtitle();
     toldSubtitles.delete(trackId);
     dropSubtitleHint();
@@ -752,7 +763,7 @@ export function createSession(
       // A sound asked by itself may have a picked subtitle still to be played after it.
       signs: signsMayShow(subtitleTrackId) && apart?.leftover === undefined,
     };
-    const askPick = () => ask(device, reports.position(), askedAudio, subtitleTrackId, wishes);
+    const askPick = () => ask(device, reports.position(), askedAudio, subtitleStillWanted(), wishes);
     let answer = await askPick();
     if (overtaken()) {
       if (answer.kind === "ok") await endPlayback(answer.value.id);
@@ -851,6 +862,14 @@ export function createSession(
   function keepPicks(audioTrackId: string | undefined, subtitleTrackId: string | undefined) {
     pick = audioTrackId;
     subtitlePick = subtitleTrackId;
+    if (subtitleTrackId !== undefined) subtitlesNamed();
+  }
+
+  // A subtitle named ends every Off.
+  function subtitlesNamed() {
+    viewerOff = false;
+    offAfterRefusal = false;
+    refusedKeptSubtitle = false;
   }
 
   // Two picks asked alone, the earlier first. The later one goes only if nothing newer was chosen meanwhile, and from the
@@ -1077,7 +1096,7 @@ export function createSession(
       const playback = reports.current;
       if (playback) playback.subtitles = playback.subtitles.filter((track) => track.trackId !== trackId);
     },
-    clearSubtitlePick: (thisPlayOnly = false) => {
+    clearSubtitlePick: (thisPlayOnly = false, carried = false) => {
       if (!thisPlayOnly) void kept.keep("subtitles", null);
       // A subtitle pick still on its way is dropped, and its playback ended if the server answers it; an audio pick
       // it travels with is asked again alone.
@@ -1092,6 +1111,8 @@ export function createSession(
       undeliverable = undefined;
       missedSigns = undefined;
       subtitlesChosen = true;
+      if (carried) subtitlesNamed();
+      viewerOff = !carried;
       subtitlesCleared += 1;
       dropSubtitleHint();
       showPlaying();

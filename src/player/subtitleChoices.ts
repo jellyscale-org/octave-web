@@ -15,6 +15,8 @@ export interface SubtitleChoice {
   readonly rows: readonly PlayerTrack[];
   // The subtitle picked, sent outside the file or stream at its own link.
   readonly pickedId?: string;
+  // The picked one, where the viewer picked or kept it.
+  readonly chosenId?: string;
   // The subtitle a new Play is on its way with.
   readonly pendingId?: string;
   // The subtitle that joined a pick of sound on its way; its row is checked before the Play lands.
@@ -74,10 +76,10 @@ export function subtitleChoice(
   // keptId is the subtitle kept for the film or show, which has a row and its note even while another reads the same.
   subtitles: SessionSubtitles & { readonly keptId?: string },
   play: (id: string, thisPlayOnly?: boolean) => Promise<SubtitleOutcome>,
-  clearPick: (thisPlayOnly?: boolean) => void,
+  clearPick: (thisPlayOnly?: boolean, carried?: boolean) => void,
   interfaceCode = interfaceLanguage(),
 ): SubtitleChoice | undefined {
-  const { pickedId, pendingId, joinedId, keptId, undeliverable, missed } = subtitles;
+  const { pickedId, chosenId, pendingId, joinedId, keptId, undeliverable, missed } = subtitles;
   // Of tracks that read alike the first of these has the row, in the order the menu checks them.
   const rows = namedTracks(version, "subtitle", interfaceCode, [joinedId, pickedId, pendingId, keptId, undeliverable?.id, missed?.id]).map((named) => rowOf(named.track, named.name));
   if (rows.length === 0) return undefined;
@@ -86,7 +88,7 @@ export function subtitleChoice(
     if (id !== undefined && id === pendingId) return true;
     // One that reads like another may have no row of its own, so the version's tracks say which ids play.
     if (id === undefined || !version?.tracks?.some((track) => track.kind === "subtitle" && track.id === id)) {
-      clearPick(thisPlayOnly);
+      clearPick(thisPlayOnly, id !== undefined);
       keepSubtitles(id === undefined ? { subtitlesOff: true } : {});
       return false;
     }
@@ -98,5 +100,5 @@ export function subtitleChoice(
     });
     return true;
   };
-  return { rows, pickedId, pendingId, joinedId, undeliverable, missed, choose };
+  return { rows, pickedId, chosenId, pendingId, joinedId, undeliverable, missed, choose };
 }

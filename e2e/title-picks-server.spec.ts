@@ -19,6 +19,7 @@ interface PlayBody {
   startMs?: number;
   audioTrackId?: string;
   subtitleTrackId?: string;
+  subtitlesOff?: boolean;
 }
 
 const video = (page: Page) => page.locator("video");
@@ -283,6 +284,30 @@ test("an Off chosen on the title page still holds after another sound starts a s
   // The viewer's own choice wins over the title page's Off, from then on.
   await subtitleRow(page, "German").click();
   await expect(subtitleRow(page, "German")).toHaveAttribute("aria-checked", "true");
+});
+
+// The film file carries subtitles of its own, one marked default and one forced.
+test("with subtitles off, a film sent as it is says so on every Play, fetches no subtitle and shows none of its own", async ({ page }) => {
+  await seedSignIn(page, page.request);
+  await page.goto(titleRooms);
+  await pick(page, "Subtitles Off", "English");
+  await pick(page, "Subtitles English", words["tracks.off"]());
+  const bodies = playBodies(page);
+  const fetched: string[] = [];
+  page.on("request", (request) => {
+    if (path(request).endsWith(".vtt")) fetched.push(path(request));
+  });
+  const saidOffAndShownNone = async (plays: number) => {
+    await filmOpened(page);
+    await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(2);
+    expect(bodies.map((body) => [body.subtitlesOff, body.subtitleTrackId])).toEqual(Array(plays).fill([true, undefined]));
+    expect(await video(page).evaluate((element: HTMLVideoElement) => [...element.textTracks].filter((track) => track.mode === "showing").length)).toBe(0);
+  };
+  await playFromTitle(page);
+  await saidOffAndShownNone(1);
+  await page.reload();
+  await saidOffAndShownNone(2);
+  expect(fetched).toEqual([]);
 });
 
 test("the next episode starts with none of the picks the one before carried", async ({ page }) => {

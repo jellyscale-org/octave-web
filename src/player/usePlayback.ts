@@ -56,7 +56,7 @@ export interface PlaybackHandle {
   chooseAudio: (trackId: string) => void;
   chooseSubtitles: (trackId: string, thisPlayOnly?: boolean) => Promise<SubtitleOutcome>;
   subtitleNotLoaded: (trackId: string) => void;
-  clearSubtitlePick: (thisPlayOnly?: boolean) => void;
+  clearSubtitlePick: (thisPlayOnly?: boolean, carried?: boolean) => void;
   filmHeld: (waitsPaused: boolean | undefined) => void;
   // Takes every media error, so the session decides what the viewer sees.
   takeError: ErrorTaker;

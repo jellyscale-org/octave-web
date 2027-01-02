@@ -53,6 +53,8 @@ export interface UnmetLimit {
 // way in a new Play, and the one last picked, when the server didn't play it.
 export interface SessionSubtitles {
   readonly pickedId?: string;
+  // The picked one, where the viewer picked or kept it; not signs or a saved language's subtitle.
+  readonly chosenId?: string;
   readonly pendingId?: string;
   // The pending subtitle, once it joins a pick of sound on its way in the same Play: its check moves at once.
   readonly joinedId?: string;
@@ -137,9 +139,10 @@ export interface Session {
   chooseSubtitles(trackId: string, thisPlayOnly?: boolean): Promise<SubtitleOutcome>;
   // The picked subtitle's link gave nothing to show: chosen again, it goes in a new Play, whose link may.
   subtitleNotLoaded(trackId: string): void;
-  // The viewer turned subtitles off, or chose one the stream carries: the player switches at once, with no Play, and
-  // no later Play carries a subtitle pick. Unless for this play only, the profile then keeps no subtitle choice.
-  clearSubtitlePick(thisPlayOnly?: boolean): void;
+  // The viewer turned subtitles off, or chose one the stream carries (carried): the player switches at once, with no
+  // Play, and no later Play carries a subtitle pick; after Off each says so. Unless for this play only, the profile
+  // then keeps no subtitle choice.
+  clearSubtitlePick(thisPlayOnly?: boolean, carried?: boolean): void;
   // The page hidden or shown again.
   visibilityChanged(hidden: boolean): void;
 }

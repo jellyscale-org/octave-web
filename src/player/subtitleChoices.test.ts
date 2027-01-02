@@ -77,3 +77,13 @@ test("a track that shares another's row still plays when it is chosen again", ()
   assert.equal(choice?.choose("second", () => undefined), true);
   assert.deepEqual(played, ["second"]);
 });
+
+test("Off and a subtitle the stream carries both clear the pick, and only the second is no Off", (context) => {
+  Object.assign(globalThis, { window: { history: { state: null, replaceState: () => undefined } } });
+  context.after(() => Reflect.deleteProperty(globalThis, "window"));
+  const cleared: (boolean | undefined)[] = [];
+  const choice = subtitleChoice(version, {}, async () => "playing", (_thisPlayOnly, carried) => cleared.push(carried));
+  choice?.choose(undefined, () => undefined);
+  choice?.choose("in-the-stream", () => undefined);
+  assert.deepEqual(cleared, [false, true]);
+});

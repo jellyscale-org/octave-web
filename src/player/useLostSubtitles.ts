@@ -9,11 +9,13 @@ export interface LostSubtitles {
 }
 
 // The player's tracks with the title's subtitles in them, and each that didn't load: one the player failed to fetch,
-// one a Play was refused, and signs a Play didn't bring. A track the server can't deliver stays shut for the rest of
-// the play, and its pick goes, so no later Play asks for it with another. onNotLoaded hears of a pick that failed to load.
+// one a Play was refused, and signs a Play didn't bring. The viewer's own pick of one that failed goes, so later Plays
+// say Off as the screen does; one they didn't pick sets no Off. A track the server can't deliver stays shut for the
+// rest of the play. onNotLoaded hears of any that failed to load.
 export function useLostSubtitles(engineTracks: Tracks, choice: SubtitleChoice | undefined, onNotLoaded?: (id: string) => void): { tracks: Tracks; lost: readonly LostSubtitles[] } {
   const [unavailable, setUnavailable] = useState<ReadonlySet<string>>(new Set());
   const failed = engineTracks.notLoaded?.kind === "subtitles" ? engineTracks.notLoaded : undefined;
+  const dropped = failed && choice?.chosenId;
   const gone = failed?.unavailable ? choice?.pickedId : undefined;
   const refused = choice?.undeliverable;
   const shut = [gone, refused?.id].filter((id): id is string => id !== undefined && !unavailable.has(id));
@@ -23,8 +25,8 @@ export function useLostSubtitles(engineTracks: Tracks, choice: SubtitleChoice | 
   }, [failed]);
   useEffect(() => {
     // Another pick on its way replaces this one by itself, and dropping it here would cancel that one.
-    if (gone !== undefined && choice?.pendingId === undefined) choice?.choose(undefined, () => undefined, true);
-  }, [gone]);
+    if (dropped !== undefined && choice?.pendingId === undefined) choice?.choose(undefined, () => undefined, true);
+  }, [dropped]);
   const tracks = withTitleSubtitles(engineTracks, choice, unavailable);
   const lost: LostSubtitles[] = [];
   if (failed) {

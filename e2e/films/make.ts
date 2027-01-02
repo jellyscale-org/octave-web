@@ -45,9 +45,13 @@ function hlsRendition(folder: string, inputs: string[], codec: string[]) {
 function makeFile() {
   mkdirSync(join(out, "file"), { recursive: true });
   ffmpeg([...picture, ...tone(440), "-map", "0:v", "-map", "1:a", ...vp9, ...opus, "film.webm"], join(out, "file"));
-  // The same picture and sound in MP4, as the fake server sends a film as it is.
-  ffmpeg(["-i", "film.webm", "-c", "copy", "-movflags", "+faststart", "film.mp4"], join(out, "file"));
   for (const language of languages) writeFileSync(join(out, "file", `${language.code}.vtt`), subtitles(language));
+  // The same picture and sound in MP4, as the fake server sends a film as it is, with subtitles of its own inside,
+  // one marked default and one forced.
+  ffmpeg([
+    "-i", "film.webm", "-i", "en.vtt", "-i", "fr.vtt", "-map", "0", "-map", "1", "-map", "2", "-c", "copy", "-c:s", "mov_text",
+    "-disposition:s:0", "default", "-disposition:s:1", "forced", "-movflags", "+faststart", "film.mp4",
+  ], join(out, "file"));
 }
 
 // A film whose own clock starts at 2 s, as some files do: red until 12 s on that clock, then blue, so a test can
