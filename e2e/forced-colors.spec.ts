@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { filmOpened, screenReady, showTheBand } from "./ready.ts";
+import { openAsOperator, openWindow } from "./rightFilm.ts";
 import { appAddress, emptyBrowser, releaseAddress } from "./servers.ts";
 
 // Under Windows high contrast the browser replaces the app's colors with the system's, and fills disappear: what
@@ -135,6 +136,14 @@ test("the title page keeps its Play disc, its More's edge, the current tab's mar
   expect(isOpaque(searchIcon.fill)).toBe(true);
   expect(channels(searchIcon.fill)).toEqual(await systemColor(page, "CanvasText"));
   expect(searchIcon["forced-color-adjust"]).toBe("none");
+});
+
+test("the match window's search icon takes the system's text color", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await openAsOperator(page);
+  await openWindow(page);
+  const icon = await styleOf(page, ".match__field .icon");
+  expect(channels(icon.fill)).toEqual(await systemColor(page, "CanvasText"));
 });
 
 test("the player keeps a surface behind its words, a seek bar whose place can be told, and a readable cue", async ({ page }) => {
