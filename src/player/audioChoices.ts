@@ -101,9 +101,9 @@ function namedSounds(tracks: readonly Track[]): { track: Track; name: string; la
 export function audioChoice(tracks: readonly Track[], audio: SessionAudio, choose: (id: string) => void): AudioChoice {
   const playingId = playingTrack(audio.tracks);
   const rows = namedSounds(tracks).map(({ track, label, detail }) => ({ id: track.id, label, detail, note: noteFor(track, audio, playingId) }));
-  // The track already playing is no new pick.
+  // The track already playing is no new pick, unless another is on its way: then it takes that one back.
   const pick = (id: string) => {
-    if (id !== playingId) choose(id);
+    if (id !== playingId || audio.pendingId !== undefined) choose(id);
   };
   return { rows, playingId, refusedId: audio.refusedId, choose: pick };
 }
