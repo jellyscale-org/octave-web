@@ -48,9 +48,9 @@ jobs:
       # mise.toml pins Node exactly, so a rebuild of the tag gives the same digest.
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.18
+          version: 2026.12.23
           # The mise release's SHASUMS256.txt holds this checksum for its linux-x64 binary.
-          sha256: a893a2fe6f59886986587b6aaa982cd0d7f978eba68b30a5e0959ad564183438
+          sha256: de056bf64d652e1c35b1454f1ac17f4eea1ca03338aa05ec25aaba031509291b
           cache: false
       - run: release/build.sh "$RELEASE_REF" out
       - name: Test the tar normalizer
