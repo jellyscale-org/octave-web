@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   web-check:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,7 +34,7 @@ jobs:
     needs: e2e
     # After a cancel too: GitHub counts a skipped required check as passed.
     if: ${{ always() }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       - name: Fail unless every browser test job passed
@@ -44,7 +44,7 @@ jobs:
         run: test "$SHARDS" = success
 
   web-size:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,7 +57,7 @@ jobs:
       - run: node budgets/size.ts
 
   web-vitals:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     # Lab figures inform the work; they never stop a merge.
     continue-on-error: true

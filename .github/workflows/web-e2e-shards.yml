@@ -11,7 +11,7 @@ permissions:
 jobs:
   shard:
     name: shard ${{ matrix.shard }}/${{ strategy.job-total }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     container:
       # Playwright's own image carries Firefox, WebKit, their system packages, Xvfb and the fonts, so no
@@ -55,7 +55,7 @@ jobs:
 
   # Apart from the shards, so a failed download of Edge from Microsoft fails only the run of Edge's own tests.
   edge:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     container:
       # The same image as the shards, moved with it.
@@ -84,7 +84,7 @@ jobs:
   report:
     needs: [shard, edge]
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
