@@ -35,7 +35,7 @@ permissions:
 
 jobs:
   web-release-build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
       RELEASE_REF: ${{ github.event_name == 'pull_request' && 'HEAD' || github.ref_name }}
@@ -206,7 +206,7 @@ jobs:
   web-release-publish:
     if: github.event_name == 'push'
     needs: web-release-build
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: write
@@ -224,7 +224,7 @@ jobs:
   web-release-image:
     if: github.event_name == 'push'
     needs: web-release-build
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
