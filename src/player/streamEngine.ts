@@ -1,6 +1,6 @@
 import Hls, { FetchLoader, type LoaderResponse, type MediaPlaylist } from "hls.js";
 import type { Engine, EngineListener, MovedSubtitle, SeparateSound, SubtitleLink, TrackKind, Tracks } from "./engine.ts";
-import { forgetFilmStart, noteStreamStart } from "./filmClock.ts";
+import { forgetFilmStart, holdFilmPlace, noteStreamStart } from "./filmClock.ts";
 import { languageName, sortedChoices, trackLabels, type TrackMarks } from "./labels.ts";
 import { leftToPlay } from "./leftToPlay.ts";
 import type { MediaScope } from "./linkGuard.ts";
@@ -303,6 +303,7 @@ export function startStream(
     video.removeEventListener("waiting", failIfDry);
     video.removeEventListener("seeking", failIfDry);
     showOnly();
+    holdFilmPlace(video);
     hls.destroy();
   };
 

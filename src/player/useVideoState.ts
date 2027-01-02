@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { elementTime, filmTime } from "./filmClock.ts";
+import { elementTime, filmTime, placePicked } from "./filmClock.ts";
 
 export interface VideoState {
   readonly paused: boolean;
@@ -15,7 +15,7 @@ export interface VideoState {
 
 const initial: VideoState = { paused: true, seeking: false, time: 0, duration: 0, buffered: 0, volume: 1, muted: false, width: 0, height: 0 };
 
-const events = ["play", "pause", "timeupdate", "durationchange", "progress", "volumechange", "seeking", "seeked", "loadedmetadata", "resize", "emptied"];
+const events = ["play", "pause", "timeupdate", "durationchange", "progress", "volumechange", "seeking", "seeked", "loadedmetadata", "resize", "emptied", placePicked];
 
 function bufferedEnd(video: HTMLVideoElement): number {
   const ranges = video.buffered;

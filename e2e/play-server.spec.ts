@@ -249,6 +249,67 @@ test("after the server ends a playback, the film plays again from where the view
   await expect.poll(() => currentTime(page)).toBeGreaterThan((body.startMs ?? 0) / 1000);
 });
 
+test("a place picked while the film loads shows on the timeline at once, and the film goes to the last one", async ({ page }) => {
+  await cookie(page, "fake-film", "converted");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/\/p\/\d+\.mp4$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  const timeline = page.locator(".timeline__slider");
+  const time = page.locator(".timeline__time");
+  await expect(timeline).toHaveAttribute("max", "30");
+  await showTheBand(page);
+
+  // The middle of the 30 s film, then ten seconds on by the keyboard, with no picture yet.
+  await timeline.click();
+  await expect(time).toHaveText("0:15");
+  await page.keyboard.press("ArrowRight");
+  await expect(time).toHaveText("0:25");
+
+  release();
+  // The converted stream starts 2 s into the film.
+  await expect.poll(() => currentTime(page), { timeout: appPatienceMs }).toBeGreaterThanOrEqual(23);
+});
+
+test("a place picked while a new stream is asked shows at once, and the new stream starts at the last one", async ({ page }) => {
+  await cookie(page, "fake-film", "converted");
+  let refuseRest = () => {};
+  const held = new Promise<void>((resolve) => { refuseRest = resolve; });
+  // The stream's first 6 s arrive; the rest waits, and is refused once the server has ended the playback.
+  await page.route(/\/p\/([3-9]|1\d)\.mp4$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const seed = await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
+  await startPlaying(page);
+
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route("**/api/v1/playbacks", async (route) => {
+    await answered;
+    await route.continue();
+  });
+  await page.request.post(`${fakeServerAddress}fake/end-playbacks?session=${seed.session}`);
+  const again = page.waitForRequest(isPlay);
+  await showTheBand(page);
+  const time = page.locator(".timeline__time");
+  await page.getByRole("slider", { name: words["player.timeline"]() }).click();
+  await expect(time).toHaveText("0:15");
+  refuseRest();
+  await again;
+  await expect(time).toHaveText("0:15");
+  await page.keyboard.press("ArrowRight");
+  await expect(time).toHaveText("0:25");
+
+  answer();
+  await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState), { timeout: appPatienceMs }).toBeGreaterThan(2);
+  // The converted stream starts 2 s into the film.
+  expect(await currentTime(page)).toBeGreaterThanOrEqual(23);
+});
+
 // The tab put away: another tab chosen, or the window minimized.
 async function putTabAway(page: Page) {
   return page.evaluate(() => {

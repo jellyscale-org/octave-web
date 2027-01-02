@@ -2,7 +2,10 @@
 // after 0, Chromium counts on that clock and Firefox counts from 0; each reports its zero as the element's time once
 // the first picture is in, before anything moves it.
 
-type Timed = Pick<HTMLMediaElement, "currentTime">;
+type Timed = Pick<HTMLMediaElement, "currentTime"> & Partial<Pick<EventTarget, "dispatchEvent">>;
+
+// Told on the element when a place is picked that it cannot show yet, so no event of its own would say so.
+export const placePicked = "filmplacepicked";
 
 interface Coming {
   readonly place: number;
@@ -42,6 +45,13 @@ export function knowsFilmStart(video: Timed): boolean {
   return zeros.has(video);
 }
 
+// Called before a film that stopped is emptied, so its place stays, and picks are kept, until the next one loads.
+export function holdFilmPlace(video: Timed): void {
+  if (!knowsFilmStart(video)) return;
+  coming.set(video, { place: filmTime(video), picked: false });
+  zeros.delete(video);
+}
+
 // Whether the film still loads, on its way to a place already known.
 export function isFilmComing(video: Timed): boolean {
   return coming.has(video);
@@ -70,6 +80,7 @@ export function elementTime(video: Timed, seconds: number): number {
 export function seekFilm(video: Timed, seconds: number): void {
   if (!knowsFilmStart(video)) {
     coming.set(video, { place: seconds, picked: true });
+    video.dispatchEvent?.(new Event(placePicked));
     return;
   }
   // A place before a stream's start is its start.

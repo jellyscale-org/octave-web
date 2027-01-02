@@ -52,6 +52,7 @@ export interface Reporting {
   // Every report from here on names this as the sound playing from a stream of its own, or names none.
   sounding(rendition: string | undefined): void;
   position(): number | undefined;
+  placeOn(playback: Playback): number | undefined;
   markFailing(playback: Playback): void;
   send(playback: Playback, paused: boolean): Promise<ReportResult>;
   reportNow(): Promise<void>;
@@ -75,13 +76,16 @@ export function createReporting(options: ReportingOptions): Reporting {
   let rendition: string | undefined;
   let reading: Playback | undefined;
 
-  function position(): number | undefined {
+  // Where the film is on a playback's clock, which may be one that has stopped reporting.
+  function placeOn(playback: Playback): number | undefined {
     const video = options.video();
     // Until the browser says where its time starts, the place is the one the film is on its way to, or the last known.
     const known = video !== null && (isFilmComing(video) || (video.readyState >= haveMetadata && knowsFilmStart(video)));
-    if (current && known) {
-      positionMs = Math.round(current.fileStartMs + filmTime(video) * 1000);
-    }
+    return known ? Math.round(playback.fileStartMs + filmTime(video) * 1000) : undefined;
+  }
+
+  function position(): number | undefined {
+    if (current) positionMs = placeOn(current) ?? positionMs;
     return positionMs;
   }
 
@@ -202,6 +206,7 @@ export function createReporting(options: ReportingOptions): Reporting {
       rendition = playing;
     },
     position,
+    placeOn,
     markFailing: (playback) => {
       failing = playback;
     },
