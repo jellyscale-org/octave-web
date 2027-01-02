@@ -97,6 +97,18 @@ function soundReason(how: How, track: Track | undefined): Reason | undefined {
   return { place: "sound", text: words["info.soundNotPlayed"]({ format }) };
 }
 
+// Every other code the contract gives as a reason for the sound.
+const otherSoundReasons = ["data-cap", "picture-limit", "sound-not-played", "sound-did-not-start", "stream-cannot-carry-sound"];
+
+// With no such reason, fewer channels come from the converted picture, as with a copy made ahead: the device isn't blamed.
+function pictureSoundReason({ picture, sound, why }: How, track: Track | undefined): Reason | undefined {
+  if (asItIs(picture.sent) || asItIs(sound.sent) || why.some((code) => otherSoundReasons.includes(code))) return undefined;
+  const filmChannels = sound.filmChannels ?? track?.channels ?? 0;
+  const channels = sound.channels ?? 0;
+  if (channels <= 0 || channels >= filmChannels) return undefined;
+  return { place: "sound", text: words["info.pictureSound"]({ channels: channelWords(channels) }) };
+}
+
 // Busy machines are why HDR couldn't be converted, unless the device can't play the range or a slower limit is named.
 function busyCostHdr({ why }: How): boolean {
   return why.includes("machines-busy") && why.includes("standard-range") && !why.includes("range-not-played") && !why.includes("machines-too-slow");
@@ -142,10 +154,11 @@ function reasonFor(code: string, how: How, track: Track | undefined): Reason | u
       return how.why.includes("sound-did-not-start") ? undefined : soundReason(how, track);
     case "sound-did-not-start":
       return { place: "sound", text: words[soundReplaced(how) ? "info.soundReplaced" : "info.soundDidNotStart"]() };
-    // The values show these: 1080p against 4K, stereo against 7.1.
+    // The values show it: 1080p against 4K.
     case "fewer-lines":
-    case "fewer-channels":
       return undefined;
+    case "fewer-channels":
+      return pictureSoundReason(how, track);
     case "container-not-played":
       return { place: "file", text: words["info.containerNotPlayed"]() };
     case "player-misreads-file":

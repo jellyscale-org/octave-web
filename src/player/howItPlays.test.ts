@@ -431,3 +431,21 @@ test("text copies of picture subtitles that can’t show are said to be in the l
   assert.equal(noteFor([...french, ...german])?.copies, "Text copies are in the list.");
   assert.equal(noteFor([...french, beside("c", "jpn")])?.copies, "Some have a text copy in the list.");
 });
+
+test("a converted picture with fewer channels and no other reason for the sound says so", () => {
+  const picture = { ...fourK, sent: "re-encoded" };
+  const surround = { sent: "converted", codec: "aac", channels: 6, filmCodec: "truehd", filmChannels: 8 };
+  const why = (codes: string[], sound: How["sound"] = { ...surround, channels: 2 }, changes: Partial<How> = {}, limit?: 720) =>
+    rowOf(howItPlays({ how: how({ picture, sound, why: codes, ...changes }), sound: atmos, subtitles: "English", limit }).rows, "Sound")?.why;
+
+  assert.equal(why(["standard-range", "fewer-channels"]), "The converted picture comes with stereo sound.");
+  assert.equal(why(["fewer-channels"], surround), "The converted picture comes with 5.1 sound.");
+  // Another reason for the sound keeps its own words, or its silence.
+  assert.equal(why(["picture-limit", "fewer-channels"], undefined, {}, 720), "Converted to fit your limit.");
+  assert.equal(why(["sound-not-played", "fewer-channels"]), "This device doesn’t support Dolby TrueHD, so the sound is converted.");
+  for (const other of ["data-cap", "stream-cannot-carry-sound", "picture-limit"]) assert.equal(why([other, "fewer-channels"]), undefined, other);
+  // Not fewer than the film's own, not known, or no converted picture to blame.
+  assert.equal(why(["fewer-channels"], { ...surround, channels: 8 }), undefined);
+  assert.equal(why(["fewer-channels"], { sent: "converted" }), undefined);
+  assert.equal(why(["fewer-channels"], undefined, { picture: fourK }), undefined);
+});
