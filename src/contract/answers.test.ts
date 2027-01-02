@@ -82,3 +82,9 @@ test("a refusal says what the film plays without, where the server names it", ()
   assert.equal("playsWithout" in decodeRefusal({ ...body, playsWithout: undefined }), false);
   assert.equal("playsWithout" in decodeRefusal({ ...body, playsWithout: "maxPicture" }), false);
 });
+
+test("what Play says of a film's Dolby Vision is kept", () => {
+  const picture = { ...separatePlayback.how.picture, sourceProfile: "7.6", enhancementLayer: "fel", deliveredProfile: "hdr10" };
+  const how = { ...separatePlayback.how, picture };
+  assert.deepEqual(decodePlayback({ ...separatePlayback, how }).how.picture, picture);
+});

@@ -651,6 +651,9 @@ function howPicture(value: unknown): ShownPicture {
   const filmHeight = field(entry, "filmHeight");
   const filmWidth = field(entry, "filmWidth");
   const rangePreservation = field(entry, "rangePreservation");
+  const sourceProfile = field(entry, "sourceProfile");
+  const enhancementLayer = field(entry, "enhancementLayer");
+  const deliveredProfile = field(entry, "deliveredProfile");
   return {
     sent: text(field(entry, "sent"), "picture.sent"),
     codec: text(field(entry, "codec"), "picture.codec"),
@@ -662,6 +665,9 @@ function howPicture(value: unknown): ShownPicture {
     ...(absent(filmHeight) ? {} : { filmHeight: wholeNumber(filmHeight, "picture.filmHeight") }),
     ...(absent(filmWidth) ? {} : { filmWidth: wholeNumber(filmWidth, "picture.filmWidth") }),
     ...(absent(rangePreservation) ? {} : { rangePreservation: text(rangePreservation, "picture.rangePreservation") }),
+    ...(absent(sourceProfile) ? {} : { sourceProfile: text(sourceProfile, "picture.sourceProfile") }),
+    ...(absent(enhancementLayer) ? {} : { enhancementLayer: text(enhancementLayer, "picture.enhancementLayer") }),
+    ...(absent(deliveredProfile) ? {} : { deliveredProfile: text(deliveredProfile, "picture.deliveredProfile") }),
   };
 }
 

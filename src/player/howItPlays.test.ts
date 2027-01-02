@@ -366,3 +366,10 @@ test("a limit is named only where it changed what was sent, each part with its o
   assert.deepEqual(passedOver.notes, []);
   assert.equal(passedOver.rows.some((row) => row.why?.includes("limit")), false);
 });
+
+test("an untouched Profile 7 film isn't said to lose nothing unless its enhancement layer is a minimal one", () => {
+  const untouched = { ...kept, hdr: "dolby-vision", shown: "dolby-vision", sourceProfile: "7.6", deliveredProfile: "7.6" };
+  const summaryOf = (enhancementLayer?: string) => view({ ...asItIs, picture: { ...untouched, enhancementLayer } }).summary;
+  for (const layer of ["fel", "unknown", "made-up", undefined]) assert.equal(summaryOf(layer), "Playing as it is: nothing converted.", layer);
+  assert.equal(summaryOf("mel"), "Playing as it is: nothing converted, nothing lost.");
+});

@@ -245,7 +245,10 @@ function sentAsItIs(how: How): string {
   if (picture.shown !== picture.hdr) return words["info.deviceChangesRange"]();
   if (picture.rangePreservation === "range-conversion") return words["info.convertedToPlay"]();
   const nothingLost = why.length === 0 && (picture.rangePreservation === "full-preservation" || picture.hdr === "sdr");
-  return words[nothingLost ? "info.asItIs" : "info.asItIsRangeUnsure"]();
+  // The server counts an untouched Profile 7 file as fully preserved, which doesn't say this device uses its
+  // enhancement layer; only a minimal one ("mel") has no picture in it to lose.
+  const layerUnproven = picture.sourceProfile === "7.6" && picture.enhancementLayer !== "mel";
+  return words[nothingLost && !layerUnproven ? "info.asItIs" : "info.asItIsRangeUnsure"]();
 }
 
 export function capitalized(text: string): string {

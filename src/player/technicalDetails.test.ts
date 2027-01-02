@@ -119,3 +119,40 @@ test("a subtitle names its format and where it is kept, a text copy by the pictu
   // One the stream carries that the title doesn't list: only how it arrives is known.
   assert.deepEqual(rowOf(details(converted, { showing: "0", tracks: [subRip] }), "Subtitles"), { part: "Subtitles", original: [], delivered: plain("WebVTT") });
 });
+
+// A Dolby Vision film sent without its layers above the HDR10 base.
+const baseLayer: How["picture"] = {
+  sent: "as-it-is", codec: "hevc", width: 3840, height: 2160, hdr: "hdr10", shown: "hdr10", rangePreservation: "base-layer-preservation",
+  sourceProfile: "7.6", deliveredProfile: "hdr10",
+};
+const videoOf = (picture: How["picture"]) => rowOf(details({ ...direct, picture }), "Video");
+
+test("a Profile 7 film playing in HDR10 without a re-encode says only its base layer plays", () => {
+  assert.deepEqual(videoOf(baseLayer), {
+    part: "Video",
+    original: ["HEVC · 3840 × 2160", "Dolby Vision Profile 7"],
+    delivered: [...plain("HEVC · 3840 × 2160"), { text: "HDR10", differs: true, note: "base layer only" }],
+  });
+});
+
+test("a re-encoded Dolby Vision film names its profile, with the state as for any other film", () => {
+  const picture = { ...converted.picture, sourceProfile: "7.6", deliveredProfile: "sdr", hdr: "dolby-vision" };
+  const video = rowOf(details({ ...converted, picture }), "Video");
+  assert.deepEqual(video?.original, ["HEVC · 3840 × 2160", "Dolby Vision Profile 7"]);
+  assert.deepEqual(video?.delivered, bold("H.264 · 1920 × 1080", "Standard range · re-encoded"));
+});
+
+test("a Dolby Vision film names the delivered profile where Dolby Vision plays, and the range where it doesn't", () => {
+  const eight = { ...baseLayer, hdr: "dolby-vision", sourceProfile: "8.1", deliveredProfile: "8.1" };
+  assert.deepEqual(videoOf({ ...eight, shown: "dolby-vision" })?.delivered, plain("HEVC · 3840 × 2160", "Dolby Vision Profile 8.1 · as it is"));
+  assert.deepEqual(videoOf(eight)?.original, ["HEVC · 3840 × 2160", "Dolby Vision Profile 8.1"]);
+  assert.deepEqual(videoOf(eight)?.delivered, [...plain("HEVC · 3840 × 2160"), ...bold("HDR10 · as it is")]);
+});
+
+test("every Dolby Vision profile is named, without a .0 and with 7.6 as 7", () => {
+  const named = (sourceProfile?: string) => videoOf({ ...baseLayer, sourceProfile, deliveredProfile: undefined })?.original[1];
+  for (const [sent, name] of [["5.0", "5"], ["7.6", "7"], ["8.1", "8.1"], ["8.2", "8.2"], ["8.4", "8.4"], ["10.0", "10"], ["10.4", "10.4"]]) {
+    assert.equal(named(sent), `Dolby Vision Profile ${name}`, sent);
+  }
+  for (const sent of ["8", "made-up", "8.1.2", "", undefined]) assert.equal(named(sent), undefined, String(sent));
+});
