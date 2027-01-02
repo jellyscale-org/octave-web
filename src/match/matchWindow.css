@@ -373,4 +373,8 @@ button.suggestion__row {
   .suggestion[data-open] {
     border: var(--ref-border-hairline) solid ButtonText;
   }
+
+  .match__field > .icon {
+    color: CanvasText;
+  }
 }

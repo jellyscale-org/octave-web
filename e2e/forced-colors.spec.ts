@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { words } from "../src/words.ts";
 import { filmOpened, screenReady, showTheBand } from "./ready.ts";
+import { openAsOperator, openWindow } from "./rightFilm.ts";
 import { appAddress, emptyBrowser, releaseAddress } from "./servers.ts";
 
 // Under Windows high contrast the browser replaces the app's colors with the system's, and fills disappear: what
@@ -113,13 +114,6 @@ test("the title page keeps its Play disc, its More's edge, the current tab's mar
   expect(mark["background-color"]).not.toBe(canvas);
   expectHighlight(mark["background-color"], await highlight(page));
 
-  // The search icon is drawn in the page, painted by its fill: a full color other than the one behind it, not forced away.
-  const searchIcon = await styleOf(page, ".header__search .icon");
-  const search = await styleOf(page, ".header__search");
-  expect(isOpaque(searchIcon.fill)).toBe(true);
-  expect(channels(searchIcon.fill)).not.toEqual(channels(search["background-color"]));
-  expect(searchIcon["forced-color-adjust"]).toBe("none");
-
   // The account button is the profile's disc: with its fill gone it keeps a 1 px edge, and its initial shows.
   const accountDisc = await styleOf(page, ".header__account .person-disc");
   expect(accountDisc["border-top-width"]).toBe("1px");
@@ -135,6 +129,21 @@ test("the title page keeps its Play disc, its More's edge, the current tab's mar
   expect(focused["outline-style"]).toBe("solid");
   expectHighlight(focused["outline-color"], await highlight(page));
 
+  // The search icon is drawn in the page, painted by its fill: the system's text color, which reads on its canvas.
+  // Read on a light palette, where a gray meant for a dark ground would be lost.
+  await page.emulateMedia({ colorScheme: "light" });
+  const searchIcon = await styleOf(page, ".header__search .icon");
+  expect(isOpaque(searchIcon.fill)).toBe(true);
+  expect(channels(searchIcon.fill)).toEqual(await systemColor(page, "CanvasText"));
+  expect(searchIcon["forced-color-adjust"]).toBe("none");
+});
+
+test("the match window's search icon takes the system's text color", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await openAsOperator(page);
+  await openWindow(page);
+  const icon = await styleOf(page, ".match__field .icon");
+  expect(channels(icon.fill)).toEqual(await systemColor(page, "CanvasText"));
 });
 
 test("the player keeps a surface behind its words, a seek bar whose place can be told, and a readable cue", async ({ page }) => {

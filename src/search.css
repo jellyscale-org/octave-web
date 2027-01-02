@@ -42,6 +42,13 @@
   color: var(--sys-color-text-secondary);
 }
 
+/* The gray above outweighs the high contrast rule for icons, and would vanish on a light system canvas. */
+@media (forced-colors: active) {
+  .header__search > .icon {
+    color: CanvasText;
+  }
+}
+
 /* Safari draws a search field its own way unless told not to. */
 .header__search input {
   padding-inline: 0;
