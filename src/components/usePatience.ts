@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
-
-// duration.patience: placeholders wait this long, so a quick answer never flashes them.
-const patience = 500;
+import { patienceMs } from "../data/patience.ts";
 
 // One wait for each request, named by `request`: true once that request has waited a moment, and false again as soon
 // as it ends or another starts, so no request inherits the time another already waited. False means nothing is
@@ -11,7 +9,7 @@ export function usePatience(request: string | false = "mounted"): boolean {
 
   useEffect(() => {
     if (request === false) return;
-    const timer = window.setTimeout(() => setWaited(request), patience);
+    const timer = window.setTimeout(() => setWaited(request), patienceMs);
     return () => {
       window.clearTimeout(timer);
       setWaited(undefined);

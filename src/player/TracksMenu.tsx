@@ -136,10 +136,12 @@ function inOrderOfFailing(before: readonly string[], rows: readonly PlayerTrack[
   return [...still, ...ids.filter((id) => !still.includes(id))];
 }
 
-export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, keptLine, onSubtitles, onAudio, onClose }: {
+export function TracksMenu({ tracks, audio, waitingSubtitle, refusedSubtitle, unmet, keptLine, onSubtitles, onAudio, onClose }: {
   tracks: Tracks;
   // The server's tracks, where a server plays the film, in place of the stream's own.
   audio: AudioChoice | undefined;
+  // The picked subtitle that has waited long enough to say so.
+  waitingSubtitle?: string;
   // The server refused the subtitle last picked, on the title page or in the menu: the menu's one status says so.
   refusedSubtitle?: boolean;
   unmet?: UnmetNotes;
@@ -148,7 +150,7 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, keptLine, on
   onAudio: (id: string) => void;
   onClose: () => void;
 }) {
-  const lateId = tracks.late?.id;
+  const lateId = waitingSubtitle ?? tracks.late?.id;
   const [heldId, setHeldId] = useState(lateId);
   if (lateId !== undefined && lateId !== heldId) setHeldId(lateId);
   const subtitles = [{ id: off, label: words["tracks.off"]() }, ...tracks.subtitles.map((row) => withLoadingLine(row, lateId, heldId))];
@@ -185,6 +187,14 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, keptLine, on
   // The wait is said beside the rest, not in its place, so nothing already said is read out again when it ends.
   const [saidWaiting, setSaidWaiting] = useState<string>();
   useEffect(() => setSaidWaiting(waitingId), [waitingId]);
+  // Of subtitles, only the viewer's own pick is spoken of. One said to be waiting is said to show once its lines are
+  // in; one that doesn't load is said by its row.
+  const [waited, setWaited] = useState<{ id: string; shown: boolean }>();
+  if (waitingSubtitle !== undefined && (waited?.id !== waitingSubtitle || waited.shown)) setWaited({ id: waitingSubtitle, shown: false });
+  if (waitingSubtitle === undefined && waited && !waited.shown && tracks.readySubtitleId === waited.id) setWaited({ ...waited, shown: true });
+  const shownLabel = waited?.shown ? tracks.subtitles.find((row) => row.id === waited.id)?.label : undefined;
+  const [saidSubtitle, setSaidSubtitle] = useState<string>();
+  useEffect(() => setSaidSubtitle(waitingSubtitle), [waitingSubtitle]);
   const note = notLoadedNote(tracks) ?? (refusedSubtitle ? words["tracks.unavailable"]() : undefined);
   // Said after a choice, which has the focus: it stays in view.
   useLayoutEffect(() => clearOfNote(document.activeElement), [note]);
@@ -226,6 +236,8 @@ export function TracksMenu({ tracks, audio, refusedSubtitle, unmet, keptLine, on
       <span className="visually-hidden" aria-live="polite">
         <span key={announced.about}>{announced.said}</span>
         {saidWaiting !== undefined && <span key={saidWaiting}>{words["player.loading"]()}</span>}
+        {saidSubtitle !== undefined && <span key={`subtitle ${saidSubtitle}`}>{words["player.loading"]()}</span>}
+        {shownLabel !== undefined && <span key={`shown ${waited?.id}`}>{words["player.lostSubtitles.showing"]({ track: shownLabel })}</span>}
       </span>
     </Popover>
   );

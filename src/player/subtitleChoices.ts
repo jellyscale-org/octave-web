@@ -55,6 +55,7 @@ export function withTitleSubtitles(tracks: Tracks, choice: SubtitleChoice | unde
     ...tracks,
     subtitles: interfaceLanguageFirst([...rows, ...own], (track) => track.language),
     subtitleId: asRow(tracks.subtitleId, own, choice.pickedId),
+    readySubtitleId: asRow(tracks.readySubtitleId, own, choice.pickedId),
     pendingSubtitleId: choice.pendingId ?? asRow(tracks.pendingSubtitleId, own, choice.pickedId),
     joinedSubtitleId: choice.joinedId,
     notLoaded: pickFailed ? undefined : failed,

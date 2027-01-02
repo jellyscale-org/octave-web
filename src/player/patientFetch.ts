@@ -1,4 +1,5 @@
 import { decodeRefusal } from "../contract/answers.ts";
+import { patienceMs } from "../data/patience.ts";
 import { isInScope, type MediaScope } from "./linkGuard.ts";
 import { fetchMedia } from "./mediaFetch.ts";
 
@@ -19,7 +20,7 @@ export interface WaitLimits {
   readonly slowAfterMs: number;
 }
 
-export const usualLimits: WaitLimits = { quietMs: 10_000, readingMs: 60_000, loadingAfterMs: 2_000, slowAfterMs: 10_000 };
+export const usualLimits: WaitLimits = { quietMs: 10_000, readingMs: 60_000, loadingAfterMs: patienceMs, slowAfterMs: 10_000 };
 
 // How long a subtitle has been on its way, where that is long enough to say.
 export type Lateness = "loading" | "slow";

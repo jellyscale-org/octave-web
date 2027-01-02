@@ -28,7 +28,7 @@ const fromTheStart: PlayerStart = { at: 0, paused: false };
 
 // What failed or is late belongs to the subtitle it was said of, never to one that has taken its place since.
 function tracksWith(tracks: Tracks, upToDate: boolean): Tracks {
-  return upToDate ? tracks : { ...tracks, notLoaded: undefined, late: undefined };
+  return upToDate ? tracks : { ...tracks, notLoaded: undefined, late: undefined, readySubtitleId: undefined };
 }
 
 // Starts the engine for the source where the source says, holds the navigation guard while it runs, and starts

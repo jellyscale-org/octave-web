@@ -42,6 +42,7 @@ import { useResumedAt } from "./useResumedAt.ts";
 import type { SubtitleChoice } from "./subtitleChoices.ts";
 import { signsHeldOff, subtitleForC } from "./forcedSubtitles.ts";
 import { useLostSubtitles } from "./useLostSubtitles.ts";
+import { useSubtitleWait } from "./useSubtitleWait.ts";
 import { subtitleFoot, subtitleSize } from "./subtitleFoot.ts";
 import type { UnmetNotes } from "./languageHints.ts";
 import type { Opening } from "./opening.ts";
@@ -259,6 +260,7 @@ export function Player({ title, episode, artwork, kind, back, source, moved, how
   const state = { ...shown, duration: filmLength(shown.duration, source) };
   const engine = useEngine(video, source, takeError, moved);
   const { tracks, lost } = useLostSubtitles(engine.tracks, subtitles, onSubtitleNotLoaded);
+  const subtitleWait = useSubtitleWait(pickedSubtitle, tracks, subtitles);
   // Off, from the title page or the menu, holds for every source this visit plays until the viewer chooses a subtitle:
   // each new source may carry a subtitle its stream marks as the default.
   const holdOff = useRef(subtitlesOff === true);
@@ -277,6 +279,7 @@ export function Player({ title, episode, artwork, kind, back, source, moved, how
     holdOff.current = id === undefined;
     chosenSubtitle.current = id;
     if (id !== undefined) handPicked.current.add(id);
+    subtitleWait.picked(id);
     if (subtitles?.choose(id, turnSubtitlesOff, thisPlayOnly)) return;
     engine.chooseSubtitles(id);
   };
@@ -542,6 +545,7 @@ export function Player({ title, episode, artwork, kind, back, source, moved, how
             audio={audio}
             playingSound={playingSound}
             refusedSubtitle={refusedSubtitle}
+            waitingSubtitle={subtitleWait.waitingId}
             unmet={unmet}
             how={how ?? source.how}
             limit={limit}

@@ -212,6 +212,7 @@ export function startStream(
       ],
       // Checked from the moment it is chosen, its row saying it is loading where that takes long.
       subtitleId: external?.id ?? playing("subtitles"),
+      readySubtitleId: external?.ready ? external.id : undefined,
       pendingSubtitleId: pending.subtitles === undefined ? undefined : String(pending.subtitles.id),
       late: external && late && { id: external.id, slow: late === "slow" },
       notLoaded,
