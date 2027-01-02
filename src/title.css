@@ -328,11 +328,12 @@
   overflow-wrap: anywhere;
 }
 
-/* The season menu's rows: each season's episode count beside its name. */
+/* What a menu's row says after its name, as a season's episode count. */
 .menu__detail {
   display: block;
   color: var(--sys-color-text-secondary);
   font-size: var(--sys-type-meta-font-size);
+  font-weight: var(--ref-font-weight-regular);
   line-height: var(--sys-type-meta-line-height);
 }
 
@@ -349,11 +350,8 @@
   -webkit-line-clamp: 2;
 }
 
-/* It sits at the name's edge, in regular weight. */
 .menu__words .menu__detail {
   max-inline-size: none;
-  padding: 0;
-  font-weight: var(--ref-font-weight-regular);
 }
 
 @media (hover: hover) and (pointer: fine) {
