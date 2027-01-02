@@ -51,6 +51,19 @@ function wholeInList(row: Locator): Promise<boolean> {
   });
 }
 
+// How many lines a word of the element's text is drawn on: more than one where it breaks inside.
+function linesOf(element: Locator, word: string): Promise<number> {
+  return element.evaluate((shown, wanted) => {
+    const text = shown.firstChild;
+    const start = text?.textContent?.indexOf(wanted) ?? -1;
+    if (!text || start < 0) throw new Error(`"${wanted}" is not shown`);
+    const range = document.createRange();
+    range.setStart(text, start);
+    range.setEnd(text, start + wanted.length);
+    return range.getClientRects().length;
+  }, word);
+}
+
 async function openOnTitle(page: Page, size: { width: number; height: number }) {
   await page.setViewportSize(size);
   await seedSignIn(page, page.request);
@@ -149,7 +162,7 @@ test("from 600 px wide a long Subtitles menu is placed and capped, not a sheet",
   expect(await pressable(choice(page, off))).toBe(true);
 });
 
-test("the Seasons menu keeps the same rules: clear of its button and the header, capped, on the open season, one line each", async ({ page }) => {
+test("the Seasons menu keeps the same rules: clear of its button and the header, capped, on the open season, one line each, no name broken inside at large text", async ({ page }) => {
   const size = { width: 1440, height: 700 };
   await page.setViewportSize(size);
   await seedSignIn(page, page.request);
@@ -180,6 +193,15 @@ test("the Seasons menu keeps the same rules: clear of its button and the header,
 
   await page.keyboard.press("Escape");
   await expect(seasons).toBeFocused();
+
+  // At twice the text size no "Season" breaks inside the word, and the larger check stays inside its row.
+  await setTextSize(page, 200);
+  await seasons.press("ArrowDown");
+  const openRow = opened.getByRole("menuitemradio", { name: "Season 6", exact: true });
+  expect((await box(openRow.locator(".icon"))).right).toBeLessThanOrEqual((await box(openRow)).right);
+  for (const number of [2, 3, 4, 5, 6]) {
+    expect(await linesOf(opened.getByText(`Season ${number}`, { exact: true }), "Season")).toBe(1);
+  }
 });
 
 test("an open menu follows its button when the window resizes, staying clear of it and the header", async ({ page }) => {
