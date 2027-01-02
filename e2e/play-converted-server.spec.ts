@@ -304,7 +304,7 @@ test("a stream's playlist that can't be fetched with the device offline says the
   await expect(alert.getByRole("heading")).toHaveText(lostConnection);
   await expect(alert).toContainText(words["reason.octave.lost-connection.body"]({ address: new URL(fakeServerAddress).host }));
   await expect(alert).toContainText(filmName);
-  await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
+  await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film", titleNamed: "yes", title: filmName }));
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
 
   const asked = page.waitForRequest(isPlay);
@@ -312,7 +312,7 @@ test("a stream's playlist that can't be fetched with the device offline says the
   await asked;
   await expect(alert.getByRole("heading")).toHaveText(lostConnection);
   await expect(alert).toContainText(words["reason.octave.lost-connection.body"]({ address: new URL(fakeServerAddress).host }));
-  await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
+  await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film", titleNamed: "yes", title: filmName }));
 });
 
 test("a page opened before a new release still plays a converted film: it asks for the playlist", async ({ page }) => {
@@ -343,7 +343,7 @@ test("a stream player missing from the release itself says the film can't play, 
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   // The page loads once more, then settles on the failure.
   await expect.poll(() => appLoads).toBe(2);
-  await expect(page.getByRole("alert")).toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
+  await expect(page.getByRole("alert")).toContainText(words["reason.octave.player-failed.title"]({ kind: "film", titleNamed: "yes", title: filmName }));
   await page.waitForTimeout(2_000);
   expect(appLoads).toBe(2);
 });
@@ -483,7 +483,7 @@ test("the stream's playlist, its connection refused every time, is asked for onc
   });
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
 
-  await expect(page.getByRole("alert")).toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
+  await expect(page.getByRole("alert")).toContainText(words["reason.octave.player-failed.title"]({ kind: "film", titleNamed: "yes", title: filmName }));
   await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeVisible();
   expect(refusals).toBe(2);
   // Nothing more is asked by itself.
@@ -563,8 +563,8 @@ test("a converted stream the browser can't decode is named in cannotPlay once; f
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
 
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
-  await expect(alert).toContainText(words["reason.octave.player-failed.body"]());
+  await expect(alert).toContainText(words["reason.octave.player-failed.title"]({ kind: "film", titleNamed: "yes", title: filmName }));
+  await expect(alert).toContainText(words["player.cause.unknown"]());
   await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
   expect(bodies).toHaveLength(2);
   expect(bodies[0]?.device.cannotPlay).toEqual([]);
@@ -671,7 +671,7 @@ test("a delivery from a newer server that this app never stated says Octave can'
   await expect(alert).toContainText(words["reason.octave.unknown-answer.body"]({ address: new URL(fakeServerAddress).host }));
   // No claim about this device, and Back is the only way on: trying again would get the same answer.
   await expect(alert).not.toContainText(words["reason.server.device-cannot-play.body"]());
-  await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
+  await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film", titleNamed: "yes", title: filmName }));
   await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toHaveCount(0);
   await expect(page.getByRole("link", { name: filmBack })).toBeFocused();
   await expect(page.getByRole("link", { name: filmBack })).toHaveClass(/\bbutton--primary\b/);

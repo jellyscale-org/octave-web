@@ -9,7 +9,7 @@ import { watchPolicy } from "./violations.ts";
 
 const film = `${appAddress}#/watch/glasshouse`;
 const stream = `${appAddress}#/watch/saltmarsh-radio`;
-const failedWords = words["reason.octave.player-failed.title"]({ kind: "show" });
+const failedWords = words["reason.octave.player-failed.title"]({ kind: "episode", titleNamed: "yes", title: "Storm Signal" });
 // The episode the sample show plays, by the words the player's own bounds give it.
 const stoppingWords = words["reason.octave.keeps-stopping.title"]({ kind: "episode", titleNamed: "yes", title: "Storm Signal" });
 const notStartingWords = words["reason.octave.not-starting.title"]({ kind: "episode", titleNamed: "yes", title: "Storm Signal" });
@@ -1326,7 +1326,10 @@ test("a stream does not play where only the browser's own HLS could play it", as
   });
   await page.goto(stream);
 
-  await expect(page.getByRole("alert")).toContainText(failedWords);
+  const alert = page.getByRole("alert");
+  await expect(alert.getByRole("heading")).toHaveText(failedWords);
+  await expect(alert).toContainText(words["format.factPair"]({ first: "Saltmarsh Radio", rest: words["format.seasonEpisode"]({ season: 2, episode: 4 }) }));
+  await expect(alert).toContainText(words["player.cause.unknown"]());
   expect(requested.filter((address) => address.includes("/films/"))).toEqual([]);
 });
 
@@ -1516,7 +1519,7 @@ test("a media link at the server root is refused and never traps Back", async ({
   await page.getByRole("link", { name: "Watch" }).click();
   await expect(page).toHaveURL(`${probeAddress}#/watch`);
 
-  await expect(page.getByRole("alert")).toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
+  await expect(page.getByRole("alert")).toContainText(words["reason.octave.player-failed.title"]({ kind: "film", titleNamed: "other", title: "" }));
   expect(requested.some((address) => address.endsWith("/film.webm"))).toBe(false);
 
   await page.getByRole("link", { name: words["action.backToDetails"]() }).click();

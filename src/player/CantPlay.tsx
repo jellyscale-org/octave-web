@@ -181,7 +181,7 @@ function problemOf({ kind, title, context, onRetry, refusal, unknownAnswer, stop
   if (!onRetry) {
     return { heading: words["reason.server.nothing-to-play.title"]({ kind }), body: words["reason.server.nothing-to-play.body"]({ kind }) };
   }
-  return { heading: words["reason.octave.player-failed.title"]({ kind }), body: words["reason.octave.player-failed.body"](), offer: "try-again" };
+  return { heading: words["reason.octave.player-failed.title"](named(kind, title)), body: words["player.cause.unknown"](), offer: "try-again" };
 }
 
 interface CantPlayProps {

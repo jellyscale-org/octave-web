@@ -474,10 +474,9 @@
     "player-failed": {
       "when": "The player could not show the stream on this device.",
       "shown": "start",
-      "title": "{kind, select, show {This device couldn’t play this episode.} episode {This device couldn’t play this episode.} other {This device couldn’t play this film.}}",
-      "body": "Try again, or choose something else.",
+      "title": "{titleNamed, select, yes {{title} can’t play right now} other {{kind, select, episode {This episode can’t play right now} other {This film can’t play right now}}}}",
       "actions": [{"key": "action.tryAgain", "role": "primary", "does": "Starts the playback again."}, {"key": "action.backToTitle", "role": "secondary", "does": "Returns to the title’s page."}],
-      "behavior": ["The player’s own error goes to the diagnostics."]
+      "behavior": ["The line under the heading is the unknown cause line (player.cause.unknown).", "An episode names its show and place on the line above the heading.", "The player’s own error goes to the diagnostics."]
     },
     "not-starting": {
       "when": "No first frame arrives within the player’s start bound.",
