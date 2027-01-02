@@ -33,7 +33,7 @@ jobs:
           persist-credentials: false
       # The container runs as root while the runner owns the checkout, and git refuses that without this.
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
       - run: pnpm install --frozen-lockfile
       # The image holds Firefox and WebKit only. The shards also drive the Chrome channel and make their
       # films with ffmpeg, so those two are added; their own packages are in the image.
@@ -65,7 +65,7 @@ jobs:
         with:
           persist-credentials: false
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
       - run: pnpm install --frozen-lockfile
       - name: Add the Edge channel and ffmpeg
         run: |
@@ -90,7 +90,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
       - run: pnpm install --frozen-lockfile
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
