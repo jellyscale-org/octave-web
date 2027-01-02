@@ -721,6 +721,24 @@ test("beside its button How it plays holds the keyboard itself, its facts take n
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(opener).toBeFocused();
+
+  // Back on its button the ring shows and the name stays away, until the keyboard or the pointer comes to it again.
+  const tip = opener.getByText(words["action.howItPlays"](), { exact: true });
+  expect(await opener.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
+  await expect(tip).toBeHidden();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(opener).toBeFocused();
+  await expect(tip).toBeVisible();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(tip).toBeHidden();
+  await opener.hover();
+  await expect(tip).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(tip).toBeHidden();
+  await opener.hover();
+  await expect(tip).toBeVisible();
 });
 
 test("in a narrow window the keyboard reaches How it plays’ Close button, comes back, and closes the sheet with it", async ({ page }) => {

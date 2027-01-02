@@ -36,10 +36,11 @@
   translate: calc(50% + var(--shift, 0px)) 0;
 }
 
-/* Shown by the keyboard, and by a long touch press, which the control marks with data-tip. */
+/* Shown by the keyboard, and by a long touch press, which the control marks with data-tip. A button that focus only
+   came back to, as its panel closed, is marked with data-returned and keeps its name to itself. */
 :focus-visible > .tip,
 [data-tip] > .tip,
-:focus-visible > .player-tip,
+:focus-visible:not([data-returned]) > .player-tip,
 [data-tip] > .player-tip {
   opacity: 1;
   visibility: visible;
