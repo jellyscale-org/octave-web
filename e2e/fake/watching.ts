@@ -78,7 +78,10 @@ export function watching({ titleDetails, signedIn, profileOf, refuse, forcedRefu
     const next = last < 0 ? undefined : episodes.slice(last + 1).find((episode) => !isWatched(profile, episode.id));
     const episode = episodes.find((item) => item.id === stopped?.episodeId) ?? next;
     if (!episode) return null;
-    return { episode: { ...episode, watched: false }, positionMs: stopped?.positionMs ?? 0, lengthMs: stopped?.lengthMs ?? 2_400_000 };
+    // By contract the episode to continue carries none of the season list's still, description or running time.
+    const listedOnly = new Set(["still", "description", "lengthMs"]);
+    const carried = Object.fromEntries(Object.entries(episode).filter(([name]) => !listedOnly.has(name)));
+    return { episode: { ...carried, watched: false }, positionMs: stopped?.positionMs ?? 0, lengthMs: stopped?.lengthMs ?? 2_400_000 };
   }
 
   // A title's details as the profile sees them.

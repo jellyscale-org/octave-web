@@ -441,7 +441,7 @@ function version(value: unknown): Version {
   return { ...decoded, reason: text(reason, "version.reason") };
 }
 
-// What a show's page now lists of an episode besides: read as published, though the page asks each episode for its own.
+// What a season's list says of an episode besides, each left out where there is none.
 function listedFacts(entry: Record<string, unknown>): Pick<Episode, "description" | "lengthMs" | "still"> {
   const description = field(entry, "description");
   const lengthMs = field(entry, "lengthMs");

@@ -76,7 +76,7 @@ function sampleEpisode(title: DisplayTitle, at: EpisodeAt): ServerEpisode {
   return {
     id: episodeKey(title, at.season, at.episode), number: at.episode.number, lastNumber: null, name: at.episode.name ?? null,
     ready: true, seasonName: null, seasonNumber: seasonNumber(at.season), seasonSpecials: at.season.number === undefined,
-    showName: title.name,
+    showName: title.name, lengthMs: at.episode.minutes * 60_000,
   };
 }
 

@@ -77,9 +77,9 @@ export function versionNames(versions: readonly Version[], displayShowsHdr: bool
   return numbered(names, (name, number) => words["version.numbered"]({ name, number }));
 }
 
-export function lengthMinutes(version: Version | undefined): number | undefined {
-  if (!version || version.lengthMs === null || version.lengthMs <= 0) return undefined;
-  return Math.max(1, Math.round(version.lengthMs / 60_000));
+export function lengthMinutes(timed: { lengthMs?: number | null } | undefined): number | undefined {
+  if (!timed?.lengthMs || timed.lengthMs < 0) return undefined;
+  return Math.max(1, Math.round(timed.lengthMs / 60_000));
 }
 
 // A sound of the film itself: not commentary, audio description or for the hard of hearing.

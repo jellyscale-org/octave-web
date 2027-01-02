@@ -145,7 +145,7 @@ test("a title whose details don't come keeps its card's name, with Try again whe
 });
 
 test("a show whose first episode's tracks don't come says so in More, and Try again asks only for what failed", async ({ page }) => {
-  // The show answers; its episodes' own answers fail until let through.
+  // The show answers; the answer for the episode Play names fails until let through.
   let failing = true;
   await page.route((address) => address.pathname.startsWith("/api/v1/titles/") && !address.pathname.endsWith(harbour), async (route) => {
     if (failing) return route.abort();
@@ -159,8 +159,8 @@ test("a show whose first episode's tracks don't come says so in More, and Try ag
   await moreButton(page).click();
   await expect(page.getByRole("alert")).toHaveText("Couldn’t load audio and subtitles.");
   await expect(moreRow(page, /^Audio|^Subtitles/)).toHaveCount(0);
-  // Play works without them, and its running time is only left out.
-  await expect(play).toHaveAccessibleName(/^The Harbour, Play episode 1, Season 1, episode 1$/);
+  // Play works without them, its running time coming with the season.
+  await expect(play).toHaveAccessibleName(/^The Harbour, Play episode 1, Season 1, episode 1 · 41 min$/);
   await expect(page.locator(".episode-row").first()).toBeVisible();
 
   failing = false;
@@ -173,7 +173,7 @@ test("a show whose first episode's tracks don't come says so in More, and Try ag
   await expect(moreRow(page, /^Audio English 5\.1/)).toBeFocused();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(play).toHaveAccessibleName(/^The Harbour, Play episode 1, Season 1, episode 1 · 41 min$/);
-  // Asked again for the episodes that failed alone; never the show.
+  // Asked again for the episode that failed alone; never the show.
   const asked = titlesAsked(sent);
   expect(asked.length).toBeGreaterThan(0);
   expect(asked).not.toContain(`/api/v1/titles/${harbour}`);
@@ -282,23 +282,18 @@ test("a refusal for the episode that feeds Audio and Subtitles says so in More, 
   await expect(page.getByRole("button", { name: /^The Harbour, Play episode 1/ })).toBeVisible();
 });
 
-test("Try again for Audio and Subtitles waits its turn: never more than four episodes are asked for at once", async ({ page }) => {
-  let asking = 0;
-  let most = 0;
+test("Try again for Audio and Subtitles waits for its answer", async ({ page }) => {
   let refusedOnce = false;
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route(isEpisode, async (route: Route) => {
-    if (new URL(route.request().url()).pathname === playEpisode && !refusedOnce) {
+  await page.route((address) => address.pathname === playEpisode, async (route: Route) => {
+    if (!refusedOnce) {
       refusedOnce = true;
       return route.abort();
     }
-    asking += 1;
-    most = Math.max(most, asking);
     await held;
-    asking -= 1;
     return route.continue();
   });
   await seedSignIn(page, page.request);
@@ -307,10 +302,6 @@ test("Try again for Audio and Subtitles waits its turn: never more than four epi
   await moreButton(page).click();
   await tryAgain.click();
   await expect(tryAgain).toHaveAttribute("aria-disabled", "true");
-  await expect.poll(() => asking).toBe(4);
-  // Give any request over the limit the time to be sent.
-  await page.waitForTimeout(500);
-  expect(most).toBe(4);
   release();
   await expect(moreRow(page, /^Audio English 5\.1/)).toBeVisible();
 });
@@ -386,57 +377,6 @@ test("tracks the server has refused never come back from memory on a later visit
   await expect(moreRow(page, "Audio")).toBeVisible();
   release();
   await expect(moreRow(page, /^Audio English 5\.1/)).toBeVisible();
-});
-
-test("Try again asks again only for the episodes whose problem asking again may solve", async ({ page }) => {
-  let playFailed = false;
-  await page.route((address) => address.pathname === playEpisode, (route: Route) => {
-    if (playFailed) return route.continue();
-    playFailed = true;
-    return route.abort();
-  });
-  // A sibling the server refuses for good.
-  await page.route((address) => address.pathname === "/api/v1/titles/harbour-1-2", (route: Route) => route.fulfill(askOperator));
-  await seedSignIn(page, page.request);
-  await page.goto(`${fakeServerAddress}#/title/${harbour}`);
-  const tryAgain = page.getByRole("button", { name: "Try again" });
-  await moreButton(page).click();
-  await expect(tryAgain).toBeVisible();
-  // Every episode's first answer has come, the last asked for included, so only asking again is recorded.
-  await expect(page.locator(".episode-row .visually-hidden").last()).toHaveText("Unnumbered episode, 49 min");
-
-  const sent = recordRequests(page);
-  await tryAgain.click();
-  await expect(moreRow(page, /^Audio English 5\.1/)).toBeVisible();
-  // With the episode Play would play now known, the page asks which of its versions play here.
-  await expect.poll(() => titlesAsked(sent)).toEqual([playEpisode, `${playEpisode}/playability`]);
-});
-
-test("never more than four episodes are asked for at once, even after leaving a show for another", async ({ page }) => {
-  let asking = 0;
-  let most = 0;
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route((address) => isEpisode(address) && !address.pathname.endsWith("/show-ferry"), async (route: Route) => {
-    asking += 1;
-    most = Math.max(most, asking);
-    await held;
-    asking -= 1;
-    await route.continue();
-  });
-  await seedSignIn(page, page.request);
-  await page.goto(`${fakeServerAddress}#/title/${harbour}`);
-  await expect.poll(() => asking).toBe(4);
-
-  await page.goto(`${fakeServerAddress}#/title/show-ferry`);
-  await expect(page.getByRole("heading", { level: 1, name: "Night Ferry" })).toBeVisible();
-  // Give any request over the limit the time to be sent.
-  await page.waitForTimeout(500);
-  expect(most).toBe(4);
-  release();
-  await expect(page.locator(".episode-row .visually-hidden").last()).toHaveText(/min$/);
 });
 
 test("a failed refresh with no tracks already shown says so in their place", async ({ page }) => {

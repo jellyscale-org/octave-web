@@ -147,7 +147,7 @@ test("a film with no ready version says it isn't ready to play, with no year it 
   await expect(page.getByRole("menuitem")).toHaveText(["Mark as watched", /^Picture limit/]);
 });
 
-test("a show lists its episodes as the server does, asking once for each running time", async ({ page }) => {
+test("a show lists its episodes as the server does, asking for the episode Play names and no other", async ({ page }) => {
   const sent = recordRequests(page);
   await openSignedIn(page, `${fakeServerAddress}#/shows`);
   await page.getByRole("link", { name: "The Harbour, 2012", exact: true }).click();
@@ -160,9 +160,9 @@ test("a show lists its episodes as the server does, asking once for each running
     "Episode 1, 41 min", "Episode 2, \u2068Low Tide\u2069, 42 min", "Episodes 4 and 5, \u2068The Long Night\u2069, 44 min", "Episodes 6 and 7, 46 min",
     "Episode 8, \u2068Unfinished\u2069, Not ready yet", "\u2068Pilot\u2069, 49 min", "Unnumbered episode, 49 min",
   ]);
-  // Eight for the details; one for what the profile keeps, asked of the show and of no episode; and one for what can
+  // The show's details and Play's episode's; what the profile keeps, asked of the show and of no episode; and what can
   // play here, asked of the episode Play plays and no other.
-  await expect.poll(() => titleRequests(sent)).toHaveLength(10);
+  await expect.poll(() => titleRequests(sent)).toHaveLength(4);
   const asked = titleRequests(sent);
   expect(asked.filter((path, index) => asked.indexOf(path) !== index)).toEqual([]);
   expect(asked.filter((path) => path.endsWith("/track-picks"))).toEqual([`/api/v1/titles/${harbour}/track-picks`]);
@@ -629,15 +629,13 @@ test.describe("in a wide window", () => {
 
   test("an episode's synopsis shows cleaned of invisible characters, and one with nothing readable shows none", async ({ page }) => {
     const synopses: Record<string, string> = { "tide-1-2": "\u200b\u00ad", "tide-1-3": "Spring\u00adtide turns the\u200b harbour." };
-    await page.route(/\/api\/v1\/titles\/tide-1-[23]$/, async (route) => {
+    await page.route("**/api/v1/titles/show-tidewater", async (route) => {
       const response = await route.fetch();
-      const body = await response.json();
-      await route.fulfill({ status: 200, json: { ...body, description: synopses[body.id] } });
+      const body = (await response.json()) as { seasons: { episodes: { id: string; description?: string }[] }[] };
+      for (const episode of body.seasons.flatMap((season) => season.episodes)) episode.description = synopses[episode.id] ?? episode.description;
+      await route.fulfill({ response, json: body });
     });
-    // A card still waiting for its details shows no synopsis either, so both answers come before the checks.
-    const answered = Promise.all(Object.keys(synopses).map((id) => page.waitForResponse(`**/api/v1/titles/${id}`)));
     await openSignedIn(page, titleAddress("show-tidewater"));
-    await answered;
     const cards = page.locator(".episode-card");
     await expect(cards.nth(2).locator(".episode-card__about")).toHaveText("\u2068Springtide turns the harbour.\u2069");
     await expect(cards.nth(1).locator(".episode-card__about")).toHaveCount(0);
@@ -686,49 +684,55 @@ test.describe("in a wide window", () => {
   }
 });
 
-test("while a show's episodes answer late, each running time keeps its room, so the episodes never move", async ({ page }) => {
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
+test("a show's episode cards come with their stills, synopses and running times, without waiting for any episode's own details", async ({ page }) => {
+  // No episode's own details ever answer.
+  await page.route((address) => address.pathname.startsWith("/api/v1/titles/tide-"), () => undefined);
+  await page.route("**/api/v1/titles/show-tidewater", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { seasons: { episodes: { lengthMs?: number }[] }[] };
+    delete body.seasons[0]?.episodes[1]?.lengthMs;
+    await route.fulfill({ response, json: body });
   });
-  // Only the episodes' own details wait; the show answers at once.
-  await page.route((address) => address.pathname.startsWith("/api/v1/titles/") && !address.pathname.endsWith(harbour), async (route) => {
-    await held;
-    await route.continue();
-  });
-  await openSignedIn(page, titleAddress(harbour));
-  const rows = page.locator(".episode-row");
-  await expect(rows).toHaveCount(7);
-  const places = () => rows.evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top + window.scrollY)));
-  const before = await places();
+  await openSignedIn(page, titleAddress("show-tidewater"));
 
-  release();
-  await expect(page.locator(".episode-row .visually-hidden").first()).toHaveText("Episode 1, 41 min");
-  await expect(page.locator(".episode-row .visually-hidden").last()).toHaveText("Unnumbered episode, 49 min");
-  expect(await places()).toEqual(before);
+  const cards = page.locator(".episode-card");
+  await expect(cards).toHaveCount(3);
+  await expect(cards.nth(0).locator("img")).toHaveCount(1);
+  await expect(cards.nth(0).getByText(/^\u2068The ferry stops running/)).toBeVisible();
+  await expect(cards.nth(0).locator(".episode-card__meta")).toHaveText("41 min");
+  // A fact the season doesn't give is left out, with no place held for it.
+  await expect(cards.nth(1).locator(".episode-card__meta")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Tidewater, Play episode 1, Season 1, episode 1 · 41 min$/ })).toBeVisible();
 });
 
-test("a season that turns into cards as its episodes' stills arrive keeps focus on the episode it was on", async ({ page }) => {
+test("a season that turns into cards when the show is read again keeps focus on the episode it was on", async ({ page }) => {
+  // The first answer has no stills; the next, which waits, has them.
+  let reads = 0;
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route((address) => address.pathname.startsWith("/api/v1/titles/tide-"), async (route) => {
-    await held;
-    await route.continue();
+  await page.route("**/api/v1/titles/show-tidewater", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { seasons: { episodes: { still?: string }[] }[] };
+    reads += 1;
+    if (reads > 1) await held;
+    else for (const episode of body.seasons.flatMap((season) => season.episodes)) delete episode.still;
+    await route.fulfill({ response, json: body });
   });
   await openSignedIn(page, titleAddress("show-tidewater"));
   await expect(page.locator(".episode-row")).toHaveCount(3);
   await page.getByRole("tab", { name: "Season 1" }).focus();
   await page.keyboard.press("Tab");
   await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#\/watch\/tide-1-2/);
+  await page.goBack();
   await expect(page.getByRole("link", { name: /^Episode 2, \u2068Neap\u2069/ })).toBeFocused();
 
   release();
   await expect(page.locator(".episode-card")).toHaveCount(3);
   await expect(page.getByRole("link", { name: "Episode 2, \u2068Neap\u2069, 42 min", exact: true })).toBeFocused();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("link", { name: "Episode 3, \u2068Spring Tide\u2069, 43 min", exact: true })).toBeFocused();
 });
 
 test("while a server's episode tracks answer, Play is seen and can be used, and Audio and Subtitles follow", async ({ page }) => {

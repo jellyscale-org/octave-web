@@ -30,13 +30,10 @@ function playAddress(episode: ServerEpisode, sample: EpisodeProps["sample"]): To
 
 interface EpisodeProps {
   episode: ServerEpisode;
-  // From the episode's own details, once asked for.
   minutes: number | undefined;
-  // Its details are still on their way, so the place its running time will take stays.
-  timePending: boolean;
   // A sample build's own episode: that it plays, and whether it is new.
   sample?: { title: DisplayTitle; at: EpisodeAt };
-  // Its 16:9 still's address and its description, from its own details or the sample's.
+  // Its 16:9 still's address and its description, from the season's list or the sample's.
   still?: string;
   about?: string;
   // 4K, HDR or Dolby Vision, once the server has said.
@@ -110,7 +107,7 @@ function EpisodeStill({ episode, still }: { episode: ServerEpisode; still: strin
 
 // One of a season's episodes as a card: the still, its number and name, its running time and its description.
 export function EpisodeCard(props: EpisodeProps) {
-  const { episode, timePending, sample, focusKey, active, onKeyDown, onFocus, still, about, mark } = props;
+  const { episode, sample, focusKey, active, onKeyDown, onFocus, still, about, mark } = props;
   const { plays, watched, shown, meta, heard } = episodeWords(props);
   return (
     <li className="episode-card">
@@ -132,9 +129,9 @@ export function EpisodeCard(props: EpisodeProps) {
             </>
           )}
         </h3>
-        {(meta || timePending || mark) && (
+        {(meta || mark) && (
           <p className="episode-card__meta" aria-hidden="true">
-            {meta || (!mark && "\u00a0")}
+            {meta}
             <PictureMark mark={mark} dot={Boolean(meta)} />
           </p>
         )}
