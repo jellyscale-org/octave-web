@@ -25,7 +25,7 @@ const signsOver = (heard: Track, ...subtitles: Track[]) => foreseenSubtitle(none
 test("a page names the subtitle in the server's order: the saved language before its base, a full track before the rest, the first on a tie", () => {
   const full = subtitle("full", "eng");
   const deaf = subtitle("deaf", "eng", { hearingImpaired: true });
-  const signs = subtitle("signs", "eng", { title: "Signs & Songs" });
+  const signs = subtitle("signs", "eng", { signsAndSongs: true });
   const forced = subtitle("forced", "eng", { forced: true });
   const british = subtitle("british", "eng-GB");
   assert.equal(inEnglish(british, forced), "forced");
@@ -37,10 +37,12 @@ test("a page names the subtitle in the server's order: the saved language before
   assert.equal(inEnglish(subtitle("fr", "fra")), undefined);
 });
 
-test("a page reads a title as signs unless it also speaks of a full track, or says it has none", () => {
-  const named = (title: string) => inEnglish(subtitle("titled", "eng", { title }), subtitle("deaf", "eng", { hearingImpaired: true }));
-  for (const title of ["Signs & Songs", "English (Songs)", "Forced"]) assert.equal(named(title), "deaf", title);
-  for (const title of ["Full + Signs", "Dialogue & Signs", "English (with Signs)", "Non-forced", "No Signs", "SDH, Signs & Songs", "Designs"]) assert.equal(named(title), "titled", title);
+test("a page ranks a track as signs by the server's field or a title saying forced, not by other words in a title", () => {
+  const named = (title: string, marks: Partial<Track> = {}) =>
+    inEnglish(subtitle("titled", "eng", { title, ...marks }), subtitle("deaf", "eng", { hearingImpaired: true }));
+  assert.equal(named("Lettering", { signsAndSongs: true }), "deaf");
+  assert.equal(named("Forced"), "deaf");
+  for (const title of ["Signs & Songs", "Non-Forced", "Not forced"]) assert.equal(named(title), "titled", title);
 });
 
 test("a page names text before pictures of the same language and kind only", () => {

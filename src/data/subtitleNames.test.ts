@@ -42,6 +42,14 @@ test("Futurama's tracks read apart by a purpose and a region only their titles g
   ]);
 });
 
+test("a track is named for signs by the server's field, the file's mark or a title saying forced, never one denying it", () => {
+  const named = (title: string, marks: Partial<Track> = {}) => names(subtitle("titled", "eng", title, marks))[0];
+  assert.equal(named("Lettering", { signsAndSongs: true }), "English · Signs & foreign");
+  assert.equal(named("Anything", { forced: true }), "English · Signs & foreign");
+  assert.equal(named("English (Forced)"), "English · Signs & foreign");
+  for (const title of ["Non-Forced", "Not forced", "Full + Signs", "Songs"]) assert.equal(named(title), "English", title);
+});
+
 // The exact titles of Superman's tracks on the test server are not recorded: these are modeled on what they name.
 const superman = [
   subtitle("english", "eng", "English (United States)"),
@@ -102,9 +110,9 @@ test("right-to-left words and hidden direction marks around or inside a clue don
 
 test("each purpose word reads as its purpose, on a lone track too, joined to the flags", () => {
   for (const word of ["SDH", "CC", "hi"]) assert.deepEqual(names(subtitle("one", "eng", word)), ["English · Deaf & hard of hearing"]);
-  for (const word of ["Forced", "Signs", "Songs"]) assert.deepEqual(names(subtitle("one", "eng", word)), ["English · Signs & foreign"]);
+  assert.deepEqual(names(subtitle("one", "eng", "Forced")), ["English · Signs & foreign"]);
   assert.deepEqual(names(subtitle("one", "eng", "Director Commentary")), ["English · Commentary"]);
-  assert.deepEqual(names(subtitle("one", "eng", "SDH Signs", { commentary: true })), [
+  assert.deepEqual(names(subtitle("one", "eng", "SDH Signs", { commentary: true, signsAndSongs: true })), [
     "English · Signs & foreign, deaf & hard of hearing, commentary",
   ]);
 });

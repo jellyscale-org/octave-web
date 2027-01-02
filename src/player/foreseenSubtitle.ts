@@ -1,5 +1,6 @@
 import type { Track } from "../contract/models.ts";
 import type { Languages } from "../data/languagePreferences.ts";
+import { isSigns } from "../data/subtitleNames.ts";
 import { canChoose } from "../data/subtitleRule.ts";
 import { defaultSound, expectedSound, hintsFor, sameLanguage } from "./languageHints.ts";
 
@@ -11,17 +12,13 @@ function titleSays(track: Track, ...wanted: readonly string[]): boolean {
   return (track.title ?? "").toLowerCase().split(/[^\p{L}\p{N}]+/u).some((word) => wanted.includes(word));
 }
 
-// A title that also speaks of a full track, or says it has no signs, as "Full + Signs" or "Non-forced", isn't one of signs.
-const signsTitle = (track: Track) =>
-  titleSays(track, "signs", "songs", "forced") && !titleSays(track, "full", "complete", "dialogue", "with", "without", "non", "no", "sdh");
 const isCommentary = (track: Track) => track.commentary || titleSays(track, "commentary");
-const isSigns = (track: Track) => track.forced || signsTitle(track);
 
 function lowest(tracks: readonly Track[], rank: (track: Track) => number): Track | undefined {
   return [...tracks].sort((first, second) => rank(first) - rank(second))[0];
 }
 
-// A full track, one for the hard of hearing, one whose title says signs, then one the file marks forced.
+// A full track, one for the hard of hearing, one of signs by its title, then one the file marks forced.
 function kindRank(track: Track): number {
   if (track.forced) return 3;
   return isSigns(track) ? 2 : Number(track.hearingImpaired);
