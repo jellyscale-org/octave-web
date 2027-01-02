@@ -95,6 +95,29 @@ test("a film the server can't convert fast enough offers another version, then s
   await expect(chooseAnother(page)).toBeFocused();
 });
 
+test("an episode the server can't convert fast enough opens its own page at a version not tried, and Back leads to its show", async ({ page }) => {
+  await refuseAsTooSlow(page);
+  const versions = playedVersions(page);
+  await page.goto(`${fakeServerAddress}#/title/show-reef/season/1`);
+  await page.getByRole("link", { name: /^Episode 1, .*High Water/ }).click();
+  await expect(chooseAnother(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#\/title\/reef-1-1$/);
+  const other = page.getByRole("menuitemradio", { name: "1080p", exact: true });
+  await expect(other).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  // What was tried goes on with the episode's next Play, so nothing is left to offer, and the way back is to its page.
+  await page.getByRole("button", { name: /High Water.*, Play, / }).click();
+  await expect(page.getByRole("alert")).toContainText(noneLine);
+  await expect(chooseAnother(page)).toHaveCount(0);
+  expect(versions).toEqual([undefined, "reef-1080"]);
+  await page.getByRole("link", { name: `Back to ${untrusted("High Water") ?? ""}`, exact: true }).click();
+  await expect(page).toHaveURL(/#\/title\/reef-1-1$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/title\/show-reef\/season\/1$/);
+});
+
 test("after Escape returns from the versions to More, Version opens at the version in use, not the one offered", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await refuseAsTooSlow(page);
@@ -224,7 +247,7 @@ test("a film with no other version says whoever runs the server can add a faster
   await expectNoSeriousFinding(page);
 });
 
-test("an episode is named under its show and place, with Back to the show alone, since its version can't be chosen", async ({ page }) => {
+test("an episode is named under its show and place, with Back to the show alone, since it has no other version", async ({ page }) => {
   await refuseAsTooSlow(page);
   await page.goto(`${fakeServerAddress}#/watch/harbour-1-2`);
   const alert = page.getByRole("alert");

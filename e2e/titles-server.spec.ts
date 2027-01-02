@@ -173,12 +173,6 @@ test("a show lists its episodes as the server does, asking for the episode Play 
   await expect(page.getByRole("tab", { name: "Specials" })).toHaveAttribute("aria-selected", "true");
 });
 
-test("an episode's own address opens its show at its season", async ({ page }) => {
-  await openSignedIn(page, titleAddress("harbour-2-1"));
-  await expect(page).toHaveURL(new RegExp(`#/title/${harbour}/season/2$`));
-  await expect(page.getByRole("tab", { name: "\u2068The Last Winter\u2069" })).toHaveAttribute("aria-selected", "true");
-});
-
 test("a show whose first episode isn't ready says so where the action would be", async ({ page }) => {
   await openSignedIn(page, titleAddress("show-ferry"));
   await expect(page.getByText("Episode 1 isn’t ready to play yet.")).toBeVisible();
@@ -586,7 +580,7 @@ test.describe("in a wide window", () => {
     await expect(page.locator(".episode-row__time").first()).toHaveText("41 min");
     // The Harbour's episodes have no stills, so they are a list of rows, never cards with empty pictures.
     await expect(page.locator(".episode-card")).toHaveCount(0);
-    await expect(page.locator(".episode-row").getByRole("link")).toHaveCount(6);
+    await expect(page.locator(".episode-row").getByRole("link", { name: /^(?!Details, )/ })).toHaveCount(6);
     await page.getByRole("tab", { name: "Specials" }).click();
     await expect(page).toHaveURL(new RegExp(`#/title/${harbour}/season/specials$`));
     await expect(page.getByRole("tab", { name: "Specials" })).toBeFocused();

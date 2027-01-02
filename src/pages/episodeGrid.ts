@@ -14,8 +14,6 @@ export function cardAfter(key: string, index: number, reachable: readonly number
 
 // How many cards the grid draws across, as laid out.
 export function columnsOf(list: HTMLElement | null): number {
-  const template = list ? getComputedStyle(list).gridTemplateColumns : "none";
-  // A list of rows is one across.
-  if (template === "none") return 1;
-  return template.split(" ").filter(Boolean).length;
+  if (!list) return 1;
+  return getComputedStyle(list).gridTemplateColumns.split(" ").length;
 }

@@ -68,7 +68,7 @@ test("films and episodes that play in 4K, HDR or Dolby Vision here say so wherev
 
   await go(page, "/title/show-saltmarsh", "Saltmarsh Radio");
   await expect(page.getByRole("link", { name: /Low Water.*, HDR/ })).toContainText("· HDR");
-  await expect(page.getByRole("link", { name: /Storm Signal/ })).not.toContainText("HDR");
+  await expect(page.getByRole("link", { name: /^Episode 2, .*Storm Signal/ })).not.toContainText("HDR");
 });
 
 test("no mark where the server can't be asked, Play carries the profile's tracks, or a picture limit is set", async ({ page }) => {
@@ -95,15 +95,15 @@ test("no mark where the server can't be asked, Play carries the profile's tracks
   await page.getByRole("menuitemradio", { name: words["limit.upTo"]({ size: words["limit.size"]({ lines: "720" }) }) }).click();
   const before = asked.length;
   await go(page, "/title/show-saltmarsh", "Saltmarsh Radio");
-  await expect(page.getByRole("link", { name: /Low Water/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Low Water/ })).not.toContainText("HDR");
+  await expect(page.getByRole("link", { name: /^Episode 1, .*Low Water/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Episode 1, .*Low Water/ })).not.toContainText("HDR");
   expect(asked.length).toBe(before);
 });
 
 test("a show's episodes lose their marks as a picture limit is chosen in its More, and regain them with Best", async ({ page }) => {
   await signedIn(page);
   await go(page, "/title/show-saltmarsh", "Saltmarsh Radio");
-  const episode = page.getByRole("link", { name: /Low Water/ });
+  const episode = page.getByRole("link", { name: /^Episode 1, .*Low Water/ });
   await expect(episode).toContainText("· HDR");
   const choose = async (name: string) => {
     await openList(page, new RegExp(`^${words["limit.name"]()}`));

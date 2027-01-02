@@ -133,6 +133,7 @@
     "action.signInAgain": "Sign in again",
     "action.copyDetails": "Copy details for support",
     "action.details": "Details",
+    "action.detailsOf": "Details, {title}",
     "action.openInNewTab": "Open in new tab",
     "action.clearAll": "Clear all",
     "action.scrollBack": "Scroll {row} back",

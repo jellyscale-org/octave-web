@@ -100,7 +100,7 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
   function openAt(location?: Point, keepRelease = false, pressed?: HTMLElement) {
     ignoreRelease.current = keepRelease;
     opener.current = openerIn(anchor.current, pressed);
-    setOpenerKey(opener.current?.dataset.focusKey);
+    setOpenerKey(opener.current?.dataset.focusKey ?? opener.current?.dataset.openerKey);
     // At the pointer that opened it; else by the control that did.
     setPoint(location ? { x: location.x, y: location.y, flipY: location.y } : pointBy(opener.current));
     forgetConfirmation();
@@ -328,7 +328,8 @@ export function TitleMenu({ target, children }: { target: MenuTarget; children: 
                       rel={item.external ? "noopener noreferrer" : undefined}
                       onClick={(event) => {
                         if (item.action === "resume" || item.action === "startOver") goSideways(event);
-                        if (item.action === "details") noteCard(target.title);
+                        // An episode's menu has rows of its own, and no card its page could show while it waits.
+                        if (item.action === "details" && !target.rows) noteCard(target.title);
                         close(Boolean(item.external));
                       }}
                     >

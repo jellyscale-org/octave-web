@@ -29,7 +29,7 @@ function openedFrom(): string | undefined {
 }
 
 // The entry before is Octave's page of this title.
-function titleBehind(title: string): boolean {
+export function titleBehind(title: string): boolean {
   const from = openedFrom();
   return from !== undefined && isSameTitlePage(from, title);
 }

@@ -815,6 +815,8 @@ interface EpisodeDraft {
   still?: string;
   description?: string;
   // Given by the episode's own details only.
+  director?: string;
+  cast?: string[];
   tracks?: Shaped[];
   versions?: Shaped[];
 }
@@ -856,7 +858,10 @@ function addShow(id: string, name: string, year: number | null, seasons: SeasonD
     titleDetails.set(season.id, { kind: "season", ...season, showId: id, showName: name });
     for (const episode of season.episodes) {
       const draft = drafts.get(episode.id);
-      titleDetails.set(episode.id, { kind: "episode", ...episode, seasonId: season.id, showId: id, versions: draft ? draftVersions(draft) : [] });
+      titleDetails.set(episode.id, {
+        kind: "episode", ...episode, seasonId: season.id, showId: id, versions: draft ? draftVersions(draft) : [],
+        ...(draft?.director ? { director: draft.director } : {}), ...(draft?.cast ? { cast: draft.cast } : {}),
+      });
     }
   }
 }
@@ -1087,7 +1092,7 @@ addShow("show-ice", "Under the Ice", null, []);
 // A season whose episodes' details carry a still, none, and one that won't load; and a season with no stills at all.
 addShow("show-tidewater", "Tidewater", 2022, [
   { id: "tide-1", number: 1, episodes: [
-    { id: "tide-1-1", number: 1, name: "Slack Water", still: tidewaterStill, description: "The ferry stops running, and the island counts what it has left before the long winter sets in." },
+    { id: "tide-1-1", number: 1, name: "Slack Water", still: tidewaterStill, description: "The ferry stops running, and the island counts what it has left before the long winter sets in.", director: "Ines Falk", cast: ["Mara Lind", "Tomas Reed"] },
     { id: "tide-1-2", number: 2, name: "Neap" },
     { id: "tide-1-3", number: 3, name: "Spring Tide", still: tidewaterGoneStill },
   ] },

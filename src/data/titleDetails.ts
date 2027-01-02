@@ -157,6 +157,13 @@ export function episodeCaptions(episode: Pick<Episode, "number" | "lastNumber" |
   return { shown: words["format.factPair"]({ first: numbers, rest: name }), heard: `${label}, ${name}` };
 }
 
+// Where an episode sits, "Season 1, episode 4"; none for a special or an episode with no number.
+export function seasonAndEpisode(episode: Pick<Episode, "number" | "lastNumber" | "seasonNumber" | "seasonSpecials">): string | undefined {
+  const numbers = episodeNumbers(episode);
+  if (episode.seasonSpecials || numbers === undefined) return undefined;
+  return words["format.seasonEpisode"]({ season: episode.seasonNumber, episode: numbers });
+}
+
 // What takes the action's place when the episode it would play isn't ready.
 export function episodeNotReady(episode: Pick<Episode, "number" | "lastNumber" | "name">): string {
   const numbers = episodeNumbers(episode);

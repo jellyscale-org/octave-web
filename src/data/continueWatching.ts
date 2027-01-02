@@ -185,3 +185,9 @@ export function entryFor(shelf: ContinueShelf, id: string): DisplayTitle | undef
   return shelf.titles.find((title) => title.id === id && !title.resume?.episode?.special);
 }
 
+// The entry that carries on with this episode, a special's too.
+export function entryPlaying(shelf: ContinueShelf, episodeId: string): DisplayTitle | undefined {
+  if (shelf.status !== "ready") return undefined;
+  return shelf.titles.find((title) => title.resume?.playId === episodeId);
+}
+

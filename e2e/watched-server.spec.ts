@@ -208,15 +208,18 @@ const harbour = "#/title/0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4e11";
 
 test("an episode is marked from its dots, reached by Tab, and pressing them never plays it", async ({ page }) => {
   await open(page, harbour);
-  const episode = page.getByRole("link", { name: /Low Tide/ });
+  const episode = page.getByRole("link", { name: /^Episode 2, .*Low Tide/ });
   const dots = page.getByRole("button", { name: /^More for .?Low Tide/ });
   await expect(primary(page)).toContainText("Low Tide");
 
   await episode.focus();
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: /^Details, .?Low Tide/ })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(dots).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitem")).toHaveText(["Mark as watched"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Details", "Mark as watched"]);
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await says(page, "Marked as watched.");
   await expect(dots).toBeFocused();
@@ -226,7 +229,7 @@ test("an episode is marked from its dots, reached by Tab, and pressing them neve
 
   // An arrow on the dots moves among the episodes, as on the episode's own link.
   await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("link", { name: /The Long Night/ })).toBeFocused();
+  await expect(page.getByRole("link", { name: /^Episodes 4 and 5, / })).toBeFocused();
 
   await episode.click({ button: "right" });
   await item(page, "Mark as not watched").click();
@@ -240,7 +243,7 @@ test("an episode is marked from its dots, reached by Tab, and pressing them neve
 
   // A card with a still has the same dots.
   await page.goto(`${fakeServerAddress}#/title/show-tidewater`);
-  const card = page.getByRole("link", { name: /Slack Water/ });
+  const card = page.getByRole("link", { name: /^Episode 1, .*Slack Water/ });
   await expect(page.locator(".episode-cards")).toBeVisible();
   await page.getByRole("button", { name: /^More for .?Slack Water/ }).click();
   await expect(page).toHaveURL(/#\/title\/show-tidewater$/);
@@ -304,7 +307,7 @@ test("a show's More marks an episode at once, and a season or the whole show aft
   await expect(more).toBeFocused();
   await expect(primary(page)).toContainText("Season 2, episode 1");
   await expect(firstSeason).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("link", { name: /The Long Night/ })).toHaveAccessibleName(/Watched/);
+  await expect(page.getByRole("link", { name: /^Episodes 4 and 5, / })).toHaveAccessibleName(/Watched/);
   await more.press("Enter");
   await expect(moreRow(page, "Mark season 1 as not watched")).toBeVisible();
 

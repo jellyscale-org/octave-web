@@ -8,24 +8,29 @@ import { refusalWords } from "../components/ListStates.tsx";
 import { FaintWordmark, WholeScreenError } from "../components/States.tsx";
 import { TitleColor } from "../components/useTitleColor.ts";
 import type { TitleDetails } from "../data/catalog.ts";
-import { entryFor, useContinueWatching } from "../data/continueWatching.ts";
+import { entryFor, entryPlaying, useContinueWatching } from "../data/continueWatching.ts";
+import { episodeTitle } from "../data/episodeWords.ts";
 import { findTitle } from "../data/home.ts";
+import { sampleEpisodeIn } from "../data/sampleDetails.ts";
 import { displayed, knownCard, listsFromServer } from "../data/serverLists.ts";
 import { seasonSlug } from "../data/titleDetails.ts";
 import { useTitle, type TitleState } from "../data/titles.ts";
 import { takeVersionChoice } from "../player/tooSlow.ts";
 import { useViewer } from "../data/viewer.tsx";
 import { words } from "../words.ts";
+import { EpisodePage } from "./EpisodePage.tsx";
 import { FilmPage } from "./FilmPage.tsx";
 import { ShowPage } from "./ShowPage.tsx";
 import { TitleWaiting, type TitleProblemState } from "./TitleWaiting.tsx";
 
-// Where a season's or an episode's id leads: its show's page, at its season.
-function showAddress(details: TitleDetails): string | undefined {  if (details.kind === "season") return `/title/${details.showId}/season/${seasonSlug(details)}`;
-  if (details.kind === "episode") {
-    return `/title/${details.showId}/season/${seasonSlug({ number: details.seasonNumber, specials: details.seasonSpecials })}`;
-  }
-  return undefined;
+// Where a season's id leads: its show's page, at that season.
+function showAddress(details: TitleDetails): string | undefined {
+  return details.kind === "season" ? `/title/${details.showId}/season/${seasonSlug(details)}` : undefined;
+}
+
+// An episode without a name of its own goes by its number.
+function pageName(details: TitleDetails): string | null {
+  return details.kind === "episode" ? episodeTitle(details) : details.name;
 }
 
 export function TitlePage() {
@@ -42,7 +47,7 @@ export function TitlePage() {
   // never draws the film drops them.
   const [choice] = useState(() => ({ titleId, tried: takeVersionChoice(titleId) }));
   // A Back that leads back to this title's page is named for the title, so the page says the name it shows.
-  const shownName = state.status === "ok" ? state.details.name : null;
+  const shownName = state.status === "ok" ? pageName(state.details) : null;
   useEffect(() => {
     if (shownName !== null && shownName !== "") rememberTitle(shownName);
   }, [shownName]);
@@ -85,6 +90,16 @@ export function TitlePage() {
   // A title joined into another answers under that one's id.
   if (details.id !== titleId) return <Navigate to={seasonId ? `/title/${details.id}/season/${seasonId}` : `/title/${details.id}`} replace />;
 
+  const tried = choice.titleId === details.id ? choice.tried : undefined;
+  if (details.kind === "episode") {
+    return (
+      <>
+        <TitleBack parent={parent} name={episodeTitle(details)} />
+        <EpisodePage key={details.id} details={details} sample={sampleEpisodeIn(details.id, viewer.historyOf)} entry={entryPlaying(continued, details.id)} waited={waited} tried={tried} />
+      </>
+    );
+  }
+
   const sample = findTitle(details.id, viewer.historyOf);
   const entry = entryFor(continued, details.id);
   if (details.kind !== "film" && details.kind !== "show") return null;
@@ -97,7 +112,7 @@ export function TitlePage() {
       <TitleColor key={`${details.id} ${details.poster ?? details.name}`} title={shown} loadPicture={posterUnseen} />
       <TitleBack parent={parent} name={details.name} />
       {details.kind === "film"
-        ? <FilmPage key={details.id} details={details} sample={sample} entry={entry} waited={waited} tried={choice.titleId === details.id ? choice.tried : undefined} />
+        ? <FilmPage key={details.id} details={details} sample={sample} entry={entry} waited={waited} tried={tried} />
         : <ShowPage key={details.id} details={details} sample={sample} entry={entry} waited={waited} seasonId={seasonId ?? search.get("season") ?? undefined} />}
     </>
   );

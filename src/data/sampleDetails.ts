@@ -108,15 +108,14 @@ export function sampleEpisodeIn(id: string, historyOf: string | null): (EpisodeA
 }
 
 function sampleEpisodeDetails(id: string, historyOf: string | null): (EpisodeDetails & { kind: "episode" }) | undefined {
-  for (const title of sampleLibrary(historyOf)) {
-    const at = sampleEpisodes(title).get(id);
-    if (!at) continue;
-    return {
-      ...sampleEpisode(title, at), kind: "episode", seasonId: `${title.id}@${at.season.number ?? "specials"}`, showId: title.id,
-      versions: [sampleVersion(id, at.episode.minutes, title)],
-    };
-  }
-  return undefined;
+  const at = sampleEpisodeIn(id, historyOf);
+  if (!at) return undefined;
+  const { title } = at;
+  const { director, cast } = sampleFacts(title);
+  return {
+    ...sampleEpisode(title, at), kind: "episode", seasonId: `${title.id}@${at.season.number ?? "specials"}`, showId: title.id,
+    versions: [sampleVersion(id, at.episode.minutes, title)], description: at.episode.note, director, cast,
+  };
 }
 
 export type SampleDetails = ReturnType<typeof sampleFilm> | ReturnType<typeof sampleShow> | NonNullable<ReturnType<typeof sampleEpisodeDetails>>;

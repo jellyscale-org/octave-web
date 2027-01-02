@@ -75,10 +75,10 @@ for (const size of sidewaysPhones) {
 
     test("a film's, a show's and an episode's Resume, under a title of two lines, are whole on the first screen", async ({ page }) => {
       await withSavedPlaces(page);
-      for (const id of [quietCoast, harbour]) await changeTitle(page, id, { ...everything, name: twoLineName });
-      // An episode's own address shows its show's page, at its season.
-      for (const id of [quietCoast, harbour, "harbour-1-2"]) {
-        await openTitle(page, id, twoLineName);
+      // An episode's name is kept apart from the words around it, in its heading too.
+      for (const [id, shown] of [[quietCoast, twoLineName], [harbour, twoLineName], ["harbour-1-2", `\u2068${twoLineName}\u2069`]] as const) {
+        await changeTitle(page, id, { ...everything, name: twoLineName });
+        await openTitle(page, id, shown);
         await expect(play(page)).toHaveAccessibleName(/, Resume/);
         expect(await lineCount(heading(page))).toBe(2);
         await expectOnFirstScreen(page, heading(page), play(page));
