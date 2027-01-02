@@ -263,7 +263,7 @@ test("an operator picks the right show, and its episodes are read again", async 
   await expect(heard(page, "Now shown as Harbour Town, 2015")).toHaveCount(1);
   await screenReady(page, "Harbour Town");
   await expect(page.getByRole("link", { name: /^Episode 2, .*Low Tide/ })).toBeVisible();
-  await expect.poll(() => sent.some(({ url }) => url.endsWith("/api/v1/titles/harbour-1-2"))).toBe(true);
+  await expect.poll(() => sent.some(({ url }) => url.endsWith(`/api/v1/titles/${show.id}`))).toBe(true);
 });
 
 test("suggestion pictures are drawn as local copies, and let go when they are replaced and when the window closes", async ({ page }) => {

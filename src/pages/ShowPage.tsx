@@ -137,26 +137,26 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   const selected = reachable.includes(activeEpisode) ? activeEpisode : reachable[0];
   const tabs = seasonsAsTabs(seasons);
 
-  const { known, answered, problems, again, askAgain } = useEpisodeDetails([...(toPlay ? [toPlay.episode.id] : []), ...episodes.map((episode) => episode.id)], viewer.historyOf);
-  // An episode's still and description: a sample's own, else what the episode's own details say, the still on this
-  // server's own address only.
-  const stillOf = (id: string) => own.get(id)?.episode.still ?? serverStill(known.get(id)?.still);
-  const aboutOf = (id: string) => {
-    const synopsis = cleanedFact(known.get(id)?.description);
-    return own.get(id)?.episode.note ?? (synopsis && isolate(synopsis));
+  // An episode's still and description: a sample's own, else what the season's list says, the still on this server's
+  // own address only.
+  const stillOf = (episode: Episode) => own.get(episode.id)?.episode.still ?? serverStill(episode.still);
+  const aboutOf = (episode: Episode) => {
+    const synopsis = cleanedFact(episode.description);
+    return own.get(episode.id)?.episode.note ?? (synopsis && isolate(synopsis));
   };
   // One episode with a still makes the whole season cards, so it keeps one shape; with none it is a list of words.
-  const cards = episodes.some((episode) => stillOf(episode.id) !== undefined);
-  // Rows turning into cards, once a still arrives, draw every episode anew: the one that had focus takes it back.
+  const cards = episodes.some((episode) => stillOf(episode) !== undefined);
+  // Rows turning into cards, when the show read again brings a still, draw every episode anew: the one that had focus
+  // takes it back.
   const focusedEpisode = useRef<number>(undefined);
   useLayoutEffect(() => {
     const at = focusedEpisode.current;
     if (at === undefined || document.activeElement !== document.body) return;
     document.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(`${details.id}/episode/${at}`)}"]`)?.focus();
   }, [cards, details.id]);
-  const versionsOf = (id: string) => readyVersions(known.get(id)?.versions ?? []);
-  const firstMinutesOf = (id: string) => lengthMinutes(versionsOf(id)[0]);
-  const playVersions = toPlay ? versionsOf(toPlay.episode.id) : [];
+  // Only the episode Play names is asked for its own details: Play, More and what can play here need its versions.
+  const { details: played, answered, problem, retrying, askAgain } = useEpisodeDetails(toPlay?.episode.id, viewer.historyOf);
+  const playVersions = readyVersions(played?.versions ?? []);
   // The server is asked about that episode alone, once its versions are known.
   const cannot = usePlayability(!sample && playVersions.length > 0 ? toPlay?.episode.id : undefined);
   // The page shows this version, else the first listed.
@@ -166,14 +166,13 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   const unplayable = nonePlays(playVersions, cannot);
   const playNames = versionNames(playVersions, showsHdr);
   const limitLead = useLimitLead();
-  const minutesOf = (id: string) => (id === toPlay?.episode.id ? lengthMinutes(playVersion) : firstMinutesOf(id));
+  // The episode Play names runs as long as the version shown, once that is known.
+  const minutesOf = (episode: Episode) => lengthMinutes(episode.id === toPlay?.episode.id ? (playVersion ?? episode) : episode);
   // Kept for the whole show, and shown as the episode Play starts has it.
   const picked = { audio: chosenAudio, subtitle: chosenSubtitles };
   const kept = useKeptTitle(sample ? undefined : details.id, playVersions, named, picked);
   const audio = kept.rows("audio", playVersion);
   const subtitles = kept.rows("subtitle", playVersion);
-  // An episode's running time comes with its own answer, after the show's: until then its card keeps room for it.
-  const timePending = (episode: Episode) => episode.ready && !answered.has(episode.id);
   const playAt = toPlay ? own.get(toPlay.episode.id) : undefined;
 
   // Focus moves to the chosen season once its episodes are drawn, never before: the address changes first, and a
@@ -269,7 +268,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
         />
       );
     }
-    const minutes = minutesOf(toPlay.episode.id);
+    const minutes = minutesOf(toPlay.episode);
     const line = factDetail([where, minutes === undefined ? undefined : durationWord(minutes)]);
     return (
       <PlayButton
@@ -291,18 +290,17 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
 
   const primary = action();
   // Audio and Subtitles that didn't come leave their line and the way forward in their place, unless tracks already
-  // shown stay through the problem; a running time that didn't come is only left out.
-  const playId = toPlay?.episode.id ?? "";
+  // shown stay through the problem.
   const playReady = Boolean(primary) && toPlay?.episode.ready === true;
-  const playProblem = playReady && audio.length === 0 ? problems.get(playId) : undefined;
+  const playProblem = playReady && audio.length === 0 ? problem : undefined;
   const tracksProblem = playProblem && (
-    <ListProblem problem={playProblem} failed={words["error.loadTracks"]()} retrying={again.has(playId)} placement="end" onRetry={askAgain} />
+    <ListProblem problem={playProblem} failed={words["error.loadTracks"]()} retrying={retrying} placement="end" onRetry={askAgain} />
   );
 
   // Those of the episode that plays.
   function tracks() {
     if (!playReady) return [];
-    if (!answered.has(playId) || (audio.length > 0 && kept.pending)) return waitingTrackLists();
+    if (!answered || (audio.length > 0 && kept.pending)) return waitingTrackLists();
     return trackLists({
       audio,
       subtitles,
@@ -365,11 +363,10 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
                   <Episode
                     key={episode.id}
                     episode={episode}
-                    minutes={minutesOf(episode.id)}
-                    timePending={timePending(episode)}
+                    minutes={minutesOf(episode)}
                     sample={sample && at ? { title: sample, at } : undefined}
-                    still={stillOf(episode.id)}
-                    about={aboutOf(episode.id)}
+                    still={stillOf(episode)}
+                    about={aboutOf(episode)}
                     mark={markOf(episode.id)}
                     focusKey={`${details.id}/episode/${index}`}
                     active={selected === index}

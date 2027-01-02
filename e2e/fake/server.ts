@@ -538,7 +538,7 @@ const harbourPoster = "/api/stream/v1/pictures/0d8c3a52-7b1e-4a4c-9c2f-6f1b2a9d4
 const birchPoster = `/api/stream/v1/pictures/film-1/poster/${createHash("sha256").update("birch").digest("base64url")}`;
 // Cinder 1's poster came after the list was read: only its details give it.
 const cinderPoster = `/api/stream/v1/pictures/film-2/poster/${createHash("sha256").update("cinder").digest("base64url")}`;
-// Tidewater's stills, on its episodes' own details: one served, one this fake refuses as gone.
+// Tidewater's stills: one served, one this fake refuses as gone.
 const tidewaterStill = `/api/stream/v1/pictures/tide-1-1/still/${createHash("sha256").update("slack water").digest("base64url")}`;
 const tidewaterGoneStill = `/api/stream/v1/pictures/tide-1-3/still/${createHash("sha256").update("spring tide").digest("base64url")}`;
 const posterFiles = new Map([
@@ -785,7 +785,7 @@ interface EpisodeDraft {
   lastNumber?: number;
   name?: string;
   ready?: boolean;
-  // Given by the episode's own details only: the season's list carries neither.
+  // Listed in the season, and in the episode's own details.
   still?: string;
   description?: string;
   // Given by the episode's own details only.
@@ -803,6 +803,18 @@ interface SeasonDraft {
 
 const titleDetails = new Map<string, Shaped>();
 
+function draftVersions({ id, number, ready: isReady = true, tracks = plainTracks, versions }: EpisodeDraft): Shaped[] {
+  if (versions) return versions;
+  return [isReady ? ready(`${id}-version`, 40 + (number ?? 9), 1920, "sdr", tracks) : notReady(`${id}-version`, "waiting")];
+}
+
+// What the season's own list says of an episode: each left out where there is none.
+function listedFacts(draft: EpisodeDraft) {
+  const { still, description } = draft;
+  const lengthMs = draftVersions(draft).find((version) => version.state === "ready")?.lengthMs;
+  return { ...(still ? { still } : {}), ...(description ? { description } : {}), ...(lengthMs ? { lengthMs } : {}) };
+}
+
 function addShow(id: string, name: string, year: number | null, seasons: SeasonDraft[]) {
   const drafts = new Map(seasons.flatMap((season) => season.episodes).map((episode) => [episode.id, episode]));
   const listed = seasons.map((season) => ({
@@ -810,20 +822,15 @@ function addShow(id: string, name: string, year: number | null, seasons: SeasonD
     episodes: season.episodes.map((episode) => ({
       id: episode.id, number: episode.number, lastNumber: episode.lastNumber ?? null, name: episode.name ?? null,
       ready: episode.ready ?? true, seasonName: season.name ?? null, seasonNumber: season.number,
-      seasonSpecials: season.specials ?? false, showName: name,
+      seasonSpecials: season.specials ?? false, showName: name, ...listedFacts(episode),
     })),
   }));
   titleDetails.set(id, { kind: "show", id, name, poster: null, widePicture: null, year, seasons: listed });
   for (const season of listed) {
     titleDetails.set(season.id, { kind: "season", ...season, showId: id, showName: name });
     for (const episode of season.episodes) {
-      const length = 40 + (episode.number ?? 9);
-      const tracks = drafts.get(episode.id)?.tracks ?? plainTracks;
-      const only = episode.ready ? ready(`${episode.id}-version`, length, 1920, "sdr", tracks) : notReady(`${episode.id}-version`, "waiting");
-      const versions = drafts.get(episode.id)?.versions ?? [only];
-      const { still, description } = drafts.get(episode.id) ?? {};
-      const enriched = { ...(still ? { still } : {}), ...(description ? { description } : {}) };
-      titleDetails.set(episode.id, { kind: "episode", ...episode, seasonId: season.id, showId: id, versions, ...enriched });
+      const draft = drafts.get(episode.id);
+      titleDetails.set(episode.id, { kind: "episode", ...episode, seasonId: season.id, showId: id, versions: draft ? draftVersions(draft) : [] });
     }
   }
 }

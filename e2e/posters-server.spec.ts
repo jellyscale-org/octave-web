@@ -234,6 +234,13 @@ test.describe("a title's stage in a wide window", () => {
       await held;
       await route.continue();
     });
+    // The season gives no running times, so Play's arrives with its episode's own details.
+    await page.route(`**/api/v1/titles/${harbour}`, async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as { seasons: { episodes: { lengthMs?: number }[] }[] };
+      for (const episode of body.seasons.flatMap((season) => season.episodes)) delete episode.lengthMs;
+      await route.fulfill({ response, json: body });
+    });
     // Every frame the words can be seen, where the heading stands.
     await page.addInitScript(() => {
       const seen = new Set<number>();
