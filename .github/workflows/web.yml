@@ -29,7 +29,7 @@ jobs:
     uses: ./.github/workflows/web-e2e-shards.yml
 
   web-e2e:
-    # Keep this name: it is the one check to require, and it turns green only when every shard passed.
+    # Keep this name: it is the one check to require, and it turns green only when every browser test job passed.
     name: web-e2e
     needs: e2e
     # After a cancel too: GitHub counts a skipped required check as passed.
@@ -37,7 +37,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     steps:
-      - name: Fail unless every shard passed
+      - name: Fail unless every browser test job passed
         if: ${{ always() }}
         env:
           SHARDS: ${{ needs.e2e.result }}
