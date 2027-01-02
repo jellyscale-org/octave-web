@@ -436,7 +436,7 @@ test("a film's Audio and Subtitles go where nothing plays, and a show's stay for
   await cookie(page, "fake-cannot-play", `${episode.first}|${episode.second}`);
   await page.goto(episode.address);
   await expect(primary(page)).toHaveAccessibleName(new RegExp(cannot));
-  await expect(page.getByRole("link", { name: /High Water/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Episode 1, .*High Water/ })).toBeVisible();
   await moreButton(page).click();
   await expect(audio).toBeVisible();
 });

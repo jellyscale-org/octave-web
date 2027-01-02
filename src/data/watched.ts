@@ -29,6 +29,7 @@ export interface WatchRow {
   season?: number;
 }
 
+// A film's row, and an episode's on its own page, where nothing else could be meant.
 export function filmWatchRow(id: string, watched: boolean): WatchRow {
   return { scope: "film", id, label: words[watched ? "action.markNotWatched" : "action.markWatched"](), watched };
 }

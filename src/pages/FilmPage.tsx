@@ -1,34 +1,14 @@
-import { useState } from "react";
-import { useNavigate } from "react-router";
 import type { FilmDetails } from "../contract/answers.ts";
 import type { DisplayTitle } from "../data/display.ts";
 import { durationWord, factLine, phoneFactLine } from "../data/display.ts";
-import { nonePlays } from "../data/playability.ts";
 import { displayed } from "../data/serverLists.ts";
 import { showsFacts, titleFacts } from "../data/titleFacts.ts";
-import { lengthMinutes, readyVersions, versionNames } from "../data/titleDetails.ts";
 import { untrusted } from "../data/untrusted.ts";
-import { filmWatchRow } from "../data/watched.ts";
-import { words } from "../words.ts";
-import { CantPlayPill } from "../components/CantPlayPill.tsx";
-import { leadingName, versionRows } from "../components/cantPlayVersions.ts";
-import { PlayButton } from "../components/PlayButton.tsx";
-import { playDetail, resumeDetail, startDetail, versionFirst } from "../components/playDetail.ts";
-import { useLimitLead } from "../components/usePictureLimit.ts";
 import { useTabBar } from "../components/TabBar.tsx";
-import { subtitlesOff } from "../components/subtitleChoices.ts";
-import { trackLists, versionLists } from "../components/titleLists.ts";
-import { useDisplayShowsHdr } from "../components/trackChoices.ts";
-import { TitleMore } from "../components/TitleMore.tsx";
 import { TitleCard } from "../components/TitleCard.tsx";
 import { TitleCredits } from "../components/TitleFacts.tsx";
 import { useFocusOnNavigate } from "../components/focus.ts";
-import { useMinuteClock } from "../components/useClock.ts";
-import { useDroppedPicks, usePlayability } from "../components/usePlayability.ts";
-import type { Picks } from "../player/picks.ts";
-import { markPlayPressed } from "../player/playMarks.ts";
-import { goSideways } from "../player/sideways.ts";
-import { untriedVersion } from "../player/tooSlow.ts";
+import { useOnePlay } from "./useOnePlay.tsx";
 
 interface FilmPageProps {
   details: FilmDetails;
@@ -43,95 +23,16 @@ interface FilmPageProps {
 }
 
 export function FilmPage({ details, sample, entry, waited = false, tried }: FilmPageProps) {
-  const ready = readyVersions(details.versions);
-  // There, Version opens on the first version not tried, and has focus; More shows only with another to choose.
-  const openAt = tried && ready.length > 1 ? untriedVersion(ready, tried) : undefined;
-  const heading = useFocusOnNavigate(waited, openAt !== undefined);
-  const navigate = useNavigate();
-  const now = useMinuteClock();
-  const showsHdr = useDisplayShowsHdr();
-  const narrow = useTabBar();
-  const limitLead = useLimitLead();
-  const [chosenVersion, setChosenVersion] = useState<string>();
-  const [chosenAudio, setChosenAudio] = useState<string>();
-  const [chosenSubtitles, setChosenSubtitles] = useState<string>();
-
-  const names = versionNames(ready, showsHdr);
-  // A sample plays its own film. A server's plays the version the viewer asked for, or the one the server chooses.
-  const { cannot, named, version, asked, inUse } = usePlayability({
-    titleId: !sample && ready.length > 0 ? details.id : undefined,
-    keptId: details.id,
-    versions: ready,
-    chosenVersion,
-    audio: chosenAudio,
-    subtitles: chosenSubtitles,
+  // Under 600 px the meta line leaves the running time out.
+  const saysLength = useTabBar();
+  const { actions, minutes, opensVersions } = useOnePlay({
+    kind: "film", id: details.id, name: details.name, keptId: details.id, versions: details.versions,
+    watched: details.watched === true, sample: sample !== undefined, entry, tried, saysLength,
   });
-  useDroppedPicks(version?.id, setChosenAudio, setChosenSubtitles);
-  const unplayable = nonePlays(ready, cannot);
-  const minutes = lengthMinutes(version);
+  const heading = useFocusOnNavigate(waited, opensVersions);
   const facts = factLine({ kind: "film", year: details.year, extent: minutes === undefined ? undefined : durationWord(minutes) });
   const enriched = titleFacts(details);
   const phoneFacts = phoneFactLine({ genres: enriched.genres, year: details.year });
-
-  // A pick belongs to the tracks of the version that listed it, so another version starts with none of them.
-  function chooseVersion(id: string) {
-    setChosenVersion(id);
-    setChosenAudio(undefined);
-    setChosenSubtitles(undefined);
-  }
-
-  const watch = sample ? `/watch/${sample.id}` : `/watch/${details.id}${asked ? `?${new URLSearchParams({ version: asked })}` : ""}`;
-  // Only what the viewer chose here is a pick, for this Play alone: the default More shows is no choice of theirs.
-  const picks: Picks = {
-    ...(chosenAudio === undefined ? {} : { audioTrackId: chosenAudio }),
-    ...(chosenSubtitles === undefined || chosenSubtitles === subtitlesOff ? {} : { subtitleTrackId: chosenSubtitles }),
-    ...(chosenSubtitles === subtitlesOff ? { subtitlesOff: true } : {}),
-    ...(chosenVersion !== undefined && named === chosenVersion ? { versionPicked: true } : {}),
-    ...(tried === undefined ? {} : { tried }),
-  };
-  // A film stopped part-way resumes there, with the time left where its length is known; Play with no start carries on
-  // from the server's place.
-  const resumed = entry?.resume?.started ? entry : undefined;
-  // Under 600 px the meta line leaves the running time out, so Play carries it.
-  const fresh = narrow ? startDetail(now, minutes) : playDetail(now, undefined, minutes);
-  const play = (
-    <PlayButton
-      action={words[resumed ? "action.resume" : "action.play"]()}
-      title={details.name}
-      titleFirst
-      detail={versionFirst(limitLead ?? leadingName(ready, names, version, cannot), resumed ? resumeDetail(now, undefined, resumed.place) : fresh)}
-      place={resumed?.place}
-      focusKey="title/primary"
-      onClick={() => navigate(watch, { state: sample ? null : picks })}
-    />
-  );
-  const cantPlay = <CantPlayPill title={details.name} reason={cannot.get(version?.id ?? "")} />;
-  const notReady = <p className="title-page__not-ready" role="status">{words["title.notReady"]()}</p>;
-  const readyAction = unplayable ? cantPlay : play;
-
-  function tracks() {
-    if (ready.length === 0 || unplayable) return [];
-    return trackLists({ version, inUse, keptId: sample ? undefined : details.id, onAudio: setChosenAudio, onSubtitles: setChosenSubtitles });
-  }
-
-  // The same Play, with the same picks, from the film's start.
-  function startOver() {
-    markPlayPressed();
-    goSideways();
-    const fromStart = `${watch}${watch.includes("?") ? "&" : "?"}start=beginning`;
-    navigate(fromStart, { state: sample ? null : picks });
-  }
-
-  const more = (
-    <TitleMore
-      title={{ id: details.id, kind: "film", name: details.name }}
-      startOver={resumed && !unplayable && ready.length > 0 ? { label: words["action.startOver"](), onPress: startOver } : undefined}
-      // A sample build has no server to tell.
-      marks={sample ? [] : [filmWatchRow(details.id, details.watched === true)]}
-      lists={[...tracks(), ...versionLists(versionRows(ready, names, version, cannot), chooseVersion)]}
-      openAt={openAt}
-    />
-  );
 
   return (
     <article className="title-page title-page--card">
@@ -143,7 +44,7 @@ export function FilmPage({ details, sample, entry, waited = false, tried }: Film
         facts={facts}
         phoneFacts={phoneFacts}
         enriched={enriched}
-        actions={<>{ready.length === 0 ? notReady : readyAction}{more}</>}
+        actions={actions}
         hold={waited ? "keep" : undefined}
       />
       <TitleCredits facts={enriched} sourced={showsFacts(enriched)} />

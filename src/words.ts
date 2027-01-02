@@ -123,6 +123,7 @@ export const words = {
   "action.signInAgain": () => `Sign in again`,
   "action.copyDetails": () => `Copy details for support`,
   "action.details": () => `Details`,
+  "action.detailsOf": ({ title }: { title: string | number }) => `Details, ${title}`,
   "action.openInNewTab": () => `Open in new tab`,
   "action.clearAll": () => `Clear all`,
   "action.scrollBack": ({ row }: { row: string | number }) => `Scroll ${row} back`,

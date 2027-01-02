@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { useLocation, useSearchParams } from "react-router";
-import { useBackToTitle } from "../components/goBack.ts";
+import { titleBehind, useBackToTitle } from "../components/goBack.ts";
 import { usePatience } from "../components/usePatience.ts";
 import { TitleColor } from "../components/useTitleColor.ts";
 import { posterArt, wideArt } from "../data/posters.ts";
 import { choosablePick } from "../data/subtitleRule.ts";
 import type { EpisodeDetails, FilmDetails } from "../contract/answers.ts";
-import { episodeNumbers, episodeTitle } from "../data/episodeWords.ts";
-import { everySubtitle, readyVersions, seasonSlug } from "../data/titleDetails.ts";
+import { episodeTitle } from "../data/episodeWords.ts";
+import { everySubtitle, readyVersions, seasonAndEpisode, seasonSlug } from "../data/titleDetails.ts";
 import { useTitle } from "../data/titles.ts";
 import { untrusted } from "../data/untrusted.ts";
 import { useViewer } from "../data/viewer.tsx";
@@ -32,18 +32,16 @@ type Playable = (FilmDetails & { kind: "film" }) | (EpisodeDetails & { kind: "ep
 function cantPlayNames(details: Playable): { title?: string; context?: string } {
   if (details.kind === "film") return { title: untrusted(details.name) };
   const show = untrusted(details.showName);
-  const numbers = episodeNumbers(details);
-  const place = details.seasonSpecials || numbers === undefined
-    ? undefined
-    : words["format.seasonEpisode"]({ season: details.seasonNumber, episode: numbers });
+  const place = seasonAndEpisode(details);
   const context = show && place ? words["format.factPair"]({ first: show, rest: place }) : show ?? place;
   return { title: episodeTitle(details), context };
 }
 
-// An episode goes back to its own season of the show. The player's arrow says Back; its name and the return
-// link after a failure say where it goes.
+// An episode goes back to its own page when that is where it was opened, else to its season of the show. The player's
+// arrow says Back; its name and the return link after a failure say where it goes.
 function backFrom(details: Playable): { to: string; word: string; name?: string } {
-  if (details.kind === "episode") {
+  const page = `/title/${details.id}`;
+  if (details.kind === "episode" && !titleBehind(page)) {
     const season = seasonSlug({ number: details.seasonNumber, specials: details.seasonSpecials });
     const show = untrusted(details.showName);
     return {
@@ -52,16 +50,15 @@ function backFrom(details: Playable): { to: string; word: string; name?: string 
       name: show ? words["action.backToTitle"]({ title: show }) : words["action.backToShow"](),
     };
   }
-  const name = untrusted(details.name);
+  const name = details.kind === "episode" ? episodeTitle(details) : untrusted(details.name);
   const word = name ? words["action.backToTitle"]({ title: name }) : words["action.backToDetails"]();
-  return { to: `/title/${details.id}`, word };
+  return { to: page, word };
 }
 
-// Choose another version, for a film the server can't convert fast enough, where a ready version is left that this play
-// hasn't tried. Only a film's page chooses the version that plays, so an episode has none to offer.
-function useChooseVersion(details: Playable, versionId: string | undefined, named: string | undefined, before: readonly string[], back: string): (() => void) | undefined {
-  const backToTitle = useBackToTitle(back);
-  if (details.kind !== "film") return undefined;
+// Choose another version, for what the server can't convert fast enough, where a ready version is left that this play
+// hasn't tried. The film's or the episode's own page chooses the version that plays.
+function useChooseVersion(details: Playable, versionId: string | undefined, named: string | undefined, before: readonly string[]): (() => void) | undefined {
+  const backToTitle = useBackToTitle(`/title/${details.id}`);
   const ready = readyVersions(details.versions);
   const tried = triedVersions(ready, versionId, named, before);
   if (untriedVersion(ready, tried) === undefined) return undefined;
@@ -117,7 +114,7 @@ function Playback({ details, versionId, resumeAt, fromStart, picks }: { details:
   const kind = details.kind;
   const next = useNextUp(details.kind === "episode" ? details.showId : undefined, details.id);
   const showArt = useShowArt(details.kind === "episode" ? details.showId : undefined);
-  const chooseVersion = useChooseVersion(details, versionId, state.status === "refused" ? state.versionId : undefined, picks.tried ?? [], back.to);
+  const chooseVersion = useChooseVersion(details, versionId, state.status === "refused" ? state.versionId : undefined, picks.tried ?? []);
 
   if (state.status === "starting") return <Starting />;
   if (state.status === "refused") {

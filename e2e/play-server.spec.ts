@@ -796,7 +796,7 @@ test.describe("choosing an episode in a narrow window", () => {
 
   test("a row plays its own episode, from the start the first time and from the viewer's place once part-watched, and Back returns to it", async ({ page }) => {
     await openSignedIn(page, `${fakeServerAddress}#/title/${harbour}`);
-    const lowTide = page.getByRole("link", { name: /Low Tide/ });
+    const lowTide = page.getByRole("link", { name: /^Episode 2, .*Low Tide/ });
     const firstPlay = page.waitForResponse((response) => isPlay(response.request()));
     await lowTide.click();
     const first = await firstPlay;
@@ -828,7 +828,7 @@ test.describe("choosing an episode in a narrow window", () => {
     await openSignedIn(page, `${fakeServerAddress}#/title/${harbour}`);
     await expect(page.locator(".episode-row").filter({ hasText: "Unfinished" }).getByRole("link")).toHaveCount(0);
     await page.getByRole("link", { name: /^Episode 1, / }).focus();
-    for (const name of [/Low Tide/, /The Long Night/, /Episodes 6 and 7/, /Pilot/]) {
+    for (const name of [/^Episode 2, .*Low Tide/, /^Episodes 4 and 5, /, /^Episodes 6 and 7, /, /^.?Pilot/]) {
       await page.keyboard.press("ArrowDown");
       await expect(page.getByRole("link", { name })).toBeFocused();
     }
@@ -842,7 +842,7 @@ test.describe("choosing an episode in a narrow window", () => {
   test("an episode of another season goes back to that season", async ({ page }) => {
     await openSignedIn(page, `${fakeServerAddress}#/title/${harbour}`);
     await page.getByRole("tab", { name: "⁨The Last Winter⁩" }).click();
-    await page.getByRole("link", { name: /First Frost/ }).click();
+    await page.getByRole("link", { name: /^Episode 1, .*First Frost/ }).click();
     await startPlaying(page);
     await showTheBand(page);
     await page.getByRole("link", { name: showBack }).click();
@@ -856,7 +856,7 @@ test.describe("choosing an episode in a wide window", () => {
 
   test("an episode row plays its own episode, and a middle click opens it as a link", async ({ page, context }) => {
     await openSignedIn(page, `${fakeServerAddress}#/title/${harbour}`);
-    const longNight = page.getByRole("link", { name: /The Long Night/ });
+    const longNight = page.getByRole("link", { name: /^Episodes 4 and 5, / });
     await expect(longNight).toHaveAttribute("href", /#\/watch\/harbour-1-4$/);
     const opened = context.waitForEvent("page");
     await longNight.click({ button: "middle" });

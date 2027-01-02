@@ -12,6 +12,7 @@ import { watchedRow } from "./menuItems.ts";
 import { PictureMark } from "./PictureMark.tsx";
 import { TitleMenu } from "./TitleMenu.tsx";
 import { useSizedPicture } from "./useSizedPicture.ts";
+import "./episodeCard.css";
 
 // Not ready, else its running time once known.
 function lengthWords(ready: boolean, minutes: number | undefined): string {
@@ -58,17 +59,27 @@ function episodeWords({ episode, minutes, sample, mark }: EpisodeProps) {
   return { plays, watched, shown, meta: dotted([length, fresh]), heard: [heard, length, fresh, mark].filter(Boolean).join(", ") };
 }
 
-// A server's ready episode is marked from its own menu, opened by its dots, a right click, Shift+F10 or a hold. The dots
-// sit beside the link, never in it, so pressing them plays nothing.
+// The way to the page of an episode that plays. Back from there returns focus to the episode, not to this link.
+function DetailsLink({ episode, focusKey, active, onKeyDown, onFocus }: EpisodeProps) {
+  return (
+    <Link className="episode__details" to={`/title/${episode.id}`} aria-label={words["action.detailsOf"]({ title: episodeTitle(episode) })} data-opener-key={focusKey} tabIndex={active ? 0 : -1} onKeyDown={onKeyDown} onFocus={onFocus}>
+      {words["action.details"]()}
+      <Icon name="caret-right" />
+    </Link>
+  );
+}
+
+// A server's ready episode has its own menu, which leads to its page and marks it, opened by its dots, a right click,
+// Shift+F10 or a hold. The dots sit beside the link, never in it, so pressing them plays nothing.
 function EpisodeMenu({ children, ...props }: EpisodeProps & { children: ReactNode }) {
-  const { episode, sample, active, onKeyDown, onFocus } = props;
+  const { episode, sample, focusKey, active, onKeyDown, onFocus } = props;
   if (sample || !episode.ready) return children;
   const name = episodeTitle(episode);
   const title = { id: episode.id, name, kind: "show" as const, year: 0, minutes: 0, seed: 0 };
   return (
-    <TitleMenu target={{ title, rows: [watchedRow(episode.id, episode.watched === true)] }}>
+    <TitleMenu target={{ title, rows: [{ action: "details", label: words["action.details"](), to: `/title/${episode.id}` }, watchedRow(episode.id, episode.watched === true)] }}>
       {children}
-      <button className="episode__more" type="button" data-menu-open="" aria-label={words["action.moreFor"]({ title: name })} tabIndex={active ? 0 : -1} onKeyDown={onKeyDown} onFocus={onFocus}>
+      <button className="episode__more" type="button" data-menu-open="" data-opener-key={focusKey} aria-label={words["action.moreFor"]({ title: name })} tabIndex={active ? 0 : -1} onKeyDown={onKeyDown} onFocus={onFocus}>
         <Icon name="more" />
       </button>
     </TitleMenu>
@@ -129,12 +140,15 @@ export function EpisodeCard(props: EpisodeProps) {
             </>
           )}
         </h3>
-        {(meta || mark) && (
-          <p className="episode-card__meta" aria-hidden="true">
-            {meta}
-            <PictureMark mark={mark} dot={Boolean(meta)} />
-          </p>
-        )}
+        <div className="episode-card__line">
+          {(meta || mark) && (
+            <p className="episode-card__meta" aria-hidden="true">
+              {meta}
+              <PictureMark mark={mark} dot={Boolean(meta)} />
+            </p>
+          )}
+          {plays && <DetailsLink {...props} />}
+        </div>
         {about && <p className="episode-card__about">{about}</p>}
       </EpisodeMenu>
     </li>
@@ -167,6 +181,7 @@ export function EpisodeRow(props: EpisodeProps) {
         ) : (
           <div className="episode-row__play episode-row__play--waiting">{inside}</div>
         )}
+        {plays && <DetailsLink {...props} />}
       </EpisodeMenu>
     </li>
   );

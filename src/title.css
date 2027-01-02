@@ -458,7 +458,14 @@
   outline-offset: var(--sys-focus-ring-offset);
 }
 
+.episode-card__line {
+  display: flex;
+  align-items: center;
+  gap: var(--sys-space-s);
+}
+
 .episode-card__meta {
+  min-inline-size: 0;
   margin: 0;
   color: var(--sys-color-text-secondary);
   font-family: var(--sys-type-meta-font-family);
@@ -537,7 +544,11 @@
 
 /* ---------- A season's episodes with no stills: one column of rows ---------- */
 
+/* The rows share the list's columns, so a row that isn't ready, with no Details and no dots, ends its words where the
+   others do. */
 .episode-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   max-inline-size: 760px;
   margin: 0;
   padding: 0;
@@ -547,7 +558,8 @@
 /* Rows repeat every 56 px, the hairline between them inside that height. */
 .episode-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
   min-block-size: 56px;
   scroll-margin-block: var(--sys-space-s);
@@ -592,17 +604,6 @@
 .episode-row__disc > .icon {
   inline-size: 18px;
   block-size: 18px;
-}
-
-/* With no dots, a row that isn't ready keeps their room, so its words end where the others do. */
-.episode-row__play--waiting {
-  margin-inline-end: var(--sys-space-xl);
-}
-
-@media (hover: none) {
-  .episode-row__play--waiting {
-    margin-inline-end: calc(var(--sys-space-xl) + var(--sys-space-xs));
-  }
 }
 
 /* Not ready: the disc's place stays, empty, and the title is quieter. */

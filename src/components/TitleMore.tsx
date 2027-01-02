@@ -14,6 +14,8 @@ import { useSession } from "../signIn/session.ts";
 interface TitleMoreProps {
   // The title this is for; its name is the menu's.
   title: MatchTitle;
+  // Whether an operator can correct what it is matched to, as a film or a show can be.
+  correctable?: boolean;
   // Only where the page's main button is Resume.
   startOver?: StartOver;
   // What it can be marked by: the film, or a show's episode, season and whole.
@@ -31,7 +33,7 @@ interface TitleMoreProps {
 // A title's More: everything about it but Play. Its rows mark it as watched, choose its audio, subtitles and version, and
 // for an operator open the window that corrects what the title is matched to. Last comes the Picture limit, which is for
 // everything.
-export function TitleMore({ title, startOver, marks, questionFor, lists, problem, openAt }: TitleMoreProps) {
+export function TitleMore({ title, correctable = true, startOver, marks, questionFor, lists, problem, openAt }: TitleMoreProps) {
   const { isOperator } = useSession();
   const asSheet = useMenuSheet();
   const button = useRef<HTMLButtonElement>(null);
@@ -106,7 +108,7 @@ export function TitleMore({ title, startOver, marks, questionFor, lists, problem
           anchor={() => pointAround(button.current)}
           onAsk={ask}
           onFailure={(message) => setFailure((last) => ({ message, attempt: (last?.attempt ?? 0) + 1 }))}
-          onCorrect={isOperator ? correct : undefined}
+          onCorrect={isOperator && correctable ? correct : undefined}
           onClose={close}
           onList={() => setFailure(undefined)}
           onBack={() => setFocusId(undefined)}

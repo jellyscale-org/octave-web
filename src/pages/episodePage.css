@@ -1,0 +1,149 @@
+/*
+ * One episode's page, on the stage a title's page has (titleCard.css, title.css), with its show's name above its own and
+ * its whole description beneath. On a phone its picture stands whole at the top and the words come below it.
+ */
+
+/* A link by its weight and place; it is as tall as a control to touch. Above the name beneath, whose tall letters reach
+   past their line and would take its presses. */
+.episode-page__show {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  min-block-size: 24px;
+  align-items: center;
+  margin-block-end: var(--sys-space-s);
+  color: var(--sys-color-text-primary);
+  font-family: var(--sys-type-label-font-family);
+  font-size: 1.0625rem;
+  font-weight: var(--sys-type-label-font-weight);
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .episode-page__show:hover {
+    text-decoration: underline;
+  }
+}
+
+@media (hover: none) {
+  .episode-page__show {
+    min-block-size: 44px;
+    margin-block-end: 0;
+  }
+}
+
+.episode-page .title-card__facts {
+  margin-block: var(--ref-space-12) 0;
+  font-size: 1rem;
+}
+
+.episode-page__description {
+  max-inline-size: 37.5rem;
+  margin-block: var(--ref-space-16) 0;
+  color: var(--sys-color-text-primary);
+  font-size: 1.0625rem;
+  line-height: 1.53;
+  overflow-wrap: break-word;
+}
+
+.episode-page__people {
+  display: grid;
+  max-inline-size: 37.5rem;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0 var(--ref-space-20);
+  margin-block: var(--ref-space-12) 0;
+  font-family: var(--sys-type-meta-font-family);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.episode-page__people dt {
+  color: var(--sys-color-text-secondary);
+}
+
+.episode-page__people dd {
+  margin: 0;
+  color: var(--sys-color-text-primary);
+  overflow-wrap: break-word;
+}
+
+/* The stage's own foot is the gap above it. */
+.episode-page .title-facts {
+  padding-block-start: 0;
+}
+
+@media (max-width: @breakpoint(ref.breakpoint.width.tab-bar-max)) {
+  /* The stage is as tall as its words, which begin under a 16:9 picture: 56.25% of its width. */
+  .episode-page .title-card {
+    min-block-size: 0;
+    align-items: flex-start;
+    /* The picture fades into the page itself, so the stage's foot shows no edge. */
+    background: none;
+    padding-block: calc(56.25% + var(--ref-space-12)) var(--sys-space-xl);
+  }
+
+  .episode-page .title-card__art,
+  .episode-page .title-card .title-card__poster {
+    inset: 0 0 auto;
+    block-size: auto;
+    aspect-ratio: 16 / 9;
+    mask-image: linear-gradient(to top, transparent, #000 45%);
+  }
+
+  .episode-page .title-card__art::after,
+  .episode-page .title-card__poster::after {
+    content: none;
+  }
+
+  /* No word stands on the picture. */
+  .episode-page .title-card .title-card__scrim {
+    display: none;
+  }
+
+  .episode-page__show {
+    font-size: 0.9375rem;
+  }
+
+  .episode-page .title-card__name {
+    font-size: 2.125rem;
+  }
+
+  .episode-page .title-card__name[data-small] {
+    font-size: 1.75rem;
+  }
+
+  .episode-page .title-card__facts {
+    margin-block-start: var(--sys-space-s);
+    font-size: 0.9375rem;
+  }
+
+  .episode-page .title-card__details {
+    margin-block-start: var(--sys-space-l);
+  }
+
+  .episode-page__description {
+    margin-block-start: 0;
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+
+  .episode-page__people {
+    gap: 0 var(--ref-space-16);
+    margin-block-start: var(--ref-space-16);
+  }
+}
+
+/* Held sideways, the show's name takes only its line's height, so Play stays on the first screen; the rest of its 44 px to
+   touch reaches over the name beneath. */
+@media (min-width: calc(@breakpoint(ref.breakpoint.width.tab-bar-max) + 1px)) and (max-height: @breakpoint(ref.breakpoint.height.player-short-max)) {
+  .episode-page__show {
+    min-block-size: 44px;
+    align-items: flex-start;
+    margin-block-end: -20px;
+  }
+
+  .episode-page .title-card__facts {
+    margin-block-start: 0;
+  }
+}

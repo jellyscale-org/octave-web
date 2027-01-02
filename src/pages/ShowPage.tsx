@@ -8,13 +8,14 @@ import { nonePlays } from "../data/playability.ts";
 import { displayed } from "../data/serverLists.ts";
 import { sampleEpisodes } from "../data/sampleDetails.ts";
 import { cleanedFact, showsFacts, titleFacts } from "../data/titleFacts.ts";
-import { episodeAction, episodeNumbers, episodeTitle, resumeAction, startOverAction } from "../data/episodeWords.ts";
+import { episodeAction, episodeTitle, resumeAction, startOverAction } from "../data/episodeWords.ts";
 import {
   episodeNotReady,
   lengthMinutes,
   orderedEpisodes,
   orderedSeasons,
   readyVersions,
+  seasonAndEpisode,
   seasonAt,
   seasonLabel,
   seasonSlug,
@@ -79,14 +80,6 @@ function episodeToPlay(seasons: readonly Season[], playId: string | undefined): 
   const season = seasons.find((item) => item.episodes.length > 0);
   const [episode] = orderedEpisodes(season?.episodes ?? []);
   return season && episode ? { season, episode } : undefined;
-}
-
-// Where the episode Play plays sits, "Season 1, episode 1", for Play's second line; none for a special or an
-// episode with no number.
-function seasonAndEpisode({ season, episode }: Located): string | undefined {
-  const numbers = episodeNumbers(episode);
-  if (season.specials || numbers === undefined) return undefined;
-  return words["format.seasonEpisode"]({ season: season.number, episode: numbers });
 }
 
 // A server's still, on its own address only; none for none.
@@ -194,7 +187,8 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   function onEpisodeKeyDown(event: KeyboardEvent<HTMLElement>, index: number) {
     if (!gridKeys.has(event.key)) return;
     event.preventDefault();
-    const chosen = cardAfter(event.key, index, reachable, columnsOf(grid.current));
+    // Rows are one across, whatever columns their words line up in.
+    const chosen = cardAfter(event.key, index, reachable, cards ? columnsOf(grid.current) : 1);
     if (chosen === undefined) return;
     document.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(`${details.id}/episode/${chosen}`)}"]`)?.focus();
   }
@@ -244,7 +238,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
     if (!toPlay) return undefined;
     if (!toPlay.episode.ready) return <p className="title-page__not-ready" role="status">{episodeNotReady(toPlay.episode)}</p>;
     if (sample && !playAt) return undefined;
-    const where = seasonAndEpisode(toPlay);
+    const where = seasonAndEpisode(toPlay.episode);
     if (unplayable) {
       const which = where ?? episodeTitle(toPlay.episode);
       return <CantPlayPill title={details.name} episode={which} reason={cannot.get(playVersion?.id ?? "")} />;

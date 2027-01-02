@@ -36,14 +36,14 @@ interface StageProps {
   compact?: boolean;
   // The title is left to the picture, and printed only while that isn't there; `art` is the picture's place, which
   // decides it (useTitleInPicture.ts).
-  inPicture: boolean;
-  art: Ref<HTMLDivElement>;
+  inPicture?: boolean;
+  art?: Ref<HTMLDivElement>;
   children: ReactNode;
 }
 
 // The stage a title's page and Home's lead share, edge to edge under the top bar: the title's wide picture behind the
 // words, else its poster whole against the trailing edge, else its own ground alone; the words at the foot on the leading side.
-export function Stage({ title, compact = false, inPicture, art, children }: StageProps) {
+export function Stage({ title, compact = false, inPicture = false, art, children }: StageProps) {
   useStagePresent(title.kind);
   const form = stageForm(title);
   const lettered = title.art?.lettered?.address;
