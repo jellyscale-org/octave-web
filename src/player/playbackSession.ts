@@ -459,7 +459,9 @@ export function createSession(
     const picked = subtitlePick;
     // The link of the one it selected serves the new one from here on.
     if (sent !== before) playback.subtitles = playback.subtitles.filter((track) => track.trackId !== before);
-    if (showing.switched && picked !== undefined) return keepSwitched(showing, playback, picked, sent, now);
+    // Back on the pick its Play was asked for, the server's id for it is the right one again.
+    const switchedAway = showing.switched && (picked !== before || sent === undefined);
+    if (switchedAway && picked !== undefined) return keepSwitched(showing, playback, picked, sent, now);
     if (picked !== undefined) subtitlePick = sent ?? sameSubtitle(target.subtitlesOf, picked, now);
     if (kept.subtitles !== undefined && kept.subtitles === before) kept = { ...kept, subtitles: sent ?? sameSubtitle(target.subtitlesOf, before, now) };
     const turnedOff = (subtitlesChosen || offAfterRefusal) && picked === undefined;
