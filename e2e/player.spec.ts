@@ -1303,7 +1303,7 @@ for (const { name, child } of hostile) {
 
     await expect(page.getByRole("alert")).toContainText(failedWords);
     await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
-    expect(requested.filter((address) => address.includes("/films/") && !address.includes("/hls/master.m3u8"))).toEqual([]);
+    expect(requested.filter((address) => address.includes("film") && !address.includes("/hls/master.m3u8"))).toEqual([]);
   });
 }
 

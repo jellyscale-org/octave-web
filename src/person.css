@@ -30,9 +30,10 @@
   background: oklch(from #2e6b2e l c var(--profile-hue));
 }
 
+/* Whole, even pixels: a drawn icon that falls between them blurs. */
 .person-disc .icon {
-  inline-size: 60%;
-  block-size: 60%;
+  inline-size: round(60%, 2px);
+  block-size: round(60%, 2px);
 }
 
 .person-disc--large {

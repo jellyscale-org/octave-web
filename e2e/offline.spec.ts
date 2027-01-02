@@ -404,7 +404,7 @@ for (const width of [390, 320]) {
   });
 }
 
-// A mask that never arrived leaves its box as it is without the icon.
+// An icon whose picture never arrived leaves its box as it is without the icon.
 async function expectPainted(icon: Locator) {
   const drawn = await icon.screenshot({ animations: "disabled" });
   await icon.evaluate((element) => { element.style.opacity = "0"; });
@@ -418,7 +418,6 @@ test("on a phone whose connection goes after the first page, every icon of the t
   await seedSignIn(page, request);
   await page.goto(fakeServerAddress);
   await screenReady(page, "Home");
-  await page.waitForLoadState("networkidle");
   await page.context().setOffline(true);
 
   const tabs = page.getByRole("navigation", { name: words["nav.main"]() });
