@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { decodeContinueWatching, decodeFilmDetails, decodePlayback, decodePlaybackDelivery, decodeRefusal } from "./answers.ts";
+import { decodeContinueWatching, decodeFilmDetails, decodePlayabilityAnswer, decodePlayback, decodePlaybackDelivery, decodeRefusal } from "./answers.ts";
 
 interface ContractDocument {
   paths: Record<string, {
@@ -74,6 +74,15 @@ test("what became of the subtitle wishes is read from Play and from what a playb
   assert.deepEqual(decodePlaybackDelivery({ ...delivered, subtitleWishes }).subtitleWishes, subtitleWishes);
   assert.equal("subtitleWishes" in decodePlayback(separatePlayback), false);
   assert.equal("subtitleWishes" in decodePlaybackDelivery(delivered), false);
+});
+
+test("what became of the kept choice is read from Play and from what Play would use, a word this release doesn't know included", () => {
+  const keptChoice = { audio: "not-delivered", audioTrackId: "sound.1", subtitles: "a-newer-word" };
+  const wouldPlay = { versionId: "version", selectedAudioTrackId: "sound.0", keptChoice };
+  assert.deepEqual(decodePlayback({ ...separatePlayback, keptChoice }).keptChoice, keptChoice);
+  assert.equal("keptChoice" in decodePlayback(separatePlayback), false);
+  assert.deepEqual(decodePlayabilityAnswer({ versions: [], wouldPlay }), { versions: [], wouldPlay });
+  assert.deepEqual(decodePlayabilityAnswer({ versions: [] }), { versions: [] });
 });
 
 test("a refusal says what the film plays without, where the server names it", () => {

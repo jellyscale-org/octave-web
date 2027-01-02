@@ -1,4 +1,4 @@
-import { actions, service, type Action, type AudioHLSRendition, type Chapter, type Chosen, type DeliveredPicture, type ContinueWatching, type ContinueWatchingEntry, type Device as PinnedDevice, type Episode, type EpisodeDetails as PinnedEpisodeDetails, type Film, type FilmDetails as PinnedFilmDetails, type FilmList, type How as PinnedHow, type HowSound, type Identity, type IdentityVersion, type LanguagePreferencesRequest, type LetterList, type LetterListLetter, type LibraryFilters, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type PictureFormat, type UnconvertedPicturesAnswer, type Playback as PinnedPlayback, type PlaybackDelivery as PinnedDelivery, type Profile as PinnedProfile, type Refusal, type Rendition, type SearchEntry, type SearchResults, type Season, type SeasonDetails, type Show, type ShowContinueEpisode, type ShowDetails as PinnedShowDetails, type ShowList, type SignedInDevice as PinnedSignedInDevice, type SubtitleWishes, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WidePicture } from "./models.ts";
+import { actions, service, type Action, type AudioHLSRendition, type Chapter, type Chosen, type DeliveredPicture, type ContinueWatching, type ContinueWatchingEntry, type Device as PinnedDevice, type Episode, type EpisodeDetails as PinnedEpisodeDetails, type Film, type FilmDetails as PinnedFilmDetails, type FilmList, type How as PinnedHow, type HowSound, type Identity, type IdentityVersion, type KeptChoice, type LanguagePreferencesRequest, type LetterList, type LetterListLetter, type LibraryFilters, type Me, type PlayabilityAnswer, type PlayableHere, type PlayableVersion, type Picture, type PictureFormat, type UnconvertedPicturesAnswer, type Playback as PinnedPlayback, type PlaybackDelivery as PinnedDelivery, type Profile as PinnedProfile, type Refusal, type Rendition, type SearchEntry, type SearchResults, type Season, type SeasonDetails, type Show, type ShowContinueEpisode, type ShowDetails as PinnedShowDetails, type ShowList, type SignedInDevice as PinnedSignedInDevice, type SubtitleWishes, type Track, type TrackDelivery, type TrackPicks, type TvApproval, type TvSignIn, type TvSignInWaiting, type Version, type WidePicture, type WouldPlayAnswer } from "./models.ts";
 
 // What the app can do without is optional here, so an answer that leaves it out still reads.
 export type ShownPicture = Omit<DeliveredPicture, "rangePreservation"> & { rangePreservation?: string };
@@ -196,7 +196,6 @@ function playableHere(value: unknown): PlayableHere {
   };
 }
 
-// Nothing in the app calls this yet.
 export function decodeTrackPicks(body: unknown): TrackPicks {
   const answer = object(body, "the track picks");
   const audioTrackId = field(answer, "audioTrackId");
@@ -204,6 +203,7 @@ export function decodeTrackPicks(body: unknown): TrackPicks {
   return {
     audioTrackId: audioTrackId === null ? null : text(audioTrackId, "trackPicks.audioTrackId"),
     subtitleTrackId: subtitleTrackId === null ? null : text(subtitleTrackId, "trackPicks.subtitleTrackId"),
+    subtitlesOff: bool(field(answer, "subtitlesOff"), "trackPicks.subtitlesOff"),
   };
 }
 
@@ -215,9 +215,28 @@ function playableVersion(value: unknown): PlayableVersion {
   };
 }
 
+// What became of the tracks the profile keeps, where the answer says.
+function keptChoice(answer: Record<string, unknown>): { keptChoice?: KeptChoice } {
+  const value = field(answer, "keptChoice");
+  return absent(value) ? {} : { keptChoice: saidOf(value, ["audio", "audioTrackId", "subtitles", "subtitleTrackId"], "keptChoice") };
+}
+
+function wouldPlayAnswer(value: unknown): WouldPlayAnswer {
+  const entry = object(value, "wouldPlay");
+  return {
+    versionId: text(field(entry, "versionId"), "wouldPlay.versionId"),
+    ...saidOf(entry, ["selectedAudioTrackId", "selectedSubtitleTrackId"], "wouldPlay"),
+    ...keptChoice(entry),
+  };
+}
+
 export function decodePlayabilityAnswer(body: unknown): PlayabilityAnswer {
   const answer = object(body, "the playability answer");
-  return { versions: array(field(answer, "versions"), "versions").map(playableVersion) };
+  const wouldPlay = field(answer, "wouldPlay");
+  return {
+    versions: array(field(answer, "versions"), "versions").map(playableVersion),
+    ...(absent(wouldPlay) ? {} : { wouldPlay: wouldPlayAnswer(wouldPlay) }),
+  };
 }
 
 // Read in the request's shape, where either language may be left out.
@@ -685,6 +704,17 @@ function absent(value: unknown): value is undefined | null {
   return value === undefined || value === null;
 }
 
+// The texts an entry has of these names, each left out where the answer leaves it out.
+function saidOf<Name extends string>(value: unknown, names: readonly Name[], of: string): { [Key in Name]?: string } {
+  const entry = object(value, of);
+  const said: { [Key in Name]?: string } = {};
+  for (const name of names) {
+    const word = field(entry, name);
+    if (!absent(word)) said[name] = text(word, `${of}.${name}`);
+  }
+  return said;
+}
+
 // With hls, the sound also says what the player gets and what the film has.
 function howSound(value: unknown): HowSound {
   const entry = object(value, "how.sound");
@@ -741,14 +771,7 @@ function trackDelivery(value: unknown): TrackDelivery {
 // What became of the subtitle language and the signs asked for, where the answer says.
 function subtitleWishes(answer: Record<string, unknown>): { subtitleWishes?: SubtitleWishes } {
   const value = field(answer, "subtitleWishes");
-  if (absent(value)) return {};
-  const entry = object(value, "subtitleWishes");
-  const wishes: SubtitleWishes = {};
-  for (const name of ["language", "languageTrackId", "signs", "signsTrackId"] as const) {
-    const said = field(entry, name);
-    if (!absent(said)) wishes[name] = text(said, `subtitleWishes.${name}`);
-  }
-  return { subtitleWishes: wishes };
+  return absent(value) ? {} : { subtitleWishes: saidOf(value, ["language", "languageTrackId", "signs", "signsTrackId"], "subtitleWishes") };
 }
 
 export function decodePlayback(body: unknown): Playback {
@@ -774,6 +797,7 @@ export function decodePlayback(body: unknown): Playback {
     ...(absent(selectedAudioTrackId) ? {} : { selectedAudioTrackId: text(selectedAudioTrackId, "playback.selectedAudioTrackId") }),
     ...(absent(selectedSubtitleTrackId) ? {} : { selectedSubtitleTrackId: text(selectedSubtitleTrackId, "playback.selectedSubtitleTrackId") }),
     ...subtitleWishes(answer),
+    ...keptChoice(answer),
     how: how(field(answer, "how")),
     audio: array(field(answer, "audio"), "playback.audio").map(trackDelivery),
     subtitles: array(field(answer, "subtitles"), "playback.subtitles").map(trackDelivery),

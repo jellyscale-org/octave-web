@@ -151,7 +151,6 @@ export interface DeviceStatementFile {
 
 export interface DeviceStatementHl {
   audio?: readonly AudioCapability[];
-  separateAudio?: boolean;
   video?: readonly VideoCapability[];
 }
 
@@ -290,7 +289,13 @@ export interface How {
   why: readonly string[];
 }
 
+export interface IdentityVersionMaximum {
+  height: number;
+  width: number;
+}
+
 export interface IdentityVersion {
+  maximums?: Readonly<Record<string, Readonly<Record<string, IdentityVersionMaximum>>>>;
   minimums?: Readonly<Record<string, Readonly<Record<string, number>>>>;
   operations: readonly string[];
   version: string;
@@ -300,6 +305,13 @@ export interface Identity {
   release: string;
   service: string;
   versions: readonly IdentityVersion[];
+}
+
+export interface KeptChoice {
+  audio?: string;
+  audioTrackId?: string;
+  subtitleTrackId?: string;
+  subtitles?: string;
 }
 
 export interface LanguagePreferences {
@@ -389,6 +401,7 @@ export interface Picture {
 
 export interface PictureFormat {
   hdr: string;
+  overServerLimit?: boolean;
   size: string;
   withoutDolbyVision?: string;
 }
@@ -421,10 +434,12 @@ export interface PlayRequest {
 
 export interface PlayabilityAnswer {
   versions: readonly PlayableVersion[];
+  wouldPlay?: WouldPlayAnswer;
 }
 
 export interface PlayabilityRequest {
   device: DeviceStatement;
+  wouldPlay?: WouldPlayRequest;
 }
 
 export interface PlayableHere {
@@ -447,6 +462,7 @@ export interface Playback {
   fileStartMs: number;
   how: How;
   id: string;
+  keptChoice?: KeptChoice;
   lengthMs: number;
   link: string;
   mimeType: string;
@@ -725,11 +741,13 @@ export interface TrackDelivery {
 export interface TrackPicks {
   audioTrackId: string | null;
   subtitleTrackId: string | null;
+  subtitlesOff: boolean;
 }
 
 export interface TrackPicksRequest {
   audioTrackId?: string | null;
   subtitleTrackId?: string | null;
+  subtitlesOff?: boolean;
 }
 
 export interface TvApproval {
@@ -809,6 +827,7 @@ export interface Version {
   chapters: readonly Chapter[] | null;
   id: string;
   lengthMs: number | null;
+  overServerLimit?: boolean;
   picture: Picture | null;
   reason?: string;
   state: string;
@@ -845,7 +864,32 @@ export interface WidePicture {
   width: number;
 }
 
+export interface WouldPlayAnswer {
+  keptChoice?: KeptChoice;
+  selectedAudioTrackId?: string;
+  selectedSubtitleTrackId?: string;
+  versionId: string;
+}
+
+export interface WouldPlayRequestMaxPicture {
+  height: number;
+  width: number;
+}
+
+export interface WouldPlayRequest {
+  audioTrackId?: string;
+  maxBitrate?: number;
+  maxPicture?: WouldPlayRequestMaxPicture;
+  preferredAudioLanguage?: string;
+  preferredSubtitleLanguage?: string;
+  showSigns?: boolean;
+  subtitleMode?: string;
+  subtitleTrackId?: string;
+  subtitlesOff?: boolean;
+  versionId?: string;
+}
+
 export const service = "jellyscale";
 export const actions = ["ask-operator", "check-address", "choose-another", "enter-pin", "play-again", "reload", "reload-playlist", "retry", "sign-in", "sign-in-again", "switch-profile", "update-app"] as const;
 export type Action = (typeof actions)[number];
-export const reasons = ["access-changed", "account-off", "account-stream-limit", "cannot-approve", "cannot-convert-now", "cannot-play-yet", "code-ended", "collection-changed", "collection-full", "collection-not-found", "conversion-stopped", "data-cap-not-met", "device-cannot-play", "device-not-found", "failed", "film-changed", "film-gone", "film-unreadable", "invalid-range", "invalid-request", "last-person", "limited-profile", "list-changed", "machines-busy", "machines-too-slow", "management-required", "match-changed", "match-not-found", "metadata-provider-not-configured", "metadata-provider-unavailable", "name-not-valid", "name-taken", "no-access", "not-allowed", "not-offered", "not-ready", "not-signed-in", "operator-required", "permission-left-out", "picture-limit-not-met", "picture-not-found", "pin-invalid", "pin-not-valid", "pin-rate-limited", "pin-required", "playback-ended", "proof-other-person", "provider-cannot-renew", "provider-did-not-ask", "provider-refused", "provider-unavailable", "rendition-unavailable", "request-timed-out", "sign-in-ended", "stream-moved", "subtitle-preparing", "title-not-found", "too-busy", "too-many-codes", "too-many-collections", "too-many-people", "track-not-found", "track-unavailable", "unavailable", "unknown-address", "version-not-found", "version-not-served", "wrong-origin"] as const;
+export const reasons = ["access-changed", "account-off", "account-stream-limit", "cannot-approve", "cannot-convert-now", "cannot-play-yet", "code-ended", "collection-changed", "collection-full", "collection-not-found", "conversion-stopped", "data-cap-not-met", "device-cannot-play", "device-not-found", "failed", "film-changed", "film-gone", "film-unreadable", "invalid-range", "invalid-request", "last-person", "limited-profile", "list-changed", "machines-busy", "machines-too-slow", "management-required", "match-changed", "match-not-found", "metadata-provider-not-configured", "metadata-provider-unavailable", "name-not-valid", "name-taken", "no-access", "not-allowed", "not-offered", "not-ready", "not-signed-in", "operator-required", "permission-left-out", "picture-limit-not-met", "picture-not-found", "pin-invalid", "pin-not-valid", "pin-rate-limited", "pin-required", "playback-ended", "proof-other-person", "provider-cannot-renew", "provider-did-not-ask", "provider-refused", "provider-unavailable", "rendition-unavailable", "request-timed-out", "server-picture-limit-not-met", "sign-in-ended", "stream-moved", "subtitle-preparing", "title-not-found", "too-busy", "too-many-codes", "too-many-collections", "too-many-people", "track-not-found", "track-unavailable", "unavailable", "unknown-address", "version-not-found", "version-not-served", "wrong-origin"] as const;
