@@ -106,8 +106,12 @@ test("where the screen wasn't showing HDR at Play, How it plays says so, not tha
   await page.setViewportSize(wide);
   await openHowItPlays(page, "picture-and-sound");
 
-  await expect(row(page, words["info.range"]())).toContainText(words["info.screenNotHdrConverted"]());
-  await expect(panel(page)).not.toContainText(words["info.rangeNotPlayed"]({ range: "HDR10" }));
+  // A browser that can't draw HDR on a page, as Firefox can't, keeps the device's reason.
+  const pageShowsHdr = await page.evaluate(() => CSS.supports("dynamic-range-limit", "standard"));
+  const device = words["info.rangeNotPlayed"]({ range: "HDR10" });
+  const screen = words["info.screenNotHdrConverted"]();
+  await expect(row(page, words["info.range"]())).toContainText(pageShowsHdr ? screen : device);
+  await expect(panel(page)).not.toContainText(pageShowsHdr ? device : screen);
 });
 
 test("in a narrow window How it plays is the sheet, each row read in the order it shows: the part, here, the reason, the film", async ({ page }) => {
