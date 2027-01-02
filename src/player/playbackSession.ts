@@ -1,6 +1,6 @@
 import type { Playback, PlaybackDelivery } from "../contract/answers.ts";
 import type { CannotPlay, DeviceStatement, Track } from "../contract/models.ts";
-import type { SessionAudio } from "./audioChoices.ts";
+import { playingTrack, type SessionAudio } from "./audioChoices.ts";
 import type { Languages } from "../data/languagePreferences.ts";
 import type { TrackKind } from "../data/keptPicks.ts";
 import { failedEntries, forgetTracks, isNamed } from "./failedEntry.ts";
@@ -667,6 +667,19 @@ export function createSession(
     hinted = hinted.audio === undefined ? {} : { audio: hinted.audio };
   }
 
+  // The viewer pressed the sound still playing while another was on its way: that Play is passed by, and its playback
+  // ended once answered. The sound playing is now their choice; a subtitle that traveled with the other is asked alone.
+  function takeSoundBack(playingId: string, subtitles: string | undefined) {
+    pending = undefined;
+    generation += 1;
+    refusedPick = undefined;
+    pick = playingId;
+    kept = { ...kept, audio: undefined };
+    void keep("audio", listed(target.audioOf, playingId));
+    if (subtitles !== undefined) void repick("subtitles", subtitles);
+    showPlaying(true);
+  }
+
   // A pick plays from where the film is, in a playback of its own: the one playing goes on until the server answers
   // and the new one's subtitle is in, and plays on if the server refuses, the picked row saying so. A pick made while
   // another is on its way asks one Play for both; otherwise each goes with the other kind's pick in force.
@@ -1051,7 +1064,11 @@ export function createSession(
       waitsPaused = paused;
     },
     videoFailed,
-    chooseAudio: (trackId) => void repick("audio", trackId),
+    chooseAudio: (trackId) => {
+      const before = inFlight();
+      if (before?.audio !== undefined && shown && trackId === playingTrack(shown.audio.tracks)) return takeSoundBack(trackId, before.subtitles);
+      void repick("audio", trackId);
+    },
     chooseSubtitles: async (trackId, thisPlayOnly = false) => {
       const clearedBefore = subtitlesCleared;
       // A film starting again has nothing to show the pick in until its Play is answered.

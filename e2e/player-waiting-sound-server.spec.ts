@@ -188,6 +188,32 @@ test("a second pick moves Loading to its row after its own half second, whatever
   await expect(page.getByText(loading, { exact: true })).toHaveCount(0);
 });
 
+test("pressing the sound still playing ends the wait for the one picked, whose late answer changes nothing", async ({ page }) => {
+  const answer = await ready(page);
+  await row(page, french).click();
+  await page.clock.runFor(600);
+  await expect(row(page, french)).toHaveAccessibleDescription(loading);
+  const link = await video(page).getAttribute("src");
+
+  await row(page, english).click();
+  await expect(page.getByText(loading, { exact: true })).toHaveCount(0);
+  await expect(row(page, english)).toHaveAttribute("aria-checked", "true");
+
+  // The Play for French is answered only now: its playback is ended, and the film plays on as it was.
+  const ended = page.waitForRequest((request) => request.method() === "DELETE" && request.url().includes("/playbacks/"));
+  await answer();
+  await ended;
+  await expect(row(page, english)).toHaveAttribute("aria-checked", "true");
+  await expect(row(page, french)).toHaveAttribute("aria-checked", "false");
+  expect(await video(page).getAttribute("src")).toBe(link);
+  const before = await currentTime(page);
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(before + 0.5);
+
+  await row(page, french).click();
+  await answer();
+  await expect(row(page, french)).toHaveAttribute("aria-checked", "true");
+});
+
 test("the line Loading took keeps its room until the menu closes, so no row below jumps back", async ({ page }) => {
   await ready(page);
   // The panel grows from its foot, so a row's new line shows in the room between it and the row below.

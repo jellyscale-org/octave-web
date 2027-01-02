@@ -4490,7 +4490,7 @@ function waitingSound(states: readonly SessionState[]): string | undefined {
 }
 
 // A film playing, each of whose later Plays waits until the test lets it go.
-async function filmWithHeldPlays(options: FakeOptions = {}) {
+async function filmWithHeldPlays(options: FakeOptions = {}, target: Partial<Parameters<typeof createSession>[0]> = {}) {
   const fake = fakeServer(options);
   const held: (() => void)[] = [];
   let asked = 0;
@@ -4502,7 +4502,7 @@ async function filmWithHeldPlays(options: FakeOptions = {}) {
     },
   };
   const states: SessionState[] = [];
-  const session = createSession({ titleId: "film" }, gated, (state) => states.push(state), [], origin);
+  const session = createSession({ titleId: "film", ...target }, gated, (state) => states.push(state), [], origin);
   session.attach(new FakeVideo());
   session.open();
   await settle();
@@ -4582,6 +4582,62 @@ test("a refused sound stops waiting at once where the account limit ended the fi
     assert.equal(playingAudio(states)?.refusedId, "french", order);
     session.close();
   }
+}));
+
+// A film whose answer names the sound it plays, English unless asked otherwise.
+function filmInEnglish(options: FakeOptions = {}) {
+  const heard = (answer: Playback, request: PlayRequest): Playback => (
+    { ...answer, audio: [{ trackId: request.audioTrackId ?? "en", delivery: "in-stream", fileOrder: null, reason: null }] }
+  );
+  return filmWithHeldPlays({ answer: heard, ...options }, { audioOf: [sounds([["en", "eng"], ["french", "fra"]])] });
+}
+
+test("taking a pick of sound back keeps the sound playing for next time and for every later Play", withTimers(async () => {
+  const { session, states, started, keeps, answer } = await filmInEnglish();
+  session.chooseAudio("french");
+  await settle();
+  session.chooseAudio("en");
+  assert.equal(waitingSound(states), undefined);
+  await answer();
+  assert.deepEqual(keeps, [["film", "audio", "en"]]);
+  assert.equal(started.length, 2);
+  session.retry(false);
+  await settle();
+  await answer();
+  assert.equal(started.at(-1)?.audioTrackId, "en");
+  session.close();
+}));
+
+test("taking a pick of sound back still asks for the subtitle picked while it waited", withTimers(async () => {
+  const { session, states, started, answer } = await filmInEnglish();
+  session.chooseAudio("french");
+  await settle();
+  const outcome = session.chooseSubtitles("sdh");
+  await settle();
+  session.chooseAudio("en");
+  await answer();
+  await answer();
+  assert.equal(await outcome, "playing");
+  assert.equal(started.at(-1)?.audioTrackId, "en");
+  assert.equal(started.at(-1)?.subtitleTrackId, "sdh");
+  assert.equal(playingSubtitles(states)?.pickedId, "sdh");
+  session.close();
+}));
+
+test("taking a pick of sound back after the account limit ended the film for it plays the sound before again", withTimers(async () => {
+  const { session, states, started, ended, answer } = await filmInEnglish({ accountLimit: 1 });
+  session.chooseAudio("french");
+  await settle();
+  // Refused at the limit: the playing playback is ended and the pick asked again.
+  await answer();
+  session.chooseAudio("en");
+  assert.equal(waitingSound(states), undefined);
+  await answer();
+  await answer();
+  assert.equal(started.at(-1)?.audioTrackId, "en");
+  assert.equal(playingAudio(states)?.tracks[0]?.trackId, "en");
+  assertEndedOnceEach(ended, "p1", "p3");
+  session.close();
 }));
 
 const largeFilm: Version = { id: "version", state: "ready", picture: { codec: "hevc", width: 3840, height: 2160, hdr: "hdr10" }, chapters: null, lengthMs: null, tracks: null };
