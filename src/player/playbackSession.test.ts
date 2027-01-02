@@ -5193,3 +5193,41 @@ test("a subtitle switched to that doesn't load leaves later Plays saying Off, an
   assert.deepEqual(saidOfSubtitles(started.at(-1)), { subtitleTrackId: "sdh" });
   session.close();
 }));
+
+// The version moved to lists two subtitles that read like the one picked, the server's match second.
+for (const [name, switches] of [["as picked", []], ["switched away from and back to", ["sdh", "full"]]] as const) {
+  test(`of two subtitles that read alike, a move takes the server's for one ${name}, and saves nothing`, withTimers(async () => {
+    const subtitlesOf = [offered, { versionId: "smaller", tracks: subtitleList([["twin", "eng"], ["small-full", "eng"]]).tracks }];
+    const delivery = { revision: 1, versionId: "smaller", selectedAudioTrackId: "en", selectedSubtitleTrackId: "small-full", how: playback("moved", 0).how };
+    const film = await openOffering({ delivery: async () => delivery, reportAnswer: () => ({ kind: "live", endsSoon: false, revision: 1 }) }, { subtitleTrackId: "full", subtitlesOf });
+    for (const trackId of switches) await film.session.chooseSubtitles(trackId);
+    await passSeconds(10);
+    assert.equal(film.subtitles()?.pickedId, "small-full");
+    assert.equal(film.textLink(), "selected.vtt");
+    film.session.retry(false);
+    await settle();
+    assert.equal(film.started.at(-1)?.subtitleTrackId, "small-full");
+    assert.deepEqual(film.keeps.map(([, , track]) => track), switches);
+    film.session.close();
+  }));
+}
+
+test("a move that names no subtitle turns none off: a later Play still asks for the one picked", withTimers(async () => {
+  const { session, started } = await movedTo(null, { target: { subtitleTrackId: "full" } });
+  session.retry(false);
+  await settle();
+  assert.deepEqual([started.at(-1)?.subtitleTrackId, started.at(-1)?.subtitlesOff], ["small-full", undefined]);
+  session.close();
+}));
+
+test("a move that names no subtitle leaves the one switched back to showing", withTimers(async () => {
+  const delivery = { revision: 1, versionId: "smaller", selectedAudioTrackId: "en", selectedSubtitleTrackId: null, how: playback("moved", 0).how };
+  const subtitlesOf = [offered, { versionId: "smaller", tracks: subtitleList([["small-full", "eng"]]).tracks }];
+  const film = await openOffering({ delivery: async () => delivery, reportAnswer: () => ({ kind: "live", endsSoon: false, revision: 1 }) }, { subtitleTrackId: "full", subtitlesOf });
+  await film.session.chooseSubtitles("sdh");
+  await film.session.chooseSubtitles("full");
+  await passSeconds(10);
+  assert.equal(film.subtitles()?.pickedId, "small-full");
+  assert.equal(film.textLink(), "small-full/text.vtt");
+  film.session.close();
+}));
