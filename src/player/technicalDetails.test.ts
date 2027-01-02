@@ -156,3 +156,11 @@ test("every Dolby Vision profile is named, without a .0 and with 7.6 as 7", () =
   }
   for (const sent of ["8", "made-up", "8.1.2", "", undefined]) assert.equal(named(sent), undefined, String(sent));
 });
+
+test("a subtitle of pictures drawn beside the film arrives as pictures, and its text copy as WebVTT", () => {
+  const pictures = track("hdmv_pgs_subtitle", { id: "pictures", kind: "subtitle", image: true });
+  const copy = track("webvtt", { id: "copy", kind: "subtitle", text: true, derivedFrom: "pictures" });
+  const here = (showing: string) => rowOf(details(direct, { showing, tracks: [pictures, copy] }), "Subtitles")?.delivered;
+  assert.deepEqual(here("pictures"), plain("Pictures"));
+  assert.deepEqual(here("copy"), bold("WebVTT"));
+});

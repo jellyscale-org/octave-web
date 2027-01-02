@@ -373,3 +373,61 @@ test("an untouched Profile 7 film isn't said to lose nothing unless its enhancem
   for (const layer of ["fel", "unknown", "made-up", undefined]) assert.equal(summaryOf(layer), "Playing as it is: nothing converted.", layer);
   assert.equal(summaryOf("mel"), "Playing as it is: nothing converted, nothing lost.");
 });
+
+// A Dolby Vision Profile 7 film sent as a stream with only its HDR10 picture.
+const onlyHdr10 = { ...fourK, rangePreservation: "base-layer-preservation", sourceProfile: "7.6", deliveredProfile: "hdr10" };
+
+test("a Dolby Vision film sent with only its HDR10 picture says its Dolby Vision was left out", () => {
+  const shown = view(how({ picture: onlyHdr10, why: ["range-not-played"] }));
+  assert.equal(shown.summary, "Sent without the film’s Dolby Vision. Sound plays as it is.");
+  assert.deepEqual(rowOf(shown.rows, "Range"), {
+    part: "Range", film: "Dolby Vision", here: "HDR10", differs: true,
+    why: "This film’s Dolby Vision can’t be shown in full here, so it plays in HDR10.",
+  });
+  const sound = { sent: "converted", codec: "aac", channels: 2, filmCodec: "truehd", filmChannels: 8 };
+  const summaryOf = (why: string[], limit?: 1080) => howItPlays({ how: how({ picture: onlyHdr10, sound, why }), sound: atmos, subtitles: "Off", limit }).summary;
+  assert.equal(summaryOf(["sound-not-played"]), "Sent without the film’s Dolby Vision. Sound converted for this device.");
+  assert.equal(summaryOf(["picture-limit"], 1080), "Sent without the film’s Dolby Vision. Sound converted to fit your limit.");
+  assert.equal(howItPlays({ how: how({ picture: onlyHdr10 }), sound: undefined, subtitles: "Off" }).summary, "Sent without the film’s Dolby Vision.");
+});
+
+test("a Dolby Vision film re-encoded to HDR10 keeps the words for a re-encoded picture", () => {
+  const shown = view(how({ picture: { ...onlyHdr10, sent: "re-encoded" }, why: ["picture-not-played"] }));
+  assert.equal(shown.summary, "Picture converted for this device. Sound plays as it is.");
+  assert.equal(rowOf(shown.rows, "Range")?.why, undefined);
+});
+
+function subtitle(id: string, language: string | null, marks: Partial<Track> = {}): Track {
+  return track("subrip", null, { id, kind: "subtitle", language, text: true, ...marks });
+}
+const beside = (id: string, language: string | null) => subtitle(id, language, { codec: "dvd_subtitle", text: false, image: true, beside: true });
+const copyOf = (id: string, language: string | null) => subtitle(`${id}-copy`, language, { derivedFrom: id });
+const noteFor = (tracks: Track[]) => rowOf(howItPlays({ how: asItIs, sound: atmos, subtitles: "Off", tracks }).rows, "Subtitles")?.pictures;
+
+test("picture subtitles this browser can’t show are named by language under Subtitles", () => {
+  assert.equal(noteFor([beside("a", "fra"), beside("b", "fra")])?.sentence, "French subtitles are pictures, which this device can’t show.");
+  assert.equal(noteFor([beside("a", "fra"), beside("b", "por-BR")])?.sentence, "French and Portuguese subtitles are pictures, which this device can’t show.");
+  const three = noteFor([beside("a", "fra"), beside("b", "deu"), beside("c", "jpn")]);
+  assert.equal(three?.sentence, "French, German and Japanese subtitles are pictures, which this device can’t show.");
+  assert.equal(three?.names, "French, German and Japanese");
+  assert.equal(three?.counted, "Subtitles in 3 languages are pictures, which this device can’t show.");
+  assert.equal(three?.copies, undefined);
+  const four = noteFor([beside("a", "fra"), beside("b", "deu"), beside("c", "jpn"), beside("d", "spa")]);
+  assert.equal(four?.sentence, "Subtitles in 4 languages are pictures, which this device can’t show.");
+  assert.equal(four?.names, undefined);
+  assert.equal(noteFor([beside("a", "fra"), beside("b", null)])?.sentence, "Some subtitles are pictures, which this device can’t show.");
+});
+
+test("a language this browser shows some subtitles of is not named, and a text copy doesn’t count as one", () => {
+  assert.equal(noteFor([beside("a", "fra"), subtitle("b", "fra")]), undefined);
+  assert.equal(noteFor([subtitle("a", "eng", { codec: "hdmv_pgs_subtitle", text: false, image: true })]), undefined);
+  assert.equal(noteFor([beside("a", "fra"), copyOf("a", "fra")])?.sentence, "French subtitles are pictures, which this device can’t show.");
+});
+
+test("text copies of picture subtitles that can’t show are said to be in the list", () => {
+  const french = [beside("a", "fra"), copyOf("a", "fra")];
+  const german = [beside("b", "deu"), copyOf("b", "deu")];
+  assert.equal(noteFor(french)?.copies, "A text copy is in the list.");
+  assert.equal(noteFor([...french, ...german])?.copies, "Text copies are in the list.");
+  assert.equal(noteFor([...french, beside("c", "jpn")])?.copies, "Some have a text copy in the list.");
+});

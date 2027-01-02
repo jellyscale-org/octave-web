@@ -73,3 +73,23 @@ test("the player lists the same rows and How it plays says nothing against the p
   await expect(subtitles.getByRole("cell").last()).toContainText(words["tracks.off"]());
   await expect(subtitles.locator(".player-how__why")).toHaveCount(0);
 });
+
+test("How it plays names the picture subtitles this browser can’t show, or counts them where the names run long", async ({ page }) => {
+  await seedSignIn(page, page.request);
+  const panel = page.getByRole("dialog", { name: words["heading.howItPlays"]() });
+  const open = async (film: string, textSize = "100%") => {
+    await page.goto(`${fakeServerAddress}#/watch/${film}`);
+    await filmOpened(page);
+    // A larger text size, as a viewer may set; the release build allows no injected style sheet.
+    await page.evaluate((size) => { document.documentElement.style.fontSize = size; }, textSize);
+    await showTheBand(page);
+    await page.getByRole("button", { name: words["action.howItPlays"]() }).click();
+  };
+  await open("film-atlases");
+  await expect(panel).toContainText(words["info.pictureSubtitlesSentence"]({ names: "French, German and Japanese" }));
+  // In a narrow window with large text the three long names would take more than two lines.
+  await page.setViewportSize({ width: 320, height: 700 });
+  await open("film-highlands", "200%");
+  await expect(panel).toContainText(words["info.pictureSubtitlesCounted"]({ count: "3" }));
+  await expect(panel).not.toContainText("Western Frisian");
+});
