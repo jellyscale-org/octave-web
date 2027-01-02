@@ -53,8 +53,8 @@ function hdrName(range: string): string | undefined {
   return range === "sdr" ? undefined : rangeName(range);
 }
 
-function size(width: number | undefined): string | undefined {
-  return width === undefined || width <= 0 ? undefined : sizeName(width);
+function size(width = 0, height = 0): string | undefined {
+  return width <= 0 && height <= 0 ? undefined : sizeName(width, height);
 }
 
 // Which way the device couldn't play the picture; any one of them says it, so picture-not-played adds nothing.
@@ -105,7 +105,7 @@ function reasonFor(code: string, how: How, track: Track | undefined): Reason | u
     case "picture-not-played":
       return how.why.some((other) => pictureWays.has(other)) ? undefined : pictureNotPlayed();
     case "size-not-played": {
-      const delivered = size(how.picture.width);
+      const delivered = size(how.picture.width, how.picture.height);
       return delivered ? { place: "picture", text: words["info.sizeNotPlayed"]({ size: delivered }) } : pictureNotPlayed();
     }
     case "interlaced-not-played":
@@ -305,11 +305,11 @@ export function howItPlays({ how, sound, subtitles, version, limit }: {
   if (!how) return { notes: version ? [version] : [], rows: [subtitleRow].filter(known) };
   const causes = limitCauses(how, limit);
   const placed = causes ? withLimit(reasons(how, sound), causes) : reasons(how, sound);
-  const delivered = size(how.picture.width);
+  const delivered = size(how.picture.width, how.picture.height);
   // A picture the limit converted is named as the setting names sizes, 540p and below included.
   const holds = causes?.picture ? sizeHolding(how.picture) : undefined;
   const here = holds === undefined ? delivered : limitSize(holds);
-  const film = asItIs(how.picture.sent) ? delivered : size(how.picture.filmWidth);
+  const film = asItIs(how.picture.sent) ? delivered : size(how.picture.filmWidth, how.picture.filmHeight);
   const rows = [
     row(words["info.picture"](), film, here, placed.picture),
     row(words["info.range"](), filmRange(how), rangeName(how.picture.shown), placed.range),
@@ -328,8 +328,8 @@ export function howItPlays({ how, sound, subtitles, version, limit }: {
 // only that another version plays.
 export function versionPlaying(chosen: Chosen | null | undefined, asked: Picture | null | undefined, playing: Picture | null | undefined): string | undefined {
   if (!chosen) return undefined;
-  const askedSize = size(asked?.width);
-  const playingSize = size(playing?.width);
+  const askedSize = size(asked?.width, asked?.height);
+  const playingSize = size(playing?.width, playing?.height);
   const named = chosen.because === "not-ready" && askedSize && playingSize && askedSize !== playingSize;
   if (named) return words["info.versionNotReady"]({ playing: playingSize, asked: askedSize });
   return words["info.anotherVersion"]();

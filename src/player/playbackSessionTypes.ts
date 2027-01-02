@@ -45,8 +45,8 @@ export interface UnmetLimit {
   readonly limit: PictureLimit;
   // The viewer picked the version by hand, and its picture is larger than the limit.
   readonly picked: boolean;
-  // The width of the film without the limit, where that is known.
-  readonly plays?: number;
+  // The size name of the film without the limit, where that is known.
+  readonly plays?: string;
 }
 
 // The Subtitles column's own state: the pick that plays, the one on its

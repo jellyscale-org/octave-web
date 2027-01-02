@@ -2,6 +2,7 @@ import type { Playback } from "../contract/answers.ts";
 import type { CatalogResult } from "../data/catalog.ts";
 import { isAbove, type PictureLimit } from "../data/pictureLimit.ts";
 import { sizeName } from "../data/titleDetails.ts";
+import { limitSize } from "./howItPlays.ts";
 import type { ReportResult } from "../data/playbacks.ts";
 import type { PlaybackTarget, UnmetLimit } from "./playbackSessionTypes.ts";
 import type { MovedSubtitle, PictureSubtitle, PlayerSource, PlayerStart, SubtitleLink, SubtitleName } from "./engine.ts";
@@ -59,13 +60,14 @@ export function heldByLimitAlone(answer: CatalogResult<Playback>): boolean {
 }
 
 // What to say of a limit the film can't be held to. The version chosen by hand is spoken of only where its picture
-// really is larger, and the size without the limit only where every version that could play has it.
+// really is larger, and the size without the limit only where every version that could play has it and it reads unlike
+// the limit: a picture barely over 720p is still named "720p".
 export function unmetLimit(limit: PictureLimit, versionId: string | undefined, { versions = [], versionId: chosen, versionPicked }: PlaybackTarget): UnmetLimit {
   const asked = versionId === undefined ? versions : versions.filter((version) => version.id === versionId);
   const picked = versionPicked === true && versionId === chosen && isAbove(asked[0]?.picture ?? null, limit);
-  const sizes = new Set(asked.map((version) => (version.picture ? sizeName(version.picture.width) : "")));
-  const plays = sizes.size === 1 ? asked[0]?.picture?.width : undefined;
-  return { limit, picked, ...(plays === undefined ? {} : { plays }) };
+  const sizes = new Set(asked.map((version) => (version.picture ? sizeName(version.picture.width, version.picture.height) : "")));
+  const [plays] = sizes;
+  return { limit, picked, ...(sizes.size === 1 && plays && plays !== limitSize(limit) ? { plays } : {}) };
 }
 
 // Whether Play refused because the account already holds its limit of live playbacks, this one included.

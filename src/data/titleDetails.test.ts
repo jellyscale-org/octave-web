@@ -62,6 +62,18 @@ test("the contract's film plays its one ready version, named by its picture, and
   assert.deepEqual(namedTracks(ready[0], "subtitle").map((named) => named.name), ["English · Deaf & hard of hearing"]);
 });
 
+test("a version's size is named by the server's rule, where either side is enough", () => {
+  const cases: [number, number, string][] = [
+    [3600, 0, "4K"], [0, 2000, "4K"], [3840, 1600, "4K"],
+    [3599, 1999, "1080p"], [1800, 0, "1080p"], [0, 1000, "1080p"], [1440, 1080, "1080p"], [1920, 800, "1080p"],
+    [1799, 999, "720p"], [1200, 0, "720p"], [0, 680, "720p"],
+    [1199, 679, "SD"],
+  ];
+  for (const [width, height, name] of cases) {
+    assert.deepEqual(versionNames([{ ...version(width), picture: { codec: "h264", width, height, hdr: "sdr" } }], false), [name], `${width} by ${height}`);
+  }
+});
+
 test("versions alike are numbered in the server's order, and each kind not ready says why", () => {
   assert.deepEqual(versionNames([version(1920), version(3840, "dolby-vision"), version(1920), version(1280), version(720)], true), [
     "1080p", "4K Dolby Vision", "1080p (2)", "720p", "SD",
