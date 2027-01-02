@@ -720,16 +720,22 @@ test("a season that turns into cards when the show is read again keeps focus on 
     else for (const episode of body.seasons.flatMap((season) => season.episodes)) delete episode.still;
     await route.fulfill({ response, json: body });
   });
+  // The episode's own details never answer, so the player waits and no playback starts: the show stays as it was kept.
+  await page.route("**/api/v1/titles/tide-1-2", () => undefined);
   await openSignedIn(page, titleAddress("show-tidewater"));
   await expect(page.locator(".episode-row")).toHaveCount(3);
   await page.getByRole("tab", { name: "Season 1" }).focus();
   await page.keyboard.press("Tab");
   await page.keyboard.press("ArrowDown");
+  // The address changes before the player is drawn, and a Back that early never leaves the show's page. Only the player
+  // asks for this episode.
+  const playerAsked = page.waitForRequest("**/api/v1/titles/tide-1-2");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/#\/watch\/tide-1-2/);
+  await playerAsked;
   await page.goBack();
   await expect(page.getByRole("link", { name: /^Episode 2, \u2068Neap\u2069/ })).toBeFocused();
 
+  await expect.poll(() => reads).toBe(2);
   release();
   await expect(page.locator(".episode-card")).toHaveCount(3);
   await expect(page.getByRole("link", { name: "Episode 2, \u2068Neap\u2069, 42 min", exact: true })).toBeFocused();
