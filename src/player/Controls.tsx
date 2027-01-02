@@ -41,6 +41,7 @@ export interface ControlsProps {
   playingSound?: Track;
   // The server refused the subtitle last picked, on the title page or in the menu, and the film plays on.
   refusedSubtitle?: boolean;
+  waitingSubtitle?: string;
   unmet?: UnmetNotes;
   how: How | undefined;
   sourceKind: PlayerSource["kind"];
@@ -234,7 +235,7 @@ export function PlayerControls(props: ControlsProps) {
             <span className="player-row__spacer" aria-hidden="true" />
             <div className="player-row__group">
               {offersTracks && menuButton("tracks", "subtitles-and-audio", words["action.subtitlesAndAudio"](), tracksKey)}
-              {offersTracks && menu === "tracks" && <TracksMenu tracks={props.tracks} audio={props.audio} refusedSubtitle={props.refusedSubtitle} unmet={props.unmet} keptLine={props.keptLine} onSubtitles={props.onSubtitles} onAudio={props.onAudio} onClose={close} />}
+              {offersTracks && menu === "tracks" && <TracksMenu tracks={props.tracks} audio={props.audio} waitingSubtitle={props.waitingSubtitle} refusedSubtitle={props.refusedSubtitle} unmet={props.unmet} keptLine={props.keptLine} onSubtitles={props.onSubtitles} onAudio={props.onAudio} onClose={close} />}
               {props.onNext && (
                 <IconButton
                   icon="skip-forward"

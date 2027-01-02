@@ -43,6 +43,8 @@ export interface PictureTrack {
 export interface PictureListener {
   failed(why: "unavailable" | "failed"): void;
   late(how: Lateness | undefined): void;
+  // Told once, when the pictures for the time showing are first in.
+  arrived?(): void;
 }
 
 export function openPictureTrack(scope: MediaScope, link: string, listener: PictureListener, limits = usualLimits): PictureTrack {
@@ -59,6 +61,7 @@ export function openPictureTrack(scope: MediaScope, link: string, listener: Pict
   let looking: Promise<void> | undefined;
   let lateSince: number | undefined;
   let told: Lateness | undefined;
+  let arrived = false;
   const closed = new AbortController();
   let over = false;
 
@@ -189,6 +192,10 @@ export function openPictureTrack(scope: MediaScope, link: string, listener: Pict
 
   function tellLateness(cueMs: number) {
     lateSince = awaited(cueMs) ? (lateSince ?? Date.now()) : undefined;
+    if (lateSince === undefined && !arrived) {
+      arrived = true;
+      listener.arrived?.();
+    }
     const how = lateSince === undefined ? undefined : latenessAfter(Date.now() - lateSince);
     if (how === told) return;
     told = how;

@@ -79,6 +79,7 @@ function besideFile(video: HTMLVideoElement, scope: MediaScope, subtitles: reado
       audio: [],
       subtitles: entries.filter((entry) => entry.selected || entry.element).map((entry) => entry.row),
       subtitleId: chosen,
+      readySubtitleId: chosenEntry()?.element ? chosen : undefined,
       late: chosen !== undefined && late ? { id: chosen, slow: late === "slow" } : undefined,
       notLoaded,
     });

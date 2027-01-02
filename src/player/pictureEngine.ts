@@ -31,12 +31,14 @@ export async function withPictures(
   let drawing: PictureDrawing | undefined;
   let notLoaded: Tracks["notLoaded"];
   let late: Lateness | undefined;
+  let readyId: string | undefined;
 
   const report = () =>
     listener.tracks({
       ...film,
       subtitles: row ? [...film.subtitles, row] : film.subtitles,
       subtitleId: drawing ? pictureRowId : film.subtitleId,
+      readySubtitleId: drawing ? readyId : film.readySubtitleId,
       notLoaded: notLoaded ?? film.notLoaded,
       late: late ? { id: pictureRowId, slow: late === "slow" } : film.late,
     });
@@ -45,6 +47,7 @@ export async function withPictures(
     drawing?.remove();
     drawing = undefined;
     late = undefined;
+    readyId = undefined;
   };
 
   const lose = (why: "unavailable" | "failed") => {
@@ -58,10 +61,15 @@ export async function withPictures(
     report();
   };
 
+  const arrived = () => {
+    readyId = pictureRowId;
+    report();
+  };
+
   const show = () => {
     if (!pictures) return;
     if (pictures.link === undefined) return lose("failed");
-    drawing = drawPictures(video, openPictureTrack(scope, pictures.link, { failed: lose, late: wait }));
+    drawing = drawPictures(video, openPictureTrack(scope, pictures.link, { failed: lose, late: wait, arrived }));
   };
 
   const engine = await start({

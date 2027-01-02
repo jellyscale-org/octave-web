@@ -101,6 +101,8 @@ export interface Tracks {
   readonly audioId?: string;
   readonly subtitles: readonly PlayerTrack[];
   readonly subtitleId?: string;
+  // The subtitle whose lines are in.
+  readonly readySubtitleId?: string;
   // A subtitle chosen whose cues have not come yet.
   readonly pendingSubtitleId?: string;
   // A subtitle chosen while a pick of sound is on its way: shown checked before either lands.

@@ -240,6 +240,8 @@ test("a stream's own subtitle chosen while the title's is read shows at once", a
   await watch(page);
   await pick(page, english);
   await expect(row(page, english)).toHaveAccessibleDescription(loading);
+  // Until its Play lands, Italian is still the one showing, and choosing it is no new choice.
+  await expect(row(page, english)).toHaveAttribute("aria-checked", "true");
 
   await row(page, "Italian").click();
   await expect(row(page, "Italian")).toHaveAttribute("aria-checked", "true");
