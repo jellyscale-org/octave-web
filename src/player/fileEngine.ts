@@ -1,5 +1,5 @@
 import type { Engine, EngineListener, MovedSubtitle, PlayerSource, PlayerTrack, SubtitleLink, Tracks } from "./engine.ts";
-import { forgetFilmStart, noteFilmStart } from "./filmClock.ts";
+import { elementTime, forgetFilmStart, knowsFilmStart, noteFilmStart } from "./filmClock.ts";
 import { composeLabels, interfaceLanguageFirst, languageName, numberLabels, sortByLabel } from "./labels.ts";
 import type { MediaScope } from "./linkGuard.ts";
 import { openTextSubtitle, type TextSubtitle } from "./textSubtitle.ts";
@@ -40,6 +40,8 @@ interface BesideFile {
 interface FileSubtitles {
   choose(id: string | undefined): void;
   carryOn(moved: MovedSubtitle): void;
+  // Moves the cues onto the element's clock, once that is known.
+  placeCues(): void;
   // Ends every wait.
   drop(): void;
   remove(): void;
@@ -55,6 +57,21 @@ function besideFile(video: HTMLVideoElement, scope: MediaScope, subtitles: reado
   // The one before, which shows until the one in its place is in.
   let replaced: readonly BesideFile[] = [];
   const chosenEntry = () => entries.find((entry) => entry.row.id === chosen);
+  // The text counts from the film's start, as filmTime does. A browser gives a track's cues only while it isn't
+  // disabled, and may give them before or after the first picture, so this is asked at each of those.
+  const placed = new WeakSet<TextTrackCue>();
+  const placeCues = () => {
+    if (!knowsFilmStart(video)) return;
+    const zero = elementTime(video, 0);
+    for (const { element } of entries) {
+      for (const cue of element?.track.cues ?? []) {
+        if (placed.has(cue)) continue;
+        placed.add(cue);
+        cue.endTime += zero;
+        cue.startTime += zero;
+      }
+    }
+  };
 
   const report = () => {
     const late = chosenEntry()?.text.late();
@@ -66,9 +83,12 @@ function besideFile(video: HTMLVideoElement, scope: MediaScope, subtitles: reado
       notLoaded,
     });
   };
-  const show = () => entries.forEach(({ row, element }) => {
-    if (element) element.track.mode = row.id === chosen ? "showing" : "disabled";
-  });
+  const show = () => {
+    entries.forEach(({ row, element }) => {
+      if (element) element.track.mode = row.id === chosen ? "showing" : "disabled";
+    });
+    placeCues();
+  };
   const takeOut = (gone: readonly BesideFile[]) => gone.forEach(({ element }) => {
     if (!element) return;
     URL.revokeObjectURL(element.src);
@@ -89,6 +109,7 @@ function besideFile(video: HTMLVideoElement, scope: MediaScope, subtitles: reado
           entry.element = subtitleTrack(subtitle.language, label, text);
           // Not before: Firefox stops the film for a moment where a track goes while another is being read.
           entry.element.addEventListener("load", takeOutReplaced);
+          entry.element.addEventListener("load", placeCues);
           entry.element.addEventListener("error", takeOutReplaced);
           video.append(entry.element);
           show();
@@ -115,6 +136,7 @@ function besideFile(video: HTMLVideoElement, scope: MediaScope, subtitles: reado
   start(subtitles);
 
   return {
+    placeCues,
     // Any choice of the viewer's answers the failure, so the note goes, and ends the wait for the one left.
     choose: (id) => {
       chosen = id;
@@ -152,7 +174,10 @@ export async function startFile(
   // Only the code is read: an error's message can carry the link.
   const onError = () => listener.failed(video.error?.code);
   // Chromium says where its time starts only once the first picture is in, when play() was called before.
-  const onData = () => noteFilmStart(video);
+  const onData = () => {
+    noteFilmStart(video);
+    subtitles.placeCues();
+  };
   video.addEventListener("error", onError);
   video.addEventListener("loadeddata", onData, { once: true });
   video.src = scope.link;

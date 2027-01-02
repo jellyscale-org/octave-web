@@ -126,3 +126,49 @@ test("a subtitle of pictures picked over the stream's own subtitle takes its pla
   await expect(pictures(page)).toHaveCount(1);
   await expect.poll(() => textShowing(page)).toEqual([]);
 });
+
+// A click on the timeline at a place in the 30 s film, as a viewer makes it.
+async function clickTimeline(page: Page, seconds: number) {
+  await showTheBand(page);
+  const box = await page.getByRole("slider", { name: words["player.timeline"]() }).boundingBox();
+  if (!box) throw new Error("The timeline has no box");
+  await page.mouse.click(box.x + (box.width * seconds) / 30, box.y + box.height / 2);
+}
+
+const shownCue = (page: Page) =>
+  video(page).evaluate((element: HTMLVideoElement) => {
+    const cue = [...element.textTracks].find((track) => track.mode === "showing")?.activeCues?.[0];
+    return cue instanceof VTTCue ? cue.text : "";
+  });
+
+// The late film's own clock starts at 2 s, and its cues count from the film's start, as its timeline does.
+test("subtitles beside a film that starts late are in time with it, picked while it plays or before its first picture", async ({ page }) => {
+  await playTongues(page, { "fake-film": "late" });
+  await choose(page, "English");
+  await video(page).evaluate((element: HTMLVideoElement) => element.pause());
+  await page.keyboard.press("Escape");
+  // Each place shows a cue the one before it didn't, so one left over from before a seek can't pass.
+  await clickTimeline(page, 9);
+  await expect.poll(() => shownCue(page)).toBe("tongues-english subtitle two");
+  await clickTimeline(page, 5);
+  await expect.poll(() => shownCue(page)).toBe("tongues-english subtitle one");
+  // Reports count on the film's own clock.
+  const reported = page.waitForRequest((request) => /\/reports$/.test(request.url())
+    && (request.postDataJSON() as { positionMs: number }).positionMs >= 10_500);
+  await clickTimeline(page, 9);
+  await expect.poll(() => shownCue(page)).toBe("tongues-english subtitle two");
+  await reported;
+
+  // The text is in before any picture is.
+  let letGo = () => undefined as void;
+  const held = new Promise<void>((resolve) => { letGo = resolve; });
+  await page.route("**/film.webm", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.addInitScript(() => document.addEventListener("playing", (event) => (event.target as HTMLVideoElement).pause(), true));
+  await page.reload();
+  await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.querySelector("track")?.readyState)).toBe(2);
+  letGo();
+  await expect.poll(() => shownCue(page)).toBe("Chosen subtitle two");
+});

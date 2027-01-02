@@ -134,7 +134,8 @@ function streamStartOf(playback: Playback): number {
 
 // The selected subtitle rides outside the file or stream at its WebVTT link, named as the title names its track.
 // Its cues start at the file's start: on a stream's clock they shift by fileStartMs minus streamStartMs, whatever
-// place the player starts or seeks to, and on a file's clock they are already in place.
+// place the player starts or seeks to. Beside a file there is nothing to add here: the file engine moves them onto
+// whichever clock the browser counts the file by.
 function webvttSubtitles(
   playback: Playback,
   kind: PlayerSource["kind"],
