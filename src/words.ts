@@ -747,6 +747,7 @@ export const words = {
   "reason.server.pin-not-valid.title": () => `Couldn’t do that.`,
   "reason.server.pin-rate-limited.title": () => `Couldn’t do that.`,
   "reason.server.pin-required.title": () => `Couldn’t do that.`,
+  "reason.server.server-picture-limit-not-met.title": () => `Couldn’t do that.`,
   "reason.server.subtitle-preparing.title": () => `Couldn’t do that.`,
   "reason.octave.unknown-answer.title": ({ kind, title, titleNamed }: { kind: string | number; title: string | number; titleNamed: string | number }) => `${select(titleNamed, { "yes": () => `Octave can’t play ${title}`, "other": () => `${select(kind, { "episode": () => `Octave can’t play this episode`, "other": () => `Octave can’t play this film` })}` })}`,
   "reason.octave.unknown-answer.body": ({ address }: { address: string | number }) => `${address} sent something this version of Octave doesn’t understand. Updating Octave may fix it.`,
