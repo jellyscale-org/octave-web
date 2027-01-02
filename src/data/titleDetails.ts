@@ -3,7 +3,7 @@ import { interfaceLanguage, primaryLanguage, withPurposes } from "../player/labe
 import { words } from "../words.ts";
 import { episodeNumbers, episodeTitle, spansNumbers } from "./episodeWords.ts";
 import { soundNames } from "./soundNames.ts";
-import { inSubtitleOrder, subtitleRows } from "./subtitleNames.ts";
+import { subtitleRows } from "./subtitleNames.ts";
 import { untrusted } from "./untrusted.ts";
 
 // How a title's details are named on its page: versions by their picture, tracks as the player names them, and
@@ -107,13 +107,6 @@ export interface NamedTrack {
   name: string;
   // The line beneath a commentary's name.
   detail?: string;
-}
-
-// A version's list with a track only another version has, placed as the list orders its own: subtitles by their names,
-// audio where its own file has it.
-export function withTrack(listed: readonly NamedTrack[], added: NamedTrack, at: number, interfaceCode = interfaceLanguage()): NamedTrack[] {
-  if (added.track.kind === "subtitle") return inSubtitleOrder([...listed, added], interfaceCode);
-  return [...listed.slice(0, at), added, ...listed.slice(at)];
 }
 
 function tracksOfKind(version: Version | undefined, kind: "audio" | "subtitle"): Track[] {

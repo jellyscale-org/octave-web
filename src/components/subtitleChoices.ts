@@ -13,7 +13,7 @@ export function chosenSubtitle(tracks: readonly NamedTrack[], chosen: string | u
 }
 
 // A track that can't be chosen is listed with its note, as the player lists it.
-function choiceOf(named: NamedTrack, chosen: string): Choice {
+function choiceOf(named: NamedTrack, chosen: string | undefined): Choice {
   const note = subtitleNote(named.track);
   const row = { id: named.track.id, label: named.name, selected: named.track.id === chosen, description: subtitleDescription(named.track) };
   return note === undefined ? row : { ...row, detail: note, disabled: true };
@@ -21,7 +21,7 @@ function choiceOf(named: NamedTrack, chosen: string): Choice {
 
 // The Subtitles choices: Off first, kept at the top however far the tracks scroll, then the tracks as named, marked
 // where chosen.
-export function subtitleChoices(tracks: readonly NamedTrack[], chosen: string, offLabel: string): Choice[] {
+export function subtitleChoices(tracks: readonly NamedTrack[], chosen: string | undefined, offLabel: string): Choice[] {
   if (tracks.length === 0) return [];
   return [
     { id: subtitlesOff, label: offLabel, selected: chosen === subtitlesOff, pinned: true },

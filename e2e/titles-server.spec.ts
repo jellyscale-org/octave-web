@@ -160,12 +160,10 @@ test("a show lists its episodes as the server does, asking for the episode Play 
     "Episode 1, 41 min", "Episode 2, \u2068Low Tide\u2069, 42 min", "Episodes 4 and 5, \u2068The Long Night\u2069, 44 min", "Episodes 6 and 7, 46 min",
     "Episode 8, \u2068Unfinished\u2069, Not ready yet", "\u2068Pilot\u2069, 49 min", "Unnumbered episode, 49 min",
   ]);
-  // The show's details and Play's episode's; what the profile keeps, asked of the show and of no episode; and what can
-  // play here, asked of the episode Play plays and no other.
-  await expect.poll(() => titleRequests(sent)).toHaveLength(4);
+  // The show's details and Play's episode's; and what would play here, asked of the episode Play plays and no other.
+  await expect.poll(() => titleRequests(sent)).toHaveLength(3);
   const asked = titleRequests(sent);
   expect(asked.filter((path, index) => asked.indexOf(path) !== index)).toEqual([]);
-  expect(asked.filter((path) => path.endsWith("/track-picks"))).toEqual([`/api/v1/titles/${harbour}/track-picks`]);
   expect(asked.filter((path) => path.endsWith("/playability"))).toEqual(["/api/v1/titles/9a1c2e4f-6b7d-4c88-9d3e-2f4a6b8c0d12/playability"]);
 
   await page.getByRole("tab", { name: "Specials" }).click();
@@ -315,7 +313,7 @@ test("a title opened again shows at once, and asks for itself again", async ({ p
   await expect(page.getByRole("button", { name: /^12 Rooms, Play, 1 hour, 52 minutes, ends at / })).toBeVisible();
   release();
   await expect.poll(() => titleRequests(sent).sort()).toEqual([
-    "/api/v1/titles/film-rooms", "/api/v1/titles/film-rooms/playability", "/api/v1/titles/film-rooms/track-picks",
+    "/api/v1/titles/film-rooms", "/api/v1/titles/film-rooms/playability",
   ]);
   await expect(heading).toBeVisible();
 });

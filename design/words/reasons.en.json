@@ -426,6 +426,11 @@
       "use": "octave.unknown-reason",
       "designReview": true
     },
+    "server-picture-limit-not-met": {
+      "when": "The server allows no picture this large, and nothing within its limit can be sent for this Play.",
+      "use": "octave.unknown-reason",
+      "designReview": true
+    },
     "subtitle-preparing": {
       "when": "The server is still reading this subtitle out of the film.",
       "use": "octave.unknown-reason",

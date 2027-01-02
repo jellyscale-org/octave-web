@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { contentSecurityPolicy } from "../../security-policy.ts";
 import { primaryLanguage } from "../../src/player/labels.ts";
 import { genresOf, inGenre } from "./genres.ts";
+import { keptAfter, matchOf, nothingKept, type KeptPicks } from "./kept.ts";
 import { asMatched, endMatches, matchPosters, matchRoutes } from "./match.ts";
 import { isSeparatePart, separateDeliveries, separatePlaylist } from "./separateAudio.ts";
 import { watching } from "./watching.ts";
@@ -254,10 +255,17 @@ async function languageRoutes(request: IncomingMessage, response: ServerResponse
   return true;
 }
 
-// What each profile of each session keeps as its audio and subtitle choice for a title; a title with none reads null.
-const keptPicks = new Map<string, { audioTrackId: string | null; subtitleTrackId: string | null }>();
+// What each profile of each session keeps as its audio and subtitle choice for a title.
+const keptPicks = new Map<string, KeptPicks>();
 
-// The kept choices of the signed-in profile for one title: read them, or replace the pair, a kind left out with none.
+// Every listed track, by the id a kept choice names it with.
+function trackNamed(id: string | null): Shaped | undefined {
+  if (id === null) return undefined;
+  const versions = [...titleDetails.values()].flatMap((details) => list(details.versions) as Shaped[]);
+  return versions.flatMap((version) => list(version.tracks) as Shaped[]).find((listed) => listed.id === id);
+}
+
+// The kept choice of the signed-in profile for one title: read it, or replace the whole of it, a kind left out with none.
 async function trackPickRoutes(request: IncomingMessage, response: ServerResponse, address: URL): Promise<boolean> {
   const titleId = /^\/api\/v1\/titles\/([^/]+)\/track-picks$/.exec(address.pathname)?.[1];
   if (titleId === undefined) return false;
@@ -266,16 +274,21 @@ async function trackPickRoutes(request: IncomingMessage, response: ServerRespons
     refuse(response, "not-signed-in");
     return true;
   }
-  const key = `${profileOf(request, session)}|${decodeURIComponent(titleId)}`;
-  const kept = keptPicks.get(key) ?? { audioTrackId: null, subtitleTrackId: null };
+  const title = decodeURIComponent(titleId);
+  const key = `${profileOf(request, session)}|${title}`;
+  const kept = keptPicks.get(key) ?? nothingKept;
   if (request.method === "GET") {
     json(response, 200, kept);
     return true;
   }
   if (request.method !== "PUT") return false;
   const body = await readBody(request) as Record<string, unknown> | null;
-  const text = (value: unknown) => (typeof value === "string" ? value : null);
-  const next = { audioTrackId: text(body?.audioTrackId), subtitleTrackId: text(body?.subtitleTrackId) };
+  const isFilm = titleDetails.get(title)?.kind === "film";
+  const next = keptAfter(body, kept, (trackId) => isFilm && trackNamed(trackId)?.commentary === true);
+  if (!next) {
+    refuse(response, "invalid-request");
+    return true;
+  }
   keptPicks.set(key, next);
   json(response, 200, next);
   return true;
@@ -295,11 +308,12 @@ async function unconvertedPictures(request: IncomingMessage, response: ServerRes
 }
 
 // Which of a title's ready versions play on the device stated: all, but those the `fake-cannot-play` cookie names,
-// with `|` between them.
+// with `|` between them. Asked what Play would choose, it says what the same Play would start, where it would start one.
 async function playabilityRoutes(request: IncomingMessage, response: ServerResponse, address: URL): Promise<boolean> {
   const titleId = /^\/api\/v1\/titles\/([^/]+)\/playability$/.exec(address.pathname)?.[1];
   if (request.method !== "POST" || titleId === undefined) return false;
-  if (!signedIn(request)) {
+  const session = signedIn(request);
+  if (!session) {
     refuse(response, "not-signed-in");
     return true;
   }
@@ -312,7 +326,19 @@ async function playabilityRoutes(request: IncomingMessage, response: ServerRespo
   const cannot = cookies(request).get("fake-cannot-play")?.split("|") ?? [];
   const ready = ((details.versions ?? []) as Shaped[]).filter((version) => version.state === "ready");
   const no = { playable: false, reason: "device-cannot-play", action: "choose-another" };
-  json(response, 200, { versions: ready.map(({ id }) => ({ id, playableHere: cannot.includes(String(id)) ? no : { playable: true } })) });
+  const wanted = body.wouldPlay as PlayWish | undefined;
+  const choice = wanted && ready.some(({ id }) => !cannot.includes(String(id)))
+    ? choicesOf(request, session, details, { ...wanted, device: body.device as Statement })
+    : undefined;
+  json(response, 200, {
+    versions: ready.map(({ id }) => ({ id, playableHere: cannot.includes(String(id)) ? no : { playable: true } })),
+    ...(choice && !("refusal" in choice) ? { wouldPlay: {
+      versionId: choice.version.id,
+      selectedAudioTrackId: choice.source?.id,
+      ...(choice.pickedSubtitle ? { selectedSubtitleTrackId: choice.pickedSubtitle.id } : {}),
+      ...(choice.keptChoice ? { keptChoice: choice.keptChoice } : {}),
+    } } : {}),
+  });
   return true;
 }
 
@@ -1173,7 +1199,7 @@ function getTitle(request: IncomingMessage, response: ServerResponse, id: string
 // that reason (or with an action no app knows), `fake-film=broken` sends bytes no player decodes,
 // `fake-film=late` sends a film whose own clock starts at 2 s, `fake-film=converted` is a film whose sound no browser
 // plays, sent converted as an HLS stream to a device that lists hls and refused to any other (`fake-film=separate`: its
-// picture and sounds apart, to a device that says it plays them; `fake-film=converted-broken`:
+// picture and sounds apart; `fake-film=converted-broken`:
 // the same, its playlist naming a picture no browser here decodes, and sent again whatever cannotPlay says), `fake-delivery` answers
 // with that delivery, `fake-pick=refused` refuses any audio or subtitle pick as track-unavailable, `fake-pick=audio-refused` refuses only an audio pick, `fake-pick=audio-too-slow` and `fake-pick=audio-fails` refuse only an audio pick as too slow to convert or as a failure, and any other value refuses a subtitle pick with that reason and sends no signs unasked, `fake-signs=not-yet` sends signs only to a new Play that names them, `fake-length=0` says a length of 0, `fake-report-every` and `fake-silence` set the answer's times, and
 // `fake-stalled-segment` names a converted segment whose first half comes and then nothing more. `fake-how` changes only
@@ -1271,7 +1297,6 @@ interface Statement {
   audio?: { codec?: unknown; maxChannels?: unknown }[];
   cannotPlay?: { versionId?: unknown; trackId?: unknown }[];
   subtitles?: { externalText?: unknown; unselectedText?: unknown; externalBitmap?: unknown };
-  hls?: { separateAudio?: unknown };
 }
 
 function list(value: unknown): unknown[] {
@@ -1386,10 +1411,95 @@ function cookieNumber(request: IncomingMessage, name: string, fallback: number):
   return Number.isInteger(value) && value > 0 ? value : fallback;
 }
 
+// The part of a Play that decides the version, the sound and the subtitles.
+interface PlayWish extends Wishes {
+  versionId?: unknown;
+  audioTrackId?: unknown;
+  subtitleTrackId?: unknown;
+  subtitlesOff?: unknown;
+  preferredAudioLanguage?: unknown;
+  maxPicture?: unknown;
+}
+
+// What a Play with these wishes plays: the tracks it names, then what the profile keeps, then its languages and the
+// signs. A kept choice that can't be sent is never refused: the Play goes on as without it, and says so.
+function choicesOf(request: IncomingMessage, session: string, details: Shaped, body: PlayWish & { device: Statement }) {
+  const ready = versionsOf(details).filter((version) => version.state === "ready");
+  const asked = body.versionId === undefined ? undefined : versionsOf(details).find((version) => version.id === body.versionId);
+  if (body.versionId !== undefined && !asked) return { refusal: "version-not-found" };
+  // A server that sends a version the app named anyway, so a test proves the app stops by itself.
+  const named = filmFile(request) === "converted-broken" ? [] : list(body.device.cannotPlay);
+  const failed = new Set(named.map((entry) => (entry as { versionId?: unknown }).versionId));
+  const candidates = [...(asked?.state === "ready" ? [asked] : []), ...ready].filter((version) => !failed.has(version.id));
+  const tracksOf = (version: Shaped, kind: "audio" | "subtitle") => (list(version.tracks) as Shaped[]).filter((listed) => listed.kind === kind);
+  // An episode's choice is kept for its show.
+  const kept = keptPicks.get(`${profileOf(request, session)}|${String(details.showId ?? details.id)}`) ?? nothingKept;
+  const keptSoundIn = (version: Shaped) => matchOf(tracksOf(version, "audio"), trackNamed(kept.audioTrackId));
+  // With no version named the server chooses the first that plays here and has the kept sound, else the first that plays.
+  const ruledOut = cookies(request).get("fake-cannot-play")?.split("|") ?? [];
+  const playable = asked ? [] : candidates.filter((candidate) => !ruledOut.includes(String(candidate.id)));
+  const holding = body.audioTrackId === undefined ? playable.find((candidate) => keptSoundIn(candidate) !== undefined) : undefined;
+  const version = holding ?? playable[0] ?? candidates[0];
+  if (!version) return { refusal: ready.length === 0 ? "not-ready" : "device-cannot-play" };
+  // An exact audio pick: the version's default track plays as the film does, any other only converted, with it as the
+  // stream's sound. An exact subtitle pick rides the same way; neither is a guess the app made.
+  const picked = body.audioTrackId === undefined ? undefined : tracksOf(version, "audio").find((listed) => listed.id === body.audioTrackId);
+  if (body.audioTrackId !== undefined && !picked) return { refusal: "track-not-found" };
+  const pickRefusal = cookies(request).get("fake-pick");
+  const audioOnly = pickRefusal === "audio-refused" || pickRefusal === "audio-too-slow" || pickRefusal === "audio-fails";
+  const soundRefusals = new Map([["refused", "track-unavailable"], ["audio-refused", "track-unavailable"], ["audio-too-slow", "machines-too-slow"], ["audio-fails", "failed"]]);
+  const soundRefusal = soundRefusals.get(pickRefusal ?? "");
+  if (picked && soundRefusal) return { refusal: soundRefusal };
+  const keptSound = picked ? undefined : keptSoundIn(version);
+  // With no pick the server converts the sound it prefers to the default; a pick converts that track. A preferred sound
+  // it can't send now is left for the default, never refused.
+  const preferred = pickRefusal === "audio-too-slow" ? undefined : serverSound(version, body.preferredAudioLanguage);
+  const heard = picked ?? (soundRefusal ? undefined : keptSound) ?? preferred;
+  const source = heard ?? defaultSoundOf(version);
+  // As the contract has it, a picture track comes as cues only to a device that says it draws them, and a device that
+  // says anything of subtitles from beside the film takes only what it names.
+  const beside = body.device.subtitles;
+  const draws = list(beside?.externalBitmap).includes("bitmap-cues-png");
+  const takes = (subtitle: Shaped) =>
+    (subtitle.image !== true || draws) && (subtitle.text !== true || beside === undefined || list(beside.externalText).includes("webvtt"));
+  const explicitSubtitle = body.subtitleTrackId === undefined ? undefined : tracksOf(version, "subtitle").find((listed) => listed.id === body.subtitleTrackId);
+  if (body.subtitleTrackId !== undefined && !explicitSubtitle) return { refusal: "track-not-found" };
+  const subtitlesRefused = pickRefusal !== undefined && pickRefusal !== "" && !audioOnly;
+  if (explicitSubtitle && subtitlesRefused) return { refusal: pickRefusal === "refused" ? "track-unavailable" : pickRefusal };
+  if (explicitSubtitle && !takes(explicitSubtitle)) return { refusal: "track-unavailable" };
+  const subtitlesLeft = body.subtitleTrackId === undefined && body.subtitlesOff !== true;
+  const keptSubtitle = subtitlesLeft ? matchOf(tracksOf(version, "subtitle"), trackNamed(kept.subtitleTrackId)) : undefined;
+  const sentSubtitle = keptSubtitle && !subtitlesRefused && takes(keptSubtitle) ? keptSubtitle : undefined;
+  const isKeptOff = subtitlesLeft && kept.subtitlesOff;
+  // Signs the server would refuse when named are not sent unasked either; `fake-signs=not-yet` has them ready only then.
+  const signsReady = cookies(request).get("fake-signs") !== "not-yet" && (pickRefusal === undefined || audioOnly);
+  const settled = explicitSubtitle ?? sentSubtitle;
+  const wish = (of: Shaped, sound: Shaped | undefined) => {
+    if (settled || isKeptOff || !subtitlesLeft) return { shown: settled, subtitleWishes: undefined };
+    return wishedSubtitle(list(of.tracks) as Shaped[], sound, body, { pictures: draws, signsReady });
+  };
+  const { shown: pickedSubtitle, subtitleWishes } = wish(version, source);
+  const said = (match: Shaped | undefined, isSent: boolean) => {
+    if (match === undefined) return "no-match";
+    return isSent ? "used" : "not-delivered";
+  };
+  const soundSaid = picked || kept.audioTrackId === null ? {} : {
+    audio: said(keptSound, soundRefusal === undefined),
+    ...(keptSound && soundRefusal ? { audioTrackId: keptSound.id } : {}),
+  };
+  const subtitleSaid = !subtitlesLeft || kept.subtitleTrackId === null ? {} : {
+    subtitles: said(keptSubtitle, sentSubtitle !== undefined),
+    ...(keptSubtitle && !sentSubtitle ? { subtitleTrackId: keptSubtitle.id } : {}),
+  };
+  const keptSaid = { ...soundSaid, ...subtitleSaid, ...(isKeptOff ? { subtitles: "used" } : {}) };
+  const keptChoice = Object.keys(keptSaid).length === 0 ? undefined : keptSaid;
+  return { ready, asked, version, picked, heard, source, beside, draws, settled, pickedSubtitle, subtitleWishes, wish, keptChoice };
+}
+
 async function startPlayback(request: IncomingMessage, response: ServerResponse) {
   const session = signedIn(request);
   if (!session) return refuse(response, "not-signed-in");
-  const body = await readBody(request) as { titleId?: unknown; versionId?: unknown; startMs?: unknown; audioTrackId?: unknown; subtitleTrackId?: unknown; preferredAudioLanguage?: unknown; maxPicture?: unknown; device?: Statement } & Wishes | null;
+  const body = await readBody(request) as PlayWish & { titleId?: unknown; startMs?: unknown; device?: Statement } | null;
   if (!body || typeof body.titleId !== "string" || typeof body.device !== "object" || body.device === null) return refuse(response, "invalid-request");
   if (body.startMs !== undefined && (!Number.isInteger(body.startMs) || Number(body.startMs) < 0)) return refuse(response, "invalid-request");
   const outcome = cookies(request).get("fake-play");
@@ -1405,53 +1515,13 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
   const details = titleDetails.get(body.titleId.toLowerCase()) ?? titleDetails.get(body.titleId);
   if (!details) return refuse(response, "title-not-found");
   if (details.kind !== "film" && details.kind !== "episode") return refuse(response, "invalid-request");
-  const ready = versionsOf(details).filter((version) => version.state === "ready");
-  const asked = body.versionId === undefined ? undefined : versionsOf(details).find((version) => version.id === body.versionId);
-  if (body.versionId !== undefined && !asked) return refuse(response, "version-not-found");
-  // A server that sends a version the app named anyway, so a test proves the app stops by itself.
-  const named = filmFile(request) === "converted-broken" ? [] : list(body.device.cannotPlay);
-  const failed = new Set(named.map((entry) => (entry as { versionId?: unknown }).versionId));
-  const candidates = [...(asked?.state === "ready" ? [asked] : []), ...ready].filter((version) => !failed.has(version.id));
-  // With no version named the server chooses the best that plays here.
-  const ruledOut = cookies(request).get("fake-cannot-play")?.split("|") ?? [];
-  const version = (asked ? undefined : candidates.find((candidate) => !ruledOut.includes(String(candidate.id)))) ?? candidates[0];
-  if (!version) return refuse(response, ready.length === 0 ? "not-ready" : "device-cannot-play");
-  // An exact audio pick: the version's default track plays as the film does, any other only converted, with it as the
-  // stream's sound. An exact subtitle pick rides the same way; neither is a guess the app made.
-  const picked = body.audioTrackId === undefined
-    ? undefined
-    : (list(version.tracks) as Shaped[]).find((track) => track.kind === "audio" && track.id === body.audioTrackId);
-  if (body.audioTrackId !== undefined && !picked) return refuse(response, "track-not-found");
-  const pickRefusal = cookies(request).get("fake-pick");
-  const audioOnly = pickRefusal === "audio-refused" || pickRefusal === "audio-too-slow" || pickRefusal === "audio-fails";
-  if (picked && (pickRefusal === "refused" || pickRefusal === "audio-refused")) return refuse(response, "track-unavailable");
-  if (picked && pickRefusal === "audio-too-slow") return refuse(response, "machines-too-slow");
-  if (picked && pickRefusal === "audio-fails") return refuse(response, "failed");
-  // With no pick the server converts the sound it prefers to the default; a pick converts that track. A preferred sound
-  // it can't send now is left for the default, never refused.
-  const heard = picked ?? (pickRefusal === "audio-too-slow" ? undefined : serverSound(version, body.preferredAudioLanguage));
-  const source = heard ?? defaultSoundOf(version);
-  const explicitSubtitle = body.subtitleTrackId === undefined
-    ? undefined
-    : (list(version.tracks) as Shaped[]).find((track) => track.kind === "subtitle" && track.id === body.subtitleTrackId);
-  // As the contract has it, a picture track comes as cues only to a device that says it draws them, and a device that
-  // says anything of subtitles from beside the film takes only what it names.
-  const beside = body.device.subtitles;
-  const draws = list(beside?.externalBitmap).includes("bitmap-cues-png");
+  const choice = choicesOf(request, session, details, { ...body, device: body.device });
+  if ("refusal" in choice) return refuse(response, String(choice.refusal));
+  const { ready, asked, version, picked, heard, source, beside, draws, settled, pickedSubtitle, subtitleWishes, wish, keptChoice } = choice;
   const pictureSet = draws ? pictureSetOf(request) : undefined;
   const file = heard && !heard.default && filmFile(request) !== "separate" ? "converted" : filmFile(request);
-  // Only a device that says it plays them gets separate streams.
-  const separate = file === "separate" && body.device.hls?.separateAudio === true;
+  const separate = file === "separate";
   const selected = separate ? (heard ?? source) : heard;
-  // Signs the server would refuse when named are not sent unasked either; `fake-signs=not-yet` has them ready only then.
-  const signsReady = cookies(request).get("fake-signs") !== "not-yet" && (pickRefusal === undefined || audioOnly);
-  const wish = (of: Shaped, sound: Shaped | undefined) =>
-    body.subtitleTrackId === undefined ? wishedSubtitle(list(of.tracks) as Shaped[], sound, body, { pictures: draws, signsReady }) : { shown: explicitSubtitle };
-  const { shown: pickedSubtitle, subtitleWishes } = wish(version, source);
-  if (body.subtitleTrackId !== undefined && !pickedSubtitle) return refuse(response, "track-not-found");
-  if (explicitSubtitle && pickRefusal && !audioOnly) return refuse(response, pickRefusal === "refused" ? "track-unavailable" : pickRefusal);
-  if (explicitSubtitle?.image === true && !draws) return refuse(response, "track-unavailable");
-  if (explicitSubtitle?.text === true && beside !== undefined && !list(beside.externalText).includes("webvtt")) return refuse(response, "track-unavailable");
   if (!plays(file, body.device)) return refuse(response, picked ? "track-unavailable" : "device-cannot-play");
   const fileStartMs = file === "late" ? lateStartMs : 0;
   // Before the file's own start is taken as its start, past its end as its end, as the contract says.
@@ -1513,12 +1583,13 @@ async function startPlayback(request: IncomingMessage, response: ServerResponse)
     ...(selected ? { selectedAudioTrackId: selected.id } : {}),
     ...(pickedSubtitle ? { selectedSubtitleTrackId: pickedSubtitle.id } : {}),
     ...(subtitleWishes ? { subtitleWishes } : {}),
+    ...(keptChoice ? { keptChoice } : {}),
   };
   if (isConverted(file)) {
     const how = convertedHow(cookies(request).get("fake-how"), picture, source);
     const movedTo = ready.find((candidate) => candidate.id === cookies(request).get("fake-move-version")) ?? version;
     const movedSound = movedTo === version ? heard : serverSound(movedTo, body.preferredAudioLanguage);
-    const moved = subtitleAfterMove(version, movedTo, explicitSubtitle) ?? wish(movedTo, movedSound ?? defaultSoundOf(movedTo));
+    const moved = subtitleAfterMove(version, movedTo, settled) ?? wish(movedTo, movedSound ?? defaultSoundOf(movedTo));
     const subtitleNow = (shown?: Shaped, wishes?: unknown) => ({ selectedSubtitleTrackId: shown?.id ?? null, ...(wishes ? { subtitleWishes: wishes } : {}) });
     const sent = (of: Shaped, picked?: Shaped) => streamDeliveries(of, "audio", picked).find((track) => track.delivery === "in-stream")?.trackId ?? null;
     playback.delivery = { versionId: version.id, selectedAudioTrackId: separate ? playback.soundId : sent(version, heard), ...subtitleNow(pickedSubtitle, subtitleWishes), how };

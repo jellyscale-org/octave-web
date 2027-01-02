@@ -36,16 +36,8 @@ export function leavesFilmPlaying(answer: CatalogResult<Playback>): boolean {
   return answer.kind === "refused" && (unavailable(answer) || capacityReasons.has(answer.reason));
 }
 
-// Whether Play refused the exact sound it was asked for, or the conversion that sound forces: asked without it, the film
-// may play as it is. A server too busy, failing or silent, and any refusal about the film, are not here: asking again
-// would only add load or meet the same answer.
-export function soundNotSent(answer: CatalogResult<Playback>): boolean {
-  if (answer.kind !== "refused") return false;
-  return trackRefused(answer) || overLimit(answer) || answer.reason === "machines-too-slow" || answer.reason === "cannot-convert-now";
-}
-
 // Whether Play refused because nothing it could send fits the viewer's Picture limit.
-export function overLimit(answer: CatalogResult<Playback>): boolean {
+function overLimit(answer: CatalogResult<Playback>): boolean {
   return answer.kind === "refused" && answer.reason === "picture-limit-not-met";
 }
 

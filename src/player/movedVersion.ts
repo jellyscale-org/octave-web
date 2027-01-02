@@ -22,8 +22,7 @@ function alike(track: Track, like: Track): boolean {
     && (track.derivedFrom === undefined) === (like.derivedFrom === undefined);
 }
 
-// A version's own track like this one, maybe under another id: the server keeps the subtitle it sends through a move, and
-// a Picture limit asks another version for a saved sound or kept subtitle.
+// A version's own track like this one, maybe under another id: the server keeps the subtitle it sends through a move.
 export function sameSubtitle(versions: readonly VersionTracks[] | undefined, id: string | undefined, versionId: string): string | undefined {
   const was = versions?.flatMap((version) => version.tracks).find((track) => track.id === id);
   const listed = versions?.find((version) => version.versionId === versionId)?.tracks;

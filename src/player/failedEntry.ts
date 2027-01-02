@@ -21,13 +21,14 @@ export function soundFailed(how: How, plays: (type: string) => boolean): boolean
 }
 
 // The track that played, when only its sound is shown to have failed; otherwise the version, with the picture it was
-// given when that was a re-encode, so the server never blames the film's own picture for it.
-export function failedEntry(playback: Playback, plays: (type: string) => boolean): CannotPlay {
+// given when that was a re-encode, so the server never blames the film's own picture for it. A kept sound that played is
+// then named too, as it may be what failed: the server converts a sound named, and sends any other as it is again.
+export function failedEntries(playback: Playback, plays: (type: string) => boolean, keptSound: string | undefined): CannotPlay[] {
   const { versionId, how } = playback;
   const trackId = playingTrack(playback.audio);
-  if (trackId !== undefined && soundFailed(how, plays)) return { versionId, trackId };
-  if (how.picture.sent === "re-encoded") return { versionId, trackId: null, picture: "re-encoded" };
-  return { versionId, trackId: null };
+  if (trackId !== undefined && soundFailed(how, plays)) return [{ versionId, trackId }];
+  const version = { versionId, trackId: null, ...(how.picture.sent === "re-encoded" ? { picture: "re-encoded" } : {}) };
+  return keptSound === undefined ? [version] : [version, { versionId, trackId: keptSound }];
 }
 
 export function isNamed(list: readonly CannotPlay[], entry: CannotPlay): boolean {

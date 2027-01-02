@@ -4,7 +4,7 @@ import type { ShowDetails } from "../contract/answers.ts";
 import type { Episode, Season } from "../contract/models.ts";
 import type { DisplayTitle, EpisodeAt } from "../data/display.ts";
 import { durationWord, factLine, phoneFactLine } from "../data/display.ts";
-import { nonePlays, versionAsked, versionShown } from "../data/playability.ts";
+import { nonePlays } from "../data/playability.ts";
 import { displayed } from "../data/serverLists.ts";
 import { sampleEpisodes } from "../data/sampleDetails.ts";
 import { cleanedFact, showsFacts, titleFacts } from "../data/titleFacts.ts";
@@ -26,7 +26,6 @@ import { isolate } from "../data/untrusted.ts";
 import { showWatchRows, watchQuestion } from "../data/watched.ts";
 import { posterAddress } from "../signIn/client.ts";
 import { useViewer } from "../data/viewer.tsx";
-import { useKeptTitle } from "../components/useKeptTitle.ts";
 import { usePictureMarks } from "../data/pictureMarks.ts";
 import { useDroppedPicks, usePlayability } from "../components/usePlayability.ts";
 import { words } from "../words.ts";
@@ -37,9 +36,9 @@ import { PlayButton } from "../components/PlayButton.tsx";
 import { factDetail, resumeDetail, versionFirst } from "../components/playDetail.ts";
 import { useMinuteClock } from "../components/useClock.ts";
 import { ListProblem } from "../components/ListStates.tsx";
-import { chosenSubtitle, subtitlesOff } from "../components/subtitleChoices.ts";
+import { subtitlesOff } from "../components/subtitleChoices.ts";
 import { trackLists, versionLists, waitingTrackLists } from "../components/titleLists.ts";
-import { chosenTrack, useDisplayShowsHdr } from "../components/trackChoices.ts";
+import { useDisplayShowsHdr } from "../components/trackChoices.ts";
 import { TitleMore } from "../components/TitleMore.tsx";
 import { Seasons, seasonsAsTabs, seasonTabId } from "../components/Seasons.tsx";
 import { TitleCard } from "../components/TitleCard.tsx";
@@ -158,21 +157,21 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   const { details: played, answered, problem, retrying, askAgain } = useEpisodeDetails(toPlay?.episode.id, viewer.historyOf);
   const playVersions = readyVersions(played?.versions ?? []);
   // The server is asked about that episode alone, once its versions are known.
-  const cannot = usePlayability(!sample && playVersions.length > 0 ? toPlay?.episode.id : undefined);
-  // The page shows this version, else the first listed.
-  const named = versionShown(playVersions, chosenVersion, cannot);
-  const playVersion = playVersions.find((item) => item.id === named) ?? playVersions[0];
+  const { cannot, named, version: playVersion, asked, inUse } = usePlayability({
+    titleId: !sample && playVersions.length > 0 ? toPlay?.episode.id : undefined,
+    keptId: details.id,
+    versions: playVersions,
+    chosenVersion,
+    audio: chosenAudio,
+    subtitles: chosenSubtitles,
+  });
   useDroppedPicks(playVersion?.id, setChosenAudio, setChosenSubtitles);
   const unplayable = nonePlays(playVersions, cannot);
   const playNames = versionNames(playVersions, showsHdr);
   const limitLead = useLimitLead();
   // The episode Play names runs as long as the version shown, once that is known.
   const minutesOf = (episode: Episode) => lengthMinutes(episode.id === toPlay?.episode.id ? (playVersion ?? episode) : episode);
-  // Kept for the whole show, and shown as the episode Play starts has it.
-  const picked = { audio: chosenAudio, subtitle: chosenSubtitles };
-  const kept = useKeptTitle(sample ? undefined : details.id, playVersions, named, picked);
-  const audio = kept.rows("audio", playVersion);
-  const subtitles = kept.rows("subtitle", playVersion);
+  const hasSound = playVersion?.tracks?.some((track) => track.kind === "audio") === true;
   const playAt = toPlay ? own.get(toPlay.episode.id) : undefined;
 
   // Focus moves to the chosen season once its episodes are drawn, never before: the address changes first, and a
@@ -226,7 +225,6 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   function playFirst(fromStart = false) {
     if (!toPlay) return;
     if (!sample) {
-      const asked = versionAsked(named, chosenVersion, chosenAudio ?? (chosenSubtitles === subtitlesOff ? undefined : chosenSubtitles));
       const query = new URLSearchParams({ ...(asked ? { version: asked } : {}), ...(fromStart ? { start: "beginning" } : {}) });
       const search = query.size ? `?${query}` : "";
       const picks: Picks = {
@@ -234,7 +232,6 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
         ...(chosenSubtitles === undefined || chosenSubtitles === subtitlesOff ? {} : { subtitleTrackId: chosenSubtitles }),
         ...(chosenSubtitles === subtitlesOff ? { subtitlesOff: true } : {}),
         ...(chosenVersion !== undefined && named === chosenVersion ? { versionPicked: true } : {}),
-        ...(asked === undefined && named !== undefined ? { shownVersionId: named } : {}),
       };
       return navigate(`/watch/${toPlay.episode.id}${search}`, { state: picks });
     }
@@ -292,7 +289,7 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   // Audio and Subtitles that didn't come leave their line and the way forward in their place, unless tracks already
   // shown stay through the problem.
   const playReady = Boolean(primary) && toPlay?.episode.ready === true;
-  const playProblem = playReady && audio.length === 0 ? problem : undefined;
+  const playProblem = playReady && !hasSound ? problem : undefined;
   const tracksProblem = playProblem && (
     <ListProblem problem={playProblem} failed={words["error.loadTracks"]()} retrying={retrying} placement="end" onRetry={askAgain} />
   );
@@ -300,21 +297,9 @@ export function ShowPage({ details, sample, entry, seasonId, waited = false }: S
   // Those of the episode that plays.
   function tracks() {
     if (!playReady) return [];
-    if (!answered || (audio.length > 0 && kept.pending)) return waitingTrackLists();
-    return trackLists({
-      audio,
-      subtitles,
-      chosenAudio: chosenTrack(audio, chosenAudio ?? kept.plays(playVersion))?.track.id,
-      chosenSubtitles: chosenSubtitle(subtitles, chosenSubtitles ?? kept.subtitles),
-      onAudio: (id) => {
-        setChosenAudio(id);
-        kept.keep("audio", audio, id);
-      },
-      onSubtitles: (id) => {
-        setChosenSubtitles(id);
-        kept.keep("subtitle", subtitles, id);
-      },
-    });
+    if (!answered) return waitingTrackLists();
+    // Kept for the whole show, and shown as the episode Play starts has it.
+    return trackLists({ version: playVersion, inUse, keptId: sample ? undefined : details.id, onAudio: setChosenAudio, onSubtitles: setChosenSubtitles });
   }
 
   const offersStartOver = resumed && playReady && !unplayable && toPlay !== undefined;

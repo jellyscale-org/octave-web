@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import type { Playback, PlaybackDelivery } from "../contract/answers.ts";
-import type { CannotPlay, DeviceStatement, PlayRequest, PlaybackReport, SubtitleWishes, Track, Version } from "../contract/models.ts";
+import type { CannotPlay, DeviceStatement, PlayRequest, PlaybackReport, SubtitleWishes, Track, TrackPicks, Version } from "../contract/models.ts";
 import type { CatalogResult } from "../data/catalog.ts";
-import type { KeptPicks } from "../data/keptPicks.ts";
 import type { Languages } from "../data/languagePreferences.ts";
 import type { ReportResult } from "../data/playbacks.ts";
 import { answerWait } from "../signIn/client.ts";
@@ -70,15 +69,43 @@ interface FakeOptions {
   accountLimit?: number;
   // Whether the languages' answer, by its count from 0, fails to come.
   failLanguages?: (count: number) => boolean;
-  // The audio track the profile keeps for the title, or all it keeps.
-  keptSound?: string;
-  kept?: KeptPicks;
+  // The tracks of this title that the profile keeps, which a Play naming none of their kind goes by.
+  kept?: Partial<TrackPicks>;
+  // Whether a kept track can't be sent now.
+  keptUnsent?: (trackId: string) => boolean;
+  // What the title page last saved, and what the server answers a save in the player with.
+  savedBefore?: TrackPicks;
+  saveAnswer?: (picks: TrackPicks) => TrackPicks | undefined;
   // What an end waits for before its playback stops counting live, as a real end request lands late.
   holdEnd?: () => Promise<void> | undefined;
   // Whether an end, by its count from 0, never lands at all.
   rejectEnd?: (count: number) => boolean;
   // The viewer's Picture limit.
   limit?: () => PictureLimit | null;
+}
+
+const nothingKept: TrackPicks = { audioTrackId: null, subtitleTrackId: null, subtitlesOff: false };
+
+// The answer with the kept choice applied to what the request left alone, as the server does it.
+function withKept(answer: Playback, request: PlayRequest, kept: TrackPicks, unsent: (trackId: string) => boolean = () => false): Playback {
+  const sound = request.audioTrackId === undefined ? kept.audioTrackId : null;
+  const left = request.subtitleTrackId === undefined && request.subtitlesOff !== true;
+  const subtitle = left ? kept.subtitleTrackId : null;
+  const soundSent = sound !== null && !unsent(sound);
+  const subtitleSent = subtitle !== null && !unsent(subtitle);
+  const beside = { trackId: subtitle ?? "", delivery: "webvtt", fileOrder: null, reason: null, link: `/api/stream/v1/playbacks/${answer.id.padEnd(43, "x")}/subtitles/selected.vtt` };
+  const keptChoice = {
+    ...(soundSent ? { audio: "used" } : {}),
+    ...(sound !== null && !soundSent ? { audio: "not-delivered", audioTrackId: sound } : {}),
+    ...(subtitleSent || (left && kept.subtitlesOff) ? { subtitles: "used" } : {}),
+    ...(subtitle !== null && !subtitleSent ? { subtitles: "not-delivered", subtitleTrackId: subtitle } : {}),
+  };
+  return {
+    ...answer,
+    ...(soundSent ? { selectedAudioTrackId: sound } : {}),
+    ...(subtitleSent ? { selectedSubtitleTrackId: subtitle, subtitles: [beside] } : {}),
+    ...(Object.keys(keptChoice).length === 0 ? {} : { keptChoice }),
+  };
 }
 
 function fakeServer(options: FakeOptions = {}) {
@@ -92,9 +119,9 @@ function fakeServer(options: FakeOptions = {}) {
   const asked: string[] = [];
   let inFlight = 0;
   const live = new Set<string>();
-  const readAsked = { languages: 0, kept: 0 };
-  // The titles whose kept picks were read, and every choice kept since.
-  const keptOf: string[] = [];
+  const readAsked = { languages: 0 };
+  let kept: TrackPicks = { ...nothingKept, ...options.kept };
+  // Every choice kept since.
   const keeps: [string, string, string | null][] = [];
   const server: PlaybackServer = {
     start: async (request) => {
@@ -112,7 +139,8 @@ function fakeServer(options: FakeOptions = {}) {
       live.add(id);
       const plain = playback(id, request.startMs ?? 0, options.fileStartMs);
       const picked = { trackId: request.subtitleTrackId ?? "", delivery: "webvtt", fileOrder: null, reason: null, link: `/api/stream/v1/playbacks/${id.padEnd(43, "x")}/subtitles/selected.vtt` };
-      const answer = request.subtitleTrackId === undefined ? plain : { ...plain, selectedSubtitleTrackId: request.subtitleTrackId, subtitles: [picked] };
+      const named = request.subtitleTrackId === undefined ? plain : { ...plain, selectedSubtitleTrackId: request.subtitleTrackId, subtitles: [picked] };
+      const answer = withKept(named, request, kept, options.keptUnsent);
       return { kind: "ok", value: options.answer?.(answer, request) ?? answer };
     },
     report: async (id, report, keepalive = false) => {
@@ -141,14 +169,15 @@ function fakeServer(options: FakeOptions = {}) {
       readAsked.languages += 1;
       return options.failLanguages?.(readAsked.languages - 1) ? undefined : options.languages;
     },
-    keptPicks: async (titleId) => {
-      readAsked.kept += 1;
-      keptOf.push(titleId);
-      return options.kept ?? (options.keptSound === undefined ? {} : { audio: { trackId: options.keptSound } });
-    },
-    keepPick: async (titleId, kind, track) => {
-      keeps.push([titleId, kind, track?.id ?? null]);
-      return true;
+    savedPicks: async () => options.savedBefore,
+    keepPick: async (titleId, kind, chosen) => {
+      const trackId = chosen === null || chosen === "off" ? null : chosen.id;
+      keeps.push([titleId, kind, chosen === "off" ? "off" : trackId]);
+      const change = kind === "audio" ? { audioTrackId: trackId } : { subtitleTrackId: trackId, subtitlesOff: chosen === "off" };
+      const next = { ...kept, ...change };
+      const answer = options.saveAnswer === undefined ? next : options.saveAnswer(next);
+      if (answer !== undefined) kept = answer;
+      return answer;
     },
     linkAnswers: async (_link, kind) => {
       asked.push(kind);
@@ -159,7 +188,7 @@ function fakeServer(options: FakeOptions = {}) {
   };
   // The server stops counting a playback live for its silence, as it does after the silence window.
   const silence = (id: string) => live.delete(id);
-  return { server, started, reports, ended, calls, most, asked, silence, readAsked, keptOf, keeps };
+  return { server, started, reports, ended, calls, most, asked, silence, readAsked, keeps };
 }
 
 const playAgain: ReportResult = { kind: "refused", reason: "playback-ended", action: "play-again" };
@@ -1552,7 +1581,7 @@ test("a Play still starts when the languages don't answer, and the next Play ask
   session.retry(false);
   await settle();
   assert.equal(started[2]?.preferredAudioLanguage, "fra");
-  assert.deepEqual(readAsked, { languages: 2, kept: 1 });
+  assert.deepEqual(readAsked, { languages: 2 });
   session.close();
 }));
 
@@ -1861,33 +1890,73 @@ test("a sound that failed is marked as waiting for the new Play until that answe
   session.close();
 }));
 
-test("a pick of the viewer's own or a kept one wins over the saved language", withTimers(async () => {
-  const picked = await openSaved({ keptSound: "fr" }, [], { audioTrackId: "en" });
+test("a pick of the viewer's own wins over the saved language", withTimers(async () => {
+  const picked = await openSaved({}, [], { audioTrackId: "en" });
   assert.deepEqual(asked(picked.started[0]), { audio: "en", language: undefined, version: undefined });
   picked.session.close();
-
-  const kept = await openSaved({ keptSound: "en" });
-  assert.deepEqual(asked(kept.started[0]), { audio: "en", language: undefined, version: undefined });
-  kept.session.close();
-
-  const unlisted = await openSaved({ keptSound: "gone" });
-  assert.deepEqual(asked(unlisted.started[0]), { audio: undefined, language: "fra", version: undefined });
-  unlisted.session.close();
 }));
 
-test("a kept sound the server won't send leaves the film playing in its own and stays kept for Try again", withTimers(async () => {
-  const { server, started } = fakeServer({ keptSound: "fr", startRefusal: (count) => (count === 0 ? { kind: "refused", reason: "track-unavailable", action: "retry" } : undefined) });
-  const states: SessionState[] = [];
-  const session = createSession({ titleId: "film", audioOf: [englishThenFrench] }, server, (state) => states.push(state), [], origin);
-  session.attach(new FakeVideo());
-  session.open();
-  await settle();
-  assert.equal(playingAudio(states)?.refusedId, "fr");
+test("a kept sound in use leaves nothing to say of the saved language, on a later Play too", withTimers(async () => {
+  const { started, states, session } = await openSaved({ kept: { audioTrackId: "en" }, answer: undefined });
+  assert.deepEqual(asked(started[0]), { audio: undefined, language: "fra", version: undefined });
+  for (const pick of ["sdh", "full"]) {
+    assert.equal(hintedNow(states)?.audio, undefined);
+    assert.equal(playingAudio(states)?.refusedId, undefined);
+    await session.chooseSubtitles(pick);
+    assert.deepEqual(asked(started.at(-1)), { audio: undefined, language: "fra", version: "version" });
+  }
+  session.close();
+}));
 
+test("a kept sound the server can't send is told once however often it is asked, until it plays", withTimers(async () => {
+  let unsent = true;
+  const { started, states, session } = await openSaved({ kept: { audioTrackId: "fr" }, keptUnsent: () => unsent, languages: undefined, answer: undefined });
+  assert.deepEqual([playingAudio(states)?.refusedId, playingAudio(states)?.refusals], ["fr", 1]);
   session.retry(false);
   await settle();
-  assert.deepEqual(started.map((request) => request.audioTrackId), ["fr", undefined, "fr"]);
+  assert.deepEqual([playingAudio(states)?.refusedId, playingAudio(states)?.refusals], ["fr", 1]);
+
+  unsent = false;
+  session.retry(false);
+  await settle();
+  assert.equal(playingAudio(states)?.refusedId, undefined);
+  assert.deepEqual(started.map((request) => request.audioTrackId), [undefined, undefined, undefined]);
   session.close();
+}));
+
+test("a kept sound this browser can't play is told of once the film plays again in another, and not where it plays after all", withTimers(async () => {
+  const otherVersion = (plain: Playback) => ({ ...plain, versionId: "other", selectedAudioTrackId: "other-en", keptChoice: { audio: "no-match" } });
+  const converted = (plain: Playback) => ({ ...plain, selectedAudioTrackId: "other-fr", keptChoice: { audio: "used" } });
+  for (const [again, refusedId] of [[otherVersion, "fr"], [converted, undefined]] as const) {
+    let plays = 0;
+    const inFrench = (plain: Playback) => ({ ...plain, selectedAudioTrackId: "fr", keptChoice: { audio: "used" } });
+    const { started, states, session } = await openSaved({ languages: undefined, answer: (plain) => ((plays += 1) === 1 ? inFrench : again)(streaming("flac")(plain)) });
+    await session.videoFailed(3);
+    await settle();
+    assert.equal(playingAudio(states)?.refusedId, refusedId);
+    assert.deepEqual(started.map((request) => request.audioTrackId), [undefined, undefined]);
+    session.close();
+  }
+}));
+
+test("a kept sound in use when the film fails is named beside the version, so the server converts it, and a film that fails on is not asked for again", withTimers(async () => {
+  const version = { versionId: "version", trackId: null };
+  const inKeptFrench = (plain: Playback) => ({ ...streaming("flac", "as-it-is", "fr")(plain), selectedAudioTrackId: "fr", keptChoice: { audio: "used" } });
+  // The version may have failed before, in another sound.
+  for (const failedBefore of [[], [version]]) {
+    const { started, states, session } = await openSaved({ languages: undefined, answer: inKeptFrench }, [...failedBefore]);
+    await session.videoFailed(3);
+    await settle();
+    assert.equal(started[1]?.audioTrackId, undefined);
+    assert.deepEqual(started[1]?.device.cannotPlay, [version, { versionId: "version", trackId: "fr" }]);
+    assert.equal(states.at(-1)?.status, "playing");
+
+    await session.videoFailed(3);
+    await settle();
+    assert.equal(started.length, 2);
+    assert.equal(states.at(-1)?.status, "failed");
+    session.close();
+  }
 }));
 
 test("a subtitle pick never changes the sound: where the languages were read late, no language goes with it", withTimers(async () => {
@@ -3816,14 +3885,13 @@ test("at the account limit a subtitle joining an audio pick never stops the film
   }
 }));
 
-// An episode's own tracks, under ids the show's kept picks don't name.
+// An episode, whose show the profile keeps a sound and a subtitle for.
 const episodeSounds = sounds([["e2-en", "eng"], ["e2-fr", "fra"]]);
 const episodeTexts = {
   versionId: "version",
   tracks: sounds([["e2-sub", "eng"]]).tracks.map((sound) => ({ ...sound, kind: "subtitle", default: false, channels: null, codec: "subrip", text: true })),
 };
-const likeTrack = (language: string) => ({ language, default: false, commentary: false, audioDescription: false, forced: false, hearingImpaired: false });
-const showKept = { audio: { trackId: "e1-fr", like: likeTrack("fra") }, subtitles: { trackId: "e1-sub", like: likeTrack("eng") } };
+const showKept = { audioTrackId: "e2-fr", subtitleTrackId: "e2-sub" };
 const episode = { titleId: "episode", picksTitleId: "show", audioOf: [episodeSounds], subtitlesOf: [episodeTexts] };
 
 async function episodeOpen(options: FakeOptions = {}, target: Partial<Parameters<typeof createSession>[0]> = {}) {
@@ -3842,68 +3910,94 @@ async function episodeOpen(options: FakeOptions = {}, target: Partial<Parameters
 
 const asks = (started: readonly PlayRequest[]) => started.map((request) => [request.audioTrackId, request.subtitleTrackId]);
 
-test("an episode plays with what the profile keeps for its show, found by language and kind", withTimers(async () => {
-  const { session, started, keptOf, keeps, kept } = await episodeOpen();
-  assert.deepEqual(asks(started), [["e2-fr", "e2-sub"]]);
-  assert.deepEqual(keptOf, ["show"]);
-  assert.deepEqual(kept(), { audio: "e2-fr", subtitles: "e2-sub" });
+test("what the profile keeps plays with nothing named, beside a pick of the other kind too", withTimers(async () => {
+  const { session, started, states, keeps, kept } = await episodeOpen();
+  assert.deepEqual([kept()?.audio, kept()?.subtitles], ["e2-fr", "e2-sub"]);
+  assert.equal(playingSubtitles(states)?.chosenId, "e2-sub");
   assert.deepEqual(keeps, []);
-  session.close();
-}));
-
-test("the viewer's own Off leaves a kept subtitle out", withTimers(async () => {
-  const { session, started } = await episodeOpen({}, { subtitlesOff: true });
-  assert.deepEqual(asks(started), [["e2-fr", undefined]]);
-  session.close();
-}));
-
-test("a kept subtitle the server won't send is left out, and asked again by Try again", withTimers(async () => {
-  const unavailable = { kind: "refused", reason: "track-unavailable", action: "retry" } as const;
-  const { session, started, states } = await episodeOpen({ startRefusal: (count) => (count === 0 ? unavailable : undefined) });
-  assert.deepEqual(asks(started), [["e2-fr", "e2-sub"], ["e2-fr", undefined]]);
-  assert.equal(refusedSubtitles(states), undefined);
-  assert.equal(playingAudio(states)?.refusedId, undefined);
-
-  session.retry(false);
-  await settle();
-  assert.deepEqual(asks(started).at(-1), ["e2-fr", "e2-sub"]);
-  session.close();
-}));
-
-test("after a kept subtitle the server won't send, no subtitle is hinted in its place", withTimers(async () => {
-  const unavailable = { kind: "refused", reason: "track-unavailable", action: "retry" } as const;
-  const languages = { audio: null, subtitles: "always", subtitleLanguage: "eng" } as const;
-  const { session, started } = await episodeOpen({ languages, startRefusal: (count) => (count === 0 ? unavailable : undefined) });
-  assert.deepEqual(subtitlesAsked(started.at(-1)), nothingAsked);
 
   session.chooseAudio("e2-en");
   await settle();
-  assert.deepEqual(subtitlesAsked(started.at(-1)), nothingAsked);
+  assert.deepEqual(asks(started), [[undefined, undefined], ["e2-en", undefined]]);
+  assert.deepEqual([kept()?.audio, kept()?.subtitles], ["e2-en", "e2-sub"]);
   session.close();
 }));
 
-test("a later pick of sound carries the kept subtitle", withTimers(async () => {
-  const { session, started } = await episodeOpen();
-  session.chooseAudio("e2-en");
+test("a kept Off is known as one, until the viewer chooses a subtitle", withTimers(async () => {
+  const { session, started, states, kept } = await episodeOpen({ kept: { subtitlesOff: true } });
+  assert.deepEqual([kept()?.subtitles, kept()?.subtitlesOff], [undefined, true]);
+  assert.equal(started[0]?.subtitlesOff, undefined);
+
+  await session.chooseSubtitles("e2-sub");
   await settle();
-  assert.deepEqual(asks(started).at(-1), ["e2-en", "e2-sub"]);
+  assert.equal(playingSubtitles(states)?.pickedId, "e2-sub");
+  assert.deepEqual([kept()?.subtitles, kept()?.subtitlesOff], ["e2-sub", false]);
   session.close();
 }));
 
-test("a pick is kept for the show once it plays, and Off keeps no subtitle", withTimers(async () => {
+test("a kept choice the title has no match for, or a word this release doesn't know, says nothing", withTimers(async () => {
+  for (const word of ["no-match", "a-later-word"]) {
+    const answer = (plain: Playback) => ({ ...plain, selectedAudioTrackId: "e2-en", keptChoice: { audio: word, audioTrackId: "e2-fr", subtitles: word, subtitleTrackId: "e2-sub" } });
+    const { session, states, kept } = await episodeOpen({ kept: {}, answer });
+    assert.deepEqual([kept()?.audio, kept()?.subtitles, kept()?.subtitlesOff], [undefined, undefined, false], word);
+    assert.equal(playingAudio(states)?.refusedId, undefined, word);
+    assert.equal(playingSubtitles(states)?.missed, undefined, word);
+    session.close();
+  }
+}));
+
+test("the viewer's own Off is said to Play, over a kept subtitle", withTimers(async () => {
+  const { session, started, states } = await episodeOpen({}, { subtitlesOff: true });
+  assert.deepEqual(saidOfSubtitles(started[0]), saidOff);
+  assert.equal(playingSubtitles(states)?.pickedId, undefined);
+  session.close();
+}));
+
+test("a pick is kept for the show once it plays, and so is Off", withTimers(async () => {
   const { session, keeps, kept } = await episodeOpen({ kept: {} });
   session.chooseAudio("e2-en");
   await settle();
   assert.equal(await session.chooseSubtitles("e2-sub"), "playing");
   await settle();
   assert.deepEqual(keeps, [["show", "audio", "e2-en"], ["show", "subtitle", "e2-sub"]]);
-  assert.deepEqual(kept(), { audio: "e2-en", subtitles: "e2-sub" });
+  assert.deepEqual(kept(), { audio: "e2-en", subtitles: "e2-sub", subtitlesOff: false });
 
   session.clearSubtitlePick();
   await settle();
+  assert.deepEqual(keeps.at(-1), ["show", "subtitle", "off"]);
+  assert.deepEqual(kept(), { audio: "e2-en", subtitles: undefined, subtitlesOff: true });
+
+  session.clearSubtitlePick(false, true);
+  await settle();
   assert.deepEqual(keeps.at(-1), ["show", "subtitle", null]);
-  assert.deepEqual(kept(), { audio: "e2-en", subtitles: undefined });
   session.close();
+}));
+
+test("a pick is said to be kept only where the server answers that it is", withTimers(async () => {
+  // A save that failed, and a film's commentary, which leaves the sound kept before it.
+  for (const saved of [undefined, { ...nothingKept, audioTrackId: "e2-fr" }]) {
+    const { session, kept } = await episodeOpen({ saveAnswer: () => saved });
+    session.chooseAudio("e2-en");
+    await settle();
+    assert.equal(kept()?.audio, saved?.audioTrackId);
+    session.close();
+  }
+}));
+
+test("a pick of the title page's is known as kept once it has been saved", withTimers(async () => {
+  const target = { audioTrackId: "e2-en", subtitleTrackId: "e2-sub" };
+  const saved = await episodeOpen({ kept: {}, savedBefore: { audioTrackId: "e2-en", subtitleTrackId: "e2-sub", subtitlesOff: false } }, target);
+  assert.deepEqual(asks(saved.started), [["e2-en", "e2-sub"]]);
+  assert.deepEqual([saved.kept()?.audio, saved.kept()?.subtitles], ["e2-en", "e2-sub"]);
+  saved.session.close();
+
+  const unsaved = await episodeOpen({ kept: {} }, target);
+  assert.deepEqual([unsaved.kept()?.audio, unsaved.kept()?.subtitles], [undefined, undefined]);
+  unsaved.session.close();
+
+  const off = await episodeOpen({ kept: {}, savedBefore: { ...nothingKept, subtitlesOff: true } }, { subtitlesOff: true });
+  assert.equal(off.kept()?.subtitlesOff, true);
+  off.session.close();
 }));
 
 test("a choice for this play only, and a pick that doesn't play, leave what is kept as it was", withTimers(async () => {
@@ -3919,44 +4013,20 @@ test("a choice for this play only, and a pick that doesn't play, leave what is k
   session.close();
 }));
 
-const notThatSound = (sound: string) => (request: PlayRequest) =>
-  request.audioTrackId === sound ? ({ kind: "refused", reason: "track-unavailable", action: "retry" } as const) : undefined;
-
-test("a sound of the viewer's refused beside a kept subtitle leaves that subtitle to the next Play", withTimers(async () => {
-  const { session, started, states } = await episodeOpen({ refuseRequest: notThatSound("e2-en") }, { audioTrackId: "e2-en" });
-  assert.deepEqual(asks(started), [["e2-en", "e2-sub"], ["e2-en", undefined], ["e2-fr", "e2-sub"]]);
-  assert.equal(playingAudio(states)?.refusedId, "e2-en");
-  assert.equal(refusedSubtitles(states), undefined);
+test("a kept sound and subtitle stay known as kept in the version the server moves to", withTimers(async () => {
+  const smaller = { versionId: "smaller", tracks: episodeTexts.tracks.map((text) => ({ ...text, id: "small-sub" })) };
+  const delivery = { revision: 1, versionId: "smaller", selectedAudioTrackId: "small-fr", selectedSubtitleTrackId: "small-sub", how: playback("moved", 0).how };
+  const { session, kept } = await episodeOpen({ delivery: async () => delivery, reportAnswer: () => ({ kind: "live", endsSoon: false, revision: 1 }) }, { subtitlesOf: [episodeTexts, smaller] });
+  await passSeconds(10);
+  assert.deepEqual([kept()?.audio, kept()?.subtitles], ["small-fr", "small-sub"]);
   session.close();
 }));
 
-test("a kept sound refused beside a kept subtitle leaves that subtitle to the next Play", withTimers(async () => {
-  const { session, started } = await episodeOpen({ refuseRequest: notThatSound("e2-fr") });
-  assert.deepEqual(asks(started), [["e2-fr", "e2-sub"], ["e2-fr", undefined], [undefined, "e2-sub"]]);
-  session.close();
-}));
-
-// A film in two versions, each naming its own tracks: only the second has French, and each has English subtitles.
-const version = (versionId: string, listed: readonly [string, string][]) => ({ ...sounds(listed), versionId });
-const textsOf = (versionId: string, id: string) => ({ ...episodeTexts, versionId, tracks: episodeTexts.tracks.map((text) => ({ ...text, id })) });
-const twoVersions = {
-  titleId: "film",
-  audioOf: [version("first", [["first-en", "eng"]]), version("second", [["second-en", "eng"], ["second-fr", "fra"]])],
-  subtitlesOf: [textsOf("first", "first-sub"), textsOf("second", "second-sub")],
-};
-
-async function twoVersionsOpen(options: FakeOptions) {
-  const fake = fakeServer(options);
-  const session = createSession(twoVersions, fake.server, () => undefined, [], origin);
-  session.attach(new FakeVideo());
-  session.open();
-  await settle();
-  return { ...fake, session };
-}
-
-test("a kept subtitle leaves the version of a kept sound the server won't send", withTimers(async () => {
-  const { session, started } = await twoVersionsOpen({ kept: showKept, refuseRequest: notThatSound("second-fr") });
-  assert.deepEqual(asks(started), [["second-fr", "second-sub"], ["second-fr", undefined], [undefined, "first-sub"]]);
+test("a kept subtitle the server stops sending as it moves the film is told of", withTimers(async () => {
+  const delivery = { revision: 1, versionId: "version", selectedAudioTrackId: "e2-fr", selectedSubtitleTrackId: null, how: playback("moved", 0).how };
+  const { session, states } = await episodeOpen({ delivery: async () => delivery, reportAnswer: () => ({ kind: "live", endsSoon: false, revision: 1 }) });
+  await passSeconds(10);
+  assert.deepEqual([playingSubtitles(states)?.pickedId, playingSubtitles(states)?.missed], [undefined, { id: "e2-sub" }]);
   session.close();
 }));
 
@@ -4177,12 +4247,6 @@ test("the viewer's Off hides the signs through every later Play", withTimers(asy
   session.close();
 }));
 
-test("a subtitle the profile keeps comes before the signs", withTimers(async () => {
-  const { started, session } = await opened(oneVersion, { kept: { subtitles: { trackId: "full" } } });
-  assert.deepEqual(started.map(subtitlesAsked), [{ ...nothingAsked, track: "full" }]);
-  session.close();
-}));
-
 test("where the film has no subtitle in the saved language, the signs show and what is said of the language is still said", withTimers(async () => {
   const always = { audio: null, subtitles: "always", subtitleLanguage: "fra" } as const;
   const answer = (plain: Playback) => ({ ...plain, ...sentAsText(plain, "signs"), subtitleWishes: { language: "no-track", signs: "shown" } });
@@ -4319,19 +4383,6 @@ test("a subtitle the viewer picked that wouldn't play is still their pick: anoth
   session.close();
 }));
 
-const keptEnglishGone = refusingNamed("e2-sub", "track-unavailable");
-
-test("a kept subtitle refused again after Try again is the same refusal, so it is told once", withTimers(async () => {
-  const { session, states, keeps } = await episodeOpen({ refuseRequest: keptEnglishGone });
-  const told = playingSubtitles(states)?.undeliverable;
-  assert.deepEqual(told, { id: "e2-sub" });
-  session.retry(false);
-  await settle();
-  assert.equal(playingSubtitles(states)?.undeliverable, told);
-  assert.deepEqual(keeps, []);
-  session.close();
-}));
-
 // Answers the next report after `end` is called as a playback the server ended.
 function endingPlayback() {
   let ending = false;
@@ -4343,45 +4394,16 @@ function endingPlayback() {
   return { reportAnswer, end: (session: Session) => ((ending = true), session.visibilityChanged(false)), };
 }
 
-// A kept sound and subtitle play, the server ends the playback, and from then on it refuses what `refuses` says.
-async function restartedWith(refuses: (request: PlayRequest) => CatalogResult<Playback> | undefined, serving: (server: PlaybackServer) => PlaybackServer = (server) => server, before: (session: Session) => Promise<unknown> = async () => undefined, target: Partial<Parameters<typeof createSession>[0]> = {}) {
-  let restarting = false;
-  const server = endingPlayback();
-  const fake = fakeServer({ kept: showKept, reportAnswer: server.reportAnswer, refuseRequest: (request) => (restarting ? refuses(request) : undefined) });
-  const states: SessionState[] = [];
-  const session = createSession({ ...episode, ...target }, serving(fake.server), (state) => states.push(state), [], origin);
-  session.attach(new FakeVideo());
-  session.open();
-  await settle();
-  await before(session);
-  await settle();
-  restarting = true;
-  server.end(session);
-  await settle();
-  return { ...fake, session, states };
-}
+const keptGone = (trackId: string) => trackId === "e2-sub";
 
-test("a kept subtitle the server refuses on a restart is told once the film plays without it, and stays kept", withTimers(async () => {
-  const { session, started, states, keeps } = await restartedWith(keptEnglishGone);
-  assert.deepEqual(asks(started), [["e2-fr", "e2-sub"], ["e2-fr", "e2-sub"], ["e2-fr", undefined]]);
-  assert.deepEqual(playingSubtitles(states)?.undeliverable, { id: "e2-sub" });
+test("a kept subtitle the server can't send is told of once, whatever is asked while it stays away, and stays kept", withTimers(async () => {
+  const server = endingPlayback();
+  const { session, started, states, keeps } = await episodeOpen({ keptUnsent: keptGone, reportAnswer: server.reportAnswer });
+  const told = playingSubtitles(states)?.missed;
+  assert.deepEqual(told, { id: "e2-sub" });
   assert.equal(playingSubtitles(states)?.pickedId, undefined);
-  assert.deepEqual(keeps, []);
-  session.close();
-}));
-
-test("a kept sound refused on a restart is not blamed on the kept subtitle beside it", withTimers(async () => {
-  const { session, started, states } = await restartedWith(notThatSound("e2-fr"));
-  assert.deepEqual(asks(started).slice(1), [["e2-fr", "e2-sub"], ["e2-fr", undefined], [undefined, "e2-sub"]]);
-  assert.equal(playingSubtitles(states)?.undeliverable, undefined);
-  session.close();
-}));
-
-test("a refused kept subtitle stays the same refusal through a restart, a pick of sound and a failure", withTimers(async () => {
-  const server = endingPlayback();
-  const { session, started, states } = await episodeOpen({ refuseRequest: keptEnglishGone, reportAnswer: server.reportAnswer });
-  const told = playingSubtitles(states)?.undeliverable;
   const steps = [
+    () => session.retry(false),
     () => server.end(session),
     () => session.chooseAudio("e2-en"),
     () => void session.videoFailed(undefined).then(() => session.retry(false)),
@@ -4391,106 +4413,73 @@ test("a refused kept subtitle stays the same refusal through a restart, a pick o
     step();
     await settle();
     assert.ok(started.length > asked);
-    assert.equal(playingSubtitles(states)?.undeliverable, told);
+    assert.equal(playingSubtitles(states)?.missed, told);
   }
+  assert.deepEqual(keeps, [["show", "audio", "e2-en"]]);
   session.close();
 }));
 
-test("a kept subtitle the viewer turned off and on again is told of where a restart refuses it", withTimers(async () => {
-  const offAndOn = async (session: Session) => {
-    session.clearSubtitlePick(true);
-    await session.chooseSubtitles("e2-sub", true);
-  };
-  const { session, states } = await restartedWith(keptEnglishGone, undefined, offAndOn);
-  assert.deepEqual(playingSubtitles(states)?.undeliverable, { id: "e2-sub" });
-  // It is told of as the kept subtitle, not marked as a pick of this visit that failed.
-  assert.equal(playingSubtitles(states)?.refusedId, undefined);
-  session.close();
-}));
-
-test("a restart tells of the subtitle it was refused, not one the profile came to keep while it asked", withTimers(async () => {
-  let kept: KeptPicks = showKept;
-  let land = () => undefined as void;
-  const landed = new Promise<void>((resolve) => (land = resolve));
-  let saves = 0;
-  let hold: ReturnType<typeof holdingPlay> | undefined;
-  // The first pick reaches the profile while the restart is being refused; the second is still on its way.
-  const slowToKeep = (server: PlaybackServer): PlaybackServer => ({
-    ...(hold = holdingPlay(server, 4)).gated,
-    keptPicks: async () => kept,
-    keepPick: async () => {
-      saves += 1;
-      if (saves > 1) return new Promise<boolean>(() => undefined);
-      await landed;
-      kept = { ...showKept, subtitles: { trackId: "e2-other" } };
-      return true;
-    },
-  });
-  const anotherThenBack = async (session: Session) => {
-    await session.chooseSubtitles("e2-other");
-    await session.chooseSubtitles("e2-sub");
-  };
-  const twoSubtitles = { subtitlesOf: [subtitleList([["e2-sub", "eng"], ["e2-other", "jpn"]])] };
-  const { session, states } = await restartedWith(keptEnglishGone, slowToKeep, anotherThenBack, twoSubtitles);
-  await hold?.asked;
-  land();
-  await settle();
-  hold?.release();
-  await settle();
-  assert.deepEqual(playingSubtitles(states)?.undeliverable, { id: "e2-sub" });
-  session.close();
-}));
-
-test("a kept subtitle that came back with Try again is told of again where a later restart refuses it", withTimers(async () => {
+test("a kept subtitle that came back with Try again is told of again where a later restart goes without it", withTimers(async () => {
   const server = endingPlayback();
-  let refusing = true;
-  const { session, states } = await episodeOpen({ refuseRequest: (request) => (refusing ? keptEnglishGone(request) : undefined), reportAnswer: server.reportAnswer });
-  const told = playingSubtitles(states)?.undeliverable;
-  refusing = false;
+  let gone = true;
+  const { session, states } = await episodeOpen({ keptUnsent: (trackId) => gone && keptGone(trackId), reportAnswer: server.reportAnswer });
+  const told = playingSubtitles(states)?.missed;
+  gone = false;
   session.retry(false);
   await settle();
   assert.equal(playingSubtitles(states)?.pickedId, "e2-sub");
-  refusing = true;
+  assert.equal(playingSubtitles(states)?.missed, undefined);
+  gone = true;
   server.end(session);
   await settle();
-  assert.deepEqual(playingSubtitles(states)?.undeliverable, { id: "e2-sub" });
-  assert.notEqual(playingSubtitles(states)?.undeliverable, told);
+  assert.deepEqual(playingSubtitles(states)?.missed, { id: "e2-sub" });
+  assert.notEqual(playingSubtitles(states)?.missed, told);
   session.close();
 }));
 
-test("a kept subtitle is not told of where the Play without it is refused or fails too", withTimers(async () => {
-  const unavailable = { kind: "refused", reason: "track-unavailable", action: "retry" } as const;
-  const busy = { kind: "refused", reason: "machines-busy", action: "retry" } as const;
-  for (const [second, status] of [[{ kind: "failed" }, "failed"], [busy, "refused"]] as const) {
-    const { session, states, keeps } = await episodeOpen({ startRefusal: (count) => (count === 0 ? unavailable : second) });
-    assert.deepEqual(states.map((state) => state.status), [status]);
-    assert.deepEqual(keeps, []);
+test("a kept subtitle nothing could send can't be chosen, as signs can't; one a new Play may send can", withTimers(async () => {
+  for (const [reason, told] of [["player-cannot-show", ["full", undefined]], ["not-yet", [undefined, "full"]]] as const) {
+    const { session, states } = await opened(oneVersion, { kept: { subtitleTrackId: "full" }, keptUnsent: () => true, answer: (answer) => ({ ...answer, ...unsent("full", reason) }) });
+    const { undeliverable, missed } = playingSubtitles(states) ?? {};
+    assert.deepEqual([undeliverable?.id, missed?.id], told);
     session.close();
   }
 }));
 
-test("Off chosen while a restart refusing the kept subtitle is unanswered leaves nothing said of it", withTimers(async () => {
-  // The restart's refused Play, then the one without the subtitle.
-  for (const nth of [2, 3]) {
-    let hold: ReturnType<typeof holdingPlay> | undefined;
-    const { session, states } = await restartedWith(keptEnglishGone, (server) => (hold = holdingPlay(server, nth)).gated);
-    await hold?.asked;
-    session.clearSubtitlePick();
-    hold?.release();
-    await settle();
-    assert.equal(playingSubtitles(states)?.undeliverable, undefined, `Play ${nth}`);
-    session.close();
-  }
+test("a kept subtitle the server can't send is told of beside the signs that show in its place", withTimers(async () => {
+  const { session, states } = await opened(oneVersion, { kept: { subtitleTrackId: "full" }, keptUnsent: () => true, answer: signsNotYet });
+  assert.deepEqual([playingSubtitles(states)?.pickedId, playingSubtitles(states)?.missed], ["signs", { id: "full" }]);
+  session.close();
 }));
 
-test("turning subtitles off or choosing another after a refusal drops what was to be said of it", withTimers(async () => {
+test("turning subtitles off or choosing another after a kept one wasn't sent drops what was to be said of it", withTimers(async () => {
   for (const choose of [(session: Session) => session.clearSubtitlePick(true), (session: Session) => void session.chooseSubtitles("another", true)]) {
-    const { session, states } = await episodeOpen({ refuseRequest: keptEnglishGone });
+    const { session, states } = await episodeOpen({ keptUnsent: keptGone });
     choose(session);
     await settle();
-    assert.equal(playingSubtitles(states)?.undeliverable, undefined);
+    assert.equal(playingSubtitles(states)?.missed, undefined);
     session.close();
   }
+}));
+
+test("Off chosen while a restart without the kept subtitle is unanswered leaves nothing said of it", withTimers(async () => {
+  const server = endingPlayback();
+  let gone = false;
+  const fake = fakeServer({ kept: showKept, keptUnsent: () => gone, reportAnswer: server.reportAnswer });
+  const hold = holdingPlay(fake.server, 2);
+  const states: SessionState[] = [];
+  const session = createSession(episode, hold.gated, (state) => states.push(state), [], origin);
+  session.attach(new FakeVideo());
+  session.open();
+  await settle();
+  gone = true;
+  server.end(session);
+  await hold.asked;
+  session.clearSubtitlePick();
+  hold.release();
+  await settle();
+  assert.equal(playingSubtitles(states)?.missed, undefined);
+  session.close();
 }));
 
 // The sound the session says is waiting for its Play, where the film shows.
@@ -4711,25 +4700,6 @@ test("a pick the server can't make within the limit leaves the film playing", wi
   session.close();
 }));
 
-test("a kept sound or subtitle the server can't fit within the limit never keeps the film from playing", withTimers(async () => {
-  const sound = await openLimited({ limit: () => 720, keptSound: "fr", refuseRequest: (request) => (request.audioTrackId ? overLimit() : undefined) }, { titleId: "film", audioOf: [englishThenFrench] });
-  assert.deepEqual(sound.started.map((request) => request.audioTrackId), ["fr", undefined]);
-  assert.equal(sound.states.at(-1)?.status, "playing");
-  sound.session.close();
-
-  // Refused with the kept sound and without it, the film played without the limit has that sound again.
-  const neither = await openLimited({ limit: () => 720, keptSound: "fr", refuseRequest: (request) => (request.maxPicture ? overLimit(["maxPicture"]) : undefined) }, { titleId: "film", audioOf: [englishThenFrench] });
-  neither.session.playWithoutLimit();
-  await settle();
-  assert.equal(neither.started.at(-1)?.audioTrackId, "fr");
-  neither.session.close();
-
-  const subtitle = await episodeOpen({ limit: () => 720, refuseRequest: (request) => (request.subtitleTrackId ? overLimit() : undefined) });
-  assert.equal(subtitle.started.at(-1)?.subtitleTrackId, undefined);
-  assert.equal(subtitle.states.at(-1)?.status, "playing");
-  subtitle.session.close();
-}));
-
 test("a new limit sends the last place before the old playback ends", withTimers(async () => {
   const { session, calls, reports, ended, video } = await openLimited({ limit: () => 720 });
   video.currentTime = 30;
@@ -4739,24 +4709,6 @@ test("a new limit sends the last place before the old playback ends", withTimers
   assert.deepEqual([reports[0]?.id, reports[0]?.report.positionMs], ["p1", 30_000]);
   assert.deepEqual(ended.map(({ id }) => id), ["p1"]);
   session.close();
-}));
-
-test("a kept track the title no longer has is left out, and the film plays", withTimers(async () => {
-  const gone = { kind: "refused", reason: "track-not-found", action: "reload" } as const;
-  const sound = fakeServer({ keptSound: "fr", startRefusal: (count) => (count === 0 ? gone : undefined) });
-  const states: SessionState[] = [];
-  const session = createSession({ titleId: "film", audioOf: [englishThenFrench] }, sound.server, (state) => states.push(state), [], origin);
-  session.attach(new FakeVideo());
-  session.open();
-  await settle();
-  assert.deepEqual(sound.started.map((request) => request.audioTrackId), ["fr", undefined]);
-  assert.equal(states.at(-1)?.status, "playing");
-  session.close();
-
-  const subtitle = await episodeOpen({ startRefusal: (count) => (count === 0 ? gone : undefined) });
-  assert.deepEqual(asks(subtitle.started), [["e2-fr", "e2-sub"], ["e2-fr", undefined]]);
-  assert.equal(subtitle.states.at(-1)?.status, "playing");
-  subtitle.session.close();
 }));
 
 test("a film whose file changed while it played stops and says where, rather than playing the new file unasked", withTimers(async () => {
@@ -5039,6 +4991,8 @@ test("the subtitle switched to stays through reports and a move, whatever the se
     await passSeconds(10);
     const kept = versionId === "version" ? "sdh" : "small-sdh";
     assert.equal(film.subtitles()?.pickedId, kept);
+    const state = film.states.at(-1);
+    assert.equal(state?.status === "playing" && state.kept.subtitles, kept);
     assert.equal(film.subtitles()?.missed, undefined);
     assert.equal(film.textLink(), `${kept}/text.vtt`);
     assert.equal(playingSource(film.states), film.source);
@@ -5134,7 +5088,7 @@ test("a picked subtitle that doesn't play leaves later Plays saying Off", withTi
 
 test("with a kept subtitle, a picked one that doesn't play leaves later Plays saying Off until Try again", withTimers(async () => {
   let refusing = false;
-  const { session, started } = await episodeOpen({ refusePick: () => refusing });
+  const { session, started, states } = await episodeOpen({ refusePick: () => refusing });
   refusing = true;
   assert.equal(await session.chooseSubtitles("e2-other"), "off");
   refusing = false;
@@ -5144,23 +5098,18 @@ test("with a kept subtitle, a picked one that doesn't play leaves later Plays sa
 
   session.retry(false);
   await settle();
-  assert.deepEqual(saidOfSubtitles(started.at(-1)), { subtitleTrackId: "e2-sub" });
+  assert.deepEqual(saidOfSubtitles(started.at(-1)), {});
+  assert.equal(playingSubtitles(states)?.pickedId, "e2-sub");
   session.close();
 }));
 
-test("a subtitle refused as the film starts, picked or kept, is left out by a Play that says Off", withTimers(async () => {
+test("a picked subtitle refused as the film starts is left out by a Play that says Off", withTimers(async () => {
   const unavailable = { kind: "refused", reason: "track-unavailable", action: "retry" } as const;
   const startRefusal = (count: number) => (count === 0 ? unavailable : undefined);
   const picked = await opened({ subtitleTrackId: "sdh" }, { languages: always, startRefusal });
   assert.deepEqual(saidOfSubtitles(picked.started.at(-1)), saidOff);
   picked.session.close();
 
-  const kept = await episodeOpen({ languages: always, startRefusal });
-  assert.deepEqual(saidOfSubtitles(kept.started.at(-1)), saidOff);
-  kept.session.chooseAudio("e2-en");
-  await settle();
-  assert.deepEqual(saidOfSubtitles(kept.started.at(-1)), saidOff);
-  kept.session.close();
 }));
 
 test("a subtitle switched to ends Off, so a version without it is asked for with no Off", withTimers(async () => {

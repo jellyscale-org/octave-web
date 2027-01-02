@@ -42,7 +42,7 @@ async function signedInKeeping(page: Page, language: string | null): Promise<str
 }
 
 const picks = `${fakeServerAddress}api/v1/titles/film-rooms/track-picks`;
-const keptFrench = { audioTrackId: "rooms-fr", subtitleTrackId: null };
+const keptFrench = { audioTrackId: "rooms-fr", subtitleTrackId: null, subtitlesOff: false };
 
 async function keepsFrench(page: Page) {
   const headers = { "jellyscale-page-key": await signedInKeeping(page, null) };
@@ -54,9 +54,9 @@ async function keepsFrench(page: Page) {
 async function failsInFrench(page: Page) {
   await keepsFrench(page);
   await page.context().clearCookies({ name: "fake-pick" });
-  const asked = page.waitForRequest(isPlay);
+  const answered = page.waitForResponse((response) => isPlay(response.request()));
   await page.goto(watchRooms);
-  expect(((await asked).postDataJSON() as { audioTrackId?: string }).audioTrackId).toBe("rooms-fr");
+  expect(((await (await answered).json()) as { selectedAudioTrackId?: string }).selectedAudioTrackId).toBe("rooms-fr");
   await playing(page);
   return () => page.locator("video").evaluate((element: HTMLVideoElement) => {
     Object.defineProperty(element, "error", { value: { code: 4 }, configurable: true });

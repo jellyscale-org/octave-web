@@ -1,9 +1,9 @@
 import type { Playback, PlaybackDelivery } from "../contract/answers.ts";
 import type { Action, CannotPlay, DeviceStatement, PlayRequest, PlaybackReport } from "../contract/models.ts";
 import type { SessionAudio } from "./audioChoices.ts";
-import type { Track, Version } from "../contract/models.ts";
+import type { Track, TrackPicks, Version } from "../contract/models.ts";
 import type { PictureLimit } from "../data/pictureLimit.ts";
-import type { KeptPicks } from "../data/keptPicks.ts";
+import type { TrackKind } from "../data/keptPicks.ts";
 import type { CatalogResult } from "../data/catalog.ts";
 import type { Languages } from "../data/languagePreferences.ts";
 import type { ReportResult } from "../data/playbacks.ts";
@@ -29,11 +29,12 @@ export interface PlaybackServer {
   typePlays(type: string): boolean;
   // The profile's languages, for the hints on Play; none when they can't be read.
   languages(signal: AbortSignal): Promise<Languages | undefined>;
-  // The tracks the profile keeps for a film or a show, which come before its languages; none of a kind where nothing
-  // is kept or it can't be read.
-  keptPicks(titleId: string, signal: AbortSignal): Promise<KeptPicks>;
-  // Keeps the track as the profile's choice of its kind for a film or a show, or with null none; false where it wasn't.
-  keepPick(titleId: string, kind: "audio" | "subtitle", track: Track | null, among?: readonly Track[]): Promise<boolean>;
+  // What this page last saved as the profile's choice for a film or a show, once a save on its way has had a moment to
+  // land; none where nothing was saved.
+  savedPicks(titleId: string, signal: AbortSignal): Promise<TrackPicks | undefined>;
+  // Keeps the track, Off, or with null no subtitle, as the profile's choice of its kind for a film or a show. Answers what
+  // the server then keeps, or nothing where the save failed.
+  keepPick(titleId: string, kind: TrackKind, chosen: Track | "off" | null): Promise<TrackPicks | undefined>;
   // A subtitle's WebVTT at a link inside the media link, asked without any credential; none if it doesn't load.
   subtitleText(mediaLink: string, link: string, signal: AbortSignal): Promise<string | undefined>;
   // The viewer's Picture limit as this browser keeps it now.
@@ -61,7 +62,7 @@ export interface SessionSubtitles {
   readonly refusedId?: string;
   // The subtitle a Play was last refused as one the server can't deliver, a new record for each refusal.
   readonly undeliverable?: { readonly id: string };
-  // Signs a Play was to bring and didn't, with nothing wrong in the track, a new record for each.
+  // Signs or a kept subtitle a Play was to bring and didn't, a new record for each.
   readonly missed?: { readonly id: string };
 }
 
@@ -73,6 +74,8 @@ export type SubtitleOutcome = "playing" | "off" | "overtaken";
 export interface KeptIds {
   readonly audio?: string;
   readonly subtitles?: string;
+  // The profile keeps subtitles off.
+  readonly subtitlesOff?: boolean;
 }
 
 export type SessionState =
@@ -112,8 +115,6 @@ export interface PlaybackTarget {
   versions?: readonly Version[];
   // The viewer picked versionId by hand, not a track in it.
   versionPicked?: boolean;
-  // Never sent: where no version is asked for, kept tracks are looked up in this one.
-  shownVersionId?: string;
 }
 
 export type SessionVideo = Pick<HTMLVideoElement, "currentTime" | "paused" | "readyState" | "addEventListener" | "removeEventListener">;
@@ -141,7 +142,7 @@ export interface Session {
   subtitleNotLoaded(trackId: string): void;
   // The viewer turned subtitles off, or chose one the stream carries (carried): the player switches at once, with no
   // Play, and no later Play carries a subtitle pick; after Off each says so. Unless for this play only, the profile
-  // then keeps no subtitle choice.
+  // then keeps Off, or after a carried one no subtitle choice.
   clearSubtitlePick(thisPlayOnly?: boolean, carried?: boolean): void;
   // The page hidden or shown again.
   visibilityChanged(hidden: boolean): void;

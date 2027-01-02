@@ -601,9 +601,9 @@ test("profile and language preference answers decode strictly, and their languag
   assert.throws(() => decodePlayabilityAnswer({ versions: [{ id: "one", playableHere: { playable: false, reason: "device-cannot-play", action: "choose-another", renditions: [rendition] } }] }), /present/);
   assert.throws(() => decodePlayabilityAnswer({ versions: [{ id: "one", playableHere: { playable: true, renditions: [{ id: "one", delivery: "hls" }] } }] }), /not an object/);
 
-  assert.deepEqual(decodeTrackPicks({ audioTrackId: "audio.1", subtitleTrackId: null }), { audioTrackId: "audio.1", subtitleTrackId: null });
-  assert.deepEqual(decodeTrackPicks({ AUDIOTRACKID: null, subtitleTrackId: "sub.0" }), { audioTrackId: null, subtitleTrackId: "sub.0" });
-  assert.throws(() => decodeTrackPicks({ audioTrackId: "audio.1" }), /not a string/);
+  assert.deepEqual(decodeTrackPicks({ audioTrackId: "audio.1", subtitleTrackId: null, subtitlesOff: true }), { audioTrackId: "audio.1", subtitleTrackId: null, subtitlesOff: true });
+  assert.deepEqual(decodeTrackPicks({ AUDIOTRACKID: null, subtitleTrackId: "sub.0", subtitlesOff: false }), { audioTrackId: null, subtitleTrackId: "sub.0", subtitlesOff: false });
+  assert.throws(() => decodeTrackPicks({ audioTrackId: "audio.1", subtitlesOff: false }), /not a string/);
 });
 
 test("a nullable list and a nullable reference keep their wire types", () => {

@@ -102,7 +102,7 @@ function Playback({ details, versionId, resumeAt, fromStart, picks }: { details:
   const ready = readyVersions(details.versions);
   // A show keeps one choice for all its episodes.
   const picksTitleId = details.kind === "episode" ? details.showId : details.id;
-  const playback = usePlayback({ titleId: details.id, versionId, resumeAt, fromStart, audioTrackId: picks.audioTrackId, subtitleTrackId: choosablePick(details.versions, picks.subtitleTrackId), subtitlesOff: picks.subtitlesOff, subtitles, audioOf: tracksByVersion(ready, "audio"), subtitlesOf: tracksByVersion(ready, "subtitle"), picksTitleId, versions: ready, versionPicked: picks.versionPicked, shownVersionId: picks.shownVersionId }, video);
+  const playback = usePlayback({ titleId: details.id, versionId, resumeAt, fromStart, audioTrackId: picks.audioTrackId, subtitleTrackId: choosablePick(details.versions, picks.subtitleTrackId), subtitlesOff: picks.subtitlesOff, subtitles, audioOf: tracksByVersion(ready, "audio"), subtitlesOf: tracksByVersion(ready, "subtitle"), picksTitleId, versions: ready, versionPicked: picks.versionPicked }, video);
   const { state } = playback;
   useForgetStartOver(state.status === "playing");
   const heldByScreen = useScreenHeldHdr(state.status === "playing" ? state.audio : undefined);
@@ -185,7 +185,7 @@ function Playback({ details, versionId, resumeAt, fromStart, picks }: { details:
         startingAgain={state.startingAgain}
         onLimit={playback.limitChanged}
         subtitles={subtitleColumn}
-        kept={{ title, sound: soundId !== undefined && state.kept.audio === soundId, subtitleId: state.kept.subtitles }}
+        kept={{ title, sound: soundId !== undefined && state.kept.audio === soundId, subtitleId: state.kept.subtitles, subtitlesOff: state.kept.subtitlesOff }}
         unmet={unmet}
         subtitlesOff={picks.subtitlesOff}
         pickedSubtitle={picks.subtitleTrackId}

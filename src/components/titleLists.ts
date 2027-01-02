@@ -1,8 +1,9 @@
-import type { NamedTrack } from "../data/titleDetails.ts";
+import type { Version } from "../contract/models.ts";
+import { keepPick, type TrackKind } from "../data/keptPicks.ts";
+import { namedTracks, sayingOriginal } from "../data/titleDetails.ts";
 import { words } from "../words.ts";
 import type { Choice } from "./ChoiceMenu.tsx";
-import { chosenSubtitle, subtitleChoices } from "./subtitleChoices.ts";
-import { chosenTrack } from "./trackChoices.ts";
+import { subtitleChoices, subtitlesOff } from "./subtitleChoices.ts";
 
 // A list a title's More opens in place of its rows, and the row that opens it.
 export interface TitleList {
@@ -10,7 +11,7 @@ export interface TitleList {
   label: string;
   // Said under the list's name, which then heads the choices and is their way back.
   note?: string;
-  // What is in use, said on the row. None until the title's tracks arrive.
+  // What is in use, said on the row. None until it is known.
   value?: string;
   // With none the row only says what is in use. A lone sound is still listed, as its row cuts a long name.
   choices: readonly Choice[];
@@ -19,37 +20,53 @@ export interface TitleList {
 }
 
 interface Tracks {
-  audio: readonly NamedTrack[];
-  subtitles: readonly NamedTrack[];
-  chosenAudio: string | undefined;
-  chosenSubtitles: string | undefined;
+  // The version that will play.
+  version: Version | undefined;
+  // What its Play starts on, where that is known.
+  inUse: { audio?: string; subtitles?: string };
+  // What a pick is kept for, the film or the whole show; none for a sample.
+  keptId: string | undefined;
   onAudio: (id: string) => void;
   onSubtitles: (id: string) => void;
 }
 
 // Audio and Subtitles, as the version that will play has them; neither where it has no sound to name.
-export function trackLists({ audio, subtitles, chosenAudio, chosenSubtitles, onAudio, onSubtitles }: Tracks): TitleList[] {
-  const playing = chosenTrack(audio, chosenAudio);
-  if (!playing) return [];
+export function trackLists({ version, inUse, keptId, onAudio, onSubtitles }: Tracks): TitleList[] {
+  const listed = version?.tracks ?? [];
+  const sounds = namedTracks(version, "audio").map((named) => ({ ...named, name: sayingOriginal(named.name, named.track, listed) }));
+  if (sounds.length === 0) return [];
+  const subtitles = namedTracks(version, "subtitle", undefined, [inUse.subtitles]);
   const off = words["tracks.off"]();
-  const subtitle = chosenSubtitle(subtitles, chosenSubtitles);
-  const subtitleName = subtitles.find((named) => named.track.id === subtitle)?.name ?? off;
+  const subtitleName = inUse.subtitles === subtitlesOff ? off : subtitles.find((named) => named.track.id === inUse.subtitles)?.name;
+
+  // Kept as the player keeps it.
+  function keep(kind: TrackKind, id: string) {
+    const track = listed.find((item) => item.id === id);
+    if (keptId !== undefined) void keepPick(keptId, kind, id === subtitlesOff ? "off" : (track ?? null));
+  }
+
   return [
     {
       key: "audio",
       label: words["heading.audio"](),
-      value: playing.name,
-      choices: audio.map((named) => ({
-        id: named.track.id, label: named.name, detail: named.detail, stacked: named.detail !== undefined, selected: named === playing,
+      value: sounds.find((named) => named.track.id === inUse.audio)?.name,
+      choices: sounds.map(({ track, name, detail }) => ({
+        id: track.id, label: name, detail, stacked: detail !== undefined, selected: track.id === inUse.audio,
       })),
-      onPick: onAudio,
+      onPick: (id) => {
+        onAudio(id);
+        keep("audio", id);
+      },
     },
     {
       key: "subtitles",
       label: words["heading.subtitles"](),
       value: subtitles.length === 0 ? words["details.noSubtitlesInFile"]() : subtitleName,
-      choices: subtitleChoices(subtitles, subtitle, off),
-      onPick: onSubtitles,
+      choices: subtitleChoices(subtitles, inUse.subtitles, off),
+      onPick: (id) => {
+        onSubtitles(id);
+        keep("subtitle", id);
+      },
     },
   ];
 }

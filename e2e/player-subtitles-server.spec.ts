@@ -194,9 +194,9 @@ test("a reload keeps the subtitle chosen in the player, and Off too; a fresh pla
   expect((await choose(page, english)).subtitleTrackId).toBe("rooms-en-sub");
   await expect(row(page, english)).toHaveAttribute("aria-checked", "true");
   await page.goto(titleRooms);
-  const fresh = page.waitForRequest(isPlay);
+  const fresh = page.waitForResponse((response) => isPlay(response.request()));
   await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
-  expect(((await fresh).postDataJSON() as PlayBody).subtitleTrackId).toBe("rooms-en-sub");
+  expect(((await (await fresh).json()) as { selectedSubtitleTrackId?: string }).selectedSubtitleTrackId).toBe("rooms-en-sub");
 
   // Nor to another title.
   const other = page.waitForRequest((request) => isPlay(request) && (request.postDataJSON() as PlayBody).titleId === "film-229");

@@ -10,7 +10,7 @@ export interface NoticeHandle {
   // The one notice in the place; the warning that the film may stop always takes it from the other.
   readonly showing: "endsSoon" | "refusedSound" | "lostSubtitles" | "slowSubtitles" | "smallWindow" | undefined;
   // The subtitles the note about lost ones tells of.
-  readonly lostTrack: string | undefined;
+  readonly lost: LostSubtitles | undefined;
   // The subtitles still on their way.
   readonly slowTrack: string | undefined;
   // The warning has had its time on its own: it only comes and goes with the bar now, and is not announced again.
@@ -147,7 +147,7 @@ export function useNotice({ endsSoon, forecasts, refusedSound, onSoundTold, lost
     setClosed(true);
   }, [forecasts]);
 
-  const notice = { besideBar: !alone, sound, lostTrack: due?.track, slowTrack: slow?.label, close };
+  const notice = { besideBar: !alone, sound, lost: due, slowTrack: slow?.label, close };
   if (menuOpen) return { ...notice, showing: undefined };
   if (warning) return { ...notice, showing: "endsSoon" };
   return { ...notice, showing: noteShowing(sound !== undefined, failure !== undefined, slowShowing, smallDue && smallNote === "up") };

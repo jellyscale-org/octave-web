@@ -138,7 +138,7 @@ for (const title of [film, episode]) {
     await expect.poll(() => plays.length).toBe(1);
     expect(plays[0]?.body.versionId).toBeUndefined();
     expect(asks.map((ask) => ask.path)).toEqual([`/api/v1/titles/${title.asks}/playability`]);
-    expect(asks[0]?.body).toEqual({ device: plays[0]?.body.device });
+    expect(asks[0]?.body.device).toEqual(plays[0]?.body.device);
   });
 
   test(`${title.kind}: where the first version can't play, Play takes and names the next, and its row can't be chosen`, async ({ page }) => {
@@ -362,7 +362,8 @@ test("a late answer that moves Play to another version drops the track picked in
   await cookie(page, "fake-cannot-play", film.first);
   const answer = await holdAnswer(page);
   await page.goto(film.address);
-  await openList(page, new RegExp(`^${words["heading.audio"]()} `));
+  // With no answer yet, the row names no sound.
+  await openList(page, words["heading.audio"]());
   await page.getByRole("menuitemradio", { name: /French/ }).click();
   await answer();
   await expect(primary(page)).toHaveAccessibleName(/1080p/);
@@ -386,7 +387,7 @@ test("a late answer that moves Play to another version keeps Subtitles Off", asy
   await cookie(page, "fake-cannot-play", film.first);
   const answer = await holdAnswer(page);
   await page.goto(film.address);
-  await openList(page, new RegExp(`^${words["heading.subtitles"]()} `));
+  await openList(page, words["heading.subtitles"]());
   await page.getByRole("menuitemradio", { name: new RegExp(`^${words["tracks.off"]()}`) }).click();
   await answer();
   await expect(primary(page)).toHaveAccessibleName(/1080p/);

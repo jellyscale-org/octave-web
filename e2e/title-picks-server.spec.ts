@@ -168,7 +168,7 @@ test("a title page's pick the server refuses keeps the film playing, its row say
   await expect(audioRow(page, "English 5.1, AAC")).toHaveAttribute("aria-checked", "true");
 });
 
-test("a reload of the player keeps the pick, and the next Play from the title page asks for the kept sound", async ({ page }) => {
+test("a reload of the player keeps the pick, and the next Play from the title page leaves the kept sound to the server", async ({ page }) => {
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
   await pick(page, "Audio English 5.1, AAC", "French 5.1, Opus");
@@ -179,10 +179,13 @@ test("a reload of the player keeps the pick, and the next Play from the title pa
   await page.reload();
   expect(((await again).postDataJSON() as PlayBody).audioTrackId).toBe("rooms-fr");
 
-  // Opened afresh from the title page, More shows the kept sound and Play asks for it.
+  // Opened afresh from the title page, More shows the kept sound, which the server plays without being told.
   await page.goto(titleRooms);
   await expectInUse(page, "Audio French 5.1, Opus");
-  expect((await playFromTitle(page)).audioTrackId).toBe("rooms-fr");
+  expect((await playFromTitle(page)).audioTrackId).toBeUndefined();
+  await filmOpened(page);
+  await openTracks(page);
+  await expect(audioRow(page, "French 5.1, Opus")).toHaveAttribute("aria-checked", "true");
 });
 
 test("an Off chosen in the title page starts the film with subtitles off, though the stream offers one", async ({ page }) => {
@@ -250,12 +253,13 @@ test("a title page's subtitle pick the server refuses is told over the film, and
 });
 
 test("a refused sound and a refused subtitle are each told over the film, one after the other", async ({ page }) => {
-  await cookies(page, [...streamedSubtitles, { name: "fake-pick", value: "refused" }]);
+  await cookies(page, streamedSubtitles);
   await seedSignIn(page, page.request);
   await page.goto(titleRooms);
   await pick(page, "Audio English 5.1, AAC", "French 5.1, Opus");
   // The French sound brings the film's French signs, and More names them.
   await pick(page, "Subtitles French · Signs & foreign", "English · Deaf & hard of hearing");
+  await cookies(page, [{ name: "fake-pick", value: "refused" }]);
   await page.getByRole("button", { name: /^12 Rooms, Play, Ends at / }).click();
   await filmOpened(page);
   await expect(notice(page)).toContainText("French");
