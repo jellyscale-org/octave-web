@@ -67,7 +67,14 @@ test("more than 60 matches load 60 at a time as the viewer reaches the end", asy
 
 test("a search whose order changed starts again without a word", async ({ page }) => {
   const sent = recordRequests(page);
-  await page.route((address) => address.pathname === searchPath && address.searchParams.has("from"), refusal("list-changed", "reload", 400), { times: 1 });
+  // The route stays after its one refusal: a route that runs out turns interception off just as the search starts
+  // again, and Playwright can then leave that request out of `sent`.
+  let refused = false;
+  await page.route((address) => address.pathname === searchPath && address.searchParams.has("from"), (route) => {
+    if (refused) return route.continue();
+    refused = true;
+    return refusal("list-changed", "reload", 400)(route);
+  });
   await openSignedIn(page, "yew");
   await screenReady(page, "“yew”");
   await results(page).first().focus();
