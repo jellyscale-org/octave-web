@@ -313,6 +313,14 @@ test("another version says why where the server says it wasn't ready, and that a
   assert.deepEqual(shown.notes, ["This device can’t open this kind of file, so it’s repackaged as it plays.", "Playing another version of this film."]);
 });
 
+test("how it plays names each picture by both its sides", () => {
+  const narrow = { codec: "h264", width: 1440, height: 1080, hdr: "sdr" };
+  const converted = view(how({ picture: { ...kept, sent: "re-encoded", width: 960, height: 720, filmWidth: 1440, filmHeight: 1080 } }));
+  assert.deepEqual(rowOf(converted.rows, "Picture"), { part: "Picture", film: "1080p", here: "720p", differs: true });
+  const smaller = { ...narrow, width: 960, height: 720 };
+  assert.equal(versionPlaying({ asked: "a", because: "not-ready" }, narrow, smaller), "Playing the 720p version, because the 1080p one isn’t ready yet.");
+});
+
 test("a limit is named only where it changed what was sent, each part with its own cause", () => {
   const to720 = { ...fourK, sent: "re-encoded", width: 1280, height: 720, filmWidth: 3840, filmHeight: 2160, shown: "sdr" };
   const stereo = { sent: "converted", codec: "aac", channels: 2, filmCodec: "truehd", filmChannels: 8 };

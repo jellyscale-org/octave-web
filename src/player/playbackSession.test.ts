@@ -4656,7 +4656,7 @@ const overLimit = (playsWithout?: readonly string[]): CatalogResult<Playback> =>
 
 test("Play without the limit is offered only where removing the limit is all it takes, for this play only", withTimers(async () => {
   const { session, started, states } = await openLimited({ limit: () => 720, refuseRequest: (request) => (request.maxPicture ? overLimit(["maxPicture"]) : undefined) });
-  assert.deepEqual(states.at(-1), { status: "refused", reason: "picture-limit-not-met", action: "choose-another", unmet: { limit: 720, picked: false, plays: 3840 } });
+  assert.deepEqual(states.at(-1), { status: "refused", reason: "picture-limit-not-met", action: "choose-another", unmet: { limit: 720, picked: false, plays: "4K" } });
 
   session.playWithoutLimit();
   await settle();
@@ -4678,12 +4678,25 @@ test("Play without the limit is offered only where removing the limit is all it 
 test("a refusal under a limit calls a picked picture larger only where it is, and names the film's size only where all versions agree", withTimers(async () => {
   const small: Version = { ...largeFilm, id: "small", picture: { codec: "h264", width: 1280, height: 720, hdr: "sdr" } };
   const cases = [
-    { target: { versions: [largeFilm], versionId: "version", versionPicked: true }, unmet: { limit: 540, picked: true, plays: 3840 } },
-    { target: { versions: [largeFilm, small], versionId: "small", versionPicked: true }, unmet: { limit: 540, picked: true, plays: 1280 } },
+    { target: { versions: [largeFilm], versionId: "version", versionPicked: true }, unmet: { limit: 540, picked: true, plays: "4K" } },
+    { target: { versions: [largeFilm, small], versionId: "small", versionPicked: true }, unmet: { limit: 540, picked: true, plays: "720p" } },
     { target: { versions: [largeFilm, small] }, unmet: { limit: 540, picked: false } },
   ];
   for (const { target, unmet } of cases) {
     const { session, states } = await openLimited({ limit: () => 540, refuseRequest: () => overLimit(["maxPicture"]) }, { titleId: "film", ...target });
+    assert.deepEqual((states.at(-1) as { unmet?: object }).unmet, unmet);
+    session.close();
+  }
+}));
+
+test("a refusal under a limit names the film's size by both its sides, and not where that is the limit's own name", withTimers(async () => {
+  const cases = [
+    { width: 1440, height: 1080, limit: 720, unmet: { limit: 720, picked: false, plays: "1080p" } },
+    { width: 1024, height: 768, limit: 720, unmet: { limit: 720, picked: false } },
+  ] as const;
+  for (const { width, height, limit, unmet } of cases) {
+    const versions: Version[] = [{ ...largeFilm, picture: { codec: "h264", width, height, hdr: "sdr" } }];
+    const { session, states } = await openLimited({ limit: () => limit, refuseRequest: () => overLimit(["maxPicture"]) }, { titleId: "film", versions });
     assert.deepEqual((states.at(-1) as { unmet?: object }).unmet, unmet);
     session.close();
   }

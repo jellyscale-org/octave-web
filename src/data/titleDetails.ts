@@ -36,14 +36,15 @@ export function versionProblem(version: Version): string {
 }
 
 function pictureSize(picture: Picture | null): string {
-  return sizeName(picture?.width ?? 0);
+  return sizeName(picture?.width ?? 0, picture?.height ?? 0);
 }
 
-// A picture's size by its width, as a version is named: "4K", "1080p", "720p" or "SD".
-export function sizeName(width: number): string {
-  if (width >= 3840) return words["picture.size4k"]();
-  if (width >= 1920) return words["picture.size1080"]();
-  if (width >= 1280) return words["picture.size720"]();
+// A picture's size, as a version is named, by the server's rule (PictureFormat.size): either side is enough, so a side
+// that isn't known, as 0, leaves the other to name it.
+export function sizeName(width: number, height: number): string {
+  if (width >= 3600 || height >= 2000) return words["picture.size4k"]();
+  if (width >= 1800 || height >= 1000) return words["picture.size1080"]();
+  if (width >= 1200 || height >= 680) return words["picture.size720"]();
   return words["picture.sizeSd"]();
 }
 

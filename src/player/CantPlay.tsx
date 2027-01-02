@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { refusalWords } from "../components/ListStates.tsx";
-import { sizeName } from "../data/titleDetails.ts";
 import { useBackToTitle } from "../components/goBack.ts";
 import { WholeScreenError } from "../components/States.tsx";
 import { startSignIn } from "../signIn/session.ts";
@@ -66,10 +65,9 @@ function stoppedProblem(kind: string, title: string | undefined, placeSeconds: n
 
 // The viewer's own limit can't be met: the way forward is this one play without it.
 function unmetProblem({ limit, picked, plays }: UnmetLimit, kind: string, title: string | undefined): Problem {
-  const filmSize = plays === undefined ? "" : sizeName(plays);
   return {
     heading: words["reason.server.picture-limit-not-met.title"](named(kind, title)),
-    body: words["reason.server.picture-limit-not-met.body"]({ picked: picked ? "yes" : "other", size: limitSize(limit), known: filmSize ? "yes" : "other", filmSize }),
+    body: words["reason.server.picture-limit-not-met.body"]({ picked: picked ? "yes" : "other", size: limitSize(limit), known: plays ? "yes" : "other", filmSize: plays ?? "" }),
     offer: "without-limit",
   };
 }
