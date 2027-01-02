@@ -526,7 +526,7 @@ test("a film whose file can't be fetched with the device offline says the connec
   const alert = page.getByRole("alert");
   await expect(alert.getByRole("heading")).toHaveText(words["reason.octave.lost-connection.title"]({ address: new URL(fakeServerAddress).host }));
   await expect(alert).toContainText(words["reason.octave.lost-connection.body"]({ address: new URL(fakeServerAddress).host }));
-  await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
+  await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" }));
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
   await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
 });
@@ -570,7 +570,7 @@ test("only a refusal saying this device can't play the title names the device; a
   await expect(alert).toContainText(words["reason.octave.play-cannot-play-yet.title"](film));
   await expect(alert).toContainText(words["reason.octave.play-cannot-play-yet.body"]());
   await expect(alert).not.toContainText(words["reason.server.device-cannot-play.body"]());
-  await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
+  await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" }));
   await expect(tryAgain).toHaveCount(0);
   await expect(back).toBeFocused();
   await expect(back).toHaveClass(primary);
@@ -756,7 +756,7 @@ test("a refused Play with a reason the app doesn't know says the film failed to 
   await openSignedIn(page, `${fakeServerAddress}#/watch/${quietCoast}`);
   const alert = page.getByRole("alert");
   await expect(alert).toContainText(words["reason.octave.play-failed.title"]({ kind: "film", titleNamed: "yes", title: untrusted("The Quiet Coast") ?? "" }));
-  await expect(alert).not.toContainText(words["reason.octave.player-failed.title"]({ kind: "film" }));
+  await expect(alert).not.toContainText(words["player.cause.unknown"]());
   await expect(page.getByRole("button", { name: words["action.tryAgain"]() })).toBeFocused();
   await expect(video(page)).toHaveCount(0);
 });
